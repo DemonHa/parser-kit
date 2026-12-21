@@ -100,7 +100,7 @@ const tables = tablesRead(`
 tables; // → ["Customers", "app.blocked", "archive.totals", "orders"]
 ```
 
-Names come back as written for quoted parts and folded to lower case otherwise. A name qualified with a schema is never a CTE. This sketch drops CTE names everywhere in the input, so a CTE that shadows a real table (`WITH orders AS (SELECT * FROM orders) …`) hides that table too; track CTE scope per query if that matters.
+These are the tables a statement *reads*: the target of an `INSERT`, `UPDATE`, `DELETE` or `MERGE` (its `table` field) isn't included unless the statement also reads it. Names come back as written for quoted parts and folded to lower case otherwise. A name qualified with a schema is never a CTE. This sketch drops CTE names everywhere in the input, so a CTE that shadows a real table (`WITH orders AS (SELECT * FROM orders) …`) hides that table too; track CTE scope per query if that matters.
 
 ## Cap the rows a query returns
 
@@ -135,7 +135,7 @@ capRows("delete from t where id = 1", 10); // → "DELETE FROM t WHERE id = 1;"
 capRows("select * from t order by a fetch first 5 rows with ties", 10); // → "SELECT * FROM t ORDER BY a LIMIT 10;"
 ```
 
-`stringify` also takes a tree built from scratch without spans (its input types make `span` optional). `FETCH FIRST n ROWS WITH TIES` (`withTies`) can return more than n rows, so it is replaced too. A `LIMIT $1` or `LIMIT ALL` is replaced too, since it isn't a number at most `max`.
+`stringify` also takes a tree built from scratch without spans (its input types make `span` optional). `FETCH FIRST n ROWS WITH TIES` (`withTies`) can return more than n rows, so it is replaced too. A `LIMIT $1` or `LIMIT ALL` is replaced too, since it isn't a number at most `max`. A `SELECT … INTO new_table` is capped like any query, which changes what it writes; skip `stmt.into` if that matters.
 
 ## A schema from CREATE TABLE statements
 
@@ -145,25 +145,32 @@ import { type ColumnDef, postgres } from "@parser-kit/sql/postgres";
 const ddl = `
 CREATE TABLE app.users (id bigint PRIMARY KEY, email varchar(255) NOT NULL UNIQUE, tags text[]);
 CREATE TABLE posts (id serial, user_id bigint REFERENCES app.users (id), body text);
+CREATE TABLE events (id bigint, at timestamp(3) with time zone, PRIMARY KEY (id));
 `;
 
 const schema = postgres.parseScript(ddl).flatMap((item) => {
   if (item.kind !== "createTable") return [];
+  // A primary key can be a column constraint or a table-level item: count both.
+  const tableKey = new Set(item.items.flatMap((entry) => (entry.kind === "primaryKey" ? entry.columns : [])));
   const columns = item.items
     .filter((entry): entry is ColumnDef => entry.kind === "column")
     .map((column) => ({
       name: column.name,
-      type: column.dataType.name.join(".") + (column.dataType.args.length ? `(${column.dataType.args.join(", ")})` : "") + (column.dataType.array ? "[]" : ""),
-      notNull: column.constraints.some((constraint) => constraint.kind === "notNull" || constraint.kind === "primaryKey"),
+      // stringify prints a type the way PostgreSQL spells it: `timestamp(3) with time zone`, `numeric(10, 2)`, `text[]`.
+      type: postgres.stringify(column.dataType),
+      notNull:
+        tableKey.has(column.name) ||
+        column.constraints.some((constraint) => constraint.kind === "notNull" || constraint.kind === "primaryKey"),
     }));
   return [{ table: item.name.join("."), columns }];
 });
 
 schema[0]; // → { table: "app.users", columns: [{ name: "id", type: "bigint", notNull: true }, { name: "email", type: "varchar(255)", notNull: true }, { name: "tags", type: "text[]", notNull: false }] }
 schema[1]?.columns.map((column) => column.type); // → ["serial", "bigint", "text"]
+schema[2]; // → { table: "events", columns: [{ name: "id", type: "bigint", notNull: true }, { name: "at", type: "timestamp(3) with time zone", notNull: false }] }
 ```
 
-Type names are kept as written, not resolved (`serial` stays `serial`, `int` stays `int`). Multi-word types are one element (`["double precision"]`).
+Type names are kept as written, not resolved (`serial` stays `serial`, `int` stays `int`). In the tree a multi-word type is one name element with its arguments apart (`timestamp(3) with time zone` is `name: ["timestamp with time zone"], args: [3]`), so print types with `postgres.stringify` rather than joining the parts.
 
 ## Print and format
 

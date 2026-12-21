@@ -13,19 +13,26 @@ Every block below is a complete module that the parser-kit repo type-checks and 
 ## Tables and columns
 
 ```ts
-import { type Column, dbml, type QualifiedName } from "@parser-kit/dbml";
+import { type Column, dbml, type QualifiedName, type Value } from "@parser-kit/dbml";
 
 const source = `
 Table core.users as U {
   id integer [pk, increment]
   email varchar(255) [unique, not null, note: 'login']
+  nickname nvarchar(max)
+  tags text[]
   Note: 'People who sign in'
 }
 `;
 
 const qualified = (name: QualifiedName) => (name.schema ? `${name.schema.value}.${name.name.value}` : name.name.value);
-const typeOf = (column: Column) =>
-  qualified(column.dataType.name) + (column.dataType.args ? `(${column.dataType.args.map((arg) => ("value" in arg ? arg.value : "")).join(", ")})` : "");
+// A type argument is a number (`varchar(255)`) or a name (`nvarchar(max)`); keep a number's text as written.
+const argText = (arg: Value): string =>
+  arg.kind === "number" ? (arg.raw ?? String(arg.value)) : arg.kind === "identifier" ? arg.value.value : String(arg.kind);
+const typeOf = ({ dataType }: Column) =>
+  qualified(dataType.name) +
+  (dataType.args ? `(${dataType.args.map(argText).join(", ")})` : "") +
+  dataType.arraySizes.map((size) => `[${size === null ? "" : argText(size)}]`).join("");
 
 const tables = dbml.parse(source).elements.flatMap((element) => {
   if (element.type !== "table") return [];
@@ -38,13 +45,16 @@ const tables = dbml.parse(source).elements.flatMap((element) => {
         name: column.name.value,
         type: typeOf(column),
         primaryKey: column.settings.some((setting) => setting.kind === "pk"),
-        notNull: column.settings.some((setting) => setting.kind === "null" && setting.not),
+        // A primary key is NOT NULL even when it doesn't say so, as every exporter treats it.
+        notNull: column.settings.some((setting) => setting.kind === "pk" || (setting.kind === "null" && setting.not)),
       })),
     },
   ];
 });
 
-tables; // → [{ name: "core.users", alias: "U", columns: [{ name: "id", type: "integer", primaryKey: true, notNull: false }, { name: "email", type: "varchar(255)", primaryKey: false, notNull: true }] }]
+tables[0]?.columns.map((column) => column.type); // → ["integer", "varchar(255)", "nvarchar(max)", "text[]"]
+tables[0]?.columns[0]; // → { name: "id", type: "integer", primaryKey: true, notNull: true }
+tables[0]?.columns[1]; // → { name: "email", type: "varchar(255)", primaryKey: false, notNull: true }
 dbml.parse("Table users {\n  id integer [pk, uniq]\n}"); // throws: Expected ":" but found "]"
 ```
 
@@ -95,7 +105,7 @@ Ref: posts.(id, author_id) - audit.post_log.(post_id, user_id)
 found; // → [{ from: "posts.author_id", op: ">", to: "users.id" }, { from: "posts.id,author_id", op: "-", to: "audit.post_log.post_id,user_id" }]
 ```
 
-The tree doesn't check that `users.id` exists: compare the links against your table list if you need that. Inline refs on a `TablePartial`'s columns are not collected here: they apply to every table that injects the partial, so read them while [expanding partials](#expand-table-partials) if your schemas use them.
+The tree doesn't check that `users.id` exists, and it doesn't resolve table aliases (`Ref: U.id > …` names the alias `U`): compare the links against your table list, aliases included, if you need that. Inline refs on a `TablePartial`'s columns are not collected here: they apply to every table that injects the partial, so read them while [expanding partials](#expand-table-partials) if your schemas use them.
 
 ## Editor diagnostics
 
@@ -123,42 +133,58 @@ errors.map((error) => ({ line: error.start.row - 1, character: error.start.col, 
 
 ## Expand table partials
 
-`~name` stays a `partialInjection` item where it is written. To get the columns a table really has, splice in the partial's columns. In `@dbml/core`, a table's own column wins over an injected one with the same name.
+`~name` stays a `partialInjection` item where it is written. To get the columns a table really has, merge the partials' columns in the way `@dbml/core` does: each column appears once, at its first position; a table's own column wins over an injected one with the same name, and a later partial wins over an earlier one.
 
 ```ts
-import { type Column, dbml, type TablePartial } from "@parser-kit/dbml";
+import { type Column, dbml, type QualifiedName, type TablePartial } from "@parser-kit/dbml";
 
 const doc = dbml.parse(`
 TablePartial timestamps {
   created_at timestamp
   updated_at timestamp
 }
+TablePartial audited {
+  created_at timestamptz
+  created_by int
+}
 Table posts {
   id int [pk]
   ~timestamps
   updated_at timestamptz
 }
+Table blog.posts {
+  id int [pk]
+  ~timestamps
+  ~audited
+}
 `);
 
+const qualified = (name: QualifiedName) => (name.schema ? `${name.schema.value}.${name.name.value}` : name.name.value);
 const partials = new Map<string, TablePartial>();
 for (const element of doc.elements) if (element.type === "tablePartial") partials.set(element.name.value, element);
 
-function columnsOf(table: string): string[] {
-  const element = doc.elements.find((e) => e.type === "table" && e.name.name.value === table);
+/** The table's columns in order, each the node that wins for its name. */
+function columnsOf(table: string): Column[] {
+  const element = doc.elements.find((e) => e.type === "table" && qualified(e.name) === table);
   if (element?.type !== "table") return [];
-  const own = element.items.filter((item): item is Column => item.type === "column");
-  const names = new Set(own.map((column) => column.name.value));
-  return element.items.flatMap((item) => {
-    if (item.type === "column") return [item.name.value];
-    if (item.type !== "partialInjection") return [];
-    const partial = partials.get(item.name.value);
-    return (partial?.items ?? [])
-      .filter((p): p is Column => p.type === "column" && !names.has(p.name.value))
-      .map((column) => column.name.value);
-  });
+  const own = new Set(element.items.flatMap((item) => (item.type === "column" ? [item.name.value] : [])));
+  const columns = new Map<string, Column>(); // a Map keeps each key at its first position
+  for (const item of element.items) {
+    if (item.type === "column") columns.set(item.name.value, item);
+    if (item.type !== "partialInjection") continue;
+    for (const injected of partials.get(item.name.value)?.items ?? []) {
+      if (injected.type === "column" && !own.has(injected.name.value)) columns.set(injected.name.value, injected);
+    }
+  }
+  return [...columns.values()];
 }
+const names = (table: string) => columnsOf(table).map((column) => column.name.value);
 
-columnsOf("posts"); // → ["id", "created_at", "updated_at"]
+names("posts"); // → ["id", "created_at", "updated_at"]
+names("blog.posts"); // → ["id", "created_at", "updated_at", "created_by"]
+// The table's own updated_at, and audited's created_at, which comes after timestamps.
+columnsOf("posts")[2]?.dataType.name.name.value; // → "timestamptz"
+columnsOf("blog.posts")[1]?.dataType.name.name.value; // → "timestamptz"
 ```
 
 ## Tokens for highlighting
