@@ -175,7 +175,7 @@ class PlanReview {
     const { hook_event_name: event, tool_name: tool } = this.input;
     if (event === "UserPromptSubmit") return this.onPrompt();
     if (event === "PreToolUse" && tool === "ExitPlanMode") return this.onExitPlanMode();
-    if (event === "PreToolUse" && tool === "AskUserQuestion") return this.bumpTurn();
+    if (event === "PreToolUse" && tool === "AskUserQuestion") return this.bumpTurn(true);
     if (event === "PostToolUse" && (tool === "Write" || tool === "Edit")) return this.onEdit();
     if (event === "PostToolUse" && (tool === "Agent" || tool === "Task")) return this.onAgent();
     if (event === "SubagentStop") return this.onSubagentStop();
@@ -233,11 +233,18 @@ class PlanReview {
     Object.assign(p, { status: "open", round: 0, verdict: null, stalls: 0, blockedAtRound: null });
   }
 
-  bumpTurn() {
+  /**
+   * Starts a new turn: the user has spoken. A question asked mid-turn
+   * (`carry`) keeps open plans touched so far counting as touched, so Stop
+   * still holds the turn to the loop.
+   */
+  bumpTurn(carry = false) {
+    const previous = this.state.turn;
     this.state.turn += 1;
     for (const p of Object.values(this.state.plans)) {
       p.stalls = 0;
       p.blockedAtRound = null;
+      if (carry && p.status === "open" && p.touchedTurn === previous) p.touchedTurn = this.state.turn;
     }
     return null;
   }
@@ -369,7 +376,7 @@ class PlanReview {
       };
     }
     // Whatever the user answers (approve, or reject with feedback) comes after this.
-    return this.bumpTurn();
+    return this.bumpTurn(true);
   }
 
   onStop() {
@@ -435,4 +442,13 @@ function main() {
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+function isEntryPoint() {
+  try {
+    // Node runs the module from its real path; argv[1] may go through a symlink.
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (process.argv[1] && isEntryPoint()) main();

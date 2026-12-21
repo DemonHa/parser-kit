@@ -1,7 +1,17 @@
 // Tests for the plan review hook: each case runs the script the way Claude Code
 // does (a JSON payload on stdin, a fresh process) against a temp project.
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -35,8 +45,8 @@ function env(extra = {}) {
   return e;
 }
 
-function run(payload, extraEnv) {
-  const r = spawnSync(process.execPath, [HOOK], {
+function run(payload, extraEnv, hook = HOOK) {
+  const r = spawnSync(process.execPath, [hook], {
     input: typeof payload === "string" ? payload : JSON.stringify({ session_id: session, cwd: dir, ...payload }),
     env: env(extraEnv),
     encoding: "utf8",
@@ -313,6 +323,13 @@ describe("ExitPlanMode", () => {
 });
 
 describe("Stop", () => {
+  it("still blocks after a question to the user when the plan is open", () => {
+    prompt();
+    write();
+    ask();
+    expect(blocked(stop())).toBe(true);
+  });
+
   it("blocks while a plan touched this turn is open", () => {
     prompt();
     write();
@@ -449,6 +466,90 @@ describe("escape hatches", () => {
     expect(
       run({ hook_event_name: "PreToolUse", tool_name: "ExitPlanMode", tool_input: { planFilePath: plan } }, off).out,
     ).toBeNull();
+  });
+});
+
+describe("inputs", () => {
+  it("runs through a symlinked path to the script", () => {
+    const link = join(dir, "linked-hooks");
+    symlinkSync(HERE, link, "dir");
+    prompt();
+    write();
+    const r = run(
+      { hook_event_name: "PreToolUse", tool_name: "ExitPlanMode", tool_input: { planFilePath: plan } },
+      undefined,
+      join(link, "plan-review.mjs"),
+    );
+    expect(denied(r)).toBe(true);
+  });
+
+  it("reads reviewer replies given as a string, `result` or `output`", () => {
+    for (const [i, response] of [
+      "VERDICT: changes",
+      { result: "VERDICT: changes" },
+      { output: [{ type: "text", text: "VERDICT: changes" }] },
+    ].entries()) {
+      const r = run({
+        hook_event_name: "PostToolUse",
+        tool_name: "Task",
+        tool_input: { prompt: `Plan: ${plan}`, subagent_type: "plan-reviewer" },
+        tool_response: response,
+      });
+      if (i === 0) expect(r.out).not.toBeNull();
+    }
+    writeFileSync(plan, "# P\n");
+    const state = JSON.parse(readFileSync(join(dir, ".claude", "state", "plan-review", "s1.json"), "utf8"));
+    expect(state.plans[plan].round).toBe(3);
+  });
+
+  it("reads plansDirectory from settings.local.json, with ~ expanded", () => {
+    mkdirSync(join(dir, ".claude"), { recursive: true });
+    writeFileSync(join(dir, ".claude", "settings.local.json"), JSON.stringify({ plansDirectory: "~/my-plans" }));
+    mkdirSync(join(dir, "home", "my-plans"));
+    prompt();
+    expect(ctx(write(join(dir, "home", "my-plans", "a.md")))).toContain("review round 1");
+  });
+
+  it("matches PLAN_REVIEW=off in any case", () => {
+    writeFileSync(plan, "# Plan\n");
+    expect(
+      run(
+        { hook_event_name: "PreToolUse", tool_name: "ExitPlanMode", tool_input: { planFilePath: plan } },
+        { PLAN_REVIEW: "OFF" },
+      ).out,
+    ).toBeNull();
+  });
+});
+
+describe("state files", () => {
+  const stateDir = () => join(dir, ".claude", "state", "plan-review");
+
+  it("prunes session files older than 7 days, but not reviewed.json", () => {
+    prompt();
+    write();
+    review("clean");
+    const old = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
+    writeFileSync(join(stateDir(), "old-session.json"), "{}");
+    utimesSync(join(stateDir(), "old-session.json"), old, old);
+    utimesSync(join(stateDir(), "reviewed.json"), old, old);
+    prompt();
+    expect(readdirSync(stateDir()).sort()).toEqual(["reviewed.json", "s1.json"]);
+  });
+
+  it("breaks a stale lock", () => {
+    prompt();
+    mkdirSync(join(stateDir(), ".lock"));
+    const old = new Date(Date.now() - 60_000);
+    utimesSync(join(stateDir(), ".lock"), old, old);
+    expect(ctx(write())).toContain("review round 1");
+  });
+
+  it("fails open when the lock stays busy", () => {
+    prompt();
+    mkdirSync(join(stateDir(), ".lock"));
+    const r = write();
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("state lock busy");
   });
 });
 
