@@ -246,8 +246,10 @@ class PlanReview {
       p.blockedAtRound = null;
       if (carry && p.status === "open" && p.touchedTurn === previous) p.touchedTurn = this.state.turn;
     }
-    if (carry)
+    if (carry) {
       for (const q of Object.values(this.state.pending ?? {})) if (q.turn === previous) q.turn = this.state.turn;
+      if (this.state.skipTurn === previous) this.state.skipTurn = this.state.turn;
+    }
     return null;
   }
 
@@ -388,11 +390,14 @@ class PlanReview {
     if (this.skipping && p.status === "open") this.close(path, p, "skipped");
     if (p.status === "open") {
       p.touchedTurn = this.state.turn;
+      const running = Object.values(this.state.pending ?? {}).some((q) => q.path === path);
       return {
         hookSpecificOutput: {
           hookEventName: "PreToolUse",
           permissionDecision: "deny",
-          permissionDecisionReason: `The plan hasn't finished its review loop (${p.round} of ${MAX_ROUNDS} rounds run). Launch a fresh \`${REVIEWER}\` subagent with a prompt that starts with \`Plan: ${path}\`, fix its findings, and repeat until a round is clean or only has misalignment/docs findings. Then call ExitPlanMode again. The user can type ${SKIP_TAG} to skip.`,
+          permissionDecisionReason: running
+            ? `A review of this plan is still running (${p.round} of ${MAX_ROUNDS} rounds counted so far). Wait for its result, act on it, then call ExitPlanMode again.`
+            : `The plan hasn't finished its review loop (${p.round} of ${MAX_ROUNDS} rounds run). Launch a fresh \`${REVIEWER}\` subagent with a prompt that starts with \`Plan: ${path}\`, fix its findings, and repeat until a round is clean or only has misalignment/docs findings. Then call ExitPlanMode again. The user can type ${SKIP_TAG} to skip.`,
         },
       };
     }

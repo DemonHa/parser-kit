@@ -232,6 +232,15 @@ describe("review rounds", () => {
     expect(ctx(r)).toContain("round 1: clean");
   });
 
+  it("says to wait at ExitPlanMode while the plan's review runs", () => {
+    prompt();
+    write();
+    review("clean", { background: "a1" });
+    const r = exitPlan();
+    expect(denied(r)).toBe(true);
+    expect(r.out.hookSpecificOutput.permissionDecisionReason).toContain("still running");
+  });
+
   it("keeps waiting for a background review across a question to the user", () => {
     prompt();
     write();
@@ -473,6 +482,14 @@ describe("escape hatches", () => {
     expect(exitPlan().out).toBeNull();
     prompt("now change it");
     expect(ctx(edit(plan, "Step one.", "Step one, changed."))).toContain("review round 1");
+  });
+
+  it("#skip-plan-review lasts across a question to the user", () => {
+    prompt("#skip-plan-review just write it");
+    ask();
+    expect(ctx(write())).toBe("");
+    expect(denied(exitPlan())).toBe(false);
+    expect(blocked(stop())).toBe(false);
   });
 
   it("skips open plans when the tag arrives mid-loop", () => {
