@@ -1,5 +1,8 @@
 # AGENTS.md — @parser-kit/sql
 
+Workspace rules, commands and the plan and PR review loops are in the root
+`AGENTS.md`; this file adds what is specific to this package.
+
 A typed SQL parser built on `@parser-kit/core`. Its only dialect so far is
 PostgreSQL 17 (`gram.y` is the target), exposed as the `postgres` dialect
 object: `parse` / `diagnose` (SQL as the server receives it), `parseScript` /

@@ -1,0 +1,92 @@
+# AGENTS.md — parser-kit
+
+The guide for coding agents (Claude Code, Codex, Cursor, Copilot and others) working in this repo. Humans: `CONTRIBUTING.md` covers the same ground in more depth. Claude Code reads this file through `CLAUDE.md`, which adds only Claude-specific notes.
+
+## Repo map
+
+| Path | What it is |
+|---|---|
+| `packages/core` | `@parser-kit/core`, the published toolkit (lexer, combinators, Pratt engine, grammars, `./print`) |
+| `packages/sql` | `@parser-kit/sql`, the published PostgreSQL parser and printer |
+| `packages/dbml` | `@parser-kit/dbml`, the published DBML parser, held to `@dbml/core` by a differential test |
+| `examples/js-lite` | A JavaScript subset; not published; a genericity guard for core |
+| `scripts/verify-packages.sh` | Packs and checks every tarball (contents, manifests, ESM/CJS/TS imports, size budgets) |
+| `.github/workflows` | `ci.yml` (lint, types, tests on Node 18–24, the Package job) and `release.yml` |
+| `.claude/` | Claude Code settings, the plan review hook, reviewer subagents and skills |
+
+**Before changing a package, read its `AGENTS.md`** (`packages/core/AGENTS.md`, `packages/sql/AGENTS.md`, `packages/dbml/AGENTS.md`). They hold the internals, layout and rules this file doesn't repeat. Not every tool loads them on its own.
+
+## Commands
+
+Run from the repo root (Node >= 18 for published code; pnpm via `corepack enable`):
+
+```sh
+pnpm install
+pnpm test                         # every suite: core, sql, dbml, js-lite and the .claude hook
+pnpm types:check                  # tsc --noEmit in every package
+pnpm lint                         # biome; pnpm lint:fix to apply fixes
+pnpm build                        # packages/*/build
+bash scripts/verify-packages.sh   # after pnpm build: what a consumer would install
+pnpm bench:compare                # benchmarks against the committed baseline (not in CI)
+```
+
+`pre-commit` runs `pnpm lint && pnpm test`; `commit-msg` runs commitlint.
+
+## Conventions
+
+- **Tests live at the level the change lives** (lexer, combinator, pratt, rule, grammar), and a user-facing core feature is also exercised end to end in one of the grammars.
+- **Never regenerate a golden or snapshot to make a change pass.** The `parity.*.golden.json` and `stringify.*.golden.sql` files pin observable output byte for byte. When output is meant to move, regenerate with `pnpm test -- -u` (the `--` matters: a bare `-u` is swallowed by pnpm, which exits 0 without running anything) and call the diff out in the PR.
+- **Public API** is each package's `src/index.ts` (plus `packages/sql/src/postgres/index.ts` and core's `./print` entries). Changing it is a breaking change for npm consumers.
+- **Changesets.** Run `pnpm changeset` for every user-visible change to a published package; skip it for CI, tests, internal docs and agent tooling. The packages are pre-1.0: breaking changes and features are `minor`, fixes and docs `patch`.
+- **Size budgets** live in `scripts/verify-packages.sh`. Raising one is a decision to call out in the PR, with the before and after sizes.
+- Biome formats and lints everything not gitignored (2 spaces, 120 columns, double quotes); `*.golden.json` is excluded on purpose.
+
+## Releases
+
+Maintainers only; agents never publish. Merging to `main` with pending changesets opens the "chore(release): version packages" PR; merging that publishes through npm trusted publishing (OIDC). Never use `npm publish` or `changeset publish` (only `pnpm publish` rewrites `catalog:` and `workspace:` specifiers), and never add an `NPM_TOKEN`. Details are in `CONTRIBUTING.md`.
+
+## Git
+
+- Branch off the latest `main`; never push to `main`.
+- Conventional commits (`feat(sql): …`, `fix(lexer): …`, `docs: …`, `chore: …`); commitlint enforces them.
+- **No attribution.** No `Co-Authored-By:`, `Claude-Session:` or other agent trailers in commits, and no agent session links or "generated with" lines in PR bodies. The history stays clean.
+- Never force-push once a PR is open; push fixes as new commits.
+- Before every push: `pnpm lint`, `pnpm types:check`, `pnpm build`, `pnpm test`, `bash scripts/verify-packages.sh`.
+
+## Plan review loop
+
+Any non-trivial change starts with a plan the user signs off. Before you show it to them, review it in rounds:
+
+1. **Write the plan** to `.plans/<slug>.md` (gitignored; Claude Code's plan mode writes there too).
+2. **Run a round.** Start a fresh reviewer subagent (new context each round, never resumed) whose prompt starts with `Plan: <path>` and quotes the user's request. In Claude Code that is the `plan-reviewer` subagent, or `/review-plan`. It reports one finding per line, tagged:
+   - substantive: `[blocker]`, `[bug]`, `[gap]` (missing step, test or requirement), `[risk]`, `[scope]` (does something not asked, misses something asked, or doesn't match the user's intent);
+   - minor: `[misalignment]` (parts of the plan, or the plan and a repo fact, disagree in wording; fixed by editing text, not the design), `[docs]` (wording, typos, unclear prose).
+
+   Out-of-scope ideas go under "Follow-ups", not into findings. The reply ends with exactly one of `VERDICT: clean`, `VERDICT: minor`, `VERDICT: changes`.
+3. **Act on the verdict.**
+   - `changes`: fix every substantive finding, then run the next round. A fix to code the plan describes names the test that will fail first.
+   - `minor`: fix the misalignment and docs findings (text only), then stop. No more rounds.
+   - `clean`: stop.
+   - **At most 10 rounds.** After round 10, list what's unresolved as open questions in the plan and tell the user.
+4. **Log each round** in the plan's `## Review log` section (one line: round, verdict, what changed). Keep status and sign-off notes in that section too.
+5. **Get sign-off.** The plan file isn't in git, so show it to the user: Claude Code's plan-mode prompt shows it; otherwise put it in your reply (or a shareable page where your tool has one) and wait.
+
+After a loop has ended, edits in the same turn are limited to the minor fixes and the log; a change after the user has spoken again starts a new loop. In Claude Code a hook (`.claude/hooks/plan-review.mjs`) enforces this loop; other tools should follow it as written.
+
+## PR review loop
+
+The user's rule, verbatim:
+
+> Before you open the PR try to do review loops using subagents until there are no more review findings then you can push it up and open the PR if the only finding from the last review was docs only just fix those up and no more review rounds. When you are done and the changes looks good open a PR and wait for the CI to turn green and validate + fix + resolve any review comments
+
+How to run it (Claude Code: `/review-pr`, with the `code-reviewer` subagent):
+
+1. Each round, a fresh reviewer subagent reviews `git diff main...HEAD` against the PR's stated purpose, with the same tags and verdict line as plan reviews. In this loop only `[docs]` findings end it early: a `[misalignment]` (a comment or README that disagrees with the code) is substantive and gets another round. There is no round cap; repeat until a round is clean, or has only docs findings (fix those, no more rounds).
+2. **Every code or behaviour fix comes with a test that failed before the fix.**
+3. **Reviewers are scoped to the PR's purpose.** Out-of-scope findings go to a "Follow-ups" list in the PR body, not into the loop. Without these two rules the loops don't converge.
+4. Run the pre-push checks, push, open the PR against `main` (title in conventional-commit form; body: summary, approach, tests, follow-ups; no attribution).
+5. Wait for CI to go green and fix any failure. Then validate each review comment: fix it (with a failing-first test for code) or reply why not, and resolve the thread.
+
+## More
+
+`CONTRIBUTING.md` (workflow, versioning, benchmarks, release setup), `SECURITY.md` (untrusted input, hangs), and the package `AGENTS.md` files.
