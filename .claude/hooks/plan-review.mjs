@@ -185,12 +185,27 @@ class PlanReview {
 
   /** Hands over what background reviews reported, with the next output that reaches the agent. */
   withNotes(out) {
+    if (!this.state.notes?.length) return out;
     const event = this.input.hook_event_name;
-    if (!this.state.notes?.length || (event !== "UserPromptSubmit" && event !== "PostToolUse")) return out;
     const notes = this.state.notes.join("\n");
-    delete this.state.notes;
-    const previous = out?.hookSpecificOutput?.additionalContext;
-    return context(event, previous ? `${notes}\n${previous}` : notes);
+    const take = () => delete this.state.notes;
+    if (event === "UserPromptSubmit" || event === "PostToolUse") {
+      take();
+      const previous = out?.hookSpecificOutput?.additionalContext;
+      return context(event, previous ? `${notes}\n${previous}` : notes);
+    }
+    if (out?.decision === "block") {
+      take();
+      return { ...out, reason: `${notes}\n${out.reason}` };
+    }
+    const deny = out?.hookSpecificOutput;
+    if (deny?.permissionDecision === "deny") {
+      take();
+      return {
+        hookSpecificOutput: { ...deny, permissionDecisionReason: `${notes}\n${deny.permissionDecisionReason}` },
+      };
+    }
+    return out;
   }
 
   get skipping() {

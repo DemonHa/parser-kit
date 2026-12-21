@@ -232,6 +232,22 @@ describe("review rounds", () => {
     expect(ctx(r)).toContain("round 1: clean");
   });
 
+  it("hands a finished background result over at Stop and ExitPlanMode", () => {
+    prompt();
+    write();
+    review("changes", { background: "a1" });
+    subagentStop("a1", "changes");
+    const blockedStop = stop();
+    expect(blocked(blockedStop)).toBe(true);
+    expect(blockedStop.out.reason).toContain("round 1 of 10: changes");
+    review("changes", { background: "a2" });
+    subagentStop("a2", "changes");
+    const deny = exitPlan();
+    expect(denied(deny)).toBe(true);
+    expect(deny.out.hookSpecificOutput.permissionDecisionReason).toContain("round 2 of 10: changes");
+    expect(ctx(notification("a2"))).toBe(""); // already handed over
+  });
+
   it("says to wait at ExitPlanMode while the plan's review runs", () => {
     prompt();
     write();
