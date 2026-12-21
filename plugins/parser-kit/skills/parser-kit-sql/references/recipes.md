@@ -117,10 +117,12 @@ function capRows(sql: string, max: number): string {
   for (const stmt of stmts) {
     if (!isQuery(stmt)) continue;
     const limit = stmt.limit;
-    const keep = limit?.kind === "number" && limit.raw === undefined && limit.value <= max;
+    const keep = limit?.kind === "number" && limit.raw === undefined && limit.value <= max && stmt.withTies !== true;
+    if (keep) continue;
     // Parsed trees are typed with spans, so a node put into one needs a span; the printer never reads it.
     const cap: Expr = { kind: "number", value: max, span: stmt.span };
-    if (!keep) stmt.limit = cap;
+    stmt.limit = cap;
+    delete stmt.withTies;
   }
   return postgres.stringify(stmts);
 }
@@ -129,9 +131,11 @@ capRows("select * from t", 100); // → "SELECT * FROM t LIMIT 100;"
 capRows("select * from t limit 5", 100); // → "SELECT * FROM t LIMIT 5;"
 capRows("select a from t union select a from u order by a", 10); // → "SELECT a FROM t UNION SELECT a FROM u ORDER BY a LIMIT 10;"
 capRows("delete from t where id = 1", 10); // → "DELETE FROM t WHERE id = 1;"
+// WITH TIES can return more rows than its count, so it is never kept.
+capRows("select * from t order by a fetch first 5 rows with ties", 10); // → "SELECT * FROM t ORDER BY a LIMIT 10;"
 ```
 
-`stringify` also takes a tree built from scratch without spans (its input types make `span` optional). A `LIMIT $1` or `LIMIT ALL` is replaced too, since it isn't a number at most `max`.
+`stringify` also takes a tree built from scratch without spans (its input types make `span` optional). `FETCH FIRST n ROWS WITH TIES` (`withTies`) can return more than n rows, so it is replaced too. A `LIMIT $1` or `LIMIT ALL` is replaced too, since it isn't a number at most `max`.
 
 ## A schema from CREATE TABLE statements
 

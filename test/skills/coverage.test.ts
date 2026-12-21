@@ -9,6 +9,7 @@
 // as covered by prose.
 
 import { join } from "node:path";
+import { readers } from "@parser-kit/core";
 import { dbml } from "@parser-kit/dbml";
 import * as sqlRoot from "@parser-kit/sql";
 import * as sqlPostgres from "@parser-kit/sql/postgres";
@@ -111,7 +112,7 @@ describe.each(ENTRIES.map((entry) => [entry.entry, entry] as const))("%s", (entr
 /** Whether `text` names `object.member` as a whole word (`postgres.parseScript` doesn't name `parse`). */
 const namesMember = (text: string, object: string, member: string) => word(`${object}\\.${member}`).test(text);
 
-describe("dialect object members", () => {
+describe("dialect object and namespace members", () => {
   const all = skills().map(codeText).join("\n");
 
   it("a longer member name doesn't count as a mention", () => {
@@ -125,7 +126,8 @@ describe("dialect object members", () => {
     ["@parser-kit/sql/postgres", "postgres", Object.keys(sqlPostgres.postgres)],
     ["@parser-kit/sql/postgres/parser", "postgres", Object.keys(sqlParser.postgres)],
     ["@parser-kit/dbml", "dbml", Object.keys(dbml)],
-  ])("%s: every %s method is named as object.method", (_entry, object, members) => {
+    ["@parser-kit/core", "readers", Object.keys(readers)],
+  ])("%s: every %s member is named as object.member", (_entry, object, members) => {
     expect(members.length).toBeGreaterThan(0);
     expect(members.filter((member) => !namesMember(all, object, member))).toEqual([]);
   });
