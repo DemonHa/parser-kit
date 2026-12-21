@@ -5,7 +5,7 @@ Every block below is a complete module that the parser-kit repo type-checks and 
 ## Contents
 
 - [A first grammar](#a-first-grammar)
-- [A keyword-led, newline-significant language](#a-keyword-led-newline-significant-language)
+- [A keyword-led language](#a-keyword-led-language)
 - [Expressions with pratt](#expressions-with-pratt)
 - [Error recovery with diagnose](#error-recovery-with-diagnose)
 - [Testing a grammar](#testing-a-grammar)
@@ -38,9 +38,9 @@ grammar.parse("answer 42"); // throws: Expected ":" but found "42"
 
 A token node's `value` is the source text as a string (numbers too). Convert it in a `.map()`.
 
-## A keyword-led, newline-significant language
+## A keyword-led language
 
-A tiny config language: `service name` / `port number` statements, one per line, `#` comments. The newline is lexed as punctuation and listed as trivia *between* statements, so blank lines are fine but two statements can't share a line. Keywords get their own token type, and `defineExpression` builds the root loop, the top-level error message and the recovery points.
+A tiny config language: `service name` / `port number` statements and `#` comments. The newline is lexed as punctuation (it isn't whitespace by default) and listed, with comments, as trivia *between* statements. Trivia may separate statements but isn't required to, so blank lines are fine and `service api port 80` is two statements too. Keywords get their own token type, and `defineExpression` builds the root loop, the top-level error message and the recovery points.
 
 ```ts
 import { bindTokens, defineExpression, defineGrammar, defineLexer, field, readers, seq, stripSpans } from "@parser-kit/core";
@@ -81,6 +81,7 @@ const config = defineGrammar({
 const ast = config.parse("# web tier\nservice api\n\nPORT 8080\n");
 stripSpans(ast.program); // → [{ type: "service", name: "api" }, { type: "port", number: 8080 }]
 config.parse("port http"); // throws: Expected a number but found "http"
+config.parse("service api port 80").program.length; // → 2
 ```
 
 `caseInsensitive` keywords keep the lowercase form, so `PORT` matches `value: "port"`.

@@ -68,7 +68,7 @@ The full list is the README's [AST conventions](https://github.com/DemonHa/parse
 
 - `stringify` output is **canonical**: keyword case, quoting, spacing and spellings come from the options and the tree, never from the original text (`cast(a as int)` prints `a::int`). Options (`StringifyOptions`): `width` (default `Infinity`, one line per statement), `indent`, `keywordCase`, `identifierQuote`, `semicolons`, `strings`.
 - **The guarantee is at tree level.** Printing a parsed tree and parsing the result gives the same tree back, spans aside. A few spellings that share a tree print in a form that can change meaning; they're listed under "Known limits" in the README.
-- **Hand-built trees are printed as they are, not validated.** A shape the parser never produces may print SQL that doesn't parse. A number node with no `raw` and a `NaN` value throws a `TypeError`. `NotPrintableError` is thrown for a statement kind the printer can't print. None exist today, but catch it if you print arbitrary trees.
+- **Hand-built trees are printed as they are, not validated.** A shape the parser never produces may print SQL that doesn't parse. A number node with no `raw` and a non-finite value (`NaN`, `Infinity`) throws a `TypeError`, and `stringifyScript` throws one for COPY rows or a meta-command it can't write. `NotPrintableError` is thrown for a statement kind the printer can't print. None exist today, but catch it if you print arbitrary trees.
 - `format` places comments at statement level (a comment inside a statement moves to just before it). It **throws the first `ParseError`** on text that doesn't parse, so it can't format a broken buffer in an editor.
 
 ## Limits

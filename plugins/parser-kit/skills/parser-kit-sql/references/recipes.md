@@ -146,7 +146,10 @@ const ddl = `
 CREATE TABLE app.users (id bigint PRIMARY KEY, email varchar(255) NOT NULL UNIQUE, tags text[]);
 CREATE TABLE posts (id serial, user_id bigint REFERENCES app.users (id), body text);
 CREATE TABLE events (id bigint, at timestamp(3) with time zone, PRIMARY KEY (id));
+CREATE TABLE jobs (id int GENERATED ALWAYS AS IDENTITY, note text);
 `;
+
+const SERIAL_TYPES = new Set(["smallserial", "serial2", "serial", "serial4", "bigserial", "serial8"]);
 
 const schema = postgres.parseScript(ddl).flatMap((item) => {
   if (item.kind !== "createTable") return [];
@@ -158,15 +161,19 @@ const schema = postgres.parseScript(ddl).flatMap((item) => {
       name: column.name,
       // stringify prints a type the way PostgreSQL spells it: `timestamp(3) with time zone`, `numeric(10, 2)`, `text[]`.
       type: postgres.stringify(column.dataType),
+      // PostgreSQL also makes serial and identity columns NOT NULL without saying so.
       notNull:
         tableKey.has(column.name) ||
-        column.constraints.some((constraint) => constraint.kind === "notNull" || constraint.kind === "primaryKey"),
+        SERIAL_TYPES.has(column.dataType.name.join(".")) ||
+        column.constraints.some((c) => c.kind === "notNull" || c.kind === "primaryKey" || c.kind === "identity"),
     }));
   return [{ table: item.name.join("."), columns }];
 });
 
 schema[0]; // → { table: "app.users", columns: [{ name: "id", type: "bigint", notNull: true }, { name: "email", type: "varchar(255)", notNull: true }, { name: "tags", type: "text[]", notNull: false }] }
 schema[1]?.columns.map((column) => column.type); // → ["serial", "bigint", "text"]
+schema[1]?.columns[0]?.notNull; // → true
+schema[3]?.columns.map((column) => column.notNull); // → [true, false]
 schema[2]; // → { table: "events", columns: [{ name: "id", type: "bigint", notNull: true }, { name: "at", type: "timestamp(3) with time zone", notNull: false }] }
 ```
 

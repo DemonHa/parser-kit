@@ -21,14 +21,19 @@ Table core.users as U {
   email varchar(255) [unique, not null, note: 'login']
   nickname nvarchar(max)
   tags text[]
+  role enum('admin', 'member')
   Note: 'People who sign in'
 }
 `;
 
 const qualified = (name: QualifiedName) => (name.schema ? `${name.schema.value}.${name.name.value}` : name.name.value);
-// A type argument is a number (`varchar(255)`) or a name (`nvarchar(max)`); keep a number's text as written.
-const argText = (arg: Value): string =>
-  arg.kind === "number" ? (arg.raw ?? String(arg.value)) : arg.kind === "identifier" ? arg.value.value : String(arg.kind);
+// A type argument is a number (`varchar(255)`), a name (`nvarchar(max)`) or a string (`enum('a', 'b')`).
+const argText = (arg: Value): string => {
+  if (arg.kind === "number") return arg.raw ?? String(arg.value); // keep the number's text as written
+  if (arg.kind === "identifier") return arg.value.value;
+  if (arg.kind === "string") return `'${arg.value.replaceAll("'", "\\'")}'`;
+  throw new Error(`unexpected type argument: ${arg.kind}`);
+};
 const typeOf = ({ dataType }: Column) =>
   qualified(dataType.name) +
   (dataType.args ? `(${dataType.args.map(argText).join(", ")})` : "") +
@@ -52,11 +57,13 @@ const tables = dbml.parse(source).elements.flatMap((element) => {
   ];
 });
 
-tables[0]?.columns.map((column) => column.type); // → ["integer", "varchar(255)", "nvarchar(max)", "text[]"]
+tables[0]?.columns.map((column) => column.type); // → ["integer", "varchar(255)", "nvarchar(max)", "text[]", "enum('admin', 'member')"]
 tables[0]?.columns[0]; // → { name: "id", type: "integer", primaryKey: true, notNull: true }
 tables[0]?.columns[1]; // → { name: "email", type: "varchar(255)", primaryKey: false, notNull: true }
 dbml.parse("Table users {\n  id integer [pk, uniq]\n}"); // throws: Expected ":" but found "]"
 ```
+
+`primaryKey` reads column settings only. A key declared in an `indexes { (a, b) [pk] }` block is an `Indexes` table item: read those too if your schemas use them.
 
 ## Every relationship, inline refs included
 
@@ -133,7 +140,7 @@ errors.map((error) => ({ line: error.start.row - 1, character: error.start.col, 
 
 ## Expand table partials
 
-`~name` stays a `partialInjection` item where it is written. To get the columns a table really has, merge the partials' columns in the way `@dbml/core` does: each column appears once, at its first position; a table's own column wins over an injected one with the same name, and a later partial wins over an earlier one.
+`~name` stays a `partialInjection` item where it is written. To get the columns a table really has, merge the partials' columns in the way `@dbml/core` 12 does. Each column appears once. A table's own column wins over an injected one with the same name and keeps its own position. A later partial's column replaces an earlier partial's and takes the later position.
 
 ```ts
 import { type Column, dbml, type QualifiedName, type TablePartial } from "@parser-kit/dbml";
@@ -173,7 +180,10 @@ function columnsOf(table: string): Column[] {
     if (item.type === "column") columns.set(item.name.value, item);
     if (item.type !== "partialInjection") continue;
     for (const injected of partials.get(item.name.value)?.items ?? []) {
-      if (injected.type === "column" && !own.has(injected.name.value)) columns.set(injected.name.value, injected);
+      if (injected.type !== "column" || own.has(injected.name.value)) continue;
+      // A later partial's column replaces an earlier partial's and moves to the later position.
+      columns.delete(injected.name.value);
+      columns.set(injected.name.value, injected);
     }
   }
   return [...columns.values()];
@@ -181,10 +191,10 @@ function columnsOf(table: string): Column[] {
 const names = (table: string) => columnsOf(table).map((column) => column.name.value);
 
 names("posts"); // → ["id", "created_at", "updated_at"]
-names("blog.posts"); // → ["id", "created_at", "updated_at", "created_by"]
-// The table's own updated_at, and audited's created_at, which comes after timestamps.
+names("blog.posts"); // → ["id", "updated_at", "created_at", "created_by"]
+// posts keeps its own updated_at; in blog.posts, audited's created_at replaces timestamps' and moves after updated_at.
 columnsOf("posts")[2]?.dataType.name.name.value; // → "timestamptz"
-columnsOf("blog.posts")[1]?.dataType.name.name.value; // → "timestamptz"
+columnsOf("blog.posts")[2]?.dataType.name.name.value; // → "timestamptz"
 ```
 
 ## Tokens for highlighting
