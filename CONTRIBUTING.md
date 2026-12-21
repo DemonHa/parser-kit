@@ -33,7 +33,7 @@ Coding agents start from the root `AGENTS.md` (Claude Code reads it through `CLA
 Run these from the repo root:
 
 ```sh
-pnpm test          # core unit tests, @parser-kit/sql, @parser-kit/dbml and js-lite
+pnpm test          # core unit tests, @parser-kit/sql, @parser-kit/dbml, js-lite and the .claude hook
 pnpm types:check   # tsc --noEmit across every package
 pnpm lint          # biome
 pnpm lint:fix
