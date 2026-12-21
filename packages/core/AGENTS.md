@@ -1,5 +1,8 @@
 # AGENTS.md — @parser-kit/core
 
+Workspace rules, commands and the plan and PR review loops are in the root
+`AGENTS.md`; this file adds what is specific to this package.
+
 A generic, zod-like parser toolkit: describe a grammar as schema **values** and
 get the parser, the AST, and its TypeScript types out of one declaration
 (`Infer<typeof rule>` reads the output type the way `z.infer` does). The kit

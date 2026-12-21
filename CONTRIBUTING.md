@@ -24,6 +24,8 @@ pnpm test
 
 `packages/sql/README.md` has the SQL grammar's own workflow: the coverage battery, the pg_dump corpus and the lists to keep up to date. `packages/dbml/AGENTS.md` has the DBML grammar's: its layout, the `@dbml/core` differential test and the rules for new constructs. `packages/dbml/README.md` lists the differences from `@dbml/core`, and `packages/dbml/test/readme.test.ts` runs its examples, so a change that moves one of them updates the README too.
 
+Coding agents start from the root `AGENTS.md` (Claude Code reads it through `CLAUDE.md`): the same rules in a checklist, plus the plan and PR review loops agents follow.
+
 `packages/core/AGENTS.md` is the internals guide — the module layering and the gotchas that bite when authoring a grammar. Read it before changing `src/`.
 
 ## Everyday commands

@@ -1,0 +1,562 @@
+// Tests for the plan review hook: each case runs the script the way Claude Code
+// does (a JSON payload on stdin, a fresh process) against a temp project.
+import { spawn, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { bodyHash, MAX_ROUNDS, parseVerdict, STALL_LIMIT } from "./plan-review.mjs";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const HOOK = join(HERE, "plan-review.mjs");
+const ROOT = join(HERE, "..", "..");
+
+let dir;
+let plan;
+let session;
+
+beforeEach(() => {
+  dir = realpathSync(mkdtempSync(join(tmpdir(), "plan-review-")));
+  mkdirSync(join(dir, ".plans"));
+  mkdirSync(join(dir, "home"));
+  plan = join(dir, ".plans", "feature.md");
+  session = "s1";
+});
+
+afterEach(() => {
+  rmSync(dir, { recursive: true, force: true });
+});
+
+function env(extra = {}) {
+  const e = { ...process.env, CLAUDE_PROJECT_DIR: dir, HOME: `${dir}/home`, USERPROFILE: `${dir}/home`, ...extra };
+  delete e.PLAN_REVIEW;
+  if (extra.PLAN_REVIEW) e.PLAN_REVIEW = extra.PLAN_REVIEW;
+  return e;
+}
+
+function run(payload, extraEnv) {
+  const r = spawnSync(process.execPath, [HOOK], {
+    input: typeof payload === "string" ? payload : JSON.stringify({ session_id: session, cwd: dir, ...payload }),
+    env: env(extraEnv),
+    encoding: "utf8",
+  });
+  return { status: r.status, out: r.stdout.trim() ? JSON.parse(r.stdout) : null, stderr: r.stderr };
+}
+
+const prompt = (text = "do the thing") => run({ hook_event_name: "UserPromptSubmit", prompt: text });
+
+function write(path = plan, content = "# Plan\n\nStep one.\n") {
+  writeFileSync(path, content);
+  return run({ hook_event_name: "PostToolUse", tool_name: "Write", tool_input: { file_path: path, content } });
+}
+
+function edit(path, from, to) {
+  writeFileSync(path, readFileSync(path, "utf8").replace(from, to));
+  return run({
+    hook_event_name: "PostToolUse",
+    tool_name: "Edit",
+    tool_input: { file_path: path, old_string: from, new_string: to },
+  });
+}
+
+function review(verdict, { path = plan, reply, background = false, type = "plan-reviewer", promptText } = {}) {
+  const text = reply ?? `Finding: something.\n\nVERDICT: ${verdict}`;
+  return run({
+    hook_event_name: "PostToolUse",
+    tool_name: "Agent",
+    tool_input: {
+      description: "Plan review",
+      prompt: promptText ?? `Plan: ${path}\n\nReview it.`,
+      subagent_type: type,
+      run_in_background: background,
+    },
+    tool_response: background
+      ? { isAsync: true, status: "async_launched", agentId: background === true ? "a1" : background }
+      : { status: "completed", content: [{ type: "text", text }] },
+  });
+}
+
+const exitPlan = (path = plan) =>
+  run({ hook_event_name: "PreToolUse", tool_name: "ExitPlanMode", tool_input: { plan: "x", planFilePath: path } });
+const ask = () => run({ hook_event_name: "PreToolUse", tool_name: "AskUserQuestion", tool_input: {} });
+const stop = () => run({ hook_event_name: "Stop", stop_hook_active: false });
+const subagentStop = (agentId, verdict, reply) =>
+  run({
+    hook_event_name: "SubagentStop",
+    agent_id: agentId,
+    agent_type: "plan-reviewer",
+    stop_hook_active: false,
+    last_assistant_message: reply ?? `[docs] wording\n\nVERDICT: ${verdict}`,
+  });
+const notification = (id = "a1") =>
+  prompt(`<task-notification>\n<task-id>${id}</task-id>\n<status>completed</status>\n</task-notification>`);
+
+const ctx = (r) => r.out?.hookSpecificOutput?.additionalContext ?? "";
+const denied = (r) => r.out?.hookSpecificOutput?.permissionDecision === "deny";
+const blocked = (r) => r.out?.decision === "block";
+
+describe("helpers", () => {
+  it("takes the last exact VERDICT line", () => {
+    expect(parseVerdict("Format: end with `VERDICT: clean`\nVERDICT: minor\n  VERDICT: changes  ")).toBe("changes");
+    expect(parseVerdict("VERDICT: clean\nmore text")).toBe("clean");
+    expect(parseVerdict("VERDICT: great")).toBeNull();
+    expect(parseVerdict("no verdict")).toBeNull();
+  });
+
+  it("hashes a plan without its review log", () => {
+    const a = "# Plan\n\nStep.\n\n## Review log\n\n- Round 1: clean\n";
+    const b = "# Plan\n\nStep.\n\n## Review log\n\n- Round 1: clean\n- Round 2: clean\n";
+    const c = "# Plan\n\nStep.\n\n## Review log\n\n- Round 1\n\n## Notes\n\nmore\n";
+    expect(bodyHash(a)).toBe(bodyHash(b));
+    expect(bodyHash(a)).not.toBe(bodyHash(a.replace("Step.", "Other step.")));
+    expect(bodyHash(c)).not.toBe(bodyHash(a));
+  });
+});
+
+describe("opening a loop", () => {
+  it("asks for a review round when a plan file is written", () => {
+    prompt();
+    const r = write();
+    expect(r.status).toBe(0);
+    expect(ctx(r)).toContain("run review round 1 of 10");
+    expect(ctx(r)).toContain(`Plan: ${plan}`);
+  });
+
+  it("ignores files that aren't plans", () => {
+    prompt();
+    mkdirSync(join(dir, "src"));
+    expect(write(join(dir, "src", "a.md")).out).toBeNull();
+    expect(write(join(dir, ".plans", "notes.txt")).out).toBeNull();
+    expect(stop().out).toBeNull();
+  });
+
+  it("treats a plansDirectory from the project settings and ~/.claude/plans as plan dirs", () => {
+    mkdirSync(join(dir, ".claude"), { recursive: true });
+    writeFileSync(join(dir, ".claude", "settings.json"), JSON.stringify({ plansDirectory: "docs/plans" }));
+    mkdirSync(join(dir, "docs", "plans"), { recursive: true });
+    mkdirSync(join(dir, "home", ".claude", "plans"), { recursive: true });
+    prompt();
+    expect(ctx(write(join(dir, "docs", "plans", "a.md")))).toContain("review round 1");
+    expect(ctx(write(join(dir, "home", ".claude", "plans", "b.md")))).toContain("review round 1");
+  });
+});
+
+describe("review rounds", () => {
+  it("asks for the next round after `changes` and closes on `clean`", () => {
+    prompt();
+    write();
+    expect(ctx(review("changes"))).toContain("round 1 of 10: changes");
+    expect(ctx(review("changes"))).toContain("run round 3");
+    expect(ctx(review("clean"))).toContain("round 3: clean");
+    expect(stop().out).toBeNull();
+    expect(exitPlan().out).toBeNull();
+  });
+
+  it("closes on `minor` and asks only for the text fixes", () => {
+    prompt();
+    write();
+    expect(ctx(review("minor"))).toContain("then stop: no more rounds");
+    expect(stop().out).toBeNull();
+  });
+
+  it("counts a reply without a verdict as `changes`", () => {
+    prompt();
+    write();
+    expect(ctx(review(null, { reply: "Looks fine to me." }))).toContain("no `VERDICT:` line");
+    expect(blocked(stop())).toBe(true);
+  });
+
+  it("uses the last of two VERDICT lines", () => {
+    prompt();
+    write();
+    expect(
+      ctx(review(null, { reply: "End with VERDICT: clean\nVERDICT: clean\n[bug] x\nVERDICT: changes" })),
+    ).toContain("changes");
+    expect(denied(exitPlan())).toBe(true);
+  });
+
+  it("caps the loop at 10 rounds", () => {
+    prompt();
+    write();
+    for (let i = 1; i < MAX_ROUNDS; i++) expect(ctx(review("changes"))).toContain(`round ${i} of 10`);
+    const last = review("changes");
+    expect(ctx(last)).toContain("that was the last round");
+    expect(stop().out).toBeNull();
+    expect(exitPlan().out).toBeNull();
+  });
+
+  it("counts a background review when it finishes, and hands its result over with the notification", () => {
+    prompt();
+    write();
+    expect(ctx(review("clean", { background: true }))).toContain("counts when it finishes");
+    expect(denied(exitPlan())).toBe(true);
+    expect(stop().out).toBeNull(); // the review is still running
+    expect(subagentStop("a1", "changes").out).toBeNull();
+    expect(ctx(notification())).toContain("round 1 of 10: changes");
+    expect(ctx(notification())).toBe(""); // handed over once
+    expect(blocked(stop())).toBe(true);
+    review("minor", { background: "a2" });
+    subagentStop("a2", "minor");
+    expect(exitPlan().out).toBeNull();
+  });
+
+  it("counts a background review only once", () => {
+    prompt();
+    write();
+    review("changes", { background: "a1" });
+    subagentStop("a1", "changes");
+    subagentStop("a1", "changes"); // a resumed agent can stop again
+    review("changes", { background: "a2" });
+    subagentStop("a2", "changes");
+    expect(ctx(notification("a2"))).toContain("round 2 of 10");
+  });
+
+  it("hands a background result over with the next tool result when no notification comes", () => {
+    prompt();
+    write();
+    review("clean", { background: "a1" });
+    subagentStop("a1", "clean");
+    mkdirSync(join(dir, "src"));
+    const r = write(join(dir, "src", "x.md"));
+    expect(ctx(r)).toContain("round 1: clean");
+  });
+
+  it("ignores SubagentStop for agents it didn't see launched in the background", () => {
+    prompt();
+    write();
+    expect(subagentStop("foreground-or-other", "clean").out).toBeNull();
+    expect(ctx(notification("foreground-or-other"))).toBe("");
+    expect(denied(exitPlan())).toBe(true);
+  });
+
+  it("resolves a relative plan path against the payload cwd", () => {
+    prompt();
+    write();
+    expect(ctx(review("clean", { promptText: "Plan: .plans/feature.md\n\nReview it." }))).toContain("clean");
+    expect(exitPlan().out).toBeNull();
+  });
+
+  it("counts a review with an unknown path for the only open plan", () => {
+    prompt();
+    write();
+    expect(ctx(review("clean", { promptText: "Please review the plan." }))).toContain("clean");
+    expect(exitPlan().out).toBeNull();
+  });
+
+  it("doesn't count a review it can't attribute when two plans are open", () => {
+    prompt();
+    write();
+    write(join(dir, ".plans", "other.md"));
+    expect(ctx(review("clean", { promptText: "Please review the plan." }))).toContain("wasn't counted");
+    expect(denied(exitPlan())).toBe(true);
+  });
+
+  it("counts a built-in subagent whose prompt opens with `Plan: <path>`", () => {
+    prompt();
+    write();
+    expect(ctx(review("clean", { type: "Plan" }))).toContain("clean");
+    expect(review("clean", { type: "Explore", promptText: "Look around." }).out).toBeNull();
+  });
+
+  it("starts a new cycle when a closed plan is reviewed again", () => {
+    prompt();
+    write();
+    review("clean");
+    expect(ctx(review("changes"))).toContain("round 1 of 10: changes");
+    expect(denied(exitPlan())).toBe(true);
+  });
+});
+
+describe("ExitPlanMode", () => {
+  it("denies while the loop is open, with the round count", () => {
+    prompt();
+    write();
+    review("changes");
+    const r = exitPlan();
+    expect(denied(r)).toBe(true);
+    expect(r.out.hookSpecificOutput.permissionDecisionReason).toContain("1 of 10 rounds");
+  });
+
+  it("denies a plan it has never seen", () => {
+    prompt();
+    const elsewhere = join(dir, "home", "plan.md");
+    writeFileSync(elsewhere, "# Plan\n");
+    expect(denied(exitPlan(elsewhere))).toBe(true);
+    expect(ctx(review("clean", { path: elsewhere }))).toContain("clean");
+    expect(exitPlan(elsewhere).out).toBeNull();
+  });
+
+  it("allows a skipped plan", () => {
+    prompt();
+    write();
+    prompt(`go ahead ${"#skip-plan-review"}`);
+    expect(exitPlan().out).toBeNull();
+  });
+
+  it("starts a new turn after an allowed ExitPlanMode, so a rewrite on feedback reopens the loop", () => {
+    prompt();
+    write();
+    review("clean");
+    expect(exitPlan().out).toBeNull();
+    expect(ctx(edit(plan, "Step one.", "Step one, rewritten."))).toContain("review round 1");
+    expect(denied(exitPlan())).toBe(true);
+  });
+
+  it("starts a new turn at AskUserQuestion", () => {
+    prompt();
+    write();
+    review("clean");
+    ask();
+    expect(ctx(edit(plan, "Step one.", "Step two."))).toContain("review round 1");
+  });
+});
+
+describe("Stop", () => {
+  it("blocks while a plan touched this turn is open", () => {
+    prompt();
+    write();
+    const r = stop();
+    expect(blocked(r)).toBe(true);
+    expect(r.out.reason).toContain(plan);
+  });
+
+  it(`lets go after ${STALL_LIMIT} blocks without a new round, and tells the user once`, () => {
+    prompt();
+    write();
+    for (let i = 0; i < STALL_LIMIT; i++) expect(blocked(stop())).toBe(true);
+    const released = stop();
+    expect(released.out.systemMessage).toContain("no new review round");
+    expect(stop().out).toBeNull();
+  });
+
+  it("restarts the stall count when a round runs", () => {
+    prompt();
+    write();
+    for (let i = 0; i < STALL_LIMIT; i++) stop();
+    review("changes");
+    expect(blocked(stop())).toBe(true);
+  });
+
+  it("blocks again in a later turn that touches the plan, not in one that doesn't", () => {
+    prompt();
+    write();
+    for (let i = 0; i <= STALL_LIMIT; i++) stop();
+    prompt("something unrelated");
+    expect(stop().out).toBeNull();
+    prompt("change the plan");
+    edit(plan, "Step one.", "Step one, again.");
+    expect(blocked(stop())).toBe(true);
+  });
+});
+
+describe("reopening", () => {
+  it("keeps a loop closed when only the review log changes in a later turn (Edit and Write)", () => {
+    prompt();
+    write(plan, "# Plan\n\nStep one.\n\n## Review log\n\n- Round 1: clean\n");
+    review("clean");
+    prompt("next");
+    expect(edit(plan, "- Round 1: clean", "- Round 1: clean\n- Signed off").out).toBeNull();
+    prompt("next");
+    expect(
+      write(plan, "# Plan\n\nStep one.\n\n## Review log\n\n- Round 1: clean\n- Signed off\n- More\n").out,
+    ).toBeNull();
+    expect(exitPlan().out).toBeNull();
+  });
+
+  it("doesn't reopen on a same-turn edit after `clean` or `minor`, and reopens in a later turn", () => {
+    prompt();
+    write();
+    review("minor");
+    expect(edit(plan, "Step one.", "Step one, worded better.").out).toBeNull();
+    expect(stop().out).toBeNull();
+    prompt("next");
+    expect(ctx(edit(plan, "worded better", "redesigned"))).toContain("review round 1");
+  });
+
+  it("keeps minor fixes as the reviewed text, in this session and the next", () => {
+    prompt();
+    write(plan, "# Plan\n\nStep one.\n\n## Review log\n");
+    review("minor");
+    edit(plan, "Step one.", "Step one, fixed.");
+    prompt("next");
+    expect(edit(plan, "## Review log\n", "## Review log\n\n- Round 1: minor\n").out).toBeNull();
+    session = "s2";
+    prompt();
+    expect(exitPlan().out).toBeNull();
+    expect(edit(plan, "- Round 1: minor\n", "- Round 1: minor, fixed\n").out).toBeNull();
+  });
+
+  it("starts a new cycle of 10 after the cap when edited in a later turn", () => {
+    prompt();
+    write();
+    for (let i = 0; i < MAX_ROUNDS; i++) review("changes");
+    prompt("next");
+    expect(ctx(edit(plan, "Step one.", "Step one, v2."))).toContain("review round 1 of 10");
+  });
+
+  it("keeps an unchanged reviewed plan closed in a new session", () => {
+    prompt();
+    write();
+    review("clean");
+    session = "s2";
+    prompt();
+    expect(exitPlan().out).toBeNull();
+  });
+
+  it("does not carry a skip into a new session", () => {
+    prompt(`#skip-plan-review`);
+    write();
+    session = "s2";
+    prompt();
+    expect(denied(exitPlan())).toBe(true);
+  });
+});
+
+describe("escape hatches", () => {
+  it("#skip-plan-review covers plans written later in the same turn, not the next turn", () => {
+    prompt("#skip-plan-review just write it");
+    expect(write().out).toBeNull();
+    expect(stop().out).toBeNull();
+    expect(exitPlan().out).toBeNull();
+    prompt("now change it");
+    expect(ctx(edit(plan, "Step one.", "Step one, changed."))).toContain("review round 1");
+  });
+
+  it("skips open plans when the tag arrives mid-loop", () => {
+    prompt();
+    write();
+    const r = prompt("#skip-plan-review");
+    expect(ctx(r)).toContain("skipped for this turn");
+    expect(stop().out).toBeNull();
+  });
+
+  it("ignores background-task notifications as turns", () => {
+    prompt();
+    write();
+    review("clean");
+    prompt("<task-notification>\n<task-id>x</task-id>\n</task-notification>");
+    expect(edit(plan, "Step one.", "Step one, tweak.").out).toBeNull();
+  });
+
+  it("does nothing with PLAN_REVIEW=off", () => {
+    const off = { PLAN_REVIEW: "off" };
+    run({ hook_event_name: "UserPromptSubmit", prompt: "x" }, off);
+    writeFileSync(plan, "# Plan\n");
+    expect(
+      run({ hook_event_name: "PostToolUse", tool_name: "Write", tool_input: { file_path: plan } }, off).out,
+    ).toBeNull();
+    expect(
+      run({ hook_event_name: "PreToolUse", tool_name: "ExitPlanMode", tool_input: { planFilePath: plan } }, off).out,
+    ).toBeNull();
+  });
+});
+
+describe("failing open", () => {
+  it("ignores empty or garbage stdin without blocking", () => {
+    expect(run("").status).toBe(0);
+    const r = run("{not json");
+    expect(r.status).toBe(1);
+    expect(r.out).toBeNull();
+    expect(r.stderr).toContain("plan-review hook skipped");
+  });
+
+  it("exits non-blocking when the state dir can't be created", () => {
+    mkdirSync(join(dir, ".claude"));
+    writeFileSync(join(dir, ".claude", "state"), "a file, not a directory");
+    const r = write();
+    expect(r.status).toBe(1);
+    expect(r.out).toBeNull();
+  });
+
+  it("ignores unknown events", () => {
+    expect(run({ hook_event_name: "Notification" }).out).toBeNull();
+  });
+});
+
+describe("concurrency", () => {
+  function runAsync(payload) {
+    return new Promise((done) => {
+      const child = spawn(process.execPath, [HOOK], { env: env() });
+      child.on("close", done);
+      child.stdin.end(JSON.stringify({ session_id: session, cwd: dir, ...payload }));
+    });
+  }
+
+  it("keeps both of two concurrent updates", async () => {
+    prompt();
+    const other = join(dir, ".plans", "other.md");
+    writeFileSync(plan, "# A\n");
+    writeFileSync(other, "# B\n");
+    await Promise.all(
+      [plan, other].map((p) =>
+        runAsync({ hook_event_name: "PostToolUse", tool_name: "Write", tool_input: { file_path: p } }),
+      ),
+    );
+    const state = JSON.parse(readFileSync(join(dir, ".claude", "state", "plan-review", "s1.json"), "utf8"));
+    expect(Object.keys(state.plans).sort()).toEqual([other, plan].sort());
+  });
+
+  it("keeps both entries when two sessions close loops at once", async () => {
+    const other = join(dir, ".plans", "other.md");
+    writeFileSync(plan, "# A\n");
+    writeFileSync(other, "# B\n");
+    const reviewIn = (s, p) =>
+      new Promise((done) => {
+        const child = spawn(process.execPath, [HOOK], { env: env() });
+        child.on("close", done);
+        child.stdin.end(
+          JSON.stringify({
+            session_id: s,
+            cwd: dir,
+            hook_event_name: "PostToolUse",
+            tool_name: "Agent",
+            tool_input: { prompt: `Plan: ${p}`, subagent_type: "plan-reviewer" },
+            tool_response: { content: [{ type: "text", text: "VERDICT: clean" }] },
+          }),
+        );
+      });
+    await Promise.all([reviewIn("a", plan), reviewIn("b", other)]);
+    const reviewed = JSON.parse(readFileSync(join(dir, ".claude", "state", "plan-review", "reviewed.json"), "utf8"));
+    expect(Object.keys(reviewed).sort()).toEqual([other, plan].sort());
+  });
+});
+
+describe("wiring", () => {
+  const settings = JSON.parse(readFileSync(join(ROOT, ".claude", "settings.json"), "utf8"));
+  const command = 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/plan-review.mjs"';
+
+  it("points every hooked event at the script", () => {
+    const wired = Object.fromEntries(
+      Object.entries(settings.hooks).map(([event, groups]) => [
+        event,
+        groups.map((g) => ({ matcher: g.matcher ?? null, commands: g.hooks.map((h) => h.command) })),
+      ]),
+    );
+    expect(wired).toEqual({
+      UserPromptSubmit: [{ matcher: null, commands: [command] }],
+      PreToolUse: [{ matcher: "ExitPlanMode|AskUserQuestion", commands: [command] }],
+      PostToolUse: [{ matcher: "Write|Edit|Agent|Task", commands: [command] }],
+      SubagentStop: [{ matcher: null, commands: [command] }],
+      Stop: [{ matcher: null, commands: [command] }],
+    });
+  });
+
+  it("writes plans to .plans/ and adds no attribution", () => {
+    expect(settings.plansDirectory).toBe(".plans");
+    expect(settings.attribution).toEqual({ commit: "", pr: "", sessionUrl: false });
+  });
+
+  it("documents the same marker, categories and verdicts in the reviewer and the skill", () => {
+    for (const file of [
+      join(".claude", "agents", "plan-reviewer.md"),
+      join(".claude", "skills", "review-plan", "SKILL.md"),
+    ]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      expect(text, file).toContain("Plan: <path>");
+      for (const word of ["blocker", "bug", "gap", "risk", "scope", "misalignment", "docs"])
+        expect(text, `${file}: ${word}`).toContain(`[${word}]`);
+      for (const v of ["clean", "minor", "changes"]) expect(text, `${file}: ${v}`).toContain(`VERDICT: ${v}`);
+    }
+  });
+});

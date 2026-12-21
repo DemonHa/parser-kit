@@ -24,6 +24,8 @@ export default defineConfig({
       "packages/sql/test/**/*.test.ts",
       "packages/dbml/test/**/*.test.ts",
       "examples/**/*.test.ts",
+      // The Claude Code plan review hook (see AGENTS.md).
+      ".claude/hooks/*.test.mjs",
     ],
   },
 });

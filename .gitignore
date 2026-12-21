@@ -27,3 +27,8 @@ npm-debug.log*
 # Env
 .env
 .env.local
+
+# Agents: plan files, Claude Code hook state and personal settings
+.plans/
+.claude/state/
+.claude/settings.local.json

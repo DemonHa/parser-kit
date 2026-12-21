@@ -1,5 +1,8 @@
 # AGENTS.md — @parser-kit/dbml
 
+Workspace rules, commands and the plan and PR review loops are in the root
+`AGENTS.md`; this file adds what is specific to this package.
+
 A typed DBML parser built on `@parser-kit/core`. The incumbent, and the de facto
 spec, is [`@dbml/core`](https://www.npmjs.com/package/@dbml/core) 12.x (its
 `dbmlv2` parser). The package entry is a `dbml` object with `parse` and
@@ -125,6 +128,5 @@ fixtures reach the tarball.
   in the same change. `test/readme.test.ts` reads its code examples out of the
   README and runs them, and checks its prose claims with equivalent inputs, so
   keep the two in step.
-- **Before pushing**, run `pnpm lint`, `pnpm types:check`, `pnpm test` and
-  `pnpm build` from the repo root, plus `bash scripts/verify-packages.sh` when
-  packaging changes.
+- **Before pushing**, run the checks listed in the root `AGENTS.md`
+  (`verify-packages.sh` included).
