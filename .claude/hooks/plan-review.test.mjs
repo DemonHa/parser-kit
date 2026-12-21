@@ -232,6 +232,41 @@ describe("review rounds", () => {
     expect(ctx(r)).toContain("round 1: clean");
   });
 
+  it("keeps waiting for a background review across a question to the user", () => {
+    prompt();
+    write();
+    review("clean", { background: "a1" });
+    ask();
+    expect(stop().out).toBeNull();
+  });
+
+  it("asks to wait, not to start a round, when the plan changes while its review runs", () => {
+    prompt();
+    write();
+    review("clean", { background: "a1" });
+    expect(ctx(edit(plan, "Step one.", "Step one, changed."))).toContain("wait for its result");
+  });
+
+  it("keeps the loop open when the plan changed while a background review ran", () => {
+    prompt();
+    write();
+    review("clean", { background: "a1" });
+    edit(plan, "Step one.", "Step one, redesigned.");
+    subagentStop("a1", "clean");
+    expect(ctx(notification())).toContain("changed while");
+    expect(denied(exitPlan())).toBe(true);
+  });
+
+  it("doesn't count a review that names a file it doesn't know as a plan", () => {
+    prompt();
+    write();
+    mkdirSync(join(dir, "notes"));
+    writeFileSync(join(dir, "notes", "b.md"), "# B\n");
+    const r = review("clean", { promptText: `Plan: ${join(dir, "notes", "b.md")}` });
+    expect(ctx(r)).toContain("wasn't counted");
+    expect(denied(exitPlan())).toBe(true);
+  });
+
   it("ignores SubagentStop for agents it didn't see launched in the background", () => {
     prompt();
     write();

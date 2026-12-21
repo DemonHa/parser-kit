@@ -246,6 +246,8 @@ class PlanReview {
       p.blockedAtRound = null;
       if (carry && p.status === "open" && p.touchedTurn === previous) p.touchedTurn = this.state.turn;
     }
+    if (carry)
+      for (const q of Object.values(this.state.pending ?? {})) if (q.turn === previous) q.turn = this.state.turn;
     return null;
   }
 
@@ -282,6 +284,11 @@ class PlanReview {
       }
       this.reopen(p);
     }
+    if (Object.values(this.state.pending ?? {}).some((q) => q.path === path))
+      return context(
+        "PostToolUse",
+        `Plan file changed while its review is still running: wait for its result, then review the current text in another round.`,
+      );
     return context(
       "PostToolUse",
       `Plan file changed: ${path}. Before you finish, run review round ${p.round + 1} of ${MAX_ROUNDS}: launch a fresh \`${REVIEWER}\` subagent whose prompt starts with \`Plan: ${path}\` (see /review-plan).`,
@@ -296,7 +303,12 @@ class PlanReview {
     if (ti.subagent_type !== REVIEWER && !PLAN_LINE.test(firstLine)) return null;
     const named = PLAN_LINE.exec(prompt);
     let path = named ? normalize(named[1].replace(/^[`'"]|[`'"]$/g, ""), this.cwd) : null;
-    if (!path || !(path in this.state.plans || this.isPlanFile(path))) {
+    if (path && !(path in this.state.plans || this.isPlanFile(path)))
+      return context(
+        "PostToolUse",
+        `This review round wasn't counted: ${path} isn't a plan file (plans live in .plans/ or plan mode's directory).`,
+      );
+    if (!path) {
       const open = Object.entries(this.state.plans).filter(([, p]) => p.status === "open");
       if (open.length !== 1)
         return context(
@@ -312,7 +324,7 @@ class PlanReview {
       if (typeof id !== "string" || !id)
         return context("PostToolUse", "This background review can't be tracked; run the reviewer in the foreground.");
       this.state.pending ??= {};
-      this.state.pending[id] = { path, turn: this.state.turn };
+      this.state.pending[id] = { path, turn: this.state.turn, hash: this.hashOf(path) };
       this.plan(path).touchedTurn = this.state.turn;
       return context(
         "PostToolUse",
@@ -328,12 +340,15 @@ class PlanReview {
     if (!pending) return null;
     delete this.state.pending[id];
     this.state.notes ??= [];
-    this.state.notes.push(this.countRound(pending.path, String(this.input.last_assistant_message ?? "")));
+    this.state.notes.push(this.countRound(pending.path, String(this.input.last_assistant_message ?? ""), pending.hash));
     return null;
   }
 
-  /** Counts one review round for the plan; returns what the agent should do next. */
-  countRound(path, reply) {
+  /**
+   * Counts one review round for the plan; returns what the agent should do next.
+   * `reviewedHash` is the plan's text as the reviewer saw it (background reviews).
+   */
+  countRound(path, reply, reviewedHash) {
     const p = this.plan(path);
     if (p.status !== "open") this.reopen(p); // a voluntary extra review starts a new cycle
     const parsed = parseVerdict(reply);
@@ -344,6 +359,12 @@ class PlanReview {
     p.stalls = 0;
     p.blockedAtRound = null;
     const missing = parsed ? "" : " The reviewer gave no `VERDICT:` line, so the round counts as `changes`.";
+    if (verdict !== "changes" && reviewedHash !== undefined && reviewedHash !== this.hashOf(path)) {
+      if (p.round < MAX_ROUNDS)
+        return `Plan review round ${p.round} of ${MAX_ROUNDS}: ${verdict}, but the plan changed while the review ran, so the loop stays open. Run round ${p.round + 1} on the current text.`;
+      this.close(path, p, "capped");
+      return `Plan review round ${p.round}: ${verdict} on an older version of the plan, and that was the last round (cap ${MAX_ROUNDS}). Tell the user the latest changes weren't reviewed.`;
+    }
     if (verdict === "clean") {
       this.close(path, p, "closed");
       return `Plan review round ${p.round}: clean. The loop is done; don't run more rounds.`;
