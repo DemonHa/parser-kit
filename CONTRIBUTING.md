@@ -19,6 +19,7 @@ pnpm test
 | `packages/sql` | `@parser-kit/sql` — the published SQL parser, one directory per dialect under `src/` (PostgreSQL in `src/postgres/`, exported as the `postgres` object and the `@parser-kit/sql/postgres` subpath), plus its benchmarks, the PostgreSQL coverage battery and the pg_dump corpus |
 | `packages/dbml` | `@parser-kit/dbml` — the published DBML parser, one grammar module per construct under `src/grammar/`, plus its corpus, parity goldens, differential test against `@dbml/core` and benchmarks |
 | `examples/js-lite` | A JavaScript subset. Not published |
+| `plugins/parser-kit` | The Claude Code plugin (marketplace in `.claude-plugin/`) with agent skills for the packages' users. `test/skills/` tests it; the rules are in `AGENTS.md` under "Agent skills" |
 
 `packages/*` means "things this repo publishes". `@parser-kit/sql`, `@parser-kit/dbml` and the js-lite example import `@parser-kit/core` by name the way you would. Tests and typechecks resolve that specifier to core's **source**, so you never need to build before running them; the grammar packages' own builds resolve it to core's build output, which the root `pnpm build` produces first.
 

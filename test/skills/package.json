@@ -1,0 +1,14 @@
+{
+  "name": "@parser-kit/skills-test",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Keeps the agent skills in plugins/parser-kit in sync with the packages. Not published.",
+  "type": "module",
+  "scripts": {
+    "types:check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

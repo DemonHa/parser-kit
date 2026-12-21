@@ -14,7 +14,7 @@
     "bench:save": "vitest bench --run --outputJson=bench-baseline.json && node scripts/normalize-baseline.mjs",
     "bench:compare": "vitest bench --run --compare=bench-baseline.json",
     "changeset": "changeset",
-    "changeset:version": "changeset version && pnpm install --lockfile-only",
+    "changeset:version": "changeset version && pnpm install --lockfile-only && node scripts/sync-skill-versions.mjs",
     "changeset:publish": "pnpm build && pnpm -r publish --access public --no-git-checks",
     "prepare": "husky"
   },

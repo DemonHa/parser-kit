@@ -1,0 +1,80 @@
+---
+name: parser-kit-sql
+description: "Parse, analyse, rewrite, print or format PostgreSQL in JavaScript/TypeScript with @parser-kit/sql: SQL or whole psql / pg_dump scripts to a typed, span-annotated AST, error recovery for editors, AST back to SQL, and a comment-keeping formatter. Use when the project depends on @parser-kit/sql or the user wants to adopt it for PostgreSQL tooling (linters, migration checks, query rewriting, SQL editors), or is moving from node-sql-parser. PostgreSQL only: other SQL dialects are not supported yet."
+license: MIT
+metadata:
+  package: "@parser-kit/sql"
+  package-version: "0.1.0"
+---
+
+# Using @parser-kit/sql
+
+A typed SQL parser built on `@parser-kit/core`. Its only dialect so far is **PostgreSQL 17**. MySQL, SQLite, T-SQL and the rest are not supported: don't use it for them.
+
+## Read first
+
+- **`node_modules/@parser-kit/sql/README.md`** documents the installed version: the API, the AST conventions, what is and isn't supported, and the printer's and formatter's guarantees. When it and this skill disagree, the README wins. The installed version is in `node_modules/@parser-kit/sql/package.json`.
+- The AST types are the documentation of each node's shape: read them in `node_modules/@parser-kit/sql/build/esm/postgres/` (declarations) or, with comments, in `node_modules/@parser-kit/sql/src/postgres/grammar.ts`. Search that file for the node `kind` you need; it is large.
+- Tested, runnable examples: [references/recipes.md](references/recipes.md).
+
+## Pick the entry
+
+| Import | Gives |
+|---|---|
+| `@parser-kit/sql/postgres` | `postgres` (parse, print, format) and every AST type unqualified (`Stmt`, `Query`, `Expr`, `ScriptItem`, …), plus `StringifyOptions`, `StringifyScriptOptions`, `StringifyInput`, `StringifyScriptInput`, `FormatOptions`, `PostgresDialect`, `PostgresParser`, `PostgresTokenType`, `Diagnosis` and `NotPrintableError`. The usual choice. |
+| `@parser-kit/sql` | The same `postgres` object and `NotPrintableError`, with the AST types under the `Postgres` namespace (`Postgres.Stmt`), since each future dialect has its own `Stmt`. |
+| `@parser-kit/sql/postgres/parser` | A parse-only `postgres` (a `PostgresParser`, no `stringify` / `stringifyScript` / `format`) and the same types. Use it in bundles that only parse: the printer and formatter add about 27 KB min+gz to the parser's 57 KB. |
+
+`ParseError` and `stripSpans` come from `@parser-kit/core`. If you import them, add `@parser-kit/core` to your own dependencies in a range that matches the one `@parser-kit/sql` declares, so both resolve to one copy; otherwise `instanceof ParseError` can fail.
+
+## The API
+
+| Call | Reads | Returns |
+|---|---|---|
+| `postgres.parse(sql)` | SQL as the server receives it | `Stmt[]`, or throws the first `ParseError` |
+| `postgres.diagnose(sql)` | the same, recovering at each `;` | `{ ast: Stmt[], errors: ParseError[] }` (a `Diagnosis<Stmt[]>`), never throws |
+| `postgres.parseScript(text)` | a psql script: meta-commands (`\connect`), `COPY … FROM stdin` rows, pg_dump output | `ScriptItem[]` (`Stmt` or `PsqlMeta`) |
+| `postgres.diagnoseScript(text)` | the same, also recovering at meta-command lines | `{ ast: ScriptItem[], errors }` |
+| `postgres.stringify(node, options?)` | `Stmt[]`, one statement, an expression or a type, parsed or hand-built | canonical SQL |
+| `postgres.stringifyScript(items, options?)` | `parseScript`'s items | a psql script |
+| `postgres.format(text, options?)` | a psql script | the script reformatted, **comments kept** |
+| `postgres.lexer` / `postgres.scriptLexer` | text | tokens, comments included, for highlighters |
+
+The methods don't use `this`, so `const { parse } = postgres` and `sources.map(postgres.parse)` work.
+
+## Workflow
+
+1. **Choose `parse` or `parseScript`.** A meta-command or COPY data is an error for `parse`, as it is for the server. Use `parseScript` for `.sql` files run by psql, migrations and dumps.
+2. **Choose throwing or recovering.** `parse` for trusted input and CLIs; `diagnose` / `diagnoseScript` for editors and linters, to report every error and keep the rest.
+3. **Walk the tree with `switch (node.kind)`.** Every node is a member of a discriminated union, so TypeScript narrows each case. Check the type in `grammar.ts` rather than guessing a shape.
+4. **To rewrite, mutate or build a tree, then `postgres.stringify` it.** To reformat text and keep its comments, use `postgres.format` instead.
+5. **Test** with `stripSpans` from `@parser-kit/core` when comparing trees, and pin printed SQL as exact strings.
+
+## AST conventions that trip agents
+
+The full list is the README's [AST conventions](https://github.com/DemonHa/parser-kit/blob/main/packages/sql/README.md#ast-conventions) section.
+
+- **Names are `string[]`**, one element per dotted part, folded to lower case unless quoted: `MyTable` gives `["mytable"]`, `"MyTable"` gives `["MyTable"]`, `s.t` gives `["s", "t"]`. Compare against folded names.
+- **Absent fields differ by age.** The original fields are always present, with `null` or `false` when the clause isn't written (`where: null`, `ifExists: false`). Fields added later are **left out** when absent, never `null`, and flags typed `?: true` are `true` or missing. Test them with `"field" in node` or `=== true`, not `!== null`.
+- **Only some nodes have spans:** statements, expressions, column definitions and constraints. Select items, FROM items, CTE entries and ORDER BY items don't.
+- **Numbers** are `{ kind: "number", value }`, plus `raw` (the literal's text) when `value` alone loses something: `1.50`, `1e2`, `007`, or values beyond 2^53. Use `raw` when it's there.
+- **Strings are decoded**: `E'\x41'` and `'A'` both give `value: "A"`.
+- **Comments are not in the AST.** `postgres.format` keeps them; `stringify` can't.
+- **A set operation's tail sits on the `setOp` node.** In `SELECT … UNION SELECT … ORDER BY x LIMIT 5`, `orderBy` and `limit` are on the `setOp` node, not on the right arm. On a `setOp` they're optional fields; on a `select` they're `null` when absent.
+- **Where a `WITH` lands.** A `WITH` usually lands on the leftmost `SELECT` arm (`with_`), and on the `setOp` node only when that arm has its own.
+- **A list still open at end of input is an error.** `INSERT INTO t VALUES (1` fails rather than closing the list.
+
+## Printing and formatting
+
+- `stringify` output is **canonical**: keyword case, quoting, spacing and spellings come from the options and the tree, never from the original text (`cast(a as int)` prints `a::int`). Options (`StringifyOptions`): `width` (default `Infinity`, one line per statement), `indent`, `keywordCase`, `identifierQuote`, `semicolons`, `strings`.
+- **The guarantee is at tree level.** Printing a parsed tree and parsing the result gives the same tree back, spans aside. A few spellings that share a tree print in a form that can change meaning; they're listed under "Known limits" in the README.
+- **Hand-built trees are printed as they are, not validated.** A shape the parser never produces may print SQL that doesn't parse. A number node with no `raw` and a `NaN` value throws a `TypeError`. `NotPrintableError` is thrown for a statement kind the printer can't print. None exist today, but catch it if you print arbitrary trees.
+- `format` places comments at statement level (a comment inside a statement moves to just before it). It **throws the first `ParseError`** on text that doesn't parse, so it can't format a broken buffer in an editor.
+
+## Limits
+
+- **Not a validator.** It parses; it doesn't resolve names or types, and it accepts some SQL PostgreSQL rejects. Run the SQL against PostgreSQL when correctness matters.
+- **Coverage is nearly all of PostgreSQL 17.** Before promising support for a rare statement, check the README's "Not yet supported", "Known wrong ASTs" and "Accepted, but PostgreSQL rejects" lists, or try it with `postgres.diagnose`.
+- **Coming from node-sql-parser:** `astify` is `postgres.parse` and `sqlify` is `postgres.stringify`, but the AST is entirely different. Rewrite tree-walking code against these types; don't adapt the old shapes.
+
+Report bugs at <https://github.com/DemonHa/parser-kit/issues>.

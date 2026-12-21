@@ -685,6 +685,17 @@ pnpm bench:save                                                          # re-re
 
 The committed `bench-baseline.json` covers every bench file: the per-construct corpus, the large files, the pagila dump and the workloads. It was recorded in the same run as the tables above (its keys were renamed, not re-measured, when the bench files took the `postgres` name), so `bench:compare` shows a delta for every group. Benchmarks don't run in CI.
 
+## Using with AI coding agents
+
+The [parser-kit repository](https://github.com/DemonHa/parser-kit) is a Claude Code plugin marketplace whose `parser-kit` plugin includes a `parser-kit-sql` skill: it teaches a coding agent the workflow, API and pitfalls of `@parser-kit/sql`, and points it at this README. In Claude Code:
+
+```sh
+/plugin marketplace add DemonHa/parser-kit
+/plugin install parser-kit@parser-kit
+```
+
+For other agents, and for team setup, see [Using with AI coding agents](https://github.com/DemonHa/parser-kit#using-with-ai-coding-agents).
+
 ## Contributing
 
 Run everything from the repository root (`pnpm test`, `pnpm types:check`, `pnpm lint`). The repo-wide workflow is in [CONTRIBUTING.md](https://github.com/DemonHa/parser-kit/blob/main/CONTRIBUTING.md). Specific to this grammar:

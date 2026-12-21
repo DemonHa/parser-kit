@@ -1,6 +1,8 @@
 packages:
   - "packages/*"
   - "examples/*"
+  # Private test package for the agent skills in plugins/parser-kit.
+  - "test/skills"
 
 # Single source of truth for dependency versions across the workspace.
 # `catalog:` specifiers are replaced with these literals at publish time by

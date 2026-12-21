@@ -60,6 +60,31 @@ Two real grammars double as the kit's genericity and integration tests — and t
 - **[`examples/js-lite/`](examples/js-lite/)** — a JavaScript subset: `const`/`let`, functions, control flow, full expression precedence, arrow functions, template literals. Exercises root-rule dispatch, backtracking, and lexer modes. Not published.
 - **[`packages/sql/`](packages/sql/)** — the PostgreSQL grammar behind `@parser-kit/sql` (in `src/postgres/`): DDL, DML (`MERGE`, `COPY`, upserts), `SELECT` with CTEs and window functions, access control and utility statements, folded identifiers, dollar-quoted strings, keyword operators. The largest grammar in the repo, and the one to read for keyword tiers, Pratt operator tables, hand-written `custom` rules, backtracking and error recovery on a real language.
 
+## Using with AI coding agents
+
+The repository is also a Claude Code plugin marketplace. Its `parser-kit` plugin holds three [Agent Skills](https://agentskills.io), `parser-kit-core`, `parser-kit-sql` and `parser-kit-dbml`, that teach a coding agent to use the packages in your project: when to reach for each one, the workflow, the API, the pitfalls and how to test. They point the agent at the package README in `node_modules`, which matches your installed version.
+
+In Claude Code:
+
+```sh
+/plugin marketplace add DemonHa/parser-kit
+/plugin install parser-kit@parser-kit
+```
+
+[`plugins/parser-kit/README.md`](plugins/parser-kit/README.md) covers the rest: installing for a whole team through `.claude/settings.json`, updating, and copying the skills into `.agents/skills/` or `.claude/skills/` for other agents that read Agent Skills.
+
+For an agent without skill support, paste this into your project's `AGENTS.md` (or the file your agent reads):
+
+```markdown
+## parser-kit
+
+This project uses @parser-kit/sql (PostgreSQL parser, printer and formatter), @parser-kit/dbml (DBML parser)
+and/or @parser-kit/core (parser toolkit). Before writing code against them, read
+node_modules/@parser-kit/<package>/README.md, which matches the installed version, and the installed type
+declarations. Don't guess AST shapes: check the README's AST section ("AST conventions" in sql,
+"The AST at a glance" in dbml), and compare trees in tests with stripSpans from @parser-kit/core.
+```
+
 ## Development
 
 ```sh

@@ -32,3 +32,6 @@ npm-debug.log*
 .plans/
 .claude/state/
 .claude/settings.local.json
+
+# Block modules the agent-skill tests generate (test/skills/blocks.test.ts)
+test/skills/.generated/

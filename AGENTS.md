@@ -13,6 +13,7 @@ The guide for coding agents (Claude Code, Codex, Cursor, Copilot and others) wor
 | `scripts/verify-packages.sh` | Packs and checks every tarball (contents, manifests, ESM/CJS/TS imports, size budgets) |
 | `.github/workflows` | `ci.yml` (lint, types, tests on Node 18–24, the Package job) and `release.yml` |
 | `.claude/` | Claude Code settings, the plan review hook, reviewer subagents and skills |
+| `plugins/parser-kit`, `.claude-plugin/` | The Claude Code plugin and marketplace: agent skills for people using the packages, tested by `test/skills/` |
 
 **Before changing a package, read its `AGENTS.md`** (`packages/core/AGENTS.md`, `packages/sql/AGENTS.md`, `packages/dbml/AGENTS.md`). They hold the internals, layout and rules this file doesn't repeat. Not every tool loads them on its own.
 
@@ -22,7 +23,7 @@ Run from the repo root (Node >= 18 for published code; pnpm via `corepack enable
 
 ```sh
 pnpm install
-pnpm test                         # every suite: core, sql, dbml, js-lite and the .claude hook
+pnpm test                         # every suite: core, sql, dbml, js-lite, the .claude hook and the agent skills
 pnpm types:check                  # tsc --noEmit in every package
 pnpm lint                         # biome; pnpm lint:fix to apply fixes
 pnpm build                        # packages/*/build
@@ -86,6 +87,17 @@ How to run it (Claude Code: `/review-pr`, with the `code-reviewer` subagent):
 3. **Reviewers are scoped to the PR's purpose.** Out-of-scope findings go to a "Follow-ups" list in the PR body, not into the loop. Without these two rules the loops don't converge.
 4. Run the pre-push checks, push, open the PR against `main` (title in conventional-commit form; body: summary, approach, tests, follow-ups; no attribution).
 5. Wait for CI to go green and fix any failure. Then validate each review comment: fix it (with a failing-first test for code) or reply why not, and resolve the thread.
+
+## Agent skills
+
+`plugins/parser-kit/` is a Claude Code plugin, listed by the marketplace in `.claude-plugin/marketplace.json`. Its skills (`skills/parser-kit-{core,sql,dbml}/`) teach coding agents in *other* projects to use the published packages; they are not instructions for working on this repo. `test/skills/` keeps them honest: it type-checks and runs every `ts` block (`// → value` and `// throws: message` comments are assertions), checks the frontmatter against the Agent Skills spec and the links, and checks that every public export and dialect method is covered or allowlisted with a reason.
+
+- **A change to a package's public API or documented behaviour updates its skill in the same PR.** The skills test fails on a new export or method nobody has covered, and on an example that no longer runs.
+- **Mark API that isn't on npm yet `(unreleased)`.** The plugin follows `main`, but users run the released package. The marker is allowed only while a pending changeset names that package, and `pnpm changeset:version` (`scripts/sync-skill-versions.mjs`) turns it into `(since X.Y.Z)` and bumps each skill's `metadata.package-version` in the release PR.
+- **Use only spec frontmatter fields** (`name`, `description`, `license`, `compatibility`, `metadata`, `allowed-tools`), so the skills also work outside Claude Code.
+- **Links:** relative links stay inside their own skill folder. Point anywhere else with a `https://github.com/DemonHa/parser-kit/blob/main/…` URL or a `node_modules/@parser-kit/<pkg>/…` path that the package publishes.
+- The plugin has no `version`, on purpose: Claude Code versions it by commit. Plugin-only changes need no changeset.
+- Before a PR that touches the plugin, also run `claude plugin validate .` and `claude plugin validate plugins/parser-kit`. The only expected warning is the missing version.
 
 ## More
 

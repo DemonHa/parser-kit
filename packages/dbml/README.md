@@ -215,6 +215,17 @@ Measured with vitest bench against `@dbml/core` 12.1.0 and `@dbml/parse` 12.1.0,
 
 From a clone of the repository root: `pnpm vitest bench --run packages/dbml/bench`.
 
+## Using with AI coding agents
+
+The [parser-kit repository](https://github.com/DemonHa/parser-kit) is a Claude Code plugin marketplace whose `parser-kit` plugin includes a `parser-kit-dbml` skill: it teaches a coding agent the workflow, API and pitfalls of `@parser-kit/dbml`, and points it at this README. In Claude Code:
+
+```sh
+/plugin marketplace add DemonHa/parser-kit
+/plugin install parser-kit@parser-kit
+```
+
+For other agents, and for team setup, see [Using with AI coding agents](https://github.com/DemonHa/parser-kit#using-with-ai-coding-agents).
+
 ## Contributing
 
 Run everything from the repository root (`pnpm test`, `pnpm types:check`, `pnpm lint`). The repo-wide workflow is in [CONTRIBUTING.md](https://github.com/DemonHa/parser-kit/blob/main/CONTRIBUTING.md), and the package's layout and rules are in [`AGENTS.md`](https://github.com/DemonHa/parser-kit/blob/main/packages/dbml/AGENTS.md).
