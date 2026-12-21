@@ -23,7 +23,7 @@ A typed SQL parser built on `@parser-kit/core`. Its only dialect so far is **Pos
 |---|---|
 | `@parser-kit/sql/postgres` | `postgres` (parse, print, format) and every AST type unqualified (`Stmt`, `Query`, `Expr`, `ScriptItem`, …), plus `StringifyOptions`, `StringifyScriptOptions`, `StringifyInput`, `StringifyScriptInput`, `FormatOptions`, `PostgresDialect`, `PostgresParser`, `PostgresTokenType`, `Diagnosis` and `NotPrintableError`. The usual choice. |
 | `@parser-kit/sql` | The same `postgres` object, `NotPrintableError`, `PostgresDialect`, `PostgresParser`, `PostgresTokenType` and `Diagnosis`, with the AST types under the `Postgres` namespace (`Postgres.Stmt`), since each future dialect has its own `Stmt`. The printer's option and input types (`StringifyOptions`, `FormatOptions`, …) are exported from `@parser-kit/sql/postgres` only. |
-| `@parser-kit/sql/postgres/parser` | A parse-only `postgres` (a `PostgresParser`, no `stringify` / `stringifyScript` / `format`) and the same types. Use it in bundles that only parse: the printer and formatter add about 27 KB min+gz to the parser's 57 KB. |
+| `@parser-kit/sql/postgres/parser` | A parse-only `postgres` (a `PostgresParser`, no `stringify` / `stringifyScript` / `format`), the AST types, `Diagnosis`, `PostgresParser` and `PostgresTokenType`, but none of the printer's types, `PostgresDialect` or `NotPrintableError`. Use it in bundles that only parse: the printer and formatter add about 27 KB min+gz to the parser's 57 KB. |
 
 `ParseError` and `stripSpans` come from `@parser-kit/core`. If you import them, add `@parser-kit/core` to your own dependencies in a range that matches the one `@parser-kit/sql` declares, so both resolve to one copy; otherwise `instanceof ParseError` can fail.
 

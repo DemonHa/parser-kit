@@ -32,10 +32,9 @@ To offer it to everyone on a project, commit this to the project's `.claude/sett
 
 ## Updates
 
-The plugin has no version number: Claude Code tracks it by commit, so every change merged to `main` is an update. Third-party marketplaces don't update automatically unless you turn that on in `/plugin` (Marketplaces tab). To update by hand:
+The plugin has no version number: Claude Code tracks it by commit, so every change merged to `main` is an update. Third-party marketplaces don't update automatically unless you turn that on in `/plugin` (Marketplaces tab). To update by hand, run this; it fetches the marketplace first:
 
 ```sh
-claude plugin marketplace update parser-kit
 claude plugin update parser-kit@parser-kit
 ```
 

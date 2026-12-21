@@ -174,7 +174,7 @@ postgres.stringify(stmts); // → "SELECT a, b FROM t WHERE x = 1 AND y IN (1, 2
 const pretty: StringifyOptions = { width: 30, keywordCase: "lower" };
 postgres.stringify(stmts, pretty); // → "select a, b\nfrom t\nwhere x = 1 and y in (1, 2, 3)\norder by a;"
 
-// One expression, or one statement without its `;`.
+// Print one expression; `semicolons: "never"` leaves out the `;` after statements.
 const [select] = stmts;
 select?.kind === "select" && select.where && postgres.stringify(select.where); // → "x = 1 AND y IN (1, 2, 3)"
 postgres.stringify(stmts, { semicolons: "never" }); // → "SELECT a, b FROM t WHERE x = 1 AND y IN (1, 2, 3) ORDER BY a"
