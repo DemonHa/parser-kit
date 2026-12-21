@@ -248,6 +248,17 @@ describe("review rounds", () => {
     expect(ctx(notification("a2"))).toBe(""); // already handed over
   });
 
+  it("caps the loop when round 10 comes back clean on an older version of the plan", () => {
+    prompt();
+    write();
+    for (let i = 1; i < MAX_ROUNDS; i++) review("changes");
+    review("clean", { background: "a1" });
+    edit(plan, "Step one.", "Step one, late change.");
+    subagentStop("a1", "clean");
+    expect(ctx(notification())).toContain("weren't reviewed");
+    expect(exitPlan().out).toBeNull();
+  });
+
   it("says to wait at ExitPlanMode while the plan's review runs", () => {
     prompt();
     write();
@@ -506,6 +517,17 @@ describe("escape hatches", () => {
     expect(ctx(write())).toBe("");
     expect(denied(exitPlan())).toBe(false);
     expect(blocked(stop())).toBe(false);
+  });
+
+  it("drops a running background review when the user skips", () => {
+    prompt();
+    write();
+    review("changes", { background: "a1" });
+    stop();
+    prompt("#skip-plan-review just go");
+    subagentStop("a1", "changes");
+    expect(ctx(notification())).toBe("");
+    expect(exitPlan().out).toBeNull();
   });
 
   it("skips open plans when the tag arrives mid-loop", () => {

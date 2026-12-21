@@ -240,8 +240,12 @@ class PlanReview {
     p.status = status;
     p.closedTurn = this.state.turn;
     p.hash = this.hashOf(path);
-    if (status === "skipped") delete this.reviewed[path];
-    else if (p.hash) this.reviewed[path] = p.hash;
+    if (status === "skipped") {
+      delete this.reviewed[path];
+      // A review still running for a skipped plan must not reopen it when it finishes.
+      for (const [id, q] of Object.entries(this.state.pending ?? {}))
+        if (q.path === path) delete this.state.pending[id];
+    } else if (p.hash) this.reviewed[path] = p.hash;
   }
 
   reopen(p) {
