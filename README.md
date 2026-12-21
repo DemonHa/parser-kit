@@ -89,7 +89,7 @@ declarations. Don't guess AST shapes: check the README's AST section ("AST conve
 
 ```sh
 pnpm install
-pnpm test          # core unit tests, @parser-kit/sql, @parser-kit/dbml, js-lite and the .claude hook
+pnpm test          # core unit tests, @parser-kit/sql, @parser-kit/dbml, js-lite, the .claude hook and the agent skills
 pnpm types:check
 pnpm lint
 pnpm build

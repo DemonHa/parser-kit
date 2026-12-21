@@ -97,7 +97,7 @@ How to run it (Claude Code: `/review-pr`, with the `code-reviewer` subagent):
 - **Use only spec frontmatter fields** (`name`, `description`, `license`, `compatibility`, `metadata`, `allowed-tools`), so the skills also work outside Claude Code.
 - **Links:** relative links stay inside their own skill folder. Point anywhere else with a `https://github.com/DemonHa/parser-kit/blob/main/…` URL or a `node_modules/@parser-kit/<pkg>/…` path that the package publishes.
 - The plugin has no `version`, on purpose: Claude Code versions it by commit. Plugin-only changes need no changeset.
-- Before a PR that touches the plugin, also run `claude plugin validate .` and `claude plugin validate plugins/parser-kit`. The only expected warning is the missing version.
+- Before a PR that touches the plugin, also run `claude plugin validate .` and `claude plugin validate plugins/parser-kit`. The expected warnings are the missing version (on purpose) and, from the plugin-directory checks, the missing icon (the plugin isn't submitted to that directory).
 
 ## More
 
