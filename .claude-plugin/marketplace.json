@@ -1,0 +1,13 @@
+{
+  "name": "parser-kit",
+  "owner": { "name": "DemonHa", "url": "https://github.com/DemonHa" },
+  "description": "Agent skills for the parser-kit npm packages: @parser-kit/core, @parser-kit/sql and @parser-kit/dbml.",
+  "plugins": [
+    {
+      "name": "parser-kit",
+      "source": "./plugins/parser-kit",
+      "description": "Skills that teach coding agents to use @parser-kit/core (grammar toolkit), @parser-kit/sql (PostgreSQL parser, printer and formatter) and @parser-kit/dbml (DBML parser).",
+      "category": "development"
+    }
+  ]
+}

@@ -150,6 +150,15 @@ importers:
         specifier: 'catalog:'
         version: 3.2.7(@types/node@26.4.0)(jiti@2.6.1)(yaml@2.9.0)
 
+  test/skills:
+    devDependencies:
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+      vitest:
+        specifier: 'catalog:'
+        version: 3.2.7(@types/node@26.4.0)(jiti@2.6.1)(yaml@2.9.0)
+
 packages:
 
   '@babel/code-frame@7.29.7':

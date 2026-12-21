@@ -16,6 +16,19 @@ export default defineConfig({
       },
       { find: "@parser-kit/core/print", replacement: resolve(import.meta.dirname, "packages/core/src/print/index.ts") },
       { find: "@parser-kit/core", replacement: resolve(import.meta.dirname, "packages/core/src/index.ts") },
+      // sql and dbml by name, for the agent-skill examples (test/skills), which
+      // import them the way a consumer does. Their own tests import relative
+      // paths. Subpaths first, as above.
+      {
+        find: "@parser-kit/sql/postgres/parser",
+        replacement: resolve(import.meta.dirname, "packages/sql/src/postgres/parser.ts"),
+      },
+      {
+        find: "@parser-kit/sql/postgres",
+        replacement: resolve(import.meta.dirname, "packages/sql/src/postgres/index.ts"),
+      },
+      { find: "@parser-kit/sql", replacement: resolve(import.meta.dirname, "packages/sql/src/index.ts") },
+      { find: "@parser-kit/dbml", replacement: resolve(import.meta.dirname, "packages/dbml/src/index.ts") },
     ],
   },
   test: {
@@ -26,6 +39,8 @@ export default defineConfig({
       "examples/**/*.test.ts",
       // The Claude Code plan review hook (see AGENTS.md).
       ".claude/hooks/*.test.mjs",
+      // The agent skills in plugins/parser-kit: examples, frontmatter, links, coverage.
+      "test/skills/*.test.ts",
     ],
   },
 });

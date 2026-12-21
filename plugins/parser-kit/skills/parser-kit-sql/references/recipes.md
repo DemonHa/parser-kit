@@ -1,0 +1,238 @@
+# @parser-kit/sql recipes
+
+Every block below is a complete module that the parser-kit repo type-checks and runs against the current source. A line ending in `// → value` states what the expression on that line evaluates to, and `// throws: message` the `ParseError` message it throws. The recipes take SQL as a string; read files with your runtime's own API.
+
+## Contents
+
+- [Parse, and handle errors](#parse-and-handle-errors)
+- [Editor diagnostics](#editor-diagnostics)
+- [The tables a query reads](#the-tables-a-query-reads)
+- [Cap the rows a query returns](#cap-the-rows-a-query-returns)
+- [A schema from CREATE TABLE statements](#a-schema-from-create-table-statements)
+- [Print and format](#print-and-format)
+- [psql scripts and pg_dump output](#psql-scripts-and-pg_dump-output)
+- [Tokens for highlighting](#tokens-for-highlighting)
+
+## Parse, and handle errors
+
+```ts
+import { ParseError } from "@parser-kit/core";
+import { postgres, type Stmt } from "@parser-kit/sql/postgres";
+
+const [stmt]: Stmt[] = postgres.parse("SELECT id, name FROM users WHERE id = $1");
+stmt?.kind; // → "select"
+stmt?.kind === "select" && stmt.where?.kind; // → "binary"
+
+postgres.parse("SELECT 1; SELECT 2;").length; // → 2
+postgres.parse("SELECT FROM t WHERE x AND"); // throws: Expected a number or a string or a bit string or a hex string or "true" or "false" or "null" or a parameter or "case" or "exists" or "cast" or "array" or a keyword like "current_date" or "(" or a name but found end of input
+
+try {
+  postgres.parse("DELETE FROM WHERE id = 1");
+} catch (error) {
+  if (!(error instanceof ParseError)) throw error;
+  error.msg; // → 'Expected a name but found "where"'
+  error.start; // → { row: 1, col: 12 }
+  error.message; // → 'Expected a name but found "where" (1:12)'
+}
+```
+
+## Editor diagnostics
+
+`diagnose` recovers at each `;`, returns every statement it could read and never throws. Positions have a **1-based row and a 0-based column**; editors such as VS Code (and LSP) use 0-based lines.
+
+```ts
+import { postgres } from "@parser-kit/sql/postgres";
+
+const { ast, errors } = postgres.diagnose("SELECT 1;\nSELECT FROM WHERE;\nDELETE FROM t WHERE id = 1;");
+ast.map((stmt) => stmt.kind); // → ["select", "delete"]
+
+const diagnostics = errors.map((error) => ({
+  message: error.msg,
+  range: {
+    start: { line: error.start.row - 1, character: error.start.col },
+    end: { line: error.end.row - 1, character: error.end.col },
+  },
+}));
+diagnostics; // → [{ message: 'Expected a name but found "where"', range: { start: { line: 1, character: 12 }, end: { line: 1, character: 17 } } }]
+```
+
+## The tables a query reads
+
+A generic walk visits every node, so subqueries in `WHERE`, `JOIN`s and set-operation arms are covered without a case per node kind. Two traps: names a CTE defines are not tables, and `TABLE name` is a query kind of its own (`tableCmd`).
+
+```ts
+import { type FromItem, postgres, type Query } from "@parser-kit/sql/postgres";
+
+/** Calls `visit` on every object in the tree that has a `kind`. */
+function walk(node: unknown, visit: (node: { kind: string }) => void): void {
+  if (Array.isArray(node)) {
+    for (const child of node) walk(child, visit);
+  } else if (node !== null && typeof node === "object") {
+    if (typeof (node as { kind?: unknown }).kind === "string") visit(node as { kind: string });
+    for (const child of Object.values(node)) walk(child, visit);
+  }
+}
+
+type TableRef = Extract<FromItem, { kind: "table" }>;
+/** FROM items are the only `kind: "table"` nodes that carry an `alias`. */
+const isTableRef = (node: { kind: string }): node is TableRef => node.kind === "table" && "alias" in node;
+const isTableCmd = (node: { kind: string }): node is Extract<Query, { kind: "tableCmd" }> => node.kind === "tableCmd";
+
+function tablesRead(sql: string): string[] {
+  const tables = new Set<string>();
+  const cteNames = new Set<string>();
+  walk(postgres.parse(sql), (node) => {
+    const ctes = (node as { with_?: { name: string }[] | null }).with_;
+    for (const cte of ctes ?? []) cteNames.add(cte.name);
+    if (isTableRef(node)) tables.add(node.name.join("."));
+    if (isTableCmd(node)) tables.add(node.name.join("."));
+  });
+  return [...tables].filter((name) => !cteNames.has(name)).sort();
+}
+
+const tables = tablesRead(`
+  WITH recent AS (SELECT * FROM orders WHERE created_at > now() - interval '7 days')
+  SELECT c.name, sum(r.total) FROM recent r JOIN "Customers" c ON c.id = r.customer_id
+  WHERE c.id NOT IN (SELECT customer_id FROM app.blocked)
+  GROUP BY c.name
+  UNION ALL TABLE archive.totals
+`);
+tables; // → ["Customers", "app.blocked", "archive.totals", "orders"]
+```
+
+These are the tables a statement *reads*: the target of an `INSERT`, `UPDATE`, `DELETE` or `MERGE` (its `table` field) isn't included unless the statement also reads it. Names come back as written for quoted parts and folded to lower case otherwise. A name qualified with a schema is never a CTE. This sketch drops CTE names everywhere in the input, so a CTE that shadows a real table (`WITH orders AS (SELECT * FROM orders) …`) hides that table too; track CTE scope per query if that matters.
+
+## Cap the rows a query returns
+
+A tree you change prints back with `stringify`. A set operation keeps its `LIMIT` on the `setOp` node, and that field is optional there, but `null` on a `select`.
+
+```ts
+import { type Expr, postgres, type Query, type Stmt } from "@parser-kit/sql/postgres";
+
+const QUERY_KINDS = new Set(["select", "values", "tableCmd", "setOp"]);
+const isQuery = (stmt: Stmt): stmt is Query => QUERY_KINDS.has(stmt.kind);
+
+function capRows(sql: string, max: number): string {
+  const stmts = postgres.parse(sql);
+  for (const stmt of stmts) {
+    if (!isQuery(stmt)) continue;
+    const limit = stmt.limit;
+    const keep = limit?.kind === "number" && limit.raw === undefined && limit.value <= max && stmt.withTies !== true;
+    if (keep) continue;
+    // Parsed trees are typed with spans, so a node put into one needs a span; the printer never reads it.
+    const cap: Expr = { kind: "number", value: max, span: stmt.span };
+    stmt.limit = cap;
+    delete stmt.withTies;
+  }
+  return postgres.stringify(stmts);
+}
+
+capRows("select * from t", 100); // → "SELECT * FROM t LIMIT 100;"
+capRows("select * from t limit 5", 100); // → "SELECT * FROM t LIMIT 5;"
+capRows("select a from t union select a from u order by a", 10); // → "SELECT a FROM t UNION SELECT a FROM u ORDER BY a LIMIT 10;"
+capRows("delete from t where id = 1", 10); // → "DELETE FROM t WHERE id = 1;"
+// WITH TIES can return more rows than its count, so it is never kept.
+capRows("select * from t order by a fetch first 5 rows with ties", 10); // → "SELECT * FROM t ORDER BY a LIMIT 10;"
+```
+
+`stringify` also takes a tree built from scratch without spans (its input types make `span` optional). `FETCH FIRST n ROWS WITH TIES` (`withTies`) can return more than n rows, so it is replaced too. A `LIMIT $1` or `LIMIT ALL` is replaced too, since it isn't a number at most `max`. A `SELECT … INTO new_table` is capped like any query, which changes what it writes; skip `stmt.into` if that matters.
+
+## A schema from CREATE TABLE statements
+
+```ts
+import { type ColumnDef, postgres } from "@parser-kit/sql/postgres";
+
+const ddl = `
+CREATE TABLE app.users (id bigint PRIMARY KEY, email varchar(255) NOT NULL UNIQUE, tags text[]);
+CREATE TABLE posts (id serial, user_id bigint REFERENCES app.users (id), body text);
+CREATE TABLE events (id bigint, at timestamp(3) with time zone, PRIMARY KEY (id));
+CREATE TABLE jobs (id int GENERATED ALWAYS AS IDENTITY, note text);
+`;
+
+const SERIAL_TYPES = new Set(["smallserial", "serial2", "serial", "serial4", "bigserial", "serial8"]);
+
+const schema = postgres.parseScript(ddl).flatMap((item) => {
+  if (item.kind !== "createTable") return [];
+  // A primary key can be a column constraint or a table-level item: count both.
+  const tableKey = new Set(item.items.flatMap((entry) => (entry.kind === "primaryKey" ? entry.columns : [])));
+  const columns = item.items
+    .filter((entry): entry is ColumnDef => entry.kind === "column")
+    .map((column) => ({
+      name: column.name,
+      // stringify prints a type the way PostgreSQL spells it: `timestamp(3) with time zone`, `numeric(10, 2)`, `text[]`.
+      type: postgres.stringify(column.dataType),
+      // PostgreSQL also makes serial and identity columns NOT NULL without saying so.
+      notNull:
+        tableKey.has(column.name) ||
+        SERIAL_TYPES.has(column.dataType.name.join(".")) ||
+        column.constraints.some((c) => c.kind === "notNull" || c.kind === "primaryKey" || c.kind === "identity"),
+    }));
+  return [{ table: item.name.join("."), columns }];
+});
+
+schema[0]; // → { table: "app.users", columns: [{ name: "id", type: "bigint", notNull: true }, { name: "email", type: "varchar(255)", notNull: true }, { name: "tags", type: "text[]", notNull: false }] }
+schema[1]?.columns.map((column) => column.type); // → ["serial", "bigint", "text"]
+schema[1]?.columns[0]?.notNull; // → true
+schema[3]?.columns.map((column) => column.notNull); // → [true, false]
+schema[2]; // → { table: "events", columns: [{ name: "id", type: "bigint", notNull: true }, { name: "at", type: "timestamp(3) with time zone", notNull: false }] }
+```
+
+Type names are kept as written, not resolved (`serial` stays `serial`, `int` stays `int`). In the tree a multi-word type is one name element with its arguments apart (`timestamp(3) with time zone` is `name: ["timestamp with time zone"], args: [3]`), so print types with `postgres.stringify` rather than joining the parts.
+
+## Print and format
+
+`stringify` prints a tree as canonical SQL; `format` reformats text and keeps its comments.
+
+```ts
+import { postgres, type StringifyOptions } from "@parser-kit/sql/postgres";
+
+const stmts = postgres.parse("select a,b from t where x=1 and y in (1,2,3) order by a");
+postgres.stringify(stmts); // → "SELECT a, b FROM t WHERE x = 1 AND y IN (1, 2, 3) ORDER BY a;"
+
+const pretty: StringifyOptions = { width: 30, keywordCase: "lower" };
+postgres.stringify(stmts, pretty); // → "select a, b\nfrom t\nwhere x = 1 and y in (1, 2, 3)\norder by a;"
+
+// Print one expression; `semicolons: "never"` leaves out the `;` after statements.
+const [select] = stmts;
+select?.kind === "select" && select.where && postgres.stringify(select.where); // → "x = 1 AND y IN (1, 2, 3)"
+postgres.stringify(stmts, { semicolons: "never" }); // → "SELECT a, b FROM t WHERE x = 1 AND y IN (1, 2, 3) ORDER BY a"
+
+// Comments survive `format`, placed at statement level.
+postgres.format("select id, name -- cols\nfrom users where active; /* x */\n\nselect 2"); // → "-- cols\nSELECT id, name FROM users WHERE active; /* x */\n\nSELECT 2;\n"
+postgres.format("select from where"); // throws: Expected a name but found "where"
+```
+
+## psql scripts and pg_dump output
+
+`parseScript` reads what psql runs: meta-commands become `psqlMeta` items, and a `COPY … FROM stdin` carries its rows in `data`. `stringifyScript` prints them back.
+
+```ts
+import { postgres, type ScriptItem } from "@parser-kit/sql/postgres";
+
+const script = "\\connect app\nCOPY t (a, b) FROM stdin;\n1\tx\n2\ty\n\\.\nSELECT 1;\n";
+const items: ScriptItem[] = postgres.parseScript(script);
+items.map((item) => item.kind); // → ["psqlMeta", "copy", "select"]
+const [meta, copy] = items;
+meta?.kind === "psqlMeta" && [meta.command, meta.args]; // → ["connect", "app"]
+copy?.kind === "copy" && copy.data; // → "1\tx\n2\ty\n"
+
+postgres.stringifyScript(items); // → "\\connect app\nCOPY t (a, b) FROM STDIN;\n1\tx\n2\ty\n\\.\nSELECT 1;"
+postgres.parse(script); // throws: Unexpected character "\"
+postgres.diagnoseScript("\\connect app\nSELECT FROM WHERE;\nSELECT 2;").ast.map((item) => item.kind); // → ["psqlMeta", "select"]
+```
+
+## Tokens for highlighting
+
+`postgres.lexer` emits every token, comments included; its type is `PostgresTokenType`.
+
+```ts
+import { createInputStream } from "@parser-kit/core";
+import { postgres, type PostgresTokenType } from "@parser-kit/sql/postgres";
+
+const tokens: { type: PostgresTokenType; text: string }[] = [];
+const stream = postgres.lexer.tokenize(createInputStream("SELECT 'a' -- note\nFROM t"));
+for (let token = stream.next(); token; token = stream.next()) tokens.push({ type: token.type, text: token.value });
+tokens.map((token) => token.type); // → ["ident", "string", "comment", "ident", "ident"]
+```
+
+Keywords are `ident` tokens here: the lexer folds identifiers and the grammar tells keywords apart by value. A highlighter needs its own keyword list.

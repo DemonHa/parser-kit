@@ -1,0 +1,19 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    // `paths` in an extending config replaces the root's, so the root entries
+    // are restated here (relative to this file) next to sql's and dbml's.
+    "paths": {
+      "@parser-kit/core": ["../../packages/core/src/index.ts"],
+      "@parser-kit/core/print": ["../../packages/core/src/print/index.ts"],
+      "@parser-kit/core/print/testing": ["../../packages/core/src/print/testing.ts"],
+      "@parser-kit/sql": ["../../packages/sql/src/index.ts"],
+      "@parser-kit/sql/postgres": ["../../packages/sql/src/postgres/index.ts"],
+      "@parser-kit/sql/postgres/parser": ["../../packages/sql/src/postgres/parser.ts"],
+      "@parser-kit/dbml": ["../../packages/dbml/src/index.ts"]
+    }
+  },
+  // Top level only: the generated block modules in .generated/ are checked by
+  // blocks.test.ts with their own options, not by `pnpm types:check`.
+  "include": ["*.ts"]
+}

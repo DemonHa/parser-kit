@@ -51,6 +51,7 @@ grammar.parse("answer 42");         // → ParseError: Expected ":" but found "4
 - [Printing: `@parser-kit/core/print`](#printing-parser-kitcoreprint) — a document IR and renderer, typed printers, parentheses from the Pratt table, quoting
 - [The example grammars](#the-example-grammars) — how to learn the kit by reading
 - [Design notes & current limits](#design-notes--current-limits)
+- [Using with AI coding agents](#using-with-ai-coding-agents) — the parser-kit Claude Code plugin
 
 ## Core concepts
 
@@ -380,6 +381,17 @@ Two real grammars double as the kit's genericity/integration tests and as the fa
 - **`InputStream` ships a string implementation only** — the interface is the contract, but there's no streaming/incremental reader yet.
 - **`oneOf` validation** runs at definition time when possible; branches behind `lazy()` forward references are validated on first parse instead.
 - Type inference happens at construction (zod's trick) — no deep recursive conditional types. Recursive rules need exactly one explicit `Rule<T, TT>` annotation, same limitation as `z.lazy`.
+
+## Using with AI coding agents
+
+The [parser-kit repository](https://github.com/DemonHa/parser-kit) is a Claude Code plugin marketplace whose `parser-kit` plugin includes a `parser-kit-core` skill: it teaches a coding agent the workflow, API and pitfalls of `@parser-kit/core`, and points it at this README. In Claude Code:
+
+```sh
+/plugin marketplace add DemonHa/parser-kit
+/plugin install parser-kit@parser-kit
+```
+
+For other agents, and for team setup, see [Using with AI coding agents](https://github.com/DemonHa/parser-kit#using-with-ai-coding-agents).
 
 ## Development
 
