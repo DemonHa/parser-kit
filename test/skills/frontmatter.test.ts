@@ -25,6 +25,13 @@ const MAX_DESCRIPTION = 1024; // the spec's limit
 const OUR_MAX_DESCRIPTION = 700; // ours: the listing shows every description in every session
 const MAX_SKILL_LINES = 500;
 
+/** Whether one of these changesets releases `pkg`: a `none` bump never moves the version, so it doesn't count. */
+const releases = (pkg: string, changesets: string[]) =>
+  changesets.some((text) => {
+    const bump = changesetPackages(text)[pkg];
+    return bump !== undefined && bump !== "none";
+  });
+
 describe("marketplace and plugin manifests", () => {
   const marketplace = readJson(".claude-plugin/marketplace.json");
   const plugin = readJson("plugins/parser-kit/.claude-plugin/plugin.json");
@@ -102,9 +109,10 @@ describe.each(skills().map((skill) => [skill.name, skill] as const))("skill %s",
     const marked = skill.files.filter((file) => file.text.includes(UNRELEASED)).map((file) => file.rel);
     if (marked.length === 0) return;
     const pkg = (data.metadata as Record<string, string>).package!;
-    const pending = readdirSync(join(ROOT, ".changeset"))
+    const changesets = readdirSync(join(ROOT, ".changeset"))
       .filter((file) => file.endsWith(".md") && file !== "README.md")
-      .some((file) => pkg in changesetPackages(readFileSync(join(ROOT, ".changeset", file), "utf8")));
+      .map((file) => readFileSync(join(ROOT, ".changeset", file), "utf8"));
+    const pending = releases(pkg, changesets);
     expect(pending, `${marked.join(", ")} mark ${UNRELEASED} API, but no pending changeset names ${pkg}`).toBe(true);
   });
 });
@@ -129,12 +137,25 @@ describe("skill-frontmatter.mjs", () => {
     ["a duplicate key", "name: a\nname: b\n"],
     ["deeper nesting", "metadata:\n  a:\n    b: c\n"],
     ["an empty map", "metadata:\nname: a\n"],
+    ["an unquoted boolean", "flag: true\n"],
+    ["an unquoted null", "value: null\n"],
+    ["an unquoted tilde", "value: ~\n"],
+    ["an unquoted number", "metadata:\n  package-version: 1.10\n"],
+    ["an unquoted integer", "version: 1\n"],
+    ["a value that YAML reads as a comment", "value: #x\n"],
   ])("rejects %s", (_what, frontmatter) => {
     expect(() => parseFrontmatter(frontmatter)).toThrow();
   });
 
   it("requires the fences", () => {
     expect(() => splitFrontmatter("name: a\n")).toThrow(/no frontmatter/);
+  });
+
+  it("counts only changesets that move the package's version", () => {
+    const sql = '---\n"@parser-kit/sql": patch\n---\n';
+    const none = '---\n"@parser-kit/core": none\n---\n';
+    expect(releases("@parser-kit/sql", [none, sql])).toBe(true);
+    expect(releases("@parser-kit/core", [none, sql])).toBe(false);
   });
 
   it("reads a changeset's quoted package keys", () => {

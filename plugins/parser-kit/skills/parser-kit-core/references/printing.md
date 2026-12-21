@@ -13,7 +13,7 @@ The full reference is the "Printing" section of `node_modules/@parser-kit/core/R
 
 Rules that matter:
 
-- **Build docs, not strings.** A `Doc` is a string, an array of docs (concatenation), or a command from `doc`: `group`, `indent`, `line`, `softline`, `hardline`, `nbsp`, `ifBreak`, `join`, `block`, `list`. Each builder is also a named export.
+- **Build docs, not strings.** A `Doc` is a string, an array of docs (concatenation), or a command (`group`, `indent`, `line`, `softline`, `hardline`, `ifBreak`). The helpers `nbsp` (an unbreakable space), `join`, `block` and `list` build docs from those. Every builder is on the `doc` namespace and is also a named export.
 - **`render(doc, { width, indent })`.** It lays the doc out for the width (default 80). `width: Infinity` is the fast path for one-line output. A `line` outside every `group` always breaks, so wrap a doc in `group()` to keep it on one line.
 - **One printer per discriminated union.** `definePrinter<T>()(key, handlers)` needs a handler for every variant, so a missing one is a compile error. Recurse through the `print` argument, not the printer's name, so `extendPrinter(base, overrides)` applies its overrides all the way down.
 - **Spans are optional.** Take `T` as `Printable<Ast>`, which makes every `span` optional, so hand-built trees print too. Printers never read spans.
@@ -21,7 +21,7 @@ Rules that matter:
   - `key` maps a node to its table entry: the operator for an `ops` group, `{ prefix: op }` for a prefix operator, `null` for an atom.
   - Optional `nodes` / `rhs` fields on Pratt groups are printer metadata (`PrattPrintMeta`).
   - The README also covers context tables (`Context`), `PrecedenceKey`, `Side` and `prec.operand`.
-- **Quote from the value.** `quoting(rules)` returns `(text, mode?, wasQuoted?) => string`, deciding bare or quoted from the grammar's lexical rules (`QuotingRules`: `quote`, `start`, `part`, `reserved`, `fold`, `escape`). The modes (`QuoteMode`) are `"minimal"`, `"always"` and `"preserve-if-valid"`.
+- **Quote from the value.** `quoting(rules)` returns `(text, mode?, wasQuoted?) => string`, deciding bare or quoted from the grammar's lexical rules (`QuotingRules`: `quote`, `close`, `escape`, `start`, `part`, `reserved`, `fold`). The modes (`QuoteMode`) are `"minimal"`, `"always"` and `"preserve-if-valid"`.
 - **Prove fields aren't dropped.** Exhaustive handlers prove every variant prints, not that every field does. `fieldCoverage({ key })` tracks what a printer read over a corpus, and `report()` lists unprinted variants and unread fields.
 
 ## A printer with parentheses from the Pratt table

@@ -100,7 +100,7 @@ const tables = tablesRead(`
 tables; // → ["Customers", "app.blocked", "archive.totals", "orders"]
 ```
 
-Names come back as written for quoted parts and folded to lower case otherwise. A name qualified with a schema is never a CTE.
+Names come back as written for quoted parts and folded to lower case otherwise. A name qualified with a schema is never a CTE. This sketch drops CTE names everywhere in the input, so a CTE that shadows a real table (`WITH orders AS (SELECT * FROM orders) …`) hides that table too; track CTE scope per query if that matters.
 
 ## Cap the rows a query returns
 

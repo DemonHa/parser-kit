@@ -14,6 +14,7 @@ import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type CodeBlock, codeBlocks, ROOT, skills } from "./markdown";
+import { notRun } from "./runtime";
 
 const GENERATED = join(ROOT, "test/skills/.generated");
 const RUNTIME = join(ROOT, "test/skills/runtime.ts");
@@ -31,31 +32,46 @@ const PUBLIC_ENTRIES = new Set(
   }),
 );
 
-/** Rewrites the assertion comments into calls the runtime checks. */
-export function instrument(code: string, where: string, fromDir: string): string {
+/**
+ * Rewrites the assertion comments into calls the runtime checks. Returns the
+ * module and the label of each assertion, so the test can tell that every one
+ * of them ran.
+ */
+export function instrument(code: string, where: string, fromDir: string): { code: string; assertions: string[] } {
+  const assertions: string[] = [];
   const lines = code.split("\n").map((line, index) => {
-    const at = JSON.stringify(`${where}, block line ${index + 1}`);
+    const label = `${where}, block line ${index + 1}`;
+    const at = JSON.stringify(label);
     if (/^\s*[)\]}`]/.test(line) && /\/\/ (→|throws:)/.test(line)) {
       throw new Error(
         `${where}: block line ${index + 1}: put the assertion on a line of its own expression (bind a multi-line call to a const first)`,
       );
     }
     const value = /^(\s*)(.+?);\s*\/\/ → (.+)$/.exec(line);
-    if (value) return `${value[1]}__check(${at}, () => (${value[2]}), (${value[3]}));`;
+    if (value) {
+      assertions.push(label);
+      return `${value[1]}__check(${at}, () => (${value[2]}), (${value[3]}));`;
+    }
     const throws = /^(\s*)(.+?);\s*\/\/ throws: (.+)$/.exec(line);
-    if (throws) return `${throws[1]}__throws(${at}, () => { ${throws[2]}; }, ${JSON.stringify(throws[3])});`;
+    if (throws) {
+      assertions.push(label);
+      return `${throws[1]}__throws(${at}, () => { ${throws[2]}; }, ${JSON.stringify(throws[3])});`;
+    }
     if (/\/\/ (→|throws:)/.test(line))
       throw new Error(`${where}: an assertion comment must end an expression statement`);
     return line;
   });
   const runtime = relative(fromDir, RUNTIME).replace(/\.ts$/, "");
-  return `import { __check, __throws } from ${JSON.stringify(runtime.startsWith(".") ? runtime : `./${runtime}`)};\n${lines.join("\n")}\n`;
+  const from = JSON.stringify(runtime.startsWith(".") ? runtime : `./${runtime}`);
+  return { code: `import { __check, __throws } from ${from};\n${lines.join("\n")}\n`, assertions };
 }
 
 interface Runnable {
   where: string;
   file: string;
   block: CodeBlock;
+  /** Filled in when the module is generated. */
+  assertions: string[];
 }
 
 const runnable: Runnable[] = [];
@@ -67,7 +83,7 @@ for (const skill of skills()) {
       if (block.lang === "ts" && block.flags.includes("fragment")) fragments.push({ where, block });
       else if (block.lang === "ts") {
         const name = `${basename(file.path, ".md")}-L${block.line}.ts`;
-        runnable.push({ where, file: join(GENERATED, skill.name, name), block });
+        runnable.push({ where, file: join(GENERATED, skill.name, name), block, assertions: [] });
       }
     }
   }
@@ -106,6 +122,19 @@ describe("skill code blocks", () => {
   );
 });
 
+describe("the assertion harness", () => {
+  it("reports an assertion comment that never ran", async () => {
+    const dir = join(GENERATED, "self-test");
+    mkdirSync(dir, { recursive: true });
+    const file = join(dir, "never-runs.ts");
+    const { code, assertions } = instrument("const f = () => {\n  1 + 1; // → 2\n};\n2 + 2; // → 4", "self-test", dir);
+    writeFileSync(file, code);
+    await import(pathToFileURL(file).href);
+    expect(notRun(assertions)).toEqual(["self-test, block line 2"]);
+    expect(assertions).toHaveLength(2);
+  });
+});
+
 describe("skill code blocks compile and run", () => {
   const diagnostics = new Map<string, string[]>();
 
@@ -113,7 +142,9 @@ describe("skill code blocks compile and run", () => {
     rmSync(GENERATED, { recursive: true, force: true });
     for (const entry of runnable) {
       mkdirSync(dirname(entry.file), { recursive: true });
-      writeFileSync(entry.file, instrument(entry.block.code, entry.where, dirname(entry.file)));
+      const { code, assertions } = instrument(entry.block.code, entry.where, dirname(entry.file));
+      entry.assertions = assertions;
+      writeFileSync(entry.file, code);
     }
 
     const configPath = join(ROOT, "test/skills/tsconfig.json");
@@ -155,10 +186,11 @@ describe("skill code blocks compile and run", () => {
     expect(diagnostics.get(file)).toEqual([]);
   });
 
-  it.each(runnable.map((entry) => [entry.where, entry.file] as const))(
-    "%s runs and its assertions hold",
-    async (_where, file) => {
-      await import(pathToFileURL(file).href);
+  it.each(runnable.map((entry) => [entry.where, entry] as const))(
+    "%s runs, and every assertion runs and holds",
+    async (_where, entry) => {
+      await import(pathToFileURL(entry.file).href);
+      expect(notRun(entry.assertions)).toEqual([]);
     },
     30_000,
   );

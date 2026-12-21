@@ -56,7 +56,7 @@ This is a syntax tree, not `@dbml/core`'s model. It does no semantic pass:
 - refs, enum types, group members and `records` targets are not checked against the tables they name;
 - duplicates, empty tables and mismatched record rows are accepted.
 
-Do what your tool needs on top of the tree (the recipes resolve refs and expand partials). Don't promise users the validation errors `@dbml/core` reports.
+Do what your tool needs on top of the tree (the recipes normalize refs into one list and expand partials). Don't promise users the validation errors `@dbml/core` reports.
 
 ## Limits
 

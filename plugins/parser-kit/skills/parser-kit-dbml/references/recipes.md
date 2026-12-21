@@ -95,7 +95,7 @@ Ref: posts.(id, author_id) - audit.post_log.(post_id, user_id)
 found; // → [{ from: "posts.author_id", op: ">", to: "users.id" }, { from: "posts.id,author_id", op: "-", to: "audit.post_log.post_id,user_id" }]
 ```
 
-The tree doesn't check that `users.id` exists: compare the links against your table list if you need that.
+The tree doesn't check that `users.id` exists: compare the links against your table list if you need that. Inline refs on a `TablePartial`'s columns are not collected here: they apply to every table that injects the partial, so read them while [expanding partials](#expand-table-partials) if your schemas use them.
 
 ## Editor diagnostics
 

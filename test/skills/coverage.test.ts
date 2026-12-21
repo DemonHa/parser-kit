@@ -108,10 +108,18 @@ describe.each(ENTRIES.map((entry) => [entry.entry, entry] as const))("%s", (entr
   });
 });
 
+/** Whether `text` names `object.member` as a whole word (`postgres.parseScript` doesn't name `parse`). */
+const namesMember = (text: string, object: string, member: string) => word(`${object}\\.${member}`).test(text);
+
 describe("dialect object members", () => {
-  const all = skills()
-    .map((skill) => skill.files.map((file) => file.text).join("\n"))
-    .join("\n");
+  const all = skills().map(codeText).join("\n");
+
+  it("a longer member name doesn't count as a mention", () => {
+    expect(namesMember("`postgres.parseScript(text)`", "postgres", "parse")).toBe(false);
+    expect(namesMember("`postgres.parse(text)`", "postgres", "parse")).toBe(true);
+    expect(namesMember("`dbml.diagnose`", "dbml", "diagnose")).toBe(true);
+  });
+
   it.each([
     ["@parser-kit/sql", "postgres", Object.keys(sqlRoot.postgres)],
     ["@parser-kit/sql/postgres", "postgres", Object.keys(sqlPostgres.postgres)],
@@ -119,6 +127,6 @@ describe("dialect object members", () => {
     ["@parser-kit/dbml", "dbml", Object.keys(dbml)],
   ])("%s: every %s method is named as object.method", (_entry, object, members) => {
     expect(members.length).toBeGreaterThan(0);
-    expect(members.filter((member) => !all.includes(`${object}.${member}`))).toEqual([]);
+    expect(members.filter((member) => !namesMember(all, object, member))).toEqual([]);
   });
 });

@@ -19,6 +19,9 @@ export function splitFrontmatter(text) {
   return { frontmatter: match[1], body: text.slice(match[0].length), bodyStart: match[0].length };
 }
 
+const NON_STRING =
+  /^(?:~|null|true|false|yes|no|on|off|[-+]?(?:\d[\d_]*(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?|0x[0-9a-f_]+|0o[0-7_]+|0b[01_]+|[-+]?\.inf|\.nan)$/i;
+
 /** @param {string} raw */
 function scalar(raw) {
   const value = raw.trim();
@@ -31,9 +34,13 @@ function scalar(raw) {
     if (!/^'(?:[^']|'')*'$/.test(value)) throw new Error(`malformed single-quoted value: ${value}`);
     return value.slice(1, -1).replaceAll("''", "'");
   }
-  if (/^[[{>|&*!%@`]/.test(value) || /: |\s#/.test(value)) {
+  if (/^[[{>|&*!%@`#]/.test(value) || /: |\s#/.test(value)) {
     throw new Error(`unsupported YAML in value (quote it): ${value}`);
   }
+  // A plain scalar YAML reads as something other than this string (a boolean,
+  // null or number; `1.10` is the number 1.1) must be quoted, so every loader
+  // sees the same string the tests check.
+  if (NON_STRING.test(value)) throw new Error(`YAML reads ${value} as a non-string: quote it`);
   return value;
 }
 
