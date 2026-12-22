@@ -14,6 +14,7 @@ import {
   KNOWN_DIFFERENCES,
   mutants,
   named,
+  RESOLVE_WORKSPACE_DIFFERENCES,
   tokenize,
 } from "./differential-shared";
 import { projectModel } from "./projection";
@@ -915,6 +916,18 @@ const coreAcceptsWorkspace = (files: Record<string, string>): boolean => {
     return false;
   }
 };
+
+describe("resolve differential: the workspaces resolve() and @dbml/core give different verdicts, on purpose", () => {
+  it.for(RESOLVE_WORKSPACE_DIFFERENCES.map((sample) => [sample.name, sample] as const))("%s", ([, sample]) => {
+    const sources = new Map(Object.entries(sample.files));
+    const { workspace, errors: syntax } = dbml.diagnoseWorkspace(Object.keys(sample.files)[0]!, {
+      read: (path) => sources.get(path),
+    });
+    expect(syntax).toEqual([]);
+    expect(resolve(workspace).errors.length === 0 ? "accepts" : "rejects").toBe(sample.ours);
+    expect(coreAcceptsWorkspace(sample.files)).toBe(sample.ours === "rejects");
+  });
+});
 
 describe("resolve differential: workspace mutants get the same verdict from parse + resolve() and @dbml/core", () => {
   it("agrees on every mutant the loader reads without a syntax error", () => {

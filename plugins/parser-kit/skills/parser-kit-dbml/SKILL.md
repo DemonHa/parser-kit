@@ -70,7 +70,7 @@ On a package version without `resolve`, do what your tool needs on top of the tr
 ## Limits
 
 - **No printer.** There is no AST → DBML output yet. Generate DBML text yourself, or keep using `@dbml/core`'s exporters for that.
-- **Not yet supported** (parse errors today): architecture files. `use` / `reuse` statements parse (unreleased), and `dbml.diagnoseWorkspace` loads the files they name (unreleased); `resolve(workspace)` (unreleased) follows the imports as `@dbml/core`'s `parseDbmlProject` does (`use` not transitive, `reuse` re-exports, aliases rename), while `resolve(doc)` on one document reports each `use` as not loaded. Front matter is read (unreleased); older versions reject any front matter.
+- **Not yet supported** (parse errors today): architecture files. `use` / `reuse` statements parse (unreleased), and `dbml.diagnoseWorkspace` loads the files they name (unreleased); `resolve(workspace)` (unreleased) follows the imports as `@dbml/core`'s `parseDbmlProject` does (`use` not transitive, `reuse` re-exports, aliases rename); where own aliases, schema-qualified names, `schema` imports, re-exported table groups and import aliases combine, its verdict can differ from core's (see the README's differences), while `resolve(doc)` on one document reports each `use` as not loaded. Front matter is read (unreleased); older versions reject any front matter.
 - **Recovery is best effort.** A missing `}` makes the following elements read as lines of that body. A `[` or `(` left open runs until the next brace, because line breaks don't end a list.
 - **Small syntactic differences from `@dbml/core`** are listed in the README's "Differences from @dbml/core". Check them before migrating a corpus that relies on edge cases.
 

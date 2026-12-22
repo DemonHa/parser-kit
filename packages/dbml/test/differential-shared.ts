@@ -434,6 +434,92 @@ export const KNOWN_DIFFERENCES: KnownDifference[] = [
   },
 ];
 
+/**
+ * Workspaces that `resolve(workspace)` and `@dbml/core`'s `parseDbmlProject`
+ * give different verdicts, on purpose: they combine own aliases,
+ * schema-qualified names, `schema` imports, re-exported table groups and
+ * import aliases, where core's lookups follow its symbol tables rather than a
+ * rule. `ours` is what `resolve()` does; core does the other.
+ */
+export const RESOLVE_WORKSPACE_DIFFERENCES: {
+  name: string;
+  ours: "accepts" | "rejects";
+  reason: string;
+  files: Record<string, string>;
+}[] = [
+  {
+    name: "a list naming a table in a schema the file doesn't have",
+    ours: "rejects",
+    reason:
+      "`@dbml/core` imports nothing for a schema-qualified name whose schema the file lacks, and reports nothing; here it is a name the file doesn't have.",
+    files: { "/main.dbml": "use {\n  table s.a\n} from './b'\n", "/b.dbml": "Table a {\n  id int\n}\n" },
+  },
+  {
+    name: "a list import of a table a `schema public` reuse passes on",
+    ours: "accepts",
+    reason:
+      "`@dbml/core` looks an unqualified list name up among a file's declarations and lists, not its `schema` re-exports, so it rejects it; here the re-export passes the table on.",
+    files: {
+      "/main.dbml": "use {\n  table a\n} from './z'\n",
+      "/z.dbml": "reuse {\n  schema public\n} from './b'\n",
+      "/b.dbml": "Table a {\n  id int\n}\n",
+    },
+  },
+  {
+    name: "a `schema public` import of a table in another schema, written by its own alias",
+    ours: "rejects",
+    reason:
+      "`@dbml/core` shows a table in another schema with an own alias through `schema public` too, by its alias; here a `schema` import brings only its own schema's.",
+    files: {
+      "/main.dbml": "use {\n  schema public\n} from './b'\nTable m {\n  id int [ref: > A.id]\n}\n",
+      "/b.dbml": "Table s.a as A {\n  id int\n}\n",
+    },
+  },
+  {
+    name: "a `schema` import of a file that only uses a table in it",
+    ours: "rejects",
+    reason:
+      "`@dbml/core` finds the schema among everything the file sees, its plain `use` imports too, though it brings nothing; here the schema must be in what the file passes on.",
+    files: {
+      "/main.dbml": "use {\n  schema s\n} from './z'\n",
+      "/z.dbml": "use * from './b'\n",
+      "/b.dbml": "Table s.a {\n  id int\n}\n",
+    },
+  },
+  {
+    name: "a `schema public` import of a file whose own table group lists a table by its name, written by that name",
+    ours: "accepts",
+    reason:
+      "`@dbml/core` shows a table with an own alias only by its alias through `schema public`, its group notwithstanding; here the group shows it by the name it lists.",
+    files: {
+      "/main.dbml": "use {\n  schema public\n} from './b'\nTable m {\n  id int [ref: > a.id]\n}\n",
+      "/b.dbml": "Table a as A {\n  id int\n}\nTableGroup g {\n  a\n}\n",
+    },
+  },
+  {
+    name: "a `schema` import of a reuse listing a table group before its table",
+    ours: "rejects",
+    reason:
+      "`@dbml/core` shows a table that a reused list names in its schema, after the group that lists it too; here the group's entry, in `public`, comes first and hides it.",
+    files: {
+      "/main.dbml": "use {\n  schema s\n} from './z'\nTable m {\n  id int [ref: > s.a.id]\n}\n",
+      "/z.dbml": "reuse {\n  tablegroup g\n  table s.a\n} from './b'\n",
+      "/b.dbml": "Table s.a {\n  id int\n}\nTableGroup g {\n  s.a\n}\n",
+    },
+  },
+  {
+    name: "a `schema public` import of a reuse alias and a local table of the alias's former name",
+    ours: "rejects",
+    reason:
+      "`@dbml/core` keeps both tables (`a` and `X`); here the import shows the reused one by its own name, `a`, which the local table has.",
+    files: {
+      "/main.dbml": "use {\n  schema public\n} from './z'\n",
+      "/z.dbml": "reuse {\n  table a as X\n} from './b'\nTable a {\n  id int\n}\n",
+      "/b.dbml": "Table a {\n  id int\n}\n",
+    },
+  },
+];
+
 // --- Mutants ---
 
 /** Mutants per corpus document; a mutant's id is its document's name and its index (`"table basic #2"`). */
