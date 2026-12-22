@@ -23,6 +23,7 @@ export type {
   DiagramViewEntry,
 } from "./grammar/diagram-view";
 export type { Enum, EnumValue } from "./grammar/enum";
+export type { FrontMatter, FrontMatterEntry, FrontMatterText } from "./grammar/front-matter";
 export type { TableGroup, TableGroupMember } from "./grammar/group";
 export type {
   CheckEntry,

@@ -21,10 +21,11 @@ The layout below is where code goes; a new construct follows it.
   - `lexer.ts` — the lexer, the parse-stream wrapper (comments dropped,
     identifiers case-folded, and, for `diagnose`, line breaks restored after
     an unterminated string inside brackets), the raw-name lookup and the note
-    dedent (`dedentNote`).
+    dedent (`dedentNote`). Front matter at the very start of a file is one
+    `frontMatter` token.
   - `grammar/` — one module per construct (`table.ts`, `column.ts`, `ref.ts`,
     `enum.ts`, `project.ts`, `note.ts`, `indexes.ts`, `group.ts`,
-    `partial.ts`, `injection.ts`, `records.ts`, `diagram-view.ts`), the shared rules in `common.ts` (names,
+    `partial.ts`, `injection.ts`, `records.ts`, `front-matter.ts`, `diagram-view.ts`), the shared rules in `common.ts` (names,
     strings, values, the settings framework, the `{ … }` body reader and
     `defineElement`), `recovery.ts` (what `diagnose` skips after an error, and
     which errors it drops as cascades), and two registries: `root.ts`

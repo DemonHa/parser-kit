@@ -37252,6 +37252,1086 @@
     }
   },
   {
+    "name": "front matter before a schema",
+    "source": "---\ntitle: E-commerce database\nowner: 'data-team'\nupdated: \"2026-10-12\"\n---\nTable orders {\n  id int [pk]\n  status varchar\n}\n",
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "orders",
+              "span": {
+                "start": {
+                  "row": 6,
+                  "col": 6
+                },
+                "end": {
+                  "row": 6,
+                  "col": 12
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 6,
+                "col": 6
+              },
+              "end": {
+                "row": 6,
+                "col": 12
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 7,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 7,
+                    "col": 4
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "int",
+                    "span": {
+                      "start": {
+                        "row": 7,
+                        "col": 5
+                      },
+                      "end": {
+                        "row": 7,
+                        "col": 8
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 7,
+                      "col": 5
+                    },
+                    "end": {
+                      "row": 7,
+                      "col": 8
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 7,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 7,
+                    "col": 8
+                  }
+                }
+              },
+              "settings": [
+                {
+                  "kind": "pk",
+                  "spelling": "pk",
+                  "span": {
+                    "start": {
+                      "row": 7,
+                      "col": 10
+                    },
+                    "end": {
+                      "row": 7,
+                      "col": 12
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 7,
+                  "col": 2
+                },
+                "end": {
+                  "row": 7,
+                  "col": 13
+                }
+              }
+            },
+            {
+              "type": "column",
+              "name": {
+                "value": "status",
+                "span": {
+                  "start": {
+                    "row": 8,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 8,
+                    "col": 8
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "varchar",
+                    "span": {
+                      "start": {
+                        "row": 8,
+                        "col": 9
+                      },
+                      "end": {
+                        "row": 8,
+                        "col": 16
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 8,
+                      "col": 9
+                    },
+                    "end": {
+                      "row": 8,
+                      "col": 16
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 8,
+                    "col": 9
+                  },
+                  "end": {
+                    "row": 8,
+                    "col": 16
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 8,
+                  "col": 2
+                },
+                "end": {
+                  "row": 8,
+                  "col": 16
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 6,
+              "col": 0
+            },
+            "end": {
+              "row": 9,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "frontMatter": {
+        "type": "frontMatter",
+        "entries": [
+          {
+            "type": "entry",
+            "key": {
+              "value": "title",
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 0
+                },
+                "end": {
+                  "row": 2,
+                  "col": 5
+                }
+              }
+            },
+            "value": {
+              "value": "E-commerce database",
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 7
+                },
+                "end": {
+                  "row": 2,
+                  "col": 26
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 2,
+                "col": 0
+              },
+              "end": {
+                "row": 2,
+                "col": 26
+              }
+            }
+          },
+          {
+            "type": "entry",
+            "key": {
+              "value": "owner",
+              "span": {
+                "start": {
+                  "row": 3,
+                  "col": 0
+                },
+                "end": {
+                  "row": 3,
+                  "col": 5
+                }
+              }
+            },
+            "value": {
+              "value": "data-team",
+              "span": {
+                "start": {
+                  "row": 3,
+                  "col": 7
+                },
+                "end": {
+                  "row": 3,
+                  "col": 18
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 3,
+                "col": 0
+              },
+              "end": {
+                "row": 3,
+                "col": 18
+              }
+            }
+          },
+          {
+            "type": "entry",
+            "key": {
+              "value": "updated",
+              "span": {
+                "start": {
+                  "row": 4,
+                  "col": 0
+                },
+                "end": {
+                  "row": 4,
+                  "col": 7
+                }
+              }
+            },
+            "value": {
+              "value": "2026-10-12",
+              "span": {
+                "start": {
+                  "row": 4,
+                  "col": 9
+                },
+                "end": {
+                  "row": 4,
+                  "col": 21
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 4,
+                "col": 0
+              },
+              "end": {
+                "row": 4,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 5,
+            "col": 3
+          }
+        }
+      },
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 9,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "front matter with odd lines",
+    "source": "---\n\n# not YAML: a line with no key is skipped\nurl: https://example.com:8080/docs\nlast-updated: 2026-12-22\ntitle: 'Unclosed quote\ndiagram_type: erd\n---- closes here, the rest of the line included\nTable t {\n  id int\n}\n",
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "t",
+              "span": {
+                "start": {
+                  "row": 9,
+                  "col": 6
+                },
+                "end": {
+                  "row": 9,
+                  "col": 7
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 9,
+                "col": 6
+              },
+              "end": {
+                "row": 9,
+                "col": 7
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 10,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 10,
+                    "col": 4
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "int",
+                    "span": {
+                      "start": {
+                        "row": 10,
+                        "col": 5
+                      },
+                      "end": {
+                        "row": 10,
+                        "col": 8
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 10,
+                      "col": 5
+                    },
+                    "end": {
+                      "row": 10,
+                      "col": 8
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 10,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 10,
+                    "col": 8
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 10,
+                  "col": 2
+                },
+                "end": {
+                  "row": 10,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 9,
+              "col": 0
+            },
+            "end": {
+              "row": 11,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "frontMatter": {
+        "type": "frontMatter",
+        "entries": [
+          {
+            "type": "entry",
+            "key": {
+              "value": "# not YAML",
+              "span": {
+                "start": {
+                  "row": 3,
+                  "col": 0
+                },
+                "end": {
+                  "row": 3,
+                  "col": 10
+                }
+              }
+            },
+            "value": {
+              "value": "a line with no key is skipped",
+              "span": {
+                "start": {
+                  "row": 3,
+                  "col": 12
+                },
+                "end": {
+                  "row": 3,
+                  "col": 41
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 3,
+                "col": 0
+              },
+              "end": {
+                "row": 3,
+                "col": 41
+              }
+            }
+          },
+          {
+            "type": "entry",
+            "key": {
+              "value": "url",
+              "span": {
+                "start": {
+                  "row": 4,
+                  "col": 0
+                },
+                "end": {
+                  "row": 4,
+                  "col": 3
+                }
+              }
+            },
+            "value": {
+              "value": "https://example.com:8080/docs",
+              "span": {
+                "start": {
+                  "row": 4,
+                  "col": 5
+                },
+                "end": {
+                  "row": 4,
+                  "col": 34
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 4,
+                "col": 0
+              },
+              "end": {
+                "row": 4,
+                "col": 34
+              }
+            }
+          },
+          {
+            "type": "entry",
+            "key": {
+              "value": "last-updated",
+              "span": {
+                "start": {
+                  "row": 5,
+                  "col": 0
+                },
+                "end": {
+                  "row": 5,
+                  "col": 12
+                }
+              }
+            },
+            "value": {
+              "value": "2026-12-22",
+              "span": {
+                "start": {
+                  "row": 5,
+                  "col": 14
+                },
+                "end": {
+                  "row": 5,
+                  "col": 24
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 5,
+                "col": 0
+              },
+              "end": {
+                "row": 5,
+                "col": 24
+              }
+            }
+          },
+          {
+            "type": "entry",
+            "key": {
+              "value": "title",
+              "span": {
+                "start": {
+                  "row": 6,
+                  "col": 0
+                },
+                "end": {
+                  "row": 6,
+                  "col": 5
+                }
+              }
+            },
+            "value": {
+              "value": "Unclosed quote",
+              "span": {
+                "start": {
+                  "row": 6,
+                  "col": 7
+                },
+                "end": {
+                  "row": 6,
+                  "col": 22
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 6,
+                "col": 0
+              },
+              "end": {
+                "row": 6,
+                "col": 22
+              }
+            }
+          },
+          {
+            "type": "entry",
+            "key": {
+              "value": "diagram_type",
+              "span": {
+                "start": {
+                  "row": 7,
+                  "col": 0
+                },
+                "end": {
+                  "row": 7,
+                  "col": 12
+                }
+              }
+            },
+            "value": {
+              "value": "erd",
+              "span": {
+                "start": {
+                  "row": 7,
+                  "col": 14
+                },
+                "end": {
+                  "row": 7,
+                  "col": 17
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 7,
+                "col": 0
+              },
+              "end": {
+                "row": 7,
+                "col": 17
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 8,
+            "col": 47
+          }
+        }
+      },
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 11,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "front matter only",
+    "source": "---\nk: v\n---\n",
+    "ast": {
+      "type": "document",
+      "elements": [],
+      "frontMatter": {
+        "type": "frontMatter",
+        "entries": [
+          {
+            "type": "entry",
+            "key": {
+              "value": "k",
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 0
+                },
+                "end": {
+                  "row": 2,
+                  "col": 1
+                }
+              }
+            },
+            "value": {
+              "value": "v",
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 3
+                },
+                "end": {
+                  "row": 2,
+                  "col": 4
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 2,
+                "col": 0
+              },
+              "end": {
+                "row": 2,
+                "col": 4
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 3,
+            "col": 3
+          }
+        }
+      },
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 3
+        }
+      }
+    }
+  },
+  {
+    "name": "empty front matter",
+    "source": "---\n---\nTable t {\n  id int\n}\n",
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "t",
+              "span": {
+                "start": {
+                  "row": 3,
+                  "col": 6
+                },
+                "end": {
+                  "row": 3,
+                  "col": 7
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 3,
+                "col": 6
+              },
+              "end": {
+                "row": 3,
+                "col": 7
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 4,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 4,
+                    "col": 4
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "int",
+                    "span": {
+                      "start": {
+                        "row": 4,
+                        "col": 5
+                      },
+                      "end": {
+                        "row": 4,
+                        "col": 8
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 4,
+                      "col": 5
+                    },
+                    "end": {
+                      "row": 4,
+                      "col": 8
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 4,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 4,
+                    "col": 8
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 4,
+                  "col": 2
+                },
+                "end": {
+                  "row": 4,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 3,
+              "col": 0
+            },
+            "end": {
+              "row": 5,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "frontMatter": {
+        "type": "frontMatter",
+        "entries": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 2,
+            "col": 3
+          }
+        }
+      },
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 5,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "front matter with CRLF",
+    "source": "---\r\ntitle: x\r\n---\r\nTable t {\r\n  id int\r\n}\r\n",
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "t",
+              "span": {
+                "start": {
+                  "row": 4,
+                  "col": 6
+                },
+                "end": {
+                  "row": 4,
+                  "col": 7
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 4,
+                "col": 6
+              },
+              "end": {
+                "row": 4,
+                "col": 7
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 5,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 5,
+                    "col": 4
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "int",
+                    "span": {
+                      "start": {
+                        "row": 5,
+                        "col": 5
+                      },
+                      "end": {
+                        "row": 5,
+                        "col": 8
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 5,
+                      "col": 5
+                    },
+                    "end": {
+                      "row": 5,
+                      "col": 8
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 5,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 5,
+                    "col": 8
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 5,
+                  "col": 2
+                },
+                "end": {
+                  "row": 5,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 4,
+              "col": 0
+            },
+            "end": {
+              "row": 6,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "frontMatter": {
+        "type": "frontMatter",
+        "entries": [
+          {
+            "type": "entry",
+            "key": {
+              "value": "title",
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 0
+                },
+                "end": {
+                  "row": 2,
+                  "col": 5
+                }
+              }
+            },
+            "value": {
+              "value": "x",
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 7
+                },
+                "end": {
+                  "row": 2,
+                  "col": 8
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 2,
+                "col": 0
+              },
+              "end": {
+                "row": 2,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 3,
+            "col": 3
+          }
+        }
+      },
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 6,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
     "name": "diagram views",
     "source": "Table users {\n  id int\n}\nTable sales.orders {\n  id int\n}\nTable products {\n  id int\n}\nNote reminder_note {\n  'Check the order totals'\n}\nTableGroup group_2 {\n  users\n}\n\nDiagramView full_view {\n  Tables { * }\n  Notes { * }\n  TableGroups { * }\n  Schemas { * }\n}\n\nDiagramView empty_view {}\n\nDiagramView sales_view {\n  Tables {\n    users\n    sales.orders\n    products\n  }\n}\n\nDiagramView mixed_view {\n  Tables { * }\n  Notes { reminder_note }\n  TableGroups {\n    group_2\n  }\n  Schemas { sales }\n}\n",
     "ast": {

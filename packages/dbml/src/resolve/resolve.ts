@@ -140,7 +140,12 @@ class Resolver {
       }
     }
 
+    const frontMatter = this.doc.frontMatter?.entries ?? [];
     return {
+      frontMatter:
+        frontMatter.length === 0
+          ? null
+          : Object.fromEntries(frontMatter.map(({ key, value }) => [key.value, value.value])),
       project: this.project(of("project")),
       schemas,
       refs: this.refs(built),

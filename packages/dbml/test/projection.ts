@@ -53,6 +53,8 @@ import type {
 // lives in `core-projection.ts`.
 
 export interface ProjectedDocument {
+  /** Front matter as `@dbml/core` keeps it: each key's last value; `null` with no entries. */
+  frontMatter: Record<string, string> | null;
   /** The `Project` element's fields; all `null` when there is none, as in `@dbml/core`. */
   project: ProjectedProject;
   tables: ProjectedTable[];
@@ -212,7 +214,13 @@ export const projectDocument = (doc: DbmlDocument): ProjectedDocument => {
   const projected = tables.map((table) => projectTable(table, partials, scope));
   const project = of("project")[0];
 
+  const frontMatter = doc.frontMatter?.entries ?? [];
+
   return {
+    frontMatter:
+      frontMatter.length === 0
+        ? null
+        : Object.fromEntries(frontMatter.map(({ key, value }) => [key.value, value.value])),
     project: project ? projectProject(project) : { name: null, databaseType: null, note: null },
     tables: projected.map(({ table }) => table),
     refs: [...projected.flatMap(({ refs }) => refs), ...of("ref").map((ref) => projectRef(ref, scope))],

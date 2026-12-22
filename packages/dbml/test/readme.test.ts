@@ -248,6 +248,27 @@ records users(id, name) [example] {
     });
   });
 
+  it("reads front matter the way @dbml/core does, not as YAML", () => {
+    const doc = dbml.parse(
+      "---\ntitle: E-commerce\nowner: 'data-team'\nno key here\nurl: http://x:1/y\n---\nTable t {\n  id int\n}",
+    );
+    expect(stripSpans(doc).frontMatter).toEqual({
+      type: "frontMatter",
+      entries: [
+        { type: "entry", key: { value: "title" }, value: { value: "E-commerce" } },
+        { type: "entry", key: { value: "owner" }, value: { value: "data-team" } },
+        { type: "entry", key: { value: "url" }, value: { value: "http://x:1/y" } },
+      ],
+    });
+    expect(doc.span.start).toEqual({ row: 1, col: 0 });
+    expect(doc.elements).toHaveLength(1);
+    const arch = dbml.diagnose("---\ndiagram_type: Architecture\n---\nServer api\nLink: api > % db\n");
+    expect(arch.ast.frontMatter?.entries).toHaveLength(1);
+    expect(arch.errors.map((error) => error.msg)).toEqual([
+      "Expected a schema element but found an architecture file (diagram_type: Architecture)",
+    ]);
+  });
+
   it("reads the listed lexical forms", () => {
     const doc = dbml.parse(
       "// line\r\nTable bảng { /* block */ 2fa_code int [note: '''\r\n  multi\r\n  line'''] }\r\n" +
@@ -415,7 +436,7 @@ describe("README differences from @dbml/core", () => {
     "Table t {\n  id int(1)(2)\n}",
     "Table t {\n  id int[](1)\n}",
     "Table t {\n  id int[1,2]\n}",
-    "---\nx: 1\n---\nTable t {\n  id int\n}",
+    "---\ndiagram_type: arch\n---\nServer api",
     "Table a {\n  id int\n}\nRef r {\n}",
     "Table t {\n  id int\n  indexes {\n    id// c\n[desc]\n  }\n}",
     "Table t {\n  id int\n  indexes {\n    id\r\n[desc]\n  }\n}",
@@ -473,10 +494,13 @@ describe("README differences from @dbml/core", () => {
 });
 
 describe("README not yet supported", () => {
-  it.each(["Dep: a -> b", "Metadata Table t {\n  k: 'v'\n}", "use * from './f'", "reuse * from './f'"])(
-    "rejects %j",
-    (text) => {
-      expect(accepts(text)).toBe(false);
-    },
-  );
+  it.each([
+    "Dep: a -> b",
+    "Metadata Table t {\n  k: 'v'\n}",
+    "use * from './f'",
+    "reuse * from './f'",
+    "---\ndiagram_type: arch\n---\nServer api",
+  ])("rejects %j", (text) => {
+    expect(accepts(text)).toBe(false);
+  });
 });

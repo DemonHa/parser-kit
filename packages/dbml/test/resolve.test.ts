@@ -46,7 +46,23 @@ describe("resolve: the model", () => {
   });
 
   it("is empty for an empty document", () => {
-    expect(model("")).toEqual({ project: null, schemas: [], refs: [], tableGroups: [], stickyNotes: [] });
+    expect(model("")).toEqual({
+      frontMatter: null,
+      project: null,
+      schemas: [],
+      refs: [],
+      tableGroups: [],
+      stickyNotes: [],
+    });
+  });
+
+  it("keeps front matter as @dbml/core does: each key's last value, null with no entries", () => {
+    expect(model("---\ntitle: 'Shop'\nowner: a\nowner: b\n---\nTable t {\n  id int\n}").frontMatter).toEqual({
+      title: "Shop",
+      owner: "b",
+    });
+    expect(model("---\n# no entries\n---\nTable t {\n  id int\n}").frontMatter).toBeNull();
+    expect(model("Table t {\n  id int\n}").frontMatter).toBeNull();
   });
 
   it("builds a table: columns, settings, indexes, checks, note and custom properties", () => {
