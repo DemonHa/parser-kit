@@ -4,7 +4,7 @@ import { type DbmlTokenType, dbml, dbmlLexer } from "../src/index";
 import { type CoreModel, projectCoreModel } from "./core-projection";
 import { CORPUS } from "./corpus";
 import type { ProjectedDocument, ProjectedRef } from "./projection";
-import { WORKSPACE_CORPUS } from "./workspace-corpus";
+import { WORKSPACE_CORPUS, type WorkspaceSample } from "./workspace-corpus";
 
 // What the differential tests against `@dbml/core` share: `@dbml/core`'s
 // verdict on a document and its model on the common shape, the known
@@ -495,3 +495,30 @@ export const tokenize = (source: string): { start: number; end: number }[] => {
 
 export const named = <T extends { name: string }>(items: readonly T[]) =>
   items.map((item) => [item.name, item] as const);
+
+/**
+ * What `@dbml/core`'s multi-file `parseDbmlProject` reports for a workspace:
+ * the files it can't load (4001, a missing file, which a `WORKSPACE_SETS`
+ * workspace must never have), and the files it finds a syntax error in (every
+ * other diagnostic's file, less semantic ones and 5013, its note on the
+ * importing file that an imported file has errors).
+ */
+export const coreWorkspace = (sample: WorkspaceSample): { missing: string[]; broken: string[] } => {
+  const parser = new Parser();
+  for (const [path, text] of Object.entries(sample.files)) parser.setDbmlSource(path, text);
+  try {
+    parser.parseDbmlProject(Object.keys(sample.files)[0]!);
+    return { missing: [], broken: [] };
+  } catch (error) {
+    const diags = (error as { diags?: { code?: unknown; message?: string; filepath?: string }[] }).diags;
+    if (!diags) throw error;
+    const missing: string[] = [];
+    const broken = new Set<string>();
+    for (const diag of diags) {
+      if (typeof diag.code !== "number") throw new Error(`@dbml/core crashed: ${diag.message}`, { cause: diag });
+      if (diag.code === 4001) missing.push(`${diag.filepath}: ${diag.message}`);
+      else if (diag.code !== 5013 && !isSemantic(diag.code, diag.message ?? "")) broken.add(diag.filepath!);
+    }
+    return { missing, broken: [...broken].sort() };
+  }
+};

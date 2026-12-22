@@ -114,9 +114,11 @@ describe("skill code blocks", () => {
   it.each(runnable.map((entry) => [entry.where, entry.block] as const))(
     "%s imports only public entries",
     (_where, block) => {
-      const specifiers = [...block.code.matchAll(/\bfrom\s+["']([^"']+)["']|\bimport\s*\(\s*["']([^"']+)["']/g)].map(
-        (match) => match[1] ?? match[2]!,
-      );
+      const specifiers = [
+        ...block.code.matchAll(
+          /^\s*(?:import|export)\b[^;]*?\bfrom\s+["']([^"']+)["']|\bimport\s*\(\s*["']([^"']+)["']/gm,
+        ),
+      ].map((match) => match[1] ?? match[2]!);
       expect(specifiers.filter((specifier) => !PUBLIC_ENTRIES.has(specifier))).toEqual([]);
     },
   );

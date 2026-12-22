@@ -1,4 +1,6 @@
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import * as nodePath from "node:path";
 import { Parser } from "@dbml/core";
 import { createInputStream, ParseError, stripSpans } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
@@ -634,6 +636,118 @@ describe("README crashes in @dbml/core", () => {
     expect(accepts("Table t [constructor: 1, __proto__: 'x'] {\n  id int\n}")).toBe(true);
     expect(accepts("Table t {\n  id int [constructor]\n}")).toBe(false);
     expect(accepts("Table t {\n  id int [__proto__]\n}")).toBe(false);
+  });
+});
+
+describe("README multi-file workspaces", () => {
+  /** Runs a README block as JavaScript: imports dropped (their names passed in), type annotations removed, console.log captured. */
+  const run = (code: string, scope: Record<string, unknown>, last = ""): { printed: string[]; value: unknown } => {
+    const printed: string[] = [];
+    const body = code
+      .split("\n")
+      .filter((line) => !line.startsWith("import "))
+      .join("\n")
+      .replace(/: WorkspaceHost/g, "");
+    const names = Object.keys(scope);
+    const value = new Function("console", ...names, `${body}\nreturn ${last || "undefined"};`)(
+      {
+        log: (...args: unknown[]) =>
+          printed.push(args.map((arg) => (typeof arg === "string" ? arg : String(arg))).join(" ")),
+      },
+      ...names.map((name) => scope[name]),
+    );
+    return { printed, value };
+  };
+
+  it("loads the entry and the file it imports, and reports the missing one", () => {
+    const code = block("dbml.diagnoseWorkspace(");
+    const { printed, value } = run(code, { dbml }, "{ workspace, errors }");
+    const { workspace, errors } = value as ReturnType<typeof dbml.diagnoseWorkspace>;
+    expect(workspace.files.map((file) => file.path)).toEqual(["/main.dbml", "/auth/users.dbml"]);
+    expect(`[ ${workspace.files.map((file) => `'${file.path}'`).join(", ")} ]`).toBe(
+      commentAfter(code, "console.log(workspace")[0],
+    );
+    expect(printed.slice(1)).toEqual(commentAfter(code, "for (const { path, error }"));
+    expect(errors).toHaveLength(1);
+  });
+
+  it("the Node host reads files under its folder and refuses paths outside it", () => {
+    const code = block("readFileSync(file");
+    const base = mkdtempSync(nodePath.join(tmpdir(), "dbml-readme-"));
+    try {
+      const root = nodePath.join(base, "schema");
+      mkdirSync(nodePath.join(root, "auth"), { recursive: true });
+      writeFileSync(nodePath.join(root, "main.dbml"), "use * from './auth/users'\nTable posts {\n  id int\n}");
+      writeFileSync(nodePath.join(root, "auth", "users.dbml"), "Table users {\n  id int\n}");
+      writeFileSync(nodePath.join(base, "secret.dbml"), "Table secret {\n  id int\n}");
+      const { value } = run(
+        code.replace('resolve("schema")', "resolve(schemaRoot)"),
+        {
+          dbml,
+          readFileSync,
+          isAbsolute: nodePath.isAbsolute,
+          join: nodePath.join,
+          relative: nodePath.relative,
+          resolve: nodePath.resolve,
+          schemaRoot: root,
+        },
+        "{ workspace, host }",
+      );
+      const { workspace, host } = value as {
+        workspace: ReturnType<typeof dbml.parseWorkspace>;
+        host: { read(path: string): string | undefined };
+      };
+      expect(workspace.files.map((file) => file.path)).toEqual(["/main.dbml", "/auth/users.dbml"]);
+      expect(host.read("/../secret.dbml")).toBeUndefined();
+      expect(host.read("../secret.dbml")).toBeUndefined();
+      expect(host.read("/missing.dbml")).toBeUndefined();
+      // The default resolver never climbs above the root, so a use path can't reach the secret either.
+      const climbing = dbml.diagnoseWorkspace("/main.dbml", {
+        read: (path) => (path === "/main.dbml" ? "use * from '../../secret'" : host.read(path)),
+      });
+      expect(climbing.workspace.files[0]!.imports[0]!.path).toBe("/secret.dbml");
+      expect(climbing.errors.map(({ error }) => error.msg)).toEqual([
+        'Cannot find "../../secret" (resolved to "/secret.dbml")',
+      ]);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("README workspace differences from @dbml/core", () => {
+  const core = (entry: string, files: Record<string, string>) => {
+    const parser = new Parser();
+    for (const [path, text] of Object.entries(files)) parser.setDbmlSource(path, text);
+    return parser.parseDbmlProject(entry);
+  };
+  const ours = (entry: string, files: Record<string, string>) =>
+    dbml.diagnoseWorkspace(entry, { read: (path) => files[path] });
+
+  it("an empty use path is an error here, and core skips it", () => {
+    const files = { "/main.dbml": "use * from ''\nTable t {\n  id int\n}\n" };
+    expect(() => core("/main.dbml", files)).not.toThrow();
+    expect(ours("/main.dbml", files).errors.map(({ error }) => error.msg)).toEqual([
+      'Cannot resolve "" from "/main.dbml"',
+    ]);
+  });
+
+  it("a drive letter after the first segment is a folder name here, and core reads it as a drive", () => {
+    const files = { "/main.dbml": "use * from '../C:'\n", "/C:.dbml": "" };
+    expect(() => core("/main.dbml", files)).toThrow();
+    expect(ours("/main.dbml", files).errors).toEqual([]);
+  });
+
+  it("a relative entry loads here, and core needs an absolute one", () => {
+    expect(() => core("main.dbml", { "/main.dbml": "" })).toThrow(/absolute path/);
+    expect(ours("main.dbml", { "main.dbml": "" }).errors).toEqual([]);
+  });
+
+  it("a missing entry is an error here, and core returns an empty model", () => {
+    expect(core("/main.dbml", {}).schemas.flatMap((schema) => schema.tables)).toEqual([]);
+    expect(ours("/main.dbml", {}).errors.map(({ error }) => error.msg)).toEqual([
+      'Cannot find the entry file "/main.dbml"',
+    ]);
   });
 });
 
