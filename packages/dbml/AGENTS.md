@@ -23,7 +23,7 @@ The layout below is where code goes; a new construct follows it.
     dedent (`dedentNote`).
   - `grammar/` — one module per construct (`table.ts`, `column.ts`, `ref.ts`,
     `enum.ts`, `project.ts`, `note.ts`, `indexes.ts`, `group.ts`,
-    `partial.ts`, `injection.ts`, `records.ts`), the shared rules in `common.ts` (names,
+    `partial.ts`, `injection.ts`, `records.ts`, `dep.ts`), the shared rules in `common.ts` (names,
     strings, values, the settings framework, the `{ … }` body reader and
     `defineElement`), `recovery.ts` (what `diagnose` skips after an error, and
     which errors it drops as cascades), and two registries: `root.ts`
@@ -34,7 +34,11 @@ The layout below is where code goes; a new construct follows it.
     re-exports them. A new construct is a new module plus one line in a
     registry; a new setting is one line in its context's `SettingsSpec`
     (`COLUMN_SETTINGS`, `TABLE_SETTINGS`, …), plus a member of the `Setting`
-    union in `common.ts` when it has a new `kind`.
+    union in `common.ts` when it has a new `kind`. An element whose header
+    may end in `:` (`Ref:`, `Dep:`) or that may have no name passes
+    `colonHeader` / `nameOptional` to `defineElement`, which the top-level
+    recovery reads; a context whose custom values differ (a Dep's take bare
+    words) sets `customValue` on its spec.
 - `test/` — vitest, one file per area (`table.test.ts`, `ref.test.ts`, …) so
   parallel changes add files instead of editing a shared one. `entry.test.ts`
   pins the public surface, and `readme.test.ts` runs the README's examples. The corpus (`corpus.ts`), the parity harness and its

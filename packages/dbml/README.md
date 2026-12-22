@@ -93,6 +93,7 @@ Everything below parses to its own node. Keywords are case-insensitive (`Table`,
   - **Indexes:** `indexes { … }` with single, composite (`(a, b)`), expression (`` (`lower(email)`) ``) and mixed entries, several fields per line, a per-column `[asc]` / `[desc]`, and the settings `pk`, `unique`, `name`, `type` and `note`.
   - **Checks:** `` checks { `price >= 0` [name: 'positive_price'] } ``.
 - **Ref:** short (`Ref name: a.b > c.d`), long (`Ref name { a.b > c.d }`) and inline (`[ref: > users.id]`) forms; the relations `<`, `>`, `-` and `<>` with optional sides (`>?`, `?<>?`, …); composite (`t.(a, b)`) and schema-qualified (`s.t.c`) endpoints; the settings `delete:` / `update:` (`cascade`, `restrict`, `set null`, `set default`, `no action`), `color:`, `inactive`, `note:` and custom properties.
+- **Dep (data lineage):** short (`Dep name: raw_orders -> stg_orders`), long (`Dep name [color: #hex] { a -> b  note: '…'  materialized: 'table' }`) and inline (`Table t [dep: <- source]`, `c int [dep: -> report.total]`) forms. `->` points from upstream to downstream and `<-` the other way. An endpoint is a table or a column (`t`, `t.c`, `s.t`, `s.t.c`), kept as written because `a.b` may be either. A Dep takes `note`, `color` and custom properties, in its header list, after an edge and as `key: value` body lines; unlike elsewhere, a custom value may be a bare word (`owner: data_team`) or `null`.
 - **Enum:** schema-qualified names, an alias (`enum v2.job_status as JobStatus`), quoted values and value notes (`"on hold" [note: '…']`).
 - **TableGroup:** `TableGroup name [color: #hex, note: '…'] { … }`, custom settings included, with one member (`users`, `s.posts`) or `Note` per line.
 - **Sticky notes:** `Note name [color: #hex] { '…' }` at the top level.
@@ -114,8 +115,9 @@ Everything below parses to its own node. Keywords are case-insensitive (`Table`,
 | `"stickyNote"` | `StickyNote` | `name`, `settings`, `value` |
 | `"tablePartial"` | `TablePartial` | `name`, `settings`, `items` (`Column`, `Note`, `Indexes`, `Checks`) |
 | `"records"` | `Records` | `table`, `columns`, `settings`, `rows` |
+| `"dep"` | `Dep` | `name`, `form` (`"short"` / `"long"`), `settings`, `items`: `DepEdge` (`from`, `arrow`, `to`, `settings`; an endpoint is `{ path: Ident[] }`), `Note`, `DepProperty` |
 
-Inline refs are settings on their column (`{ kind: "ref", relation, target }`), not `Ref` elements. A column, with spans removed by `stripSpans` from `@parser-kit/core`:
+Inline refs are settings on their column (`{ kind: "ref", relation, target }`), not `Ref` elements, and an inline `dep:` is a setting too (`{ kind: "dep", arrow, target }`). A column, with spans removed by `stripSpans` from `@parser-kit/core`:
 
 ```ts
 import { stripSpans } from "@parser-kit/core";
@@ -190,7 +192,7 @@ Recovery is a best effort. Some errors take more with them than you might expect
 
 ## Not yet supported
 
-- `DiagramView`, `Dep` (lineage), `Metadata`, and the multi-file `use` / `reuse` imports. They are errors today.
+- `DiagramView`, `Metadata`, and the multi-file `use` / `reuse` imports. They are errors today.
 - Architecture files (front matter with `diagram_type: arch`).
 - A semantic pass: schema defaulting, partial merging, and resolving and validating names (what `@dbml/core` reports as validation errors).
 - Printing an AST back to DBML.

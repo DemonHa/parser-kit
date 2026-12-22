@@ -895,6 +895,100 @@ Table t {
   { category: "lexical", name: "no trailing newline", dbml: "Table t {\n  id int\n}" },
   { category: "lexical", name: "tabs for indentation", dbml: "Table t {\n\tid\tint\t[pk]\n\tname\ttext\n}\n" },
 
+  // --- data lineage (Dep) ---
+  {
+    category: "dep",
+    name: "dep short forms",
+    dbml: `Table raw_orders {
+  id int
+  amount decimal
+}
+Table raw_events {
+  id int
+  payload json
+}
+Table stg_orders {
+  id int
+  revenue decimal
+}
+Table stg_events {
+  id int
+}
+
+Dep: raw_orders -> stg_orders
+Dep: stg_events <- raw_events [note: 'Daily load of raw events']
+Dep order_revenue: raw_orders.amount -> stg_orders.revenue
+Dep: raw_events.payload -> stg_events.id [owner: "data-team", lag_hours: 24]
+DEP:
+  raw_events.id
+  -> stg_orders.id
+`,
+  },
+  {
+    category: "dep",
+    name: "dep block",
+    dbml: `Table raw_orders {
+  id int
+  amount decimal
+}
+Table raw_payments {
+  id int
+}
+Table stg_orders {
+  id int
+  revenue decimal
+}
+
+Dep order_staging [color: #79AD51] {
+  raw_orders -> stg_orders
+  raw_payments -> stg_orders [lag_hours: 2]
+  note: 'Join orders with payments, compute revenue'
+  materialized: 'table'
+  query: '''
+    select o.id, sum(p.amount) as revenue
+    from raw_orders o join raw_payments p on p.order_id = o.id
+  '''
+  owner: data_team
+  refreshed: true
+}
+
+Dep { raw_payments.id -> stg_orders.id }
+Dep empty {
+}
+`,
+  },
+  {
+    category: "dep",
+    name: "dep inline settings",
+    dbml: `Table stg_orders {
+  id int
+  revenue decimal
+}
+Table report_revenue {
+  total decimal
+}
+
+Table fct_orders [dep: <- stg_orders, note: 'facts'] {
+  id int
+  revenue decimal [dep: -> report_revenue.total, dep: <- stg_orders.revenue]
+}
+`,
+  },
+  {
+    category: "dep",
+    name: "dep across schemas",
+    dbml: `Table raw.orders {
+  id int
+}
+Table mart.orders {
+  id int
+}
+
+Dep: raw.orders -> mart.orders
+Dep: raw.orders.id -> mart.orders.id
+`,
+  },
+
   // --- keywords as names ---
   {
     category: "keywords",
@@ -1748,6 +1842,54 @@ export const MALFORMED: Sample[] = [
   { category: "lexical", name: "unterminated expression", dbml: "Table t {\n  id int [default: `now()]\n}\n" },
   // The lexer path of "unknown character", kept because it is the commonest SQL habit.
   { category: "lexical", name: "trailing semicolon", dbml: "Table t {\n  id int\n};\n" },
+
+  // --- data lineage (Dep) ---
+  {
+    category: "dep",
+    name: "dep with a spaced arrow",
+    dbml: "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep: a - > b\n",
+  },
+  {
+    category: "dep",
+    name: "dep with a ref relation",
+    dbml: "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep: a > b\n",
+  },
+  {
+    category: "dep",
+    name: "dep with two edges on a line",
+    dbml: "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b a -> b\n}\n",
+  },
+  {
+    category: "dep",
+    name: "dep with an alias",
+    dbml: "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d as D: a -> b\n",
+  },
+  {
+    category: "dep",
+    name: "dep inline without an arrow",
+    dbml: "Table a {\n  id int\n}\nTable b [dep: a] {\n  id int\n}\n",
+  },
+  {
+    category: "dep",
+    name: "dep body value an expression",
+    dbml: "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  q: `select 1`\n}\n",
+  },
+  // Accepted by @dbml/core's parser; rejected here on purpose (a known difference).
+  {
+    category: "dep",
+    name: "dep endpoint with four parts",
+    dbml: "Table s.t {\n  id int\n}\nTable b {\n  id int\n}\nDep: x.s.t.id -> b\n",
+  },
+  {
+    category: "dep",
+    name: "dep composite endpoint",
+    dbml: "Table a {\n  id int\n  x int\n}\nTable b {\n  id int\n  y int\n}\nDep: a.(id, x) -> b.(id, y)\n",
+  },
+  {
+    category: "dep",
+    name: "dep named note in a body",
+    dbml: "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  Note n { 'x' }\n}\n",
+  },
 
   // --- recovery: several errors in one document ---
   // Each holds errors after its first, and valid parts around them, so the

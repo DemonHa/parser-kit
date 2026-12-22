@@ -215,6 +215,37 @@ records users(id, name) [example] {
     expect(accepts("table Table as Note {\n  id int\n}\nenum ref {\n  note\n  pk\n}")).toBe(true);
   });
 
+  it("reads Dep in its short, long and inline forms, endpoints as written and bare-word values", () => {
+    const doc = dbml.parse(
+      "Dep name: raw_orders -> stg_orders\n" +
+        "Dep name [color: #79AD51] {\n  a -> b\n  note: 'x'\n  materialized: 'table'\n  owner: data_team\n}\n" +
+        "Table t [dep: <- source] {\n  c int [dep: -> report.total]\n}\n" +
+        "Dep: s.t.c <- b",
+    );
+    expect(doc.elements.map((element) => element.type)).toEqual(["dep", "dep", "table", "dep"]);
+    const [short, long, table, last] = stripSpans(doc).elements;
+    expect(short?.type === "dep" && short.items[0]).toMatchObject({ type: "edge", arrow: "->" });
+    expect(long?.type === "dep" && long.items.map((item) => item.type)).toEqual([
+      "edge",
+      "note",
+      "property",
+      "property",
+    ]);
+    expect(long?.type === "dep" && long.items[3]).toEqual({
+      type: "property",
+      key: { value: "owner" },
+      value: { kind: "identifier", value: { value: "data_team" } },
+    });
+    expect(table?.type === "table" && table.settings).toEqual([
+      { kind: "dep", arrow: "<-", target: { path: [{ value: "source" }] } },
+    ]);
+    expect(last?.type === "dep" && last.items[0]).toMatchObject({
+      from: { path: [{ value: "s" }, { value: "t" }, { value: "c" }] },
+      arrow: "<-",
+    });
+    expect(accepts("Table t [owner: data_team] {\n  id int\n}")).toBe(false);
+  });
+
   it("reads the listed lexical forms", () => {
     const doc = dbml.parse(
       "// line\r\nTable bảng { /* block */ 2fa_code int [note: '''\r\n  multi\r\n  line'''] }\r\n" +
@@ -383,7 +414,6 @@ describe("README differences from @dbml/core", () => {
 describe("README not yet supported", () => {
   it.each([
     "DiagramView v {\n  Tables { * }\n}",
-    "Dep: a -> b",
     "Metadata Table t {\n  k: 'v'\n}",
     "use * from './f'",
     "reuse * from './f'",

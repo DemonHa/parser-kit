@@ -16,6 +16,7 @@ export type {
   StringValue,
   Value,
 } from "./grammar/common";
+export type { Dep, DepEdge, DepEndpoint, DepItem, DepProperty } from "./grammar/dep";
 export type { Enum, EnumValue } from "./grammar/enum";
 export type { TableGroup, TableGroupMember } from "./grammar/group";
 export type {
