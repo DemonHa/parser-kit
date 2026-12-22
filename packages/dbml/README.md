@@ -243,6 +243,8 @@ for (const error of errors) console.log(error.message);
 
 **Read differently:** `text/* c */[]` is the type `text` and an empty settings list here, and the array type `text[]` in core.
 
+**Crashes in `@dbml/core`:** a setting named `constructor` or `__proto__` (`[constructor]`, `[__proto__: 1]`) makes core 13.1.1 fail inside its own lookup tables. Here it is read like any other unknown word: an unknown flag is an error, and a `key: value` is a custom property where the context takes them.
+
 **Model details:** an empty note is `""` here (core: `null`), and index fields keep their source order.
 
 ## Not yet supported
