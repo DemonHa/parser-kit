@@ -100,11 +100,12 @@ Everything below parses to its own node. Keywords are case-insensitive (`Table`,
 - **Sticky notes:** `Note name [color: #hex] { '…' }` at the top level.
 - **TablePartial and injection:** `TablePartial name [headercolor: #hex, note: '…'] { … }`, whose body takes columns, notes, indexes and checks, and `~name` inside a table. Injections are kept where they are written, not merged.
 - **records:** top level (`records users(id, name) [example] { … }`) and inside a table (`records (id, name) { … }`, column list optional). One row per line, fields separated by commas; a field may be a string, a signed number, `true` / `false` / `null`, a backtick expression or an enum value (`status.active`), or empty (`1, , 3`).
+- **Front matter:** `key: value` lines between two `---` lines at the very start of a file (`title: E-commerce`, quoted or not), in `doc.frontMatter`. They are read the way `@dbml/core` reads them, which is not YAML: each line splits at its first `:`, keys and values are trimmed, a value loses one quote from each end, and a line with no key is skipped. A file whose `diagram_type` is `arch` or `architecture` is an architecture file, a different language: its front matter is read, and its first element is an error.
 - **Lexical:** `//` and `/* */` comments anywhere whitespace may go; `'…'` strings with escapes (`\'`, `\n`, `\t`, `\uHHHH`, line continuation, …); `'''…'''` multi-line strings; `"…"` quoted names; backtick expressions (raw, may span lines); colors (`#3498DB`); Unicode and digit-led names (`bảng`, `2fa_code`); CRLF line endings.
 
 ## The AST at a glance
 
-`dbml.parse` returns a `DbmlDocument`: `{ type: "document", elements, span }`. Elements and table items are discriminated by `type`; values and settings by `kind`.
+`dbml.parse` returns a `DbmlDocument`: `{ type: "document", elements, span }`, plus `frontMatter` when the file has front matter: `{ type: "frontMatter", entries, span }`, each entry `{ type: "entry", key, value, span }` with `key` and `value` as `{ value: string, span }`. The document's span then starts at the front matter. Elements and table items are discriminated by `type`; values and settings by `kind`.
 
 | Element `type` | Node | Main fields |
 |---|---|---|
@@ -158,7 +159,7 @@ if (table?.type === "table") stripSpans(table.items[0]);
 | A `{ … }` body: table, partial, project, enum, group, indexes, checks, records rows | the line | the next line, or the body's `}` |
 | The top level | the element | the next element keyword that starts a line, outside braces |
 
-Junk after a complete item (`id int pk junk`) keeps the item and reports the junk once. Errors come out in source order, and an error that is a consequence of an earlier one (an unclosed list at the end of input, closers swallowed by an unterminated string) is reported once, not again for every body around it. `diagnose` costs about what `parse` does.
+Junk after a complete item (`id int pk junk`) keeps the item and reports the junk once. Errors come out in source order, and an error that is a consequence of an earlier one (an unclosed list at the end of input, closers swallowed by an unterminated string) is reported once, not again for every body around it. In an architecture file (front matter with `diagram_type: arch`), `diagnose` reports one error at the first element and reads nothing after the front matter, lexer errors included. `diagnose` costs about what `parse` does.
 
 `dbml.parse` still throws at the first error, and it is always the error `diagnose` reports first.
 
@@ -199,7 +200,7 @@ for (const error of errors) console.log(error.message);
 // Table "editors" does not exist (14:28)
 ```
 
-- **The model** (`DbmlModel`) has `schemas`, each with its `tables` and `enums` (an unqualified name is in `public`, and an alias can also be written `public.alias`, except as a table group member), `refs`, `tableGroups`, `stickyNotes` and `project`. Names are plain strings. A custom property's name is lowercased, as `@dbml/core` keys it, and its value stays the AST `Value`.
+- **The model** (`DbmlModel`) has `schemas`, each with its `tables` and `enums` (an unqualified name is in `public`, and an alias can also be written `public.alias`, except as a table group member), `refs`, `tableGroups`, `stickyNotes`, `project`, and `frontMatter` (each key's last value, as `@dbml/core` keeps it, or `null`). Names are plain strings. A custom property's name is lowercased, as `@dbml/core` keys it, and its value stays the AST `Value`.
 - **Tables** have their partials merged as `@dbml/core` merges them: a partial's columns take the place of its injection, a column the table defines wins over a partial's, and among partials the last injected wins (`column.partial` says where a column came from). When two or more of one body's columns (the table's own, or one partial's) are `pk`, they become a primary key index. A ref a partial injects is dropped, without an error, when another ref has the same endpoints. A table's records, from its body or the top level, are on `table.records`. A column type naming an enum, or its alias, links to it (`type.enum`).
 - **Refs** are `Ref` elements and inline refs alike (`inline` tells them apart). Their endpoints are resolved through aliases to a schema, a table and columns, with a cardinality per side (`1`, `*`, `0..1`, `0..*`), and `foreignKey` is the endpoint that holds the foreign key: the many side, the second endpoint of a one-to-one `Ref`, or the column of a one-to-one inline ref.
 - **No references into the AST.** Every entity has `source: { path, span }` instead, `path` being `null` for a single document, so the model is plain data that survives `JSON.stringify`. The AST values it keeps (defaults, custom property values, records fields) are copies, so changing the model never changes the tree.
@@ -218,7 +219,7 @@ for (const error of errors) console.log(error.message);
 - A single-part inline ref target (`[ref: > id]`).
 - Repeated signs (`--1`, `- -1`) in a default or a records field.
 - Chained type suffixes (`int(1)(2)`, `int[](1)`) and comma-separated array sizes (`int[1,2]`).
-- YAML front matter (`---` … `---`).
+- The elements of an architecture file (front matter with `diagram_type: arch` or `architecture`). Core reads them as its architecture language; this package doesn't parse that language yet.
 - An empty Ref or Note body, and an empty composite after a schema (`s.a.()`). Core rejects these too, but only in its validator.
 - A glued comment or a CRLF line break between a field and a later-line `[`: an index sort order (`id// c⏎[desc]`, `id\r\n[desc]`) or a column type's array suffix (`text// c⏎[]`), and a glued block comment before `[` (`text/* c */[3]`, `id/* c */[desc]`).
 
@@ -235,7 +236,7 @@ for (const error of errors) console.log(error.message);
 ## Not yet supported
 
 - `DiagramView`, `Dep` (lineage), `Metadata`, and the multi-file `use` / `reuse` imports. They are errors today.
-- Architecture files (front matter with `diagram_type: arch`).
+- Architecture files (front matter with `diagram_type: arch`): the front matter is read, the elements are an error.
 - Checking records in `resolve()`: a row's field count and its values' types.
 - Printing an AST back to DBML.
 - Keeping comments in the AST.

@@ -28,7 +28,8 @@ import {
 // `>?` and `> ?` give the same tokens. `@dbml/parse` lexes `<>?`, `?-` and the
 // like as single operators and rejects the spaced forms, so the grammar checks
 // that the marks of one relation touch (by their spans). Front matter (`---`
-// lines at the top of a file) is not lexed specially.
+// lines at the very top of a file) is one `frontMatter` token, read the way
+// `@dbml/parse` reads it (see `frontMatterReader`).
 //
 // Every keyword is an ordinary `ident`: keywords are contextual and
 // case-insensitive, which the grammar handles on top of `dbmlParseLexer`.
@@ -41,7 +42,8 @@ export type DbmlTokenType =
   | "number"
   | "color"
   | "punc"
-  | "comment";
+  | "comment"
+  | "frontMatter";
 
 // --- Character classes ---
 // `@dbml/parse`'s: a word starts with a Unicode letter, a combining mark or `_`
@@ -348,6 +350,54 @@ const numberReader: Reader<DbmlTokenType> = readers.custom("number", {
   },
 });
 
+// Front matter: a block that opens the file with `---` and a line break, and
+// runs to the end of the first later line that starts with `---`, as
+// `@dbml/parse`'s `scanFrontMatter` does (so a closing `---- x` closes it, and
+// takes the rest of its line). The value is the raw text, delimiter lines
+// included; the grammar reads its `key: value` lines. Anywhere else, or with no
+// closing line, `---` is three `-` punctuation tokens, as before. A `\r` that
+// ends the closing line is left out of the token, as a line comment's is.
+const frontMatterReader: Reader<DbmlTokenType> = readers.custom("frontMatter", {
+  startsWith: "-",
+  display: "front matter",
+  read: (stream) => {
+    const start = stream.position();
+    if (start.row !== 1 || start.col !== 0) return null;
+    stream.snapshot();
+    let text = "";
+    for (let n = 0; n < 3; n++) {
+      if (stream.peek() !== "-") {
+        stream.reload();
+        return null;
+      }
+      text += stream.next();
+    }
+    if (stream.peek() !== "\n" && stream.peek() !== "\r") {
+      stream.reload();
+      return null;
+    }
+    // Where the line being read starts in `text`, once a line break is read.
+    let lineStart = -1;
+    for (;;) {
+      if (stream.eof()) {
+        stream.reload();
+        return null;
+      }
+      const char = stream.next();
+      text += char;
+      if (char === "\n") lineStart = text.length;
+      else if (lineStart >= 0 && text.length - lineStart === 3 && text.endsWith("---")) break;
+    }
+    let beforeCR: Position | null = null;
+    while (!stream.eof() && stream.peek() !== "\n") {
+      beforeCR = stream.peek() === "\r" ? stream.position() : null;
+      text += stream.next();
+    }
+    if (beforeCR === null) return text;
+    return { value: text.slice(0, -1), end: beforeCR };
+  },
+});
+
 // --- The lexer ---
 
 // `+` is for a unary plus on a number (`default: +1`), which `@dbml/core`
@@ -389,6 +439,7 @@ const TRANSITIONS: readonly ModeTransition<DbmlTokenType>[] = [
 
 const DBML_LEXER = {
   ...SHARED_MODE,
+  readers: [frontMatterReader, ...SHARED_MODE.readers],
   whitespace: " \t\r",
   modes: { inline: INLINE_MODE },
   transitions: TRANSITIONS,

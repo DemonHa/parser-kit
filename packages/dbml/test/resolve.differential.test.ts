@@ -151,6 +151,7 @@ const projectedDefault = (value: Value) => {
 const projectModel = (model: DbmlModel): ProjectedDocument => {
   const tables = model.schemas.flatMap((schema) => schema.tables);
   return {
+    frontMatter: model.frontMatter,
     project: {
       name: model.project?.name ?? null,
       databaseType: model.project?.databaseType ?? null,
