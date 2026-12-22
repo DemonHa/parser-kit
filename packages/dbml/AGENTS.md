@@ -129,7 +129,8 @@ fixtures reach the tarball.
 - **Error messages.** Parse errors use the core style, `Expected X but found Y`,
   with readable displays (`"Table"`, `a column type`, …). Semantic errors
   from `resolve()` state the problem plainly instead (`Table "users" is defined
-  twice`), as core's validator does, and point at the name at fault. Error
+  twice`), as core's validator does, and point at the name at fault (or at
+  the ref, setting or value when there is none). Error
   tests match `ParseError.msg` exactly, plus `start`.
 - **Unit tests** compare `stripSpans(ast)` with `toEqual`, and assert spans on at
   least one multi-line document per construct. A change that adds a construct
