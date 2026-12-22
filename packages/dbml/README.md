@@ -4,7 +4,7 @@
 
 A fast, typed [DBML](https://dbml.dbdiagram.io/docs/) parser for JavaScript and TypeScript, built with [`@parser-kit/core`](https://www.npmjs.com/package/@parser-kit/core). It turns DBML into a span-annotated AST with exported TypeScript types, and can recover from errors for editor tooling.
 
-- **The DBML language as [`@dbml/core`](https://www.npmjs.com/package/@dbml/core) 12 reads it:** `Project`, `Table`, `Ref`, `Enum`, indexes and checks, `TableGroup`, sticky notes, `TablePartial` and `records`. A differential test holds it to `@dbml/core` 12.1.0, and the few deliberate [differences](#differences-from-dbmlcore) are listed below.
+- **The DBML language as [`@dbml/core`](https://www.npmjs.com/package/@dbml/core) 13 reads it:** `Project`, `Table`, `Ref`, `Enum`, indexes and checks, `TableGroup`, sticky notes, `TablePartial` and `records`. A differential test holds it to `@dbml/core` 13.1.1, and the few deliberate [differences](#differences-from-dbmlcore) are listed below.
 - **Fast.** About 2× faster than `@dbml/parse`'s lex and parse stage, and 10–22× faster than `@dbml/core`'s `Parser.parse`, which also validates and builds a model. See [Benchmarks](#benchmarks).
 - **Recovers from errors.** `dbml.diagnose` reports every error it finds and keeps the rest of the document: a bad setting, line or element is dropped, not the whole file.
 - **Typed.** Every element, table item, setting and value is a discriminated union member (`Element`, `TableItem`, `Setting`, `Value`, …), exported for `switch (node.type)` or `switch (node.kind)`.
@@ -165,7 +165,7 @@ Recovery is a best effort. Some errors take more with them than you might expect
 
 ## Differences from @dbml/core
 
-`@parser-kit/dbml` follows `@dbml/core` 12.1.0's `dbmlv2` parser, not its docs, where the two disagree. Its differential test runs the whole corpus, the malformed inputs and over 800 generated mutants through both parsers. These are the deliberate differences, all syntactic edge cases:
+`@parser-kit/dbml` follows `@dbml/core` 13.1.1's `dbmlv2` parser, not its docs, where the two disagree. Its differential test runs the whole corpus, the malformed inputs and over 800 generated mutants through both parsers. These are the deliberate differences, all syntactic edge cases:
 
 **Semantic checks are not done.** `@dbml/core` validates after parsing; this package doesn't, so it accepts documents core rejects for duplicate names or settings (`[unique, unique]`), unknown tables or columns in refs, empty tables, records whose field count differs from the column list, colors that aren't 3- or 6-digit hex (`#3a5x`), and so on. Partials are not merged.
 

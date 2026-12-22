@@ -140,7 +140,7 @@ errors.map((error) => ({ line: error.start.row - 1, character: error.start.col, 
 
 ## Expand table partials
 
-`~name` stays a `partialInjection` item where it is written. To get the columns a table really has, merge the partials' columns in the way `@dbml/core` 12 does. Each column appears once. A table's own column wins over an injected one with the same name and keeps its own position. A later partial's column replaces an earlier partial's and takes the later position.
+`~name` stays a `partialInjection` item where it is written. To get the columns a table really has, merge the partials' columns in the way `@dbml/core` 13 does. Each column appears once. A table's own column wins over an injected one with the same name and keeps its own position. A later partial's column replaces an earlier partial's and takes the later position.
 
 ```ts
 import { type Column, dbml, type QualifiedName, type TablePartial } from "@parser-kit/dbml";

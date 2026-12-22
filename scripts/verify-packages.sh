@@ -344,6 +344,6 @@ check_size "@parser-kit/sql/postgres/parser" "$PARSER_SIZE" 58368
 check_size "@parser-kit/sql/postgres" "$POSTGRES_SIZE" 86016
 check_size "@parser-kit/sql" "$ROOT_SIZE" 86016
 check_size "the PostgreSQL printer and formatter (/postgres less /postgres/parser)" $((POSTGRES_SIZE - PARSER_SIZE)) 28672
-# @parser-kit/dbml's whole entry, @parser-kit/core included (about 13.3 KB at
-# its first release).
+# @parser-kit/dbml's whole entry, @parser-kit/core included (13,617 bytes,
+# about 13.6 KB, measured in December 2026; about 13.3 KB at its first release).
 check_size "@parser-kit/dbml" "$(size_of "@parser-kit/dbml")" 16384

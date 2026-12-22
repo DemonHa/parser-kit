@@ -4,7 +4,7 @@ Workspace rules, commands and the plan and PR review loops are in the root
 `AGENTS.md`; this file adds what is specific to this package.
 
 A typed DBML parser built on `@parser-kit/core`. The incumbent, and the de facto
-spec, is [`@dbml/core`](https://www.npmjs.com/package/@dbml/core) 12.x (its
+spec, is [`@dbml/core`](https://www.npmjs.com/package/@dbml/core) 13.x (its
 `dbmlv2` parser). The package entry is a `dbml` object with `parse` and
 `diagnose`, plus the lexer (`dbmlLexer`, `DbmlTokenType`) for highlighters. It
 is published to npm as `@parser-kit/dbml` (first release 0.1.0). See

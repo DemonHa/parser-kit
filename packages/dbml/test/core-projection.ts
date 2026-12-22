@@ -14,7 +14,7 @@ import type {
 //
 // `normalize()` returns flat id maps; this walks them back into a tree. The
 // model leaves an unset flag out rather than writing `false`, and its
-// published types don't match what 12.1.0 returns in places (a column type's
+// published types don't match what 13.1.1 returns in places (a column type's
 // `args`, an index's `pk`, a record value's `type`), so the parts read here
 // are typed locally from what it actually returns.
 

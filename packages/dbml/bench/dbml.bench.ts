@@ -3,7 +3,7 @@ import { dbml } from "../src/index";
 import { MALFORMED as ALL_MALFORMED, CORPUS } from "../test/corpus";
 import { checkFileKindStub, incumbentAccepts, incumbentFull, incumbentParse, incumbentParseErrors } from "./incumbent";
 
-// Benchmark `@parser-kit/dbml` against the incumbent, `@dbml/core` 12.1.0. The
+// Benchmark `@parser-kit/dbml` against the incumbent, `@dbml/core` 13.1.1. The
 // corpus lives in `test/corpus.ts`, so this bench and the parity goldens in
 // `parity.test.ts` measure and pin the same documents.
 //
@@ -17,7 +17,7 @@ import { checkFileKindStub, incumbentAccepts, incumbentFull, incumbentParse, inc
 //
 // In the valid-input groups, only documents `@dbml/core` fully accepts are
 // timed, so no incumbent run takes an error path. On Node 18 that leaves out
-// the documents that inject a partial (core 12.1.0 merges them with
+// the documents that inject a partial (core 13.1.1 merges them with
 // `Array#toReversed`). The malformed groups at the end time error paths on
 // purpose.
 

@@ -9,7 +9,7 @@ metadata:
 
 # Using @parser-kit/dbml
 
-A fast, typed DBML parser built on `@parser-kit/core`. It reads the DBML language as `@dbml/core` 12 does and returns a **syntax tree**: nothing is resolved or validated, and there is no printer.
+A fast, typed DBML parser built on `@parser-kit/core`. It reads the DBML language as `@dbml/core` 13 does and returns a **syntax tree**: nothing is resolved or validated, and there is no printer.
 
 ## Read first
 
