@@ -42,7 +42,10 @@ interface Visible {
   ownAlias: Ident | null;
   /** The import in the file whose scope this is that brought it; `null` for its own declarations. */
   via: Use | null;
-  /** Set for a table a table group import brought: a `schema` import finds it in `public`, by the name it is listed by. */
+  /**
+   * Set for a table a table group import brought: a `schema` import finds it
+   * in `public`, by the name it is listed by, and a list doesn't find it.
+   */
   member?: true;
 }
 
@@ -173,11 +176,13 @@ export function resolveWorkspace(workspace: DbmlWorkspace): { model: DbmlModel; 
         ]);
       }
       // By name; or, for an unqualified name, by a table's or enum's own alias. Either hides the other.
-      let matched: Visible[] = offered
+      // A table a reused table group passes on is not there, as in `@dbml/core`: only `*` brings it.
+      const listable = offered.filter((entry) => !entry.member);
+      let matched: Visible[] = listable
         .filter((entry) => entry.kind === kind && entry.schema === schema && entry.name === name)
         .map((entry) => only(entry, entry.name));
       if (matched.length === 0 && specifier.name.schema === null)
-        matched = offered
+        matched = listable
           .filter((entry) => entry.kind === kind && entry.ownAlias?.value === name)
           .map((entry) => only(entry, name));
       if (matched.length === 0) {

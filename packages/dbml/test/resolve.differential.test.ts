@@ -527,6 +527,23 @@ const RESOLVE_WORKSPACES: {
     },
   },
   {
+    name: "a list import of a table a reused table group passes on",
+    files: {
+      "/main.dbml": "use {\n  table a\n} from './c'\n",
+      "/c.dbml": "reuse {\n  tablegroup g\n} from './b'\n",
+      "/b.dbml": "Table a {\n  id int\n}\nTableGroup g {\n  a\n}\n",
+    },
+  },
+  {
+    name: "a list import of a table a reused table group passes on through a reuse of everything",
+    files: {
+      "/main.dbml": "use {\n  table a\n} from './c'\n",
+      "/c.dbml": "reuse * from './z'\n",
+      "/z.dbml": "reuse {\n  tablegroup g\n} from './b'\n",
+      "/b.dbml": "Table a {\n  id int\n}\nTableGroup g {\n  a\n}\n",
+    },
+  },
+  {
     name: "records for an imported table in two files, the import's block further down its file",
     files: {
       "/main.dbml": "use { table a } from './a'\nrecords a(id) {\n  5\n}\n",
