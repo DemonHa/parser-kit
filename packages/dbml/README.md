@@ -4,7 +4,7 @@
 
 A fast, typed [DBML](https://dbml.dbdiagram.io/docs/) parser for JavaScript and TypeScript, built with [`@parser-kit/core`](https://www.npmjs.com/package/@parser-kit/core). It turns DBML into a span-annotated AST with exported TypeScript types, and can recover from errors for editor tooling.
 
-- **The DBML language as [`@dbml/core`](https://www.npmjs.com/package/@dbml/core) 13 reads it:** `Project`, `Table`, `Ref`, `Enum`, indexes and checks, `TableGroup`, sticky notes, `TablePartial` and `records`. A differential test holds it to `@dbml/core` 13.1.1, and the few deliberate [differences](#differences-from-dbmlcore) are listed below.
+- **The DBML language as [`@dbml/core`](https://www.npmjs.com/package/@dbml/core) 13 reads it:** `Project`, `Table`, `Ref`, `Enum`, indexes and checks, `TableGroup`, sticky notes, `TablePartial`, `records` and `Dep` (data lineage). A differential test holds it to `@dbml/core` 13.1.1, and the few deliberate [differences](#differences-from-dbmlcore) are listed below.
 - **Fast.** About 2× faster than `@dbml/parse`'s lex and parse stage, and 10–22× faster than `@dbml/core`'s `Parser.parse`, which also validates and builds a model. See [Benchmarks](#benchmarks).
 - **Recovers from errors.** `dbml.diagnose` reports every error it finds and keeps the rest of the document: a bad setting, line or element is dropped, not the whole file.
 - **Typed.** Every element, table item, setting and value is a discriminated union member (`Element`, `TableItem`, `Setting`, `Value`, …), exported for `switch (node.type)` or `switch (node.kind)`.
@@ -155,7 +155,7 @@ if (table?.type === "table") stripSpans(table.items[0]);
 | Where the error is | What is dropped | Where reading resumes |
 |---|---|---|
 | A settings list `[…]`, or a records column list `(…)` | the setting | the list's next `,` or `]` |
-| A `{ … }` body: table, partial, project, enum, group, indexes, checks, records rows | the line | the next line, or the body's `}` |
+| A `{ … }` body: table, partial, project, enum, group, indexes, checks, records rows, Dep | the line | the next line, or the body's `}` |
 | The top level | the element | the next element keyword that starts a line, outside braces |
 
 Junk after a complete item (`id int pk junk`) keeps the item and reports the junk once. Errors come out in source order, and an error that is a consequence of an earlier one (an unclosed list at the end of input, closers swallowed by an unterminated string) is reported once, not again for every body around it. `diagnose` costs about what `parse` does.
