@@ -388,8 +388,9 @@ const KNOWN_DIFFERENCES: KnownDifference[] = [
       "`@dbml/core` takes any single expression on a block line and silently drops what isn't a name or `*` " +
       "(`a, b`, `s.*`, a string, a backtick expression, a number, a color, `(a)`, `a()`, `a[1]`, `a: b`, a " +
       "nested block, `* a`), keeps a three-part name's last two parts, and ignores a name or settings list after " +
-      "a block's keyword (`Tables x { … }`, `Tables [k: 1] { … }`); here each block line is one name (`t` or " +
-      "`s.t`) or `*`, and a block's keyword is followed by its `{`.",
+      "a block's keyword or an empty one after the view's name (`Tables x { … }`, `Tables [k: 1] { … }`, " +
+      "`DiagramView v [] {}`); here each block line is one name (`t` or `s.t`) or `*`, and a view's name or a " +
+      "block's keyword is followed by its `{`.",
     ours: "rejects",
     documents: [
       "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDiagramView v {\n  Tables { a, b }\n}\n",
@@ -407,6 +408,10 @@ const KNOWN_DIFFERENCES: KnownDifference[] = [
       "Table a {\n  id int\n}\nDiagramView v {\n  Tables { (a) }\n}\n",
       "Table a {\n  id int\n}\nDiagramView v {\n  Tables { a() }\n}\n",
       "Table a {\n  id int\n}\nDiagramView v {\n  Tables { a: b }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables { -a }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables { *, a }\n}\n",
+      "DiagramView v [] {}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables [] { a }\n}\n",
     ],
     malformed: ["diagram view comma-separated names"],
     mutants: ["diagram view layout #6"],
@@ -474,6 +479,7 @@ const KNOWN_DIFFERENCES: KnownDifference[] = [
       "Table t {\n  id int\n  indexes {\n    (id)// c\n    [unique]\n  }\n}\n",
       "Table t {\n  v text/* c */[pk]\n}\n",
       "Table t {\n  id int\n  indexes {\n    (id)/* c */[unique]\n  }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables/* c */{ a }\n}\n",
     ],
   },
   {

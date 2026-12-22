@@ -18,8 +18,10 @@ import {
 // `DiagramView name { Tables { … }  Notes { … }  TableGroups { … }  Schemas { … } }`:
 // a named view of the diagram. Each block lists what the view shows, one name
 // per line, or `*` for everything in that category; a `*` line in the view's
-// own body shows everything; a view may be empty (`DiagramView v {}`). Block keywords are case-insensitive. Whether the names
-// exist, and a block or name given twice, are semantic checks.
+// own body shows everything; a view may be empty (`DiagramView v {}`). Block
+// keywords are case-insensitive. Whether the names exist, and a name listed
+// twice, are semantic checks; a block given twice is allowed, as in
+// `@dbml/core`.
 
 export type DiagramViewCategory = "tables" | "notes" | "tableGroups" | "schemas";
 

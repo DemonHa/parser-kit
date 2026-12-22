@@ -431,6 +431,8 @@ describe("README differences from @dbml/core", () => {
     "DiagramView v {\n  Tables { s.* }\n}",
     "DiagramView v {\n  Tables { `a` }\n}",
     "DiagramView v {\n  Tables x { a }\n}",
+    "DiagramView v [] {}",
+    "DiagramView v {\n  Tables [] { a }\n}",
     "Table t {\n  id int [default: --1]\n}",
     "Table t {\n  id int [default: - -1]\n}",
     "Table t {\n  id int(1)(2)\n}",
@@ -450,6 +452,7 @@ describe("README differences from @dbml/core", () => {
     "Table a\r\n[note: 'x'] {\n  id int\n}",
     "Table t {\n  id int\n  indexes {\n    (id)// c\n[unique]\n  }\n}",
     "Project p {\n  table: 'x'\n}",
+    "DiagramView v {\n  Tables/* c */{ a }\n}",
     "Table t [headercolor: #3a5x] {\n  id int\n}",
     "Table t {\n  id int\n  indexes {\n    id [unique, unique]\n  }\n}",
   ])("accepts %j", (text) => {
