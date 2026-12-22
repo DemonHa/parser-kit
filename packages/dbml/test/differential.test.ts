@@ -3,7 +3,7 @@ import { createInputStream, ParseError, type Token } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
 import { type DbmlTokenType, dbml, dbmlLexer } from "../src/index";
 import { type CoreModel, projectCoreModel } from "./core-projection";
-import { CORPUS, MALFORMED, PROJECTION_DEFERRED, type Sample } from "./corpus";
+import { CORE_CRASHES, CORPUS, MALFORMED, PROJECTION_DEFERRED, type Sample } from "./corpus";
 import { type ProjectedDocument, projectDocument } from "./projection";
 
 // --- differential test against @dbml/core ---
@@ -18,7 +18,9 @@ import { type ProjectedDocument, projectDocument } from "./projection";
 //     groups, sticky notes, records and the project, with table partials
 //     merged the way `@dbml/core` merges them.
 //   - Every `MALFORMED` input is rejected by both. Error messages are not
-//     compared; they differ by design.
+//     compared; they differ by design. The exception is `CORE_CRASHES`
+//     (corpus.ts): inputs `@dbml/core` crashes on instead of rejecting, where
+//     the test checks that it still crashes.
 //   - A deterministic batch of mutants of the corpus (a token dropped,
 //     repeated or replaced, another token inserted, or a line break inserted)
 //     gets the same verdict from both.
@@ -31,7 +33,8 @@ import { type ProjectedDocument, projectDocument } from "./projection";
 // Where the two parsers deliberately disagree, the case is listed in
 // `KNOWN_DIFFERENCES` with its reason, and the test checks that the
 // difference still holds, so an entry can't go stale. Nothing is skipped
-// silently: a new disagreement is either a bug to fix or a new entry.
+// silently: a new disagreement is either a bug to fix or a new entry (in
+// `KNOWN_DIFFERENCES`, or in `CORE_CRASHES` when core crashes on it).
 
 const coreParser = new Parser();
 
@@ -707,11 +710,25 @@ describe("differential: more documents project the same with both parsers", () =
   it.for(named(PROJECTION_CASES))("%s", ([, sample], { skip }) => compareProjections(sample, skip));
 });
 
+describe("differential: @dbml/core crashes on settings named after Object.prototype members", () => {
+  it.each([
+    "Table t {\n  id int [constructor]\n}\n",
+    "Table t [__proto__: 1] {\n  id int\n}\n",
+    "Table t {\n  id int [constructor: 'x']\n}\n",
+  ])("%j", (source) => {
+    expect(() => coreVerdict(source)).toThrow(/@dbml\/core crashed/);
+  });
+});
+
 describe("differential: MALFORMED is rejected by both parsers", () => {
   const allowed = allowlist((difference) => difference.malformed);
 
   it.each(named(MALFORMED))("%s", (name, sample: Sample) => {
     expect(accepts(sample.dbml)).toBe(false);
+    if (CORE_CRASHES.has(name)) {
+      expect(() => coreVerdict(sample.dbml)).toThrow(/@dbml\/core crashed/);
+      return;
+    }
     // Unless it is a known difference, `@dbml/core` rejects it too.
     expect(coreParses(sample.dbml)).toBe(allowed.has(name));
   });

@@ -1,6 +1,6 @@
 import { bench, describe } from "vitest";
 import { dbml } from "../src/index";
-import { MALFORMED as ALL_MALFORMED, CORPUS } from "../test/corpus";
+import { MALFORMED as ALL_MALFORMED, CORE_CRASHES, CORPUS } from "../test/corpus";
 import { checkFileKindStub, incumbentAccepts, incumbentFull, incumbentParse, incumbentParseErrors } from "./incumbent";
 
 // Benchmark `@parser-kit/dbml` against the incumbent, `@dbml/core` 13.1.1. The
@@ -22,8 +22,9 @@ import { checkFileKindStub, incumbentAccepts, incumbentFull, incumbentParse, inc
 // purpose.
 
 // Architecture files are left out: `@dbml/parse` reads them as another file
-// kind, so the file-kind stub (see `incumbent.ts`) doesn't hold for them.
-const MALFORMED = ALL_MALFORMED.filter((s) => s.category !== "architecture");
+// kind, so the file-kind stub (see `incumbent.ts`) doesn't hold for them. So are the documents `@dbml/core`
+// crashes on (`CORE_CRASHES`): its crash path isn't a rejection to time.
+const MALFORMED = ALL_MALFORMED.filter((s) => s.category !== "architecture" && !CORE_CRASHES.has(s.name));
 const SHARED = CORPUS.filter((s) => incumbentAccepts(s.dbml));
 // Malformed documents split by where the incumbent catches them. Only those
 // with syntax errors in `@dbml/parse`'s parse stage make both parsers take
