@@ -4,7 +4,7 @@ description: "Parse, analyse, rewrite, print or format PostgreSQL in JavaScript/
 license: MIT
 metadata:
   package: "@parser-kit/sql"
-  package-version: "0.1.0"
+  package-version: "0.1.1"
 ---
 
 # Using @parser-kit/sql

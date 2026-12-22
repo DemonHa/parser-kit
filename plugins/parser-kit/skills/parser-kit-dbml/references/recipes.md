@@ -201,7 +201,7 @@ columnsOf("blog.posts")[2]?.dataType.name.name.value; // → "timestamptz"
 
 ## Resolve to the model, with validation errors
 
-`resolve` (unreleased) comes from its own entry, `@parser-kit/dbml/resolve`. It merges partials, resolves aliases and refs, defaults schemas to `public`, and reports what `@dbml/core`'s validator would, without throwing.
+`resolve` (since 0.2.0) comes from its own entry, `@parser-kit/dbml/resolve`. It merges partials, resolves aliases and refs, defaults schemas to `public`, and reports what `@dbml/core`'s validator would, without throwing.
 
 ```ts
 import { dbml } from "@parser-kit/dbml";
@@ -273,7 +273,7 @@ orders?.properties.map((property) => `${property.name} ${property.origin}`); // 
 
 ## Multi-file workspaces
 
-`use` / `reuse` (unreleased) name other files. `dbml.parseWorkspace` loads them through a `read` you supply; with Node, read from disk inside a folder you trust (`resolve` and `readFileSync` from `node:path` and `node:fs`), and refuse paths outside it.
+`use` / `reuse` (since 0.2.0) name other files. `dbml.parseWorkspace` loads them through a `read` you supply; with Node, read from disk inside a folder you trust (`resolve` and `readFileSync` from `node:path` and `node:fs`), and refuse paths outside it.
 
 ```ts
 import { dbml, type WorkspaceHost } from "@parser-kit/dbml";
