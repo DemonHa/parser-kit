@@ -86,9 +86,51 @@ describe("Loading a workspace", () => {
     expect(resolved("/a/b/main.dbml", "../lib")).toBe("/a/lib.dbml");
     expect(resolved("/a/main.dbml", "./b/../c/./lib")).toBe("/a/c/lib.dbml");
     expect(resolved("/main.dbml", "../../lib")).toBe("/lib.dbml");
-    expect(resolved("/a/main.dbml", "/lib")).toBe("/lib.dbml");
     expect(resolved("main.dbml", "./lib")).toBe("lib.dbml");
     expect(resolved("dir/main.dbml", "../../lib")).toBe("lib.dbml");
+  });
+
+  it("doesn't resolve a use path that starts at the root, as @dbml/core doesn't", () => {
+    const reads: string[] = [];
+    const files = { "/a/main.dbml": "use * from '/lib'\nuse * from '/lib.dbml'", "/lib.dbml": "" };
+    const { workspace, errors } = dbml.diagnoseWorkspace("/a/main.dbml", host(files, reads));
+    expect(reads).toEqual(["/a/main.dbml"]);
+    expect(workspace.files[0]!.imports.map(({ path, found }) => [path, found])).toEqual([
+      [null, false],
+      [null, false],
+    ]);
+    expect(errors.map(({ path, error }) => `${path} ${error.msg} @${error.start.row}:${error.start.col}`)).toEqual([
+      '/a/main.dbml Cannot resolve "/lib" from "/a/main.dbml" @1:11',
+      '/a/main.dbml Cannot resolve "/lib.dbml" from "/a/main.dbml" @2:11',
+    ]);
+  });
+
+  it("normalizes the entry path as @dbml/core does: .dbml added, . and .. applied, never above the root", () => {
+    const reads: string[] = [];
+    const files = { "/main.dbml": "use * from './main'\nuse * from './x'", "/x.dbml": "" };
+    expect(dbml.parseWorkspace("/main", host(files, reads)).files.map((file) => file.path)).toEqual([
+      "/main.dbml",
+      "/x.dbml",
+    ]);
+    expect(reads).toEqual(["/main.dbml", "/x.dbml"]);
+    expect(dbml.parseWorkspace("/main", host(files)).entry).toBe("/main.dbml");
+    const nested = { "/a/main.dbml": "use * from '../x'", "/x.dbml": "" };
+    expect(paths(nested, "/a/./b/../main.dbml")).toEqual(["/a/main.dbml", "/x.dbml"]);
+    expect(paths({ "/main.dbml": "" }, "/../../main.dbml")).toEqual(["/main.dbml"]);
+    expect(paths({ "main.dbml": "use * from '../x'", "x.dbml": "" }, "./sub/../main")).toEqual(["main.dbml", "x.dbml"]);
+  });
+
+  it("passes the entry to a host's own resolvePath as given, and lets it refuse a path", () => {
+    const reads: string[] = [];
+    const { errors } = dbml.diagnoseWorkspace("C:\\db\\main", {
+      read: (path) => {
+        reads.push(path);
+        return path === "C:\\db\\main" ? "use * from 'a'\nuse * from 'b'" : "";
+      },
+      resolvePath: (importer, specifier) => (specifier === "a" ? `${importer}+a` : undefined),
+    });
+    expect(reads).toEqual(["C:\\db\\main", "C:\\db\\main+a"]);
+    expect(errors.map(({ error }) => error.msg)).toEqual(['Cannot resolve "b" from "C:\\db\\main"']);
   });
 
   it("takes the host's own resolvePath", () => {

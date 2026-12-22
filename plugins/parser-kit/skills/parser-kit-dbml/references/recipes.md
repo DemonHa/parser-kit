@@ -252,7 +252,7 @@ errors.map((error) => error.message); // → ['Table "users" does not exist (18:
 import { dbml, type WorkspaceHost } from "@parser-kit/dbml";
 
 const files: Record<string, string> = {
-  "/main.dbml": "use * from\n'./users'\nTable posts {\n  user_id int [ref: > users.id]\n}",
+  "/main.dbml": "use * from './users'\nTable posts {\n  user_id int [ref: > users.id]\n}",
   "/users.dbml": "Table users {\n  id int [pk]\n}",
 };
 const host: WorkspaceHost = { read: (path) => files[path] };
@@ -261,11 +261,11 @@ const workspace = dbml.parseWorkspace("/main.dbml", host);
 workspace.files.map((file) => file.path); // → ["/main.dbml", "/users.dbml"]
 workspace.files[0]!.imports.map((link) => [link.path, link.found]); // → [["/users.dbml", true]]
 
-const { errors } = dbml.diagnoseWorkspace("/main.dbml", { read: (path) => (path === "/main.dbml" ? "use * from\n'./gone'" : undefined) });
+const { errors } = dbml.diagnoseWorkspace("/main.dbml", { read: (path) => (path === "/main.dbml" ? "use * from './gone'" : undefined) });
 errors.map((error) => `${error.path}: ${error.error.msg}`); // → ['/main.dbml: Cannot find "./gone" (resolved to "/gone.dbml")']
 ```
 
-`resolve()` takes one document today; following imports across a workspace comes later.
+Paths resolve as in `@dbml/core`: relative to the importing file, never above the root, `.dbml` added; a `use` path starting with `/` is reported as `Cannot resolve`, and the entry path is normalized (`/main` loads `/main.dbml`). Pass `resolvePath(importer, specifier)` on the host to resolve paths your own way. `resolve()` takes one document today; following imports across a workspace comes later.
 
 ## Tokens for highlighting
 

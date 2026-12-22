@@ -16,22 +16,27 @@ export interface WorkspaceHost {
   read(path: string): string | undefined;
   /**
    * The path a `use` names, from the importing file's path and the path as
-   * written. Defaults to `resolveDbmlPath`, which reads paths as `/`-separated.
+   * written, or `undefined` when it names no file (reported as an error). The
+   * default resolves `/`-separated paths as `@dbml/core` does: relative to
+   * the importing file's folder, `.` and `..` applied but never above the
+   * root, `.dbml` added unless the path ends in it, and a path that starts
+   * with `/` not resolved. With the default, the entry path is normalized the
+   * same way; a host's own `resolvePath` gets the entry as given.
    */
-  resolvePath?(importer: string, specifier: string): string;
+  resolvePath?(importer: string, specifier: string): string | undefined;
 }
 
 /** A `WorkspaceHost` whose `read` may return a promise, for `parseWorkspaceAsync` and `diagnoseWorkspaceAsync`. */
 export interface AsyncWorkspaceHost {
   read(path: string): string | undefined | Promise<string | undefined>;
-  resolvePath?(importer: string, specifier: string): string;
+  resolvePath?(importer: string, specifier: string): string | undefined;
 }
 
 /** One `use` / `reuse` statement of a file and where it led. */
 export interface FileImport {
   use: Use;
-  /** The resolved path of the file it names. */
-  path: string;
+  /** The resolved path of the file it names, or `null` when `resolvePath` resolved it to none. */
+  path: string | null;
   /** Whether the host had that file. */
   found: boolean;
 }
@@ -56,38 +61,44 @@ export interface FileError {
   error: ParseError;
 }
 
-/**
- * The default `resolvePath`, as `@dbml/core` resolves a `use` path: joined to
- * the importing file's folder (a leading `/` starts at the root), `.` and `..`
- * segments resolved (never above the root), and `.dbml` added unless the
- * path already ends in it.
- */
-export const resolveDbmlPath = (importer: string, specifier: string): string => {
-  const rooted = specifier.startsWith("/");
-  const parts = rooted
-    ? []
-    : importer
-        .split("/")
-        .slice(0, -1)
-        .filter((part) => part !== "");
-  for (const part of specifier.split("/")) {
+/** `parts` with each segment of `path` applied: `..` pops (never past the root), `.` and empty segments are skipped. */
+const segments = (parts: string[], path: string): string[] => {
+  for (const part of path.split("/")) {
     if (part === "..") parts.pop();
     else if (part !== "." && part !== "") parts.push(part);
   }
-  const path = (rooted || importer.startsWith("/") ? "/" : "") + parts.join("/");
+  return parts;
+};
+
+const toPath = (rooted: boolean, parts: string[]): string => {
+  const path = (rooted ? "/" : "") + parts.join("/");
   return path.endsWith(".dbml") ? path : `${path}.dbml`;
 };
+
+/** The entry path as the default resolution reads it: `.` and `..` applied, `.dbml` added. */
+const normalizeEntry = (entry: string): string => toPath(entry.startsWith("/"), segments([], entry));
+
+/**
+ * The default `resolvePath`, as `@dbml/core` resolves a `use` path: joined to
+ * the importing file's folder, `.` and `..` segments applied (never above the
+ * root), and `.dbml` added unless the path already ends in it. A path that
+ * starts with `/` resolves to nothing, as in `@dbml/core`.
+ */
+const resolveDbmlPath = (importer: string, specifier: string): string | undefined =>
+  specifier.startsWith("/")
+    ? undefined
+    : toPath(importer.startsWith("/"), segments(segments([], importer).slice(0, -1), specifier));
 
 type Diagnose = (text: string) => { ast: DbmlDocument; errors: ParseError[] };
 type Loaded = { workspace: DbmlWorkspace; errors: FileError[] };
 
-const start: Position = { row: 1, col: 0 };
+const fileStart: Position = { row: 1, col: 0 };
 const before = (a: Position, b: Position) => a.row - b.row || a.col - b.col;
 
 function* load(
   entry: string,
   diagnose: Diagnose,
-  resolvePath: (importer: string, specifier: string) => string,
+  resolvePath: (importer: string, specifier: string) => string | undefined,
 ): Generator<string, Loaded, string | undefined> {
   const files: DbmlFile[] = [];
   const own: ParseError[][] = [];
@@ -102,9 +113,9 @@ function* load(
     const imports: FileImport[] = [];
     for (const element of ast.elements) {
       if (element.type !== "use") continue;
-      const target = resolvePath(path, element.path.value);
+      const target = resolvePath(path, element.path.value) ?? null;
       imports.push({ use: element, path: target, found: false });
-      if (!queued.has(target)) {
+      if (target !== null && !queued.has(target)) {
         queued.add(target);
         queue.push(target);
       }
@@ -114,14 +125,18 @@ function* load(
   }
   const errors: FileError[] = [];
   if (!loaded.has(entry)) {
-    errors.push({ path: entry, error: new ParseError(`Cannot find the entry file "${entry}"`, start, start) });
+    errors.push({ path: entry, error: new ParseError(`Cannot find the entry file "${entry}"`, fileStart, fileStart) });
   }
   files.forEach((file, index) => {
     const found = file.imports.flatMap((link) => {
-      link.found = loaded.has(link.path);
+      link.found = link.path !== null && loaded.has(link.path);
       if (link.found) return [];
       const { span, value } = link.use.path;
-      return [new ParseError(`Cannot find "${value}" (resolved to "${link.path}")`, span.start, span.end)];
+      const message =
+        link.path === null
+          ? `Cannot resolve "${value}" from "${file.path}"`
+          : `Cannot find "${value}" (resolved to "${link.path}")`;
+      return [new ParseError(message, span.start, span.end)];
     });
     const sorted = [...own[index]!, ...found].sort((a, b) => before(a.start, b.start));
     for (const error of sorted) errors.push({ path: file.path, error });
@@ -129,9 +144,15 @@ function* load(
   return { workspace: { type: "workspace", entry, files }, errors };
 }
 
+/** The loader for `entry` and `host`: a host's own `resolvePath` gets the entry as given, the default a normalized one. */
+const begin = (entry: string, host: WorkspaceHost | AsyncWorkspaceHost, diagnose: Diagnose) =>
+  host.resolvePath
+    ? load(entry, diagnose, host.resolvePath.bind(host))
+    : load(normalizeEntry(entry), diagnose, resolveDbmlPath);
+
 /** Run the loader, reading each file synchronously. */
 export const loadSync = (entry: string, host: WorkspaceHost, diagnose: Diagnose): Loaded => {
-  const run = load(entry, diagnose, host.resolvePath?.bind(host) ?? resolveDbmlPath);
+  const run = begin(entry, host, diagnose);
   let step = run.next();
   while (!step.done) step = run.next(host.read(step.value));
   return step.value;
@@ -139,7 +160,7 @@ export const loadSync = (entry: string, host: WorkspaceHost, diagnose: Diagnose)
 
 /** Run the loader, awaiting each read. */
 export const loadAsync = async (entry: string, host: AsyncWorkspaceHost, diagnose: Diagnose): Promise<Loaded> => {
-  const run = load(entry, diagnose, host.resolvePath?.bind(host) ?? resolveDbmlPath);
+  const run = begin(entry, host, diagnose);
   let step = run.next();
   while (!step.done) step = run.next(await host.read(step.value));
   return step.value;

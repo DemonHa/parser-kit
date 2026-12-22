@@ -740,25 +740,29 @@ describe("differential: WORKSPACE_CORPUS parses, and @dbml/core rejects it only 
 });
 
 /**
- * The files `@dbml/core`'s multi-file `parseDbmlProject` finds a syntax error
- * in: every diagnostic's file, less semantic ones and 5013, its note on the
- * importing file that an imported file has errors.
+ * What `@dbml/core`'s multi-file `parseDbmlProject` reports for a workspace:
+ * the files it can't load (4001, a missing file, which a `WORKSPACE_SETS`
+ * workspace must never have), and the files it finds a syntax error in (every
+ * other diagnostic's file, less semantic ones and 5013, its note on the
+ * importing file that an imported file has errors).
  */
-const coreBrokenFiles = (sample: WorkspaceSample): string[] => {
+const coreWorkspace = (sample: WorkspaceSample): { missing: string[]; broken: string[] } => {
   const parser = new Parser();
   for (const [path, text] of Object.entries(sample.files)) parser.setDbmlSource(path, text);
   try {
     parser.parseDbmlProject(Object.keys(sample.files)[0]!);
-    return [];
+    return { missing: [], broken: [] };
   } catch (error) {
     const diags = (error as { diags?: { code?: unknown; message?: string; filepath?: string }[] }).diags;
     if (!diags) throw error;
+    const missing: string[] = [];
     const broken = new Set<string>();
     for (const diag of diags) {
       if (typeof diag.code !== "number") throw new Error(`@dbml/core crashed: ${diag.message}`, { cause: diag });
-      if (diag.code !== 5013 && !isSemantic(diag.code, diag.message ?? "")) broken.add(diag.filepath!);
+      if (diag.code === 4001) missing.push(`${diag.filepath}: ${diag.message}`);
+      else if (diag.code !== 5013 && !isSemantic(diag.code, diag.message ?? "")) broken.add(diag.filepath!);
     }
-    return [...broken].sort();
+    return { missing, broken: [...broken].sort() };
   }
 };
 
@@ -768,11 +772,20 @@ describe("differential: WORKSPACE_SETS load, with syntax errors in the files @db
     const { workspace, errors } = dbml.diagnoseWorkspace(entry, { read: (path) => sample.files[path] });
     expect(workspace.files.map((file) => file.path)).toEqual(sample.loads);
     expect(workspace.files.flatMap((file) => file.imports.filter((link) => !link.found))).toEqual([]);
-    expect([...new Set(errors.map((error) => error.path))].sort()).toEqual(coreBrokenFiles(sample));
+    const core = coreWorkspace(sample);
+    expect(core.missing).toEqual([]);
+    expect([...new Set(errors.map((error) => error.path))].sort()).toEqual(core.broken);
+  });
+
+  it("@dbml/core doesn't resolve a use path that starts at the root, and neither does this package", () => {
+    const sample = { name: "rooted", files: { "/main.dbml": "use * from '/lib'\n", "/lib.dbml": "" }, loads: [] };
+    expect(coreWorkspace(sample).missing).toEqual(["/main.dbml: Failed to resolve the non-existent file '/lib'"]);
+    const { workspace } = dbml.diagnoseWorkspace("/main.dbml", { read: (path) => sample.files[path as "/main.dbml"] });
+    expect(workspace.files[0]!.imports.map((link) => link.path)).toEqual([null]);
   });
 
   it("includes clean sets and sets with a broken file", () => {
-    const broken = WORKSPACE_SETS.filter((sample) => coreBrokenFiles(sample).length > 0);
+    const broken = WORKSPACE_SETS.filter((sample) => coreWorkspace(sample).broken.length > 0);
     expect(broken.length).toBeGreaterThan(0);
     expect(broken.length).toBeLessThan(WORKSPACE_SETS.length);
   });

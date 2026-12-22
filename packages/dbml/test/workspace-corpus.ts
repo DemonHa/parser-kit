@@ -100,7 +100,7 @@ export const WORKSPACE_SETS: WorkspaceSample[] = [
     files: {
       "/app/main.dbml":
         "use { table users } from './auth/users.dbml'\nuse { enum status } from '../shared/enums'\n\nTable posts {\n  id int\n  state status\n}\n",
-      "/app/auth/users.dbml": "reuse * from '/shared/enums'\n\nTable users {\n  id int\n}\n",
+      "/app/auth/users.dbml": "reuse * from '../../shared/enums'\n\nTable users {\n  id int\n}\n",
       "/shared/enums.dbml": "Enum status {\n  active\n  archived\n}\n",
     },
     loads: ["/app/main.dbml", "/app/auth/users.dbml", "/shared/enums.dbml"],
