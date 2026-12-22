@@ -503,6 +503,8 @@ describe("README differences from @dbml/core", () => {
     "Table a {\n  id int\n}\nMetadata Table a as A {\n  k: 1\n}",
     "Table a {\n  id int\n}\nMetadata Table a [k: 1] {\n  j: 2\n}",
     "Metadata Column x.s.b.id {\n  k: 1\n}",
+    "Table a {\n  id int\n}\nMetadata Table a {\n  note: 'x' 'y'\n}",
+    "Table a {\n  id int\n}\nMetadata Table a {\n  headercolor: #fff #000\n}",
     "Table t {\n  id int [default: --1]\n}",
     "Table t {\n  id int [default: - -1]\n}",
     "Table t {\n  id int(1)(2)\n}",

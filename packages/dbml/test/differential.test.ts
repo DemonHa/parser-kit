@@ -403,6 +403,19 @@ const KNOWN_DIFFERENCES: KnownDifference[] = [
   },
   {
     reason:
+      "More tokens after a Metadata known key's value (`note: 'x' 'y'`, `headercolor: #fff #000`, " +
+      "`color: none #fff`): `@dbml/core` checks only the first and drops the rest; here a value is one token, " +
+      "as for any other Metadata key.",
+    ours: "rejects",
+    documents: [
+      "Table a {\n  id int\n}\nMetadata Table a {\n  note: 'x' 'y'\n}\n",
+      "Table a {\n  id int\n}\nMetadata Column a.id {\n  note: 'x' [x]\n}\n",
+      "Table a {\n  id int\n}\nMetadata Table a {\n  headercolor: #fff #000\n}\n",
+      "Note n {\n  'x'\n}\nMetadata Note n {\n  color: none #fff\n}\n",
+    ],
+  },
+  {
+    reason:
       "A Metadata color that isn't 3 or 6 hex digits (`#zz`, `#ffff`): `@dbml/core` rejects it as a Metadata " +
       "value; here a color's digits are a semantic check, which `resolve()` doesn't make for Metadata yet.",
     ours: "accepts",
