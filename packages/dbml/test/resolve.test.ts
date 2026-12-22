@@ -135,6 +135,22 @@ Table users as U [headercolor: #abc, Owner: 'team'] {
     expect(doc.refs[0]!.source).toEqual({ path: null, span: span(2, 10, 2, 21) });
   });
 
+  it("shares no object with the tree: values and spans are copies", () => {
+    const ast = dbml.parse("Table t [owner: 'x'] {\n  id int [default: 1]\n}\nrecords t(id) {\n  1\n}\n");
+    const [element] = ast.elements;
+    if (element?.type !== "table") throw new Error("expected a table");
+    const column = element.items[0];
+    if (column?.type !== "column") throw new Error("expected a column");
+    const t = resolve(ast).model.schemas[0]!.tables[0]!;
+    expect(t.source.span).toEqual(element.span);
+    expect(t.source.span).not.toBe(element.span);
+    expect(t.columns[0]!.default).toEqual(column.settings[0]!.kind === "default" && column.settings[0].value);
+    expect(t.columns[0]!.default).not.toBe(column.settings[0]!.kind === "default" && column.settings[0].value);
+    expect(t.properties[0]!.value).not.toBe(element.settings[0]!.kind === "property" && element.settings[0].value);
+    const records = ast.elements[1];
+    expect(t.records!.rows[0]!.fields[0]).not.toBe(records?.type === "records" && records.rows[0]!.fields[0]);
+  });
+
   it("is plain data: it survives a JSON round trip", () => {
     const { model: doc } = resolved(
       "Project p {\n  database_type: 'PostgreSQL'\n}\nTable t {\n  id int [pk, default: 1.50]\n}\nrecords t(id) {\n  1\n}\n",

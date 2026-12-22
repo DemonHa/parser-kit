@@ -63,7 +63,13 @@ export function resolve(doc: DbmlDocument): { model: DbmlModel; errors: ParseErr
 
 type Report = (msg: string, span: Span) => void;
 
-const source = (span: Span): ModelSource => ({ path: null, span });
+/**
+ * A copy of an AST value or span, so the model shares no object with the tree:
+ * changing one never changes the other. AST nodes are plain JSON.
+ */
+const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value));
+
+const source = (span: Span): ModelSource => ({ path: null, span: copy(span) });
 
 const key = (schema: string, name: string) => `${schema}\0${name}`;
 
@@ -111,7 +117,7 @@ class Resolver {
 
     for (const element of this.doc.elements) this.checkElementSettings(element);
 
-    const enums = of("enum").flatMap((element) => this.declareEnum(element));
+    const enums = new Map(of("enum").flatMap((element) => this.declareEnum(element).map((entry) => [element, entry])));
     for (const partial of of("tablePartial")) this.declarePartial(partial);
     const built = of("table").flatMap((table) => this.declareTable(table));
     for (const entry of built) this.mergeTable(entry);
@@ -129,7 +135,7 @@ class Resolver {
         const entry = built.find((candidate) => candidate.ast === element);
         if (entry) schemaOf(entry.table.schema).tables.push(entry.table);
       } else if (element.type === "enum") {
-        const entry = enums.find((candidate) => candidate.source.span === element.span);
+        const entry = enums.get(element);
         if (entry) schemaOf(entry.schema).enums.push(entry);
       }
     }
@@ -511,7 +517,7 @@ class Resolver {
       unique: settings.some((setting) => setting.kind === "unique"),
       notNull: nullSetting ? nullSetting.not : null,
       increment: settings.some((setting) => setting.kind === "increment"),
-      default: defaultSetting?.value ?? null,
+      default: defaultSetting ? copy(defaultSetting.value) : null,
       note: noteOf(settings),
       checks: settingsOf(settings, "check").map((check) => ({
         expression: check.expression.value,
@@ -581,7 +587,7 @@ class Resolver {
       if (!ok) continue;
       const block: ModelRecords = {
         columns: records.columns?.map((column) => column.value) ?? table.columns.map((column) => column.name),
-        rows: records.rows.map((row) => ({ fields: row.fields, source: source(row.span) })),
+        rows: records.rows.map((row) => ({ fields: copy(row.fields), source: source(row.span) })),
         source: source(records.span),
       };
       table.records = block;
@@ -818,7 +824,7 @@ const customProperties = (settings: readonly Setting[], known: readonly string[]
   const result: ModelProperty[] = [];
   for (const setting of settingsOf(settings, "property"))
     if (!known.includes(setting.key.value))
-      result.push({ name: setting.key.value.toLowerCase(), value: setting.value, source: source(setting.span) });
+      result.push({ name: setting.key.value.toLowerCase(), value: copy(setting.value), source: source(setting.span) });
   return result;
 };
 

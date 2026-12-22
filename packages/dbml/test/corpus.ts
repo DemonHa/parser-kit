@@ -2023,6 +2023,12 @@ export const SEMANTIC: SemanticSample[] = [
     dbml: "Table users {\n  id int\n}\n\nTableGroup core {\n  users\n  accounts\n}\n",
   },
   {
+    name: "semantic: table group member written as an alias in public",
+    category: "references",
+    code: -1,
+    dbml: "Table s.users as U {\n  id int\n}\n\nTableGroup g {\n  public.U\n}\n",
+  },
+  {
     name: "semantic: records for an unknown table",
     category: "references",
     code: 4000,

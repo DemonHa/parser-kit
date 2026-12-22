@@ -7,9 +7,11 @@ import type { RecordField, Value } from "../ast";
 // partials are merged into the tables that inject them, inline refs are refs
 // like any other, and every alias is resolved to what it names.
 //
-// The model holds no references back into the AST: each entity carries a
-// `source` (the file and the span it came from), so the model stays
-// JSON-serialisable and an editor maps back through `path` and `span`.
+// The model holds no references back into the AST and shares no object with
+// it: the AST values it keeps (defaults, custom property values, records
+// fields) are copies. Each entity carries a `source` (the file and the span it
+// came from), so the model stays JSON-serialisable and an editor maps back
+// through `path` and `span`.
 
 /** Where an entity was written: its file (`null` for a single document) and its span. */
 export interface ModelSource {
