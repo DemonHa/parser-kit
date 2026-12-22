@@ -628,7 +628,7 @@ export interface ElementEntry<T> {
   colonHeader?: true;
   /** It may have no name after its keyword (`Project {`, `Ref:`). */
   nameOptional?: true;
-  /** Its header is `*` or `{` after the keyword, past line breaks (`use * from …`, `use { … } from …`). */
+  /** Its header is `*` or `{` on the keyword's line (`use * from …`, `use { … } from …`), as the top-level recovery reads it. */
   importHeader?: true;
 }
 

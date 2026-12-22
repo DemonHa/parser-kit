@@ -22,7 +22,10 @@ import { WORKSPACE_CORPUS } from "./workspace-corpus";
 //     compared; they differ by design. The exception is `CORE_CRASHES`
 //     (corpus.ts): inputs `@dbml/core` crashes on instead of rejecting, where
 //     the test checks that it still crashes.
-//   - A deterministic batch of mutants of the corpus (a token dropped,
+//   - Every `WORKSPACE_CORPUS` document (one that imports other files)
+//     parses here, and `@dbml/core`'s single-file parse rejects it only for
+//     the imports it can't load (codes it counts as semantic).
+//   - A deterministic batch of mutants of the corpus and of `WORKSPACE_CORPUS` (a token dropped,
 //     repeated or replaced, another token inserted, or a line break inserted)
 //     gets the same verdict from both.
 //

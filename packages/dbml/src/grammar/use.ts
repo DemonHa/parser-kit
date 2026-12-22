@@ -104,7 +104,7 @@ const readUse =
     return { type: "use", reexport, imports, path, span: ctx.spanFrom(start) };
   };
 
-const SHAPE: Pick<ElementEntry<Use>, "nameOptional" | "importHeader"> = { nameOptional: true, importHeader: true };
+const SHAPE: Pick<ElementEntry<Use>, "importHeader"> = { importHeader: true };
 
 export const useElement = defineElement("use", "use", readUse(false), SHAPE);
 export const reuseElement = defineElement("reuse", "reuse", readUse(true), SHAPE);
