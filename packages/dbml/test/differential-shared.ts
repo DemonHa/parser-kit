@@ -507,7 +507,6 @@ export const RESOLVE_WORKSPACE_DIFFERENCES: {
       "/b.dbml": "Table a {\n  id int\n}\nTableGroup g {\n  a\n}\n",
     },
   },
-
   {
     name: "a `schema public` import of a reuse alias and a local table of the alias's former name",
     ours: "rejects",
