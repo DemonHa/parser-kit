@@ -326,14 +326,19 @@ export function resolveWorkspace(workspace: DbmlWorkspace): { model: DbmlModel; 
     const added = new Set<object>();
     for (const entry of scope) {
       if (entry.via === null || ownElements.has(entry.element)) continue;
-      const name = `${entry.kind}\0${entry.schema}\0${entry.name}`;
-      const other = taken.get(name);
-      if (other?.element === entry.element || added.has(entry.element)) continue;
-      if (other) {
-        add(`${KIND_NAMES[entry.kind]} ${display(entry.schema, entry.name)} is imported twice`, entry.via.path.span);
+      if (added.has(entry.element)) continue;
+      // The names it takes here: the one it goes by, and a table's or enum's own alias where that is visible.
+      const names: [string, string][] = [[entry.schema, entry.name]];
+      if (entry.ownAlias && !entry.alias) names.push([PUBLIC, entry.ownAlias.value]);
+      const clash = names.find(([schema, name]) => {
+        const other = taken.get(`${entry.kind}\0${schema}\0${name}`);
+        return other && other.element !== entry.element;
+      });
+      if (clash) {
+        add(`${KIND_NAMES[entry.kind]} ${display(clash[0], clash[1])} is imported twice`, entry.via.path.span);
         continue;
       }
-      taken.set(name, entry);
+      for (const [schema, name] of names) taken.set(`${entry.kind}\0${schema}\0${name}`, entry);
       if (entry.element.type === "table")
         for (const item of entry.element.items)
           if (item.type === "partialInjection") {

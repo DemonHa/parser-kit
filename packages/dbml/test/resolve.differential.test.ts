@@ -94,6 +94,30 @@ const RESOLVE_WORKSPACES: {
   differs?: string;
 }[] = [
   {
+    name: "two imported tables with the same own alias",
+    files: {
+      "/main.dbml": "use * from './a'\nuse * from './b'\n",
+      "/a.dbml": "Table a as A {\n  id int\n}\n",
+      "/b.dbml": "Table b as A {\n  id int\n}\n",
+    },
+  },
+  {
+    name: "an imported table's own alias clashing with another imported table's name",
+    files: {
+      "/main.dbml": "use * from './a'\nuse * from './b'\n",
+      "/a.dbml": "Table a as A {\n  id int\n}\n",
+      "/b.dbml": "Table A {\n  id int\n}\n",
+    },
+  },
+  {
+    name: "an import alias clashing with another imported table's own alias",
+    files: {
+      "/main.dbml": "use {\n  table a as x\n} from './a'\nuse * from './b'\n",
+      "/a.dbml": "Table a {\n  id int\n}\n",
+      "/b.dbml": "Table b as x {\n  id int\n}\n",
+    },
+  },
+  {
     name: "a reuse of a table group, imported further",
     files: {
       "/main.dbml": "use * from './z'\nTable m {\n  id int [ref: > b.id]\n}\n",
