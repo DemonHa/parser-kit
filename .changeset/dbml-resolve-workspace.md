@@ -8,7 +8,8 @@ What a file sees:
 - its own declarations, and what its imports bring;
 - `use` makes the imports visible in the file, and `reuse` also passes them on to the files that import it, so `use` isn't transitive and `reuse` is;
 - a list imports the declarations it names (`table`, `enum`, `tablepartial`, `note`), everything in a `schema`, or a `tablegroup` with its tables, and `*` imports everything the file passes on;
-- an alias renames what it imports and hides the name it had.
+- an alias renames what it imports and hides the name it had;
+- a table's or enum's own alias is visible beside its name through `*` alone: a `schema` import makes it visible by its own alias, in its schema, and a list or a table group by the name it is listed by.
 
 Refs, records, Deps and Metadata come along from the files a file reaches, when every name they use is visible in it. Metadata applies in import order (a later import's wins), and the file's own last. Every model entity's `source.path` is the file it is written in.
 
@@ -21,4 +22,4 @@ New errors, at the import:
 
 A table group may list only its own file's tables; listing an imported one is an error at the group's member line.
 
-It accepts and rejects workspaces as `@dbml/core` does. The model names a few imported declarations differently, as the README lists: a table group imported under an alias, or a table renamed by a `reuse` alias seen from a file further down, goes by that alias; a table made visible by its own alias keeps its own name; and a declaration imported under several names is one entity.
+It accepts and rejects workspaces as `@dbml/core` does. The model names a few imported declarations differently, as the README lists: a table group imported under an alias, or a table renamed by a `reuse` alias seen from a file further down, goes by that alias; a table made visible by its own alias keeps its own name through `*`, and goes by the one name another import makes it visible by, with no alias; and a declaration imported under several names is one entity.

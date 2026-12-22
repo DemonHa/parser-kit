@@ -33,9 +33,10 @@ interface Visible {
   /** The alias it was imported under, renaming it; `null` when it keeps its name. */
   alias: Ident | null;
   /**
-   * A table's or enum's own alias (`Table a as A`), when it is visible too:
-   * in its own file, and through `*` or a list that names it by that alias,
-   * as in `@dbml/core`; a list naming the declaration itself hides it.
+   * A table's or enum's own alias (`Table a as A`), when it is visible beside
+   * its name: in its own file, and through `*`. Any other import makes it
+   * visible by one name, as in `@dbml/core`: a `schema` import by its own
+   * alias in its schema, a list or a table group by the name it is listed by.
    */
   ownAlias: Ident | null;
   /** The import in the file whose scope this is that brought it; `null` for its own declarations. */
@@ -115,7 +116,14 @@ export function resolveWorkspace(workspace: DbmlWorkspace): { model: DbmlModel; 
     if (!target) return [];
     const offered = exportsOf(target.path);
     const bring = (entries: Visible[], alias: Ident | null = null) =>
-      entries.map((entry) => ({ ...entry, via: use, ...(alias ? { schema: PUBLIC, name: alias.value, alias } : {}) }));
+      entries.map((entry) => ({
+        ...entry,
+        via: use,
+        ...(alias ? { schema: PUBLIC, name: alias.value, alias, ownAlias: null } : {}),
+      }));
+    /** An entry visible by `name` alone: its own name, or its own alias (written unqualified) in its place. */
+    const only = (entry: Visible, name: string): Visible =>
+      name === entry.name ? { ...entry, ownAlias: null } : { ...entry, schema: PUBLIC, name, ownAlias: null };
     if (use.imports === null) return bring(offered);
     return use.imports.flatMap((specifier) => {
       const schema = specifier.name.schema?.value ?? PUBLIC;
@@ -124,20 +132,23 @@ export function resolveWorkspace(workspace: DbmlWorkspace): { model: DbmlModel; 
       if (kind === "schema") {
         const matched = offered.filter((entry) => entry.schema === name && entry.kind !== "tableGroup");
         if (matched.length === 0) missing(specifier.name.span);
-        return bring(matched);
+        // By its own alias, in its schema.
+        return bring(matched.map((entry) => ({ ...entry, name: entry.ownAlias?.value ?? entry.name, ownAlias: null })));
       }
-      // By name, its own alias hidden; or, for an unqualified name, by a table's or enum's own alias.
+      // By name; or, for an unqualified name, by a table's or enum's own alias. Either hides the other.
       let matched: Visible[] = offered
         .filter((entry) => entry.kind === kind && entry.schema === schema && entry.name === name)
-        .map((entry) => ({ ...entry, ownAlias: null }));
+        .map((entry) => only(entry, entry.name));
       if (matched.length === 0 && specifier.name.schema === null)
-        matched = offered.filter((entry) => entry.kind === kind && entry.ownAlias?.value === name);
+        matched = offered
+          .filter((entry) => entry.kind === kind && entry.ownAlias?.value === name)
+          .map((entry) => only(entry, name));
       if (matched.length === 0) {
         missing(specifier.name.span);
         return [];
       }
       // A table group brings its tables, which are its own file's (a group can't
-      // list an imported table); its alias renames the group alone.
+      // list an import), each by the name it lists it by; its alias renames the group alone.
       const members: Visible[] = [];
       if (kind === "tableGroup")
         for (const group of matched)
@@ -145,7 +156,7 @@ export function resolveWorkspace(workspace: DbmlWorkspace): { model: DbmlModel; 
             for (const member of group.element.items)
               if (member.type === "member") {
                 const table = find(locals(files.get(group.origin)!), "table", member);
-                if (table) members.push(table);
+                if (table) members.push(only(table, member.name.value));
               }
       return [...bring(matched, specifier.alias), ...bring(members)];
 
@@ -372,16 +383,26 @@ export function resolveWorkspace(workspace: DbmlWorkspace): { model: DbmlModel; 
   }
 }
 
-/** A declaration as an importing file sees it: under its alias, with its own alias only where that is visible. */
-const renamed = ({ element, alias, ownAlias }: Visible): Element => {
+/**
+ * A declaration as an importing file sees it: under its alias, or the name it
+ * is visible by, with its own alias only where that is visible too.
+ */
+const renamed = ({ element, alias, schema, name, ownAlias }: Visible): Element => {
   switch (element.type) {
     case "table":
-    case "enum":
+    case "enum": {
+      const span = element.name.span;
+      const visible = declaredName(element);
       return {
         ...element,
-        name: alias ? { schema: null, name: alias, span: alias.span } : element.name,
-        alias: alias ? null : ownAlias,
+        name: alias
+          ? { schema: null, name: alias, span: alias.span }
+          : visible.schema === schema && visible.name === name
+            ? element.name
+            : { schema: schema === PUBLIC ? null : { value: schema, span }, name: { value: name, span }, span },
+        alias: ownAlias,
       };
+    }
     case "stickyNote":
       return alias ? { ...element, name: { schema: null, name: alias, span: alias.span } } : element;
     default:

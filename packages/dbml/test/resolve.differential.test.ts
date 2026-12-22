@@ -87,6 +87,10 @@ describe("resolve differential: corpus mutants get the same verdict from parse +
  * what a table brings (its refs and records), conflicts and missing names,
  * errors in an imported file, and Metadata across files.
  */
+/** Why the model differs for a table or enum with an own alias that an import makes visible by one name. */
+const ONE_NAME =
+  "The model names a table or enum that an import makes visible by one name by that name, with no alias; core keeps its own alias, and names it `s.a` through `schema s` but `A` through `schema public`.";
+
 const RESOLVE_WORKSPACES: {
   name: string;
   files: Record<string, string>;
@@ -204,11 +208,169 @@ const RESOLVE_WORKSPACES: {
   },
   {
     name: "a table imported by its own alias",
-    differs:
-      "The model keeps a table's name and its own alias apart (`a`, alias `A`); core names the table by its alias when the alias makes it visible in another file.",
+    differs: ONE_NAME,
     files: {
       "/main.dbml": "use {\n  table A\n} from './a'\nTable m {\n  id int [ref: > A.id]\n}\n",
       "/a.dbml": "Table a as A {\n  id int\n}\n",
+    },
+  },
+  {
+    name: "a schema import of a table with an own alias, written by its alias",
+    files: {
+      "/main.dbml": "use {\n  schema s\n} from './b'\nTable m {\n  id int [ref: > A.id]\n}\n",
+      "/b.dbml": "Table s.a as A {\n  id int\n}\n",
+    },
+  },
+  {
+    name: "a schema import of a table with an own alias, written by its name",
+    files: {
+      "/main.dbml": "use {\n  schema s\n} from './b'\nTable m {\n  id int [ref: > s.a.id]\n}\n",
+      "/b.dbml": "Table s.a as A {\n  id int\n}\n",
+    },
+  },
+  {
+    name: "a schema import of a table with an own alias, written in its schema by its alias",
+    differs: ONE_NAME,
+    files: {
+      "/main.dbml": "use {\n  schema s\n} from './b'\nTable m {\n  id int [ref: > s.A.id]\n}\n",
+      "/b.dbml": "Table s.a as A {\n  id int\n}\n",
+    },
+  },
+  {
+    name: "a public schema import of a table with an own alias, written by its name",
+    files: {
+      "/main.dbml": "use {\n  schema public\n} from './b'\nTable m {\n  id int [ref: > a.id]\n}\n",
+      "/b.dbml": "Table a as A {\n  id int\n}\n",
+    },
+  },
+  {
+    name: "a public schema import of a table with an own alias, written by its alias",
+    differs: ONE_NAME,
+    files: {
+      "/main.dbml": "use {\n  schema public\n} from './b'\nTable m {\n  id int [ref: > A.id]\n}\n",
+      "/b.dbml": "Table a as A {\n  id int\n}\n",
+    },
+  },
+  {
+    name: "a schema import of an enum with an own alias, written by its name",
+    files: {
+      "/main.dbml": "use {\n  schema s\n} from './b'\nTable t {\n  id s.e [default: s.e.y]\n}\n",
+      "/b.dbml": "enum s.e as A {\n  y\n}\n",
+    },
+  },
+  {
+    name: "a schema import of an enum with an own alias, written in its schema by its alias",
+    differs: ONE_NAME,
+    files: {
+      "/main.dbml": "use {\n  schema s\n} from './b'\nTable t {\n  id s.A [default: s.A.y]\n}\n",
+      "/b.dbml": "enum s.e as A {\n  y\n}\n",
+    },
+  },
+  {
+    name: "a schema reuse of a table with an own alias, written by its name further on",
+    files: {
+      "/main.dbml": "use * from './z'\nTable m {\n  id int [ref: > s.a.id]\n}\n",
+      "/z.dbml": "reuse {\n  schema s\n} from './b'\n",
+      "/b.dbml": "Table s.a as A {\n  id int\n}\n",
+    },
+  },
+  {
+    name: "a schema reuse of a table with an own alias, listed in its schema by its alias further on",
+    differs: ONE_NAME,
+    files: {
+      "/main.dbml": "use {\n  table s.A\n} from './z'\nTable m {\n  id int [ref: > s.A.id]\n}\n",
+      "/z.dbml": "reuse {\n  schema s\n} from './b'\n",
+      "/b.dbml": "Table s.a as A {\n  id int\n}\n",
+    },
+  },
+  {
+    name: "a schema reuse of a table with an own alias, listed by its name further on",
+    files: {
+      "/main.dbml": "use {\n  table s.a\n} from './z'\n",
+      "/z.dbml": "reuse {\n  schema s\n} from './b'\n",
+      "/b.dbml": "Table s.a as A {\n  id int\n}\n",
+    },
+  },
+  {
+    name: "a table imported by its own alias, written by its name",
+    files: {
+      "/main.dbml": "use {\n  table A\n} from './b'\nTable m {\n  id int [ref: > a.id]\n}\n",
+      "/b.dbml": "Table a as A {\n  id int\n}\n",
+    },
+  },
+  {
+    name: "an enum imported by its own alias, written by its name",
+    files: {
+      "/main.dbml": "use {\n  enum A\n} from './b'\nTable t {\n  id e [default: e.y]\n}\n",
+      "/b.dbml": "enum e as A {\n  y\n}\n",
+    },
+  },
+  {
+    name: "a table imported by its own alias under an import alias, written by its own alias",
+    files: {
+      "/main.dbml": "use {\n  table A as X\n} from './b'\nTable m {\n  id int [ref: > A.id]\n}\n",
+      "/b.dbml": "Table a as A {\n  id int\n}\n",
+    },
+  },
+  {
+    name: "a table reused by its own alias, written by its name further on",
+    files: {
+      "/main.dbml": "use * from './z'\nTable m {\n  id int [ref: > a.id]\n}\n",
+      "/z.dbml": "reuse {\n  table A\n} from './b'\n",
+      "/b.dbml": "Table a as A {\n  id int\n}\n",
+    },
+  },
+  {
+    name: "a table reused by its own alias, listed by its name further on",
+    files: {
+      "/main.dbml": "use {\n  table a\n} from './z'\n",
+      "/z.dbml": "reuse {\n  table A\n} from './b'\n",
+      "/b.dbml": "Table a as A {\n  id int\n}\n",
+    },
+  },
+  {
+    name: "a table reused by its name, written by its own alias further on",
+    files: {
+      "/main.dbml": "use * from './z'\nTable m {\n  id int [ref: > A.id]\n}\n",
+      "/z.dbml": "reuse {\n  table a\n} from './b'\n",
+      "/b.dbml": "Table a as A {\n  id int\n}\n",
+    },
+  },
+  {
+    name: "a table group's table with an own alias, written by its alias",
+    files: {
+      "/main.dbml": "use {\n  tablegroup g\n} from './b'\nTable m {\n  id int [ref: > A.id]\n}\n",
+      "/b.dbml": "Table a as A {\n  id int\n}\nTableGroup g {\n  a\n}\n",
+    },
+  },
+  {
+    name: "a table group's table with an own alias, written by its name",
+    differs: ONE_NAME,
+    files: {
+      "/main.dbml": "use {\n  tablegroup g\n} from './b'\nTable m {\n  id int [ref: > a.id]\n}\n",
+      "/b.dbml": "Table a as A {\n  id int\n}\nTableGroup g {\n  a\n}\n",
+    },
+  },
+  {
+    name: "a table group listing a table by its own alias, written by its name",
+    files: {
+      "/main.dbml": "use {\n  tablegroup g\n} from './b'\nTable m {\n  id int [ref: > a.id]\n}\n",
+      "/b.dbml": "Table a as A {\n  id int\n}\nTableGroup g {\n  A\n}\n",
+    },
+  },
+  {
+    name: "a table group listing a table by its own alias, written by its alias",
+    differs: ONE_NAME,
+    files: {
+      "/main.dbml": "use {\n  tablegroup g\n} from './b'\nTable m {\n  id int [ref: > A.id]\n}\n",
+      "/b.dbml": "Table a as A {\n  id int\n}\nTableGroup g {\n  A\n}\n",
+    },
+  },
+  {
+    name: "a table group listing a table in a schema by its own alias, written in the schema",
+    files: {
+      "/main.dbml": "use {\n  tablegroup g\n} from './b'\nTable m {\n  id int [ref: > s.A.id]\n}\n",
+      "/b.dbml": "Table s.a as A {\n  id int\n}\nTableGroup g {\n  A\n}\n",
     },
   },
   {
