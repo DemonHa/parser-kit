@@ -429,6 +429,7 @@ const KNOWN_DIFFERENCES: KnownDifference[] = [
       "elements as another language, and this package rejects them.",
     ours: "rejects",
     documents: ["---\ndiagram_type: arch\n---\nServer api\nDatabase db\nLink: api > db\n"],
+    malformed: ["architecture file"],
   },
   {
     reason:

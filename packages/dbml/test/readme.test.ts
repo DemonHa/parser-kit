@@ -229,7 +229,7 @@ records users(id, name) [example] {
     });
     expect(doc.span.start).toEqual({ row: 1, col: 0 });
     expect(doc.elements).toHaveLength(1);
-    const arch = dbml.diagnose("---\ndiagram_type: Architecture\n---\nServer api");
+    const arch = dbml.diagnose("---\ndiagram_type: Architecture\n---\nServer api\nLink: api > % db\n");
     expect(arch.ast.frontMatter?.entries).toHaveLength(1);
     expect(arch.errors.map((error) => error.msg)).toEqual([
       "Expected a schema element but found an architecture file (diagram_type: Architecture)",

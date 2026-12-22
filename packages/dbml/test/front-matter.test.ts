@@ -151,6 +151,17 @@ describe("Front matter", () => {
       });
     });
 
+    it("fails as an architecture file when its first token is a lexer error", () => {
+      for (const [text, col] of [
+        ["---\ndiagram_type: arch\n---\n%\nServer api\n", 0],
+        ["---\ndiagram_type: arch\n---\n  'open\n", 2],
+      ] as const) {
+        const expected = { msg: archError("arch"), start: { row: 4, col } };
+        expect(parseError(text)).toEqual(expected);
+        expect(dbml.diagnose(text).errors.map(({ msg, start }) => ({ msg, start }))).toEqual([expected]);
+      }
+    });
+
     it("reads an architecture file with no elements", () => {
       expect(entries("---\ndiagram_type: arch\n---\n")).toEqual([["diagram_type", "arch"]]);
     });

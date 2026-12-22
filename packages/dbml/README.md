@@ -157,7 +157,7 @@ if (table?.type === "table") stripSpans(table.items[0]);
 | A `{ … }` body: table, partial, project, enum, group, indexes, checks, records rows | the line | the next line, or the body's `}` |
 | The top level | the element | the next element keyword that starts a line, outside braces |
 
-Junk after a complete item (`id int pk junk`) keeps the item and reports the junk once. Errors come out in source order, and an error that is a consequence of an earlier one (an unclosed list at the end of input, closers swallowed by an unterminated string) is reported once, not again for every body around it. `diagnose` costs about what `parse` does.
+Junk after a complete item (`id int pk junk`) keeps the item and reports the junk once. Errors come out in source order, and an error that is a consequence of an earlier one (an unclosed list at the end of input, closers swallowed by an unterminated string) is reported once, not again for every body around it. In an architecture file (front matter with `diagram_type: arch`), `diagnose` reports one error at the first element and reads nothing after the front matter, lexer errors included. `diagnose` costs about what `parse` does.
 
 `dbml.parse` still throws at the first error, and it is always the error `diagnose` reports first.
 

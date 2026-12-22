@@ -1806,6 +1806,15 @@ export const MALFORMED: Sample[] = [
     dbml: "---\ntitle: x\n---\n---\nowner: y\n---\nTable t {\n  id int\n}\n",
   },
 
+  // An architecture file: core reads it as its architecture language, this
+  // package rejects it (a known difference). The benches leave the
+  // `architecture` category out: `@dbml/parse` reads it as a different file kind.
+  {
+    category: "architecture",
+    name: "architecture file",
+    dbml: "---\ndiagram_type: arch\n---\nServer api\nDatabase db\nLink: api > db\n",
+  },
+
   // --- recovery: several errors in one document ---
   // Each holds errors after its first, and valid parts around them, so the
   // diagnostics golden pins what `diagnose` resynchronises at and what it keeps.

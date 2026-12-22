@@ -1,6 +1,6 @@
 import { bench, describe } from "vitest";
 import { dbml } from "../src/index";
-import { CORPUS, MALFORMED } from "../test/corpus";
+import { MALFORMED as ALL_MALFORMED, CORPUS } from "../test/corpus";
 import { checkFileKindStub, incumbentAccepts, incumbentFull, incumbentParse, incumbentParseErrors } from "./incumbent";
 
 // Benchmark `@parser-kit/dbml` against the incumbent, `@dbml/core` 12.1.0. The
@@ -21,6 +21,9 @@ import { checkFileKindStub, incumbentAccepts, incumbentFull, incumbentParse, inc
 // `Array#toReversed`). The malformed groups at the end time error paths on
 // purpose.
 
+// Architecture files are left out: `@dbml/parse` reads them as another file
+// kind, so the file-kind stub (see `incumbent.ts`) doesn't hold for them.
+const MALFORMED = ALL_MALFORMED.filter((s) => s.category !== "architecture");
 const SHARED = CORPUS.filter((s) => incumbentAccepts(s.dbml));
 // Malformed documents split by where the incumbent catches them. Only those
 // with syntax errors in `@dbml/parse`'s parse stage make both parsers take

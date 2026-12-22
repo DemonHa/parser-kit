@@ -7686,6 +7686,87 @@
     }
   },
   {
+    "name": "architecture file",
+    "source": "---\ndiagram_type: arch\n---\nServer api\nDatabase db\nLink: api > db\n",
+    "errors": [
+      {
+        "message": "Expected a schema element but found an architecture file (diagram_type: arch) (4:0)",
+        "end": {
+          "row": 4,
+          "col": 6
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [],
+      "frontMatter": {
+        "type": "frontMatter",
+        "entries": [
+          {
+            "type": "entry",
+            "key": {
+              "value": "diagram_type",
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 0
+                },
+                "end": {
+                  "row": 2,
+                  "col": 12
+                }
+              }
+            },
+            "value": {
+              "value": "arch",
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 14
+                },
+                "end": {
+                  "row": 2,
+                  "col": 18
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 2,
+                "col": 0
+              },
+              "end": {
+                "row": 2,
+                "col": 18
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 3,
+            "col": 3
+          }
+        }
+      },
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 3
+        }
+      }
+    }
+  },
+  {
     "name": "errors in several tables",
     "source": "Table a {\n  id int\n  42 bad\n}\nTable b [note: 1] {\n  id int\n}\nTable c {\n  id\n  name text\n}\n",
     "errors": [
