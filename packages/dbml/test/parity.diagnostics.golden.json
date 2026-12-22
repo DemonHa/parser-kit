@@ -428,6 +428,14 @@
     "errors": []
   },
   {
+    "name": "metadata blocks",
+    "errors": []
+  },
+  {
+    "name": "metadata layout",
+    "errors": []
+  },
+  {
     "name": "keywords and settings in any case",
     "errors": []
   },
@@ -476,7 +484,7 @@
     "source": "Tabel users {\n  id int\n}\n",
     "errors": [
       {
-        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\" or \"DiagramView\" but found \"Tabel\" (1:0)",
+        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\", \"DiagramView\" or \"Metadata\" but found \"Tabel\" (1:0)",
         "end": {
           "row": 1,
           "col": 5
@@ -503,7 +511,7 @@
     "source": "}\nTable t {\n  id int\n}\n",
     "errors": [
       {
-        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\" or \"DiagramView\" but found \"}\" (1:0)",
+        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\", \"DiagramView\" or \"Metadata\" but found \"}\" (1:0)",
         "end": {
           "row": 1,
           "col": 1
@@ -641,7 +649,7 @@
     "source": "Table a {\n  id int\n}\n42\nTable b {\n  id int\n}\n",
     "errors": [
       {
-        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\" or \"DiagramView\" but found \"42\" (4:0)",
+        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\", \"DiagramView\" or \"Metadata\" but found \"42\" (4:0)",
         "end": {
           "row": 4,
           "col": 2
@@ -7108,7 +7116,7 @@
     "source": "---\ntitle: x\nTable t {\n  id int\n}\n",
     "errors": [
       {
-        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\" or \"DiagramView\" but found \"-\" (1:0)",
+        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\", \"DiagramView\" or \"Metadata\" but found \"-\" (1:0)",
         "end": {
           "row": 1,
           "col": 1
@@ -7246,7 +7254,7 @@
     "source": "\n---\ntitle: x\n---\nTable t {\n  id int\n}\n",
     "errors": [
       {
-        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\" or \"DiagramView\" but found \"-\" (2:0)",
+        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\", \"DiagramView\" or \"Metadata\" but found \"-\" (2:0)",
         "end": {
           "row": 2,
           "col": 1
@@ -7384,7 +7392,7 @@
     "source": "--- \ntitle: x\n---\nTable t {\n  id int\n}\n",
     "errors": [
       {
-        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\" or \"DiagramView\" but found \"-\" (1:0)",
+        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\", \"DiagramView\" or \"Metadata\" but found \"-\" (1:0)",
         "end": {
           "row": 1,
           "col": 1
@@ -7522,7 +7530,7 @@
     "source": "---\ntitle: x\n---\n---\nowner: y\n---\nTable t {\n  id int\n}\n",
     "errors": [
       {
-        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\" or \"DiagramView\" but found \"-\" (4:0)",
+        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\", \"DiagramView\" or \"Metadata\" but found \"-\" (4:0)",
         "end": {
           "row": 4,
           "col": 1
@@ -11237,6 +11245,973 @@
     }
   },
   {
+    "name": "metadata unknown target kind",
+    "source": "Table a {\n  id int\n}\nMetadata Enum a {\n  k: 1\n}\n",
+    "errors": [
+      {
+        "message": "Expected \"Table\", \"Column\", \"TableGroup\", \"Note\", \"Ref\" or \"Dep\" but found \"Enum\" (4:9)",
+        "end": {
+          "row": 4,
+          "col": 13
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "a",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 6
+                },
+                "end": {
+                  "row": 1,
+                  "col": 7
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 4
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "int",
+                    "span": {
+                      "start": {
+                        "row": 2,
+                        "col": 5
+                      },
+                      "end": {
+                        "row": 2,
+                        "col": 8
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 5
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 8
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 8
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 2
+                },
+                "end": {
+                  "row": 2,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "metadata without a name",
+    "source": "Metadata Table {\n  k: 1\n}\n",
+    "errors": [
+      {
+        "message": "Expected a name but found \"{\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 1,
+          "col": 0
+        }
+      }
+    }
+  },
+  {
+    "name": "metadata bare word value",
+    "source": "Table a {\n  id int\n}\nMetadata Table a {\n  owner: scott\n}\n",
+    "errors": [
+      {
+        "message": "Expected a string, a number, a boolean, a color or \"none\" but found \"scott\" (5:9)",
+        "end": {
+          "row": 5,
+          "col": 14
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "a",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 6
+                },
+                "end": {
+                  "row": 1,
+                  "col": 7
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 4
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "int",
+                    "span": {
+                      "start": {
+                        "row": 2,
+                        "col": 5
+                      },
+                      "end": {
+                        "row": 2,
+                        "col": 8
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 5
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 8
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 8
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 2
+                },
+                "end": {
+                  "row": 2,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "metadata",
+          "target": "table",
+          "name": [
+            {
+              "value": "a",
+              "span": {
+                "start": {
+                  "row": 4,
+                  "col": 15
+                },
+                "end": {
+                  "row": 4,
+                  "col": 16
+                }
+              }
+            }
+          ],
+          "items": [],
+          "span": {
+            "start": {
+              "row": 4,
+              "col": 0
+            },
+            "end": {
+              "row": 6,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 6,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "metadata two fields on a line",
+    "source": "Table a {\n  id int\n}\nMetadata Table a {\n  k: 1 j: 2\n}\n",
+    "errors": [
+      {
+        "message": "Expected a new line or \"}\" but found \"j\" (5:7)",
+        "end": {
+          "row": 5,
+          "col": 8
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "a",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 6
+                },
+                "end": {
+                  "row": 1,
+                  "col": 7
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 4
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "int",
+                    "span": {
+                      "start": {
+                        "row": 2,
+                        "col": 5
+                      },
+                      "end": {
+                        "row": 2,
+                        "col": 8
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 5
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 8
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 8
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 2
+                },
+                "end": {
+                  "row": 2,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "metadata",
+          "target": "table",
+          "name": [
+            {
+              "value": "a",
+              "span": {
+                "start": {
+                  "row": 4,
+                  "col": 15
+                },
+                "end": {
+                  "row": 4,
+                  "col": 16
+                }
+              }
+            }
+          ],
+          "items": [
+            {
+              "type": "property",
+              "key": {
+                "value": "k",
+                "span": {
+                  "start": {
+                    "row": 5,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 5,
+                    "col": 3
+                  }
+                }
+              },
+              "value": {
+                "kind": "number",
+                "value": 1,
+                "span": {
+                  "start": {
+                    "row": 5,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 5,
+                    "col": 6
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 5,
+                  "col": 2
+                },
+                "end": {
+                  "row": 5,
+                  "col": 6
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 4,
+              "col": 0
+            },
+            "end": {
+              "row": 6,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 6,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "metadata known key of the wrong type",
+    "source": "Table a {\n  id int\n}\nMetadata Table a {\n  note: true\n  headercolor: 'red'\n}\n",
+    "errors": [
+      {
+        "message": "Expected a string but found \"true\" (5:8)",
+        "end": {
+          "row": 5,
+          "col": 12
+        }
+      },
+      {
+        "message": "Expected a color but found a string (6:15)",
+        "end": {
+          "row": 6,
+          "col": 20
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "a",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 6
+                },
+                "end": {
+                  "row": 1,
+                  "col": 7
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 4
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "int",
+                    "span": {
+                      "start": {
+                        "row": 2,
+                        "col": 5
+                      },
+                      "end": {
+                        "row": 2,
+                        "col": 8
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 5
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 8
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 8
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 2
+                },
+                "end": {
+                  "row": 2,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "metadata",
+          "target": "table",
+          "name": [
+            {
+              "value": "a",
+              "span": {
+                "start": {
+                  "row": 4,
+                  "col": 15
+                },
+                "end": {
+                  "row": 4,
+                  "col": 16
+                }
+              }
+            }
+          ],
+          "items": [],
+          "span": {
+            "start": {
+              "row": 4,
+              "col": 0
+            },
+            "end": {
+              "row": 7,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 7,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "metadata note color of the wrong type",
+    "source": "Note n {\n  'x'\n}\nMetadata Note n {\n  color: 'red'\n}\n",
+    "errors": [
+      {
+        "message": "Expected a color or \"none\" but found a string (5:9)",
+        "end": {
+          "row": 5,
+          "col": 14
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "stickyNote",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "n",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 5
+                },
+                "end": {
+                  "row": 1,
+                  "col": 6
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 5
+              },
+              "end": {
+                "row": 1,
+                "col": 6
+              }
+            }
+          },
+          "settings": [],
+          "value": {
+            "kind": "string",
+            "value": "x",
+            "span": {
+              "start": {
+                "row": 2,
+                "col": 2
+              },
+              "end": {
+                "row": 2,
+                "col": 5
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "metadata",
+          "target": "note",
+          "name": [
+            {
+              "value": "n",
+              "span": {
+                "start": {
+                  "row": 4,
+                  "col": 14
+                },
+                "end": {
+                  "row": 4,
+                  "col": 15
+                }
+              }
+            }
+          ],
+          "items": [],
+          "span": {
+            "start": {
+              "row": 4,
+              "col": 0
+            },
+            "end": {
+              "row": 6,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 6,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "metadata with an alias",
+    "source": "Table a {\n  id int\n}\nMetadata Table a as A {\n  k: 1\n}\n",
+    "errors": [
+      {
+        "message": "Expected \".\" or \"{\" but found \"as\" (4:17)",
+        "end": {
+          "row": 4,
+          "col": 19
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "a",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 6
+                },
+                "end": {
+                  "row": 1,
+                  "col": 7
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 4
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "int",
+                    "span": {
+                      "start": {
+                        "row": 2,
+                        "col": 5
+                      },
+                      "end": {
+                        "row": 2,
+                        "col": 8
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 5
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 8
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 8
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 2
+                },
+                "end": {
+                  "row": 2,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
     "name": "errors in several tables",
     "source": "Table a {\n  id int\n  42 bad\n}\nTable b [note: 1] {\n  id int\n}\nTable c {\n  id\n  name text\n}\n",
     "errors": [
@@ -13026,21 +14001,21 @@
     "source": "42\nTable a {\n  id int\n}\n}\nfoo bar\nEnum e {\n  v\n}\n] [\n",
     "errors": [
       {
-        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\" or \"DiagramView\" but found \"42\" (1:0)",
+        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\", \"DiagramView\" or \"Metadata\" but found \"42\" (1:0)",
         "end": {
           "row": 1,
           "col": 2
         }
       },
       {
-        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\" or \"DiagramView\" but found \"}\" (5:0)",
+        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\", \"DiagramView\" or \"Metadata\" but found \"}\" (5:0)",
         "end": {
           "row": 5,
           "col": 1
         }
       },
       {
-        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\" or \"DiagramView\" but found \"]\" (10:0)",
+        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\", \"DiagramView\" or \"Metadata\" but found \"]\" (10:0)",
         "end": {
           "row": 10,
           "col": 1

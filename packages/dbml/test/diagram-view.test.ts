@@ -127,6 +127,13 @@ describe("DiagramView errors", () => {
     );
   });
 
+  it("reads constructor and __proto__ as no block keyword", () => {
+    const blocks = '"Tables", "Notes", "TableGroups", "Schemas" or "*"';
+    for (const word of ["constructor", "__proto__", "toString"]) {
+      expect(parseError(`DiagramView v {\n  ${word} { a }\n}`).msg).toBe(`Expected ${blocks} but found "${word}"`);
+    }
+  });
+
   it("takes one name or * per line", () => {
     expect(parseError("DiagramView v {\n  Tables { a b }\n}")).toEqual({
       msg: 'Expected a new line or "}" but found "b"',
@@ -183,6 +190,6 @@ describe("DiagramView recovery", () => {
   });
 
   it("is listed among the elements the top level expects", () => {
-    expect(ELEMENTS.endsWith('or "DiagramView"')).toBe(true);
+    expect(ELEMENTS).toContain('"DiagramView"');
   });
 });

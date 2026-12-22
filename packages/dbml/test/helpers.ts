@@ -5,7 +5,7 @@ import { dbml } from "../src/index";
 
 /** The top-level elements an error message lists, in registry order. */
 export const ELEMENTS =
-  '"Project", "Table", "Ref", "Enum", "TableGroup", "Note", "TablePartial", "records", "Dep" or "DiagramView"';
+  '"Project", "Table", "Ref", "Enum", "TableGroup", "Note", "TablePartial", "records", "Dep", "DiagramView" or "Metadata"';
 
 /** The document's elements with spans stripped. */
 export const elements = (text: string): Element[] => stripSpans(dbml.parse(text)).elements;

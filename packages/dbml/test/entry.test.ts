@@ -57,6 +57,7 @@ it("exports the AST types", () => {
     | "records"
     | "dep"
     | "diagramView"
+    | "metadata"
   >();
   expectTypeOf<entry.TableItem["type"]>().toEqualTypeOf<
     "column" | "note" | "partialInjection" | "records" | "indexes" | "checks"

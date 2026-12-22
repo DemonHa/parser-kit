@@ -3,7 +3,7 @@ import { createInputStream, ParseError, type Token } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
 import { type DbmlTokenType, dbml, dbmlLexer } from "../src/index";
 import { type CoreModel, projectCoreModel } from "./core-projection";
-import { CORPUS, MALFORMED, type Sample } from "./corpus";
+import { CORPUS, MALFORMED, PROJECTION_DEFERRED, type Sample } from "./corpus";
 import { type ProjectedDocument, projectDocument } from "./projection";
 
 // --- differential test against @dbml/core ---
@@ -77,6 +77,7 @@ const SEMANTIC_CODES = new Set([
   5007, // UNEQUAL_FIELDS_BINARY_REF
   5008, // CONFLICTING_SETTING (`null` and `not null`)
   5009, // TABLE_REAPPEAR_IN_TABLEGROUP
+  5012, // DUPLICATE_METADATA_FIELD
 ]);
 
 /**
@@ -389,6 +390,42 @@ interface KnownDifference {
 const KNOWN_DIFFERENCES: KnownDifference[] = [
   {
     reason:
+      "A Metadata header with more than its kind and name (`Metadata Table a as A { … }`, " +
+      "`Metadata Table a [k: 1] { … }`), or a name of more than three parts: `@dbml/core` ignores the alias and " +
+      "the list, and reports the long name only when it can't resolve it; here a name is followed by its `{`.",
+    ours: "rejects",
+    documents: [
+      "Table a {\n  id int\n}\nMetadata Table a as A {\n  k: 1\n}\n",
+      "Table a {\n  id int\n}\nMetadata Table a [k: 1] {\n  j: 2\n}\n",
+      "Table s.b {\n  id int\n}\nMetadata Column x.s.b.id {\n  k: 1\n}\n",
+    ],
+    malformed: ["metadata with an alias"],
+  },
+  {
+    reason:
+      "More tokens after a Metadata known key's value (`note: 'x' 'y'`, `headercolor: #fff #000`, " +
+      "`color: none #fff`): `@dbml/core` checks only the first and drops the rest; here a value is one token, " +
+      "as for any other Metadata key.",
+    ours: "rejects",
+    documents: [
+      "Table a {\n  id int\n}\nMetadata Table a {\n  note: 'x' 'y'\n}\n",
+      "Table a {\n  id int\n}\nMetadata Column a.id {\n  note: 'x' [x]\n}\n",
+      "Table a {\n  id int\n}\nMetadata Table a {\n  headercolor: #fff #000\n}\n",
+      "Note n {\n  'x'\n}\nMetadata Note n {\n  color: none #fff\n}\n",
+    ],
+  },
+  {
+    reason:
+      "A Metadata color that isn't 3 or 6 hex digits (`#zz`, `#ffff`): `@dbml/core` rejects it as a Metadata " +
+      "value; here a color's digits are a semantic check, which `resolve()` doesn't make for Metadata yet.",
+    ours: "accepts",
+    documents: [
+      "Table a {\n  id int\n}\nMetadata Table a {\n  c: #zz\n}\n",
+      "Table a {\n  id int\n}\nMetadata Table a {\n  headercolor: #ffff\n}\n",
+    ],
+  },
+  {
+    reason:
       "More than three parts in a Dep endpoint (`x.s.t.id`) or a composite one (`a.(id, x)`): `@dbml/core`'s " +
       "parser takes any dotted name there and reports it only when it can't resolve it.",
     ours: "rejects",
@@ -644,8 +681,12 @@ const tokenize = (source: string): { start: number; end: number }[] => {
 
 const named = <T extends { name: string }>(items: readonly T[]) => items.map((item) => [item.name, item] as const);
 
-const compareProjections = (sample: Pick<Sample, "dbml">, skip: (note?: string) => void) => {
+const compareProjections = (sample: Pick<Sample, "dbml" | "name">, skip: (note?: string) => void) => {
   const ours = canonical(projectDocument(dbml.parse(sample.dbml)));
+  if (PROJECTION_DEFERRED.has(sample.name)) {
+    expect(coreVerdict(sample.dbml)).toBe("accepts");
+    return;
+  }
   if (!coreMergesPartials && injectsPartial(sample.dbml)) skip("@dbml/core 13.1.1 needs Node 20+ to merge partials");
   expect(ours).toEqual(canonical(coreProjection(sample.dbml)));
 };
@@ -689,6 +730,9 @@ describe("differential: MALFORMED is rejected by both parsers", () => {
  * semantic checks themselves belong to `resolve()`.)
  */
 const SEMANTIC_ONLY: { code: number; dbml: string }[] = [
+  { code: 5012, dbml: "Table a {\n  id int\n}\nMetadata Table a {\n  k: 1\n  k: 2\n}\n" },
+  { code: 4000, dbml: "Metadata Table nope {\n  k: 1\n}\n" },
+  { code: 4000, dbml: "Table a {\n  id int\n}\nMetadata Column a {\n  k: 1\n}\n" },
   { code: 3097, dbml: "Table a {\n  id int\n}\nDiagramView v {\n  Tables {\n    a\n    a\n  }\n}\n" },
   { code: 3003, dbml: "DiagramView v {}\nDiagramView v {}\n" },
 ];
