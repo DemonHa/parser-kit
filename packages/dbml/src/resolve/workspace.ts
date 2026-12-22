@@ -32,6 +32,12 @@ interface Visible {
   name: string;
   /** The alias it was imported under, renaming it; `null` when it keeps its name. */
   alias: Ident | null;
+  /**
+   * A table's or enum's own alias (`Table a as A`), when it is visible too:
+   * in its own file, and through `*` or a list that names it by that alias,
+   * as in `@dbml/core`; a list naming the declaration itself hides it.
+   */
+  ownAlias: Ident | null;
   /** The import in the file whose scope this is that brought it; `null` for its own declarations. */
   via: Use | null;
 }
@@ -92,6 +98,7 @@ export function resolveWorkspace(workspace: DbmlWorkspace): { model: DbmlModel; 
               origin: file.path,
               ...declaredName(element as Declaration),
               alias: null,
+              ownAlias: element.type === "table" || element.type === "enum" ? element.alias : null,
               via: null,
             },
           ]
@@ -111,44 +118,59 @@ export function resolveWorkspace(workspace: DbmlWorkspace): { model: DbmlModel; 
       const schema = specifier.name.schema?.value ?? PUBLIC;
       const name = specifier.name.name.value;
       const kind = specifier.importKind;
-      let matched: Visible[];
-      if (kind === "schema") matched = offered.filter((entry) => entry.schema === name && entry.kind !== "tableGroup");
-      else matched = offered.filter((entry) => entry.kind === kind && entry.schema === schema && entry.name === name);
+      if (kind === "schema") {
+        const matched = offered.filter((entry) => entry.schema === name && entry.kind !== "tableGroup");
+        if (matched.length === 0) missing(specifier.name.span);
+        return bring(matched);
+      }
+      // By name, its own alias hidden; or, for an unqualified name, by a table's or enum's own alias.
+      let matched: Visible[] = offered
+        .filter((entry) => entry.kind === kind && entry.schema === schema && entry.name === name)
+        .map((entry) => ({ ...entry, ownAlias: null }));
+      if (matched.length === 0 && specifier.name.schema === null)
+        matched = offered.filter((entry) => entry.kind === kind && entry.ownAlias?.value === name);
       if (matched.length === 0) {
-        if (report)
-          fail(
-            file.path,
-            `${KIND_NAMES[kind]} ${display(schema, name)} is not in "${use.path.value}"`,
-            specifier.name.span,
-          );
+        missing(specifier.name.span);
         return [];
       }
-      // A table group brings its tables, as its own file sees them.
+      // A table group brings its tables, as its own file sees them; its alias renames the group alone.
+      const members: Visible[] = [];
       if (kind === "tableGroup")
         for (const group of matched)
           if (group.element.type === "tableGroup")
             for (const member of group.element.items)
               if (member.type === "member") {
                 const table = lookUp(group.origin, "table", member);
-                if (table) matched.push(table);
+                if (table) members.push(table);
               }
-      return bring(matched, kind === "schema" ? null : specifier.alias);
+      return [...bring(matched, specifier.alias), ...bring(members)];
+
+      function missing(span: Span) {
+        if (report) fail(file.path, `${KIND_NAMES[kind]} ${display(schema, name)} is not in "${use.path.value}"`, span);
+      }
     });
   };
 
-  const exportCache = new Map<string, Visible[]>();
-  /** What a file passes on: its declarations and its `reuse` imports. */
-  function exportsOf(path: string): Visible[] {
-    const cached = exportCache.get(path);
-    if (cached) return cached;
-    exportCache.set(path, []); // an import cycle sees what is known so far
-    const file = files.get(path)!;
-    const result = [
-      ...locals(file),
-      ...file.imports.flatMap((entry, index) => (entry.use.reexport ? imported(file, index, false) : [])),
-    ];
-    exportCache.set(path, result);
-    return result;
+  // What each file passes on: its declarations and its `reuse` imports. Import
+  // cycles pass things round, so this grows to a fixed point.
+  const exported = new Map(workspace.files.map((file) => [file.path, locals(file)]));
+  const exportsOf = (path: string): Visible[] => exported.get(path) ?? [];
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const file of workspace.files) {
+      const seen = new Set<string>();
+      const next = [
+        ...locals(file),
+        ...file.imports.flatMap((entry, index) => (entry.use.reexport ? imported(file, index, false) : [])),
+      ].filter((entry) => {
+        const id = `${entry.origin}\0${entry.kind}\0${entry.schema}\0${entry.name}\0${entry.ownAlias?.value ?? ""}`;
+        return !seen.has(id) && Boolean(seen.add(id));
+      });
+      if (next.length !== exported.get(file.path)!.length) {
+        exported.set(file.path, next);
+        changed = true;
+      }
+    }
   }
 
   const scopeCache = new Map<string, Visible[]>();
@@ -172,12 +194,7 @@ export function resolveWorkspace(workspace: DbmlWorkspace): { model: DbmlModel; 
     return (
       scope.find((entry) => entry.kind === kind && entry.schema === schema && entry.name === name.name.value) ??
       (name.schema === null
-        ? scope.find(
-            (entry) =>
-              entry.via === null &&
-              (entry.element.type === "table" || entry.element.type === "enum") &&
-              entry.element.alias?.value === name.name.value,
-          )
+        ? scope.find((entry) => entry.kind === kind && entry.ownAlias?.value === name.name.value)
         : undefined)
     );
   }
@@ -294,15 +311,15 @@ export function resolveWorkspace(workspace: DbmlWorkspace): { model: DbmlModel; 
   }
 }
 
-/** A declaration as an importing file sees it: under its alias, and without its own table or enum alias. */
-const renamed = ({ element, alias }: Visible): Element => {
+/** A declaration as an importing file sees it: under its alias, with its own alias only where that is visible. */
+const renamed = ({ element, alias, ownAlias }: Visible): Element => {
   switch (element.type) {
     case "table":
     case "enum":
       return {
         ...element,
         name: alias ? { schema: null, name: alias, span: alias.span } : element.name,
-        alias: null,
+        alias: alias ? null : ownAlias,
       };
     case "stickyNote":
       return alias ? { ...element, name: { schema: null, name: alias, span: alias.span } } : element;

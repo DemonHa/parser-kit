@@ -16,4 +16,6 @@ New errors, at the import:
 - a name a list imports that the file doesn't have;
 - a declaration imported twice under one name;
 - an imported table whose partial isn't imported too;
-- an import of a file that has errors, or imports one that has.
+- an import of a file in which `resolve()` finds errors, or that imports one (load and syntax errors stay `dbml.diagnoseWorkspace`'s).
+
+It accepts and rejects workspaces as `@dbml/core` does. The model names a few imported declarations differently, as the README lists: a table group or a table renamed by an alias goes by that alias, and a table made visible by its own alias keeps its own name.

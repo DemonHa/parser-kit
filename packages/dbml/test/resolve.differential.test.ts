@@ -87,7 +87,57 @@ describe("resolve differential: corpus mutants get the same verdict from parse +
  * what a table brings (its refs and records), conflicts and missing names,
  * errors in an imported file, and Metadata across files.
  */
-const RESOLVE_WORKSPACES: { name: string; files: Record<string, string> }[] = [
+const RESOLVE_WORKSPACES: {
+  name: string;
+  files: Record<string, string>;
+  /** Why the entry models differ, deliberately: both accept the workspace, but name something differently. */
+  differs?: string;
+}[] = [
+  {
+    name: "a table renamed by an alias in a reuse, seen from a file that imports it",
+    differs:
+      "The model names a table renamed by a `reuse` alias by that alias in a file that imports it further; core keeps its own name there, though the alias is what that file writes.",
+    files: {
+      "/main.dbml": "use * from './a'\nTable m {\n  id int [ref: > x.id]\n}\n",
+      "/a.dbml": "reuse {\n  table b as x\n} from './b'\n",
+      "/b.dbml": "Table b {\n  id int\n}\n",
+    },
+  },
+  {
+    name: "a table group imported under an alias, its tables keeping their names",
+    differs: "The model names a table group imported under an alias by its alias; core keeps its own name.",
+    files: {
+      "/main.dbml": "use {\n  tablegroup g as h\n} from './a'\nTable m {\n  id int [ref: > a.id]\n}\n",
+      "/a.dbml": "Table a {\n  id int\n}\nTable b {\n  id int\n}\nTableGroup g {\n  a\n  b\n}\n",
+    },
+  },
+  {
+    name: "a reuse cycle, seen from a file that imports it partway round",
+    files: {
+      "/main.dbml": "use * from './a'\nuse * from './d'\n",
+      "/a.dbml": "reuse * from './b'\nTable a {\n  id int\n}\n",
+      "/b.dbml": "reuse * from './a'\nTable b {\n  id int\n}\n",
+      "/d.dbml": "use * from './b'\nTable d {\n  id int [ref: > a.id]\n}\n",
+    },
+  },
+  {
+    name: "a table's own alias, visible through use *",
+    differs:
+      "The model keeps a table's name and its own alias apart (`a`, alias `A`); core names the table by its alias when the alias makes it visible in another file.",
+    files: {
+      "/main.dbml": "use * from './a'\nTable m {\n  id int\n}\nRef: m.id > A.id\nMetadata Table A {\n  k: 1\n}\n",
+      "/a.dbml": "Table a as A {\n  id int\n}\n",
+    },
+  },
+  {
+    name: "a table imported by its own alias",
+    differs:
+      "The model keeps a table's name and its own alias apart (`a`, alias `A`); core names the table by its alias when the alias makes it visible in another file.",
+    files: {
+      "/main.dbml": "use {\n  table A\n} from './a'\nTable m {\n  id int [ref: > A.id]\n}\n",
+      "/a.dbml": "Table a as A {\n  id int\n}\n",
+    },
+  },
   {
     name: "records for an imported table in two files, the import's block further down its file",
     files: {
@@ -436,7 +486,9 @@ const coreWorkspaceModel = (files: Record<string, string>) => {
 describe("resolve differential: workspaces resolve as @dbml/core's parseDbmlProject resolves them", () => {
   const cases = [...WORKSPACE_SETS.map(({ name, files }) => ({ name, files })), ...RESOLVE_WORKSPACES];
 
-  it.for(cases.map((sample) => [sample.name, sample] as const))("%s", ([, { files }]) => {
+  it.for(cases.map((sample) => [sample.name, sample] as const))("%s", ([, sample]) => {
+    const { files } = sample;
+    const differs = "differs" in sample ? sample.differs : undefined;
     // `@dbml/core` keys its sources with backslashes read as slashes, so the host does too.
     const sources = new Map(Object.entries(files).map(([path, text]) => [path.replaceAll("\\", "/"), text]));
     const { workspace, errors: syntax } = dbml.diagnoseWorkspace(Object.keys(files)[0]!, {
@@ -450,7 +502,10 @@ describe("resolve differential: workspaces resolve as @dbml/core's parseDbmlProj
     }
     const { model, errors } = resolve(workspace);
     expect(errors.length === 0).toBe(core !== null);
-    if (core !== null) expect(canonical(projectModel(model))).toEqual(canonical(core));
+    if (core === null) return;
+    // A listed difference must still hold, so the entry can't go stale.
+    if (differs) expect(canonical(projectModel(model))).not.toEqual(canonical(core));
+    else expect(canonical(projectModel(model))).toEqual(canonical(core));
   });
 });
 
