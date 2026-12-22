@@ -35,8 +35,11 @@ export interface DbmlModel {
    * injected ref that repeats another ref's endpoints is left out silently.
    */
   refs: ModelRef[];
+  /** Every Dep: `Dep` elements and inline `[dep: …]` settings, each inline setting its own Dep. */
+  deps: ModelDep[];
   tableGroups: ModelTableGroup[];
   stickyNotes: ModelStickyNote[];
+  diagramViews: ModelDiagramView[];
 }
 
 export interface ModelProject {
@@ -55,10 +58,16 @@ export interface ModelSchema {
   enums: ModelEnum[];
 }
 
-/** A custom property (`[owner: 'x']`). Its name is lowercased, as `@dbml/core` keys it. */
+/** A custom property (`[owner: 'x']`). Its name is lowercased, as `@dbml/core` keys it, unless Metadata set it. */
 export interface ModelProperty {
   name: string;
   value: Value;
+  /**
+   * Where the value comes from: a settings list or body line (`setting`), or
+   * a `Metadata` block (`metadata`), which wins over the element's own and
+   * keeps its key's case as written.
+   */
+  origin: "setting" | "metadata";
   source: ModelSource;
 }
 
@@ -203,5 +212,55 @@ export interface ModelStickyNote {
   name: string;
   content: string;
   color: string | null;
+  properties: ModelProperty[];
+  source: ModelSource;
+}
+
+/** A Dep endpoint: a table, and its columns for a column-level edge (`[]` for a table-level one). */
+export interface ModelDepEnd {
+  schema: string;
+  table: string;
+  columns: string[];
+}
+
+/** One lineage edge: `downstream` is derived from `upstream`, whichever way the arrow was written. */
+export interface ModelDepEdge {
+  upstream: ModelDepEnd;
+  downstream: ModelDepEnd;
+  source: ModelSource;
+}
+
+export interface ModelDep {
+  name: string | null;
+  edges: ModelDepEdge[];
+  /** An inline `[dep: …]` setting on a table or a column, rather than a `Dep` element. */
+  inline: boolean;
+  note: string | null;
+  color: string | null;
+  /** Custom properties from the header list, the body and the edges' lists, then Metadata. */
+  properties: ModelProperty[];
+  source: ModelSource;
+}
+
+/**
+ * What one category of a DiagramView shows: everything (`all`, written `*`),
+ * or the listed `names`. Names are resolved (a table alias names its table)
+ * and listed once.
+ */
+export interface ModelViewSelection<T> {
+  all: boolean;
+  /** `[]` when `all` is set. */
+  names: T[];
+}
+
+export interface ModelDiagramView {
+  name: string;
+  /** A `*` line in the view's body: the view shows everything. */
+  all: boolean;
+  /** Each category is `null` when the view has no block for it, or only an empty one, as in `@dbml/core`. */
+  tables: ModelViewSelection<{ schema: string; name: string }> | null;
+  stickyNotes: ModelViewSelection<string> | null;
+  tableGroups: ModelViewSelection<string> | null;
+  schemas: ModelViewSelection<string> | null;
   source: ModelSource;
 }

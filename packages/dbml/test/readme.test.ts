@@ -472,6 +472,47 @@ describe("README resolving", () => {
     expect(resolve(ast).errors.map((error) => error.msg)).toEqual(['Table "u" does not exist']);
   });
 
+  it("resolves Deps: inline settings are Deps of their own, and a two-part endpoint is a schema-qualified table first", () => {
+    const { model, errors } = resolve(
+      dbml.parse(
+        "Table raw.orders {\n  id int\n}\nTable raw {\n  orders int\n}\nTable facts [dep: <- raw.orders] {\n  id int\n}\nDep: raw.orders -> facts.id\nDep empty {\n}",
+      ),
+    );
+    expect(errors).toEqual([]);
+    expect(model.deps.map((dep) => [dep.inline, dep.edges[0]!.upstream])).toEqual([
+      [true, { schema: "raw", table: "orders", columns: [] }],
+      [false, { schema: "raw", table: "orders", columns: [] }],
+    ]);
+  });
+
+  it("keeps what a DiagramView shows: null for no block or an empty one, all for *, names resolved once", () => {
+    const { model } = resolve(
+      dbml.parse(
+        "Table t as T {\n  id int\n}\nDiagramView v {\n  Tables {\n    t\n    T\n  }\n  Notes {\n    *\n  }\n  Schemas {\n  }\n}",
+      ),
+    );
+    const [view] = model.diagramViews;
+    expect([view!.tables, view!.stickyNotes, view!.tableGroups, view!.schemas]).toEqual([
+      { all: false, names: [{ schema: "public", name: "t" }] },
+      { all: true, names: [] },
+      null,
+      null,
+    ]);
+  });
+
+  it("applies Metadata in order over the target's own settings, merging keys in any case, except on a partial's column", () => {
+    const { model } = resolve(
+      dbml.parse(
+        "TablePartial p {\n  x int\n}\nTable t [owner: 'a', headercolor: #111] {\n  id int\n  ~p\n}\nMetadata Table t {\n  Owner: 'b'\n  headercolor: #222\n}\nMetadata Table t {\n  Owner: 'c'\n}\nMetadata Column t.x {\n  k: 1\n}",
+      ),
+    );
+    const [table] = model.schemas[0]!.tables;
+    expect(table!.headerColor).toBe("#222");
+    expect(table!.properties.map(({ name, origin }) => [name, origin])).toEqual([["Owner", "metadata"]]);
+    expect(table!.properties[0]!.value).toMatchObject({ value: "c" });
+    expect(table!.columns[1]!.properties).toEqual([]);
+  });
+
   it("doesn't check records' field counts yet", () => {
     expect(resolve(dbml.parse("Table t {\n  a int\n}\nrecords t(a) {\n  1, 2\n}")).errors).toEqual([]);
   });

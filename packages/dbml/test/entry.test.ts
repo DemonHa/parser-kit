@@ -90,7 +90,7 @@ it("exports resolve from the resolve entry", () => {
   expectTypeOf(resolveEntry.resolve).parameters.toEqualTypeOf<[doc: DbmlDocument]>();
   expectTypeOf(resolveEntry.resolve).returns.toEqualTypeOf<{ model: DbmlModel; errors: ParseError[] }>();
   expectTypeOf<keyof DbmlModel>().toEqualTypeOf<
-    "frontMatter" | "project" | "schemas" | "refs" | "tableGroups" | "stickyNotes"
+    "frontMatter" | "project" | "schemas" | "refs" | "deps" | "tableGroups" | "stickyNotes" | "diagramViews"
   >();
 });
 
