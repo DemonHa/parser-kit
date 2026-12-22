@@ -2142,6 +2142,14 @@ export const MALFORMED: Sample[] = [
     dbml: "Table a {\n  id int\n}\nMetadata Table a as A {\n  k: 1\n}\n",
   },
 
+  // --- settings named after Object.prototype members ---
+  // `@dbml/core` 13.1.1 crashes on these (see `CORE_CRASHES`).
+  {
+    category: "column-settings",
+    name: "column setting named constructor",
+    dbml: "Table t {\n  id int [constructor]\n}\n",
+  },
+
   // --- recovery: several errors in one document ---
   // Each holds errors after its first, and valid parts around them, so the
   // diagnostics golden pins what `diagnose` resynchronises at and what it keeps.
@@ -2236,6 +2244,17 @@ export const MALFORMED: Sample[] = [
     dbml: "Table a {\n  id int $\n  name text\n}\n@\nTable b {\n  id int [default: `now()]\n  x int\n}\n",
   },
 ];
+
+/**
+ * `MALFORMED` entries `@dbml/core` 13.1.1 crashes on instead of rejecting: a
+ * setting named `constructor` or `__proto__` reaches an `Object.prototype`
+ * member in its own lookup tables (`i.push is not a function`). This package
+ * reads such a name as any unknown word (see `prototype-names.test.ts`). The
+ * differential test checks that core still crashes on them, so a fixed core
+ * moves them back to an ordinary comparison; the benchmarks leave them out, so
+ * no group times a crash as a rejection.
+ */
+export const CORE_CRASHES: ReadonlySet<string> = new Set(["column setting named constructor"]);
 
 /** A `SEMANTIC` entry: valid syntax, rejected by `@dbml/core`'s validator or model with `code`. */
 export type SemanticSample = Sample & {

@@ -81,7 +81,10 @@ fixtures reach the tarball.
   follow the implementation. Semantic checks (unknown tables, duplicates, empty
   tables, partial merging, colour validation) are not parse errors. Every
   intended difference goes in the differential test's allowlist with a
-  reason, and in the README's "Differences from @dbml/core" list.
+  reason, and in the README's "Differences from @dbml/core" list. An input
+  `@dbml/core` crashes on (rather than rejects) has no verdict to compare: it
+  goes in `CORE_CRASHES` in `test/corpus.ts` instead, which the differential
+  test pins as a crash and the benches leave out, and in that README list.
 - **Keywords are case-insensitive and contextual, never reserved.** `Table`,
   `table` and `TABLE` are the same keyword, and a column, table, enum value or
   alias may still be named `note`, `ref`, `indexes`, `checks`, `records`,

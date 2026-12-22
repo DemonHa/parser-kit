@@ -611,6 +611,14 @@ describe("README differences from @dbml/core", () => {
   });
 });
 
+describe("README crashes in @dbml/core", () => {
+  it("reads a setting named constructor or __proto__ like any unknown word", () => {
+    expect(accepts("Table t [constructor: 1, __proto__: 'x'] {\n  id int\n}")).toBe(true);
+    expect(accepts("Table t {\n  id int [constructor]\n}")).toBe(false);
+    expect(accepts("Table t {\n  id int [__proto__]\n}")).toBe(false);
+  });
+});
+
 describe("README not yet supported", () => {
   it.each(["use * from './f'", "reuse * from './f'", "---\ndiagram_type: arch\n---\nServer api"])(
     "rejects %j",
