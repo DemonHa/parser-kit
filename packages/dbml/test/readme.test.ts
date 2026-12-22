@@ -216,6 +216,118 @@ records users(id, name) [example] {
     expect(accepts("table Table as Note {\n  id int\n}\nenum ref {\n  note\n  pk\n}")).toBe(true);
   });
 
+  it("reads DiagramView blocks in any case, names and *, and empty views and blocks", () => {
+    const doc = stripSpans(
+      dbml.parse(
+        "DiagramView sales_view {\n  tables {\n    users\n    sales.orders\n  }\n  Notes { * }\n  Schemas { }\n}\nDiagramView v {}",
+      ),
+    );
+    expect(doc.elements).toEqual([
+      {
+        type: "diagramView",
+        name: { value: "sales_view" },
+        blocks: [
+          {
+            type: "block",
+            category: "tables",
+            entries: [
+              { type: "name", name: { schema: null, name: { value: "users" } } },
+              { type: "name", name: { schema: { value: "sales" }, name: { value: "orders" } } },
+            ],
+          },
+          { type: "block", category: "notes", entries: [{ type: "all" }] },
+          { type: "block", category: "schemas", entries: [] },
+        ],
+      },
+      { type: "diagramView", name: { value: "v" }, blocks: [] },
+    ]);
+    expect(stripSpans(dbml.parse("DiagramView all_of_it { * }")).elements[0]).toEqual({
+      type: "diagramView",
+      name: { value: "all_of_it" },
+      blocks: [{ type: "all" }],
+    });
+  });
+
+  it("reads front matter the way @dbml/core does, not as YAML", () => {
+    const doc = dbml.parse(
+      "---\ntitle: E-commerce\nowner: 'data-team'\nno key here\nurl: http://x:1/y\n---\nTable t {\n  id int\n}",
+    );
+    expect(stripSpans(doc).frontMatter).toEqual({
+      type: "frontMatter",
+      entries: [
+        { type: "entry", key: { value: "title" }, value: { value: "E-commerce" } },
+        { type: "entry", key: { value: "owner" }, value: { value: "data-team" } },
+        { type: "entry", key: { value: "url" }, value: { value: "http://x:1/y" } },
+      ],
+    });
+    expect(doc.span.start).toEqual({ row: 1, col: 0 });
+    expect(doc.elements).toHaveLength(1);
+    const arch = dbml.diagnose("---\ndiagram_type: Architecture\n---\nServer api\nLink: api > % db\n");
+    expect(arch.ast.frontMatter?.entries).toHaveLength(1);
+    expect(arch.errors.map((error) => error.msg)).toEqual([
+      "Expected a schema element but found an architecture file (diagram_type: Architecture)",
+    ]);
+  });
+
+  it("reads Dep in its short, long and inline forms, endpoints as written and bare-word values", () => {
+    const doc = dbml.parse(
+      "Dep name: raw_orders -> stg_orders\n" +
+        "Dep name [color: #79AD51] {\n  a -> b\n  note: 'x'\n  materialized: 'table'\n  owner: data_team\n}\n" +
+        "Table t [dep: <- source] {\n  c int [dep: -> report.total]\n}\n" +
+        "Dep: s.t.c <- b",
+    );
+    expect(doc.elements.map((element) => element.type)).toEqual(["dep", "dep", "table", "dep"]);
+    const [short, long, table, last] = stripSpans(doc).elements;
+    expect(short?.type === "dep" && short.items[0]).toMatchObject({ type: "edge", arrow: "->" });
+    expect(long?.type === "dep" && long.items.map((item) => item.type)).toEqual([
+      "edge",
+      "note",
+      "property",
+      "property",
+    ]);
+    expect(long?.type === "dep" && long.items[3]).toEqual({
+      type: "property",
+      key: { value: "owner" },
+      value: { kind: "identifier", value: { value: "data_team" } },
+    });
+    expect(table?.type === "table" && table.settings).toEqual([
+      { kind: "dep", arrow: "<-", target: { path: [{ value: "source" }] } },
+    ]);
+    expect(last?.type === "dep" && last.items[0]).toMatchObject({
+      from: { path: [{ value: "s" }, { value: "t" }, { value: "c" }] },
+      arrow: "<-",
+    });
+    expect(accepts("Table t [owner: data_team] {\n  id int\n}")).toBe(false);
+  });
+
+  it("reads Metadata for each kind, names of one to three parts and custom-property values", () => {
+    const doc = stripSpans(
+      dbml.parse(
+        "Metadata Table users {\n  owner: 'scott'\n}\nmetadata column auth.users.id {\n  pii: true\n  n: -1\n  c: #fff\n  z: none\n}",
+      ),
+    );
+    expect(doc.elements).toEqual([
+      {
+        type: "metadata",
+        target: "table",
+        name: [{ value: "users" }],
+        items: [{ type: "property", key: { value: "owner" }, value: { kind: "string", value: "scott" } }],
+      },
+      {
+        type: "metadata",
+        target: "column",
+        name: [{ value: "auth" }, { value: "users" }, { value: "id" }],
+        items: [
+          { type: "property", key: { value: "pii" }, value: { kind: "boolean", value: true } },
+          { type: "property", key: { value: "n" }, value: { kind: "number", value: -1 } },
+          { type: "property", key: { value: "c" }, value: { kind: "color", value: "#fff" } },
+          { type: "property", key: { value: "z" }, value: { kind: "identifier", value: { value: "none" } } },
+        ],
+      },
+    ]);
+    expect(accepts("Metadata Table a {\n  k: word\n}")).toBe(false);
+  });
+
   it("reads the listed lexical forms", () => {
     const doc = dbml.parse(
       "// line\r\nTable bảng { /* block */ 2fa_code int [note: '''\r\n  multi\r\n  line'''] }\r\n" +
@@ -371,12 +483,34 @@ describe("README differences from @dbml/core", () => {
     "enum a.b.c {\n  x\n}",
     "Table t {\n  id int\n}\nrecords t(id) {\n  s.e.v.w\n}",
     "Table t {\n  id int [ref: > id]\n}",
+    "Table b {\n  id int\n}\nDep: x.s.t.id -> b",
+    "Table b {\n  id int\n}\nTable a [dep: <- s.b.id.x] {\n  id int\n}",
+    "Table a {\n  id int\n  x int\n}\nDep: a.(id, x) -> a.(x, id)",
+    "Dep d {\n  a -> b\n  k: 1 2\n}",
+    "Dep d {\n  a -> b\n  note: 'x' 'y'\n}",
+    "Dep d {\n  a -> b\n  Note n { 'x' }\n}",
+    "Dep d {\n  a -> b\n  Note [color: #fff] { 'x' }\n}",
+    "Dep d {\n  a -> b\n  note: 'x' [k: 1]\n}",
+    "DiagramView v {\n  Tables { a, b }\n}",
+    "DiagramView v {\n  Tables { 'a' }\n}",
+    "DiagramView v {\n  Tables { * a }\n}",
+    "DiagramView v {\n  Tables { x.s.b }\n}",
+    "DiagramView v {\n  Tables { s.* }\n}",
+    "DiagramView v {\n  Tables { `a` }\n}",
+    "DiagramView v {\n  Tables x { a }\n}",
+    "DiagramView v [] {}",
+    "DiagramView v {\n  Tables [] { a }\n}",
+    "Table a {\n  id int\n}\nMetadata Table a as A {\n  k: 1\n}",
+    "Table a {\n  id int\n}\nMetadata Table a [k: 1] {\n  j: 2\n}",
+    "Metadata Column x.s.b.id {\n  k: 1\n}",
+    "Table a {\n  id int\n}\nMetadata Table a {\n  note: 'x' 'y'\n}",
+    "Table a {\n  id int\n}\nMetadata Table a {\n  headercolor: #fff #000\n}",
     "Table t {\n  id int [default: --1]\n}",
     "Table t {\n  id int [default: - -1]\n}",
     "Table t {\n  id int(1)(2)\n}",
     "Table t {\n  id int[](1)\n}",
     "Table t {\n  id int[1,2]\n}",
-    "---\nx: 1\n---\nTable t {\n  id int\n}",
+    "---\ndiagram_type: arch\n---\nServer api",
     "Table a {\n  id int\n}\nRef r {\n}",
     "Table t {\n  id int\n  indexes {\n    id// c\n[desc]\n  }\n}",
     "Table t {\n  id int\n  indexes {\n    id\r\n[desc]\n  }\n}",
@@ -390,6 +524,9 @@ describe("README differences from @dbml/core", () => {
     "Table a\r\n[note: 'x'] {\n  id int\n}",
     "Table t {\n  id int\n  indexes {\n    (id)// c\n[unique]\n  }\n}",
     "Project p {\n  table: 'x'\n}",
+    "Table a {\n  id int\n}\nMetadata Table a {\n  c: #zz\n}",
+    "Table a {\n  id int\n}\nMetadata Table a {\n  headercolor: #ffff\n}",
+    "DiagramView v {\n  Tables/* c */{ a }\n}",
     "Table t [headercolor: #3a5x] {\n  id int\n}",
     "Table t {\n  id int\n  indexes {\n    id [unique, unique]\n  }\n}",
   ])("accepts %j", (text) => {
@@ -434,13 +571,10 @@ describe("README differences from @dbml/core", () => {
 });
 
 describe("README not yet supported", () => {
-  it.each([
-    "DiagramView v {\n  Tables { * }\n}",
-    "Dep: a -> b",
-    "Metadata Table t {\n  k: 'v'\n}",
-    "use * from './f'",
-    "reuse * from './f'",
-  ])("rejects %j", (text) => {
-    expect(accepts(text)).toBe(false);
-  });
+  it.each(["use * from './f'", "reuse * from './f'", "---\ndiagram_type: arch\n---\nServer api"])(
+    "rejects %j",
+    (text) => {
+      expect(accepts(text)).toBe(false);
+    },
+  );
 });

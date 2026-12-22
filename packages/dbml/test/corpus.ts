@@ -895,6 +895,274 @@ Table t {
   { category: "lexical", name: "no trailing newline", dbml: "Table t {\n  id int\n}" },
   { category: "lexical", name: "tabs for indentation", dbml: "Table t {\n\tid\tint\t[pk]\n\tname\ttext\n}\n" },
 
+  // --- front matter ---
+  {
+    category: "front-matter",
+    name: "front matter before a schema",
+    dbml: `---
+title: E-commerce database
+owner: 'data-team'
+updated: "2026-10-12"
+---
+Table orders {
+  id int [pk]
+  status varchar
+}
+`,
+  },
+  {
+    category: "front-matter",
+    name: "front matter with odd lines",
+    dbml: `---
+
+# not YAML: a line with no key is skipped
+url: https://example.com:8080/docs
+last-updated: 2026-12-22
+title: 'Unclosed quote
+diagram_type: erd
+---- closes here, the rest of the line included
+Table t {
+  id int
+}
+`,
+  },
+  { category: "front-matter", name: "front matter only", dbml: "---\nk: v\n---\n" },
+  { category: "front-matter", name: "empty front matter", dbml: "---\n---\nTable t {\n  id int\n}\n" },
+  {
+    category: "front-matter",
+    name: "front matter with CRLF",
+    dbml: crlf("---", "title: x", "---", "Table t {", "  id int", "}", ""),
+  },
+
+  // --- data lineage (Dep) ---
+  {
+    category: "dep",
+    name: "dep short forms",
+    dbml: `Table raw_orders {
+  id int
+  amount decimal
+}
+Table raw_events {
+  id int
+  payload json
+}
+Table stg_orders {
+  id int
+  revenue decimal
+}
+Table stg_events {
+  id int
+}
+
+Dep: raw_orders -> stg_orders
+Dep: stg_events <- raw_events [note: 'Daily load of raw events']
+Dep order_revenue: raw_orders.amount -> stg_orders.revenue
+Dep: raw_events.payload -> stg_events.id [owner: "data-team", lag_hours: 24]
+DEP:
+  raw_events.id
+  -> stg_orders.id
+`,
+  },
+  {
+    category: "dep",
+    name: "dep block",
+    dbml: `Table raw_orders {
+  id int
+  amount decimal
+}
+Table raw_payments {
+  id int
+}
+Table stg_orders {
+  id int
+  revenue decimal
+}
+
+Dep order_staging [color: #79AD51] {
+  raw_orders -> stg_orders
+  raw_payments -> stg_orders [lag_hours: 2]
+  note: 'Join orders with payments, compute revenue'
+  materialized: 'table'
+  query: '''
+    select o.id, sum(p.amount) as revenue
+    from raw_orders o join raw_payments p on p.order_id = o.id
+  '''
+  owner: data_team
+  refreshed: true
+}
+
+Dep { raw_payments.id -> stg_orders.id }
+Dep empty {
+}
+`,
+  },
+  {
+    category: "dep",
+    name: "dep inline settings",
+    dbml: `Table stg_orders {
+  id int
+  revenue decimal
+}
+Table report_revenue {
+  total decimal
+}
+
+Table fct_orders [dep: <- stg_orders, note: 'facts'] {
+  id int
+  revenue decimal [dep: -> report_revenue.total, dep: <- stg_orders.revenue]
+}
+`,
+  },
+  {
+    category: "dep",
+    name: "dep across schemas",
+    dbml: `Table raw.orders {
+  id int
+}
+Table mart.orders {
+  id int
+}
+
+Dep: raw.orders -> mart.orders
+Dep: raw.orders.id -> mart.orders.id
+`,
+  },
+
+  // --- diagram views ---
+  {
+    category: "diagram-view",
+    name: "diagram views",
+    dbml: `Table users {
+  id int
+}
+Table sales.orders {
+  id int
+}
+Table products {
+  id int
+}
+Note reminder_note {
+  'Check the order totals'
+}
+TableGroup group_2 {
+  users
+}
+
+DiagramView full_view {
+  Tables { * }
+  Notes { * }
+  TableGroups { * }
+  Schemas { * }
+}
+
+DiagramView empty_view {}
+
+DiagramView sales_view {
+  Tables {
+    users
+    sales.orders
+    products
+  }
+}
+
+DiagramView mixed_view {
+  Tables { * }
+  Notes { reminder_note }
+  TableGroups {
+    group_2
+  }
+  Schemas { sales }
+}
+`,
+  },
+  {
+    category: "diagram-view",
+    name: "diagram view layout",
+    dbml: `Table a {
+  id int
+}
+
+diagramview "lower case" {
+  tables {
+  }
+  notes { }
+}
+DIAGRAMVIEW
+  upper_case
+{ TABLES { a } }
+`,
+  },
+
+  // --- metadata ---
+  {
+    category: "metadata",
+    name: "metadata blocks",
+    dbml: `Table users {
+  id int [pk]
+  email varchar
+}
+Table posts {
+  id int
+  user_id int
+}
+TableGroup g1 {
+  users
+}
+Note reminder {
+  'Check the owners'
+}
+Ref user_posts: posts.user_id > users.id
+Dep posts_staging {
+  users -> posts
+}
+
+Metadata Table users {
+  owner: 'scott'
+  note: 'scott is the owner'
+}
+Metadata Column users.id {
+  pii: true
+  masking: 'partial'
+}
+Metadata TableGroup g1 {
+  team: 'growth'
+  color: #3498DB
+}
+Metadata Note reminder {
+  author: "docs"
+}
+Metadata Ref user_posts {
+  owner: 'reporting'
+  critical: true
+}
+Metadata Dep posts_staging {
+  owner: 'analytics'
+  lag_hours: 24
+  ratio: -0.5
+  hidden: none
+}
+`,
+  },
+  {
+    category: "metadata",
+    name: "metadata layout",
+    dbml: `Table s.orders {
+  id int
+}
+
+metadata table s.orders { owner: 'x' }
+METADATA COLUMN
+  s.orders.id
+{
+  pii
+    : false
+  tag:
+    'id'
+}
+Metadata Table s.orders {}
+`,
+  },
+
   // --- keywords as names ---
   {
     category: "keywords",
@@ -1749,6 +2017,131 @@ export const MALFORMED: Sample[] = [
   // The lexer path of "unknown character", kept because it is the commonest SQL habit.
   { category: "lexical", name: "trailing semicolon", dbml: "Table t {\n  id int\n};\n" },
 
+  // --- front matter ---
+  { category: "front-matter", name: "front matter not closed", dbml: "---\ntitle: x\nTable t {\n  id int\n}\n" },
+  {
+    category: "front-matter",
+    name: "front matter after a blank line",
+    dbml: "\n---\ntitle: x\n---\nTable t {\n  id int\n}\n",
+  },
+  {
+    category: "front-matter",
+    name: "front matter opening with a trailing space",
+    dbml: "--- \ntitle: x\n---\nTable t {\n  id int\n}\n",
+  },
+  {
+    category: "front-matter",
+    name: "second front matter",
+    dbml: "---\ntitle: x\n---\n---\nowner: y\n---\nTable t {\n  id int\n}\n",
+  },
+
+  // An architecture file: core reads it as its architecture language, this
+  // package rejects it (a known difference). The benches leave the
+  // `architecture` category out: `@dbml/parse` reads it as a different file kind.
+  {
+    category: "architecture",
+    name: "architecture file",
+    dbml: "---\ndiagram_type: arch\n---\nServer api\nDatabase db\nLink: api > db\n",
+  },
+
+  // --- data lineage (Dep) ---
+  {
+    category: "dep",
+    name: "dep with a spaced arrow",
+    dbml: "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep: a - > b\n",
+  },
+  {
+    category: "dep",
+    name: "dep with a ref relation",
+    dbml: "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep: a > b\n",
+  },
+  {
+    category: "dep",
+    name: "dep with two edges on a line",
+    dbml: "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b a -> b\n}\n",
+  },
+  {
+    category: "dep",
+    name: "dep with an alias",
+    dbml: "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d as D: a -> b\n",
+  },
+  {
+    category: "dep",
+    name: "dep inline without an arrow",
+    dbml: "Table a {\n  id int\n}\nTable b [dep: a] {\n  id int\n}\n",
+  },
+  {
+    category: "dep",
+    name: "dep body value an expression",
+    dbml: "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  q: `select 1`\n}\n",
+  },
+  // Accepted by @dbml/core's parser; rejected here on purpose (a known difference).
+  {
+    category: "dep",
+    name: "dep endpoint with four parts",
+    dbml: "Table s.t {\n  id int\n}\nTable b {\n  id int\n}\nDep: x.s.t.id -> b\n",
+  },
+  {
+    category: "dep",
+    name: "dep composite endpoint",
+    dbml: "Table a {\n  id int\n  x int\n}\nTable b {\n  id int\n  y int\n}\nDep: a.(id, x) -> b.(id, y)\n",
+  },
+  {
+    category: "dep",
+    name: "dep named note in a body",
+    dbml: "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  Note n { 'x' }\n}\n",
+  },
+
+  // --- diagram views ---
+  { category: "diagram-view", name: "diagram view without a name", dbml: "DiagramView {\n  Tables { * }\n}\n" },
+  { category: "diagram-view", name: "diagram view unknown block", dbml: "DiagramView v {\n  Columns { * }\n}\n" },
+  {
+    category: "diagram-view",
+    name: "diagram view two names on a line",
+    dbml: "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDiagramView v {\n  Tables { a b }\n}\n",
+  },
+  { category: "diagram-view", name: "diagram view with settings", dbml: "DiagramView v [note: 'x'] {\n}\n" },
+  // Accepted by @dbml/core's parser; rejected here on purpose (a known difference).
+  {
+    category: "diagram-view",
+    name: "diagram view comma-separated names",
+    dbml: "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDiagramView v {\n  Tables { a, b }\n}\n",
+  },
+
+  // --- metadata ---
+  {
+    category: "metadata",
+    name: "metadata unknown target kind",
+    dbml: "Table a {\n  id int\n}\nMetadata Enum a {\n  k: 1\n}\n",
+  },
+  { category: "metadata", name: "metadata without a name", dbml: "Metadata Table {\n  k: 1\n}\n" },
+  {
+    category: "metadata",
+    name: "metadata bare word value",
+    dbml: "Table a {\n  id int\n}\nMetadata Table a {\n  owner: scott\n}\n",
+  },
+  {
+    category: "metadata",
+    name: "metadata two fields on a line",
+    dbml: "Table a {\n  id int\n}\nMetadata Table a {\n  k: 1 j: 2\n}\n",
+  },
+  {
+    category: "metadata",
+    name: "metadata known key of the wrong type",
+    dbml: "Table a {\n  id int\n}\nMetadata Table a {\n  note: true\n  headercolor: 'red'\n}\n",
+  },
+  {
+    category: "metadata",
+    name: "metadata note color of the wrong type",
+    dbml: "Note n {\n  'x'\n}\nMetadata Note n {\n  color: 'red'\n}\n",
+  },
+  // Accepted by @dbml/core's parser; rejected here on purpose (a known difference).
+  {
+    category: "metadata",
+    name: "metadata with an alias",
+    dbml: "Table a {\n  id int\n}\nMetadata Table a as A {\n  k: 1\n}\n",
+  },
+
   // --- recovery: several errors in one document ---
   // Each holds errors after its first, and valid parts around them, so the
   // diagnostics golden pins what `diagnose` resynchronises at and what it keeps.
@@ -1843,6 +2236,15 @@ export const MALFORMED: Sample[] = [
     dbml: "Table a {\n  id int $\n  name text\n}\n@\nTable b {\n  id int [default: `now()]\n  x int\n}\n",
   },
 ];
+
+/**
+ * `CORPUS` entries whose content the differential projections can't compare
+ * yet: `@dbml/core` merges a `Metadata` block into its target's properties,
+ * which only `resolve()` can match, so until it does, both differentials only
+ * check that both parsers accept these. Temporary: emptied once `resolve()`
+ * applies Metadata.
+ */
+export const PROJECTION_DEFERRED: ReadonlySet<string> = new Set(["metadata blocks", "metadata layout"]);
 
 /** A `SEMANTIC` entry: valid syntax, rejected by `@dbml/core`'s validator or model with `code`. */
 export type SemanticSample = Sample & {

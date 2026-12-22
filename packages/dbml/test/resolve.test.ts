@@ -46,7 +46,23 @@ describe("resolve: the model", () => {
   });
 
   it("is empty for an empty document", () => {
-    expect(model("")).toEqual({ project: null, schemas: [], refs: [], tableGroups: [], stickyNotes: [] });
+    expect(model("")).toEqual({
+      frontMatter: null,
+      project: null,
+      schemas: [],
+      refs: [],
+      tableGroups: [],
+      stickyNotes: [],
+    });
+  });
+
+  it("keeps front matter as @dbml/core does: each key's last value, null with no entries", () => {
+    expect(model("---\ntitle: 'Shop'\nowner: a\nowner: b\n---\nTable t {\n  id int\n}").frontMatter).toEqual({
+      title: "Shop",
+      owner: "b",
+    });
+    expect(model("---\n# no entries\n---\nTable t {\n  id int\n}").frontMatter).toBeNull();
+    expect(model("Table t {\n  id int\n}").frontMatter).toBeNull();
   });
 
   it("builds a table: columns, settings, indexes, checks, note and custom properties", () => {
@@ -774,6 +790,12 @@ describe("resolve: settings, notes and empty elements", () => {
       errors(
         "Table u {\n  id int\n  v int\n}\nTable t [note: 'x'] {\n  a int [ref: > u.id, ref: > u.v, check: `a > 0`, check: `a < 9`]\n  Note: 'y'\n}\nNote n [color: none] {\n  'z'\n}\nProject p {\n  Note: 'a'\n  Note: 'b'\n}\n",
       ),
+    ).toEqual([]);
+  });
+
+  it("allows repeated dep: settings on a table and a column, as @dbml/core does", () => {
+    expect(
+      errors("Table s {\n  id int\n}\nTable t [dep: <- s, dep: <- s.id] {\n  a int [dep: <- s.id, dep: <- s]\n}\n"),
     ).toEqual([]);
   });
 

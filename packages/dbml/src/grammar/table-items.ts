@@ -1,5 +1,5 @@
 import type { Infer, Rule } from "@parser-kit/core";
-import { type Column, column } from "./column";
+import { type Column, column, partialColumn } from "./column";
 import { type Ctx, fail, isName, quoteOptions, type TT } from "./common";
 import { checksItem, indexesItem, isChecksItem, isIndexesItem } from "./indexes";
 import { isPartialInjection, partialInjection } from "./injection";
@@ -52,7 +52,7 @@ const readItem = (ctx: Ctx, entries: readonly TableItemEntry[], expected: string
     return ctx.parse(entry.rule);
   }
   if (!isName(ctx.peek())) fail(ctx, expected);
-  return ctx.parse(column);
+  return ctx.parse(entries === ENTRIES ? column : partialColumn);
 };
 
 /** One table-body line. */

@@ -21,10 +21,11 @@ The layout below is where code goes; a new construct follows it.
   - `lexer.ts` — the lexer, the parse-stream wrapper (comments dropped,
     identifiers case-folded, and, for `diagnose`, line breaks restored after
     an unterminated string inside brackets), the raw-name lookup and the note
-    dedent (`dedentNote`).
+    dedent (`dedentNote`). Front matter at the very start of a file is one
+    `frontMatter` token.
   - `grammar/` — one module per construct (`table.ts`, `column.ts`, `ref.ts`,
     `enum.ts`, `project.ts`, `note.ts`, `indexes.ts`, `group.ts`,
-    `partial.ts`, `injection.ts`, `records.ts`), the shared rules in `common.ts` (names,
+    `partial.ts`, `injection.ts`, `records.ts`, `front-matter.ts`, `dep.ts`, `diagram-view.ts`, `metadata.ts`), the shared rules in `common.ts` (names,
     strings, values, the settings framework, the `{ … }` body reader and
     `defineElement`), `recovery.ts` (what `diagnose` skips after an error, and
     which errors it drops as cascades), and two registries: `root.ts`
@@ -35,7 +36,11 @@ The layout below is where code goes; a new construct follows it.
     re-exports them. A new construct is a new module plus one line in a
     registry; a new setting is one line in its context's `SettingsSpec`
     (`COLUMN_SETTINGS`, `TABLE_SETTINGS`, …), plus a member of the `Setting`
-    union in `common.ts` when it has a new `kind`.
+    union in `common.ts` when it has a new `kind`. An element whose header
+    may end in `:` (`Ref:`, `Dep:`) or that may have no name passes
+    `colonHeader` / `nameOptional` to `defineElement`, which the top-level
+    recovery reads; a context whose custom values differ (a Dep's take bare
+    words) sets `customValue` on its spec.
   - `resolve/` — the `@parser-kit/dbml/resolve` entry (`index.ts`): the
     semantic pass (`resolve.ts`) and the types of the model it returns
     (`model.ts`). It imports the AST's types and `ParseError`, never the
@@ -87,7 +92,8 @@ fixtures reach the tarball.
   include their quotes. Identifiers keep their raw case and a `quoted?: true`
   flag; the one exception is the key of a known `key: value` setting stored
   as a `property` (`headercolor`, a Ref's `color`, an index's `name` and
-  `type`, a check's `name`), which is lowercased so it reads like the other
+  `type`, a check's `name`, a Dep body's `color`, a Metadata kind's known
+  keys), which is lowercased so it reads like the other
   known settings. Settings are an ordered list in source order, duplicates kept. Fields
   that existed when a node was introduced are always present (`null` or `[]`
   when absent); fields added later are optional and left out when absent, so

@@ -1,7 +1,22 @@
 import { custom, type Infer, ParseError, type Position, type Span, type Token } from "@parser-kit/core";
-import { type Ctx, fail, isName, isNewline, isPunc, isWord, quoteOptions, skipNewlines, type TT } from "./common";
+import {
+  type Ctx,
+  fail,
+  isName,
+  isNewline,
+  isPunc,
+  isWord,
+  lookAhead,
+  quoteOptions,
+  skipNewlines,
+  type TT,
+} from "./common";
+import { depElement } from "./dep";
+import { diagramViewElement } from "./diagram-view";
 import { enumElement } from "./enum";
+import { architectureType, type FrontMatter, readFrontMatter } from "./front-matter";
 import { tableGroupElement } from "./group";
+import { metadataElement } from "./metadata";
 import { stickyNoteElement } from "./note";
 import { tablePartialElement } from "./partial";
 import { projectElement } from "./project";
@@ -22,6 +37,9 @@ const ELEMENTS = [
   stickyNoteElement,
   tablePartialElement,
   recordsElement,
+  depElement,
+  diagramViewElement,
+  metadataElement,
 ] as const;
 
 export type Element = Infer<(typeof ELEMENTS)[number]["rule"]>;
@@ -29,6 +47,8 @@ export type Element = Infer<(typeof ELEMENTS)[number]["rule"]>;
 export interface DbmlDocument {
   type: "document";
   elements: Element[];
+  /** The `---` block at the top of the file, when there is one. */
+  frontMatter?: FrontMatter;
   span: Span;
 }
 
@@ -56,7 +76,7 @@ const before = (a: Position, b: Position): boolean => a.row < b.row || (a.row ==
 const startsElement = (ctx: Ctx, token: Token<TT>, cache?: ScanCache): boolean => {
   const element = ELEMENTS.find((candidate) => isWord(token, candidate.keyword));
   if (element === undefined) return false;
-  const ref = element.keyword === "ref";
+  const colonHeader = element.colonHeader === true;
   // A lookahead that runs into a lexer error records it and gives up there,
   // answering yes (the element then reports what follows). The cache keeps
   // that answer too, for later keywords before the error: inside an open `[`
@@ -69,13 +89,13 @@ const startsElement = (ctx: Ctx, token: Token<TT>, cache?: ScanCache): boolean =
       return error;
     }
   };
-  if (!ref && element.keyword !== "project") {
+  if (element.nameOptional !== true) {
     const name = peekAt(1);
     if (name instanceof ParseError) return true;
     if (!isName(name)) return false;
   }
   if (cache?.until != null && before(token.position.start, cache.until)) {
-    return cache.stop === "{" || cache.stop === "error" || (cache.stop === ":" && ref);
+    return cache.stop === "{" || cache.stop === "error" || (cache.stop === ":" && colonHeader);
   }
   // A `:` inside a settings list (`Table t [note: 'x'] {`) doesn't count.
   let depth = 0;
@@ -91,7 +111,7 @@ const startsElement = (ctx: Ctx, token: Token<TT>, cache?: ScanCache): boolean =
               : next.position.start;
         cache.stop = at;
       }
-      return at === "{" || at === "error" || (at === ":" && ref);
+      return at === "{" || at === "error" || (at === ":" && colonHeader);
     };
     if (next instanceof ParseError) return stop("error");
     if (next === null || isNewline(next)) return stop("end");
@@ -104,14 +124,50 @@ const startsElement = (ctx: Ctx, token: Token<TT>, cache?: ScanCache): boolean =
 
 registerElementStart(startsElement);
 
-// Elements may share a line (`} Table b {`) and blank lines may separate them.
-// The span runs from the first element to the last. Under `diagnose`, a bad
-// element is dropped and parsing resumes at the next element keyword that
-// starts a line outside any braces (see `recovery.ts`).
+// An architecture file (front matter with `diagram_type: arch`) is another
+// language: its first token fails, and under `diagnose` that one error is
+// reported and nothing after the front matter is read, lexer errors included.
+const rejectArchitecture = (ctx: Ctx, type: string): void => {
+  const expected = `a schema element but found an architecture file (diagram_type: ${type})`;
+  try {
+    skipNewlines(ctx);
+    if (ctx.eof()) return;
+    ctx.croak(`Expected ${expected}`);
+  } catch (error) {
+    if (!(error instanceof ParseError)) throw error;
+    // A lexer error in the way: the file still fails as an architecture file.
+    const failure = error.fromLexer ? new ParseError(`Expected ${expected}`, error.start, error.end) : error;
+    if (!report(ctx, failure)) throw failure;
+  }
+  for (;;) {
+    try {
+      if (ctx.eof()) return;
+      ctx.next();
+    } catch (error) {
+      if (!(error instanceof ParseError)) throw error;
+    }
+  }
+};
+
+// Front matter may open the file; elements follow. Elements may share a line
+// (`} Table b {`) and blank lines may separate them. The span runs from the
+// front matter, or else the first element, to the last element (or the end of
+// the front matter when there are none). Under `diagnose`, a bad element is
+// dropped and parsing resumes at the next element keyword that starts a line
+// outside any braces (see `recovery.ts`).
 export const document = custom<DbmlDocument, TT>(
   (ctx) => {
     const elements: Element[] = [];
     let start: Position | null = null;
+    let frontMatter: FrontMatter | undefined;
+    const first = lookAhead(ctx, 0);
+    if (first?.type === "frontMatter") {
+      ctx.next();
+      frontMatter = readFrontMatter(first);
+      start = frontMatter.span.start;
+      const architecture = architectureType(frontMatter);
+      if (architecture !== null) rejectArchitecture(ctx, architecture);
+    }
     // One for the whole document: the cursor only moves forward.
     const cache: ScanCache = { until: null, stop: "end" };
     for (;;) {
@@ -131,10 +187,19 @@ export const document = custom<DbmlDocument, TT>(
     }
     const last = elements[elements.length - 1];
     const begin = start ?? ctx.position();
-    return { type: "document", elements, span: { start: begin, end: last?.span.end ?? begin } };
+    const end = last?.span.end ?? frontMatter?.span.end ?? begin;
+    return {
+      type: "document",
+      elements,
+      ...(frontMatter !== undefined && { frontMatter }),
+      span: { start: begin, end },
+    };
   },
   {
     expected: EXPECTED_ELEMENT,
-    first: ELEMENTS.map((element) => ({ type: "ident" as const, value: element.keyword })),
+    first: [
+      { type: "frontMatter" as const },
+      ...ELEMENTS.map((element) => ({ type: "ident" as const, value: element.keyword })),
+    ],
   },
 );

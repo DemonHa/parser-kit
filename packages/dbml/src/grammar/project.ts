@@ -47,11 +47,16 @@ const readProjectItem = (ctx: Ctx): ProjectProperty | Note => {
   return { type: "property", key, value, span: ctx.spanFrom(start) };
 };
 
-export const projectElement = defineElement("project", "Project", (ctx, start): Project => {
-  skipNewlines(ctx);
-  const name = isName(ctx.peek()) ? readIdent(ctx) : null;
-  skipNewlines(ctx);
-  if (!isPunc(ctx.peek(), "{")) fail(ctx, name === null ? 'a name or "{"' : '"{"');
-  const items = readBody(ctx, readProjectItem);
-  return { type: "project", name, items, span: ctx.spanFrom(start) };
-});
+export const projectElement = defineElement(
+  "project",
+  "Project",
+  (ctx, start): Project => {
+    skipNewlines(ctx);
+    const name = isName(ctx.peek()) ? readIdent(ctx) : null;
+    skipNewlines(ctx);
+    if (!isPunc(ctx.peek(), "{")) fail(ctx, name === null ? 'a name or "{"' : '"{"');
+    const items = readBody(ctx, readProjectItem);
+    return { type: "project", name, items, span: ctx.spanFrom(start) };
+  },
+  { nameOptional: true },
+);

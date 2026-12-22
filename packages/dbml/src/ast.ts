@@ -16,7 +16,15 @@ export type {
   StringValue,
   Value,
 } from "./grammar/common";
+export type { Dep, DepEdge, DepEndpoint, DepItem, DepProperty } from "./grammar/dep";
+export type {
+  DiagramView,
+  DiagramViewBlock,
+  DiagramViewCategory,
+  DiagramViewEntry,
+} from "./grammar/diagram-view";
 export type { Enum, EnumValue } from "./grammar/enum";
+export type { FrontMatter, FrontMatterEntry, FrontMatterText } from "./grammar/front-matter";
 export type { TableGroup, TableGroupMember } from "./grammar/group";
 export type {
   CheckEntry,
@@ -29,6 +37,7 @@ export type {
   IndexOrder,
 } from "./grammar/indexes";
 export type { PartialInjection } from "./grammar/injection";
+export type { Metadata, MetadataProperty, MetadataTarget } from "./grammar/metadata";
 export type { Note, StickyNote } from "./grammar/note";
 export type { TablePartial } from "./grammar/partial";
 export type { Project, ProjectProperty } from "./grammar/project";

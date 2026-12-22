@@ -3,7 +3,7 @@ import { createInputStream, ParseError, type Token } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
 import { type DbmlTokenType, dbml, dbmlLexer } from "../src/index";
 import { type CoreModel, projectCoreModel } from "./core-projection";
-import { CORPUS, MALFORMED, type Sample } from "./corpus";
+import { CORPUS, MALFORMED, PROJECTION_DEFERRED, type Sample } from "./corpus";
 import { type ProjectedDocument, projectDocument } from "./projection";
 
 // --- differential test against @dbml/core ---
@@ -64,13 +64,20 @@ const SEMANTIC_CODES = new Set([
   3086, // DUPLICATE_COLUMN_REFERENCES_IN_RECORDS
   3087, // DUPLICATE_RECORDS_FOR_TABLE
   3089, // DUPLICATE_RECORDS_SETTING
+  3097, // DUPLICATE_DIAGRAMVIEW_FIELD (a name listed twice in a DiagramView block)
   3098, // DUPLICATE_TABLEGROUP_SETTING
+  3100, // DUPLICATE_DEP_SETTING (a Dep body or list key given twice)
   4000, // BINDING_ERROR (unknown table, column, enum or schema)
   5001, // CIRCULAR_REF (two refs with the same endpoints)
-  5002, // SAME_ENDPOINT
+  5002, // SAME_ENDPOINT (a ref from a column to itself; a Dep edge given twice)
+  5003, // DEP_SELF_LOOP
+  5004, // DEP_MIXED_DOWNSTREAM_TABLES (one Dep block, several downstream tables)
+  5005, // DEP_DUPLICATE_DOWNSTREAM_TABLE
+  5006, // DEP_MIXED_LEVEL
   5007, // UNEQUAL_FIELDS_BINARY_REF
   5008, // CONFLICTING_SETTING (`null` and `not null`)
   5009, // TABLE_REAPPEAR_IN_TABLEGROUP
+  5012, // DUPLICATE_METADATA_FIELD
 ]);
 
 /**
@@ -383,6 +390,114 @@ interface KnownDifference {
 const KNOWN_DIFFERENCES: KnownDifference[] = [
   {
     reason:
+      "A Metadata header with more than its kind and name (`Metadata Table a as A { … }`, " +
+      "`Metadata Table a [k: 1] { … }`), or a name of more than three parts: `@dbml/core` ignores the alias and " +
+      "the list, and reports the long name only when it can't resolve it; here a name is followed by its `{`.",
+    ours: "rejects",
+    documents: [
+      "Table a {\n  id int\n}\nMetadata Table a as A {\n  k: 1\n}\n",
+      "Table a {\n  id int\n}\nMetadata Table a [k: 1] {\n  j: 2\n}\n",
+      "Table s.b {\n  id int\n}\nMetadata Column x.s.b.id {\n  k: 1\n}\n",
+    ],
+    malformed: ["metadata with an alias"],
+  },
+  {
+    reason:
+      "More tokens after a Metadata known key's value (`note: 'x' 'y'`, `headercolor: #fff #000`, " +
+      "`color: none #fff`): `@dbml/core` checks only the first and drops the rest; here a value is one token, " +
+      "as for any other Metadata key.",
+    ours: "rejects",
+    documents: [
+      "Table a {\n  id int\n}\nMetadata Table a {\n  note: 'x' 'y'\n}\n",
+      "Table a {\n  id int\n}\nMetadata Column a.id {\n  note: 'x' [x]\n}\n",
+      "Table a {\n  id int\n}\nMetadata Table a {\n  headercolor: #fff #000\n}\n",
+      "Note n {\n  'x'\n}\nMetadata Note n {\n  color: none #fff\n}\n",
+    ],
+  },
+  {
+    reason:
+      "A Metadata color that isn't 3 or 6 hex digits (`#zz`, `#ffff`): `@dbml/core` rejects it as a Metadata " +
+      "value; here a color's digits are a semantic check, which `resolve()` doesn't make for Metadata yet.",
+    ours: "accepts",
+    documents: [
+      "Table a {\n  id int\n}\nMetadata Table a {\n  c: #zz\n}\n",
+      "Table a {\n  id int\n}\nMetadata Table a {\n  headercolor: #ffff\n}\n",
+    ],
+  },
+  {
+    reason:
+      "More than three parts in a Dep endpoint (`x.s.t.id`) or a composite one (`a.(id, x)`): `@dbml/core`'s " +
+      "parser takes any dotted name there and reports it only when it can't resolve it.",
+    ours: "rejects",
+    documents: [
+      "Table s.t {\n  id int\n}\nTable b {\n  id int\n}\nDep: x.s.t.id -> b\n",
+      "Table a {\n  id int\n  x int\n}\nTable b {\n  id int\n  y int\n}\nDep: a.(id, x) -> b.(id, y)\n",
+      "Table s.b {\n  id int\n}\nTable a [dep: <- s.b.id.x] {\n  id int\n}\n",
+    ],
+    malformed: ["dep endpoint with four parts", "dep composite endpoint"],
+  },
+  {
+    reason:
+      "A named note in a Dep body (`Note n { 'x' }`): `@dbml/core` takes it there, though not in a table or " +
+      "table group; here a body note has no name anywhere.",
+    ours: "rejects",
+    documents: ["Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  Note n { 'x' }\n}\n"],
+    malformed: ["dep named note in a body"],
+  },
+  {
+    reason:
+      "A Dep value of several tokens that aren't all bare words (`k: 1 2`, `owner: data 2`, `color: #fff #000`), " +
+      "and a body note with two strings or a settings list (`note: 'x' 'y'`, `Note { 'x' 'y' }`, " +
+      "`Note [color: #fff] { 'x' }`, `note: 'x' [k: 1]`): `@dbml/core` keeps such a value's source text (or its " +
+      "first color or string) and takes those notes in a Dep body, " +
+      "though not elsewhere; here a value is one literal or a run of bare words.",
+    ours: "rejects",
+    documents: [
+      "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  k: 1 2\n}\n",
+      "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  owner: data 2\n}\n",
+      "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  note: 'x' 'y'\n}\n",
+      "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  color: #fff #000\n}\n",
+      "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  Note { 'x' 'y' }\n}\n",
+      "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  Note [color: #fff] { 'x' }\n}\n",
+      "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  note: 'x' [k: 1]\n}\n",
+    ],
+  },
+  {
+    reason:
+      "A DiagramView block line that isn't one name or `*`, or a block header with more than its keyword: " +
+      "`@dbml/core` takes any single expression on a block line and silently drops what isn't a name or `*` " +
+      "(`a, b`, `s.*`, a string, a backtick expression, a number, a color, `(a)`, `a()`, `a[1]`, `a: b`, a " +
+      "nested block, `* a`), keeps a three-part name's last two parts, and ignores a name or settings list after " +
+      "a block's keyword or an empty one after the view's name (`Tables x { … }`, `Tables [k: 1] { … }`, " +
+      "`DiagramView v [] {}`); here each block line is one name (`t` or `s.t`) or `*`, and a view's name or a " +
+      "block's keyword is followed by its `{`.",
+    ours: "rejects",
+    documents: [
+      "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDiagramView v {\n  Tables { a, b }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables { 'a' }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables { Tables { a } }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables { * a }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables { * * }\n}\n",
+      "Table s.b {\n  id int\n}\nDiagramView v {\n  Tables { x.s.b }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables x { a }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables [k: 1] { a }\n}\n",
+      "Table s.a {\n  id int\n}\nDiagramView v {\n  Tables { s.* }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables { `a` }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables { 1 }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables { #abc }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables { (a) }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables { a() }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables { a: b }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables { -a }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables { *, a }\n}\n",
+      "DiagramView v [] {}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables [] { a }\n}\n",
+    ],
+    malformed: ["diagram view comma-separated names"],
+    mutants: ["diagram view layout #6"],
+  },
+  {
+    reason:
       "More than two parts in a table, enum, sticky note, records or table group member name (`a.b.c`), or " +
       "more than three in a ref endpoint or a records field's enum value: `@dbml/core`'s parser reads the extra parts as a nested schema, which " +
       "its model then accepts where nothing has to resolve against it and otherwise reports as unknown.",
@@ -424,9 +539,12 @@ const KNOWN_DIFFERENCES: KnownDifference[] = [
     ],
   },
   {
-    reason: "YAML front matter (`---` … `---`), which `@dbml/core` uses for architecture files.",
+    reason:
+      "An architecture file (front matter with `diagram_type: arch` or `architecture`): `@dbml/core` reads its " +
+      "elements as another language, and this package rejects them.",
     ours: "rejects",
-    documents: ["---\nfoo: bar\n---\nTable t {\n  id int\n}\n"],
+    documents: ["---\ndiagram_type: arch\n---\nServer api\nDatabase db\nLink: api > db\n"],
+    malformed: ["architecture file"],
   },
   {
     reason:
@@ -441,6 +559,7 @@ const KNOWN_DIFFERENCES: KnownDifference[] = [
       "Table t {\n  id int\n  indexes {\n    (id)// c\n    [unique]\n  }\n}\n",
       "Table t {\n  v text/* c */[pk]\n}\n",
       "Table t {\n  id int\n  indexes {\n    (id)/* c */[unique]\n  }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables/* c */{ a }\n}\n",
     ],
   },
   {
@@ -562,8 +681,12 @@ const tokenize = (source: string): { start: number; end: number }[] => {
 
 const named = <T extends { name: string }>(items: readonly T[]) => items.map((item) => [item.name, item] as const);
 
-const compareProjections = (sample: Pick<Sample, "dbml">, skip: (note?: string) => void) => {
+const compareProjections = (sample: Pick<Sample, "dbml" | "name">, skip: (note?: string) => void) => {
   const ours = canonical(projectDocument(dbml.parse(sample.dbml)));
+  if (PROJECTION_DEFERRED.has(sample.name)) {
+    expect(coreVerdict(sample.dbml)).toBe("accepts");
+    return;
+  }
   if (!coreMergesPartials && injectsPartial(sample.dbml)) skip("@dbml/core 13.1.1 needs Node 20+ to merge partials");
   expect(ours).toEqual(canonical(coreProjection(sample.dbml)));
 };
@@ -597,6 +720,27 @@ describe("differential: MALFORMED is rejected by both parsers", () => {
     const names = new Set(MALFORMED.map((sample) => sample.name));
     expect([...allowed].filter((name) => !names.has(name))).toEqual([]);
     expect(KNOWN_DIFFERENCES.filter((difference) => difference.malformed && difference.ours !== "rejects")).toEqual([]);
+  });
+});
+
+/**
+ * Documents `@dbml/core` rejects only for a semantic error, one per code this
+ * package's newer constructs rely on in `SEMANTIC_CODES`: this package must
+ * accept them, and core's verdict must be `invalid`, not `rejects`. (The
+ * semantic checks themselves belong to `resolve()`.)
+ */
+const SEMANTIC_ONLY: { code: number; dbml: string }[] = [
+  { code: 5012, dbml: "Table a {\n  id int\n}\nMetadata Table a {\n  k: 1\n  k: 2\n}\n" },
+  { code: 4000, dbml: "Metadata Table nope {\n  k: 1\n}\n" },
+  { code: 4000, dbml: "Table a {\n  id int\n}\nMetadata Column a {\n  k: 1\n}\n" },
+  { code: 3097, dbml: "Table a {\n  id int\n}\nDiagramView v {\n  Tables {\n    a\n    a\n  }\n}\n" },
+  { code: 3003, dbml: "DiagramView v {}\nDiagramView v {}\n" },
+];
+
+describe("differential: semantic-only errors are accepted here", () => {
+  it.each(SEMANTIC_ONLY.map((sample) => [sample.code, sample.dbml] as const))("%i: %j", (_, source) => {
+    expect(accepts(source)).toBe(true);
+    expect(coreVerdict(source)).toBe("invalid");
   });
 });
 

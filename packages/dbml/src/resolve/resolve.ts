@@ -140,7 +140,12 @@ class Resolver {
       }
     }
 
+    const frontMatter = this.doc.frontMatter?.entries ?? [];
     return {
+      frontMatter:
+        frontMatter.length === 0
+          ? null
+          : Object.fromEntries(frontMatter.map(({ key, value }) => [key.value, value.value])),
       project: this.project(of("project")),
       schemas,
       refs: this.refs(built),
@@ -205,6 +210,12 @@ class Resolver {
         lists.push(element.settings);
         break;
       case "project":
+      // A Dep's settings and edges are checked once Deps are resolved.
+      case "dep":
+      // A DiagramView takes no settings; its names are checked once views are resolved.
+      case "diagramView":
+      // A Metadata block's properties are checked, and applied to their target, once Metadata is resolved.
+      case "metadata":
         break;
     }
     for (const settings of lists) this.checkSettings(settings);
@@ -786,6 +797,7 @@ const settingKey = (setting: Setting): string | null => {
   switch (setting.kind) {
     case "ref":
     case "check":
+    case "dep":
       return null;
     case "null":
       return setting.not ? "not null" : "null";

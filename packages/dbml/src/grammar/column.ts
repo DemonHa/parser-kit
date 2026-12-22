@@ -34,6 +34,7 @@ import {
   touches,
   type Value,
 } from "./common";
+import { depSetting } from "./dep";
 import { checkSetting } from "./indexes";
 import { refSetting } from "./ref";
 
@@ -148,38 +149,52 @@ export const COLUMN_SETTINGS: SettingsSpec = {
     note: noteSetting,
     ref: refSetting,
     check: checkSetting,
+    dep: depSetting,
   },
   custom: true,
 };
 
-export const column = custom<Column, TT>(
-  (ctx) => {
-    const start = ctx.position();
-    const name = readIdent(ctx, "a column");
-    if (atLineEnd(ctx)) fail(ctx, "a column type");
-    // A space is only worth asking for before something that can start a type.
-    if (!isName(ctx.peek())) fail(ctx, "a column type");
-    expectSpace(ctx);
-    const dataType = readDataType(ctx);
-    // `pk` and `unique` may also follow the type bare, before any settings
-    // list; whitespace separates each.
-    const settings: Setting[] = [];
-    for (;;) {
-      const token = ctx.peek();
-      if (isWord(token, "pk")) settings.push({ kind: "pk", spelling: "pk", bare: true, span: { ...token!.position } });
-      else if (isWord(token, "unique")) settings.push({ kind: "unique", bare: true, span: { ...token!.position } });
-      else break;
+/** A table partial's column: no `dep:`, which `@dbml/core` reads there as a custom property. */
+const PARTIAL_COLUMN_SETTINGS: SettingsSpec = {
+  ...COLUMN_SETTINGS,
+  values: Object.fromEntries(Object.entries(COLUMN_SETTINGS.values).filter(([key]) => key !== "dep")),
+};
+
+const columnRule = (spec: SettingsSpec) =>
+  custom<Column, TT>(
+    (ctx) => {
+      const start = ctx.position();
+      const name = readIdent(ctx, "a column");
+      if (atLineEnd(ctx)) fail(ctx, "a column type");
+      // A space is only worth asking for before something that can start a type.
+      if (!isName(ctx.peek())) fail(ctx, "a column type");
       expectSpace(ctx);
-      ctx.next();
-    }
-    if (isPunc(ctx.peek(), "[")) {
-      expectSpace(ctx);
-      settings.push(...readSettings(ctx, COLUMN_SETTINGS));
-      expectLineEnd(ctx, 'a new line or "}"');
-    } else {
-      expectLineEnd(ctx, '"pk", "unique", "[", a new line or "}"');
-    }
-    return { type: "column", name, dataType, settings, span: ctx.spanFrom(start) };
-  },
-  { expected: "a column", first: [{ type: "ident" }, { type: "qident" }] },
-);
+      const dataType = readDataType(ctx);
+      // `pk` and `unique` may also follow the type bare, before any settings
+      // list; whitespace separates each.
+      const settings: Setting[] = [];
+      for (;;) {
+        const token = ctx.peek();
+        if (isWord(token, "pk"))
+          settings.push({ kind: "pk", spelling: "pk", bare: true, span: { ...token!.position } });
+        else if (isWord(token, "unique")) settings.push({ kind: "unique", bare: true, span: { ...token!.position } });
+        else break;
+        expectSpace(ctx);
+        ctx.next();
+      }
+      if (isPunc(ctx.peek(), "[")) {
+        expectSpace(ctx);
+        settings.push(...readSettings(ctx, spec));
+        expectLineEnd(ctx, 'a new line or "}"');
+      } else {
+        expectLineEnd(ctx, '"pk", "unique", "[", a new line or "}"');
+      }
+      return { type: "column", name, dataType, settings, span: ctx.spanFrom(start) };
+    },
+    { expected: "a column", first: [{ type: "ident" }, { type: "qident" }] },
+  );
+
+export const column = columnRule(COLUMN_SETTINGS);
+
+/** A column in a table partial's body. */
+export const partialColumn = columnRule(PARTIAL_COLUMN_SETTINGS);

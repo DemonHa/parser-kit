@@ -20,6 +20,11 @@ export interface ModelSource {
 }
 
 export interface DbmlModel {
+  /**
+   * The front matter as `@dbml/core` keeps it: each key's last value; `null`
+   * when the file has none or it has no entries.
+   */
+  frontMatter: Record<string, string> | null;
   /** The `Project` element; `null` when there is none. */
   project: ModelProject | null;
   /** Each schema that holds a table or an enum, in order of first appearance. */

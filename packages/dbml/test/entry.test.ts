@@ -25,7 +25,16 @@ it("is frozen and works with its methods detached", () => {
 it("types the lexer over the DBML token vocabulary", () => {
   expectTypeOf(entry.dbmlLexer).toEqualTypeOf<Lexer<DbmlTokenType>>();
   expectTypeOf<DbmlTokenType>().toEqualTypeOf<
-    "ident" | "qident" | "string" | "blockString" | "expression" | "number" | "color" | "punc" | "comment"
+    | "ident"
+    | "qident"
+    | "string"
+    | "blockString"
+    | "expression"
+    | "number"
+    | "color"
+    | "punc"
+    | "comment"
+    | "frontMatter"
   >();
 });
 
@@ -38,7 +47,17 @@ it("takes the DBML source text and returns the document", () => {
 
 it("exports the AST types", () => {
   expectTypeOf<entry.DbmlDocument["elements"][number]["type"]>().toEqualTypeOf<
-    "project" | "table" | "ref" | "enum" | "tableGroup" | "stickyNote" | "tablePartial" | "records"
+    | "project"
+    | "table"
+    | "ref"
+    | "enum"
+    | "tableGroup"
+    | "stickyNote"
+    | "tablePartial"
+    | "records"
+    | "dep"
+    | "diagramView"
+    | "metadata"
   >();
   expectTypeOf<entry.TableItem["type"]>().toEqualTypeOf<
     "column" | "note" | "partialInjection" | "records" | "indexes" | "checks"
@@ -60,6 +79,7 @@ it("exports the AST types", () => {
     | "action"
     | "property"
     | "check"
+    | "dep"
   >();
 });
 
@@ -69,7 +89,9 @@ it("exports resolve from the resolve entry", () => {
   expect(Object.keys(resolveEntry).sort()).toEqual(["resolve"]);
   expectTypeOf(resolveEntry.resolve).parameters.toEqualTypeOf<[doc: DbmlDocument]>();
   expectTypeOf(resolveEntry.resolve).returns.toEqualTypeOf<{ model: DbmlModel; errors: ParseError[] }>();
-  expectTypeOf<keyof DbmlModel>().toEqualTypeOf<"project" | "schemas" | "refs" | "tableGroups" | "stickyNotes">();
+  expectTypeOf<keyof DbmlModel>().toEqualTypeOf<
+    "frontMatter" | "project" | "schemas" | "refs" | "tableGroups" | "stickyNotes"
+  >();
 });
 
 it("maps the entries in the package manifest, with types for the legacy node resolution", () => {
