@@ -1309,3 +1309,46 @@ describe("resolve: qualified names @dbml/core reads part by part", () => {
     ]);
   });
 });
+
+describe("resolve: imports in a single document", () => {
+  it("reports each use and reuse as not loaded, and resolves the rest as if they imported nothing", () => {
+    const { model: doc, errors: found } = resolved(
+      "use * from './base'\nreuse {\n  table users\n} from './auth'\nTable posts {\n  id int\n  author int [ref: > users.id]\n}\n",
+    );
+    expect(found.map(({ msg, start }) => ({ msg, start }))).toEqual([
+      { msg: 'The import "./base" is not loaded: resolve() reads one document', start: at(1, 11) },
+      { msg: 'The import "./auth" is not loaded: resolve() reads one document', start: at(4, 7) },
+      { msg: 'Table "users" does not exist', start: at(7, 21) },
+    ]);
+    expect(doc.schemas[0]!.tables.map((table) => table.name)).toEqual(["posts"]);
+  });
+});
+
+describe("resolve: a DiagramView's lines, as @dbml/core reads them", () => {
+  const view = (body: string) =>
+    model(
+      `Table t {\n  id int\n}\nTable u {\n  id int\n}\nNote n {\n  'x'\n}\nNote m {\n  'y'\n}\nDiagramView v {\n${body}}\n`,
+    ).diagramViews[0]!;
+
+  it("shows everything for a * line only when it is the body's one line", () => {
+    expect(view("  *\n").all).toBe(true);
+    expect(view("  *\n  Tables {\n    t\n  }\n")).toMatchObject({
+      all: false,
+      tables: { all: false, names: [{ schema: "public", name: "t" }] },
+    });
+    expect(view("  *\n  *\n")).toMatchObject({ all: false, tables: null, stickyNotes: null });
+  });
+
+  it("lets a later non-empty block replace a category's list, an empty one changing nothing", () => {
+    expect(view("  Tables {\n    t\n  }\n  Tables {\n    u\n  }\n  Tables {\n  }\n").tables).toEqual({
+      all: false,
+      names: [{ schema: "public", name: "u" }],
+    });
+    expect(view("  Notes {\n    *\n  }\n  Notes {\n    n\n  }\n").stickyNotes).toEqual({ all: false, names: ["n"] });
+    expect(view("  Notes {\n    n\n  }\n  Notes {\n    *\n  }\n").stickyNotes).toEqual({ all: true, names: [] });
+  });
+
+  it("keeps a * in Tables over a later block", () => {
+    expect(view("  Tables {\n    *\n  }\n  Tables {\n    t\n  }\n").tables).toEqual({ all: true, names: [] });
+  });
+});

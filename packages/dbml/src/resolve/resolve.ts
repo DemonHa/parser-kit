@@ -181,6 +181,10 @@ class Resolver {
       diagramViews: this.diagramViews(of("diagramView")),
     };
     for (const metadata of of("metadata")) this.applyMetadata(metadata);
+    // A single document's imports aren't loaded: each is reported, and the
+    // rest resolves as if it imported nothing.
+    for (const use of of("use"))
+      this.report(`The import "${use.path.value}" is not loaded: resolve() reads one document`, use.path.span);
     return model;
   }
 
@@ -246,6 +250,8 @@ class Resolver {
       case "diagramView":
       // A Metadata block's properties are checked, and applied to their target, once Metadata is resolved.
       case "metadata":
+      // A use or reuse has no settings; what it imports is resolved across files.
+      case "use":
         break;
     }
     for (const settings of lists) this.checkSettings(settings);
@@ -973,14 +979,13 @@ class Resolver {
         schemas: null,
         source: source(view.span),
       };
-      /** What each category lists, by name as written, to find repeats. */
+      // A `*` line shows everything only as the body's one line, as `@dbml/core` reads it.
+      entry.all = view.blocks.length === 1 && view.blocks[0]!.type === "all";
+      /** What each category lists, by name as written, to find repeats, which count across blocks. */
       const listed = new Map<string, Set<string>>();
       for (const block of view.blocks) {
-        if (block.type === "all") {
-          entry.all = true;
-          continue;
-        }
-        if (block.entries.length === 0) continue;
+        if (block.type === "all" || block.entries.length === 0) continue;
+        const selection: ModelViewSelection<unknown> = { all: false, names: [] };
         const seen = listed.get(block.category) ?? new Set<string>();
         listed.set(block.category, seen);
         for (const item of block.entries) {
@@ -994,18 +999,22 @@ class Resolver {
             continue;
           }
           seen.add(written);
-          this.viewEntry(entry, block.category, item);
+          this.viewEntry(selection, block.category, item);
         }
+        // Each non-empty block replaces what earlier ones listed for its
+        // category, except that a `*` in Tables or Schemas holds.
+        const field = VIEW_FIELDS[block.category];
+        const before = entry[field] as ModelViewSelection<unknown> | null;
+        const sticky = (block.category === "tables" || block.category === "schemas") && before?.all;
+        if (!sticky) (entry as unknown as Record<string, ModelViewSelection<unknown>>)[field] = selection;
       }
       result.push(entry);
     }
     return result;
   }
 
-  /** Adds one block line to a view, resolving its name; reports a name that doesn't resolve. */
-  private viewEntry(view: ModelDiagramView, category: DiagramViewCategory, item: DiagramViewEntry) {
-    const field = VIEW_FIELDS[category];
-    const selection = (view[field] ??= { all: false, names: [] }) as ModelViewSelection<unknown>;
+  /** Adds one block line to its block's selection, resolving its name; reports a name that doesn't resolve. */
+  private viewEntry(selection: ModelViewSelection<unknown>, category: DiagramViewCategory, item: DiagramViewEntry) {
     if (item.type === "all") {
       selection.all = true;
       selection.names = [];

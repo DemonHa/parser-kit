@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { dbml } from "../src/index";
+import { resolve } from "../src/resolve/index";
 import { CORE_CRASHES, CORPUS, MALFORMED, type Sample } from "./corpus";
 import {
   accepts,
   canonical,
+  coreDiagramViews,
   coreMergesPartials,
   coreParses,
   coreProjection,
@@ -17,6 +19,7 @@ import {
 } from "./differential-shared";
 
 import { type ProjectedDocument, projectDocument } from "./projection";
+import { WORKSPACE_CORPUS } from "./workspace-corpus";
 
 // --- differential test against @dbml/core ---
 //
@@ -34,7 +37,10 @@ import { type ProjectedDocument, projectDocument } from "./projection";
 //     compared; they differ by design. The exception is `CORE_CRASHES`
 //     (corpus.ts): inputs `@dbml/core` crashes on instead of rejecting, where
 //     the test checks that it still crashes.
-//   - A deterministic batch of mutants of the corpus (a token dropped,
+//   - Every `WORKSPACE_CORPUS` document (one that imports other files)
+//     parses here, and `@dbml/core`'s single-file parse rejects it only for
+//     the imports it can't load (codes it counts as semantic).
+//   - A deterministic batch of mutants of the corpus and of `WORKSPACE_CORPUS` (a token dropped,
 //     repeated or replaced, another token inserted, or a line break inserted)
 //     gets the same verdict from both.
 //
@@ -330,6 +336,79 @@ describe("differential: @dbml/core crashes on settings named after Object.protot
     "Table t {\n  id int [constructor: 'x']\n}\n",
   ])("%j", (source) => {
     expect(() => coreVerdict(source)).toThrow(/@dbml\/core crashed/);
+  });
+});
+
+describe("differential: WORKSPACE_CORPUS parses, and @dbml/core rejects it only for what it imports", () => {
+  it.each(named(WORKSPACE_CORPUS))("%s", (_, sample: Sample) => {
+    expect(accepts(sample.dbml)).toBe(true);
+    // A single-file parse can't find the imported files (4001) or names (4000).
+    expect(coreVerdict(sample.dbml)).toBe("invalid");
+  });
+});
+
+// --- DiagramViews ---
+
+/**
+ * DiagramViews beyond the corpus: a `*` in the body, repeated blocks, `*`
+ * blocks, each category alone and together.
+ */
+const VIEW_CASES: string[] = [
+  "*",
+  "*\n  *",
+  "*\n  Tables {\n    t\n  }",
+  "Tables {\n    t\n  }\n  Tables {\n    u\n  }\n  Tables {\n  }",
+  "Notes {\n    *\n  }\n  Notes {\n    n\n  }",
+  "Notes {\n    n\n  }\n  Notes {\n    *\n  }",
+  "Tables {\n    T\n    s.a\n  }\n  TableGroups {\n    g\n  }\n  Schemas {\n    s\n  }",
+  "TableGroups {\n    g\n    h\n  }",
+  "Schemas {\n    public.s\n  }",
+  "Notes {\n    m\n    x.n\n  }",
+  "Tables {\n    *\n  }\n  Notes {\n    n\n  }",
+].map(
+  (body) =>
+    `Table t as T {\n  id int\n}\nTable u {\n  id int\n}\nTable s.a {\n  id int\n}\nNote n {\n  'x'\n}\nNote m {\n  'y'\n}\nTableGroup g {\n  t\n}\nTableGroup h {\n  u\n}\nDiagramView v {\n  ${body}\n}\n`,
+);
+
+describe("differential: DiagramViews list what @dbml/core lists", () => {
+  // The model keeps what a view says; `@dbml/core` also derives one category
+  // from another (a `*` in Tables shows every group and schema, a Tables,
+  // TableGroups or Schemas list shows `[]`, everything, for the others of the
+  // three left out). So the three are compared only when none is `*`, and a
+  // category the view leaves out may be `[]` in core.
+  const sources = [
+    ...CORPUS.map((sample) => sample.dbml),
+    ...PROJECTION_CASES.map((sample) => sample.dbml),
+    ...VIEW_CASES,
+  ];
+  const withViews = sources.filter((source) => dbml.parse(source).elements.some((e) => e.type === "diagramView"));
+
+  it("has views to compare", () => {
+    expect(withViews.length).toBeGreaterThan(VIEW_CASES.length);
+  });
+
+  it.each(withViews.map((source) => [JSON.stringify(source).slice(0, 80), source] as const))("%s", (_, source) => {
+    const core = coreDiagramViews(source);
+    for (const view of resolve(dbml.parse(source)).model.diagramViews) {
+      const theirs = core.get(view.name)!;
+      if (view.all) {
+        expect(theirs).toEqual({ tables: [], stickyNotes: [], tableGroups: [], schemas: [] });
+        continue;
+      }
+      const notes = view.stickyNotes;
+      expect(theirs.stickyNotes?.map((note) => note.name) ?? null).toEqual(
+        notes === null ? null : notes.all ? [] : notes.names,
+      );
+      if (view.tables?.all || view.tableGroups?.all || view.schemas?.all) continue;
+      const derived = (ours: unknown[] | null, core: unknown[] | null) =>
+        expect(core).toEqual(ours ?? (core === null ? null : []));
+      derived(
+        view.tables?.names.map((table) => `${table.schema}.${table.name}`) ?? null,
+        theirs.tables?.map((table) => `${table.schemaName}.${table.name}`) ?? null,
+      );
+      derived(view.tableGroups?.names ?? null, theirs.tableGroups?.map((group) => group.name) ?? null);
+      derived(view.schemas?.names ?? null, theirs.schemas?.map((schema) => schema.name) ?? null);
+    }
   });
 });
 

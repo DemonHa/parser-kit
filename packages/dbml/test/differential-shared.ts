@@ -4,6 +4,7 @@ import { type DbmlTokenType, dbml, dbmlLexer } from "../src/index";
 import { type CoreModel, projectCoreModel } from "./core-projection";
 import { CORPUS } from "./corpus";
 import type { ProjectedDocument, ProjectedRef } from "./projection";
+import { WORKSPACE_CORPUS } from "./workspace-corpus";
 
 // What the differential tests against `@dbml/core` share: `@dbml/core`'s
 // verdict on a document and its model on the common shape, the known
@@ -47,6 +48,7 @@ export const SEMANTIC_CODES = new Set([
   3098, // DUPLICATE_TABLEGROUP_SETTING
   3100, // DUPLICATE_DEP_SETTING (a Dep body or list key given twice)
   4000, // BINDING_ERROR (unknown table, column, enum or schema)
+  4001, // NONEXISTENT_MODULE (a file a `use` names isn't there: loading, not syntax)
   5001, // CIRCULAR_REF (two refs with the same endpoints)
   5002, // SAME_ENDPOINT (a ref from a column to itself; a Dep edge given twice)
   5003, // DEP_SELF_LOOP
@@ -91,6 +93,22 @@ export const coreVerdict = (source: string): "accepts" | "invalid" | "rejects" =
     }
     return semantic ? "invalid" : "rejects";
   }
+};
+
+/** What `@dbml/core` keeps of each DiagramView: per category, `null`, `[]` for everything, or the names. */
+export interface CoreViewEntities {
+  tables: { name: string; schemaName: string }[] | null;
+  stickyNotes: { name: string }[] | null;
+  tableGroups: { name: string }[] | null;
+  schemas: { name: string }[] | null;
+}
+
+/** `@dbml/core`'s DiagramViews for `source`, by name; they sit outside its normalized model. */
+export const coreDiagramViews = (source: string): Map<string, CoreViewEntities> => {
+  const db = coreParser.parse(source, "dbmlv2") as unknown as {
+    diagramViews: { name: string; visibleEntities: CoreViewEntities }[];
+  };
+  return new Map(db.diagramViews.map((view) => [view.name, view.visibleEntities]));
 };
 
 /** `@dbml/core`'s diagnostics for `source`: `[]` when it accepts it, a `code` of `-1` for a model error, which has none. */
@@ -294,9 +312,10 @@ export const KNOWN_DIFFERENCES: KnownDifference[] = [
   },
   {
     reason:
-      "More than two parts in a table, enum, sticky note, records or table group member name (`a.b.c`), or " +
-      "more than three in a ref endpoint or a records field's enum value: `@dbml/core`'s parser reads the extra parts as a nested schema, which " +
-      "its model then accepts where nothing has to resolve against it and otherwise reports as unknown.",
+      "More than two parts in a table, enum, sticky note, records, table group member or `use` specifier name " +
+      "(`a.b.c`), or more than three in a ref endpoint or a records field's enum value: `@dbml/core`'s parser " +
+      "reads the extra parts as a nested schema, which its model then accepts where nothing has to resolve " +
+      "against it and otherwise reports as unknown (a `use` specifier's, as a missing import).",
     ours: "rejects",
     documents: [
       "Table a.b.c {\n  id int\n}\n",
@@ -306,6 +325,7 @@ export const KNOWN_DIFFERENCES: KnownDifference[] = [
       "Table t {\n  id int\n}\nTableGroup g {\n  x.y.t\n}\n",
       "enum a.b.c {\n  x\n}\n",
       "Table t {\n  id int\n}\nrecords t(id) {\n  s.e.v.w\n}\n",
+      "use {\n  table a.b.c\n} from './x'\n",
     ],
     malformed: ["table name with three parts", "ref endpoint with four parts"],
     mutants: ["hr and payroll schema #4"],
@@ -429,7 +449,7 @@ export const MUTANTS_PER_DOCUMENT = 8;
  */
 export const mutants = ({ withPartials }: { withPartials: boolean }): { id: string; source: string }[] => {
   const result: { id: string; source: string }[] = [];
-  for (const sample of CORPUS) {
+  for (const sample of [...CORPUS, ...WORKSPACE_CORPUS]) {
     if (sample.dbml.length > 2000) continue;
     if (!withPartials && injectsPartial(sample.dbml)) continue;
     const tokens = tokenize(sample.dbml);

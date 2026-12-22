@@ -2,6 +2,7 @@ import { ParseError } from "@parser-kit/core";
 import { expect, it } from "vitest";
 import { dbml } from "../src/index";
 import { CORPUS, MALFORMED } from "./corpus";
+import { WORKSPACE_CORPUS } from "./workspace-corpus";
 
 // --- byte-exact parity harness ---
 //
@@ -50,7 +51,7 @@ const describeError = (error: ParseError) => ({ message: error.message, end: err
 
 it("names every corpus and malformed entry uniquely", () => {
   // The goldens key on the name, and so will anything else that reuses the corpus.
-  const names = [...CORPUS, ...MALFORMED].map((sample) => sample.name);
+  const names = [...CORPUS, ...MALFORMED, ...WORKSPACE_CORPUS].map((sample) => sample.name);
   expect(names.filter((name, index) => names.indexOf(name) !== index)).toEqual([]);
 });
 
@@ -117,4 +118,20 @@ it("reports byte-identical diagnostics for the corpus and for malformed input", 
   ).toEqual([]);
 
   await expect(serialise([...valid, ...malformed])).toMatchFileSnapshot("./parity.diagnostics.golden.json");
+});
+
+it("parses the documents that import other files to byte-identical ASTs", async () => {
+  // Kept apart from `CORPUS` (see `workspace-corpus.ts`); every one is valid
+  // DBML, and `diagnose` must agree with `parse` on it.
+  const entries = WORKSPACE_CORPUS.map(({ name, dbml: source }) => {
+    const ast = capture(() => dbml.parse(source));
+    const diagnosed = capture(() => dbml.diagnose(source));
+    const agrees =
+      !threw(diagnosed) && diagnosed.errors.length === 0 && JSON.stringify(diagnosed.ast) === JSON.stringify(ast);
+    return { name, source, ast, agrees };
+  });
+  expect(entries.filter((entry) => threw(entry.ast) || !entry.agrees).map((entry) => entry.name)).toEqual([]);
+  await expect(serialise(entries.map(({ name, source, ast }) => ({ name, source, ast })))).toMatchFileSnapshot(
+    "./parity.workspace.golden.json",
+  );
 });

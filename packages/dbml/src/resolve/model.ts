@@ -255,9 +255,15 @@ export interface ModelViewSelection<T> {
 
 export interface ModelDiagramView {
   name: string;
-  /** A `*` line in the view's body: the view shows everything. */
+  /** A `*` that is the view body's one line: the view shows everything. */
   all: boolean;
-  /** Each category is `null` when the view has no block for it, or only an empty one, as in `@dbml/core`. */
+  /**
+   * Each category is `null` when the view has no block for it, or only empty
+   * ones. A later non-empty block replaces what an earlier one listed, except
+   * that a `*` in Tables or Schemas holds. This is how `@dbml/core` reads the
+   * view's lines; the visibility it then derives for one category from another
+   * isn't modelled.
+   */
   tables: ModelViewSelection<{ schema: string; name: string }> | null;
   stickyNotes: ModelViewSelection<string> | null;
   tableGroups: ModelViewSelection<string> | null;
