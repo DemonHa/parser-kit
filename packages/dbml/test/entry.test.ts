@@ -1,7 +1,14 @@
 import { readFileSync } from "node:fs";
 import type { Lexer, ParseError } from "@parser-kit/core";
 import { expect, expectTypeOf, it } from "vitest";
-import type { DbmlDocument, DbmlTokenType } from "../src/index";
+import type {
+  AsyncWorkspaceHost,
+  DbmlDocument,
+  DbmlTokenType,
+  DbmlWorkspace,
+  FileError,
+  WorkspaceHost,
+} from "../src/index";
 import * as entry from "../src/index";
 import type { DbmlModel } from "../src/resolve/index";
 import * as resolveEntry from "../src/resolve/index";
@@ -12,7 +19,14 @@ import * as resolveEntry from "../src/resolve/index";
 // are checked against a packed tarball in CI's "Package" job.
 it("exports the dbml entry point and the lexer", () => {
   expect(Object.keys(entry).sort()).toEqual(["dbml", "dbmlLexer"]);
-  expect(Object.keys(entry.dbml).sort()).toEqual(["diagnose", "parse"]);
+  expect(Object.keys(entry.dbml).sort()).toEqual([
+    "diagnose",
+    "diagnoseWorkspace",
+    "diagnoseWorkspaceAsync",
+    "parse",
+    "parseWorkspace",
+    "parseWorkspaceAsync",
+  ]);
 });
 
 it("is frozen and works with its methods detached", () => {
@@ -20,6 +34,22 @@ it("is frozen and works with its methods detached", () => {
   const { parse, diagnose } = entry.dbml;
   expect(parse("Table users { id int }").elements).toHaveLength(1);
   expect(diagnose("Table users { id int }").errors).toEqual([]);
+});
+
+it("takes an entry path and a host for a workspace, and returns the loaded files", () => {
+  expectTypeOf(entry.dbml.parseWorkspace).parameters.toEqualTypeOf<[entry: string, host: WorkspaceHost]>();
+  expectTypeOf(entry.dbml.parseWorkspace).returns.toEqualTypeOf<DbmlWorkspace>();
+  expectTypeOf(entry.dbml.diagnoseWorkspace).returns.toEqualTypeOf<{
+    workspace: DbmlWorkspace;
+    errors: FileError[];
+  }>();
+  expectTypeOf(entry.dbml.parseWorkspaceAsync).parameters.toEqualTypeOf<[entry: string, host: AsyncWorkspaceHost]>();
+  expectTypeOf(entry.dbml.parseWorkspaceAsync).returns.toEqualTypeOf<Promise<DbmlWorkspace>>();
+  expectTypeOf(entry.dbml.diagnoseWorkspaceAsync).returns.toEqualTypeOf<
+    Promise<{ workspace: DbmlWorkspace; errors: FileError[] }>
+  >();
+  const { parseWorkspace } = entry.dbml;
+  expect(parseWorkspace("main", { read: () => "Table t {\n  id int\n}" }).files).toHaveLength(1);
 });
 
 it("types the lexer over the DBML token vocabulary", () => {
