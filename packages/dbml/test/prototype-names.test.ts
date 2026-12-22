@@ -5,7 +5,7 @@ import { dbml } from "../src/index";
 // Words that name `Object.prototype` members (`constructor`, `__proto__`) are
 // ordinary words in DBML: a setting, a key or a keyword table must never find
 // those members. Each settings context reads them exactly as it reads an
-// unknown word such as `owner`: the same verdict, the same error message
+// unknown word of the same length (a run of `o`s): the same verdict, the same error message
 // (with the word swapped in), and no crash in `parse` or `diagnose`.
 // (`@dbml/core` 13.1.1 itself crashes on `constructor` and `__proto__` here,
 // so the differential test can't compare them; see `differential.test.ts`.)
@@ -61,7 +61,7 @@ describe("Object.prototype names in settings lists", () => {
     for (const form of ["flag", "key: value"] as const) {
       it(`reads them in a ${context} as an unknown word, as a ${form}`, () => {
         const write = (word: string) => make(form === "flag" ? word : `${word}: 1`);
-        // `owner` and the word have the same length, so positions line up after the swap.
+        // A run of `o`s as long as the word, so positions line up after the swap.
         for (const word of WORDS) {
           const plain = "o".repeat(word.length);
           const expected = outcome(write(plain));

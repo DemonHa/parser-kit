@@ -3,7 +3,7 @@ import { createInputStream, ParseError, type Token } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
 import { type DbmlTokenType, dbml, dbmlLexer } from "../src/index";
 import { type CoreModel, projectCoreModel } from "./core-projection";
-import { CORPUS, MALFORMED, PROJECTION_DEFERRED, type Sample } from "./corpus";
+import { CORE_CRASHES, CORPUS, MALFORMED, PROJECTION_DEFERRED, type Sample } from "./corpus";
 import { type ProjectedDocument, projectDocument } from "./projection";
 
 // --- differential test against @dbml/core ---
@@ -706,16 +706,6 @@ describe("differential: more documents project the same with both parsers", () =
 
   it.for(named(PROJECTION_CASES))("%s", ([, sample], { skip }) => compareProjections(sample, skip));
 });
-
-/**
- * `MALFORMED` entries `@dbml/core` 13.1.1 crashes on instead of rejecting:
- * a setting named `constructor` or `__proto__` reaches an `Object.prototype`
- * member in its own lookup tables (`i.push is not a function`). This package
- * reads such a name as any unknown word (see `prototype-names.test.ts`). The
- * test checks that core still crashes, so a fixed core moves the entry back to
- * an ordinary comparison.
- */
-const CORE_CRASHES = new Set(["column setting named constructor"]);
 
 describe("differential: @dbml/core crashes on settings named after Object.prototype members", () => {
   it.each([

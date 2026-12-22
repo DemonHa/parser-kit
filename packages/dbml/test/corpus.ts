@@ -2143,7 +2143,7 @@ export const MALFORMED: Sample[] = [
   },
 
   // --- settings named after Object.prototype members ---
-  // `@dbml/core` 13.1.1 crashes on these (see `CORE_CRASHES` in the differential test).
+  // `@dbml/core` 13.1.1 crashes on these (see `CORE_CRASHES`).
   {
     category: "column-settings",
     name: "column setting named constructor",
@@ -2253,6 +2253,17 @@ export const MALFORMED: Sample[] = [
  * applies Metadata.
  */
 export const PROJECTION_DEFERRED: ReadonlySet<string> = new Set(["metadata blocks", "metadata layout"]);
+
+/**
+ * `MALFORMED` entries `@dbml/core` 13.1.1 crashes on instead of rejecting: a
+ * setting named `constructor` or `__proto__` reaches an `Object.prototype`
+ * member in its own lookup tables (`i.push is not a function`). This package
+ * reads such a name as any unknown word (see `prototype-names.test.ts`). The
+ * differential test checks that core still crashes on them, so a fixed core
+ * moves them back to an ordinary comparison; the benchmarks leave them out, so
+ * no group times a crash as a rejection.
+ */
+export const CORE_CRASHES: ReadonlySet<string> = new Set(["column setting named constructor"]);
 
 /** A `SEMANTIC` entry: valid syntax, rejected by `@dbml/core`'s validator or model with `code`. */
 export type SemanticSample = Sample & {
