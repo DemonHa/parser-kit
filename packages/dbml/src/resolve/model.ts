@@ -22,7 +22,11 @@ export interface DbmlModel {
   project: ModelProject | null;
   /** Each schema that holds a table or an enum, in order of first appearance. */
   schemas: ModelSchema[];
-  /** Every ref: `Ref` elements and inline `[ref: …]` settings, partials' included. */
+  /**
+   * Every ref: `Ref` elements and inline `[ref: …]` settings in source order,
+   * then the inline refs partials inject, as `@dbml/core` orders them. An
+   * injected ref that repeats another ref's endpoints is left out silently.
+   */
   refs: ModelRef[];
   tableGroups: ModelTableGroup[];
   stickyNotes: ModelStickyNote[];
@@ -62,9 +66,11 @@ export interface ModelTable {
    */
   columns: ModelColumn[];
   /**
-   * The partials' indexes (the last injected first), then the table's own,
-   * then, when two or more columns are `pk`, a primary key index over them
-   * (their own `pk` flags are then cleared), as `@dbml/core` builds it.
+   * Each partial's indexes (the last injected first), then the table's own, as
+   * `@dbml/core` builds them. When two or more of one body's own columns are
+   * `pk`, a primary key index over them follows that body's indexes, and those
+   * columns lose their own `pk` flag. A pk column of the table and one of a
+   * partial, or of two partials, stay pk columns.
    */
   indexes: ModelIndex[];
   /** Table-level checks: the partials' first (named `table.check`), then the table's own. */

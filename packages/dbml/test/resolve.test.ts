@@ -204,6 +204,25 @@ Table t {
     ]);
   });
 
+  it("builds a primary key index per body: each partial's own pk columns, then the table's", () => {
+    const doc = model(
+      "TablePartial p {\n  a int [pk]\n  b int [pk]\n  indexes {\n    a\n  }\n}\nTablePartial q {\n  c int [pk]\n}\nTable t {\n  a int\n  x int [pk]\n  ~p\n  ~q\n  indexes {\n    x\n  }\n}\n",
+    );
+    const t = table(doc, "t");
+    // `a` is the table's own (not pk); the partial's shadowed `a` still makes p's index with `b`.
+    expect(t.columns.map((column) => [column.name, column.pk])).toEqual([
+      ["a", false],
+      ["x", true],
+      ["b", false],
+      ["c", true],
+    ]);
+    expect(t.indexes.map((index) => [index.columns.map((column) => column.value).join(), index.pk])).toEqual([
+      ["a", false],
+      ["a,b", true],
+      ["x", false],
+    ]);
+  });
+
   it("links a column type to its enum, by name, schema or alias", () => {
     const doc = model(
       "enum e {\n  x\n}\nenum s.f as F {\n  y\n}\nTable t {\n  a e\n  b s.f\n  c F[]\n  d public.e(1)\n  g f\n  h text\n}\n",
@@ -294,6 +313,28 @@ Table s.likes {
     expect(doc.refs.map((ref) => ref.endpoints.map((end) => `${end.table}.${end.columns}`))).toEqual([
       ["a.owner", "users.id"],
       ["b.owner", "users.id"],
+    ]);
+  });
+
+  it("reaches an alias through the public schema, except from a table group", () => {
+    const text =
+      "enum e as E {\n  a\n}\nTable s.users as U {\n  id int\n}\nTable p {\n  uid int [ref: > public.U.id]\n  k public.E [default: public.E.a]\n}\nrecords public.U(id) {\n  1\n}\n";
+    const doc = model(text);
+    expect(doc.refs[0]!.endpoints[1]).toMatchObject({ schema: "s", table: "users" });
+    expect(table(doc, "p").columns[1]!.type.enum).toEqual({ schema: "public", name: "e" });
+    expect(table(doc, "users").records?.columns).toEqual(["id"]);
+    expect(errors(`${text}TableGroup g {\n  public.U\n}\n`)).toEqual([
+      { msg: 'Table "U" does not exist', start: at(15, 2) },
+    ]);
+  });
+
+  it("lists the refs partials inject last, and drops one that repeats another ref's endpoints", () => {
+    const doc = model(
+      "TablePartial p {\n  a int [ref: > u.id]\n  b int [ref: > u.id]\n}\nTable u {\n  id int\n}\nTable t {\n  ~p\n}\nRef named: t.a > u.id\n",
+    );
+    expect(doc.refs.map((ref) => [ref.name, ref.inline, ref.endpoints[0].columns[0]])).toEqual([
+      ["named", false, "a"],
+      [null, true, "b"],
     ]);
   });
 
@@ -437,6 +478,12 @@ describe("resolve: names", () => {
     expect(errors(text)).toEqual([{ msg, start }]);
   });
 
+  it("lets an alias repeat its own name", () => {
+    expect(
+      errors("Table a as a {\n  id int\n}\nTable b {\n  id int [ref: > a.id]\n}\nenum e as e {\n  x\n}\n"),
+    ).toEqual([]);
+  });
+
   it("keeps names case-sensitive and per schema", () => {
     expect(errors("Table T {\n  id int\n}\nTable t {\n  id int\n}\nTable s.t {\n  id int\n}\n")).toEqual([]);
     expect(errors("Table s.x {\n  a int\n}\nTable t as x {\n  a int\n}\nenum t {\n  a\n}\n")).toEqual([]);
@@ -521,6 +568,14 @@ describe("resolve: references", () => {
     ],
   ])("reports %s", (_, text, msg, start) => {
     expect(errors(text)).toEqual([{ msg, start }]);
+  });
+
+  it("doesn't check a partial's enum defaults, as @dbml/core doesn't", () => {
+    expect(
+      errors(
+        "enum e {\n  y\n}\nTablePartial p {\n  a int [default: e.x]\n  b int [default: f.x]\n}\nTable t {\n  ~p\n}\n",
+      ),
+    ).toEqual([]);
   });
 
   it("finds a partial's columns in the table that injects it", () => {

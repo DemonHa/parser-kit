@@ -97,7 +97,8 @@ const properties = (list: readonly ModelProperty[]): Record<string, ProjectedPro
 const coreType = (type: ModelColumnType) => {
   const args = type.args === null ? null : type.args.join(",");
   const arrays = type.arraySizes.map((size) => `[${size ?? ""}]`).join("");
-  const viaAlias = type.enum !== null && type.schema === null && type.name !== type.enum.name;
+  const viaAlias =
+    type.enum !== null && (type.schema === null || type.schema === "public") && type.name !== type.enum.name;
   const name = viaAlias ? type.enum!.name : type.name;
   const schema = viaAlias ? (type.enum!.schema === "public" ? null : type.enum!.schema) : type.schema;
   const bare = args === null && arrays === "";
@@ -272,7 +273,9 @@ const aliasesResolved = (doc: ProjectedDocument, model: DbmlModel): ProjectedDoc
   return {
     ...doc,
     records: doc.records.map((records) => {
-      const table = tables.find((candidate) => candidate.alias === records.table && records.schema === null);
+      const table = tables.find(
+        (candidate) => candidate.alias === records.table && (records.schema ?? "public") === "public",
+      );
       return table ? { ...records, schema: table.schema, table: table.name } : records;
     }),
   };
@@ -280,13 +283,60 @@ const aliasesResolved = (doc: ProjectedDocument, model: DbmlModel): ProjectedDoc
 
 const named = <T extends { name: string }>(items: readonly T[]) => items.map((item) => [item.name, item] as const);
 
+/**
+ * Valid documents beyond the corpus that exercise the model's rules where they
+ * are easy to get wrong: primary key indexes across partials, aliases, refs a
+ * partial injects. Kept out of `CORPUS` so the parity goldens and benchmarks
+ * don't move.
+ */
+const RESOLVE_CASES: { name: string; dbml: string }[] = [
+  {
+    name: "a pk column in each of two partials stays a pk column",
+    dbml: "TablePartial p {\n  a int [pk]\n}\n\nTablePartial q {\n  b int [pk]\n}\n\nTable t {\n  x int\n  ~p\n  ~q\n}\n",
+  },
+  {
+    name: "a partial's two pk columns make its index, even when the table shadows one",
+    dbml: "TablePartial p {\n  a int [pk]\n  b int [pk]\n}\n\nTable t {\n  a int\n  ~p\n}\n",
+  },
+  {
+    name: "a pk column of the table and one of a partial stay pk columns",
+    dbml: "TablePartial p {\n  a int [pk]\n}\n\nTable t {\n  x int [pk]\n  ~p\n}\n",
+  },
+  {
+    name: "a partial's primary key index follows its indexes, before the table's",
+    dbml: "TablePartial p {\n  a int [pk]\n  b int [pk]\n  indexes {\n    a\n  }\n}\n\nTable t {\n  x int [pk]\n  y int [pk]\n  ~p\n  indexes {\n    x\n  }\n}\n",
+  },
+  {
+    name: "an alias equal to its own name",
+    dbml: "Table a as a {\n  id int\n}\n\nTable b {\n  id int [ref: > a.id]\n}\n\nenum e as e {\n  x\n}\n\nTable c {\n  v e\n}\n",
+  },
+  {
+    name: "an alias written with the public schema",
+    dbml: "enum e as E {\n  a\n}\n\nTable s.users as U {\n  id int\n}\n\nTable p {\n  uid int [ref: > public.U.id]\n  kind public.E [default: public.E.a]\n  other int\n}\n\nRef: p.other - public.U.id\n\nrecords public.U(id) {\n  1\n}\n",
+  },
+  {
+    name: "a ref a partial injects is dropped when another ref has its endpoints",
+    dbml: "Ref: t.a > u.id\n\nTablePartial p {\n  a int [ref: > u.id]\n}\n\nTable u {\n  id int\n}\n\nTable t {\n  ~p\n}\n",
+  },
+  {
+    name: "a partial's enum default is not checked",
+    dbml: "enum e {\n  y\n}\n\nTablePartial p {\n  a int [default: e.x]\n  b int [default: f.x]\n}\n\nTable t {\n  ~p\n}\n",
+  },
+];
+
+const compareModels = (sample: Pick<Sample, "dbml">, skip: (note?: string) => void) => {
+  const { model, errors } = resolved(sample);
+  expect(errors.map((error) => error.message)).toEqual([]);
+  if (!coreMergesPartials && injectsPartial(sample.dbml)) skip("@dbml/core 13.1.1 needs Node 20+ to merge partials");
+  expect(canonical(projectModel(model))).toEqual(canonical(aliasesResolved(coreProjection(sample.dbml), model)));
+};
+
 describe("resolve differential: CORPUS resolves with no errors, to @dbml/core's model", () => {
-  it.for(named(CORPUS))("%s", ([, sample], { skip }) => {
-    const { model, errors } = resolved(sample);
-    expect(errors.map((error) => error.message)).toEqual([]);
-    if (!coreMergesPartials && injectsPartial(sample.dbml)) skip("@dbml/core 13.1.1 needs Node 20+ to merge partials");
-    expect(canonical(projectModel(model))).toEqual(canonical(aliasesResolved(coreProjection(sample.dbml), model)));
-  });
+  it.for(named(CORPUS))("%s", ([, sample], { skip }) => compareModels(sample, skip));
+});
+
+describe("resolve differential: more documents resolve with no errors, to @dbml/core's model", () => {
+  it.for(named(RESOLVE_CASES))("%s", ([, sample], { skip }) => compareModels(sample, skip));
 });
 
 describe("resolve differential: SEMANTIC is rejected by @dbml/core and by resolve()", () => {

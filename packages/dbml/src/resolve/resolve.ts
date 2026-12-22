@@ -93,6 +93,9 @@ class Resolver {
   private readonly tableAliases = new Map<string, Built>();
   private readonly enums = new Map<string, ModelEnum>();
   private readonly enumAliases = new Map<string, ModelEnum>();
+  /** Aliases alone, which `public.alias` also reaches. */
+  private readonly tableAliasesOnly = new Map<string, Built>();
+  private readonly enumAliasesOnly = new Map<string, ModelEnum>();
   private readonly partials = new Map<string, TablePartial>();
   /** A partial column's inline ref target, resolved once (and reported once) at the partial. */
   private readonly partialTargets = new Map<RefSetting, Resolved | null>();
@@ -142,22 +145,29 @@ class Resolver {
 
   // --- Lookups ---
 
-  /** The table a name refers to: an unqualified name may be an alias. Reports nothing. */
-  private findTable(name: QualifiedName): Built | undefined {
+  /**
+   * The table a name refers to. An unqualified name may be an alias, and so
+   * may a name in `public` (`public.U`), except where `@dbml/core` doesn't
+   * look (a table group member). Reports nothing.
+   */
+  private findTable(name: QualifiedName, publicAlias = true): Built | undefined {
     if (name.schema === null) return this.tableAliases.get(name.name.value);
-    return this.tables.get(key(name.schema.value, name.name.value));
+    const found = this.tables.get(key(name.schema.value, name.name.value));
+    if (found || !publicAlias || name.schema.value !== PUBLIC) return found;
+    return this.tableAliasesOnly.get(name.name.value);
   }
 
-  private lookUpTable(name: QualifiedName): Built | undefined {
-    const found = this.findTable(name);
+  private lookUpTable(name: QualifiedName, publicAlias = true): Built | undefined {
+    const found = this.findTable(name, publicAlias);
     if (!found) this.report(`Table ${display(name.schema?.value ?? null, name.name.value)} does not exist`, name.span);
     return found;
   }
 
-  /** The enum `schema.name` (an unqualified name may be an alias), if declared. */
+  /** The enum `schema.name` (an unqualified or `public` name may be an alias), if declared. */
   private findEnum(schema: string | null, name: string): ModelEnum | undefined {
     if (schema === null) return this.enumAliases.get(name);
-    return this.enums.get(key(schema, name));
+    const found = this.enums.get(key(schema, name));
+    return found ?? (schema === PUBLIC ? this.enumAliasesOnly.get(name) : undefined);
   }
 
   // --- Settings ---
@@ -252,10 +262,15 @@ class Resolver {
     this.enums.set(key(schema, name), entry);
     if (schema === PUBLIC) this.enumAliases.set(name, entry);
     if (element.alias) {
-      if (this.enumAliases.has(element.alias.value)) {
+      // An alias may repeat the enum's own name.
+      const taken = this.enumAliases.get(element.alias.value);
+      if (taken && taken !== entry) {
         this.report(`Enum alias "${element.alias.value}" is already a name in use`, element.alias.span);
         entry.alias = null;
-      } else this.enumAliases.set(element.alias.value, entry);
+      } else {
+        this.enumAliases.set(element.alias.value, entry);
+        this.enumAliasesOnly.set(element.alias.value, entry);
+      }
     }
     return [entry];
   }
@@ -298,16 +313,24 @@ class Resolver {
     this.tables.set(key(schema, name), entry);
     if (schema === PUBLIC) this.tableAliases.set(name, entry);
     if (table.alias) {
-      if (this.tableAliases.has(table.alias.value)) {
+      // An alias may repeat the table's own name.
+      const taken = this.tableAliases.get(table.alias.value);
+      if (taken && taken !== entry) {
         this.report(`Table alias "${table.alias.value}" is already a name in use`, table.alias.span);
         entry.table.alias = null;
-      } else this.tableAliases.set(table.alias.value, entry);
+      } else {
+        this.tableAliases.set(table.alias.value, entry);
+        this.tableAliasesOnly.set(table.alias.value, entry);
+      }
     }
     return [entry];
   }
 
-  /** A table's or a partial's own columns, with repeats reported and left out. */
-  private ownColumns(items: readonly TableItem[], owner: string): Map<string, Column> {
+  /**
+   * A table's or a partial's own columns, with repeats reported and left out.
+   * A table's enum defaults are checked; `@dbml/core` doesn't check a partial's.
+   */
+  private ownColumns(items: readonly TableItem[], owner: string, checkDefaults: boolean): Map<string, Column> {
     const columns = new Map<string, Column>();
     for (const item of items) {
       if (item.type !== "column") continue;
@@ -317,7 +340,7 @@ class Resolver {
       }
       columns.set(item.name.value, item);
     }
-    for (const column of columns.values()) this.checkDefault(column);
+    if (checkDefaults) for (const column of columns.values()) this.checkDefault(column);
     return columns;
   }
 
@@ -371,7 +394,7 @@ class Resolver {
   private mergeTable(entry: Built) {
     const { ast, table } = entry;
     const owner = `table ${display(table.schema, table.name)}`;
-    const own = this.ownColumns(ast.items, owner);
+    const own = this.ownColumns(ast.items, owner, true);
     this.checkNotes(ast.items, `Table ${display(table.schema, table.name)}`);
 
     // Each injection's partial; an unknown or repeated one is reported and adds nothing.
@@ -419,21 +442,33 @@ class Resolver {
     }
 
     const partialBodies = lastFirst.map(([, partial]) => partial);
-    table.indexes = [...partialBodies.flatMap((partial) => indexes(partial.items)), ...indexes(ast.items)];
-    // Several `pk` columns make one composite primary key index, and lose their own flag.
-    const pkColumns = table.columns.filter((column) => column.pk);
-    if (pkColumns.length >= 2) {
-      table.indexes.push({
-        columns: pkColumns.map((column) => ({ kind: "column", value: column.name, order: null })),
+    // Each body (each partial, the last injected first, then the table) adds
+    // its indexes, then, when two or more of its own columns are `pk`, a
+    // primary key index over them. Those columns, where they reach the table,
+    // lose their own flag. A column the table shadows still counts for its
+    // partial's index, as `@dbml/core` builds it.
+    const bodyIndexes = (items: readonly TableItem[], partial: string | null, span: Span): ModelIndex[] => {
+      const result = indexes(items);
+      const pk = items.filter((item): item is Column => item.type === "column" && isPk(item));
+      const names = [...new Set(pk.map((column) => column.name.value))];
+      if (names.length < 2) return result;
+      result.push({
+        columns: names.map((name) => ({ kind: "column", value: name, order: null })),
         name: null,
         type: null,
         unique: false,
         pk: true,
         note: null,
-        source: table.source,
+        source: source(span),
       });
-      for (const column of pkColumns) column.pk = false;
-    }
+      for (const column of table.columns)
+        if (column.partial === partial && names.includes(column.name)) column.pk = false;
+      return result;
+    };
+    table.indexes = [
+      ...partialBodies.flatMap((partial) => bodyIndexes(partial.items, partial.name.value, partial.span)),
+      ...bodyIndexes(ast.items, null, ast.span),
+    ];
     table.checks = [
       ...partialBodies.flatMap((partial) =>
         checks(partial.items).map((check) => ({
@@ -458,7 +493,7 @@ class Resolver {
   /** A partial's own checks, made once whether or not a table injects it. */
   private checkPartial(partial: TablePartial) {
     const owner = `table partial "${partial.name.value}"`;
-    const columns = this.ownColumns(partial.items, owner);
+    const columns = this.ownColumns(partial.items, owner, false);
     this.checkNotes(partial.items, `TablePartial "${partial.name.value}"`);
     this.checkIndexes(partial.items, new Set(columns.keys()), owner);
     for (const column of columns.values())
@@ -472,7 +507,7 @@ class Resolver {
     return {
       name: column.name.value,
       type: this.columnType(column.dataType),
-      pk: settings.some((setting) => setting.kind === "pk"),
+      pk: isPk(column),
       unique: settings.some((setting) => setting.kind === "unique"),
       notNull: nullSetting ? nullSetting.not : null,
       increment: settings.some((setting) => setting.kind === "increment"),
@@ -575,7 +610,8 @@ class Resolver {
   private refs(built: readonly Built[]): ModelRef[] {
     const refs: ModelRef[] = [];
     const seen = new Set<string>();
-    const add = (ref: ModelRef, span: Span) => {
+    /** Adds a ref; one a partial injects is dropped silently when another ref has its endpoints. */
+    const add = (ref: ModelRef, span: Span, injected = false) => {
       const [left, right] = ref.endpoints;
       if (left.columns.length !== right.columns.length) {
         this.report("The two endpoints of a ref have different numbers of columns", span);
@@ -588,13 +624,15 @@ class Resolver {
       }
       const pair = ends.join("\0");
       if (seen.has(pair)) {
-        this.report("Another ref already connects these endpoints", span);
+        if (!injected) this.report("Another ref already connects these endpoints", span);
         return;
       }
       seen.add(pair);
       refs.push(ref);
     };
 
+    // `@dbml/core` adds the refs partials inject after every other ref.
+    const injected: [ModelRef, Span][] = [];
     const byTable = new Map(built.map((entry) => [entry.ast, entry]));
     for (const element of this.doc.elements) {
       if (element.type === "ref") {
@@ -631,24 +669,24 @@ class Resolver {
           if (!other) continue;
           const [l, r] = cardinalities(setting.relation);
           const own: Resolved = { table: entry.table, columns: [column.name] };
-          add(
-            {
-              name: null,
-              endpoints: [endpoint(own, l), endpoint(other, r)],
-              foreignKey: foreignKey(setting.relation, 0),
-              inline: true,
-              onDelete: null,
-              onUpdate: null,
-              color: null,
-              inactive: false,
-              note: null,
-              properties: [],
-              source: source(setting.span),
-            },
-            setting.span,
-          );
+          const ref: ModelRef = {
+            name: null,
+            endpoints: [endpoint(own, l), endpoint(other, r)],
+            foreignKey: foreignKey(setting.relation, 0),
+            inline: true,
+            onDelete: null,
+            onUpdate: null,
+            color: null,
+            inactive: false,
+            note: null,
+            properties: [],
+            source: source(setting.span),
+          };
+          if (partial) injected.push([ref, setting.span]);
+          else add(ref, setting.span);
         }
     }
+    for (const [ref, span] of injected) add(ref, span, true);
     return refs;
   }
 
@@ -690,7 +728,7 @@ class Resolver {
       const tables: ModelTableGroup["tables"] = [];
       for (const item of group.items) {
         if (item.type !== "member") continue;
-        const found = this.lookUpTable(item);
+        const found = this.lookUpTable(item, false);
         if (!found) continue;
         const { table } = found;
         const other = groupOf.get(table);
@@ -753,6 +791,8 @@ const settingKey = (setting: Setting): string | null => {
       return setting.kind;
   }
 };
+
+const isPk = (column: Column) => column.settings.some((setting) => setting.kind === "pk");
 
 const noteOf = (settings: readonly Setting[]): string | null => last(settingsOf(settings, "note"))?.value.value ?? null;
 
