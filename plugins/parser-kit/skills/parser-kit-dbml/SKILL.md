@@ -32,7 +32,7 @@ The methods don't use `this`, so `const { parse } = dbml` works. `ParseError` an
 ## Workflow
 
 1. **`dbml.parse` for trusted input, `dbml.diagnose` for editors.** `diagnose` reports every error and keeps the rest of the document, and its first error is always the one `parse` throws.
-2. **Walk `doc.elements` with `switch (element.type)`**: `"table"`, `"ref"`, `"enum"`, `"project"`, `"tableGroup"`, `"stickyNote"`, `"tablePartial"`, `"records"`, and `"dep"` (unreleased). Table items are discriminated by `type` (`"column"`, `"note"`, `"indexes"`, `"checks"`, `"partialInjection"`, `"records"`); settings and values by `kind`.
+2. **Walk `doc.elements` with `switch (element.type)`**: `"table"`, `"ref"`, `"enum"`, `"project"`, `"tableGroup"`, `"stickyNote"`, `"tablePartial"`, `"records"`, `"dep"` (unreleased), and `"diagramView"` (unreleased; `blocks` of `{ type: "block", category, entries }` or `{ type: "all" }` for a `*` line, an entry being a name or `*`). Table items are discriminated by `type` (`"column"`, `"note"`, `"indexes"`, `"checks"`, `"partialInjection"`, `"records"`); settings and values by `kind`.
 3. **Need what the schema means** (merged partials, every ref with resolved endpoints, defaulted schemas) **or `@dbml/core`'s validation errors? Call `resolve(doc)`** (unreleased) rather than rebuilding it from the tree (see below).
 4. **Test** with `stripSpans` from `@parser-kit/core` when comparing nodes.
 
@@ -59,14 +59,14 @@ Full details: the README's [The AST at a glance](https://github.com/DemonHa/pars
 - refs, enum types, group members and `records` targets are not checked against the tables they name;
 - duplicates, empty tables and mismatched record rows are accepted.
 
-`resolve(doc)` from `@parser-kit/dbml/resolve` (unreleased) does that pass. Its `DbmlModel` has `schemas` (each with `tables` and `enums`, unqualified names in `public`), `refs` (inline refs included, endpoints resolved through aliases, a cardinality per side, `foreignKey` for the side that holds it), `tableGroups`, `stickyNotes`, `project` and `frontMatter` (a key → value map, or `null`). Tables have their partials merged as `@dbml/core` merges them, and their records attached. Each entity has `source: { path, span }` (no AST references), and names are plain strings. Its `errors` are what `@dbml/core`'s validator reports (duplicates, unknown names, refs to themselves, empty tables, repeated settings, bad colours, …), as `ParseError`s in source order. It doesn't check records' field counts or value types yet. See the recipes and the README's [Resolving](https://github.com/DemonHa/parser-kit/blob/main/packages/dbml/README.md#resolving) section.
+`resolve(doc)` from `@parser-kit/dbml/resolve` (unreleased) does that pass. Its `DbmlModel` has `schemas` (each with `tables` and `enums`, unqualified names in `public`), `refs` (inline refs included, endpoints resolved through aliases, a cardinality per side, `foreignKey` for the side that holds it), `tableGroups`, `stickyNotes`, `project` and `frontMatter` (a key → value map, or `null`). Tables have their partials merged as `@dbml/core` merges them, and their records attached. Each entity has `source: { path, span }` (no AST references), and names are plain strings. Its `errors` are what `@dbml/core`'s validator reports (duplicates, unknown names, refs to themselves, empty tables, repeated settings, bad colours, …), as `ParseError`s in source order. It doesn't check records' field counts or value types, or DiagramViews, yet. See the recipes and the README's [Resolving](https://github.com/DemonHa/parser-kit/blob/main/packages/dbml/README.md#resolving) section.
 
 On a package version without `resolve`, do what your tool needs on top of the tree (the recipes normalize refs into one list and expand partials), and don't promise users the validation errors `@dbml/core` reports.
 
 ## Limits
 
 - **No printer.** There is no AST → DBML output yet. Generate DBML text yourself, or keep using `@dbml/core`'s exporters for that.
-- **Not yet supported** (parse errors today): `DiagramView`, `Metadata`, the multi-file `use` / `reuse` imports, and architecture files. Front matter is read (unreleased); older versions reject any front matter.
+- **Not yet supported** (parse errors today): `Metadata`, the multi-file `use` / `reuse` imports, and architecture files. Front matter is read (unreleased); older versions reject any front matter.
 - **Recovery is best effort.** A missing `}` makes the following elements read as lines of that body. A `[` or `(` left open runs until the next brace, because line breaks don't end a list.
 - **Small syntactic differences from `@dbml/core`** are listed in the README's "Differences from @dbml/core". Check them before migrating a corpus that relies on edge cases.
 

@@ -420,6 +420,14 @@
     "errors": []
   },
   {
+    "name": "diagram views",
+    "errors": []
+  },
+  {
+    "name": "diagram view layout",
+    "errors": []
+  },
+  {
     "name": "keywords and settings in any case",
     "errors": []
   },
@@ -468,7 +476,7 @@
     "source": "Tabel users {\n  id int\n}\n",
     "errors": [
       {
-        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\" or \"Dep\" but found \"Tabel\" (1:0)",
+        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\" or \"DiagramView\" but found \"Tabel\" (1:0)",
         "end": {
           "row": 1,
           "col": 5
@@ -495,7 +503,7 @@
     "source": "}\nTable t {\n  id int\n}\n",
     "errors": [
       {
-        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\" or \"Dep\" but found \"}\" (1:0)",
+        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\" or \"DiagramView\" but found \"}\" (1:0)",
         "end": {
           "row": 1,
           "col": 1
@@ -633,7 +641,7 @@
     "source": "Table a {\n  id int\n}\n42\nTable b {\n  id int\n}\n",
     "errors": [
       {
-        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\" or \"Dep\" but found \"42\" (4:0)",
+        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\" or \"DiagramView\" but found \"42\" (4:0)",
         "end": {
           "row": 4,
           "col": 2
@@ -7100,7 +7108,7 @@
     "source": "---\ntitle: x\nTable t {\n  id int\n}\n",
     "errors": [
       {
-        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\" or \"Dep\" but found \"-\" (1:0)",
+        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\" or \"DiagramView\" but found \"-\" (1:0)",
         "end": {
           "row": 1,
           "col": 1
@@ -7238,7 +7246,7 @@
     "source": "\n---\ntitle: x\n---\nTable t {\n  id int\n}\n",
     "errors": [
       {
-        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\" or \"Dep\" but found \"-\" (2:0)",
+        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\" or \"DiagramView\" but found \"-\" (2:0)",
         "end": {
           "row": 2,
           "col": 1
@@ -7376,7 +7384,7 @@
     "source": "--- \ntitle: x\n---\nTable t {\n  id int\n}\n",
     "errors": [
       {
-        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\" or \"Dep\" but found \"-\" (1:0)",
+        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\" or \"DiagramView\" but found \"-\" (1:0)",
         "end": {
           "row": 1,
           "col": 1
@@ -7514,7 +7522,7 @@
     "source": "---\ntitle: x\n---\n---\nowner: y\n---\nTable t {\n  id int\n}\n",
     "errors": [
       {
-        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\" or \"Dep\" but found \"-\" (4:0)",
+        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\" or \"DiagramView\" but found \"-\" (4:0)",
         "end": {
           "row": 4,
           "col": 1
@@ -10458,6 +10466,777 @@
     }
   },
   {
+    "name": "diagram view without a name",
+    "source": "DiagramView {\n  Tables { * }\n}\n",
+    "errors": [
+      {
+        "message": "Expected a DiagramView name but found \"{\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 1,
+          "col": 0
+        }
+      }
+    }
+  },
+  {
+    "name": "diagram view unknown block",
+    "source": "DiagramView v {\n  Columns { * }\n}\n",
+    "errors": [
+      {
+        "message": "Expected \"Tables\", \"Notes\", \"TableGroups\", \"Schemas\" or \"*\" but found \"Columns\" (2:2)",
+        "end": {
+          "row": 2,
+          "col": 9
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "diagramView",
+          "name": {
+            "value": "v",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 12
+              },
+              "end": {
+                "row": 1,
+                "col": 13
+              }
+            }
+          },
+          "blocks": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "diagram view two names on a line",
+    "source": "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDiagramView v {\n  Tables { a b }\n}\n",
+    "errors": [
+      {
+        "message": "Expected a new line or \"}\" but found \"b\" (8:13)",
+        "end": {
+          "row": 8,
+          "col": 14
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "a",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 6
+                },
+                "end": {
+                  "row": 1,
+                  "col": 7
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 4
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "int",
+                    "span": {
+                      "start": {
+                        "row": 2,
+                        "col": 5
+                      },
+                      "end": {
+                        "row": 2,
+                        "col": 8
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 5
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 8
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 8
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 2
+                },
+                "end": {
+                  "row": 2,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "b",
+              "span": {
+                "start": {
+                  "row": 4,
+                  "col": 6
+                },
+                "end": {
+                  "row": 4,
+                  "col": 7
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 4,
+                "col": 6
+              },
+              "end": {
+                "row": 4,
+                "col": 7
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 5,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 5,
+                    "col": 4
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "int",
+                    "span": {
+                      "start": {
+                        "row": 5,
+                        "col": 5
+                      },
+                      "end": {
+                        "row": 5,
+                        "col": 8
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 5,
+                      "col": 5
+                    },
+                    "end": {
+                      "row": 5,
+                      "col": 8
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 5,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 5,
+                    "col": 8
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 5,
+                  "col": 2
+                },
+                "end": {
+                  "row": 5,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 4,
+              "col": 0
+            },
+            "end": {
+              "row": 6,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "diagramView",
+          "name": {
+            "value": "v",
+            "span": {
+              "start": {
+                "row": 7,
+                "col": 12
+              },
+              "end": {
+                "row": 7,
+                "col": 13
+              }
+            }
+          },
+          "blocks": [
+            {
+              "type": "block",
+              "category": "tables",
+              "entries": [
+                {
+                  "type": "name",
+                  "name": {
+                    "schema": null,
+                    "name": {
+                      "value": "a",
+                      "span": {
+                        "start": {
+                          "row": 8,
+                          "col": 11
+                        },
+                        "end": {
+                          "row": 8,
+                          "col": 12
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 8,
+                        "col": 11
+                      },
+                      "end": {
+                        "row": 8,
+                        "col": 12
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 8,
+                      "col": 11
+                    },
+                    "end": {
+                      "row": 8,
+                      "col": 12
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 8,
+                  "col": 2
+                },
+                "end": {
+                  "row": 8,
+                  "col": 16
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 7,
+              "col": 0
+            },
+            "end": {
+              "row": 9,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 9,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "diagram view with settings",
+    "source": "DiagramView v [note: 'x'] {\n}\n",
+    "errors": [
+      {
+        "message": "Expected \"{\" but found \"[\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 1,
+          "col": 0
+        }
+      }
+    }
+  },
+  {
+    "name": "diagram view comma-separated names",
+    "source": "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDiagramView v {\n  Tables { a, b }\n}\n",
+    "errors": [
+      {
+        "message": "Expected a new line or \"}\" but found \",\" (8:12)",
+        "end": {
+          "row": 8,
+          "col": 13
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "a",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 6
+                },
+                "end": {
+                  "row": 1,
+                  "col": 7
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 4
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "int",
+                    "span": {
+                      "start": {
+                        "row": 2,
+                        "col": 5
+                      },
+                      "end": {
+                        "row": 2,
+                        "col": 8
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 5
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 8
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 8
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 2
+                },
+                "end": {
+                  "row": 2,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "b",
+              "span": {
+                "start": {
+                  "row": 4,
+                  "col": 6
+                },
+                "end": {
+                  "row": 4,
+                  "col": 7
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 4,
+                "col": 6
+              },
+              "end": {
+                "row": 4,
+                "col": 7
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 5,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 5,
+                    "col": 4
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "int",
+                    "span": {
+                      "start": {
+                        "row": 5,
+                        "col": 5
+                      },
+                      "end": {
+                        "row": 5,
+                        "col": 8
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 5,
+                      "col": 5
+                    },
+                    "end": {
+                      "row": 5,
+                      "col": 8
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 5,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 5,
+                    "col": 8
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 5,
+                  "col": 2
+                },
+                "end": {
+                  "row": 5,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 4,
+              "col": 0
+            },
+            "end": {
+              "row": 6,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "diagramView",
+          "name": {
+            "value": "v",
+            "span": {
+              "start": {
+                "row": 7,
+                "col": 12
+              },
+              "end": {
+                "row": 7,
+                "col": 13
+              }
+            }
+          },
+          "blocks": [
+            {
+              "type": "block",
+              "category": "tables",
+              "entries": [
+                {
+                  "type": "name",
+                  "name": {
+                    "schema": null,
+                    "name": {
+                      "value": "a",
+                      "span": {
+                        "start": {
+                          "row": 8,
+                          "col": 11
+                        },
+                        "end": {
+                          "row": 8,
+                          "col": 12
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 8,
+                        "col": 11
+                      },
+                      "end": {
+                        "row": 8,
+                        "col": 12
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 8,
+                      "col": 11
+                    },
+                    "end": {
+                      "row": 8,
+                      "col": 12
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 8,
+                  "col": 2
+                },
+                "end": {
+                  "row": 8,
+                  "col": 17
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 7,
+              "col": 0
+            },
+            "end": {
+              "row": 9,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 9,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
     "name": "errors in several tables",
     "source": "Table a {\n  id int\n  42 bad\n}\nTable b [note: 1] {\n  id int\n}\nTable c {\n  id\n  name text\n}\n",
     "errors": [
@@ -12247,21 +13026,21 @@
     "source": "42\nTable a {\n  id int\n}\n}\nfoo bar\nEnum e {\n  v\n}\n] [\n",
     "errors": [
       {
-        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\" or \"Dep\" but found \"42\" (1:0)",
+        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\" or \"DiagramView\" but found \"42\" (1:0)",
         "end": {
           "row": 1,
           "col": 2
         }
       },
       {
-        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\" or \"Dep\" but found \"}\" (5:0)",
+        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\" or \"DiagramView\" but found \"}\" (5:0)",
         "end": {
           "row": 5,
           "col": 1
         }
       },
       {
-        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\" or \"Dep\" but found \"]\" (10:0)",
+        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\" or \"DiagramView\" but found \"]\" (10:0)",
         "end": {
           "row": 10,
           "col": 1

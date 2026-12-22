@@ -41879,6 +41879,1314 @@
     }
   },
   {
+    "name": "diagram views",
+    "source": "Table users {\n  id int\n}\nTable sales.orders {\n  id int\n}\nTable products {\n  id int\n}\nNote reminder_note {\n  'Check the order totals'\n}\nTableGroup group_2 {\n  users\n}\n\nDiagramView full_view {\n  Tables { * }\n  Notes { * }\n  TableGroups { * }\n  Schemas { * }\n}\n\nDiagramView empty_view {}\n\nDiagramView sales_view {\n  Tables {\n    users\n    sales.orders\n    products\n  }\n}\n\nDiagramView mixed_view {\n  Tables { * }\n  Notes { reminder_note }\n  TableGroups {\n    group_2\n  }\n  Schemas { sales }\n}\n",
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "users",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 6
+                },
+                "end": {
+                  "row": 1,
+                  "col": 11
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 4
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "int",
+                    "span": {
+                      "start": {
+                        "row": 2,
+                        "col": 5
+                      },
+                      "end": {
+                        "row": 2,
+                        "col": 8
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 5
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 8
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 8
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 2
+                },
+                "end": {
+                  "row": 2,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "table",
+          "name": {
+            "schema": {
+              "value": "sales",
+              "span": {
+                "start": {
+                  "row": 4,
+                  "col": 6
+                },
+                "end": {
+                  "row": 4,
+                  "col": 11
+                }
+              }
+            },
+            "name": {
+              "value": "orders",
+              "span": {
+                "start": {
+                  "row": 4,
+                  "col": 12
+                },
+                "end": {
+                  "row": 4,
+                  "col": 18
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 4,
+                "col": 6
+              },
+              "end": {
+                "row": 4,
+                "col": 18
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 5,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 5,
+                    "col": 4
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "int",
+                    "span": {
+                      "start": {
+                        "row": 5,
+                        "col": 5
+                      },
+                      "end": {
+                        "row": 5,
+                        "col": 8
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 5,
+                      "col": 5
+                    },
+                    "end": {
+                      "row": 5,
+                      "col": 8
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 5,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 5,
+                    "col": 8
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 5,
+                  "col": 2
+                },
+                "end": {
+                  "row": 5,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 4,
+              "col": 0
+            },
+            "end": {
+              "row": 6,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "products",
+              "span": {
+                "start": {
+                  "row": 7,
+                  "col": 6
+                },
+                "end": {
+                  "row": 7,
+                  "col": 14
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 7,
+                "col": 6
+              },
+              "end": {
+                "row": 7,
+                "col": 14
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 8,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 8,
+                    "col": 4
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "int",
+                    "span": {
+                      "start": {
+                        "row": 8,
+                        "col": 5
+                      },
+                      "end": {
+                        "row": 8,
+                        "col": 8
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 8,
+                      "col": 5
+                    },
+                    "end": {
+                      "row": 8,
+                      "col": 8
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 8,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 8,
+                    "col": 8
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 8,
+                  "col": 2
+                },
+                "end": {
+                  "row": 8,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 7,
+              "col": 0
+            },
+            "end": {
+              "row": 9,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "stickyNote",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "reminder_note",
+              "span": {
+                "start": {
+                  "row": 10,
+                  "col": 5
+                },
+                "end": {
+                  "row": 10,
+                  "col": 18
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 10,
+                "col": 5
+              },
+              "end": {
+                "row": 10,
+                "col": 18
+              }
+            }
+          },
+          "settings": [],
+          "value": {
+            "kind": "string",
+            "value": "Check the order totals",
+            "span": {
+              "start": {
+                "row": 11,
+                "col": 2
+              },
+              "end": {
+                "row": 11,
+                "col": 26
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 10,
+              "col": 0
+            },
+            "end": {
+              "row": 12,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "tableGroup",
+          "name": {
+            "value": "group_2",
+            "span": {
+              "start": {
+                "row": 13,
+                "col": 11
+              },
+              "end": {
+                "row": 13,
+                "col": 18
+              }
+            }
+          },
+          "settings": [],
+          "items": [
+            {
+              "type": "member",
+              "schema": null,
+              "name": {
+                "value": "users",
+                "span": {
+                  "start": {
+                    "row": 14,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 14,
+                    "col": 7
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 14,
+                  "col": 2
+                },
+                "end": {
+                  "row": 14,
+                  "col": 7
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 13,
+              "col": 0
+            },
+            "end": {
+              "row": 15,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "diagramView",
+          "name": {
+            "value": "full_view",
+            "span": {
+              "start": {
+                "row": 17,
+                "col": 12
+              },
+              "end": {
+                "row": 17,
+                "col": 21
+              }
+            }
+          },
+          "blocks": [
+            {
+              "type": "block",
+              "category": "tables",
+              "entries": [
+                {
+                  "type": "all",
+                  "span": {
+                    "start": {
+                      "row": 18,
+                      "col": 11
+                    },
+                    "end": {
+                      "row": 18,
+                      "col": 12
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 18,
+                  "col": 2
+                },
+                "end": {
+                  "row": 18,
+                  "col": 14
+                }
+              }
+            },
+            {
+              "type": "block",
+              "category": "notes",
+              "entries": [
+                {
+                  "type": "all",
+                  "span": {
+                    "start": {
+                      "row": 19,
+                      "col": 10
+                    },
+                    "end": {
+                      "row": 19,
+                      "col": 11
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 19,
+                  "col": 2
+                },
+                "end": {
+                  "row": 19,
+                  "col": 13
+                }
+              }
+            },
+            {
+              "type": "block",
+              "category": "tableGroups",
+              "entries": [
+                {
+                  "type": "all",
+                  "span": {
+                    "start": {
+                      "row": 20,
+                      "col": 16
+                    },
+                    "end": {
+                      "row": 20,
+                      "col": 17
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 20,
+                  "col": 2
+                },
+                "end": {
+                  "row": 20,
+                  "col": 19
+                }
+              }
+            },
+            {
+              "type": "block",
+              "category": "schemas",
+              "entries": [
+                {
+                  "type": "all",
+                  "span": {
+                    "start": {
+                      "row": 21,
+                      "col": 12
+                    },
+                    "end": {
+                      "row": 21,
+                      "col": 13
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 21,
+                  "col": 2
+                },
+                "end": {
+                  "row": 21,
+                  "col": 15
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 17,
+              "col": 0
+            },
+            "end": {
+              "row": 22,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "diagramView",
+          "name": {
+            "value": "empty_view",
+            "span": {
+              "start": {
+                "row": 24,
+                "col": 12
+              },
+              "end": {
+                "row": 24,
+                "col": 22
+              }
+            }
+          },
+          "blocks": [],
+          "span": {
+            "start": {
+              "row": 24,
+              "col": 0
+            },
+            "end": {
+              "row": 24,
+              "col": 25
+            }
+          }
+        },
+        {
+          "type": "diagramView",
+          "name": {
+            "value": "sales_view",
+            "span": {
+              "start": {
+                "row": 26,
+                "col": 12
+              },
+              "end": {
+                "row": 26,
+                "col": 22
+              }
+            }
+          },
+          "blocks": [
+            {
+              "type": "block",
+              "category": "tables",
+              "entries": [
+                {
+                  "type": "name",
+                  "name": {
+                    "schema": null,
+                    "name": {
+                      "value": "users",
+                      "span": {
+                        "start": {
+                          "row": 28,
+                          "col": 4
+                        },
+                        "end": {
+                          "row": 28,
+                          "col": 9
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 28,
+                        "col": 4
+                      },
+                      "end": {
+                        "row": 28,
+                        "col": 9
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 28,
+                      "col": 4
+                    },
+                    "end": {
+                      "row": 28,
+                      "col": 9
+                    }
+                  }
+                },
+                {
+                  "type": "name",
+                  "name": {
+                    "schema": {
+                      "value": "sales",
+                      "span": {
+                        "start": {
+                          "row": 29,
+                          "col": 4
+                        },
+                        "end": {
+                          "row": 29,
+                          "col": 9
+                        }
+                      }
+                    },
+                    "name": {
+                      "value": "orders",
+                      "span": {
+                        "start": {
+                          "row": 29,
+                          "col": 10
+                        },
+                        "end": {
+                          "row": 29,
+                          "col": 16
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 29,
+                        "col": 4
+                      },
+                      "end": {
+                        "row": 29,
+                        "col": 16
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 29,
+                      "col": 4
+                    },
+                    "end": {
+                      "row": 29,
+                      "col": 16
+                    }
+                  }
+                },
+                {
+                  "type": "name",
+                  "name": {
+                    "schema": null,
+                    "name": {
+                      "value": "products",
+                      "span": {
+                        "start": {
+                          "row": 30,
+                          "col": 4
+                        },
+                        "end": {
+                          "row": 30,
+                          "col": 12
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 30,
+                        "col": 4
+                      },
+                      "end": {
+                        "row": 30,
+                        "col": 12
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 30,
+                      "col": 4
+                    },
+                    "end": {
+                      "row": 30,
+                      "col": 12
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 27,
+                  "col": 2
+                },
+                "end": {
+                  "row": 31,
+                  "col": 3
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 26,
+              "col": 0
+            },
+            "end": {
+              "row": 32,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "diagramView",
+          "name": {
+            "value": "mixed_view",
+            "span": {
+              "start": {
+                "row": 34,
+                "col": 12
+              },
+              "end": {
+                "row": 34,
+                "col": 22
+              }
+            }
+          },
+          "blocks": [
+            {
+              "type": "block",
+              "category": "tables",
+              "entries": [
+                {
+                  "type": "all",
+                  "span": {
+                    "start": {
+                      "row": 35,
+                      "col": 11
+                    },
+                    "end": {
+                      "row": 35,
+                      "col": 12
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 35,
+                  "col": 2
+                },
+                "end": {
+                  "row": 35,
+                  "col": 14
+                }
+              }
+            },
+            {
+              "type": "block",
+              "category": "notes",
+              "entries": [
+                {
+                  "type": "name",
+                  "name": {
+                    "schema": null,
+                    "name": {
+                      "value": "reminder_note",
+                      "span": {
+                        "start": {
+                          "row": 36,
+                          "col": 10
+                        },
+                        "end": {
+                          "row": 36,
+                          "col": 23
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 36,
+                        "col": 10
+                      },
+                      "end": {
+                        "row": 36,
+                        "col": 23
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 36,
+                      "col": 10
+                    },
+                    "end": {
+                      "row": 36,
+                      "col": 23
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 36,
+                  "col": 2
+                },
+                "end": {
+                  "row": 36,
+                  "col": 25
+                }
+              }
+            },
+            {
+              "type": "block",
+              "category": "tableGroups",
+              "entries": [
+                {
+                  "type": "name",
+                  "name": {
+                    "schema": null,
+                    "name": {
+                      "value": "group_2",
+                      "span": {
+                        "start": {
+                          "row": 38,
+                          "col": 4
+                        },
+                        "end": {
+                          "row": 38,
+                          "col": 11
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 38,
+                        "col": 4
+                      },
+                      "end": {
+                        "row": 38,
+                        "col": 11
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 38,
+                      "col": 4
+                    },
+                    "end": {
+                      "row": 38,
+                      "col": 11
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 37,
+                  "col": 2
+                },
+                "end": {
+                  "row": 39,
+                  "col": 3
+                }
+              }
+            },
+            {
+              "type": "block",
+              "category": "schemas",
+              "entries": [
+                {
+                  "type": "name",
+                  "name": {
+                    "schema": null,
+                    "name": {
+                      "value": "sales",
+                      "span": {
+                        "start": {
+                          "row": 40,
+                          "col": 12
+                        },
+                        "end": {
+                          "row": 40,
+                          "col": 17
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 40,
+                        "col": 12
+                      },
+                      "end": {
+                        "row": 40,
+                        "col": 17
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 40,
+                      "col": 12
+                    },
+                    "end": {
+                      "row": 40,
+                      "col": 17
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 40,
+                  "col": 2
+                },
+                "end": {
+                  "row": 40,
+                  "col": 19
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 34,
+              "col": 0
+            },
+            "end": {
+              "row": 41,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 41,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "diagram view layout",
+    "source": "Table a {\n  id int\n}\n\ndiagramview \"lower case\" {\n  tables {\n  }\n  notes { }\n}\nDIAGRAMVIEW\n  upper_case\n{ TABLES { a } }\n",
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "a",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 6
+                },
+                "end": {
+                  "row": 1,
+                  "col": 7
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 4
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "int",
+                    "span": {
+                      "start": {
+                        "row": 2,
+                        "col": 5
+                      },
+                      "end": {
+                        "row": 2,
+                        "col": 8
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 5
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 8
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 8
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 2
+                },
+                "end": {
+                  "row": 2,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "diagramView",
+          "name": {
+            "value": "lower case",
+            "quoted": true,
+            "span": {
+              "start": {
+                "row": 5,
+                "col": 12
+              },
+              "end": {
+                "row": 5,
+                "col": 24
+              }
+            }
+          },
+          "blocks": [
+            {
+              "type": "block",
+              "category": "tables",
+              "entries": [],
+              "span": {
+                "start": {
+                  "row": 6,
+                  "col": 2
+                },
+                "end": {
+                  "row": 7,
+                  "col": 3
+                }
+              }
+            },
+            {
+              "type": "block",
+              "category": "notes",
+              "entries": [],
+              "span": {
+                "start": {
+                  "row": 8,
+                  "col": 2
+                },
+                "end": {
+                  "row": 8,
+                  "col": 11
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 5,
+              "col": 0
+            },
+            "end": {
+              "row": 9,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "diagramView",
+          "name": {
+            "value": "upper_case",
+            "span": {
+              "start": {
+                "row": 11,
+                "col": 2
+              },
+              "end": {
+                "row": 11,
+                "col": 12
+              }
+            }
+          },
+          "blocks": [
+            {
+              "type": "block",
+              "category": "tables",
+              "entries": [
+                {
+                  "type": "name",
+                  "name": {
+                    "schema": null,
+                    "name": {
+                      "value": "a",
+                      "span": {
+                        "start": {
+                          "row": 12,
+                          "col": 11
+                        },
+                        "end": {
+                          "row": 12,
+                          "col": 12
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 12,
+                        "col": 11
+                      },
+                      "end": {
+                        "row": 12,
+                        "col": 12
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 12,
+                      "col": 11
+                    },
+                    "end": {
+                      "row": 12,
+                      "col": 12
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 12,
+                  "col": 2
+                },
+                "end": {
+                  "row": 12,
+                  "col": 14
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 10,
+              "col": 0
+            },
+            "end": {
+              "row": 12,
+              "col": 16
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 12,
+          "col": 16
+        }
+      }
+    }
+  },
+  {
     "name": "keywords and settings in any case",
     "source": "PROJECT p {\n  NOTE: 'upper-case project note'\n}\nTABLE orders [HEADERCOLOR: #fff] {\n  \"order id\" int [PK]\n  Status varchar [NOT NULL, DEFAULT: 'new']\n  INDEXES {\n    \"order id\" [NAME: 'i', TYPE: hash, UNIQUE]\n    (\"order id\", `1`)\n  }\n  CHECKS {\n    `\"order id\" > 0`\n  }\n}\nTABLE items {\n  order_id int\n}\nREF: items.order_id > orders.\"order id\" [DELETE: CASCADE, UPDATE: NO ACTION]\nTABLEGROUP g {\n  orders\n}\nENUM e {\n  a\n}\nTABLEPARTIAL p {\n  x int\n}\nNOTE sticky {\n  'shouting'\n}\nRECORDS items(order_id) {\n  1\n}\n",
     "ast": {

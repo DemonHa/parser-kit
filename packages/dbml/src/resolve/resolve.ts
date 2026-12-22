@@ -212,6 +212,8 @@ class Resolver {
       case "project":
       // A Dep's settings and edges are checked once Deps are resolved.
       case "dep":
+      // A DiagramView takes no settings; its names are checked once views are resolved.
+      case "diagramView":
         break;
     }
     for (const settings of lists) this.checkSettings(settings);

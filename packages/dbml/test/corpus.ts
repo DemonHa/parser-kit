@@ -1028,6 +1028,71 @@ Dep: raw.orders.id -> mart.orders.id
 `,
   },
 
+  // --- diagram views ---
+  {
+    category: "diagram-view",
+    name: "diagram views",
+    dbml: `Table users {
+  id int
+}
+Table sales.orders {
+  id int
+}
+Table products {
+  id int
+}
+Note reminder_note {
+  'Check the order totals'
+}
+TableGroup group_2 {
+  users
+}
+
+DiagramView full_view {
+  Tables { * }
+  Notes { * }
+  TableGroups { * }
+  Schemas { * }
+}
+
+DiagramView empty_view {}
+
+DiagramView sales_view {
+  Tables {
+    users
+    sales.orders
+    products
+  }
+}
+
+DiagramView mixed_view {
+  Tables { * }
+  Notes { reminder_note }
+  TableGroups {
+    group_2
+  }
+  Schemas { sales }
+}
+`,
+  },
+  {
+    category: "diagram-view",
+    name: "diagram view layout",
+    dbml: `Table a {
+  id int
+}
+
+diagramview "lower case" {
+  tables {
+  }
+  notes { }
+}
+DIAGRAMVIEW
+  upper_case
+{ TABLES { a } }
+`,
+  },
+
   // --- keywords as names ---
   {
     category: "keywords",
@@ -1955,6 +2020,22 @@ export const MALFORMED: Sample[] = [
     category: "dep",
     name: "dep named note in a body",
     dbml: "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  Note n { 'x' }\n}\n",
+  },
+
+  // --- diagram views ---
+  { category: "diagram-view", name: "diagram view without a name", dbml: "DiagramView {\n  Tables { * }\n}\n" },
+  { category: "diagram-view", name: "diagram view unknown block", dbml: "DiagramView v {\n  Columns { * }\n}\n" },
+  {
+    category: "diagram-view",
+    name: "diagram view two names on a line",
+    dbml: "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDiagramView v {\n  Tables { a b }\n}\n",
+  },
+  { category: "diagram-view", name: "diagram view with settings", dbml: "DiagramView v [note: 'x'] {\n}\n" },
+  // Accepted by @dbml/core's parser; rejected here on purpose (a known difference).
+  {
+    category: "diagram-view",
+    name: "diagram view comma-separated names",
+    dbml: "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDiagramView v {\n  Tables { a, b }\n}\n",
   },
 
   // --- recovery: several errors in one document ---

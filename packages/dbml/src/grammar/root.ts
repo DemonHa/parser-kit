@@ -12,6 +12,7 @@ import {
   type TT,
 } from "./common";
 import { depElement } from "./dep";
+import { diagramViewElement } from "./diagram-view";
 import { enumElement } from "./enum";
 import { architectureType, type FrontMatter, readFrontMatter } from "./front-matter";
 import { tableGroupElement } from "./group";
@@ -36,6 +37,7 @@ const ELEMENTS = [
   tablePartialElement,
   recordsElement,
   depElement,
+  diagramViewElement,
 ] as const;
 
 export type Element = Infer<(typeof ELEMENTS)[number]["rule"]>;
