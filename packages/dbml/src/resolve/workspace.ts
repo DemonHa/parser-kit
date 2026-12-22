@@ -10,8 +10,9 @@ import { type DeclarationKind, type FileScope, resolveWith } from "./resolve";
 //   - `use` makes a file's imports visible in it; `reuse` also passes them on
 //     to files that import it, so `use` is not transitive and `reuse` is;
 //   - a list imports the named declarations (`table`, `enum`, `tablepartial`,
-//     `note`), every declaration in a `schema`, or a `tablegroup` with its
-//     tables; `*` imports everything the file passes on;
+//     `note`), what a file shows in a `schema` (`public` with its table
+//     groups and their tables), or a `tablegroup` with its tables; `*`
+//     imports everything the file passes on;
 //   - an alias renames what it imports, and hides the name it had;
 //   - refs, records, Deps and Metadata come along from the files a file
 //     reaches, where every name they use is visible in it. Metadata applies in
@@ -36,11 +37,13 @@ interface Visible {
    * A table's or enum's own alias (`Table a as A`), when it is visible beside
    * its name: in its own file, and through `*`. Any other import makes it
    * visible by one name, as in `@dbml/core`: a `schema` import by its own
-   * alias in its schema, a list or a table group by the name it is listed by.
+   * alias, a list or a table group by the name it is listed by.
    */
   ownAlias: Ident | null;
   /** The import in the file whose scope this is that brought it; `null` for its own declarations. */
   via: Use | null;
+  /** Set for a table a table group import brought: a `schema` import finds it in `public`, by the name it is listed by. */
+  member?: true;
 }
 
 type Declaration = Extract<Element, { type: "table" | "enum" | "tablePartial" | "tableGroup" | "stickyNote" }>;
@@ -73,6 +76,10 @@ const declaredName = (element: Declaration): { schema: string; name: string } =>
     ? { schema: PUBLIC, name: element.name.value }
     : { schema: element.name.schema?.value ?? PUBLIC, name: element.name.name.value };
 
+/** A table's or enum's own alias (`Table a as A`). */
+const ownAlias = (element: Declaration): Ident | null =>
+  element.type === "table" || element.type === "enum" ? element.alias : null;
+
 const display = (schema: string, name: string) => `"${schema === PUBLIC ? "" : `${schema}.`}${name}"`;
 
 /** Resolves a loaded workspace: the entry file's model, and the semantic errors of every file. */
@@ -102,7 +109,7 @@ export function resolveWorkspace(workspace: DbmlWorkspace): { model: DbmlModel; 
               origin: file.path,
               ...declaredName(element as Declaration),
               alias: null,
-              ownAlias: element.type === "table" || element.type === "enum" ? element.alias : null,
+              ownAlias: ownAlias(element as Declaration),
               via: null,
             },
           ]
@@ -121,19 +128,49 @@ export function resolveWorkspace(workspace: DbmlWorkspace): { model: DbmlModel; 
         via: use,
         ...(alias ? { schema: PUBLIC, name: alias.value, alias, ownAlias: null } : {}),
       }));
+    /**
+     * The tables a table group brings, which are its own file's (a group can't
+     * list an import), each by the name the group lists it by.
+     */
+    const members = (group: Visible): Visible[] =>
+      group.element.type === "tableGroup"
+        ? group.element.items.flatMap((member) => {
+            if (member.type !== "member") return [];
+            const table = find(locals(files.get(group.origin)!), "table", member);
+            return table ? [{ ...only(table, member.name.value), member: true as const }] : [];
+          })
+        : [];
     /** An entry visible by `name` alone: its own name, or its own alias (written unqualified) in its place. */
     const only = (entry: Visible, name: string): Visible =>
-      name === entry.name ? { ...entry, ownAlias: null } : { ...entry, schema: PUBLIC, name, ownAlias: null };
+      name === entry.name
+        ? { ...entry, ownAlias: null, member: undefined }
+        : { ...entry, schema: PUBLIC, name, ownAlias: null, member: undefined };
     if (use.imports === null) return bring(offered);
     return use.imports.flatMap((specifier) => {
       const schema = specifier.name.schema?.value ?? PUBLIC;
       const name = specifier.name.name.value;
       const kind = specifier.importKind;
       if (kind === "schema") {
-        const matched = offered.filter((entry) => entry.schema === name && entry.kind !== "tableGroup");
-        if (matched.length === 0) missing(specifier.name.span);
-        // By its own alias, in its schema.
-        return bring(matched.map((entry) => ({ ...entry, name: entry.ownAlias?.value ?? entry.name, ownAlias: null })));
+        // As `@dbml/core` does: the schema is one the file's declarations are
+        // in (`public` always is), and brings what the file shows in it, each
+        // by its declaration's own alias, or else its own name.
+        if (name !== PUBLIC && !offered.some((entry) => declaredName(entry.element).schema === name))
+          missing(specifier.name.span);
+        // A table group is in `public`, and brings its tables as a list of it does.
+        const matched = offered.filter((entry) => (entry.member ? PUBLIC : entry.schema) === name);
+        return bring([
+          ...matched.map((entry) =>
+            entry.member || entry.kind === "tableGroup"
+              ? { ...entry, member: undefined }
+              : {
+                  ...entry,
+                  name: ownAlias(entry.element)?.value ?? declaredName(entry.element).name,
+                  alias: null,
+                  ownAlias: null,
+                },
+          ),
+          ...matched.flatMap(members),
+        ]);
       }
       // By name; or, for an unqualified name, by a table's or enum's own alias. Either hides the other.
       let matched: Visible[] = offered
@@ -147,18 +184,8 @@ export function resolveWorkspace(workspace: DbmlWorkspace): { model: DbmlModel; 
         missing(specifier.name.span);
         return [];
       }
-      // A table group brings its tables, which are its own file's (a group can't
-      // list an import), each by the name it lists it by; its alias renames the group alone.
-      const members: Visible[] = [];
-      if (kind === "tableGroup")
-        for (const group of matched)
-          if (group.element.type === "tableGroup")
-            for (const member of group.element.items)
-              if (member.type === "member") {
-                const table = find(locals(files.get(group.origin)!), "table", member);
-                if (table) members.push(only(table, member.name.value));
-              }
-      return [...bring(matched, specifier.alias), ...bring(members)];
+      // Its alias renames a table group alone.
+      return [...bring(matched, specifier.alias), ...bring(kind === "tableGroup" ? matched.flatMap(members) : [])];
 
       function missing(span: Span) {
         if (report) fail(file.path, `${KIND_NAMES[kind]} ${display(schema, name)} is not in "${use.path.value}"`, span);

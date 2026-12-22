@@ -81,16 +81,20 @@ describe("resolve differential: corpus mutants get the same verdict from parse +
 
 // --- Workspaces ---
 
+/** Why the model differs for a table or enum with an own alias that an import makes visible by one name. */
+const ONE_NAME =
+  "The model names a table or enum that an import makes visible by one name by that name, with no alias; core keeps its own alias, and names it `s.a` through `schema s` but `A` through `schema public`.";
+
+/** Why the model differs for a table that a `schema` import brings from a file that imported it by a list or a table group. */
+const THROUGH_SCHEMA =
+  "The model names a table that a `schema` import brings from a file that imported it by the name the import makes visible, with no alias; core keeps the name and alias it had in that file.";
+
 /**
  * Workspaces beyond `WORKSPACE_SETS` that exercise what a file sees of its
  * imports: `*` and lists, `use` against `reuse`, aliases, each import kind,
  * what a table brings (its refs and records), conflicts and missing names,
  * errors in an imported file, and Metadata across files.
  */
-/** Why the model differs for a table or enum with an own alias that an import makes visible by one name. */
-const ONE_NAME =
-  "The model names a table or enum that an import makes visible by one name by that name, with no alias; core keeps its own alias, and names it `s.a` through `schema s` but `A` through `schema public`.";
-
 const RESOLVE_WORKSPACES: {
   name: string;
   files: Record<string, string>;
@@ -371,6 +375,154 @@ const RESOLVE_WORKSPACES: {
     files: {
       "/main.dbml": "use {\n  tablegroup g\n} from './b'\nTable m {\n  id int [ref: > s.A.id]\n}\n",
       "/b.dbml": "Table s.a as A {\n  id int\n}\nTableGroup g {\n  A\n}\n",
+    },
+  },
+  {
+    name: "a schema import of a table reused by its own alias, from its schema",
+    files: {
+      "/main.dbml": "use {\n  schema s\n} from './z'\n",
+      "/z.dbml": "reuse {\n  table A\n} from './b'\n",
+      "/b.dbml": "Table s.a as A {\n  id int\n}\n",
+    },
+  },
+  {
+    name: "a schema import of a table reused by its own alias, written by it in its schema",
+    files: {
+      "/main.dbml": "use {\n  schema s\n} from './z'\nTable m {\n  id int [ref: > s.A.id]\n}\n",
+      "/z.dbml": "reuse {\n  table A\n} from './b'\n",
+      "/b.dbml": "Table s.a as A {\n  id int\n}\n",
+    },
+  },
+  {
+    name: "a public schema import of a table in a schema reused by its own alias",
+    differs: THROUGH_SCHEMA,
+    files: {
+      "/main.dbml": "use {\n  schema public\n} from './z'\nTable m {\n  id int [ref: > A.id]\n}\n",
+      "/z.dbml": "reuse {\n  table A\n} from './b'\n",
+      "/b.dbml": "Table s.a as A {\n  id int\n}\n",
+    },
+  },
+  {
+    name: "a schema import of a table reused by its name, written by its own alias",
+    differs: THROUGH_SCHEMA,
+    files: {
+      "/main.dbml": "use {\n  schema s\n} from './z'\nTable m {\n  id int [ref: > s.A.id]\n}\n",
+      "/z.dbml": "reuse {\n  table s.a\n} from './b'\n",
+      "/b.dbml": "Table s.a as A {\n  id int\n}\n",
+    },
+  },
+  {
+    name: "a schema import of a table reused by its name, written by its name",
+    files: {
+      "/main.dbml": "use {\n  schema s\n} from './z'\nTable m {\n  id int [ref: > s.a.id]\n}\n",
+      "/z.dbml": "reuse {\n  table s.a\n} from './b'\n",
+      "/b.dbml": "Table s.a as A {\n  id int\n}\n",
+    },
+  },
+  {
+    name: "a public schema import of a table reused by its name, written by its own alias",
+    differs: THROUGH_SCHEMA,
+    files: {
+      "/main.dbml": "use {\n  schema public\n} from './z'\nTable m {\n  id int [ref: > A.id]\n}\n",
+      "/z.dbml": "reuse {\n  table a\n} from './b'\n",
+      "/b.dbml": "Table a as A {\n  id int\n}\n",
+    },
+  },
+  {
+    name: "a public schema import of a table reused by its name, written by its name",
+    files: {
+      "/main.dbml": "use {\n  schema public\n} from './z'\nTable m {\n  id int [ref: > a.id]\n}\n",
+      "/z.dbml": "reuse {\n  table a\n} from './b'\n",
+      "/b.dbml": "Table a as A {\n  id int\n}\n",
+    },
+  },
+  {
+    name: "a public schema import of a table reused under an alias, written by its name",
+    differs: THROUGH_SCHEMA,
+    files: {
+      "/main.dbml": "use {\n  schema public\n} from './z'\nTable m {\n  id int [ref: > a.id]\n}\n",
+      "/z.dbml": "reuse {\n  table a as X\n} from './b'\n",
+      "/b.dbml": "Table a {\n  id int\n}\n",
+    },
+  },
+  {
+    name: "a public schema import of a table reused under an alias, written by the alias",
+    files: {
+      "/main.dbml": "use {\n  schema public\n} from './z'\nTable m {\n  id int [ref: > X.id]\n}\n",
+      "/z.dbml": "reuse {\n  table a as X\n} from './b'\n",
+      "/b.dbml": "Table a {\n  id int\n}\n",
+    },
+  },
+  {
+    name: "a public schema import of a table in a schema reused under an alias",
+    differs: THROUGH_SCHEMA,
+    files: {
+      "/main.dbml": "use {\n  schema public\n} from './z'\nTable m {\n  id int [ref: > a.id]\n}\n",
+      "/z.dbml": "reuse {\n  table s.a as X\n} from './b'\n",
+      "/b.dbml": "Table s.a {\n  id int\n}\n",
+    },
+  },
+  {
+    name: "a schema import of a table in it reused under an alias",
+    files: {
+      "/main.dbml": "use {\n  schema s\n} from './z'\nTable m {\n  id int [ref: > s.a.id]\n}\n",
+      "/z.dbml": "reuse {\n  table s.a as X\n} from './b'\n",
+      "/b.dbml": "Table s.a {\n  id int\n}\n",
+    },
+  },
+  {
+    name: "a schema import of a reused table group's table in it",
+    files: {
+      "/main.dbml": "use {\n  schema s\n} from './z'\nTable m {\n  id int [ref: > s.a.id]\n}\n",
+      "/z.dbml": "reuse {\n  tablegroup g\n} from './b'\n",
+      "/b.dbml": "Table s.a as A {\n  id int\n}\nTableGroup g {\n  s.a\n}\n",
+    },
+  },
+  {
+    name: "a public schema import of a reused table group's table in a schema",
+    differs: THROUGH_SCHEMA,
+    files: {
+      "/main.dbml": "use {\n  schema public\n} from './z'\nTable m {\n  id int [ref: > s.a.id]\n}\n",
+      "/z.dbml": "reuse {\n  tablegroup g\n} from './b'\n",
+      "/b.dbml": "Table s.a as A {\n  id int\n}\nTableGroup g {\n  s.a\n}\n",
+    },
+  },
+  {
+    name: "a public schema import of a reused table group's table listed by its own alias",
+    differs: THROUGH_SCHEMA,
+    files: {
+      "/main.dbml": "use {\n  schema public\n} from './z'\nTable m {\n  id int [ref: > A.id]\n}\n",
+      "/z.dbml": "reuse {\n  tablegroup g\n} from './b'\n",
+      "/b.dbml": "Table s.a as A {\n  id int\n}\nTableGroup g {\n  A\n}\n",
+    },
+  },
+  {
+    name: "a public schema import of a file with nothing in public",
+    files: { "/main.dbml": "use {\n  schema public\n} from './b'\n", "/b.dbml": "Table s.a {\n  id int\n}\n" },
+  },
+  {
+    name: "a public schema import of a file with a table group and nothing else in public",
+    files: {
+      "/main.dbml": "use {\n  schema public\n} from './b'\n",
+      "/b.dbml": "Table s.a {\n  id int\n}\nTableGroup g {\n  s.a\n}\n",
+    },
+  },
+  {
+    name: "a schema import of a file that reaches no table in it",
+    files: { "/main.dbml": "use {\n  schema s\n} from './z'\n", "/z.dbml": "Table zz {\n  id int\n}\n" },
+  },
+  {
+    name: "a public schema import of a file's table group, written by its table in a schema",
+    files: {
+      "/main.dbml": "use {\n  schema public\n} from './b'\nTable m {\n  id int [ref: > s.a.id]\n}\n",
+      "/b.dbml": "Table s.a {\n  id int\n}\nTableGroup g {\n  s.a\n}\n",
+    },
+  },
+  {
+    name: "a public schema import of a table group with the name of one of the file's own",
+    files: {
+      "/main.dbml": "use {\n  schema public\n} from './b'\nTable m {\n  id int\n}\nTableGroup g {\n  m\n}\n",
+      "/b.dbml": "Table s.a {\n  id int\n}\nTableGroup g {\n  s.a\n}\n",
     },
   },
   {
