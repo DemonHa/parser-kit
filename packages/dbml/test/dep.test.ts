@@ -178,6 +178,13 @@ describe("Dep settings and values", () => {
     ]);
   });
 
+  it("lets line breaks come before a body key's colon", () => {
+    expect(dep("Dep d {\n  a -> b\n  k\n  : v\n  color\n\n  : #fff\n}").items.slice(1)).toEqual([
+      { type: "property", key: id("k"), value: { kind: "identifier", value: id("v") } },
+      { type: "property", key: id("color"), value: { kind: "color", value: "#fff" } },
+    ]);
+  });
+
   it("lets a line break follow a body key's colon", () => {
     expect(dep("Dep d {\n  a -> b\n  x:\n    'y'\n  color:\n    #fff\n}").items.slice(1)).toEqual([
       { type: "property", key: id("x"), value: { kind: "string", value: "y" } },

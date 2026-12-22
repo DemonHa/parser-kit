@@ -17,6 +17,7 @@ import {
   lookAhead,
   lowerKey,
   noteSetting,
+  peekPastNewlines,
   quoteOptions,
   readBody,
   readBoolean,
@@ -163,9 +164,11 @@ const readEdge = (ctx: Ctx, form: Dep["form"]): { edge: DepEdge; hasSettings: bo
 // One body line: a note, a `key: value` property (a one-word key), or an edge.
 const readDepItem = (ctx: Ctx): DepItem => {
   if (isNoteItem(ctx)) return ctx.parse(noteItem);
-  if (ctx.peek()?.type === "ident" && isPunc(lookAhead(ctx, 1), ":")) {
+  // A one-word key; line breaks may come before and after its `:`.
+  if (ctx.peek()?.type === "ident" && isPunc(peekPastNewlines(ctx, 1), ":")) {
     const start = ctx.position();
     const word = identFrom(ctx.next()!);
+    skipNewlines(ctx);
     ctx.next();
     skipNewlines(ctx);
     const color = word.value.toLowerCase() === "color";
