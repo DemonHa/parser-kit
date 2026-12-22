@@ -32,7 +32,7 @@ The methods don't use `this`, so `const { parse } = dbml` works. `ParseError` an
 ## Workflow
 
 1. **`dbml.parse` for trusted input, `dbml.diagnose` for editors.** `diagnose` reports every error and keeps the rest of the document, and its first error is always the one `parse` throws.
-2. **Walk `doc.elements` with `switch (element.type)`**: `"table"`, `"ref"`, `"enum"`, `"project"`, `"tableGroup"`, `"stickyNote"`, `"tablePartial"`, `"records"`. Table items are discriminated by `type` (`"column"`, `"note"`, `"indexes"`, `"checks"`, `"partialInjection"`, `"records"`); settings and values by `kind`.
+2. **Walk `doc.elements` with `switch (element.type)`**: `"table"`, `"ref"`, `"enum"`, `"project"`, `"tableGroup"`, `"stickyNote"`, `"tablePartial"`, `"records"`, and `"dep"` (unreleased). Table items are discriminated by `type` (`"column"`, `"note"`, `"indexes"`, `"checks"`, `"partialInjection"`, `"records"`); settings and values by `kind`.
 3. **Need what the schema means** (merged partials, every ref with resolved endpoints, defaulted schemas) **or `@dbml/core`'s validation errors? Call `resolve(doc)`** (unreleased) rather than rebuilding it from the tree (see below).
 4. **Test** with `stripSpans` from `@parser-kit/core` when comparing nodes.
 
@@ -42,6 +42,7 @@ Full details: the README's [The AST at a glance](https://github.com/DemonHa/pars
 
 - **Names keep their case** as written (unlike `@parser-kit/sql`, which folds them). An `Ident` is `{ value, quoted?: true, span }`, and a dotted name is a `QualifiedName`: `{ schema: Ident | null, name: Ident }`. Keywords are case-insensitive and never reserved, so a column may be called `note` or `table`.
 - **Inline refs are column settings**, not `Ref` elements: `[ref: > users.id]` is `{ kind: "ref", relation, target }` in the column's `settings`. Collecting relationships means reading both.
+- **Data lineage** (unreleased): `Dep` elements (`type: "dep"`) hold `DepEdge` items `{ from, arrow: "->" | "<-", to, settings }`, plus notes and `key: value` properties in the long form. An endpoint is `{ path: Ident[] }`, as written: `a.b` may be a schema and table or a table and column, so resolve it yourself. An inline `[dep: <- source]` on a table or column is a `{ kind: "dep", arrow, target }` setting. Older versions reject `Dep`.
 - **A ref endpoint** is `{ table: QualifiedName, columns: Ident[], composite }`. The last part is the column, the one before it the table and the one before that the schema. `relation` is `{ op: "<" | ">" | "-" | "<>" }`, plus `leftOptional` / `rightOptional` for `?` marks.
 - **Settings are an ordered list**, duplicates kept. Known ones have their own `kind` (`pk`, `null` with a `not` flag, `unique`, `increment`, `default`, `note`, `ref`, `check`, `action`, …). Others, and value-only keys such as `headercolor`, are `{ kind: "property", key, value }`.
 - **Absent fields are `null` or `[]`** (`alias: null`, `args: null`). Optional flags are `?: true`, present only when set (`quoted`, `multiline`, `leftOptional`). A few yes/no fields are always-present booleans (`composite`, a `null` setting's `not`).
@@ -65,7 +66,7 @@ On a package version without `resolve`, do what your tool needs on top of the tr
 ## Limits
 
 - **No printer.** There is no AST → DBML output yet. Generate DBML text yourself, or keep using `@dbml/core`'s exporters for that.
-- **Not yet supported** (parse errors today): `DiagramView`, `Dep`, `Metadata`, the multi-file `use` / `reuse` imports, and architecture files. Front matter is read (unreleased); older versions reject any front matter.
+- **Not yet supported** (parse errors today): `DiagramView`, `Metadata`, the multi-file `use` / `reuse` imports, and architecture files. Front matter is read (unreleased); older versions reject any front matter.
 - **Recovery is best effort.** A missing `}` makes the following elements read as lines of that body. A `[` or `(` left open runs until the next brace, because line breaks don't end a list.
 - **Small syntactic differences from `@dbml/core`** are listed in the README's "Differences from @dbml/core". Check them before migrating a corpus that relies on edge cases.
 

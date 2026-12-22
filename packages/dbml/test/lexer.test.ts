@@ -402,8 +402,12 @@ describe("punctuation", () => {
     expect(kinds("---")).toEqual(dashes);
   });
 
-  it("has no arrow tokens", () => {
-    expect(kinds("a -> b <- c")).toEqual(["ident:a", "punc:-", "punc:>", "ident:b", "punc:<", "punc:-", "ident:c"]);
+  it("lexes a Dep's arrows as one token each, and only when the marks touch", () => {
+    expect(kinds("a -> b <- c")).toEqual(["ident:a", "punc:->", "ident:b", "punc:<-", "ident:c"]);
+    expect(kinds("a->b<-c")).toEqual(["ident:a", "punc:->", "ident:b", "punc:<-", "ident:c"]);
+    expect(kinds("a - > b < - c")).toEqual(["ident:a", "punc:-", "punc:>", "ident:b", "punc:<", "punc:-", "ident:c"]);
+    // Longest match: `<->` is `<-` and `>`, `<-1` is `<-` and `1`, `<>` stays one token.
+    expect(kinds("<-> <-1 <>")).toEqual(["punc:<-", "punc:>", "punc:<-", "number:1", "punc:<>"]);
   });
 });
 

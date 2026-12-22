@@ -9,6 +9,7 @@ import {
   type Token,
 } from "@parser-kit/core";
 import { type DbmlTokenType, dedentNote, isRestoredBreak, rawName } from "../lexer";
+import type { DepEndpoint } from "./dep";
 import { bodyCutShort, report, skipLine, skipSetting, wasReported } from "./recovery";
 import type { Endpoint, Relation } from "./ref";
 
@@ -407,6 +408,7 @@ export type Setting =
   | { kind: "default"; value: Value; span: Span }
   | { kind: "note"; value: StringValue; span: Span }
   | { kind: "ref"; relation: Relation; target: Endpoint; span: Span }
+  | { kind: "dep"; arrow: "->" | "<-"; target: DepEndpoint; span: Span }
   | {
       kind: "action";
       on: "delete" | "update";
@@ -429,6 +431,8 @@ export interface SettingsSpec {
   flags: Readonly<Record<string, (span: Span) => Setting>>;
   values: Readonly<Record<string, (ctx: Ctx, key: Ident, start: Position) => Setting>>;
   custom: boolean;
+  /** How a custom property's value is read; `readPropertyValue` unless a context takes more. */
+  customValue?: (ctx: Ctx) => Value;
 }
 
 /** The key of a known `key: value` setting stored as a property, lowercased like the other known keys. */
@@ -491,7 +495,7 @@ const readSetting = (ctx: Ctx, spec: SettingsSpec): Setting => {
   const known = spec.values[folded];
   if (known !== undefined) return known(ctx, key, start);
   if (!spec.custom) return unknownKey();
-  const value = readPropertyValue(ctx);
+  const value = (spec.customValue ?? readPropertyValue)(ctx);
   return { kind: "property", key, value, span: ctx.spanFrom(start) };
 };
 
@@ -608,6 +612,10 @@ export interface ElementEntry<T> {
   keyword: string;
   display: string;
   rule: Rule<T, TT>;
+  /** Its header may end in `:` (a short form, as `Ref: a.b > c.d`) as well as `{`. */
+  colonHeader?: true;
+  /** It may have no name after its keyword (`Project {`, `Ref:`). */
+  nameOptional?: true;
 }
 
 /**
@@ -618,9 +626,11 @@ export const defineElement = <T extends { type: string }>(
   keyword: string,
   display: string,
   parse: (ctx: Ctx, start: Position) => T,
+  shape: Pick<ElementEntry<T>, "colonHeader" | "nameOptional"> = {},
 ): ElementEntry<T> => ({
   keyword,
   display,
+  ...shape,
   rule: custom<T, TT>(
     (ctx) => {
       const start = ctx.position();

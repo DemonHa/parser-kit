@@ -210,6 +210,8 @@ class Resolver {
         lists.push(element.settings);
         break;
       case "project":
+      // A Dep's settings and edges are checked once Deps are resolved.
+      case "dep":
         break;
     }
     for (const settings of lists) this.checkSettings(settings);
@@ -791,6 +793,7 @@ const settingKey = (setting: Setting): string | null => {
   switch (setting.kind) {
     case "ref":
     case "check":
+    case "dep":
       return null;
     case "null":
       return setting.not ? "not null" : "null";

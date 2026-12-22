@@ -47,7 +47,7 @@ it("takes the DBML source text and returns the document", () => {
 
 it("exports the AST types", () => {
   expectTypeOf<entry.DbmlDocument["elements"][number]["type"]>().toEqualTypeOf<
-    "project" | "table" | "ref" | "enum" | "tableGroup" | "stickyNote" | "tablePartial" | "records"
+    "project" | "table" | "ref" | "enum" | "tableGroup" | "stickyNote" | "tablePartial" | "records" | "dep"
   >();
   expectTypeOf<entry.TableItem["type"]>().toEqualTypeOf<
     "column" | "note" | "partialInjection" | "records" | "indexes" | "checks"
@@ -69,6 +69,7 @@ it("exports the AST types", () => {
     | "action"
     | "property"
     | "check"
+    | "dep"
   >();
 });
 

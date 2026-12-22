@@ -401,8 +401,30 @@ const frontMatterReader: Reader<DbmlTokenType> = readers.custom("frontMatter", {
 // --- The lexer ---
 
 // `+` is for a unary plus on a number (`default: +1`), which `@dbml/core`
-// accepts.
-const PUNCTUATION = ["{", "}", "[", "]", "(", ")", ",", ":", ".", "~", "<", ">", "-", "<>", "?", "*", "+", "\n"];
+// accepts. `->` and `<-` are a Dep's arrows, one token each as in
+// `@dbml/parse` (`a - > b` is not an arrow); `<-1` is `<-` and `1` there too.
+const PUNCTUATION = [
+  "{",
+  "}",
+  "[",
+  "]",
+  "(",
+  ")",
+  ",",
+  ":",
+  ".",
+  "~",
+  "<",
+  ">",
+  "-",
+  "<>",
+  "->",
+  "<-",
+  "?",
+  "*",
+  "+",
+  "\n",
+];
 
 // What both modes share; they differ only in whether a newline is a token.
 const SHARED_MODE = {

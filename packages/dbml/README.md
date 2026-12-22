@@ -4,7 +4,7 @@
 
 A fast, typed [DBML](https://dbml.dbdiagram.io/docs/) parser for JavaScript and TypeScript, built with [`@parser-kit/core`](https://www.npmjs.com/package/@parser-kit/core). It turns DBML into a span-annotated AST with exported TypeScript types, and can recover from errors for editor tooling.
 
-- **The DBML language as [`@dbml/core`](https://www.npmjs.com/package/@dbml/core) 13 reads it:** `Project`, `Table`, `Ref`, `Enum`, indexes and checks, `TableGroup`, sticky notes, `TablePartial` and `records`. A differential test holds it to `@dbml/core` 13.1.1, and the few deliberate [differences](#differences-from-dbmlcore) are listed below.
+- **The DBML language as [`@dbml/core`](https://www.npmjs.com/package/@dbml/core) 13 reads it:** `Project`, `Table`, `Ref`, `Enum`, indexes and checks, `TableGroup`, sticky notes, `TablePartial`, `records` and `Dep` (data lineage). A differential test holds it to `@dbml/core` 13.1.1, and the few deliberate [differences](#differences-from-dbmlcore) are listed below.
 - **Fast.** About 2× faster than `@dbml/parse`'s lex and parse stage, and 10–22× faster than `@dbml/core`'s `Parser.parse`, which also validates and builds a model. See [Benchmarks](#benchmarks).
 - **Recovers from errors.** `dbml.diagnose` reports every error it finds and keeps the rest of the document: a bad setting, line or element is dropped, not the whole file.
 - **Resolves, when you ask.** `resolve()`, on its own `@parser-kit/dbml/resolve` entry, turns a document into `@dbml/core`'s model (partials merged, aliases and refs resolved, schemas defaulted) and reports what `@dbml/core`'s validator would. See [Resolving](#resolving).
@@ -95,6 +95,7 @@ Everything below parses to its own node. Keywords are case-insensitive (`Table`,
   - **Indexes:** `indexes { … }` with single, composite (`(a, b)`), expression (`` (`lower(email)`) ``) and mixed entries, several fields per line, a per-column `[asc]` / `[desc]`, and the settings `pk`, `unique`, `name`, `type` and `note`.
   - **Checks:** `` checks { `price >= 0` [name: 'positive_price'] } ``.
 - **Ref:** short (`Ref name: a.b > c.d`), long (`Ref name { a.b > c.d }`) and inline (`[ref: > users.id]`) forms; the relations `<`, `>`, `-` and `<>` with optional sides (`>?`, `?<>?`, …); composite (`t.(a, b)`) and schema-qualified (`s.t.c`) endpoints; the settings `delete:` / `update:` (`cascade`, `restrict`, `set null`, `set default`, `no action`), `color:`, `inactive`, `note:` and custom properties.
+- **Dep (data lineage):** short (`Dep name: raw_orders -> stg_orders`), long (`Dep name [color: #hex] { a -> b  note: '…'  materialized: 'table' }`) and inline (`Table t [dep: <- source]`, `c int [dep: -> report.total]`) forms. `->` points from upstream to downstream and `<-` the other way. An endpoint is a table or a column (`t`, `t.c`, `s.t`, `s.t.c`), kept as written because `a.b` may be either. A Dep takes `note`, `color` and custom properties, in its header list, after an edge and as `key: value` body lines; unlike elsewhere, a custom value may be bare words (`owner: data team`, kept as one identifier `"data team"`) or `null`.
 - **Enum:** schema-qualified names, an alias (`enum v2.job_status as JobStatus`), quoted values and value notes (`"on hold" [note: '…']`).
 - **TableGroup:** `TableGroup name [color: #hex, note: '…'] { … }`, custom settings included, with one member (`users`, `s.posts`) or `Note` per line.
 - **Sticky notes:** `Note name [color: #hex] { '…' }` at the top level.
@@ -117,8 +118,9 @@ Everything below parses to its own node. Keywords are case-insensitive (`Table`,
 | `"stickyNote"` | `StickyNote` | `name`, `settings`, `value` |
 | `"tablePartial"` | `TablePartial` | `name`, `settings`, `items` (`Column`, `Note`, `Indexes`, `Checks`) |
 | `"records"` | `Records` | `table`, `columns`, `settings`, `rows` |
+| `"dep"` | `Dep` | `name`, `form` (`"short"` / `"long"`), `settings`, `items`: `DepEdge` (`from`, `arrow`, `to`, `settings`; an endpoint is `{ path: Ident[] }`), `Note`, `DepProperty` |
 
-Inline refs are settings on their column (`{ kind: "ref", relation, target }`), not `Ref` elements. A column, with spans removed by `stripSpans` from `@parser-kit/core`:
+Inline refs are settings on their column (`{ kind: "ref", relation, target }`), not `Ref` elements, and an inline `dep:` is a setting too (`{ kind: "dep", arrow, target }`). A column, with spans removed by `stripSpans` from `@parser-kit/core`:
 
 ```ts
 import { stripSpans } from "@parser-kit/core";
@@ -156,7 +158,7 @@ if (table?.type === "table") stripSpans(table.items[0]);
 | Where the error is | What is dropped | Where reading resumes |
 |---|---|---|
 | A settings list `[…]`, or a records column list `(…)` | the setting | the list's next `,` or `]` |
-| A `{ … }` body: table, partial, project, enum, group, indexes, checks, records rows | the line | the next line, or the body's `}` |
+| A `{ … }` body: table, partial, project, enum, group, indexes, checks, records rows, Dep | the line | the next line, or the body's `}` |
 | The top level | the element | the next element keyword that starts a line, outside braces |
 
 Junk after a complete item (`id int pk junk`) keeps the item and reports the junk once. Errors come out in source order, and an error that is a consequence of an earlier one (an unclosed list at the end of input, closers swallowed by an unterminated string) is reported once, not again for every body around it. In an architecture file (front matter with `diagram_type: arch`), `diagnose` reports one error at the first element and reads nothing after the front matter, lexer errors included. `diagnose` costs about what `parse` does.
@@ -217,6 +219,8 @@ for (const error of errors) console.log(error.message);
 
 - More than two parts in a table, enum, sticky-note, group-member or records-target name (`Table a.b.c`), more than three in a ref endpoint, or more than three in a records field's enum value (`s.e.v.w`). Core's parser reads these as a nested schema.
 - A single-part inline ref target (`[ref: > id]`).
+- A Dep endpoint of more than three parts (`x.s.t.id`, also in `[dep: <- …]`) or a composite one (`a.(id, x)`), which core reports only when it can't resolve it.
+- In a Dep: a value of several tokens that aren't all bare words (`k: 1 2`, `owner: data 2`), which core keeps as source text; and a body note with a name, two strings or a settings list (`Note n { 'x' }`, `note: 'x' 'y'`, `Note [color: #fff] { 'x' }`, `note: 'x' [k: 1]`), which core takes there, keeping the first string, but not in a table or group.
 - Repeated signs (`--1`, `- -1`) in a default or a records field.
 - Chained type suffixes (`int(1)(2)`, `int[](1)`) and comma-separated array sizes (`int[1,2]`).
 - The elements of an architecture file (front matter with `diagram_type: arch` or `architecture`). Core reads them as its architecture language; this package doesn't parse that language yet.
@@ -235,7 +239,7 @@ for (const error of errors) console.log(error.message);
 
 ## Not yet supported
 
-- `DiagramView`, `Dep` (lineage), `Metadata`, and the multi-file `use` / `reuse` imports. They are errors today.
+- `DiagramView`, `Metadata`, and the multi-file `use` / `reuse` imports. They are errors today.
 - Architecture files (front matter with `diagram_type: arch`): the front matter is read, the elements are an error.
 - Checking records in `resolve()`: a row's field count and its values' types.
 - Printing an AST back to DBML.
