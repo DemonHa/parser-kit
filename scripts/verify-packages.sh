@@ -194,7 +194,12 @@ if (Object.keys(resolveEntry).join() !== "resolve") throw new Error(`dbml/resolv
 const resolved = resolveEntry.resolve(dbml.parse("Table users {\n  id int [pk]\n}\nRef: posts.user_id > users.id\n"));
 if (resolved.model.schemas[0]?.tables[0]?.name !== "users") throw new Error("dbml/resolve: ESM model failed");
 if (resolved.errors.length !== 1 || !(resolved.errors[0] instanceof core.ParseError)) throw new Error("dbml/resolve: ESM errors failed");
-console.log("ESM ok: dbml parses, diagnoses and tokenizes; /resolve resolves");
+const files = { "/main.dbml": "use * from './users'\nTable posts {\n  id int\n}\n", "/users.dbml": "Table users {\n  id int\n}\n" };
+const workspace = dbml.parseWorkspace("/main.dbml", { read: (path) => files[path] });
+if (workspace.files.map((file) => file.path).join() !== "/main.dbml,/users.dbml") throw new Error("dbml: ESM parseWorkspace failed");
+const loaded = await dbml.diagnoseWorkspaceAsync("/main.dbml", { read: async (path) => (path === "/main.dbml" ? "use * from './gone'\n" : undefined) });
+if (loaded.errors.length !== 1 || !(loaded.errors[0].error instanceof core.ParseError)) throw new Error("dbml: ESM diagnoseWorkspaceAsync failed");
+console.log("ESM ok: dbml parses, diagnoses, tokenizes and loads workspaces; /resolve resolves");
 JS
 
 cat > dbml-cjs.cjs <<'JS'
@@ -214,7 +219,9 @@ try {
   // dbml must share core's ParseError class, not bundle a copy of it.
   if (!(e instanceof core.ParseError)) throw e;
 }
-console.log("CJS ok: dbml parses and diagnoses; /resolve resolves");
+const loaded = dbml.diagnoseWorkspace("/main.dbml", { read: (path) => (path === "/main.dbml" ? "use * from './gone'\n" : undefined) });
+if (loaded.workspace.files.length !== 1 || !(loaded.errors[0]?.error instanceof core.ParseError)) throw new Error("dbml: CJS diagnoseWorkspace failed");
+console.log("CJS ok: dbml parses, diagnoses and loads workspaces; /resolve resolves");
 JS
 
 node esm.mjs
@@ -277,6 +284,10 @@ export const token: DbmlTokenType = "ident";
 import { type DbmlModel, type ModelTable, resolve } from "@parser-kit/dbml/resolve";
 const resolved: { model: DbmlModel; errors: ParseError[] } = resolve(doc);
 export const resolvedTables: ModelTable[] = resolved.model.schemas.flatMap((s) => s.tables);
+import type { DbmlWorkspace, FileError, WorkspaceHost } from "@parser-kit/dbml";
+const host: WorkspaceHost = { read: (path) => (path === "/main.dbml" ? "Table t { id int }" : undefined) };
+export const workspace: DbmlWorkspace = dbml.parseWorkspace("/main.dbml", host);
+export const fileErrors: FileError[] = (await dbml.diagnoseWorkspaceAsync("/main.dbml", host)).errors;
 TS
 cat > dbml-consumer.cts <<'TS'
 import pkg = require("@parser-kit/dbml");
@@ -284,6 +295,7 @@ import resolver = require("@parser-kit/dbml/resolve");
 const result: { ast: pkg.DbmlDocument; errors: unknown[] } = pkg.dbml.diagnose("Table t { id int }");
 export const tables: pkg.Table[] = result.ast.elements.filter((e): e is pkg.Table => e.type === "table");
 export const refs: resolver.ModelRef[] = resolver.resolve(result.ast).model.refs;
+export const files: pkg.DbmlFile[] = pkg.dbml.parseWorkspace("/m.dbml", { read: () => "" }).files;
 TS
 "$ROOT/node_modules/.bin/tsc" --noEmit --strict --module nodenext --moduleResolution nodenext \
   dbml-consumer.mts dbml-consumer.cts
@@ -368,9 +380,11 @@ check_size "@parser-kit/sql/postgres/parser" "$PARSER_SIZE" 58368
 check_size "@parser-kit/sql/postgres" "$POSTGRES_SIZE" 86016
 check_size "@parser-kit/sql" "$ROOT_SIZE" 86016
 check_size "the PostgreSQL printer and formatter (/postgres less /postgres/parser)" $((POSTGRES_SIZE - PARSER_SIZE)) 28672
-# @parser-kit/dbml's whole entry, @parser-kit/core included (13,617 bytes,
-# about 13.6 KB, measured in December 2026; about 13.3 KB at its first release).
-check_size "@parser-kit/dbml" "$(size_of "@parser-kit/dbml")" 16384
+# @parser-kit/dbml's whole entry, @parser-kit/core included: about 13.3 KB at
+# its first release, 15,690 bytes with the DBML 13 syntax, and 16,538 bytes
+# (December 2026) with the workspace loader, which took it over the earlier
+# 16,384-byte budget.
+check_size "@parser-kit/dbml" "$(size_of "@parser-kit/dbml")" 18432
 # The ./resolve entry on its own, the ParseError class it shares with
 # @parser-kit/core included (5,113 bytes when it was added; 7,916 once it
 # resolved Deps, DiagramViews and Metadata; 8,726 with records typing, December 2026). The main entry
