@@ -167,6 +167,17 @@ describe("use recovery", () => {
     expect(ast.elements.map((element) => element.type)).toEqual(["use", "table"]);
   });
 
+  it("resumes only at a use whose * or { is on its own line, like every element's header", () => {
+    // A body line `use` above a line `*` is no element start: no cascade.
+    expect(dbml.diagnose("Table t\n  use\n  *\n}\nTable u {\n  id int\n}").errors.map((error) => error.msg)).toEqual([
+      'Expected "as" or "{" but found "use"',
+    ]);
+    const { ast } = dbml.diagnose(
+      "Tabel t {\n  id int\n}\nuse\n{\n  table a\n} from './a'\nuse { table b } from './b'",
+    );
+    expect(ast.elements.map((element) => element.type === "use" && element.path.value)).toEqual(["./b"]);
+  });
+
   it("resumes at a use after a table missing its {", () => {
     const { ast } = dbml.diagnose("Table t\n  use int\n}\nuse * from './a'\nreuse {\n  table b\n} from './b'");
     expect(ast.elements.map((element) => element.type)).toEqual(["use", "use"]);

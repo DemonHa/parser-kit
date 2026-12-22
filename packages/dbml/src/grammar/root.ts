@@ -58,9 +58,10 @@ export interface DbmlDocument {
 const EXPECTED_ELEMENT = quoteOptions(ELEMENTS.map((element) => `"${element.display}"`));
 
 // Where `diagnose` may resume after a bad element: an element keyword whose
-// line, read ahead, holds a `{` (or, for a short-form `Ref`, a `:`) the way an
-// element header does, and, unless it is `Project` or `Ref`, a name right
-// after it. That keeps body lines such as `note text`, `Note: '…'`,
+// line, read ahead, holds a `{` (or, for a `colonHeader` element such as a
+// short-form `Ref` or `Dep`, a `:`) the way an element header does, and,
+// unless the element's name is optional, a name right after it; or `use` /
+// `reuse` with `*` or `{` right after it on its line. That keeps body lines such as `note text`, `Note: '…'`,
 // `Note { '…' }` or `records (a) { … }`, met while skipping a table whose `{`
 // is missing, from passing for elements.
 //
@@ -93,9 +94,7 @@ const startsElement = (ctx: Ctx, token: Token<TT>, cache?: ScanCache): boolean =
     }
   };
   if (element.importHeader === true) {
-    let n = 1;
-    let next = peekAt(n);
-    while (next !== null && !(next instanceof ParseError) && isNewline(next)) next = peekAt(++n);
+    const next = peekAt(1);
     return next instanceof ParseError || isPunc(next, "*") || isPunc(next, "{");
   }
   if (element.nameOptional !== true) {

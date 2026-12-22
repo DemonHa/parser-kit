@@ -72,6 +72,7 @@ const SEMANTIC_CODES = new Set([
   3098, // DUPLICATE_TABLEGROUP_SETTING
   3100, // DUPLICATE_DEP_SETTING (a Dep body or list key given twice)
   4000, // BINDING_ERROR (unknown table, column, enum or schema)
+  4001, // NONEXISTENT_MODULE (a file a `use` names isn't there: loading, not syntax)
   5001, // CIRCULAR_REF (two refs with the same endpoints)
   5002, // SAME_ENDPOINT (a ref from a column to itself; a Dep edge given twice)
   5003, // DEP_SELF_LOOP
@@ -80,7 +81,6 @@ const SEMANTIC_CODES = new Set([
   5006, // DEP_MIXED_LEVEL
   5007, // UNEQUAL_FIELDS_BINARY_REF
   5008, // CONFLICTING_SETTING (`null` and `not null`)
-  4001, // NONEXISTENT_MODULE (a file a `use` names isn't there: loading, not syntax)
   5009, // TABLE_REAPPEAR_IN_TABLEGROUP
   5012, // DUPLICATE_METADATA_FIELD
 ]);
