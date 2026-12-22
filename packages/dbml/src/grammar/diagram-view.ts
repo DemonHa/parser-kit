@@ -7,6 +7,7 @@ import {
   fail,
   type Ident,
   isPunc,
+  ownEntry,
   type QualifiedName,
   quoteOptions,
   readBody,
@@ -65,7 +66,7 @@ const readEntry = (ctx: Ctx): DiagramViewEntry => {
 const readBlock = (ctx: Ctx): DiagramView["blocks"][number] => {
   if (isPunc(ctx.peek(), "*")) return { type: "all", span: { ...ctx.next()!.position } };
   const token = ctx.peek();
-  const category = token?.type === "ident" ? CATEGORIES[token.value] : undefined;
+  const category = token?.type === "ident" ? ownEntry(CATEGORIES, token.value) : undefined;
   if (category === undefined) return fail(ctx, EXPECTED_BLOCK);
   const start = ctx.position();
   ctx.next();

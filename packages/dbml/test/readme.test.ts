@@ -300,6 +300,34 @@ records users(id, name) [example] {
     expect(accepts("Table t [owner: data_team] {\n  id int\n}")).toBe(false);
   });
 
+  it("reads Metadata for each kind, names of one to three parts and custom-property values", () => {
+    const doc = stripSpans(
+      dbml.parse(
+        "Metadata Table users {\n  owner: 'scott'\n}\nmetadata column auth.users.id {\n  pii: true\n  n: -1\n  c: #fff\n  z: none\n}",
+      ),
+    );
+    expect(doc.elements).toEqual([
+      {
+        type: "metadata",
+        target: "table",
+        name: [{ value: "users" }],
+        items: [{ type: "property", key: { value: "owner" }, value: { kind: "string", value: "scott" } }],
+      },
+      {
+        type: "metadata",
+        target: "column",
+        name: [{ value: "auth" }, { value: "users" }, { value: "id" }],
+        items: [
+          { type: "property", key: { value: "pii" }, value: { kind: "boolean", value: true } },
+          { type: "property", key: { value: "n" }, value: { kind: "number", value: -1 } },
+          { type: "property", key: { value: "c" }, value: { kind: "color", value: "#fff" } },
+          { type: "property", key: { value: "z" }, value: { kind: "identifier", value: { value: "none" } } },
+        ],
+      },
+    ]);
+    expect(accepts("Metadata Table a {\n  k: word\n}")).toBe(false);
+  });
+
   it("reads the listed lexical forms", () => {
     const doc = dbml.parse(
       "// line\r\nTable bảng { /* block */ 2fa_code int [note: '''\r\n  multi\r\n  line'''] }\r\n" +
@@ -472,6 +500,11 @@ describe("README differences from @dbml/core", () => {
     "DiagramView v {\n  Tables x { a }\n}",
     "DiagramView v [] {}",
     "DiagramView v {\n  Tables [] { a }\n}",
+    "Table a {\n  id int\n}\nMetadata Table a as A {\n  k: 1\n}",
+    "Table a {\n  id int\n}\nMetadata Table a [k: 1] {\n  j: 2\n}",
+    "Metadata Column x.s.b.id {\n  k: 1\n}",
+    "Table a {\n  id int\n}\nMetadata Table a {\n  note: 'x' 'y'\n}",
+    "Table a {\n  id int\n}\nMetadata Table a {\n  headercolor: #fff #000\n}",
     "Table t {\n  id int [default: --1]\n}",
     "Table t {\n  id int [default: - -1]\n}",
     "Table t {\n  id int(1)(2)\n}",
@@ -491,6 +524,8 @@ describe("README differences from @dbml/core", () => {
     "Table a\r\n[note: 'x'] {\n  id int\n}",
     "Table t {\n  id int\n  indexes {\n    (id)// c\n[unique]\n  }\n}",
     "Project p {\n  table: 'x'\n}",
+    "Table a {\n  id int\n}\nMetadata Table a {\n  c: #zz\n}",
+    "Table a {\n  id int\n}\nMetadata Table a {\n  headercolor: #ffff\n}",
     "DiagramView v {\n  Tables/* c */{ a }\n}",
     "Table t [headercolor: #3a5x] {\n  id int\n}",
     "Table t {\n  id int\n  indexes {\n    id [unique, unique]\n  }\n}",
@@ -536,12 +571,10 @@ describe("README differences from @dbml/core", () => {
 });
 
 describe("README not yet supported", () => {
-  it.each([
-    "Metadata Table t {\n  k: 'v'\n}",
-    "use * from './f'",
-    "reuse * from './f'",
-    "---\ndiagram_type: arch\n---\nServer api",
-  ])("rejects %j", (text) => {
-    expect(accepts(text)).toBe(false);
-  });
+  it.each(["use * from './f'", "reuse * from './f'", "---\ndiagram_type: arch\n---\nServer api"])(
+    "rejects %j",
+    (text) => {
+      expect(accepts(text)).toBe(false);
+    },
+  );
 });

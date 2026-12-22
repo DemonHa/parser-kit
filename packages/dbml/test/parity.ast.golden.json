@@ -43187,6 +43187,1890 @@
     }
   },
   {
+    "name": "metadata blocks",
+    "source": "Table users {\n  id int [pk]\n  email varchar\n}\nTable posts {\n  id int\n  user_id int\n}\nTableGroup g1 {\n  users\n}\nNote reminder {\n  'Check the owners'\n}\nRef user_posts: posts.user_id > users.id\nDep posts_staging {\n  users -> posts\n}\n\nMetadata Table users {\n  owner: 'scott'\n  note: 'scott is the owner'\n}\nMetadata Column users.id {\n  pii: true\n  masking: 'partial'\n}\nMetadata TableGroup g1 {\n  team: 'growth'\n  color: #3498DB\n}\nMetadata Note reminder {\n  author: \"docs\"\n}\nMetadata Ref user_posts {\n  owner: 'reporting'\n  critical: true\n}\nMetadata Dep posts_staging {\n  owner: 'analytics'\n  lag_hours: 24\n  ratio: -0.5\n  hidden: none\n}\n",
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "users",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 6
+                },
+                "end": {
+                  "row": 1,
+                  "col": 11
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 4
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "int",
+                    "span": {
+                      "start": {
+                        "row": 2,
+                        "col": 5
+                      },
+                      "end": {
+                        "row": 2,
+                        "col": 8
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 5
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 8
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 8
+                  }
+                }
+              },
+              "settings": [
+                {
+                  "kind": "pk",
+                  "spelling": "pk",
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 10
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 12
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 2
+                },
+                "end": {
+                  "row": 2,
+                  "col": 13
+                }
+              }
+            },
+            {
+              "type": "column",
+              "name": {
+                "value": "email",
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 7
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "varchar",
+                    "span": {
+                      "start": {
+                        "row": 3,
+                        "col": 8
+                      },
+                      "end": {
+                        "row": 3,
+                        "col": 15
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 3,
+                      "col": 8
+                    },
+                    "end": {
+                      "row": 3,
+                      "col": 15
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 8
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 15
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 3,
+                  "col": 2
+                },
+                "end": {
+                  "row": 3,
+                  "col": 15
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 4,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "posts",
+              "span": {
+                "start": {
+                  "row": 5,
+                  "col": 6
+                },
+                "end": {
+                  "row": 5,
+                  "col": 11
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 5,
+                "col": 6
+              },
+              "end": {
+                "row": 5,
+                "col": 11
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 6,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 6,
+                    "col": 4
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "int",
+                    "span": {
+                      "start": {
+                        "row": 6,
+                        "col": 5
+                      },
+                      "end": {
+                        "row": 6,
+                        "col": 8
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 6,
+                      "col": 5
+                    },
+                    "end": {
+                      "row": 6,
+                      "col": 8
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 6,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 6,
+                    "col": 8
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 6,
+                  "col": 2
+                },
+                "end": {
+                  "row": 6,
+                  "col": 8
+                }
+              }
+            },
+            {
+              "type": "column",
+              "name": {
+                "value": "user_id",
+                "span": {
+                  "start": {
+                    "row": 7,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 7,
+                    "col": 9
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "int",
+                    "span": {
+                      "start": {
+                        "row": 7,
+                        "col": 10
+                      },
+                      "end": {
+                        "row": 7,
+                        "col": 13
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 7,
+                      "col": 10
+                    },
+                    "end": {
+                      "row": 7,
+                      "col": 13
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 7,
+                    "col": 10
+                  },
+                  "end": {
+                    "row": 7,
+                    "col": 13
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 7,
+                  "col": 2
+                },
+                "end": {
+                  "row": 7,
+                  "col": 13
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 5,
+              "col": 0
+            },
+            "end": {
+              "row": 8,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "tableGroup",
+          "name": {
+            "value": "g1",
+            "span": {
+              "start": {
+                "row": 9,
+                "col": 11
+              },
+              "end": {
+                "row": 9,
+                "col": 13
+              }
+            }
+          },
+          "settings": [],
+          "items": [
+            {
+              "type": "member",
+              "schema": null,
+              "name": {
+                "value": "users",
+                "span": {
+                  "start": {
+                    "row": 10,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 10,
+                    "col": 7
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 10,
+                  "col": 2
+                },
+                "end": {
+                  "row": 10,
+                  "col": 7
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 9,
+              "col": 0
+            },
+            "end": {
+              "row": 11,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "stickyNote",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "reminder",
+              "span": {
+                "start": {
+                  "row": 12,
+                  "col": 5
+                },
+                "end": {
+                  "row": 12,
+                  "col": 13
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 12,
+                "col": 5
+              },
+              "end": {
+                "row": 12,
+                "col": 13
+              }
+            }
+          },
+          "settings": [],
+          "value": {
+            "kind": "string",
+            "value": "Check the owners",
+            "span": {
+              "start": {
+                "row": 13,
+                "col": 2
+              },
+              "end": {
+                "row": 13,
+                "col": 20
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 12,
+              "col": 0
+            },
+            "end": {
+              "row": 14,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "ref",
+          "name": {
+            "value": "user_posts",
+            "span": {
+              "start": {
+                "row": 15,
+                "col": 4
+              },
+              "end": {
+                "row": 15,
+                "col": 14
+              }
+            }
+          },
+          "form": "short",
+          "left": {
+            "table": {
+              "schema": null,
+              "name": {
+                "value": "posts",
+                "span": {
+                  "start": {
+                    "row": 15,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 15,
+                    "col": 21
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 15,
+                  "col": 16
+                },
+                "end": {
+                  "row": 15,
+                  "col": 21
+                }
+              }
+            },
+            "columns": [
+              {
+                "value": "user_id",
+                "span": {
+                  "start": {
+                    "row": 15,
+                    "col": 22
+                  },
+                  "end": {
+                    "row": 15,
+                    "col": 29
+                  }
+                }
+              }
+            ],
+            "composite": false,
+            "span": {
+              "start": {
+                "row": 15,
+                "col": 16
+              },
+              "end": {
+                "row": 15,
+                "col": 29
+              }
+            }
+          },
+          "relation": {
+            "op": ">",
+            "span": {
+              "start": {
+                "row": 15,
+                "col": 30
+              },
+              "end": {
+                "row": 15,
+                "col": 31
+              }
+            }
+          },
+          "right": {
+            "table": {
+              "schema": null,
+              "name": {
+                "value": "users",
+                "span": {
+                  "start": {
+                    "row": 15,
+                    "col": 32
+                  },
+                  "end": {
+                    "row": 15,
+                    "col": 37
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 15,
+                  "col": 32
+                },
+                "end": {
+                  "row": 15,
+                  "col": 37
+                }
+              }
+            },
+            "columns": [
+              {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 15,
+                    "col": 38
+                  },
+                  "end": {
+                    "row": 15,
+                    "col": 40
+                  }
+                }
+              }
+            ],
+            "composite": false,
+            "span": {
+              "start": {
+                "row": 15,
+                "col": 32
+              },
+              "end": {
+                "row": 15,
+                "col": 40
+              }
+            }
+          },
+          "settings": [],
+          "span": {
+            "start": {
+              "row": 15,
+              "col": 0
+            },
+            "end": {
+              "row": 15,
+              "col": 40
+            }
+          }
+        },
+        {
+          "type": "dep",
+          "name": {
+            "value": "posts_staging",
+            "span": {
+              "start": {
+                "row": 16,
+                "col": 4
+              },
+              "end": {
+                "row": 16,
+                "col": 17
+              }
+            }
+          },
+          "form": "long",
+          "settings": [],
+          "items": [
+            {
+              "type": "edge",
+              "from": {
+                "path": [
+                  {
+                    "value": "users",
+                    "span": {
+                      "start": {
+                        "row": 17,
+                        "col": 2
+                      },
+                      "end": {
+                        "row": 17,
+                        "col": 7
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 17,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 17,
+                    "col": 7
+                  }
+                }
+              },
+              "arrow": "->",
+              "to": {
+                "path": [
+                  {
+                    "value": "posts",
+                    "span": {
+                      "start": {
+                        "row": 17,
+                        "col": 11
+                      },
+                      "end": {
+                        "row": 17,
+                        "col": 16
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 17,
+                    "col": 11
+                  },
+                  "end": {
+                    "row": 17,
+                    "col": 16
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 17,
+                  "col": 2
+                },
+                "end": {
+                  "row": 17,
+                  "col": 16
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 16,
+              "col": 0
+            },
+            "end": {
+              "row": 18,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "metadata",
+          "target": "table",
+          "name": [
+            {
+              "value": "users",
+              "span": {
+                "start": {
+                  "row": 20,
+                  "col": 15
+                },
+                "end": {
+                  "row": 20,
+                  "col": 20
+                }
+              }
+            }
+          ],
+          "items": [
+            {
+              "type": "property",
+              "key": {
+                "value": "owner",
+                "span": {
+                  "start": {
+                    "row": 21,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 21,
+                    "col": 7
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "scott",
+                "span": {
+                  "start": {
+                    "row": 21,
+                    "col": 9
+                  },
+                  "end": {
+                    "row": 21,
+                    "col": 16
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 21,
+                  "col": 2
+                },
+                "end": {
+                  "row": 21,
+                  "col": 16
+                }
+              }
+            },
+            {
+              "type": "property",
+              "key": {
+                "value": "note",
+                "span": {
+                  "start": {
+                    "row": 22,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 22,
+                    "col": 6
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "scott is the owner",
+                "span": {
+                  "start": {
+                    "row": 22,
+                    "col": 8
+                  },
+                  "end": {
+                    "row": 22,
+                    "col": 28
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 22,
+                  "col": 2
+                },
+                "end": {
+                  "row": 22,
+                  "col": 28
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 20,
+              "col": 0
+            },
+            "end": {
+              "row": 23,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "metadata",
+          "target": "column",
+          "name": [
+            {
+              "value": "users",
+              "span": {
+                "start": {
+                  "row": 24,
+                  "col": 16
+                },
+                "end": {
+                  "row": 24,
+                  "col": 21
+                }
+              }
+            },
+            {
+              "value": "id",
+              "span": {
+                "start": {
+                  "row": 24,
+                  "col": 22
+                },
+                "end": {
+                  "row": 24,
+                  "col": 24
+                }
+              }
+            }
+          ],
+          "items": [
+            {
+              "type": "property",
+              "key": {
+                "value": "pii",
+                "span": {
+                  "start": {
+                    "row": 25,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 25,
+                    "col": 5
+                  }
+                }
+              },
+              "value": {
+                "kind": "boolean",
+                "value": true,
+                "span": {
+                  "start": {
+                    "row": 25,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 25,
+                    "col": 11
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 25,
+                  "col": 2
+                },
+                "end": {
+                  "row": 25,
+                  "col": 11
+                }
+              }
+            },
+            {
+              "type": "property",
+              "key": {
+                "value": "masking",
+                "span": {
+                  "start": {
+                    "row": 26,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 26,
+                    "col": 9
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "partial",
+                "span": {
+                  "start": {
+                    "row": 26,
+                    "col": 11
+                  },
+                  "end": {
+                    "row": 26,
+                    "col": 20
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 26,
+                  "col": 2
+                },
+                "end": {
+                  "row": 26,
+                  "col": 20
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 24,
+              "col": 0
+            },
+            "end": {
+              "row": 27,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "metadata",
+          "target": "tableGroup",
+          "name": [
+            {
+              "value": "g1",
+              "span": {
+                "start": {
+                  "row": 28,
+                  "col": 20
+                },
+                "end": {
+                  "row": 28,
+                  "col": 22
+                }
+              }
+            }
+          ],
+          "items": [
+            {
+              "type": "property",
+              "key": {
+                "value": "team",
+                "span": {
+                  "start": {
+                    "row": 29,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 29,
+                    "col": 6
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "growth",
+                "span": {
+                  "start": {
+                    "row": 29,
+                    "col": 8
+                  },
+                  "end": {
+                    "row": 29,
+                    "col": 16
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 29,
+                  "col": 2
+                },
+                "end": {
+                  "row": 29,
+                  "col": 16
+                }
+              }
+            },
+            {
+              "type": "property",
+              "key": {
+                "value": "color",
+                "span": {
+                  "start": {
+                    "row": 30,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 30,
+                    "col": 7
+                  }
+                }
+              },
+              "value": {
+                "kind": "color",
+                "value": "#3498DB",
+                "span": {
+                  "start": {
+                    "row": 30,
+                    "col": 9
+                  },
+                  "end": {
+                    "row": 30,
+                    "col": 16
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 30,
+                  "col": 2
+                },
+                "end": {
+                  "row": 30,
+                  "col": 16
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 28,
+              "col": 0
+            },
+            "end": {
+              "row": 31,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "metadata",
+          "target": "note",
+          "name": [
+            {
+              "value": "reminder",
+              "span": {
+                "start": {
+                  "row": 32,
+                  "col": 14
+                },
+                "end": {
+                  "row": 32,
+                  "col": 22
+                }
+              }
+            }
+          ],
+          "items": [
+            {
+              "type": "property",
+              "key": {
+                "value": "author",
+                "span": {
+                  "start": {
+                    "row": 33,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 33,
+                    "col": 8
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "docs",
+                "doubleQuoted": true,
+                "span": {
+                  "start": {
+                    "row": 33,
+                    "col": 10
+                  },
+                  "end": {
+                    "row": 33,
+                    "col": 16
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 33,
+                  "col": 2
+                },
+                "end": {
+                  "row": 33,
+                  "col": 16
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 32,
+              "col": 0
+            },
+            "end": {
+              "row": 34,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "metadata",
+          "target": "ref",
+          "name": [
+            {
+              "value": "user_posts",
+              "span": {
+                "start": {
+                  "row": 35,
+                  "col": 13
+                },
+                "end": {
+                  "row": 35,
+                  "col": 23
+                }
+              }
+            }
+          ],
+          "items": [
+            {
+              "type": "property",
+              "key": {
+                "value": "owner",
+                "span": {
+                  "start": {
+                    "row": 36,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 36,
+                    "col": 7
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "reporting",
+                "span": {
+                  "start": {
+                    "row": 36,
+                    "col": 9
+                  },
+                  "end": {
+                    "row": 36,
+                    "col": 20
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 36,
+                  "col": 2
+                },
+                "end": {
+                  "row": 36,
+                  "col": 20
+                }
+              }
+            },
+            {
+              "type": "property",
+              "key": {
+                "value": "critical",
+                "span": {
+                  "start": {
+                    "row": 37,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 37,
+                    "col": 10
+                  }
+                }
+              },
+              "value": {
+                "kind": "boolean",
+                "value": true,
+                "span": {
+                  "start": {
+                    "row": 37,
+                    "col": 12
+                  },
+                  "end": {
+                    "row": 37,
+                    "col": 16
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 37,
+                  "col": 2
+                },
+                "end": {
+                  "row": 37,
+                  "col": 16
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 35,
+              "col": 0
+            },
+            "end": {
+              "row": 38,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "metadata",
+          "target": "dep",
+          "name": [
+            {
+              "value": "posts_staging",
+              "span": {
+                "start": {
+                  "row": 39,
+                  "col": 13
+                },
+                "end": {
+                  "row": 39,
+                  "col": 26
+                }
+              }
+            }
+          ],
+          "items": [
+            {
+              "type": "property",
+              "key": {
+                "value": "owner",
+                "span": {
+                  "start": {
+                    "row": 40,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 40,
+                    "col": 7
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "analytics",
+                "span": {
+                  "start": {
+                    "row": 40,
+                    "col": 9
+                  },
+                  "end": {
+                    "row": 40,
+                    "col": 20
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 40,
+                  "col": 2
+                },
+                "end": {
+                  "row": 40,
+                  "col": 20
+                }
+              }
+            },
+            {
+              "type": "property",
+              "key": {
+                "value": "lag_hours",
+                "span": {
+                  "start": {
+                    "row": 41,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 41,
+                    "col": 11
+                  }
+                }
+              },
+              "value": {
+                "kind": "number",
+                "value": 24,
+                "span": {
+                  "start": {
+                    "row": 41,
+                    "col": 13
+                  },
+                  "end": {
+                    "row": 41,
+                    "col": 15
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 41,
+                  "col": 2
+                },
+                "end": {
+                  "row": 41,
+                  "col": 15
+                }
+              }
+            },
+            {
+              "type": "property",
+              "key": {
+                "value": "ratio",
+                "span": {
+                  "start": {
+                    "row": 42,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 42,
+                    "col": 7
+                  }
+                }
+              },
+              "value": {
+                "kind": "number",
+                "value": -0.5,
+                "raw": "-0.5",
+                "span": {
+                  "start": {
+                    "row": 42,
+                    "col": 9
+                  },
+                  "end": {
+                    "row": 42,
+                    "col": 13
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 42,
+                  "col": 2
+                },
+                "end": {
+                  "row": 42,
+                  "col": 13
+                }
+              }
+            },
+            {
+              "type": "property",
+              "key": {
+                "value": "hidden",
+                "span": {
+                  "start": {
+                    "row": 43,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 43,
+                    "col": 8
+                  }
+                }
+              },
+              "value": {
+                "kind": "identifier",
+                "value": {
+                  "value": "none",
+                  "span": {
+                    "start": {
+                      "row": 43,
+                      "col": 10
+                    },
+                    "end": {
+                      "row": 43,
+                      "col": 14
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 43,
+                    "col": 10
+                  },
+                  "end": {
+                    "row": 43,
+                    "col": 14
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 43,
+                  "col": 2
+                },
+                "end": {
+                  "row": 43,
+                  "col": 14
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 39,
+              "col": 0
+            },
+            "end": {
+              "row": 44,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 44,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "metadata layout",
+    "source": "Table s.orders {\n  id int\n}\n\nmetadata table s.orders { owner: 'x' }\nMETADATA COLUMN\n  s.orders.id\n{\n  pii\n    : false\n  tag:\n    'id'\n}\nMetadata Table s.orders {}\n",
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "table",
+          "name": {
+            "schema": {
+              "value": "s",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 6
+                },
+                "end": {
+                  "row": 1,
+                  "col": 7
+                }
+              }
+            },
+            "name": {
+              "value": "orders",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 8
+                },
+                "end": {
+                  "row": 1,
+                  "col": 14
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 14
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 4
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "int",
+                    "span": {
+                      "start": {
+                        "row": 2,
+                        "col": 5
+                      },
+                      "end": {
+                        "row": 2,
+                        "col": 8
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 5
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 8
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 8
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 2
+                },
+                "end": {
+                  "row": 2,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "metadata",
+          "target": "table",
+          "name": [
+            {
+              "value": "s",
+              "span": {
+                "start": {
+                  "row": 5,
+                  "col": 15
+                },
+                "end": {
+                  "row": 5,
+                  "col": 16
+                }
+              }
+            },
+            {
+              "value": "orders",
+              "span": {
+                "start": {
+                  "row": 5,
+                  "col": 17
+                },
+                "end": {
+                  "row": 5,
+                  "col": 23
+                }
+              }
+            }
+          ],
+          "items": [
+            {
+              "type": "property",
+              "key": {
+                "value": "owner",
+                "span": {
+                  "start": {
+                    "row": 5,
+                    "col": 26
+                  },
+                  "end": {
+                    "row": 5,
+                    "col": 31
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "x",
+                "span": {
+                  "start": {
+                    "row": 5,
+                    "col": 33
+                  },
+                  "end": {
+                    "row": 5,
+                    "col": 36
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 5,
+                  "col": 26
+                },
+                "end": {
+                  "row": 5,
+                  "col": 36
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 5,
+              "col": 0
+            },
+            "end": {
+              "row": 5,
+              "col": 38
+            }
+          }
+        },
+        {
+          "type": "metadata",
+          "target": "column",
+          "name": [
+            {
+              "value": "s",
+              "span": {
+                "start": {
+                  "row": 7,
+                  "col": 2
+                },
+                "end": {
+                  "row": 7,
+                  "col": 3
+                }
+              }
+            },
+            {
+              "value": "orders",
+              "span": {
+                "start": {
+                  "row": 7,
+                  "col": 4
+                },
+                "end": {
+                  "row": 7,
+                  "col": 10
+                }
+              }
+            },
+            {
+              "value": "id",
+              "span": {
+                "start": {
+                  "row": 7,
+                  "col": 11
+                },
+                "end": {
+                  "row": 7,
+                  "col": 13
+                }
+              }
+            }
+          ],
+          "items": [
+            {
+              "type": "property",
+              "key": {
+                "value": "pii",
+                "span": {
+                  "start": {
+                    "row": 9,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 9,
+                    "col": 5
+                  }
+                }
+              },
+              "value": {
+                "kind": "boolean",
+                "value": false,
+                "span": {
+                  "start": {
+                    "row": 10,
+                    "col": 6
+                  },
+                  "end": {
+                    "row": 10,
+                    "col": 11
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 9,
+                  "col": 2
+                },
+                "end": {
+                  "row": 10,
+                  "col": 11
+                }
+              }
+            },
+            {
+              "type": "property",
+              "key": {
+                "value": "tag",
+                "span": {
+                  "start": {
+                    "row": 11,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 11,
+                    "col": 5
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 12,
+                    "col": 4
+                  },
+                  "end": {
+                    "row": 12,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 11,
+                  "col": 2
+                },
+                "end": {
+                  "row": 12,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 6,
+              "col": 0
+            },
+            "end": {
+              "row": 13,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "metadata",
+          "target": "table",
+          "name": [
+            {
+              "value": "s",
+              "span": {
+                "start": {
+                  "row": 14,
+                  "col": 15
+                },
+                "end": {
+                  "row": 14,
+                  "col": 16
+                }
+              }
+            },
+            {
+              "value": "orders",
+              "span": {
+                "start": {
+                  "row": 14,
+                  "col": 17
+                },
+                "end": {
+                  "row": 14,
+                  "col": 23
+                }
+              }
+            }
+          ],
+          "items": [],
+          "span": {
+            "start": {
+              "row": 14,
+              "col": 0
+            },
+            "end": {
+              "row": 14,
+              "col": 26
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 14,
+          "col": 26
+        }
+      }
+    }
+  },
+  {
     "name": "keywords and settings in any case",
     "source": "PROJECT p {\n  NOTE: 'upper-case project note'\n}\nTABLE orders [HEADERCOLOR: #fff] {\n  \"order id\" int [PK]\n  Status varchar [NOT NULL, DEFAULT: 'new']\n  INDEXES {\n    \"order id\" [NAME: 'i', TYPE: hash, UNIQUE]\n    (\"order id\", `1`)\n  }\n  CHECKS {\n    `\"order id\" > 0`\n  }\n}\nTABLE items {\n  order_id int\n}\nREF: items.order_id > orders.\"order id\" [DELETE: CASCADE, UPDATE: NO ACTION]\nTABLEGROUP g {\n  orders\n}\nENUM e {\n  a\n}\nTABLEPARTIAL p {\n  x int\n}\nNOTE sticky {\n  'shouting'\n}\nRECORDS items(order_id) {\n  1\n}\n",
     "ast": {

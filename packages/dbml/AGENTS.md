@@ -25,7 +25,7 @@ The layout below is where code goes; a new construct follows it.
     `frontMatter` token.
   - `grammar/` — one module per construct (`table.ts`, `column.ts`, `ref.ts`,
     `enum.ts`, `project.ts`, `note.ts`, `indexes.ts`, `group.ts`,
-    `partial.ts`, `injection.ts`, `records.ts`, `front-matter.ts`, `dep.ts`, `diagram-view.ts`), the shared rules in `common.ts` (names,
+    `partial.ts`, `injection.ts`, `records.ts`, `front-matter.ts`, `dep.ts`, `diagram-view.ts`, `metadata.ts`), the shared rules in `common.ts` (names,
     strings, values, the settings framework, the `{ … }` body reader and
     `defineElement`), `recovery.ts` (what `diagnose` skips after an error, and
     which errors it drops as cascades), and two registries: `root.ts`
@@ -92,7 +92,8 @@ fixtures reach the tarball.
   include their quotes. Identifiers keep their raw case and a `quoted?: true`
   flag; the one exception is the key of a known `key: value` setting stored
   as a `property` (`headercolor`, a Ref's `color`, an index's `name` and
-  `type`, a check's `name`), which is lowercased so it reads like the other
+  `type`, a check's `name`, a Dep body's `color`, a Metadata kind's known
+  keys), which is lowercased so it reads like the other
   known settings. Settings are an ordered list in source order, duplicates kept. Fields
   that existed when a node was introduced are always present (`null` or `[]`
   when absent); fields added later are optional and left out when absent, so
