@@ -1843,3 +1843,463 @@ export const MALFORMED: Sample[] = [
     dbml: "Table a {\n  id int $\n  name text\n}\n@\nTable b {\n  id int [default: `now()]\n  x int\n}\n",
   },
 ];
+
+/** A `SEMANTIC` entry: valid syntax, rejected by `@dbml/core`'s validator or model with `code`. */
+export type SemanticSample = Sample & {
+  /** The `@dbml/core` error code it raises; `-1` for an error from its model, which has none. */
+  code: number;
+};
+
+/**
+ * Documents that parse, but that `@dbml/core` rejects as invalid: one
+ * semantic error each, tagged with the code `@dbml/core` reports. `resolve()`
+ * must report an error on each (`resolve.differential.test.ts`). Not part of
+ * the parity goldens or the benchmarks.
+ */
+export const SEMANTIC: SemanticSample[] = [
+  // --- Names defined twice ---
+  {
+    name: "semantic: table defined twice",
+    category: "names",
+    code: 3003,
+    dbml: "Table users {\n  id int\n}\n\nTable users {\n  id int\n}\n",
+  },
+  {
+    name: "semantic: table defined twice, once with public",
+    category: "names",
+    code: 3003,
+    dbml: "Table public.users {\n  id int\n}\n\nTable users {\n  id int\n}\n",
+  },
+  {
+    name: "semantic: table alias used twice",
+    category: "names",
+    code: 3003,
+    dbml: "Table users as U {\n  id int\n}\n\nTable posts as U {\n  id int\n}\n",
+  },
+  {
+    name: "semantic: table alias is another table's name",
+    category: "names",
+    code: 3003,
+    dbml: "Table users as posts {\n  id int\n}\n\nTable posts {\n  id int\n}\n",
+  },
+  {
+    name: "semantic: enum defined twice",
+    category: "names",
+    code: 3003,
+    dbml: "enum s.status {\n  active\n}\n\nenum s.status {\n  inactive\n}\n",
+  },
+  {
+    name: "semantic: enum alias is another enum's name",
+    category: "names",
+    code: 3003,
+    dbml: "enum status as kind {\n  a\n}\n\nenum kind {\n  b\n}\n",
+  },
+  {
+    name: "semantic: enum value defined twice",
+    category: "names",
+    code: 3023,
+    dbml: "enum status {\n  active\n  inactive\n  active\n}\n",
+  },
+  {
+    name: "semantic: column defined twice",
+    category: "names",
+    code: 3023,
+    dbml: "Table users {\n  id int [pk]\n  email varchar\n  id bigint\n}\n",
+  },
+  {
+    name: "semantic: partial column defined twice",
+    category: "names",
+    code: 3023,
+    dbml: "TablePartial stamps {\n  created_at timestamp\n  created_at date\n}\n",
+  },
+  {
+    name: "semantic: table group defined twice",
+    category: "names",
+    code: 3003,
+    dbml: "Table a {\n  id int\n}\n\nTable b {\n  id int\n}\n\nTableGroup g {\n  a\n}\n\nTableGroup g {\n  b\n}\n",
+  },
+  {
+    name: "semantic: sticky note defined twice",
+    category: "names",
+    code: 3003,
+    dbml: "Note todo {\n  'first'\n}\n\nNote todo {\n  'second'\n}\n",
+  },
+  {
+    name: "semantic: sticky notes with the same name in two schemas",
+    category: "names",
+    code: -1,
+    dbml: "Note s.todo {\n  'first'\n}\n\nNote todo {\n  'second'\n}\n",
+  },
+  {
+    name: "semantic: table partial defined twice",
+    category: "names",
+    code: 3003,
+    dbml: "TablePartial p {\n  a int\n}\n\nTablePartial p {\n  b int\n}\n",
+  },
+  {
+    name: "semantic: project defined twice",
+    category: "names",
+    code: 3061,
+    dbml: "Project one {\n  database_type: 'PostgreSQL'\n}\n\nProject two {\n  database_type: 'MySQL'\n}\n",
+  },
+
+  // --- Names that don't resolve ---
+  {
+    name: "semantic: ref to an unknown table",
+    category: "references",
+    code: 4000,
+    dbml: "Table users {\n  id int\n}\n\nRef: users.id < posts.user_id\n",
+  },
+  {
+    name: "semantic: ref to an unknown column",
+    category: "references",
+    code: 4000,
+    dbml: "Table users {\n  id int\n}\n\nTable posts {\n  user_id int\n}\n\nRef: users.uid < posts.user_id\n",
+  },
+  {
+    name: "semantic: ref to an unknown schema",
+    category: "references",
+    code: 4000,
+    dbml: "Table users {\n  id int\n}\n\nRef: users.id < auth.users.id\n",
+  },
+  {
+    name: "semantic: ref to a schema-qualified table without its schema",
+    category: "references",
+    code: 4000,
+    dbml: "Table auth.users {\n  id int\n}\n\nTable posts {\n  user_id int\n}\n\nRef: posts.user_id > users.id\n",
+  },
+  {
+    name: "semantic: ref through an alias with a schema",
+    category: "references",
+    code: 4000,
+    dbml: "Table auth.users as U {\n  id int\n}\n\nTable posts {\n  user_id int\n}\n\nRef: posts.user_id > auth.U.id\n",
+  },
+  {
+    name: "semantic: inline ref to an unknown table",
+    category: "references",
+    code: 4000,
+    dbml: "Table posts {\n  id int\n  user_id int [ref: > users.id]\n}\n",
+  },
+  {
+    name: "semantic: inline ref in an unused partial to an unknown table",
+    category: "references",
+    code: 4000,
+    dbml: "TablePartial owned {\n  owner_id int [ref: > users.id]\n}\n",
+  },
+  {
+    name: "semantic: ref to a column of a partial the table doesn't inject",
+    category: "references",
+    code: 4000,
+    dbml: "TablePartial stamps {\n  created_at timestamp\n}\n\nTable t {\n  id int\n}\n\nTable u {\n  at timestamp\n}\n\nRef: t.created_at > u.at\n",
+  },
+  {
+    name: "semantic: index on an unknown column",
+    category: "references",
+    code: 4000,
+    dbml: "Table users {\n  id int\n  indexes {\n    (id, email) [unique]\n  }\n}\n",
+  },
+  {
+    name: "semantic: partial index on a column only the table has",
+    category: "references",
+    code: 4000,
+    dbml: "TablePartial p {\n  a int\n  indexes {\n    b\n  }\n}\n\nTable t {\n  b int\n  ~p\n}\n",
+  },
+  {
+    name: "semantic: unknown partial injected",
+    category: "references",
+    code: 4000,
+    dbml: "Table users {\n  id int\n  ~timestamps\n}\n",
+  },
+  {
+    name: "semantic: partial injected by the wrong case",
+    category: "references",
+    code: 4000,
+    dbml: "TablePartial stamps {\n  at timestamp\n}\n\nTable t {\n  id int\n  ~Stamps\n}\n",
+  },
+  {
+    name: "semantic: table group member unknown",
+    category: "references",
+    code: 4000,
+    dbml: "Table users {\n  id int\n}\n\nTableGroup core {\n  users\n  accounts\n}\n",
+  },
+  {
+    name: "semantic: table group member written as an alias in public",
+    category: "references",
+    code: -1,
+    dbml: "Table s.users as U {\n  id int\n}\n\nTableGroup g {\n  public.U\n}\n",
+  },
+  {
+    name: "semantic: records for an unknown table",
+    category: "references",
+    code: 4000,
+    dbml: "records users(id) {\n  1\n}\n",
+  },
+  {
+    name: "semantic: records for an unknown column",
+    category: "references",
+    code: 4000,
+    dbml: "Table users {\n  id int\n}\n\nrecords users(id, name) {\n  1, 'a'\n}\n",
+  },
+  {
+    name: "semantic: records in a table for an unknown column",
+    category: "references",
+    code: 4000,
+    dbml: "Table users {\n  id int\n  records (id, name) {\n    1, 'a'\n  }\n}\n",
+  },
+  {
+    name: "semantic: default naming an unknown enum",
+    category: "references",
+    code: 4000,
+    dbml: "Table users {\n  status varchar [default: status.active]\n}\n",
+  },
+  {
+    name: "semantic: default naming an unknown enum value",
+    category: "references",
+    code: 4000,
+    dbml: "enum status {\n  active\n}\n\nTable users {\n  status status [default: status.deleted]\n}\n",
+  },
+
+  // --- Refs ---
+  {
+    name: "semantic: ref with endpoints of different arity",
+    category: "refs",
+    code: 5007,
+    dbml: "Table a {\n  x int\n  y int\n}\n\nTable b {\n  x int\n}\n\nRef: a.(x, y) > b.x\n",
+  },
+  {
+    name: "semantic: ref from a column to itself",
+    category: "refs",
+    code: 5002,
+    dbml: "Table a {\n  x int\n}\n\nRef: a.x > a.x\n",
+  },
+  {
+    name: "semantic: ref to itself through an alias",
+    category: "refs",
+    code: 5002,
+    dbml: "Table a as A {\n  x int\n}\n\nRef: a.x - A.x\n",
+  },
+  {
+    name: "semantic: inline ref to its own column",
+    category: "refs",
+    code: 5002,
+    dbml: "Table a {\n  x int [ref: > a.x]\n}\n",
+  },
+  {
+    name: "semantic: two refs with the same endpoints",
+    category: "refs",
+    code: 5001,
+    dbml: "Table a {\n  x int\n}\n\nTable b {\n  y int\n}\n\nRef: a.x > b.y\nRef: b.y < a.x\n",
+  },
+  {
+    name: "semantic: a ref and an inline ref with the same endpoints",
+    category: "refs",
+    code: 5001,
+    dbml: "Table a {\n  x int [ref: > b.y]\n}\n\nTable b {\n  y int\n}\n\nRef fk: a.x > b.y\n",
+  },
+  {
+    name: "semantic: composite refs with the same columns in another order",
+    category: "refs",
+    code: 5001,
+    dbml: "Table a {\n  x int\n  y int\n}\n\nTable b {\n  x int\n  y int\n}\n\nRef: a.(x, y) > b.(x, y)\nRef: a.(y, x) > b.(y, x)\n",
+  },
+
+  // --- Empty elements ---
+  {
+    name: "semantic: table with no columns",
+    category: "empty",
+    code: 3018,
+    dbml: "Table empty {\n  Note: 'nothing yet'\n}\n",
+  },
+  {
+    name: "semantic: table injecting a partial with no columns",
+    category: "empty",
+    code: 3018,
+    dbml: "TablePartial p {\n  Note: 'no columns'\n}\n\nTable t {\n  ~p\n}\n",
+  },
+  {
+    name: "semantic: enum with no values",
+    category: "empty",
+    code: 3033,
+    dbml: "enum status {\n}\n",
+  },
+
+  // --- Settings ---
+  {
+    name: "semantic: column setting repeated",
+    category: "settings",
+    code: 3024,
+    dbml: "Table t {\n  id int [pk, not null, pk]\n}\n",
+  },
+  {
+    name: "semantic: pk and primary key on one column",
+    category: "settings",
+    code: 3024,
+    dbml: "Table t {\n  id int [primary key, pk]\n}\n",
+  },
+  {
+    name: "semantic: null and not null on one column",
+    category: "settings",
+    code: 5008,
+    dbml: "Table t {\n  id int [null, not null]\n}\n",
+  },
+  {
+    name: "semantic: custom column property repeated in another case",
+    category: "settings",
+    code: 3024,
+    dbml: "Table t {\n  id int [owner: 'a', Owner: 'b']\n}\n",
+  },
+  {
+    name: "semantic: table setting repeated",
+    category: "settings",
+    code: 3012,
+    dbml: "Table t [headercolor: #fff, headercolor: #000] {\n  id int\n}\n",
+  },
+  {
+    name: "semantic: enum value setting repeated",
+    category: "settings",
+    code: 3031,
+    dbml: "enum e {\n  a [note: 'x', note: 'y']\n}\n",
+  },
+  {
+    name: "semantic: ref action repeated",
+    category: "settings",
+    code: 3036,
+    dbml: "Table a {\n  x int\n}\n\nTable b {\n  y int\n}\n\nRef: a.x > b.y [delete: cascade, DELETE: restrict]\n",
+  },
+  {
+    name: "semantic: sticky note color repeated",
+    category: "settings",
+    code: 3050,
+    dbml: "Note n [color: #fff, color: #000] {\n  'x'\n}\n",
+  },
+  {
+    name: "semantic: index setting repeated",
+    category: "settings",
+    code: 3056,
+    dbml: "Table t {\n  a int\n  indexes {\n    a [unique, unique]\n  }\n}\n",
+  },
+  {
+    name: "semantic: index column repeated",
+    category: "settings",
+    code: 3057,
+    dbml: "Table t {\n  a int\n  b int\n  indexes {\n    (a, b, a)\n  }\n}\n",
+  },
+  {
+    name: "semantic: descending column in a primary key index",
+    category: "settings",
+    code: 3053,
+    dbml: "Table t {\n  a int\n  b int\n  indexes {\n    (a [desc], b) [pk]\n  }\n}\n",
+  },
+  {
+    name: "semantic: partial setting repeated",
+    category: "settings",
+    code: 3070,
+    dbml: "TablePartial p [note: 'a', note: 'b'] {\n  a int\n}\n",
+  },
+  {
+    name: "semantic: partial injected twice",
+    category: "settings",
+    code: 3074,
+    dbml: "TablePartial p {\n  a int\n}\n\nTable t {\n  id int\n  ~p\n  ~p\n}\n",
+  },
+  {
+    name: "semantic: check setting repeated",
+    category: "settings",
+    code: 3081,
+    dbml: "Table t {\n  a int\n  checks {\n    `a > 0` [name: 'x', name: 'y']\n  }\n}\n",
+  },
+  {
+    name: "semantic: records setting repeated",
+    category: "settings",
+    code: 3089,
+    dbml: "Table t {\n  a int\n}\n\nrecords t(a) [example, example] {\n  1\n}\n",
+  },
+  {
+    name: "semantic: table group setting repeated",
+    category: "settings",
+    code: 3098,
+    dbml: "Table t {\n  id int\n}\n\nTableGroup g [color: #fff, color: #000] {\n  t\n}\n",
+  },
+  {
+    name: "semantic: table note item repeated",
+    category: "settings",
+    code: 3046,
+    dbml: "Table t {\n  id int\n  Note: 'a'\n  Note: 'b'\n}\n",
+  },
+  {
+    name: "semantic: table group note item repeated",
+    category: "settings",
+    code: 3046,
+    dbml: "Table t {\n  id int\n}\n\nTableGroup g {\n  t\n  Note: 'a'\n  Note {\n    'b'\n  }\n}\n",
+  },
+
+  // --- Colours ---
+  {
+    name: "semantic: table header colour with two digits",
+    category: "colors",
+    code: 3076,
+    dbml: "Table t [headercolor: #12] {\n  id int\n}\n",
+  },
+  {
+    name: "semantic: partial header colour with eight digits",
+    category: "colors",
+    code: 3068,
+    dbml: "TablePartial p [headercolor: #11223344] {\n  a int\n}\n",
+  },
+  {
+    name: "semantic: ref colour with letters",
+    category: "colors",
+    code: 3037,
+    dbml: "Table a {\n  x int\n}\n\nTable b {\n  y int\n}\n\nRef: a.x > b.y [color: #3a5x]\n",
+  },
+  {
+    name: "semantic: table group colour with four digits",
+    category: "colors",
+    code: 3099,
+    dbml: "Table t {\n  id int\n}\n\nTableGroup g [color: #1234] {\n  t\n}\n",
+  },
+  {
+    name: "semantic: custom property colour with two digits",
+    category: "colors",
+    code: 3025,
+    dbml: "Table t {\n  id int [accent: #ff]\n}\n",
+  },
+  {
+    name: "semantic: sticky note colour with five digits",
+    category: "colors",
+    code: 3051,
+    dbml: "Note n [color: #12345] {\n  'x'\n}\n",
+  },
+
+  // --- Groups and records ---
+  {
+    name: "semantic: table in two groups",
+    category: "groups",
+    code: 5009,
+    dbml: "Table t {\n  id int\n}\n\nTableGroup a {\n  t\n}\n\nTableGroup b {\n  t\n}\n",
+  },
+  {
+    name: "semantic: table in two groups through its alias",
+    category: "groups",
+    code: 5009,
+    dbml: "Table t as T {\n  id int\n}\n\nTableGroup a {\n  t\n}\n\nTableGroup b {\n  T\n}\n",
+  },
+  {
+    name: "semantic: table listed twice in one group",
+    category: "groups",
+    code: 5009,
+    dbml: "Table t {\n  id int\n}\n\nTableGroup a {\n  t\n  t\n}\n",
+  },
+  {
+    name: "semantic: two records blocks for one table",
+    category: "records",
+    code: 3087,
+    dbml: "Table t {\n  a int\n  records {\n    1\n  }\n}\n\nrecords t(a) {\n  2\n}\n",
+  },
+  {
+    name: "semantic: records column listed twice",
+    category: "records",
+    code: 3086,
+    dbml: "Table t {\n  a int\n}\n\nrecords t(a, a) {\n  1, 1\n}\n",
+  },
+];

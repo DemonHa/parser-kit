@@ -8,6 +8,7 @@ Every block below is a complete module that the parser-kit repo type-checks and 
 - [Every relationship, inline refs included](#every-relationship-inline-refs-included)
 - [Editor diagnostics](#editor-diagnostics)
 - [Expand table partials](#expand-table-partials)
+- [Resolve to the model, with validation errors](#resolve-to-the-model-with-validation-errors)
 - [Tokens for highlighting](#tokens-for-highlighting)
 
 ## Tables and columns
@@ -140,7 +141,7 @@ errors.map((error) => ({ line: error.start.row - 1, character: error.start.col, 
 
 ## Expand table partials
 
-`~name` stays a `partialInjection` item where it is written. To get the columns a table really has, merge the partials' columns in the way `@dbml/core` 13 does. Each column appears once. A table's own column wins over an injected one with the same name and keeps its own position. A later partial's column replaces an earlier partial's and takes the later position.
+`~name` stays a `partialInjection` item where it is written. `resolve()` (unreleased; see the next recipe) merges partials for you; on a version without it, merge the partials' columns in the way `@dbml/core` 13 does. Each column appears once. A table's own column wins over an injected one with the same name and keeps its own position. A later partial's column replaces an earlier partial's and takes the later position.
 
 ```ts
 import { type Column, dbml, type QualifiedName, type TablePartial } from "@parser-kit/dbml";
@@ -195,6 +196,51 @@ names("blog.posts"); // → ["id", "updated_at", "created_at", "created_by"]
 // posts keeps its own updated_at; in blog.posts, audited's created_at replaces timestamps' and moves after updated_at.
 columnsOf("posts")[2]?.dataType.name.name.value; // → "timestamptz"
 columnsOf("blog.posts")[2]?.dataType.name.name.value; // → "timestamptz"
+```
+
+## Resolve to the model, with validation errors
+
+`resolve` (unreleased) comes from its own entry, `@parser-kit/dbml/resolve`. It merges partials, resolves aliases and refs, defaults schemas to `public`, and reports what `@dbml/core`'s validator would, without throwing.
+
+```ts
+import { dbml } from "@parser-kit/dbml";
+import { resolve } from "@parser-kit/dbml/resolve";
+
+const { model, errors } = resolve(
+  dbml.parse(`
+TablePartial timestamps {
+  created_at timestamp
+  updated_at timestamp
+}
+TablePartial audited {
+  created_at timestamptz
+  created_by int
+}
+Table blog.posts as P {
+  id int [pk]
+  ~timestamps
+  ~audited
+}
+Table comments {
+  id int [pk]
+  post_id int [ref: > P.id]
+  author_id int [ref: > users.id]
+}
+`),
+);
+
+const posts = model.schemas.find((schema) => schema.name === "blog")?.tables[0];
+posts?.columns.map((column) => `${column.name} ${column.type.name}`); // → ["id int", "updated_at timestamp", "created_at timestamptz", "created_by int"]
+posts?.columns.map((column) => column.partial); // → [null, "timestamps", "audited", "audited"]
+
+// Inline refs are refs like any other; the alias P is resolved to blog.posts.
+const [ref] = model.refs;
+ref?.endpoints.map((end) => `${end.schema}.${end.table}.${end.columns.join()} ${end.relation}`); // → ["public.comments.post_id *", "blog.posts.id 1"]
+ref?.foreignKey; // → 0
+
+// The unknown table is reported and its ref left out; everything else resolves.
+model.refs.length; // → 1
+errors.map((error) => error.message); // → ['Table "users" does not exist (18:24)']
 ```
 
 ## Tokens for highlighting
