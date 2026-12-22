@@ -46,3 +46,4 @@ export type { Endpoint, Ref, Relation } from "./grammar/ref";
 export type { DbmlDocument, Element } from "./grammar/root";
 export type { Table } from "./grammar/table";
 export type { PartialItem, TableItem } from "./grammar/table-items";
+export type { Use, UseImportKind, UseSpecifier } from "./grammar/use";

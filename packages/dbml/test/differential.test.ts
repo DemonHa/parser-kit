@@ -5,6 +5,7 @@ import { type DbmlTokenType, dbml, dbmlLexer } from "../src/index";
 import { type CoreModel, projectCoreModel } from "./core-projection";
 import { CORE_CRASHES, CORPUS, MALFORMED, PROJECTION_DEFERRED, type Sample } from "./corpus";
 import { type ProjectedDocument, projectDocument } from "./projection";
+import { WORKSPACE_CORPUS } from "./workspace-corpus";
 
 // --- differential test against @dbml/core ---
 //
@@ -79,6 +80,7 @@ const SEMANTIC_CODES = new Set([
   5006, // DEP_MIXED_LEVEL
   5007, // UNEQUAL_FIELDS_BINARY_REF
   5008, // CONFLICTING_SETTING (`null` and `not null`)
+  4001, // NONEXISTENT_MODULE (a file a `use` names isn't there: loading, not syntax)
   5009, // TABLE_REAPPEAR_IN_TABLEGROUP
   5012, // DUPLICATE_METADATA_FIELD
 ]);
@@ -513,6 +515,7 @@ const KNOWN_DIFFERENCES: KnownDifference[] = [
       "Table t {\n  id int\n}\nTableGroup g {\n  x.y.t\n}\n",
       "enum a.b.c {\n  x\n}\n",
       "Table t {\n  id int\n}\nrecords t(id) {\n  s.e.v.w\n}\n",
+      "use {\n  table a.b.c\n} from './x'\n",
     ],
     malformed: ["table name with three parts", "ref endpoint with four parts"],
     mutants: ["hr and payroll schema #4"],
@@ -636,7 +639,7 @@ const MUTANTS_PER_DOCUMENT = 8;
  */
 const mutants = ({ withPartials }: { withPartials: boolean }): { id: string; source: string }[] => {
   const result: { id: string; source: string }[] = [];
-  for (const sample of CORPUS) {
+  for (const sample of [...CORPUS, ...WORKSPACE_CORPUS]) {
     if (sample.dbml.length > 2000) continue;
     if (!withPartials && injectsPartial(sample.dbml)) continue;
     const tokens = tokenize(sample.dbml);
@@ -717,6 +720,14 @@ describe("differential: @dbml/core crashes on settings named after Object.protot
     "Table t {\n  id int [constructor: 'x']\n}\n",
   ])("%j", (source) => {
     expect(() => coreVerdict(source)).toThrow(/@dbml\/core crashed/);
+  });
+});
+
+describe("differential: WORKSPACE_CORPUS parses, and @dbml/core rejects it only for what it imports", () => {
+  it.each(named(WORKSPACE_CORPUS))("%s", (_, sample: Sample) => {
+    expect(accepts(sample.dbml)).toBe(true);
+    // A single-file parse can't find the imported files (4001) or names (4000).
+    expect(coreVerdict(sample.dbml)).toBe("invalid");
   });
 });
 

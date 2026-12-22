@@ -24,6 +24,7 @@ import { recordsElement } from "./records";
 import { registerElementStart, report, skipElement, wasReported } from "./recovery";
 import { refElement } from "./ref";
 import { tableElement } from "./table";
+import { reuseElement, useElement } from "./use";
 
 // The top level: a document is a run of elements, each led by its keyword (any
 // case). A new element kind is one line in `ELEMENTS`.
@@ -40,6 +41,8 @@ const ELEMENTS = [
   depElement,
   diagramViewElement,
   metadataElement,
+  useElement,
+  reuseElement,
 ] as const;
 
 export type Element = Infer<(typeof ELEMENTS)[number]["rule"]>;
@@ -89,6 +92,12 @@ const startsElement = (ctx: Ctx, token: Token<TT>, cache?: ScanCache): boolean =
       return error;
     }
   };
+  if (element.importHeader === true) {
+    let n = 1;
+    let next = peekAt(n);
+    while (next !== null && !(next instanceof ParseError) && isNewline(next)) next = peekAt(++n);
+    return next instanceof ParseError || isPunc(next, "*") || isPunc(next, "{");
+  }
   if (element.nameOptional !== true) {
     const name = peekAt(1);
     if (name instanceof ParseError) return true;

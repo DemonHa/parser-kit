@@ -1,0 +1,1327 @@
+[
+  {
+    "name": "use everything",
+    "source": "use * from './base'\nreuse * from './shared.dbml'\n\nTable orders {\n  id int [pk]\n  user_id int [ref: > users.id]\n}\n",
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "use",
+          "reexport": false,
+          "imports": null,
+          "path": {
+            "kind": "string",
+            "value": "./base",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 19
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 19
+            }
+          }
+        },
+        {
+          "type": "use",
+          "reexport": true,
+          "imports": null,
+          "path": {
+            "kind": "string",
+            "value": "./shared.dbml",
+            "span": {
+              "start": {
+                "row": 2,
+                "col": 13
+              },
+              "end": {
+                "row": 2,
+                "col": 28
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 2,
+              "col": 0
+            },
+            "end": {
+              "row": 2,
+              "col": 28
+            }
+          }
+        },
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "orders",
+              "span": {
+                "start": {
+                  "row": 4,
+                  "col": 6
+                },
+                "end": {
+                  "row": 4,
+                  "col": 12
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 4,
+                "col": 6
+              },
+              "end": {
+                "row": 4,
+                "col": 12
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 5,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 5,
+                    "col": 4
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "int",
+                    "span": {
+                      "start": {
+                        "row": 5,
+                        "col": 5
+                      },
+                      "end": {
+                        "row": 5,
+                        "col": 8
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 5,
+                      "col": 5
+                    },
+                    "end": {
+                      "row": 5,
+                      "col": 8
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 5,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 5,
+                    "col": 8
+                  }
+                }
+              },
+              "settings": [
+                {
+                  "kind": "pk",
+                  "spelling": "pk",
+                  "span": {
+                    "start": {
+                      "row": 5,
+                      "col": 10
+                    },
+                    "end": {
+                      "row": 5,
+                      "col": 12
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 5,
+                  "col": 2
+                },
+                "end": {
+                  "row": 5,
+                  "col": 13
+                }
+              }
+            },
+            {
+              "type": "column",
+              "name": {
+                "value": "user_id",
+                "span": {
+                  "start": {
+                    "row": 6,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 6,
+                    "col": 9
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "int",
+                    "span": {
+                      "start": {
+                        "row": 6,
+                        "col": 10
+                      },
+                      "end": {
+                        "row": 6,
+                        "col": 13
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 6,
+                      "col": 10
+                    },
+                    "end": {
+                      "row": 6,
+                      "col": 13
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 6,
+                    "col": 10
+                  },
+                  "end": {
+                    "row": 6,
+                    "col": 13
+                  }
+                }
+              },
+              "settings": [
+                {
+                  "kind": "ref",
+                  "relation": {
+                    "op": ">",
+                    "span": {
+                      "start": {
+                        "row": 6,
+                        "col": 20
+                      },
+                      "end": {
+                        "row": 6,
+                        "col": 21
+                      }
+                    }
+                  },
+                  "target": {
+                    "table": {
+                      "schema": null,
+                      "name": {
+                        "value": "users",
+                        "span": {
+                          "start": {
+                            "row": 6,
+                            "col": 22
+                          },
+                          "end": {
+                            "row": 6,
+                            "col": 27
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 6,
+                          "col": 22
+                        },
+                        "end": {
+                          "row": 6,
+                          "col": 27
+                        }
+                      }
+                    },
+                    "columns": [
+                      {
+                        "value": "id",
+                        "span": {
+                          "start": {
+                            "row": 6,
+                            "col": 28
+                          },
+                          "end": {
+                            "row": 6,
+                            "col": 30
+                          }
+                        }
+                      }
+                    ],
+                    "composite": false,
+                    "span": {
+                      "start": {
+                        "row": 6,
+                        "col": 22
+                      },
+                      "end": {
+                        "row": 6,
+                        "col": 30
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 6,
+                      "col": 15
+                    },
+                    "end": {
+                      "row": 6,
+                      "col": 30
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 6,
+                  "col": 2
+                },
+                "end": {
+                  "row": 6,
+                  "col": 31
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 4,
+              "col": 0
+            },
+            "end": {
+              "row": 7,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 7,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "use a list",
+    "source": "use {\n  table users\n  table auth.roles as r\n  enum status as st\n  tablepartial base_template\n  note reminder\n  schema billing\n  tablegroup core\n} from './base'\n\nTable orders {\n  id int [pk]\n  state st\n  ~base_template\n}\n",
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "use",
+          "reexport": false,
+          "imports": [
+            {
+              "type": "specifier",
+              "importKind": "table",
+              "name": {
+                "schema": null,
+                "name": {
+                  "value": "users",
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 8
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 13
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 8
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 13
+                  }
+                }
+              },
+              "alias": null,
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 2
+                },
+                "end": {
+                  "row": 2,
+                  "col": 13
+                }
+              }
+            },
+            {
+              "type": "specifier",
+              "importKind": "table",
+              "name": {
+                "schema": {
+                  "value": "auth",
+                  "span": {
+                    "start": {
+                      "row": 3,
+                      "col": 8
+                    },
+                    "end": {
+                      "row": 3,
+                      "col": 12
+                    }
+                  }
+                },
+                "name": {
+                  "value": "roles",
+                  "span": {
+                    "start": {
+                      "row": 3,
+                      "col": 13
+                    },
+                    "end": {
+                      "row": 3,
+                      "col": 18
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 8
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 18
+                  }
+                }
+              },
+              "alias": {
+                "value": "r",
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 22
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 23
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 3,
+                  "col": 2
+                },
+                "end": {
+                  "row": 3,
+                  "col": 23
+                }
+              }
+            },
+            {
+              "type": "specifier",
+              "importKind": "enum",
+              "name": {
+                "schema": null,
+                "name": {
+                  "value": "status",
+                  "span": {
+                    "start": {
+                      "row": 4,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 4,
+                      "col": 13
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 4,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 4,
+                    "col": 13
+                  }
+                }
+              },
+              "alias": {
+                "value": "st",
+                "span": {
+                  "start": {
+                    "row": 4,
+                    "col": 17
+                  },
+                  "end": {
+                    "row": 4,
+                    "col": 19
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 4,
+                  "col": 2
+                },
+                "end": {
+                  "row": 4,
+                  "col": 19
+                }
+              }
+            },
+            {
+              "type": "specifier",
+              "importKind": "tablePartial",
+              "name": {
+                "schema": null,
+                "name": {
+                  "value": "base_template",
+                  "span": {
+                    "start": {
+                      "row": 5,
+                      "col": 15
+                    },
+                    "end": {
+                      "row": 5,
+                      "col": 28
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 5,
+                    "col": 15
+                  },
+                  "end": {
+                    "row": 5,
+                    "col": 28
+                  }
+                }
+              },
+              "alias": null,
+              "span": {
+                "start": {
+                  "row": 5,
+                  "col": 2
+                },
+                "end": {
+                  "row": 5,
+                  "col": 28
+                }
+              }
+            },
+            {
+              "type": "specifier",
+              "importKind": "note",
+              "name": {
+                "schema": null,
+                "name": {
+                  "value": "reminder",
+                  "span": {
+                    "start": {
+                      "row": 6,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 6,
+                      "col": 15
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 6,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 6,
+                    "col": 15
+                  }
+                }
+              },
+              "alias": null,
+              "span": {
+                "start": {
+                  "row": 6,
+                  "col": 2
+                },
+                "end": {
+                  "row": 6,
+                  "col": 15
+                }
+              }
+            },
+            {
+              "type": "specifier",
+              "importKind": "schema",
+              "name": {
+                "schema": null,
+                "name": {
+                  "value": "billing",
+                  "span": {
+                    "start": {
+                      "row": 7,
+                      "col": 9
+                    },
+                    "end": {
+                      "row": 7,
+                      "col": 16
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 7,
+                    "col": 9
+                  },
+                  "end": {
+                    "row": 7,
+                    "col": 16
+                  }
+                }
+              },
+              "alias": null,
+              "span": {
+                "start": {
+                  "row": 7,
+                  "col": 2
+                },
+                "end": {
+                  "row": 7,
+                  "col": 16
+                }
+              }
+            },
+            {
+              "type": "specifier",
+              "importKind": "tableGroup",
+              "name": {
+                "schema": null,
+                "name": {
+                  "value": "core",
+                  "span": {
+                    "start": {
+                      "row": 8,
+                      "col": 13
+                    },
+                    "end": {
+                      "row": 8,
+                      "col": 17
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 8,
+                    "col": 13
+                  },
+                  "end": {
+                    "row": 8,
+                    "col": 17
+                  }
+                }
+              },
+              "alias": null,
+              "span": {
+                "start": {
+                  "row": 8,
+                  "col": 2
+                },
+                "end": {
+                  "row": 8,
+                  "col": 17
+                }
+              }
+            }
+          ],
+          "path": {
+            "kind": "string",
+            "value": "./base",
+            "span": {
+              "start": {
+                "row": 9,
+                "col": 7
+              },
+              "end": {
+                "row": 9,
+                "col": 15
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 9,
+              "col": 15
+            }
+          }
+        },
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "orders",
+              "span": {
+                "start": {
+                  "row": 11,
+                  "col": 6
+                },
+                "end": {
+                  "row": 11,
+                  "col": 12
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 11,
+                "col": 6
+              },
+              "end": {
+                "row": 11,
+                "col": 12
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 12,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 12,
+                    "col": 4
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "int",
+                    "span": {
+                      "start": {
+                        "row": 12,
+                        "col": 5
+                      },
+                      "end": {
+                        "row": 12,
+                        "col": 8
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 12,
+                      "col": 5
+                    },
+                    "end": {
+                      "row": 12,
+                      "col": 8
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 12,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 12,
+                    "col": 8
+                  }
+                }
+              },
+              "settings": [
+                {
+                  "kind": "pk",
+                  "spelling": "pk",
+                  "span": {
+                    "start": {
+                      "row": 12,
+                      "col": 10
+                    },
+                    "end": {
+                      "row": 12,
+                      "col": 12
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 12,
+                  "col": 2
+                },
+                "end": {
+                  "row": 12,
+                  "col": 13
+                }
+              }
+            },
+            {
+              "type": "column",
+              "name": {
+                "value": "state",
+                "span": {
+                  "start": {
+                    "row": 13,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 13,
+                    "col": 7
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "st",
+                    "span": {
+                      "start": {
+                        "row": 13,
+                        "col": 8
+                      },
+                      "end": {
+                        "row": 13,
+                        "col": 10
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 13,
+                      "col": 8
+                    },
+                    "end": {
+                      "row": 13,
+                      "col": 10
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 13,
+                    "col": 8
+                  },
+                  "end": {
+                    "row": 13,
+                    "col": 10
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 13,
+                  "col": 2
+                },
+                "end": {
+                  "row": 13,
+                  "col": 10
+                }
+              }
+            },
+            {
+              "type": "partialInjection",
+              "name": {
+                "value": "base_template",
+                "span": {
+                  "start": {
+                    "row": 14,
+                    "col": 3
+                  },
+                  "end": {
+                    "row": 14,
+                    "col": 16
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 14,
+                  "col": 2
+                },
+                "end": {
+                  "row": 14,
+                  "col": 16
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 11,
+              "col": 0
+            },
+            "end": {
+              "row": 15,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 15,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "use layout",
+    "source": "USE\n  *\n  FROM\n  '''./a'''\nreuse { TABLE users } from './b'\nuse {\n} from './c'\nuse {\n  Table\n    \"Users\"\n    as\n    \"U\"\n  TableGroup g } from './d'\nTable t {\n  id int\n}\n",
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "use",
+          "reexport": false,
+          "imports": null,
+          "path": {
+            "kind": "string",
+            "value": "./a",
+            "multiline": true,
+            "span": {
+              "start": {
+                "row": 4,
+                "col": 2
+              },
+              "end": {
+                "row": 4,
+                "col": 11
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 4,
+              "col": 11
+            }
+          }
+        },
+        {
+          "type": "use",
+          "reexport": true,
+          "imports": [
+            {
+              "type": "specifier",
+              "importKind": "table",
+              "name": {
+                "schema": null,
+                "name": {
+                  "value": "users",
+                  "span": {
+                    "start": {
+                      "row": 5,
+                      "col": 14
+                    },
+                    "end": {
+                      "row": 5,
+                      "col": 19
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 5,
+                    "col": 14
+                  },
+                  "end": {
+                    "row": 5,
+                    "col": 19
+                  }
+                }
+              },
+              "alias": null,
+              "span": {
+                "start": {
+                  "row": 5,
+                  "col": 8
+                },
+                "end": {
+                  "row": 5,
+                  "col": 19
+                }
+              }
+            }
+          ],
+          "path": {
+            "kind": "string",
+            "value": "./b",
+            "span": {
+              "start": {
+                "row": 5,
+                "col": 27
+              },
+              "end": {
+                "row": 5,
+                "col": 32
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 5,
+              "col": 0
+            },
+            "end": {
+              "row": 5,
+              "col": 32
+            }
+          }
+        },
+        {
+          "type": "use",
+          "reexport": false,
+          "imports": [],
+          "path": {
+            "kind": "string",
+            "value": "./c",
+            "span": {
+              "start": {
+                "row": 7,
+                "col": 7
+              },
+              "end": {
+                "row": 7,
+                "col": 12
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 6,
+              "col": 0
+            },
+            "end": {
+              "row": 7,
+              "col": 12
+            }
+          }
+        },
+        {
+          "type": "use",
+          "reexport": false,
+          "imports": [
+            {
+              "type": "specifier",
+              "importKind": "table",
+              "name": {
+                "schema": null,
+                "name": {
+                  "value": "Users",
+                  "quoted": true,
+                  "span": {
+                    "start": {
+                      "row": 10,
+                      "col": 4
+                    },
+                    "end": {
+                      "row": 10,
+                      "col": 11
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 10,
+                    "col": 4
+                  },
+                  "end": {
+                    "row": 10,
+                    "col": 11
+                  }
+                }
+              },
+              "alias": {
+                "value": "U",
+                "quoted": true,
+                "span": {
+                  "start": {
+                    "row": 12,
+                    "col": 4
+                  },
+                  "end": {
+                    "row": 12,
+                    "col": 7
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 9,
+                  "col": 2
+                },
+                "end": {
+                  "row": 12,
+                  "col": 7
+                }
+              }
+            },
+            {
+              "type": "specifier",
+              "importKind": "tableGroup",
+              "name": {
+                "schema": null,
+                "name": {
+                  "value": "g",
+                  "span": {
+                    "start": {
+                      "row": 13,
+                      "col": 13
+                    },
+                    "end": {
+                      "row": 13,
+                      "col": 14
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 13,
+                    "col": 13
+                  },
+                  "end": {
+                    "row": 13,
+                    "col": 14
+                  }
+                }
+              },
+              "alias": null,
+              "span": {
+                "start": {
+                  "row": 13,
+                  "col": 2
+                },
+                "end": {
+                  "row": 13,
+                  "col": 14
+                }
+              }
+            }
+          ],
+          "path": {
+            "kind": "string",
+            "value": "./d",
+            "span": {
+              "start": {
+                "row": 13,
+                "col": 22
+              },
+              "end": {
+                "row": 13,
+                "col": 27
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 8,
+              "col": 0
+            },
+            "end": {
+              "row": 13,
+              "col": 27
+            }
+          }
+        },
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "t",
+              "span": {
+                "start": {
+                  "row": 14,
+                  "col": 6
+                },
+                "end": {
+                  "row": 14,
+                  "col": 7
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 14,
+                "col": 6
+              },
+              "end": {
+                "row": 14,
+                "col": 7
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 15,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 15,
+                    "col": 4
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "int",
+                    "span": {
+                      "start": {
+                        "row": 15,
+                        "col": 5
+                      },
+                      "end": {
+                        "row": 15,
+                        "col": 8
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 15,
+                      "col": 5
+                    },
+                    "end": {
+                      "row": 15,
+                      "col": 8
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 15,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 15,
+                    "col": 8
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 15,
+                  "col": 2
+                },
+                "end": {
+                  "row": 15,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 14,
+              "col": 0
+            },
+            "end": {
+              "row": 16,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 16,
+          "col": 1
+        }
+      }
+    }
+  }
+]

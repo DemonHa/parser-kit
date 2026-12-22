@@ -328,6 +328,23 @@ records users(id, name) [example] {
     expect(accepts("Metadata Table a {\n  k: word\n}")).toBe(false);
   });
 
+  it("reads use and reuse: *, a list of every kind with aliases, and a single-quoted path", () => {
+    const doc = stripSpans(
+      dbml.parse(
+        "use * from './base'\nreuse {\n  table users as u\n  enum status\n  tablepartial base\n  note n\n  schema auth\n  tablegroup g\n} from './base.dbml'",
+      ),
+    );
+    expect(
+      doc.elements.map(
+        (element) => element.type === "use" && [element.reexport, element.imports?.length ?? "*", element.path.value],
+      ),
+    ).toEqual([
+      [false, "*", "./base"],
+      [true, 6, "./base.dbml"],
+    ]);
+    expect(accepts('use * from "./base"')).toBe(false);
+  });
+
   it("reads the listed lexical forms", () => {
     const doc = dbml.parse(
       "// line\r\nTable bảng { /* block */ 2fa_code int [note: '''\r\n  multi\r\n  line'''] }\r\n" +
@@ -501,6 +518,7 @@ describe("README differences from @dbml/core", () => {
     "DiagramView v [] {}",
     "DiagramView v {\n  Tables [] { a }\n}",
     "Table a {\n  id int\n}\nMetadata Table a as A {\n  k: 1\n}",
+    "use {\n  table a.b.c\n} from './x'",
     "Table a {\n  id int\n}\nMetadata Table a [k: 1] {\n  j: 2\n}",
     "Metadata Column x.s.b.id {\n  k: 1\n}",
     "Table a {\n  id int\n}\nMetadata Table a {\n  note: 'x' 'y'\n}",
@@ -579,10 +597,7 @@ describe("README crashes in @dbml/core", () => {
 });
 
 describe("README not yet supported", () => {
-  it.each(["use * from './f'", "reuse * from './f'", "---\ndiagram_type: arch\n---\nServer api"])(
-    "rejects %j",
-    (text) => {
-      expect(accepts(text)).toBe(false);
-    },
-  );
+  it.each(["---\ndiagram_type: arch\n---\nServer api"])("rejects %j", (text) => {
+    expect(accepts(text)).toBe(false);
+  });
 });

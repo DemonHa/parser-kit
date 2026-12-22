@@ -2142,6 +2142,12 @@ export const MALFORMED: Sample[] = [
     dbml: "Table a {\n  id int\n}\nMetadata Table a as A {\n  k: 1\n}\n",
   },
 
+  // --- use and reuse ---
+  { category: "use", name: "use without from", dbml: "use * './base'\n" },
+  { category: "use", name: "use with a double-quoted path", dbml: 'use * from "./base"\n' },
+  { category: "use", name: "use with an unknown kind", dbml: "use {\n  view v\n} from './base'\n" },
+  { category: "use", name: "use with two specifiers on a line", dbml: "use { table a enum b } from './base'\n" },
+
   // --- settings named after Object.prototype members ---
   // `@dbml/core` 13.1.1 crashes on these (see `CORE_CRASHES`).
   {
