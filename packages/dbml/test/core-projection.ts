@@ -253,7 +253,10 @@ const properties = (metadata: Metadata | undefined): Record<string, ProjectedPro
   return result;
 };
 
-/** A record value as `@dbml/core` types it; its model keeps no value for an enum member (see `ProjectedField`). */
+/**
+ * A record value as `@dbml/core` types it; its model keeps no value for an enum
+ * member, or for a number in an enum-typed column (see `ProjectedField`).
+ */
 const field = ({ value, type }: { value?: unknown; type: string }): ProjectedField => ({
   type,
   value: value === undefined ? "<enum>" : (value as ProjectedField["value"]),

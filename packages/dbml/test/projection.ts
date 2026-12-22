@@ -169,7 +169,8 @@ export interface ProjectedDep {
 /**
  * A record field as `@dbml/core`'s model types it against its column
  * (`integer`, `real`, `bool`, `string`, `datetime`, `expression`, …). An enum
- * value's member is `"<enum>"`: core's model keeps no value for it.
+ * value's member, and a number in an enum-typed column, are `"<enum>"`: core's
+ * model keeps no value for them.
  */
 export type ProjectedField = { type: string; value: string | number | boolean | null };
 
@@ -230,7 +231,6 @@ const coreType = (type: ModelColumnType) => {
   };
 };
 
-/** A typed records value; an enum member's name becomes `"<enum>"`, as `@dbml/core` keeps none. */
 /**
  * A typed records value. `@dbml/core` keeps no value for an enum member, nor
  * for a number in a column typed with an enum, where the model has the
