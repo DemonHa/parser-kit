@@ -216,6 +216,8 @@ class Resolver {
       case "diagramView":
       // A Metadata block's properties are checked, and applied to their target, once Metadata is resolved.
       case "metadata":
+      // A use or reuse has no settings; what it imports is resolved across files.
+      case "use":
         break;
     }
     for (const settings of lists) this.checkSettings(settings);

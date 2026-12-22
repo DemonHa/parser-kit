@@ -484,7 +484,7 @@
     "source": "Tabel users {\n  id int\n}\n",
     "errors": [
       {
-        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\", \"DiagramView\" or \"Metadata\" but found \"Tabel\" (1:0)",
+        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\", \"DiagramView\", \"Metadata\", \"use\" or \"reuse\" but found \"Tabel\" (1:0)",
         "end": {
           "row": 1,
           "col": 5
@@ -511,7 +511,7 @@
     "source": "}\nTable t {\n  id int\n}\n",
     "errors": [
       {
-        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\", \"DiagramView\" or \"Metadata\" but found \"}\" (1:0)",
+        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\", \"DiagramView\", \"Metadata\", \"use\" or \"reuse\" but found \"}\" (1:0)",
         "end": {
           "row": 1,
           "col": 1
@@ -649,7 +649,7 @@
     "source": "Table a {\n  id int\n}\n42\nTable b {\n  id int\n}\n",
     "errors": [
       {
-        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\", \"DiagramView\" or \"Metadata\" but found \"42\" (4:0)",
+        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\", \"DiagramView\", \"Metadata\", \"use\" or \"reuse\" but found \"42\" (4:0)",
         "end": {
           "row": 4,
           "col": 2
@@ -7116,7 +7116,7 @@
     "source": "---\ntitle: x\nTable t {\n  id int\n}\n",
     "errors": [
       {
-        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\", \"DiagramView\" or \"Metadata\" but found \"-\" (1:0)",
+        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\", \"DiagramView\", \"Metadata\", \"use\" or \"reuse\" but found \"-\" (1:0)",
         "end": {
           "row": 1,
           "col": 1
@@ -7254,7 +7254,7 @@
     "source": "\n---\ntitle: x\n---\nTable t {\n  id int\n}\n",
     "errors": [
       {
-        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\", \"DiagramView\" or \"Metadata\" but found \"-\" (2:0)",
+        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\", \"DiagramView\", \"Metadata\", \"use\" or \"reuse\" but found \"-\" (2:0)",
         "end": {
           "row": 2,
           "col": 1
@@ -7392,7 +7392,7 @@
     "source": "--- \ntitle: x\n---\nTable t {\n  id int\n}\n",
     "errors": [
       {
-        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\", \"DiagramView\" or \"Metadata\" but found \"-\" (1:0)",
+        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\", \"DiagramView\", \"Metadata\", \"use\" or \"reuse\" but found \"-\" (1:0)",
         "end": {
           "row": 1,
           "col": 1
@@ -7530,7 +7530,7 @@
     "source": "---\ntitle: x\n---\n---\nowner: y\n---\nTable t {\n  id int\n}\n",
     "errors": [
       {
-        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\", \"DiagramView\" or \"Metadata\" but found \"-\" (4:0)",
+        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\", \"DiagramView\", \"Metadata\", \"use\" or \"reuse\" but found \"-\" (4:0)",
         "end": {
           "row": 4,
           "col": 1
@@ -12212,6 +12212,216 @@
     }
   },
   {
+    "name": "use without from",
+    "source": "use * './base'\n",
+    "errors": [
+      {
+        "message": "Expected \"from\" but found a string (1:6)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 1,
+          "col": 0
+        }
+      }
+    }
+  },
+  {
+    "name": "use with a double-quoted path",
+    "source": "use * from \"./base\"\n",
+    "errors": [
+      {
+        "message": "Expected a path ('…') but found a quoted identifier (1:11)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 1,
+          "col": 0
+        }
+      }
+    }
+  },
+  {
+    "name": "use with an unknown kind",
+    "source": "use {\n  view v\n} from './base'\n",
+    "errors": [
+      {
+        "message": "Expected \"table\", \"enum\", \"tablepartial\", \"note\", \"schema\" or \"tablegroup\" but found \"view\" (2:2)",
+        "end": {
+          "row": 2,
+          "col": 6
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "use",
+          "reexport": false,
+          "imports": [],
+          "path": {
+            "kind": "string",
+            "value": "./base",
+            "span": {
+              "start": {
+                "row": 3,
+                "col": 7
+              },
+              "end": {
+                "row": 3,
+                "col": 15
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 15
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 15
+        }
+      }
+    }
+  },
+  {
+    "name": "use with two specifiers on a line",
+    "source": "use { table a enum b } from './base'\n",
+    "errors": [
+      {
+        "message": "Expected a new line or \"}\" but found \"enum\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "use",
+          "reexport": false,
+          "imports": [
+            {
+              "type": "specifier",
+              "importKind": "table",
+              "name": {
+                "schema": null,
+                "name": {
+                  "value": "a",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 12
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 13
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 12
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 13
+                  }
+                }
+              },
+              "alias": null,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 6
+                },
+                "end": {
+                  "row": 1,
+                  "col": 13
+                }
+              }
+            }
+          ],
+          "path": {
+            "kind": "string",
+            "value": "./base",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 28
+              },
+              "end": {
+                "row": 1,
+                "col": 36
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 36
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 1,
+          "col": 36
+        }
+      }
+    }
+  },
+  {
     "name": "column setting named constructor",
     "source": "Table t {\n  id int [constructor]\n}\n",
     "errors": [
@@ -14139,21 +14349,21 @@
     "source": "42\nTable a {\n  id int\n}\n}\nfoo bar\nEnum e {\n  v\n}\n] [\n",
     "errors": [
       {
-        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\", \"DiagramView\" or \"Metadata\" but found \"42\" (1:0)",
+        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\", \"DiagramView\", \"Metadata\", \"use\" or \"reuse\" but found \"42\" (1:0)",
         "end": {
           "row": 1,
           "col": 2
         }
       },
       {
-        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\", \"DiagramView\" or \"Metadata\" but found \"}\" (5:0)",
+        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\", \"DiagramView\", \"Metadata\", \"use\" or \"reuse\" but found \"}\" (5:0)",
         "end": {
           "row": 5,
           "col": 1
         }
       },
       {
-        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\", \"DiagramView\" or \"Metadata\" but found \"]\" (10:0)",
+        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\", \"DiagramView\", \"Metadata\", \"use\" or \"reuse\" but found \"]\" (10:0)",
         "end": {
           "row": 10,
           "col": 1

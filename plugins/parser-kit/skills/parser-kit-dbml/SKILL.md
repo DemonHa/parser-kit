@@ -32,7 +32,7 @@ The methods don't use `this`, so `const { parse } = dbml` works. `ParseError` an
 ## Workflow
 
 1. **`dbml.parse` for trusted input, `dbml.diagnose` for editors.** `diagnose` reports every error and keeps the rest of the document, and its first error is always the one `parse` throws.
-2. **Walk `doc.elements` with `switch (element.type)`**: `"table"`, `"ref"`, `"enum"`, `"project"`, `"tableGroup"`, `"stickyNote"`, `"tablePartial"`, `"records"`, `"dep"` (unreleased), `"metadata"` (unreleased; `target`, `name` as `Ident[]`, `items` of `{ key, value }`), and `"diagramView"` (unreleased; `blocks` of `{ type: "block", category, entries }` or `{ type: "all" }` for a `*` line, an entry being a name or `*`). Table items are discriminated by `type` (`"column"`, `"note"`, `"indexes"`, `"checks"`, `"partialInjection"`, `"records"`); settings and values by `kind`.
+2. **Walk `doc.elements` with `switch (element.type)`**: `"table"`, `"ref"`, `"enum"`, `"project"`, `"tableGroup"`, `"stickyNote"`, `"tablePartial"`, `"records"`, `"dep"` (unreleased), `"metadata"` (unreleased; `target`, `name` as `Ident[]`, `items` of `{ key, value }`), `"use"` (unreleased; `reexport` for `reuse`, `imports` or `null` for `*`, `path`), and `"diagramView"` (unreleased; `blocks` of `{ type: "block", category, entries }` or `{ type: "all" }` for a `*` line, an entry being a name or `*`). Table items are discriminated by `type` (`"column"`, `"note"`, `"indexes"`, `"checks"`, `"partialInjection"`, `"records"`); settings and values by `kind`.
 3. **Need what the schema means** (merged partials, every ref with resolved endpoints, defaulted schemas) **or `@dbml/core`'s validation errors? Call `resolve(doc)`** (unreleased) rather than rebuilding it from the tree (see below).
 4. **Test** with `stripSpans` from `@parser-kit/core` when comparing nodes.
 
@@ -66,7 +66,7 @@ On a package version without `resolve`, do what your tool needs on top of the tr
 ## Limits
 
 - **No printer.** There is no AST → DBML output yet. Generate DBML text yourself, or keep using `@dbml/core`'s exporters for that.
-- **Not yet supported** (parse errors today): the multi-file `use` / `reuse` imports, and architecture files. Front matter is read (unreleased); older versions reject any front matter.
+- **Not yet supported** (parse errors today): architecture files. `use` / `reuse` statements parse (unreleased), but nothing loads the files they name yet. Front matter is read (unreleased); older versions reject any front matter.
 - **Recovery is best effort.** A missing `}` makes the following elements read as lines of that body. A `[` or `(` left open runs until the next brace, because line breaks don't end a list.
 - **Small syntactic differences from `@dbml/core`** are listed in the README's "Differences from @dbml/core". Check them before migrating a corpus that relies on edge cases.
 

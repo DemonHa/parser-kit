@@ -4,7 +4,7 @@
 
 A fast, typed [DBML](https://dbml.dbdiagram.io/docs/) parser for JavaScript and TypeScript, built with [`@parser-kit/core`](https://www.npmjs.com/package/@parser-kit/core). It turns DBML into a span-annotated AST with exported TypeScript types, and can recover from errors for editor tooling.
 
-- **The DBML language as [`@dbml/core`](https://www.npmjs.com/package/@dbml/core) 13 reads it:** `Project`, `Table`, `Ref`, `Enum`, indexes and checks, `TableGroup`, sticky notes, `TablePartial`, `records`, `Dep` (data lineage), `DiagramView` and `Metadata`. A differential test holds it to `@dbml/core` 13.1.1, and the few deliberate [differences](#differences-from-dbmlcore) are listed below.
+- **The DBML language as [`@dbml/core`](https://www.npmjs.com/package/@dbml/core) 13 reads it:** `Project`, `Table`, `Ref`, `Enum`, indexes and checks, `TableGroup`, sticky notes, `TablePartial`, `records`, `Dep` (data lineage), `DiagramView`, `Metadata` and `use` / `reuse` imports. A differential test holds it to `@dbml/core` 13.1.1, and the few deliberate [differences](#differences-from-dbmlcore) are listed below.
 - **Fast.** About 2× faster than `@dbml/parse`'s lex and parse stage, and 10–22× faster than `@dbml/core`'s `Parser.parse`, which also validates and builds a model. See [Benchmarks](#benchmarks).
 - **Recovers from errors.** `dbml.diagnose` reports every error it finds and keeps the rest of the document: a bad setting, line or element is dropped, not the whole file.
 - **Resolves, when you ask.** `resolve()`, on its own `@parser-kit/dbml/resolve` entry, turns a document into `@dbml/core`'s model (partials merged, aliases and refs resolved, schemas defaulted) and reports what `@dbml/core`'s validator would. See [Resolving](#resolving).
@@ -103,6 +103,7 @@ Everything below parses to its own node. Keywords are case-insensitive (`Table`,
 - **records:** top level (`records users(id, name) [example] { … }`) and inside a table (`records (id, name) { … }`, column list optional). One row per line, fields separated by commas; a field may be a string, a signed number, `true` / `false` / `null`, a backtick expression or an enum value (`status.active`), or empty (`1, , 3`).
 - **DiagramView:** `DiagramView name { Tables { … }  Notes { … }  TableGroups { … }  Schemas { … } }`, block keywords in any case. Each block lists one name per line (`users`, `sales.orders`), or `*` for everything in its category; a `*` line in the view's own body shows everything; a view or a block may be empty (`DiagramView v {}`, `Tables { }`).
 - **Metadata:** `Metadata <Table|Column|TableGroup|Note|Ref|Dep> name { key: value … }`, the kind in any case, a name of one to three parts (`users`, `users.id`, `auth.users.id`), one `key: value` per line with a one-word key and a value a custom property takes (a string, a signed number, a boolean, a color or `none`). A kind's known keys take one type, as in core: `note` a string (Table, Column, TableGroup, Ref, Dep), `headercolor` a color (Table), `color` a color (TableGroup, Ref, Dep) or a color or `none` (Note); their keys are lowercased. Whether the target exists and a key given twice are checked by `resolve()`, later.
+- **Imports:** `use * from './base'`, `use { table users as u  enum status  tablepartial base  note n  schema auth  tablegroup g } from './base'` (one specifier per line, kinds in any case, an optional alias), and `reuse` in place of `use` to pass the imports on to files that import this one. The path is a single-quoted string (`.dbml` optional), decoded like any string but not resolved. `dbml.parse` reads the statement only; loading the files it names comes with the multi-file API.
 - **Front matter:** `key: value` lines between two `---` lines at the very start of a file (`title: E-commerce`, quoted or not), in `doc.frontMatter`. They are read the way `@dbml/core` reads them, which is not YAML: each line splits at its first `:`, keys and values are trimmed, a value loses one quote from each end, and a line with no key is skipped. A file whose `diagram_type` is `arch` or `architecture` is an architecture file, a different language: its front matter is read, and its first element is an error.
 - **Lexical:** `//` and `/* */` comments anywhere whitespace may go; `'…'` strings with escapes (`\'`, `\n`, `\t`, `\uHHHH`, line continuation, …); `'''…'''` multi-line strings; `"…"` quoted names; backtick expressions (raw, may span lines); colors (`#3498DB`); Unicode and digit-led names (`bảng`, `2fa_code`); CRLF line endings.
 
@@ -123,6 +124,7 @@ Everything below parses to its own node. Keywords are case-insensitive (`Table`,
 | `"dep"` | `Dep` | `name`, `form` (`"short"` / `"long"`), `settings`, `items`: `DepEdge` (`from`, `arrow`, `to`, `settings`; an endpoint is `{ path: Ident[] }`), `Note`, `DepProperty` |
 | `"diagramView"` | `DiagramView` | `name`, `blocks`: `{ type: "block", category: "tables" \| "notes" \| "tableGroups" \| "schemas", entries }` or `{ type: "all" }` for a `*` line, each entry `{ type: "name", name }` or `{ type: "all" }` for `*` |
 | `"metadata"` | `Metadata` | `target` (`"table"`, `"column"`, `"tableGroup"`, `"note"`, `"ref"`, `"dep"`), `name` (`Ident[]`, as written), `items`: `{ type: "property", key, value }` |
+| `"use"` | `Use` | `reexport` (`true` for `reuse`), `imports` (`null` for `*`, or `{ type: "specifier", importKind, name, alias }[]`), `path` |
 
 Inline refs are settings on their column (`{ kind: "ref", relation, target }`), not `Ref` elements, and an inline `dep:` is a setting too (`{ kind: "dep", arrow, target }`). A column, with spans removed by `stripSpans` from `@parser-kit/core`:
 
@@ -162,7 +164,7 @@ if (table?.type === "table") stripSpans(table.items[0]);
 | Where the error is | What is dropped | Where reading resumes |
 |---|---|---|
 | A settings list `[…]`, or a records column list `(…)` | the setting | the list's next `,` or `]` |
-| A `{ … }` body: table, partial, project, enum, group, indexes, checks, records rows, Dep, a DiagramView and its blocks, Metadata | the line | the next line, or the body's `}` |
+| A `{ … }` body: table, partial, project, enum, group, indexes, checks, records rows, Dep, a DiagramView and its blocks, Metadata, a `use` list | the line | the next line, or the body's `}` |
 | The top level | the element | the next element keyword that starts a line, outside braces |
 
 Junk after a complete item (`id int pk junk`) keeps the item and reports the junk once. Errors come out in source order, and an error that is a consequence of an earlier one (an unclosed list at the end of input, closers swallowed by an unterminated string) is reported once, not again for every body around it. In an architecture file (front matter with `diagram_type: arch`), `diagnose` reports one error at the first element and reads nothing after the front matter, lexer errors included. `diagnose` costs about what `parse` does.
@@ -221,7 +223,7 @@ for (const error of errors) console.log(error.message);
 
 **Rejected here, accepted by `@dbml/core`'s parser:**
 
-- More than two parts in a table, enum, sticky-note, group-member or records-target name (`Table a.b.c`), more than three in a ref endpoint, or more than three in a records field's enum value (`s.e.v.w`). Core's parser reads these as a nested schema.
+- More than two parts in a table, enum, sticky-note, group-member, records-target or `use` specifier name (`Table a.b.c`), more than three in a ref endpoint, or more than three in a records field's enum value (`s.e.v.w`). Core's parser reads these as a nested schema.
 - A single-part inline ref target (`[ref: > id]`).
 - More tokens after a Metadata known key's value (`note: 'x' 'y'`, `headercolor: #fff #000`), which core drops after checking the first.
 - A Metadata header with an alias or a settings list (`Metadata Table a as A { … }`), which core ignores, and a Metadata name of more than three parts.
@@ -249,7 +251,7 @@ for (const error of errors) console.log(error.message);
 
 ## Not yet supported
 
-- The multi-file `use` / `reuse` imports. They are errors today.
+- Loading the files `use` / `reuse` name (a multi-file API); `dbml.parse` reads the statements only.
 - Architecture files (front matter with `diagram_type: arch`): the front matter is read, the elements are an error.
 - Checking records in `resolve()`: a row's field count and its values' types; and checking DiagramViews and applying Metadata there.
 - Printing an AST back to DBML.

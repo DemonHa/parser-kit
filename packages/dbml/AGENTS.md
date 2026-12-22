@@ -25,7 +25,7 @@ The layout below is where code goes; a new construct follows it.
     `frontMatter` token.
   - `grammar/` — one module per construct (`table.ts`, `column.ts`, `ref.ts`,
     `enum.ts`, `project.ts`, `note.ts`, `indexes.ts`, `group.ts`,
-    `partial.ts`, `injection.ts`, `records.ts`, `front-matter.ts`, `dep.ts`, `diagram-view.ts`, `metadata.ts`), the shared rules in `common.ts` (names,
+    `partial.ts`, `injection.ts`, `records.ts`, `front-matter.ts`, `dep.ts`, `diagram-view.ts`, `metadata.ts`, `use.ts`), the shared rules in `common.ts` (names,
     strings, values, the settings framework, the `{ … }` body reader and
     `defineElement`), `recovery.ts` (what `diagnose` skips after an error, and
     which errors it drops as cascades), and two registries: `root.ts`
@@ -38,7 +38,8 @@ The layout below is where code goes; a new construct follows it.
     (`COLUMN_SETTINGS`, `TABLE_SETTINGS`, …), plus a member of the `Setting`
     union in `common.ts` when it has a new `kind`. An element whose header
     may end in `:` (`Ref:`, `Dep:`) or that may have no name passes
-    `colonHeader` / `nameOptional` to `defineElement`, which the top-level
+    `colonHeader` / `nameOptional` to `defineElement` (and `use` / `reuse`,
+    whose header is `*` or `{`, pass `importHeader`), which the top-level
     recovery reads; a context whose custom values differ (a Dep's take bare
     words) sets `customValue` on its spec.
   - `resolve/` — the `@parser-kit/dbml/resolve` entry (`index.ts`): the
@@ -48,7 +49,7 @@ The layout below is where code goes; a new construct follows it.
     grammar never imports it.
 - `test/` — vitest, one file per area (`table.test.ts`, `ref.test.ts`, …) so
   parallel changes add files instead of editing a shared one. `entry.test.ts`
-  pins the public surface, and `readme.test.ts` runs the README's examples. The corpus (`corpus.ts`), the parity harness and its
+  pins the public surface, and `readme.test.ts` runs the README's examples. The corpus (`corpus.ts`; documents that import other files are in `workspace-corpus.ts`, outside `CORPUS`, with their own golden), the parity harness and its
   goldens (`parity.*.golden.json`) and the differential test against
   `@dbml/core` live here too.
 - `bench/` — comparisons against `@dbml/core` (its full `Parser.parse`) and
