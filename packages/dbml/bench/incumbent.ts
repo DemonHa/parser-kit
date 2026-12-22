@@ -3,7 +3,7 @@ import { Compiler, DEFAULT_ENTRY, MemoryProjectLayout } from "@dbml/parse";
 
 // The incumbent, measured at two depths so the comparison is like for like.
 //
-// `@dbml/core` 12.1.0 delegates DBML to `@dbml/parse` 12.1.0's `Compiler`, a
+// `@dbml/core` 13.1.1 delegates DBML to `@dbml/parse` 13.1.1's `Compiler`, a
 // lazy query engine with a per-instance cache. A fresh compiler is built for
 // every call, so nothing is served from cache. Building one costs about
 // 1.7 µs, around 1% of the whole-corpus time but a visible share of the
