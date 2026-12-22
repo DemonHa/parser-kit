@@ -2252,15 +2252,6 @@ export const MALFORMED: Sample[] = [
 ];
 
 /**
- * `CORPUS` entries whose content the differential projections can't compare
- * yet: `@dbml/core` merges a `Metadata` block into its target's properties,
- * which only `resolve()` can match, so until it does, both differentials only
- * check that both parsers accept these. Temporary: emptied once `resolve()`
- * applies Metadata.
- */
-export const PROJECTION_DEFERRED: ReadonlySet<string> = new Set(["metadata blocks", "metadata layout"]);
-
-/**
  * `MALFORMED` entries `@dbml/core` 13.1.1 crashes on instead of rejecting: a
  * setting named `constructor` or `__proto__` reaches an `Object.prototype`
  * member in its own lookup tables (`i.push is not a function`). This package
@@ -2284,6 +2275,205 @@ export type SemanticSample = Sample & {
  * the parity goldens or the benchmarks.
  */
 export const SEMANTIC: SemanticSample[] = [
+  {
+    name: "semantic: an import in a single document",
+    category: "imports",
+    code: 4001,
+    dbml: "use * from './base'\n\nTable posts {\n  id int\n}\n",
+  },
+  {
+    name: "semantic: dep edge given twice, its table spelled two ways",
+    category: "deps",
+    code: 5002,
+    dbml: "Table a {\n  id int\n}\n\nTable b {\n  id int\n}\n\nDep: a -> b\nDep: public.a -> b\n",
+  },
+  {
+    name: "semantic: metadata for a dep with no edges",
+    category: "metadata",
+    code: 4000,
+    dbml: "Dep d {\n  note: 'x'\n}\n\nMetadata Dep d {\n  k: 1\n}\n",
+  },
+  {
+    name: "semantic: dep to an unknown table",
+    category: "deps",
+    code: 4000,
+    dbml: "Table orders {\n  id int\n}\n\nDep: orders -> order_facts\n",
+  },
+  {
+    name: "semantic: dep to an unknown column",
+    category: "deps",
+    code: 4000,
+    dbml: "Table orders {\n  id int\n}\n\nTable facts {\n  id int\n}\n\nDep: orders.total -> facts.id\n",
+  },
+  {
+    name: "semantic: dep between an unknown schema-table and table-column",
+    category: "deps",
+    code: 4000,
+    dbml: "Table facts {\n  id int\n}\n\nDep: raw.orders -> facts\n",
+  },
+  {
+    name: "semantic: dep from a column to itself",
+    category: "deps",
+    code: 5003,
+    dbml: "Table t {\n  id int\n}\n\nDep: t.id -> t.id\n",
+  },
+  {
+    name: "semantic: dep block with two downstream tables",
+    category: "deps",
+    code: 5004,
+    dbml: "Table a {\n  id int\n}\n\nTable b {\n  id int\n}\n\nTable c {\n  id int\n}\n\nDep fan_out {\n  a -> b\n  a -> c\n}\n",
+  },
+  {
+    name: "semantic: dep block mixing table and column edges",
+    category: "deps",
+    code: 5006,
+    dbml: "Table a {\n  id int\n}\n\nTable b {\n  id int\n}\n\nDep mixed {\n  a -> b\n  a.id -> b.id\n}\n",
+  },
+  {
+    name: "semantic: dep edge given twice",
+    category: "deps",
+    code: 5002,
+    dbml: "Table a {\n  id int\n}\n\nTable b {\n  id int\n}\n\nDep: a -> b\nDep: b <- a\n",
+  },
+  {
+    name: "semantic: dep edge given inline and in a block",
+    category: "deps",
+    code: 5002,
+    dbml: "Table a {\n  id int\n}\n\nTable b [dep: <- a] {\n  id int\n}\n\nDep: a -> b\n",
+  },
+  {
+    name: "semantic: dep key given in the header and the body",
+    category: "deps",
+    code: 3100,
+    dbml: "Table a {\n  id int\n}\n\nTable b {\n  id int\n}\n\nDep d [owner: 'x'] {\n  a -> b\n  owner: 'y'\n}\n",
+  },
+  {
+    name: "semantic: dep note given twice",
+    category: "deps",
+    code: 3100,
+    dbml: "Table a {\n  id int\n}\n\nTable b {\n  id int\n}\n\nDep d {\n  a -> b\n  note: 'x'\n  Note: 'y'\n}\n",
+  },
+  {
+    name: "semantic: dep colour with two digits",
+    category: "deps",
+    code: 3101,
+    dbml: "Table a {\n  id int\n}\n\nTable b {\n  id int\n}\n\nDep: a -> b [color: #12]\n",
+  },
+  {
+    name: "semantic: column dep naming only a column",
+    category: "deps",
+    code: 4000,
+    dbml: "Table s {\n  id int\n}\n\nTable t {\n  a int [dep: <- s]\n}\n",
+  },
+  {
+    name: "semantic: table dep naming a column",
+    category: "deps",
+    code: 4000,
+    dbml: "Table s {\n  id int\n}\n\nTable t [dep: <- s.id] {\n  a int\n}\n",
+  },
+  {
+    name: "semantic: diagram view of an unknown table",
+    category: "views",
+    code: 4000,
+    dbml: "Table a {\n  id int\n}\n\nDiagramView v {\n  Tables {\n    a\n    b\n  }\n}\n",
+  },
+  {
+    name: "semantic: diagram view of an unknown note",
+    category: "views",
+    code: 4000,
+    dbml: "Note todo {\n  'x'\n}\n\nDiagramView v {\n  Notes {\n    done\n  }\n}\n",
+  },
+  {
+    name: "semantic: diagram view of a note in a schema",
+    category: "views",
+    code: 4000,
+    dbml: "Note s.todo {\n  'x'\n}\n\nDiagramView v {\n  Notes {\n    todo\n  }\n}\n",
+  },
+  {
+    name: "semantic: diagram view of an unknown table group",
+    category: "views",
+    code: 4000,
+    dbml: "DiagramView v {\n  TableGroups {\n    g\n  }\n}\n",
+  },
+  {
+    name: "semantic: diagram view of an unknown schema",
+    category: "views",
+    code: 4000,
+    dbml: "Table s.a {\n  id int\n}\n\nDiagramView v {\n  Schemas {\n    t\n  }\n}\n",
+  },
+  {
+    name: "semantic: diagram view listing a table twice",
+    category: "views",
+    code: 3097,
+    dbml: "Table t {\n  id int\n}\n\nDiagramView v {\n  Tables {\n    t\n  }\n  Tables {\n    public.t\n  }\n}\n",
+  },
+  {
+    name: "semantic: diagram view listing * twice",
+    category: "views",
+    code: 3097,
+    dbml: "DiagramView v {\n  Tables {\n    *\n    *\n  }\n}\n",
+  },
+  {
+    name: "semantic: diagram view defined twice",
+    category: "views",
+    code: 3003,
+    dbml: "DiagramView overview {\n  *\n}\n\nDiagramView overview {\n  Tables {\n    *\n  }\n}\n",
+  },
+  {
+    name: "semantic: metadata for an unknown table",
+    category: "metadata",
+    code: 4000,
+    dbml: "Metadata Table users {\n  owner: 'x'\n}\n",
+  },
+  {
+    name: "semantic: metadata for an unknown column",
+    category: "metadata",
+    code: 4000,
+    dbml: "Table users {\n  id int\n}\n\nMetadata Column users.email {\n  pii: true\n}\n",
+  },
+  {
+    name: "semantic: metadata for a column named without its table",
+    category: "metadata",
+    code: 4000,
+    dbml: "Table users {\n  id int\n}\n\nMetadata Column id {\n  pii: true\n}\n",
+  },
+  {
+    name: "semantic: metadata for an unnamed ref",
+    category: "metadata",
+    code: 4000,
+    dbml: "Table a {\n  id int\n}\n\nTable b {\n  id int\n}\n\nRef: a.id > b.id\n\nMetadata Ref fk {\n  k: 1\n}\n",
+  },
+  {
+    name: "semantic: metadata for a ref name used twice",
+    category: "metadata",
+    code: 4000,
+    dbml: "Table a {\n  id int\n  x int\n}\n\nRef r: a.id > a.x\nRef r: a.x < a.id\n\nMetadata Ref r {\n  k: 1\n}\n",
+  },
+  {
+    name: "semantic: metadata for a sticky note in a schema",
+    category: "metadata",
+    code: 4000,
+    dbml: "Note s.todo {\n  'x'\n}\n\nMetadata Note todo {\n  k: 1\n}\n",
+  },
+  {
+    name: "semantic: metadata key given twice",
+    category: "metadata",
+    code: 5012,
+    dbml: "Table t {\n  id int\n}\n\nMetadata Table t {\n  owner: 'a'\n  Owner: 'b'\n}\n",
+  },
+
+  {
+    name: "semantic: metadata header colour with four digits",
+    category: "metadata",
+    code: 5011,
+    dbml: "Table t {\n  id int\n}\n\nMetadata Table t {\n  headercolor: #ffff\n}\n",
+  },
+  {
+    name: "semantic: metadata custom colour with two digits",
+    category: "metadata",
+    code: 5011,
+    dbml: "Table t {\n  id int\n}\n\nMetadata Table t {\n  accent: #12\n}\n",
+  },
   // --- Names defined twice ---
   {
     name: "semantic: table defined twice",
