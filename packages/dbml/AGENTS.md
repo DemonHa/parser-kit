@@ -6,7 +6,8 @@ Workspace rules, commands and the plan and PR review loops are in the root
 A typed DBML parser built on `@parser-kit/core`. The incumbent, and the de facto
 spec, is [`@dbml/core`](https://www.npmjs.com/package/@dbml/core) 13.x (its
 `dbmlv2` parser). The package entry is a `dbml` object with `parse` and
-`diagnose`, plus the lexer (`dbmlLexer`, `DbmlTokenType`) for highlighters. It
+`diagnose`, plus the lexer (`dbmlLexer`, `DbmlTokenType`) for highlighters. The
+semantic pass, `resolve`, is a second entry, `@parser-kit/dbml/resolve`. It
 is published to npm as `@parser-kit/dbml` (first release 0.1.0). See
 `../core/AGENTS.md` for the kit's internals and grammar-authoring gotchas, and
 `../sql` for the package this one mirrors.
@@ -35,6 +36,11 @@ The layout below is where code goes; a new construct follows it.
     registry; a new setting is one line in its context's `SettingsSpec`
     (`COLUMN_SETTINGS`, `TABLE_SETTINGS`, …), plus a member of the `Setting`
     union in `common.ts` when it has a new `kind`.
+  - `resolve/` — the `@parser-kit/dbml/resolve` entry (`index.ts`): the
+    semantic pass (`resolve.ts`) and the types of the model it returns
+    (`model.ts`). It imports the AST's types and `ParseError`, never the
+    grammar, so that a bundle that only parses leaves it out, and the
+    grammar never imports it.
 - `test/` — vitest, one file per area (`table.test.ts`, `ref.test.ts`, …) so
   parallel changes add files instead of editing a shared one. `entry.test.ts`
   pins the public surface, and `readme.test.ts` runs the README's examples. The corpus (`corpus.ts`), the parity harness and its
@@ -52,10 +58,13 @@ fixtures reach the tarball.
 
 ## Rules
 
-- **The public API is `src/index.ts`.** `test/entry.test.ts` pins its exported
-  values and the parameters of `dbml.parse` / `dbml.diagnose` (and their return
-  types once the AST exists); any change to the exports updates it. Don't
-  export grammar internals (rules, the raw-name lookup).
+- **The public API is `src/index.ts` and `src/resolve/index.ts`** (the
+  `./resolve` subpath). `test/entry.test.ts` pins their exported values, the
+  parameters and return types of `dbml.parse` / `dbml.diagnose` and `resolve`,
+  and the package's `exports` map; any change to the exports updates it. Don't
+  export grammar internals (rules, the raw-name lookup). A new subpath also
+  needs a `typesVersions` entry, and `verify-packages.sh` entries (required
+  files, ESM and CJS smoke imports, TypeScript consumer checks, a size budget).
 - **Add a changeset** (`@parser-kit/dbml`) for every user-visible change: new
   syntax, a moved AST shape or error message, a new export. The package is
   pre-1.0, so breaking changes are `minor` (see `../../CONTRIBUTING.md`).
@@ -108,9 +117,20 @@ fixtures reach the tarball.
   with `lookAhead` / `peekPastNewlines`, not `ctx.peekAhead`, so a lexer error
   met in lookahead is recorded rather than losing the item. `parse` must still
   throw exactly `diagnose`'s first error; the parity harness checks it.
-- **Error messages** use the core style, `Expected X but found Y`, with readable
-  displays (`"Table"`, `a column type`, …). Error tests match `ParseError.msg`
-  exactly, plus `start`.
+- **Semantic checks live in `resolve()`, never in the grammar.** It mirrors
+  the checks `@dbml/core`'s validator and model make, and no more: a check core
+  doesn't make is out of scope. `test/resolve.differential.test.ts` holds it to
+  core: every `CORPUS` document resolves with no errors to core's model, and
+  every `SEMANTIC` document (`corpus.ts`: valid syntax, one validator error,
+  tagged with core's code) is rejected by both. A new check adds a `SEMANTIC`
+  entry and a test in `resolve.test.ts`. A bad item is reported and left out of
+  the model, and resolution goes on. The model holds no AST references: each
+  entity has `source: { path, span }`.
+- **Error messages.** Parse errors use the core style, `Expected X but found Y`,
+  with readable displays (`"Table"`, `a column type`, …). Semantic errors
+  from `resolve()` state the problem plainly instead (`Table "users" is defined
+  twice`), as core's validator does, and point at the name at fault. Error
+  tests match `ParseError.msg` exactly, plus `start`.
 - **Unit tests** compare `stripSpans(ast)` with `toEqual`, and assert spans on at
   least one multi-line document per construct. A change that adds a construct
   also adds realistic multi-line documents to `test/corpus.ts`.

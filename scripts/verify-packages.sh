@@ -73,7 +73,9 @@ verify packages/sql parser-kit-sql "" build/esm/postgres/index.js build/cjs/post
   build/esm/postgres/index.d.ts build/cjs/postgres/index.d.ts build/esm/postgres/parser.js \
   build/cjs/postgres/parser.js build/esm/postgres/parser.d.ts build/cjs/postgres/parser.d.ts
 # @parser-kit/dbml's tarball is held to an allowlist of what consumers need.
-verify packages/dbml parser-kit-dbml '^package/(build/|src/|LICENSE$|README\.md$|CHANGELOG\.md$|package\.json$)'
+# Its semantic pass is the opt-in ./resolve entry, in both formats.
+verify packages/dbml parser-kit-dbml '^package/(build/|src/|LICENSE$|README\.md$|CHANGELOG\.md$|package\.json$)' \
+  build/esm/resolve/index.js build/cjs/resolve/index.js build/esm/resolve/index.d.ts build/cjs/resolve/index.d.ts
 # @dbml/core and @dbml/parse are test and bench baselines, so they may only be
 # devDependencies, which npm never installs for a consumer: the runtime
 # dependencies are @parser-kit/core alone, and no published file imports them.
@@ -174,6 +176,7 @@ JS
 cat > dbml-esm.mjs <<'JS'
 import * as core from "@parser-kit/core";
 import * as entry from "@parser-kit/dbml";
+import * as resolveEntry from "@parser-kit/dbml/resolve";
 const { dbml, dbmlLexer } = entry;
 if (Object.keys(entry).sort().join() !== "dbml,dbmlLexer") throw new Error(`dbml: unexpected ESM exports ${Object.keys(entry)}`);
 const doc = dbml.parse("Table users {\n  id int [pk]\n}\nRef: posts.user_id > users.id\n");
@@ -187,13 +190,20 @@ try {
 } catch (e) {
   if (!(e instanceof core.ParseError)) throw e;
 }
-console.log("ESM ok: dbml parses, diagnoses and tokenizes");
+if (Object.keys(resolveEntry).join() !== "resolve") throw new Error(`dbml/resolve: unexpected ESM exports ${Object.keys(resolveEntry)}`);
+const resolved = resolveEntry.resolve(dbml.parse("Table users {\n  id int [pk]\n}\nRef: posts.user_id > users.id\n"));
+if (resolved.model.schemas[0]?.tables[0]?.name !== "users") throw new Error("dbml/resolve: ESM model failed");
+if (resolved.errors.length !== 1 || !(resolved.errors[0] instanceof core.ParseError)) throw new Error("dbml/resolve: ESM errors failed");
+console.log("ESM ok: dbml parses, diagnoses and tokenizes; /resolve resolves");
 JS
 
 cat > dbml-cjs.cjs <<'JS'
 const core = require("@parser-kit/core");
 const { dbml, dbmlLexer } = require("@parser-kit/dbml");
+const { resolve } = require("@parser-kit/dbml/resolve");
 const doc = dbml.parse("Table users {\n  id int [pk]\n}\n");
+if (resolve(doc).model.schemas[0]?.tables[0]?.columns[0]?.pk !== true) throw new Error("dbml/resolve: CJS model failed");
+if (!(resolve(dbml.parse("Table t {\n}\n")).errors[0] instanceof core.ParseError)) throw new Error("dbml/resolve: CJS errors failed");
 if (doc.elements[0]?.type !== "table") throw new Error("dbml: CJS parse failed");
 if (dbml.diagnose("Table a {\n  id int [pk,]\n}\n").errors.length !== 1) throw new Error("dbml: CJS diagnose failed");
 if (typeof dbmlLexer?.tokenize !== "function") throw new Error("dbml: CJS lexer missing");
@@ -204,7 +214,7 @@ try {
   // dbml must share core's ParseError class, not bundle a copy of it.
   if (!(e instanceof core.ParseError)) throw e;
 }
-console.log("CJS ok: dbml parses and diagnoses");
+console.log("CJS ok: dbml parses and diagnoses; /resolve resolves");
 JS
 
 node esm.mjs
@@ -264,15 +274,29 @@ const elements: Element[] = doc.elements;
 export const settings: Setting[] = elements.flatMap((e) => (e.type === "table" ? e.settings : []));
 export const errors: ParseError[] = dbml.diagnose("x").errors;
 export const token: DbmlTokenType = "ident";
+import { type DbmlModel, type ModelTable, resolve } from "@parser-kit/dbml/resolve";
+const resolved: { model: DbmlModel; errors: ParseError[] } = resolve(doc);
+export const resolvedTables: ModelTable[] = resolved.model.schemas.flatMap((s) => s.tables);
 TS
 cat > dbml-consumer.cts <<'TS'
 import pkg = require("@parser-kit/dbml");
+import resolver = require("@parser-kit/dbml/resolve");
 const result: { ast: pkg.DbmlDocument; errors: unknown[] } = pkg.dbml.diagnose("Table t { id int }");
 export const tables: pkg.Table[] = result.ast.elements.filter((e): e is pkg.Table => e.type === "table");
+export const refs: resolver.ModelRef[] = resolver.resolve(result.ast).model.refs;
 TS
 "$ROOT/node_modules/.bin/tsc" --noEmit --strict --module nodenext --moduleResolution nodenext \
   dbml-consumer.mts dbml-consumer.cts
-echo "TypeScript ok: @parser-kit/dbml types resolve from ESM and CJS (nodenext)"
+echo "TypeScript ok: @parser-kit/dbml and /resolve types resolve from ESM and CJS (nodenext)"
+# The legacy `node` resolution ignores `exports`; dbml's `typesVersions` maps /resolve for it.
+cat > dbml-legacy.ts <<'TS'
+import { dbml } from "@parser-kit/dbml";
+import { type DbmlModel, resolve } from "@parser-kit/dbml/resolve";
+export const model: DbmlModel = resolve(dbml.parse("Table t { id int }")).model;
+TS
+"$ROOT/node_modules/.bin/tsc" --noEmit --strict --target es2022 --module commonjs --moduleResolution node --ignoreDeprecations 5.0 \
+  dbml-legacy.ts
+echo "TypeScript ok: @parser-kit/dbml/resolve types resolve under moduleResolution node"
 
 # core's ./print subpath: types from ESM and CJS (nodenext), and under the
 # legacy node10 resolution through core's typesVersions map.
@@ -347,3 +371,7 @@ check_size "the PostgreSQL printer and formatter (/postgres less /postgres/parse
 # @parser-kit/dbml's whole entry, @parser-kit/core included (13,617 bytes,
 # about 13.6 KB, measured in December 2026; about 13.3 KB at its first release).
 check_size "@parser-kit/dbml" "$(size_of "@parser-kit/dbml")" 16384
+# The ./resolve entry on its own, the ParseError class it shares with
+# @parser-kit/core included (4,882 bytes when it was added, December 2026). The
+# main entry doesn't import it, so a bundle that only parses leaves it out.
+check_size "@parser-kit/dbml/resolve" "$(size_of "@parser-kit/dbml/resolve")" 6144

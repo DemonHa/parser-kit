@@ -3,6 +3,7 @@ import { Parser } from "@dbml/core";
 import { createInputStream, ParseError, stripSpans } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
 import { dbml, dbmlLexer } from "../src/index";
+import { resolve } from "../src/resolve/index";
 import { parseError } from "./helpers";
 
 // Keeps README.md honest. The code examples are read out of the README itself
@@ -307,8 +308,60 @@ describe("README AST conventions", () => {
     expect(types).toContain("comment");
   });
 
-  it("nothing is resolved: unknown targets, empty tables and duplicates parse", () => {
-    expect(accepts("Table t {\n}\nTable t {\n  id int [ref: > x.id]\n}\nTable u {\n  ~missing\n}")).toBe(true);
+  it("nothing is resolved in the tree: unknown targets, empty tables and duplicates parse, and resolve() reports them", () => {
+    const source = "Table t {\n}\nTable t {\n  id int [ref: > x.id]\n}\nTable u {\n  ~missing\n}";
+    expect(accepts(source)).toBe(true);
+    expect(resolve(dbml.parse(source)).errors.map((error) => error.msg)).toEqual([
+      'Table "t" has no columns',
+      'Table "t" is defined twice',
+      'TablePartial "missing" does not exist',
+    ]);
+  });
+});
+
+describe("README resolving", () => {
+  const code = () => block('from "@parser-kit/dbml/resolve"');
+  const run = () => resolve(dbml.parse(template(code())));
+
+  it("lists each table's columns, partials merged", () => {
+    const printed = run().model.schemas[0]!.tables.map(
+      (table) => `${table.name} [ ${table.columns.map((column) => `'${column.name}'`).join(", ")} ]`,
+    );
+    expect(printed).toEqual(commentAfter(code(), "for (const table of").slice(0, 2));
+  });
+
+  it("lists the resolved refs, the alias replaced by its table", () => {
+    const printed = run().model.refs.map((ref) =>
+      ref.endpoints.map((end) => `${end.table}.${end.columns}`).join(" > "),
+    );
+    expect(printed).toEqual(commentAfter(code(), "for (const ref of").slice(0, 1));
+  });
+
+  it("reports the unknown table, with its position", () => {
+    expect(run().errors.map((error) => error.message)).toEqual(commentAfter(code(), "for (const error of"));
+  });
+
+  it("the model is plain data, with a source for each entity and no path for a single document", () => {
+    const { model } = run();
+    expect(JSON.parse(JSON.stringify(model))).toEqual(model);
+    expect(model.schemas[0]!.tables[0]!.source.path).toBeNull();
+  });
+
+  it("names a custom property in lowercase and keeps its value as the AST value", () => {
+    const [table] = resolve(dbml.parse("Table t [Owner: 'me'] {\n  id int\n}")).model.schemas[0]!.tables;
+    expect(stripSpans(table!.properties.map(({ name, value }) => ({ name, value })))).toEqual([
+      { name: "owner", value: { kind: "string", value: "me" } },
+    ]);
+  });
+
+  it("resolves the tree diagnose() recovered", () => {
+    const { ast, errors } = dbml.diagnose("Table t {\n  id int [pk,]\n}\nRef: t.id > u.id");
+    expect(errors).toHaveLength(1);
+    expect(resolve(ast).errors.map((error) => error.msg)).toEqual(['Table "u" does not exist']);
+  });
+
+  it("doesn't check records' field counts yet", () => {
+    expect(resolve(dbml.parse("Table t {\n  a int\n}\nrecords t(a) {\n  1, 2\n}")).errors).toEqual([]);
   });
 });
 
