@@ -92,7 +92,8 @@ fixtures reach the tarball.
   include their quotes. Identifiers keep their raw case and a `quoted?: true`
   flag; the one exception is the key of a known `key: value` setting stored
   as a `property` (`headercolor`, a Ref's `color`, an index's `name` and
-  `type`, a check's `name`), which is lowercased so it reads like the other
+  `type`, a check's `name`, a Dep body's `color`, a Metadata kind's known
+  keys), which is lowercased so it reads like the other
   known settings. Settings are an ordered list in source order, duplicates kept. Fields
   that existed when a node was introduced are always present (`null` or `[]`
   when absent); fields added later are optional and left out when absent, so

@@ -523,6 +523,7 @@ describe("README differences from @dbml/core", () => {
     "Table t {\n  id int\n  indexes {\n    (id)// c\n[unique]\n  }\n}",
     "Project p {\n  table: 'x'\n}",
     "Table a {\n  id int\n}\nMetadata Table a {\n  c: #zz\n}",
+    "Table a {\n  id int\n}\nMetadata Table a {\n  headercolor: #ffff\n}",
     "DiagramView v {\n  Tables/* c */{ a }\n}",
     "Table t [headercolor: #3a5x] {\n  id int\n}",
     "Table t {\n  id int\n  indexes {\n    id [unique, unique]\n  }\n}",

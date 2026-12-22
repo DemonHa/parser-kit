@@ -403,10 +403,13 @@ const KNOWN_DIFFERENCES: KnownDifference[] = [
   },
   {
     reason:
-      "A Metadata color value that isn't valid hex (`#zz`): `@dbml/core` rejects it there with a value error; " +
-      "here a color's digits are checked by `resolve()`, as everywhere else.",
+      "A Metadata color that isn't 3 or 6 hex digits (`#zz`, `#ffff`): `@dbml/core` rejects it as a Metadata " +
+      "value; here a color's digits are a semantic check, which `resolve()` doesn't make for Metadata yet.",
     ours: "accepts",
-    documents: ["Table a {\n  id int\n}\nMetadata Table a {\n  c: #zz\n}\n"],
+    documents: [
+      "Table a {\n  id int\n}\nMetadata Table a {\n  c: #zz\n}\n",
+      "Table a {\n  id int\n}\nMetadata Table a {\n  headercolor: #ffff\n}\n",
+    ],
   },
   {
     reason:

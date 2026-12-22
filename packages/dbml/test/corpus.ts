@@ -2125,6 +2125,16 @@ export const MALFORMED: Sample[] = [
     name: "metadata two fields on a line",
     dbml: "Table a {\n  id int\n}\nMetadata Table a {\n  k: 1 j: 2\n}\n",
   },
+  {
+    category: "metadata",
+    name: "metadata known key of the wrong type",
+    dbml: "Table a {\n  id int\n}\nMetadata Table a {\n  note: true\n  headercolor: 'red'\n}\n",
+  },
+  {
+    category: "metadata",
+    name: "metadata note color of the wrong type",
+    dbml: "Note n {\n  'x'\n}\nMetadata Note n {\n  color: 'red'\n}\n",
+  },
   // Accepted by @dbml/core's parser; rejected here on purpose (a known difference).
   {
     category: "metadata",

@@ -132,6 +132,42 @@ describe("Metadata errors", () => {
   });
 });
 
+describe("Metadata known keys", () => {
+  it("types each kind's known keys as @dbml/core does, keys lowercased, other keys free", () => {
+    expect(metadata("Metadata Table a {\n  Note: 'x'\n  HeaderColor: #abc\n  color: 1\n}").items).toEqual([
+      prop("note", { kind: "string", value: "x" }),
+      prop("headercolor", { kind: "color", value: "#abc" }),
+      prop("color", { kind: "number", value: 1 }),
+    ]);
+    expect(metadata('Metadata Column t.c {\n  note: "dq"\n  headercolor: 1\n}').items).toEqual([
+      prop("note", { kind: "string", value: "dq", doubleQuoted: true }),
+      prop("headercolor", { kind: "number", value: 1 }),
+    ]);
+    expect(metadata("Metadata Note n {\n  color: none\n  note: 1\n}").items).toEqual([
+      prop("color", { kind: "identifier", value: id("none") }),
+      prop("note", { kind: "number", value: 1 }),
+    ]);
+    expect(metadata("Metadata Ref r {\n  color: #fff\n  note: 'x'\n  headercolor: 1\n}").items).toHaveLength(3);
+  });
+
+  it("rejects a known key's value of the wrong type", () => {
+    const cases: [string, string][] = [
+      ["Metadata Table a { note: true }", 'Expected a string but found "true"'],
+      ["Metadata Table a { headercolor: 'red' }", "Expected a color but found a string"],
+      ["Metadata Table a { headercolor: none }", 'Expected a color but found "none"'],
+      ["Metadata Column t.c { note: #fff }", 'Expected a string but found "#fff"'],
+      ["Metadata TableGroup g { color: none }", 'Expected a color but found "none"'],
+      ["Metadata TableGroup g { note: 1 }", 'Expected a string but found "1"'],
+      ["Metadata Note n { color: 'red' }", 'Expected a color or "none" but found a string'],
+      ["Metadata Ref r { color: none }", 'Expected a color but found "none"'],
+      ["Metadata Ref r { note: 1 }", 'Expected a string but found "1"'],
+      ["Metadata Dep d { color: 1 }", 'Expected a color but found "1"'],
+      ["Metadata Dep d { NOTE: true }", 'Expected a string but found "true"'],
+    ];
+    expect(cases.map(([text]) => parseError(text).msg)).toEqual(cases.map(([, msg]) => msg));
+  });
+});
+
 describe("Keywords stay names", () => {
   for (const word of ["metadata", "Metadata", "column", "dep"]) {
     it(`keeps ${word} usable as a name`, () => {

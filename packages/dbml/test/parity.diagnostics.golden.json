@@ -11787,6 +11787,293 @@
     }
   },
   {
+    "name": "metadata known key of the wrong type",
+    "source": "Table a {\n  id int\n}\nMetadata Table a {\n  note: true\n  headercolor: 'red'\n}\n",
+    "errors": [
+      {
+        "message": "Expected a string but found \"true\" (5:8)",
+        "end": {
+          "row": 5,
+          "col": 12
+        }
+      },
+      {
+        "message": "Expected a color but found a string (6:15)",
+        "end": {
+          "row": 6,
+          "col": 20
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "a",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 6
+                },
+                "end": {
+                  "row": 1,
+                  "col": 7
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 4
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "int",
+                    "span": {
+                      "start": {
+                        "row": 2,
+                        "col": 5
+                      },
+                      "end": {
+                        "row": 2,
+                        "col": 8
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 5
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 8
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 8
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 2
+                },
+                "end": {
+                  "row": 2,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "metadata",
+          "target": "table",
+          "name": [
+            {
+              "value": "a",
+              "span": {
+                "start": {
+                  "row": 4,
+                  "col": 15
+                },
+                "end": {
+                  "row": 4,
+                  "col": 16
+                }
+              }
+            }
+          ],
+          "items": [],
+          "span": {
+            "start": {
+              "row": 4,
+              "col": 0
+            },
+            "end": {
+              "row": 7,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 7,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "metadata note color of the wrong type",
+    "source": "Note n {\n  'x'\n}\nMetadata Note n {\n  color: 'red'\n}\n",
+    "errors": [
+      {
+        "message": "Expected a color or \"none\" but found a string (5:9)",
+        "end": {
+          "row": 5,
+          "col": 14
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "stickyNote",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "n",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 5
+                },
+                "end": {
+                  "row": 1,
+                  "col": 6
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 5
+              },
+              "end": {
+                "row": 1,
+                "col": 6
+              }
+            }
+          },
+          "settings": [],
+          "value": {
+            "kind": "string",
+            "value": "x",
+            "span": {
+              "start": {
+                "row": 2,
+                "col": 2
+              },
+              "end": {
+                "row": 2,
+                "col": 5
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "metadata",
+          "target": "note",
+          "name": [
+            {
+              "value": "n",
+              "span": {
+                "start": {
+                  "row": 4,
+                  "col": 14
+                },
+                "end": {
+                  "row": 4,
+                  "col": 15
+                }
+              }
+            }
+          ],
+          "items": [],
+          "span": {
+            "start": {
+              "row": 4,
+              "col": 0
+            },
+            "end": {
+              "row": 6,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 6,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
     "name": "metadata with an alias",
     "source": "Table a {\n  id int\n}\nMetadata Table a as A {\n  k: 1\n}\n",
     "errors": [
