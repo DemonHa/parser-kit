@@ -106,11 +106,14 @@ const rooted = (specifier: string): boolean => {
  * as `/`, joined to the importing file's folder, `.` and `..` segments
  * applied (never above the root), and `.dbml` added unless the path already
  * ends in it. An empty path, and one that starts at a root (see `rooted`),
- * resolve to nothing, as in `@dbml/core`.
+ * resolve to nothing, as in `@dbml/core`; one that starts with `//` but
+ * isn't a root (`///.x`) is read from the root, as `@dbml/core` reads it.
  */
 const resolveDbmlPath = (importer: string, specifier: string): string | undefined => {
   if (!specifier || rooted(specifier)) return undefined;
-  const path = join(importer, segments(segments([], importer).slice(0, -1), specifier));
+  // A path core's root test calls absolute but that isn't a root once normalized (`///.x`) is read from the root.
+  const folder = ROOT.test(slashes(specifier)) ? [] : segments([], importer).slice(0, -1);
+  const path = join(importer, segments(folder, specifier));
   return path.endsWith(".dbml") ? path : `${path}.dbml`;
 };
 

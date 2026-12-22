@@ -127,6 +127,15 @@ export const WORKSPACE_SETS: WorkspaceSample[] = [
     loads: ["/main.dbml", "/C:x.dbml", "/sub/x.dbml", "/y.dbml", "/.w.dbml", "/z.dbml"],
   },
   {
+    name: "a path starting with //. read from the root, not the importer's folder",
+    files: {
+      "/sub/main.dbml": "use * from '///.w'\nuse * from '\\\\\\\\/.v'\n\nTable m {\n  id int\n}\n",
+      "/.w.dbml": "Table w {\n  id int\n}\n",
+      "/.v.dbml": "Table v {\n  id int\n}\n",
+    },
+    loads: ["/sub/main.dbml", "/.w.dbml", "/.v.dbml"],
+  },
+  {
     name: "a backslashed entry",
     files: {
       "\\a\\main.dbml": "use * from './x'\n\nTable m {\n  id int\n}\n",

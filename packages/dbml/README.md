@@ -298,7 +298,7 @@ for (const error of errors) console.log(error.message);
 
 **Crashes in `@dbml/core`:** a setting named `constructor` or `__proto__` (`[constructor]`, `[__proto__: 1]`) makes core 13.1.1 fail inside its own lookup tables. Here it is read like any other unknown word: an unknown flag is an error, and a `key: value` is a custom property where the context takes them.
 
-**Workspaces:** an empty `use` path (`use * from ''`) is an error here (`Cannot resolve ""`); core skips it without one. A drive letter after the first segment (`../C:`, `../../c:/y`) is an ordinary folder name here, where core applies Windows drive rules to it. A relative entry path (`main.dbml`) loads here, where core needs an absolute one, and a missing entry is an error here, where core returns an empty model.
+**Workspaces:** an empty `use` path (`use * from ''`) is an error here (`Cannot resolve ""`); core skips it without one. A drive letter after the first segment of a `use` path (`../C:`, `../../c:/y`), or in an entry path (`c:/db/main.dbml`), is an ordinary folder name here, where core applies Windows drive rules to it. A relative entry path (`main.dbml`) loads here, where core needs an absolute one, and a missing entry is an error here, where core returns an empty model.
 
 **Model details:** an empty note is `""` here (core: `null`), and index fields keep their source order.
 
