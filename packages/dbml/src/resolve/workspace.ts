@@ -210,7 +210,7 @@ export function resolveWorkspace(workspace: DbmlWorkspace): { model: DbmlModel; 
         ...locals(file),
         ...file.imports.flatMap((entry, index) => (entry.use.reexport ? imported(file, index, false) : [])),
       ].filter((entry) => {
-        const id = `${entry.origin}\0${entry.kind}\0${entry.schema}\0${entry.name}\0${entry.ownAlias?.value ?? ""}`;
+        const id = `${entry.origin}\0${entry.kind}\0${entry.schema}\0${entry.name}\0${entry.ownAlias?.value ?? ""}\0${entry.member ? "member" : ""}`;
         return !seen.has(id) && Boolean(seen.add(id));
       });
       if (next.length !== exported.get(file.path)!.length) {

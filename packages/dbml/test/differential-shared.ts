@@ -497,16 +497,17 @@ export const RESOLVE_WORKSPACE_DIFFERENCES: {
     },
   },
   {
-    name: "a `schema` import of a reuse listing a table group before its table",
-    ours: "rejects",
+    name: "a table group import of a table group a `schema public` reuse passes on",
+    ours: "accepts",
     reason:
-      "`@dbml/core` shows a table that a reused list names in its schema, after the group that lists it too; here the group's entry, in `public`, comes first and hides it.",
+      "`@dbml/core` doesn't pass a table group on through a `schema public` re-export to a later list either; here the re-export passes it on.",
     files: {
-      "/main.dbml": "use {\n  schema s\n} from './z'\nTable m {\n  id int [ref: > s.a.id]\n}\n",
-      "/z.dbml": "reuse {\n  tablegroup g\n  table s.a\n} from './b'\n",
-      "/b.dbml": "Table s.a {\n  id int\n}\nTableGroup g {\n  s.a\n}\n",
+      "/main.dbml": "use {\n  tablegroup g\n} from './c'\n",
+      "/c.dbml": "reuse {\n  schema public\n} from './b'\n",
+      "/b.dbml": "Table a {\n  id int\n}\nTableGroup g {\n  a\n}\n",
     },
   },
+
   {
     name: "a `schema public` import of a reuse alias and a local table of the alias's former name",
     ours: "rejects",

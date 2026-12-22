@@ -544,6 +544,39 @@ const RESOLVE_WORKSPACES: {
     },
   },
   {
+    name: "a list import of a table a file reuses with its table group, then by name",
+    files: {
+      "/main.dbml": "use {\n  table a\n} from './c'\n",
+      "/c.dbml": "reuse {\n  tablegroup g\n} from './b'\nreuse {\n  table a\n} from './b'\n",
+      "/b.dbml": "Table a {\n  id int\n}\nTableGroup g {\n  a\n}\n",
+    },
+  },
+  {
+    name: "a list import of a table a file reuses with its table group, then with everything",
+    files: {
+      "/main.dbml": "use {\n  table a\n} from './c'\n",
+      "/c.dbml": "reuse {\n  tablegroup g\n} from './b'\nreuse * from './b'\n",
+      "/b.dbml": "Table a {\n  id int\n}\nTableGroup g {\n  a\n}\n",
+    },
+  },
+  {
+    name: "a list import of a table a file reuses with its table group, then by name through another file",
+    files: {
+      "/main.dbml": "use {\n  table a\n} from './c'\n",
+      "/c.dbml": "reuse {\n  tablegroup g\n} from './b'\nreuse {\n  table a\n} from './d'\n",
+      "/d.dbml": "reuse {\n  table a\n} from './b'\n",
+      "/b.dbml": "Table a {\n  id int\n}\nTableGroup g {\n  a\n}\n",
+    },
+  },
+  {
+    name: "a schema import of a reuse listing a table group before its table",
+    files: {
+      "/main.dbml": "use {\n  schema s\n} from './z'\nTable m {\n  id int [ref: > s.a.id]\n}\n",
+      "/z.dbml": "reuse {\n  tablegroup g\n  table s.a\n} from './b'\n",
+      "/b.dbml": "Table s.a {\n  id int\n}\nTableGroup g {\n  s.a\n}\n",
+    },
+  },
+  {
     name: "records for an imported table in two files, the import's block further down its file",
     files: {
       "/main.dbml": "use { table a } from './a'\nrecords a(id) {\n  5\n}\n",
