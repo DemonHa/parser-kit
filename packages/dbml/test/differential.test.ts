@@ -506,9 +506,10 @@ const KNOWN_DIFFERENCES: KnownDifference[] = [
   },
   {
     reason:
-      "More than two parts in a table, enum, sticky note, records or table group member name (`a.b.c`), or " +
-      "more than three in a ref endpoint or a records field's enum value: `@dbml/core`'s parser reads the extra parts as a nested schema, which " +
-      "its model then accepts where nothing has to resolve against it and otherwise reports as unknown.",
+      "More than two parts in a table, enum, sticky note, records, table group member or `use` specifier name " +
+      "(`a.b.c`), or more than three in a ref endpoint or a records field's enum value: `@dbml/core`'s parser " +
+      "reads the extra parts as a nested schema, which its model then accepts where nothing has to resolve " +
+      "against it and otherwise reports as unknown (a `use` specifier's, as a missing import).",
     ours: "rejects",
     documents: [
       "Table a.b.c {\n  id int\n}\n",

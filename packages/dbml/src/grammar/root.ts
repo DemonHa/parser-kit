@@ -61,9 +61,9 @@ const EXPECTED_ELEMENT = quoteOptions(ELEMENTS.map((element) => `"${element.disp
 // line, read ahead, holds a `{` (or, for a `colonHeader` element such as a
 // short-form `Ref` or `Dep`, a `:`) the way an element header does, and,
 // unless the element's name is optional, a name right after it; or `use` /
-// `reuse` with `*` or `{` right after it on its line. That keeps body lines such as `note text`, `Note: '…'`,
-// `Note { '…' }` or `records (a) { … }`, met while skipping a table whose `{`
-// is missing, from passing for elements.
+// `reuse` with `*` or `{` right after it on its line. That keeps body lines
+// such as `note text`, `Note: '…'`, `Note { '…' }` or `records (a) { … }`,
+// met while skipping a table whose `{` is missing, from passing for elements.
 //
 // A later keyword's scan would stop where an earlier one's on the same line
 // did, at the same token, so `cache` remembers where and on what: a keyword
