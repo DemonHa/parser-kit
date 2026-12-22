@@ -104,8 +104,11 @@ export const readDepEndpoint = (ctx: Ctx): DepEndpoint => {
 
 /**
  * A custom value in a Dep's settings or body: as elsewhere a string, a signed
- * number, a boolean or a color, and here also `null` or a bare word
- * (`materialized: table`), which `@dbml/core` takes in a Dep and nowhere else.
+ * number, a boolean or a color, and here also `null` or bare words
+ * (`materialized: table`, `owner: data team`), which `@dbml/core` takes in a
+ * Dep and nowhere else. Several words are one value, joined by single spaces,
+ * as core keeps them; a line break ends a body value (inside a list it is a
+ * space).
  */
 const readDepValue = (ctx: Ctx): Value => {
   const token = ctx.peek();
@@ -115,8 +118,11 @@ const readDepValue = (ctx: Ctx): Value => {
   if (token?.type === "color") return readColor(ctx);
   if (isWord(token, "null")) return { kind: "null", span: { ...ctx.next()!.position } };
   if (token?.type === "ident") {
-    const value = identFrom(ctx.next()!);
-    return { kind: "identifier", value, span: value.span };
+    const words = [identFrom(ctx.next()!)];
+    while (ctx.peek()?.type === "ident") words.push(identFrom(ctx.next()!));
+    const span = { start: words[0]!.span.start, end: words[words.length - 1]!.span.end };
+    const value: Ident = { value: words.map((word) => word.value).join(" "), span };
+    return { kind: "identifier", value, span };
   }
   return fail(ctx, 'a string, a number, a boolean, a color, "null" or a name');
 };
@@ -159,6 +165,7 @@ const readDepItem = (ctx: Ctx): DepItem => {
     const start = ctx.position();
     const word = identFrom(ctx.next()!);
     ctx.next();
+    skipNewlines(ctx);
     const color = word.value.toLowerCase() === "color";
     const key = color ? lowerKey(word) : word;
     const value = color ? readColor(ctx) : readDepValue(ctx);

@@ -394,6 +394,7 @@ const KNOWN_DIFFERENCES: KnownDifference[] = [
     documents: [
       "Table s.t {\n  id int\n}\nTable b {\n  id int\n}\nDep: x.s.t.id -> b\n",
       "Table a {\n  id int\n  x int\n}\nTable b {\n  id int\n  y int\n}\nDep: a.(id, x) -> b.(id, y)\n",
+      "Table s.b {\n  id int\n}\nTable a [dep: <- s.b.id.x] {\n  id int\n}\n",
     ],
     malformed: ["dep endpoint with four parts", "dep composite endpoint"],
   },
@@ -404,6 +405,22 @@ const KNOWN_DIFFERENCES: KnownDifference[] = [
     ours: "rejects",
     documents: ["Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  Note n { 'x' }\n}\n"],
     malformed: ["dep named note in a body"],
+  },
+  {
+    reason:
+      "A Dep value of several tokens that aren't all bare words (`k: 1 2`, `owner: data 2`, `note: 'x' 'y'`, " +
+      "`color: #fff #000`), and a body note with two strings or a settings list (`Note [color: #fff] { 'x' }`): " +
+      "`@dbml/core` keeps such a value's source text (or its first color) and takes those notes in a Dep body, " +
+      "though not elsewhere; here a value is one literal or a run of bare words.",
+    ours: "rejects",
+    documents: [
+      "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  k: 1 2\n}\n",
+      "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  owner: data 2\n}\n",
+      "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  note: 'x' 'y'\n}\n",
+      "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  color: #fff #000\n}\n",
+      "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  Note { 'x' 'y' }\n}\n",
+      "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  Note [color: #fff] { 'x' }\n}\n",
+    ],
   },
   {
     reason:

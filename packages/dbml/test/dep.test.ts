@@ -142,6 +142,34 @@ describe("Dep forms", () => {
 });
 
 describe("Dep settings and values", () => {
+  it("joins several bare words into one value, as @dbml/core does", () => {
+    const short = dep("Dep: a -> b [owner: data team, on: set null]").items[0];
+    expect(short?.type === "edge" && short.settings).toEqual([
+      { kind: "property", key: id("owner"), value: { kind: "identifier", value: id("data team") } },
+      { kind: "property", key: id("on"), value: { kind: "identifier", value: id("set null") } },
+    ]);
+    const body = dep("Dep d [owner: Data  Team] {\n  a -> b\n  owner: data team\n}");
+    expect(body.settings[0]).toEqual({
+      kind: "property",
+      key: id("owner"),
+      value: { kind: "identifier", value: id("Data Team") },
+    });
+    expect(body.items[1]).toEqual({
+      type: "property",
+      key: id("owner"),
+      value: { kind: "identifier", value: id("data team") },
+    });
+    const spanned = parse("Dep d {\n  a -> b\n  owner: data team\n}").elements[0] as Dep;
+    expect(spanned.items[1]?.type === "property" && spanned.items[1].value.span).toEqual(span(3, 9, 3, 18));
+  });
+
+  it("lets a line break follow a body key's colon", () => {
+    expect(dep("Dep d {\n  a -> b\n  x:\n    'y'\n  color:\n    #fff\n}").items.slice(1)).toEqual([
+      { type: "property", key: id("x"), value: { kind: "string", value: "y" } },
+      { type: "property", key: id("color"), value: { kind: "color", value: "#fff" } },
+    ]);
+  });
+
   it("reads note and color, and custom values: strings, numbers, booleans, colors, null and bare words", () => {
     const settings = dep(
       'Dep: a -> b [note: "dq", color: #fff, n: -1.5, f: true, c: #000, z: null, w: none, delete: cascade]',
@@ -180,7 +208,7 @@ describe("Dep settings and values", () => {
       start: { row: 1, col: 17 },
     });
     expect(parseError("Dep d {\n  a -> b\n  q:\n}").msg).toBe(
-      'Expected a string, a number, a boolean, a color, "null" or a name but found a new line',
+      'Expected a string, a number, a boolean, a color, "null" or a name but found "}"',
     );
     expect(parseError("Dep d {\n  a -> b\n  color: 'red'\n}").msg).toBe("Expected a color but found a string");
     expect(parseError("Dep d {\n  a -> b\n  note: 1\n}").msg).toBe('Expected a string but found "1"');

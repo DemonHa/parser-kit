@@ -93,7 +93,7 @@ Everything below parses to its own node. Keywords are case-insensitive (`Table`,
   - **Indexes:** `indexes { … }` with single, composite (`(a, b)`), expression (`` (`lower(email)`) ``) and mixed entries, several fields per line, a per-column `[asc]` / `[desc]`, and the settings `pk`, `unique`, `name`, `type` and `note`.
   - **Checks:** `` checks { `price >= 0` [name: 'positive_price'] } ``.
 - **Ref:** short (`Ref name: a.b > c.d`), long (`Ref name { a.b > c.d }`) and inline (`[ref: > users.id]`) forms; the relations `<`, `>`, `-` and `<>` with optional sides (`>?`, `?<>?`, …); composite (`t.(a, b)`) and schema-qualified (`s.t.c`) endpoints; the settings `delete:` / `update:` (`cascade`, `restrict`, `set null`, `set default`, `no action`), `color:`, `inactive`, `note:` and custom properties.
-- **Dep (data lineage):** short (`Dep name: raw_orders -> stg_orders`), long (`Dep name [color: #hex] { a -> b  note: '…'  materialized: 'table' }`) and inline (`Table t [dep: <- source]`, `c int [dep: -> report.total]`) forms. `->` points from upstream to downstream and `<-` the other way. An endpoint is a table or a column (`t`, `t.c`, `s.t`, `s.t.c`), kept as written because `a.b` may be either. A Dep takes `note`, `color` and custom properties, in its header list, after an edge and as `key: value` body lines; unlike elsewhere, a custom value may be a bare word (`owner: data_team`) or `null`.
+- **Dep (data lineage):** short (`Dep name: raw_orders -> stg_orders`), long (`Dep name [color: #hex] { a -> b  note: '…'  materialized: 'table' }`) and inline (`Table t [dep: <- source]`, `c int [dep: -> report.total]`) forms. `->` points from upstream to downstream and `<-` the other way. An endpoint is a table or a column (`t`, `t.c`, `s.t`, `s.t.c`), kept as written because `a.b` may be either. A Dep takes `note`, `color` and custom properties, in its header list, after an edge and as `key: value` body lines; unlike elsewhere, a custom value may be bare words (`owner: data team`, kept as one identifier `"data team"`) or `null`.
 - **Enum:** schema-qualified names, an alias (`enum v2.job_status as JobStatus`), quoted values and value notes (`"on hold" [note: '…']`).
 - **TableGroup:** `TableGroup name [color: #hex, note: '…'] { … }`, custom settings included, with one member (`users`, `s.posts`) or `Note` per line.
 - **Sticky notes:** `Note name [color: #hex] { '…' }` at the top level.
@@ -174,6 +174,8 @@ Recovery is a best effort. Some errors take more with them than you might expect
 
 - More than two parts in a table, enum, sticky-note, group-member or records-target name (`Table a.b.c`), more than three in a ref endpoint, or more than three in a records field's enum value (`s.e.v.w`). Core's parser reads these as a nested schema.
 - A single-part inline ref target (`[ref: > id]`).
+- A Dep endpoint of more than three parts (`x.s.t.id`, also in `[dep: <- …]`) or a composite one (`a.(id, x)`), which core reports only when it can't resolve it.
+- In a Dep: a value of several tokens that aren't all bare words (`k: 1 2`, `owner: data 2`, `note: 'x' 'y'`), which core keeps as source text; and a body note with a name, two strings or a settings list (`Note n { 'x' }`, `Note [color: #fff] { 'x' }`), which core takes there but not in a table or group.
 - Repeated signs (`--1`, `- -1`) in a default or a records field.
 - Chained type suffixes (`int(1)(2)`, `int[](1)`) and comma-separated array sizes (`int[1,2]`).
 - YAML front matter (`---` … `---`).
