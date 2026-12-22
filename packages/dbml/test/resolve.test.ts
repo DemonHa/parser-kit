@@ -793,6 +793,12 @@ describe("resolve: settings, notes and empty elements", () => {
     ).toEqual([]);
   });
 
+  it("allows repeated dep: settings on a table and a column, as @dbml/core does", () => {
+    expect(
+      errors("Table s {\n  id int\n}\nTable t [dep: <- s, dep: <- s.id] {\n  a int [dep: <- s.id, dep: <- s]\n}\n"),
+    ).toEqual([]);
+  });
+
   it("reports a column's repeated setting once, whether its partial is injected or not", () => {
     expect(errors("TablePartial p {\n  a int [pk, pk]\n}\nTable t {\n  ~p\n}\nTable u {\n  ~p\n}\n")).toEqual([
       { msg: '"pk" is set more than once', start: at(2, 13) },

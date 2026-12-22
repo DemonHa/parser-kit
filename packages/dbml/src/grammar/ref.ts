@@ -188,46 +188,51 @@ const readRefLine = (ctx: Ctx, form: "short" | "long") => {
   return { line: { left, relation, right, settings }, hasSettings };
 };
 
-export const refElement = defineElement("ref", "Ref", (ctx, start): Ref => {
-  skipNewlines(ctx);
-  const name = isName(ctx.peek()) ? readIdent(ctx) : null;
-  skipNewlines(ctx);
-  if (isPunc(ctx.peek(), ":")) {
+export const refElement = defineElement(
+  "ref",
+  "Ref",
+  (ctx, start): Ref => {
+    skipNewlines(ctx);
+    const name = isName(ctx.peek()) ? readIdent(ctx) : null;
+    skipNewlines(ctx);
+    if (isPunc(ctx.peek(), ":")) {
+      ctx.next();
+      skipNewlines(ctx);
+      const { line, hasSettings } = readRefLine(ctx, "short");
+      expectLineEnd(ctx, hasSettings ? "a new line" : '"[" or a new line');
+      return { type: "ref", name, form: "short", ...line, span: ctx.spanFrom(start) };
+    }
+    if (!isPunc(ctx.peek(), "{")) fail(ctx, name === null ? 'a name, ":" or "{"' : '":" or "{"');
+    const open = ctx.position();
     ctx.next();
-    skipNewlines(ctx);
-    const { line, hasSettings } = readRefLine(ctx, "short");
-    expectLineEnd(ctx, hasSettings ? "a new line" : '"[" or a new line');
-    return { type: "ref", name, form: "short", ...line, span: ctx.spanFrom(start) };
-  }
-  if (!isPunc(ctx.peek(), "{")) fail(ctx, name === null ? 'a name, ":" or "{"' : '":" or "{"');
-  const open = ctx.position();
-  ctx.next();
-  // `Ref {⏎ … ⏎}`: the `}` likely has a line of its own (see `skipPastClose`).
-  const ownLine = isNewline(ctx.peek());
-  let line: ReturnType<typeof readRefLine>["line"] | null = null;
-  const ref = (read: NonNullable<typeof line>): Ref => ({
-    type: "ref",
-    name,
-    form: "long",
-    ...read,
-    span: ctx.spanFrom(start),
-  });
-  try {
-    skipNewlines(ctx);
-    const read = readRefLine(ctx, "long");
-    line = read.line;
-    expectLineEnd(ctx, read.hasSettings ? 'a new line or "}"' : '"[", a new line or "}"');
-    skipNewlines(ctx);
-    // A string left open in the settings may have taken the `}` with it.
-    if (!isPunc(ctx.peek(), "}") && closeSwallowed(ctx, open)) return ref(line);
-    // A long-form body holds one relationship: a second line fails here.
-    expectPunc(ctx, "}");
-  } catch (error) {
-    // Under `diagnose`, resume after the body's `}`, keeping the relationship
-    // if it was read.
-    if (!report(ctx, error)) throw error;
-    skipPastClose(ctx, open, ownLine);
-    if (line === null) throw error;
-  }
-  return ref(line);
-});
+    // `Ref {⏎ … ⏎}`: the `}` likely has a line of its own (see `skipPastClose`).
+    const ownLine = isNewline(ctx.peek());
+    let line: ReturnType<typeof readRefLine>["line"] | null = null;
+    const ref = (read: NonNullable<typeof line>): Ref => ({
+      type: "ref",
+      name,
+      form: "long",
+      ...read,
+      span: ctx.spanFrom(start),
+    });
+    try {
+      skipNewlines(ctx);
+      const read = readRefLine(ctx, "long");
+      line = read.line;
+      expectLineEnd(ctx, read.hasSettings ? 'a new line or "}"' : '"[", a new line or "}"');
+      skipNewlines(ctx);
+      // A string left open in the settings may have taken the `}` with it.
+      if (!isPunc(ctx.peek(), "}") && closeSwallowed(ctx, open)) return ref(line);
+      // A long-form body holds one relationship: a second line fails here.
+      expectPunc(ctx, "}");
+    } catch (error) {
+      // Under `diagnose`, resume after the body's `}`, keeping the relationship
+      // if it was read.
+      if (!report(ctx, error)) throw error;
+      skipPastClose(ctx, open, ownLine);
+      if (line === null) throw error;
+    }
+    return ref(line);
+  },
+  { colonHeader: true, nameOptional: true },
+);

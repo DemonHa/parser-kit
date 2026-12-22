@@ -11,6 +11,7 @@ import {
   skipNewlines,
   type TT,
 } from "./common";
+import { depElement } from "./dep";
 import { enumElement } from "./enum";
 import { architectureType, type FrontMatter, readFrontMatter } from "./front-matter";
 import { tableGroupElement } from "./group";
@@ -34,6 +35,7 @@ const ELEMENTS = [
   stickyNoteElement,
   tablePartialElement,
   recordsElement,
+  depElement,
 ] as const;
 
 export type Element = Infer<(typeof ELEMENTS)[number]["rule"]>;
@@ -70,7 +72,7 @@ const before = (a: Position, b: Position): boolean => a.row < b.row || (a.row ==
 const startsElement = (ctx: Ctx, token: Token<TT>, cache?: ScanCache): boolean => {
   const element = ELEMENTS.find((candidate) => isWord(token, candidate.keyword));
   if (element === undefined) return false;
-  const ref = element.keyword === "ref";
+  const colonHeader = element.colonHeader === true;
   // A lookahead that runs into a lexer error records it and gives up there,
   // answering yes (the element then reports what follows). The cache keeps
   // that answer too, for later keywords before the error: inside an open `[`
@@ -83,13 +85,13 @@ const startsElement = (ctx: Ctx, token: Token<TT>, cache?: ScanCache): boolean =
       return error;
     }
   };
-  if (!ref && element.keyword !== "project") {
+  if (element.nameOptional !== true) {
     const name = peekAt(1);
     if (name instanceof ParseError) return true;
     if (!isName(name)) return false;
   }
   if (cache?.until != null && before(token.position.start, cache.until)) {
-    return cache.stop === "{" || cache.stop === "error" || (cache.stop === ":" && ref);
+    return cache.stop === "{" || cache.stop === "error" || (cache.stop === ":" && colonHeader);
   }
   // A `:` inside a settings list (`Table t [note: 'x'] {`) doesn't count.
   let depth = 0;
@@ -105,7 +107,7 @@ const startsElement = (ctx: Ctx, token: Token<TT>, cache?: ScanCache): boolean =
               : next.position.start;
         cache.stop = at;
       }
-      return at === "{" || at === "error" || (at === ":" && ref);
+      return at === "{" || at === "error" || (at === ":" && colonHeader);
     };
     if (next instanceof ParseError) return stop("error");
     if (next === null || isNewline(next)) return stop("end");

@@ -18,6 +18,7 @@ import {
   type SettingsSpec,
   skipNewlines,
 } from "./common";
+import { depSetting } from "./dep";
 import { readTableItem, type TableItem } from "./table-items";
 
 // `Table schema.name as alias [settings] { … }`. Line breaks may separate the
@@ -37,7 +38,7 @@ export interface Table {
 export const TABLE_SETTINGS: SettingsSpec = {
   display: "a table setting",
   flags: {},
-  values: { note: noteSetting, headercolor: colorSetting },
+  values: { note: noteSetting, headercolor: colorSetting, dep: depSetting },
   custom: true,
 };
 

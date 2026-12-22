@@ -65,9 +65,14 @@ const SEMANTIC_CODES = new Set([
   3087, // DUPLICATE_RECORDS_FOR_TABLE
   3089, // DUPLICATE_RECORDS_SETTING
   3098, // DUPLICATE_TABLEGROUP_SETTING
+  3100, // DUPLICATE_DEP_SETTING (a Dep body or list key given twice)
   4000, // BINDING_ERROR (unknown table, column, enum or schema)
   5001, // CIRCULAR_REF (two refs with the same endpoints)
-  5002, // SAME_ENDPOINT
+  5002, // SAME_ENDPOINT (a ref from a column to itself; a Dep edge given twice)
+  5003, // DEP_SELF_LOOP
+  5004, // DEP_MIXED_DOWNSTREAM_TABLES (one Dep block, several downstream tables)
+  5005, // DEP_DUPLICATE_DOWNSTREAM_TABLE
+  5006, // DEP_MIXED_LEVEL
   5007, // UNEQUAL_FIELDS_BINARY_REF
   5008, // CONFLICTING_SETTING (`null` and `not null`)
   5009, // TABLE_REAPPEAR_IN_TABLEGROUP
@@ -381,6 +386,44 @@ interface KnownDifference {
 }
 
 const KNOWN_DIFFERENCES: KnownDifference[] = [
+  {
+    reason:
+      "More than three parts in a Dep endpoint (`x.s.t.id`) or a composite one (`a.(id, x)`): `@dbml/core`'s " +
+      "parser takes any dotted name there and reports it only when it can't resolve it.",
+    ours: "rejects",
+    documents: [
+      "Table s.t {\n  id int\n}\nTable b {\n  id int\n}\nDep: x.s.t.id -> b\n",
+      "Table a {\n  id int\n  x int\n}\nTable b {\n  id int\n  y int\n}\nDep: a.(id, x) -> b.(id, y)\n",
+      "Table s.b {\n  id int\n}\nTable a [dep: <- s.b.id.x] {\n  id int\n}\n",
+    ],
+    malformed: ["dep endpoint with four parts", "dep composite endpoint"],
+  },
+  {
+    reason:
+      "A named note in a Dep body (`Note n { 'x' }`): `@dbml/core` takes it there, though not in a table or " +
+      "table group; here a body note has no name anywhere.",
+    ours: "rejects",
+    documents: ["Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  Note n { 'x' }\n}\n"],
+    malformed: ["dep named note in a body"],
+  },
+  {
+    reason:
+      "A Dep value of several tokens that aren't all bare words (`k: 1 2`, `owner: data 2`, `color: #fff #000`), " +
+      "and a body note with two strings or a settings list (`note: 'x' 'y'`, `Note { 'x' 'y' }`, " +
+      "`Note [color: #fff] { 'x' }`, `note: 'x' [k: 1]`): `@dbml/core` keeps such a value's source text (or its " +
+      "first color or string) and takes those notes in a Dep body, " +
+      "though not elsewhere; here a value is one literal or a run of bare words.",
+    ours: "rejects",
+    documents: [
+      "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  k: 1 2\n}\n",
+      "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  owner: data 2\n}\n",
+      "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  note: 'x' 'y'\n}\n",
+      "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  color: #fff #000\n}\n",
+      "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  Note { 'x' 'y' }\n}\n",
+      "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  Note [color: #fff] { 'x' }\n}\n",
+      "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  note: 'x' [k: 1]\n}\n",
+    ],
+  },
   {
     reason:
       "More than two parts in a table, enum, sticky note, records or table group member name (`a.b.c`), or " +
