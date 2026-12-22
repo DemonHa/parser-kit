@@ -532,8 +532,10 @@ describe("README resolving", () => {
     expect(table!.columns[1]!.properties).toEqual([]);
   });
 
-  it("doesn't check records' field counts yet", () => {
-    expect(resolve(dbml.parse("Table t {\n  a int\n}\nrecords t(a) {\n  1, 2\n}")).errors).toEqual([]);
+  it("checks records' field counts and enum values, and types each value against its column", () => {
+    const { model, errors } = resolve(dbml.parse("Table t {\n  a int\n}\nrecords t(a) {\n  1, 2\n  e.x\n  '3'\n}"));
+    expect(errors.map((error) => error.msg)).toEqual(["This row has 2 values for 1 column", 'Enum "e" does not exist']);
+    expect(model.schemas[0]!.tables[0]!.records!.rows[2]!.values).toEqual([{ type: "integer", value: "3" }]);
   });
 });
 

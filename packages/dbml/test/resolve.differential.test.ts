@@ -26,16 +26,7 @@ import {
 //     reports the code the entry is tagged with; `resolve()` reports an error
 //     on it too;
 //   - every corpus mutant gets the same verdict from both, except the known
-//     differences in the parsers' verdicts (`KNOWN_DIFFERENCES`) and the
-//     checks `resolve()` doesn't make yet (`DEFERRED`).
-
-/**
- * What `resolve()` doesn't check yet: a records row's field count (3085), and
- * an enum value in a records row (a 4000 core words as "Enum field …").
- */
-const DEFERRED_CODES = new Set([3085]);
-const isDeferred = (diag: { code: number; message: string }) =>
-  DEFERRED_CODES.has(diag.code) || (diag.code === 4000 && /^Enum (field|'[^']*' does not exist)/.test(diag.message));
+//     differences in the parsers' verdicts (`KNOWN_DIFFERENCES`).
 
 const resolved = (sample: Pick<Sample, "dbml">) => resolve(dbml.parse(sample.dbml));
 
@@ -49,10 +40,6 @@ describe("resolve differential: SEMANTIC is rejected by @dbml/core and by resolv
   it("names every entry uniquely, apart from CORPUS", () => {
     const names = [...CORPUS, ...SEMANTIC].map((sample) => sample.name);
     expect(names.filter((name, index) => names.indexOf(name) !== index)).toEqual([]);
-  });
-
-  it("tags no entry with a code resolve() doesn't check yet", () => {
-    expect(SEMANTIC.filter((sample) => DEFERRED_CODES.has(sample.code))).toEqual([]);
   });
 
   it.for(named(SEMANTIC))("%s", ([, sample], { skip }) => {
@@ -69,7 +56,7 @@ describe("resolve differential: corpus mutants get the same verdict from parse +
   /** Mutants whose parse verdict is a known difference: the equivalence doesn't apply to them. */
   const parseDifferences = new Set(KNOWN_DIFFERENCES.flatMap((difference) => difference.mutants ?? []));
 
-  it("agrees on every mutant this package parses, outside the checks resolve() doesn't make yet", () => {
+  it("agrees on every mutant this package parses", () => {
     const disagreements = all.flatMap(({ id, source }) => {
       if (parseDifferences.has(id) || !accepts(source)) return [];
       let ours: string[];
@@ -80,8 +67,6 @@ describe("resolve differential: corpus mutants get the same verdict from parse +
       } catch (error) {
         throw new Error(`mutant ${JSON.stringify(id)} crashed: ${JSON.stringify(source)}`, { cause: error });
       }
-      // Only deferred checks object: resolve() may accept it, and needn't.
-      if (core.length > 0 && core.every(isDeferred)) return [];
       return (ours.length === 0) === (core.length === 0) ? [] : [{ id, ours, core, source }];
     });
     expect(disagreements).toEqual([]);

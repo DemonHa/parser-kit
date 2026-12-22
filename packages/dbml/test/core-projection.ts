@@ -254,17 +254,10 @@ const properties = (metadata: Metadata | undefined): Record<string, ProjectedPro
 };
 
 /**
- * A record value as `ProjectedField` describes it. The model types each value
- * by its column (`integer`, `real`, `string`, `datetime`, `bool`,
- * `expression`, …). It keeps no value for an enum member: in a column of that
- * enum's type the value is left out, in any other column it is an empty
- * expression. (So an empty backtick expression, which the corpus doesn't
- * hold, would read as an enum member here.)
+ * A record value as `@dbml/core` types it; its model keeps no value for an enum
+ * member, or for a number in an enum-typed column (see `ProjectedField`).
  */
-const field = ({ value, type }: { value?: unknown; type: string }): ProjectedField => {
-  if (value === undefined || (type === "expression" && value === "")) return { enumValue: true };
-  if (value === null || typeof value === "boolean") return value;
-  if (typeof value === "number") return { number: value };
-  if (type === "expression") return { expression: String(value) };
-  return String(value);
-};
+const field = ({ value, type }: { value?: unknown; type: string }): ProjectedField => ({
+  type,
+  value: value === undefined ? "<enum>" : (value as ProjectedField["value"]),
+});

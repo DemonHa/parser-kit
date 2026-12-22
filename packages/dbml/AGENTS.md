@@ -140,8 +140,8 @@ fixtures reach the tarball.
   `CORPUS` document resolves with no errors to core's model; every `SEMANTIC`
   document (`corpus.ts`: valid syntax, one validator error, tagged with core's
   code) is rejected by both; and every corpus mutant this package parses gets
-  the same verdict from `resolve()` as from core, apart from the checks listed
-  as deferred and the mutants listed under a parse-level known difference. A new check adds a `SEMANTIC`
+  the same verdict from `resolve()` as from core, apart from the mutants
+  listed under a parse-level known difference. A new check adds a `SEMANTIC`
   entry and a test in `resolve.test.ts`. A bad item is reported and left out of
   the model, and resolution goes on. The model holds no AST references: each
   entity has `source: { path, span }`.

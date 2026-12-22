@@ -9,7 +9,7 @@ A fast, typed [DBML](https://dbml.dbdiagram.io/docs/) parser for JavaScript and 
 - **Recovers from errors.** `dbml.diagnose` reports every error it finds and keeps the rest of the document: a bad setting, line or element is dropped, not the whole file.
 - **Resolves, when you ask.** `resolve()`, on its own `@parser-kit/dbml/resolve` entry, turns a document into `@dbml/core`'s model (partials merged, aliases and refs resolved, schemas defaulted) and reports what `@dbml/core`'s validator would. See [Resolving](#resolving).
 - **Typed.** Every element, table item, setting and value is a discriminated union member (`Element`, `TableItem`, `Setting`, `Value`, …), exported for `switch (node.type)` or `switch (node.kind)`.
-- **Small.** About 16 KB minified and gzipped, `@parser-kit/core` included, with no other dependencies. `resolve()` adds about 8 KB, and only to bundles that import it.
+- **Small.** About 16 KB minified and gzipped, `@parser-kit/core` included, with no other dependencies. `resolve()` adds about 9 KB, and only to bundles that import it.
 - **Dual ESM / CommonJS**, with type declarations. Node 18 or later.
 
 ## Install
@@ -30,8 +30,6 @@ pnpm add @parser-kit/dbml
 | `dbml.diagnose(text)` | The same, but recovers: returns `{ ast: DbmlDocument, errors: ParseError[] }` |
 | `dbmlLexer` | The lexer, comments included, for highlighters: a `Lexer<DbmlTokenType>` from `@parser-kit/core` |
 | AST types | `DbmlDocument`, `Element`, `Table`, `Column`, `Ref`, `Setting`, `Value`, … (type-only exports) |
-| `dbml.parseWorkspace(entry, host)` | Loads an entry file and every file its `use` / `reuse` statements reach, through a host you supply, into a `DbmlWorkspace`, or throws the first error. See [Multi-file workspaces](#multi-file-workspaces) |
-| `dbml.diagnoseWorkspace(entry, host)` | The same, but recovers: returns `{ workspace: DbmlWorkspace, errors: FileError[] }`. `…Async` forms of both take a host whose `read` returns a promise |
 | `resolve(doc)` | From `@parser-kit/dbml/resolve`: the document's model and its semantic errors, `{ model: DbmlModel, errors: ParseError[] }`. See [Resolving](#resolving) |
 
 ```ts
@@ -85,52 +83,6 @@ Enum status {
 
 The methods don't use `this`, so `const { parse } = dbml` and `sources.map(dbml.parse)` work.
 
-## Multi-file workspaces
-
-`use` and `reuse` name other files. `dbml.diagnoseWorkspace` loads an entry file and every file those statements reach, each once and in breadth-first order, so import cycles are fine. The package reads no files itself: you pass a host whose `read(path)` returns a file's text, or `undefined` when there is none.
-
-```ts
-import { dbml } from "@parser-kit/dbml";
-
-const files = new Map([
-  ["/main.dbml", "use { table users } from './auth/users'\nuse * from './billing'\n\nTable posts {\n  id integer [pk]\n}"],
-  ["/auth/users.dbml", "Table users {\n  id integer [pk]\n}"],
-]);
-const { workspace, errors } = dbml.diagnoseWorkspace("/main.dbml", { read: (path) => files.get(path) });
-console.log(workspace.files.map((file) => file.path));
-// [ '/main.dbml', '/auth/users.dbml' ]
-for (const { path, error } of errors) console.log(path, error.message);
-// /main.dbml Cannot find "./billing" (resolved to "/billing.dbml") (2:11)
-```
-
-- **Paths** are resolved the way `@dbml/core` resolves them: `\` read as `/`, relative to the importing file's folder, `.` and `..` segments applied but never above the root, and `.dbml` added unless the path already ends in it. A `use` path that starts at a root once its `.` and `..` are applied (`/`, `\`, `C:/`, `C:\`, a bare `C:`) isn't resolved (`Cannot resolve "/lib" from "/main.dbml"`), as in `@dbml/core`. The entry path gets the same treatment, but no `.dbml`: it names the file as it is. A host can replace all this with its own `resolvePath(importer, specifier)`, which returns the path or `undefined` for none, and gets the entry as given.
-- **The workspace** has the `entry` path and its `files`, entry first. Each file has its `path`, its `document` (the tree `dbml.diagnose` returns) and its `imports`: each `use` statement, the path it resolved to (`null` if none) and whether the host had that file.
-- **Errors** are `{ path, error }`: each file's syntax errors and missing imports, in source order, file by file. `dbml.parseWorkspace` throws the first one. A host that throws stops the load, and the error passes through.
-- **`resolve()` takes one document today.** Following imports across files, and looking up the names they make visible, is still to come; `resolve(doc)` reports each `use` in it as not loaded (`The import "./users" is not loaded: resolve() reads one document`).
-
-On Node, a host reads from disk. Keep it inside one folder, since a `use` path comes from the file being read:
-
-```ts
-import { readFileSync } from "node:fs";
-import { isAbsolute, join, relative, resolve } from "node:path";
-import { dbml, type WorkspaceHost } from "@parser-kit/dbml";
-
-const root = resolve("schema");
-const host: WorkspaceHost = {
-  read(path) {
-    const file = join(root, path);
-    const inside = relative(root, file);
-    if (inside.startsWith("..") || isAbsolute(inside)) return undefined; // outside the folder
-    try {
-      return readFileSync(file, "utf8");
-    } catch {
-      return undefined; // no such file
-    }
-  },
-};
-const workspace = dbml.parseWorkspace("/main.dbml", host);
-```
-
 ## Supported syntax
 
 Everything below parses to its own node. Keywords are case-insensitive (`Table`, `table`, `TABLE`) and contextual, never reserved: a table, column, enum value or alias may be called `note`, `ref`, `table`, `indexes`, `records`, `pk`, `null` and so on.
@@ -151,7 +103,7 @@ Everything below parses to its own node. Keywords are case-insensitive (`Table`,
 - **records:** top level (`records users(id, name) [example] { … }`) and inside a table (`records (id, name) { … }`, column list optional). One row per line, fields separated by commas; a field may be a string, a signed number, `true` / `false` / `null`, a backtick expression or an enum value (`status.active`), or empty (`1, , 3`).
 - **DiagramView:** `DiagramView name { Tables { … }  Notes { … }  TableGroups { … }  Schemas { … } }`, block keywords in any case. Each block lists one name per line (`users`, `sales.orders`), or `*` for everything in its category; a `*` line in the view's own body shows everything; a view or a block may be empty (`DiagramView v {}`, `Tables { }`).
 - **Metadata:** `Metadata <Table|Column|TableGroup|Note|Ref|Dep> name { key: value … }`, the kind in any case, a name of one to three parts (`users`, `users.id`, `auth.users.id`), one `key: value` per line with a one-word key and a value a custom property takes (a string, a signed number, a boolean, a color or `none`). A kind's known keys take one type, as in core: `note` a string (Table, Column, TableGroup, Ref, Dep), `headercolor` a color (Table), `color` a color (TableGroup, Ref, Dep) or a color or `none` (Note); their keys are lowercased. Whether the target exists and a key given twice are checked by `resolve()`, which also applies the block to its target.
-- **Imports:** `use * from './base'`, `use { table users as u  enum status  tablepartial base  note n  schema auth  tablegroup g } from './base'` (one specifier per line, kinds in any case, an optional alias), and `reuse` in place of `use` to pass the imports on to files that import this one. The path is a single-quoted string (`.dbml` optional), decoded like any string but not resolved. `dbml.parse` reads the statement only; `dbml.diagnoseWorkspace` loads the files it names (see [Multi-file workspaces](#multi-file-workspaces)).
+- **Imports:** `use * from './base'`, `use { table users as u  enum status  tablepartial base  note n  schema auth  tablegroup g } from './base'` (one specifier per line, kinds in any case, an optional alias), and `reuse` in place of `use` to pass the imports on to files that import this one. The path is a single-quoted string (`.dbml` optional), decoded like any string but not resolved. `dbml.parse` reads the statement only; loading the files it names comes with the multi-file API.
 - **Front matter:** `key: value` lines between two `---` lines at the very start of a file (`title: E-commerce`, quoted or not), in `doc.frontMatter`. They are read the way `@dbml/core` reads them, which is not YAML: each line splits at its first `:`, keys and values are trimmed, a value loses one quote from each end, and a line with no key is skipped. A file whose `diagram_type` is `arch` or `architecture` is an architecture file, a different language: its front matter is read, and its first element is an error.
 - **Lexical:** `//` and `/* */` comments anywhere whitespace may go; `'…'` strings with escapes (`\'`, `\n`, `\t`, `\uHHHH`, line continuation, …); `'''…'''` multi-line strings; `"…"` quoted names; backtick expressions (raw, may span lines); colors (`#3498DB`); Unicode and digit-led names (`bảng`, `2fa_code`); CRLF line endings.
 
@@ -257,20 +209,20 @@ for (const error of errors) console.log(error.message);
 ```
 
 - **The model** (`DbmlModel`) has `schemas`, each with its `tables` and `enums` (an unqualified name is in `public`, and an alias can also be written `public.alias`, except as a table group member), `refs`, `deps`, `tableGroups`, `stickyNotes`, `diagramViews`, `project`, and `frontMatter` (each key's last value, as `@dbml/core` keeps it, or `null`). Names are plain strings. A custom property's name is lowercased, as `@dbml/core` keys it, and its value stays the AST `Value`; `origin` says whether a settings list or a `Metadata` block set it.
-- **Tables** have their partials merged as `@dbml/core` merges them: a partial's columns take the place of its injection, a column the table defines wins over a partial's, and among partials the last injected wins (`column.partial` says where a column came from). When two or more of one body's columns (the table's own, or one partial's) are `pk`, they become a primary key index. A ref a partial injects is dropped, without an error, when another ref has the same endpoints. A table's records, from its body or the top level, are on `table.records`. A column type naming an enum, or its alias, links to it (`type.enum`).
+- **Tables** have their partials merged as `@dbml/core` merges them: a partial's columns take the place of its injection, a column the table defines wins over a partial's, and among partials the last injected wins (`column.partial` says where a column came from). When two or more of one body's columns (the table's own, or one partial's) are `pk`, they become a primary key index. A ref a partial injects is dropped, without an error, when another ref has the same endpoints. A table's records, from its body or the top level, are on `table.records`: each row's `fields` as written, and its `values` read against their columns' types as `@dbml/core` reads them (`{ type: "integer", value: 1 }`; a number in an integer column rounded down, a boolean column's `'Y'` / `'n'` / `1` / `0` booleans, any value in a string column its text, a value that doesn't fit kept as written). Unlike core, a date or time keeps its text rather than being rewritten to ISO form, and in an enum-typed column an enum value keeps its member's name and a number its text, where core keeps no value. A column type naming an enum, or its alias, links to it (`type.enum`).
 - **Refs** are `Ref` elements and inline refs alike (`inline` tells them apart). Their endpoints are resolved through aliases to a schema, a table and columns, with a cardinality per side (`1`, `*`, `0..1`, `0..*`), and `foreignKey` is the endpoint that holds the foreign key: the many side, the second endpoint of a one-to-one `Ref`, or the column of a one-to-one inline ref.
 - **Deps** are `Dep` elements and inline `[dep: …]` settings (each setting its own Dep, `inline: true`), with their `note`, `color` and custom properties. Each edge has an `upstream` and a `downstream` end, whichever way its arrow was written, each a schema, a table and, for a column-level edge, its columns. A two-part endpoint is `schema.table` when that table exists and `table.column` otherwise, as in `@dbml/core`. A Dep with no edges is left out.
 - **DiagramViews** keep what each view shows, read as `@dbml/core` reads its lines: `all` when a `*` is the body's one line, and per category (`tables`, `stickyNotes`, `tableGroups`, `schemas`) either `null` (no block, or only empty ones), `{ all: true }` for a `*`, or the names it lists, resolved (a table alias names its table) and listed once. A later non-empty block replaces an earlier one, except that a `*` in Tables or Schemas holds. `@dbml/core` then derives one category's visibility from another (a `*` in Tables shows every group and schema); the model leaves that out.
 - **Metadata** is applied to its target in source order, so a later block wins over an earlier one, and both over the target's own settings. `note` and the target's colour key (`headercolor` for a table, `color` for a group, sticky note, ref or Dep) set those fields; any other key is a custom property, merged with the target's own by name in any case, the block's spelling and value winning. A Ref or Dep target must be named, and named once. A Metadata block for a column a partial injects changes nothing, as in `@dbml/core`.
 - **No references into the AST.** Every entity has `source: { path, span }` instead, `path` being `null` for a single document, so the model is plain data that survives `JSON.stringify`. The AST values it keeps (defaults, custom property values, records fields) are copies, so changing the model never changes the tree.
-- **Errors** are `ParseError`s in source order. Their messages state the problem (`Table "users" is defined twice`), and each points at the name at fault, or at the ref, setting or value when there is no name. `resolve` makes the checks `@dbml/core`'s validator makes: names defined twice; names that don't resolve (ref endpoints, inline refs, index columns, partials, group members, records targets and columns, enum defaults); refs whose endpoints differ in column count, refs from an endpoint to itself, and two refs between the same endpoints; empty tables and enums; repeated settings and notes; `null` with `not null`; a table in two groups; a descending column in a primary key index; colours that aren't 3 or 6 hex digits; Dep endpoints that don't resolve, a column depending on itself, an edge given twice, a Dep block with more than one downstream table or mixing table and column edges, and a Dep key given twice; DiagramView names that don't resolve or are listed twice, and a view defined twice; Metadata targets that don't resolve, and a Metadata key given twice; and each `use` or `reuse` import, which a single document can't load (the rest resolves as if it imported nothing). It doesn't check records' field counts or value types yet.
+- **Errors** are `ParseError`s in source order. Their messages state the problem (`Table "users" is defined twice`), and each points at the name at fault, or at the ref, setting or value when there is no name. `resolve` makes the checks `@dbml/core`'s validator makes: names defined twice; names that don't resolve (ref endpoints, inline refs, index columns, partials, group members, records targets and columns, enum defaults); refs whose endpoints differ in column count, refs from an endpoint to itself, and two refs between the same endpoints; empty tables and enums; repeated settings and notes; `null` with `not null`; a table in two groups; a descending column in a primary key index; colours that aren't 3 or 6 hex digits; Dep endpoints that don't resolve, a column depending on itself, an edge given twice, a Dep block with more than one downstream table or mixing table and column edges, and a Dep key given twice; DiagramView names that don't resolve or are listed twice, and a view defined twice; Metadata targets that don't resolve, and a Metadata key given twice; and each `use` or `reuse` import, which a single document can't load (the rest resolves as if it imported nothing). Records: a row whose field count differs from its column list, and an enum value (`e.x`) that doesn't exist. A value that doesn't fit its column's type (`'abc'` in an `int` column), and a `null` in a `not null` column, are accepted, as `@dbml/core` accepts them (it reports them only as warnings, which `resolve` doesn't produce).
 - **It recovers.** A bad item is reported and left out of the model, and the rest still resolves. `resolve` also takes the tree `dbml.diagnose` recovered, so an editor can show syntax and semantic errors together.
 
 ## Differences from @dbml/core
 
 `@parser-kit/dbml` follows `@dbml/core` 13.1.1's `dbmlv2` parser, not its docs, where the two disagree. Its differential test runs the whole corpus, the malformed inputs and over 800 generated mutants through both parsers. These are the deliberate differences, all syntactic edge cases:
 
-**Semantic checks are left to `resolve()`.** `@dbml/core` validates as part of parsing; `dbml.parse` and `dbml.diagnose` don't, so they accept documents core rejects for duplicate names or settings (`[unique, unique]`), unknown tables or columns in refs, empty tables, records whose field count differs from the column list, colors that aren't 3- or 6-digit hex (`#3a5x`), and so on. [`resolve()`](#resolving) reports those, except records' field counts and value types.
+**Semantic checks are left to `resolve()`.** `@dbml/core` validates as part of parsing; `dbml.parse` and `dbml.diagnose` don't, so they accept documents core rejects for duplicate names or settings (`[unique, unique]`), unknown tables or columns in refs, empty tables, records whose field count differs from the column list, colors that aren't 3- or 6-digit hex (`#3a5x`), and so on. [`resolve()`](#resolving) reports those.
 
 **Rejected here, accepted by `@dbml/core`'s parser:**
 
@@ -298,15 +250,13 @@ for (const error of errors) console.log(error.message);
 
 **Crashes in `@dbml/core`:** a setting named `constructor` or `__proto__` (`[constructor]`, `[__proto__: 1]`) makes core 13.1.1 fail inside its own lookup tables. Here it is read like any other unknown word: an unknown flag is an error, and a `key: value` is a custom property where the context takes them.
 
-**Workspaces:** an empty `use` path (`use * from ''`) is an error here (`Cannot resolve ""`); core skips it without one. A drive letter after the first segment of a `use` path (`../C:`, `../../c:/y`), or in an entry path (`c:/db/main.dbml`), is an ordinary folder name here, where core applies Windows drive rules to it. A relative entry path (`main.dbml`) loads here, where core needs an absolute one, and a missing entry is an error here, where core returns an empty model.
-
 **Model details:** an empty note is `""` here (core: `null`), and index fields keep their source order.
 
 ## Not yet supported
 
-- Resolving across files: `resolve()` takes one document, so the names a `use` imports aren't looked up yet.
+- Loading the files `use` / `reuse` name (a multi-file API); `dbml.parse` reads the statements only.
 - Architecture files (front matter with `diagram_type: arch`): the front matter is read, the elements are an error.
-- Checking records in `resolve()`: a row's field count and its values' types.
+- `@dbml/core`'s warnings, such as a records value that doesn't fit its column's type, a `null` in a `not null` column, or a repeated primary key value.
 - Printing an AST back to DBML.
 - Keeping comments in the AST.
 
