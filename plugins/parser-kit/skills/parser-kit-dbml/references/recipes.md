@@ -244,6 +244,33 @@ model.refs.length; // → 1
 errors.map((error) => error.message); // → ['Table "users" does not exist (18:24)']
 ```
 
+Lineage and Metadata come resolved too: each Dep edge has an `upstream` and a `downstream` end, whichever way its arrow points, and a Metadata block is merged into its target.
+
+```ts
+import { dbml } from "@parser-kit/dbml";
+import { resolve } from "@parser-kit/dbml/resolve";
+
+const { model } = resolve(
+  dbml.parse(`
+Table raw_orders {
+  id int
+}
+Table orders [owner: 'sales'] {
+  id int [dep: <- raw_orders.id]
+}
+Dep nightly: orders <- raw_orders
+Metadata Table orders {
+  owner: 'data'
+  tier: 1
+}
+`),
+);
+
+model.deps.map((dep) => `${dep.edges[0]?.upstream.table} -> ${dep.edges[0]?.downstream.table} (${dep.name ?? "inline"})`); // → ["raw_orders -> orders (inline)", "raw_orders -> orders (nightly)"]
+const orders = model.schemas[0]?.tables.find((table) => table.name === "orders");
+orders?.properties.map((property) => `${property.name} ${property.origin}`); // → ["owner metadata", "tier metadata"]
+```
+
 ## Multi-file workspaces
 
 `use` / `reuse` (unreleased) name other files. `dbml.parseWorkspace` loads them through a `read` you supply; with Node, read from disk inside a folder you trust (`resolve` and `readFileSync` from `node:path` and `node:fs`), and refuse paths outside it.

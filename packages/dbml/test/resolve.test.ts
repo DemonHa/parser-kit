@@ -51,8 +51,10 @@ describe("resolve: the model", () => {
       project: null,
       schemas: [],
       refs: [],
+      deps: [],
       tableGroups: [],
       stickyNotes: [],
+      diagramViews: [],
     });
   });
 
@@ -325,7 +327,7 @@ Table s.likes {
         color: "#fff",
         inactive: false,
         note: null,
-        properties: [{ name: "team", value: { kind: "string", value: "x" } }],
+        properties: [{ name: "team", value: { kind: "string", value: "x" }, origin: "setting" }],
       },
       expect.objectContaining({ foreignKey: null }),
       expect.objectContaining({
@@ -422,11 +424,11 @@ Note s.todo [color: none] {
         name: "g",
         note: "item note",
         color: "#123",
-        properties: [{ name: "tier", value: { kind: "number", value: 1 } }],
+        properties: [{ name: "tier", value: { kind: "number", value: 1 }, origin: "setting" }],
         tables: [{ schema: "s", name: "t" }],
       },
     ]);
-    expect(doc.stickyNotes).toEqual([{ name: "todo", content: "later", color: "none" }]);
+    expect(doc.stickyNotes).toEqual([{ name: "todo", content: "later", color: "none", properties: [] }]);
   });
 });
 
@@ -795,7 +797,9 @@ describe("resolve: settings, notes and empty elements", () => {
 
   it("allows repeated dep: settings on a table and a column, as @dbml/core does", () => {
     expect(
-      errors("Table s {\n  id int\n}\nTable t [dep: <- s, dep: <- s.id] {\n  a int [dep: <- s.id, dep: <- s]\n}\n"),
+      errors(
+        "Table s {\n  id int\n}\nTable u {\n  id int\n}\nTable t [dep: <- s, dep: <- u] {\n  a int [dep: <- s.id, dep: <- u.id]\n}\n",
+      ),
     ).toEqual([]);
   });
 
@@ -823,5 +827,529 @@ describe("resolve: errors", () => {
     const { ast, errors: syntax } = dbml.diagnose("Table t {\n  id int [pk,]\n}\nRef: t.id > u.id\n");
     expect(syntax).toHaveLength(1);
     expect(resolve(ast).errors.map((error) => error.msg)).toEqual(['Table "u" does not exist']);
+  });
+});
+
+describe("resolve: Deps", () => {
+  it("resolves edges to upstream and downstream, whichever way the arrow points", () => {
+    const doc = model(
+      "Table raw.orders as O {\n  id int\n}\nTable raw {\n  orders int\n}\nTable facts {\n  id int\n}\nDep: raw.orders -> facts\nDep d [color: #abc, owner: 'x'] {\n  facts.id <- O.id [lag: 2]\n  note: 'derived'\n  kind: incremental view\n}\nDep: raw.orders <- facts.id\n",
+    );
+    expect(doc.deps).toEqual([
+      {
+        name: null,
+        edges: [
+          {
+            upstream: { schema: "raw", table: "orders", columns: [] },
+            downstream: { schema: "public", table: "facts", columns: [] },
+          },
+        ],
+        inline: false,
+        note: null,
+        color: null,
+        properties: [],
+      },
+      {
+        name: "d",
+        edges: [
+          {
+            upstream: { schema: "raw", table: "orders", columns: ["id"] },
+            downstream: { schema: "public", table: "facts", columns: ["id"] },
+          },
+        ],
+        inline: false,
+        note: "derived",
+        color: "#abc",
+        properties: [
+          { name: "owner", value: { kind: "string", value: "x" }, origin: "setting" },
+          { name: "kind", value: { kind: "identifier", value: { value: "incremental view" } }, origin: "setting" },
+          { name: "lag", value: { kind: "number", value: 2 }, origin: "setting" },
+        ],
+      },
+      // `raw.orders` is the table `raw.orders`, not the column `orders` of table `raw`, when both exist.
+      expect.objectContaining({
+        edges: [
+          {
+            upstream: { schema: "public", table: "facts", columns: ["id"] },
+            downstream: { schema: "raw", table: "orders", columns: [] },
+          },
+        ],
+      }),
+    ]);
+  });
+
+  it("reads two parts as a table and a column when no such schema-qualified table exists", () => {
+    const doc = model("Table raw {\n  orders int\n}\nTable facts {\n  id int\n}\nDep: raw.orders -> facts\n");
+    expect(doc.deps[0]!.edges[0]!.upstream).toEqual({ schema: "public", table: "raw", columns: ["orders"] });
+  });
+
+  it("makes each inline dep setting its own Dep, the table or column that carries it at its end", () => {
+    const doc = model(
+      "Table a {\n  id int\n}\nTable b [dep: <- a, dep: -> s.c] {\n  id int [dep: <- a.id]\n}\nTable s.c {\n  id int\n}\n",
+    );
+    expect(doc.deps.map((dep) => [dep.inline, dep.edges.map((edge) => [edge.upstream, edge.downstream])])).toEqual([
+      [
+        true,
+        [
+          [
+            { schema: "public", table: "a", columns: [] },
+            { schema: "public", table: "b", columns: [] },
+          ],
+        ],
+      ],
+      [
+        true,
+        [
+          [
+            { schema: "public", table: "b", columns: [] },
+            { schema: "s", table: "c", columns: [] },
+          ],
+        ],
+      ],
+      [
+        true,
+        [
+          [
+            { schema: "public", table: "a", columns: ["id"] },
+            { schema: "public", table: "b", columns: ["id"] },
+          ],
+        ],
+      ],
+    ]);
+  });
+
+  it("leaves a Dep with no edges out, as @dbml/core does", () => {
+    expect(model("Dep empty {\n  note: 'nothing yet'\n}\n").deps).toEqual([]);
+  });
+
+  it("allows what @dbml/core allows: a table depending on itself, opposite edges, two Deps of one name", () => {
+    expect(
+      errors(
+        "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d: a -> a\nDep d: a -> b\nDep: b -> a\nDep: a -> b.id\n",
+      ),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ["an unknown table", "Table a {\n  id int\n}\nDep: a -> x\n", 'Table "x" does not exist', at(4, 10)],
+    [
+      "an unknown column",
+      "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep: a.z -> b\n",
+      'Column "z" does not exist in table "a"',
+      at(7, 7),
+    ],
+    [
+      "two parts naming neither a table nor a table's column",
+      "Table b {\n  id int\n}\nDep: s.a -> b\n",
+      'Neither table "s.a" nor table "s" exists',
+      at(4, 5),
+    ],
+    [
+      "a column depending on itself",
+      "Table a {\n  id int\n}\nDep: a.id -> a.id\n",
+      "A column can't depend on itself",
+      at(4, 5),
+    ],
+    [
+      "a block with two downstream tables",
+      "Table a {\n  id int\n}\nTable b {\n  id int\n}\nTable c {\n  id int\n}\nDep d {\n  a -> b\n  a -> c\n}\n",
+      "All edges of a Dep block must have the same downstream table",
+      at(10, 0),
+    ],
+    [
+      "a block mixing table and column edges",
+      "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  a.id -> b.id\n}\n",
+      "The edges of a Dep block must all link tables or all link columns",
+      at(7, 0),
+    ],
+    [
+      "an edge given twice, either way round",
+      "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep: a -> b\nDep: b <- a\n",
+      "Another Dep already has this edge",
+      at(8, 5),
+    ],
+    [
+      "an edge given inline and in a Dep",
+      "Table a {\n  id int\n}\nTable b [dep: <- a] {\n  id int\n}\nDep: a -> b\n",
+      "Another Dep already has this edge",
+      at(7, 5),
+    ],
+    [
+      "a key given in the header and the body",
+      "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d [owner: 'x'] {\n  a -> b\n  Owner: 'y'\n}\n",
+      '"owner" is set more than once',
+      at(9, 2),
+    ],
+    [
+      "a note given twice",
+      "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d [note: 'x'] {\n  a -> b\n  Note: 'y'\n}\n",
+      '"note" is set more than once',
+      at(9, 2),
+    ],
+    [
+      "a colour that isn't 3 or 6 hex digits",
+      "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep: a -> b [color: #12]\n",
+      '"color" must be a color, # and 3 or 6 hex digits, not "#12"',
+      at(7, 20),
+    ],
+    [
+      "a column dep naming only a column",
+      "Table s {\n  id int\n}\nTable t {\n  a int [dep: <- s]\n}\n",
+      "A column's dep must name a table and a column",
+      at(5, 17),
+    ],
+    [
+      "a table dep naming a column",
+      "Table s {\n  id int\n}\nTable t [dep: <- s.id] {\n  a int\n}\n",
+      'Table "s.id" does not exist',
+      at(4, 17),
+    ],
+  ])("reports %s", (_, text, msg, start) => {
+    expect(errors(text)).toEqual([{ msg, start }]);
+  });
+});
+
+describe("resolve: DiagramViews", () => {
+  it("keeps what each view shows: everything, a category's `*`, or resolved names", () => {
+    const doc = model(
+      "Table s.t as T {\n  id int\n}\nTable u {\n  id int\n}\nTableGroup g {\n  u\n}\nNote n {\n  'x'\n}\nDiagramView all {\n  *\n}\nDiagramView some {\n  Tables {\n    T\n    s.t\n    u\n  }\n  Notes {\n    *\n    n\n  }\n  TableGroups {\n    public.g\n  }\n  Schemas {\n    s\n  }\n}\nDiagramView none {\n  Tables {\n  }\n}\n",
+    );
+    expect(doc.diagramViews).toEqual([
+      { name: "all", all: true, tables: null, stickyNotes: null, tableGroups: null, schemas: null },
+      {
+        name: "some",
+        all: false,
+        // `T` and `s.t` are one table, listed once.
+        tables: {
+          all: false,
+          names: [
+            { schema: "s", name: "t" },
+            { schema: "public", name: "u" },
+          ],
+        },
+        stickyNotes: { all: true, names: [] },
+        tableGroups: { all: false, names: ["g"] },
+        schemas: { all: false, names: ["s"] },
+      },
+      { name: "none", all: false, tables: null, stickyNotes: null, tableGroups: null, schemas: null },
+    ]);
+  });
+
+  it("takes any schema a table, enum or sticky note is in, and public", () => {
+    expect(
+      errors(
+        "enum e.x {\n  a\n}\nNote n.y {\n  'x'\n}\nDiagramView v {\n  Schemas {\n    e\n    n\n    public\n  }\n}\n",
+      ),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ["an unknown table", "DiagramView v {\n  Tables {\n    t\n  }\n}\n", 'Table "t" does not exist', at(3, 4)],
+    ["an unknown note", "DiagramView v {\n  Notes {\n    n\n  }\n}\n", 'Note "n" does not exist', at(3, 4)],
+    [
+      "a note written in a schema",
+      "Note s.n {\n  'x'\n}\nDiagramView v {\n  Notes {\n    n\n  }\n}\n",
+      'Note "n" does not exist',
+      at(6, 4),
+    ],
+    [
+      "an unknown table group",
+      "DiagramView v {\n  TableGroups {\n    g\n  }\n}\n",
+      'TableGroup "g" does not exist',
+      at(3, 4),
+    ],
+    ["an unknown schema", "DiagramView v {\n  Schemas {\n    s\n  }\n}\n", 'Schema "s" does not exist', at(3, 4)],
+    [
+      "a schema with two parts",
+      "Table s.t {\n  id int\n}\nDiagramView v {\n  Schemas {\n    x.s\n  }\n}\n",
+      'Schema "x" does not exist',
+      at(6, 4),
+    ],
+    [
+      "a table listed twice, in two blocks and two spellings",
+      "Table t {\n  id int\n}\nDiagramView v {\n  Tables {\n    t\n  }\n  Tables {\n    public.t\n  }\n}\n",
+      `"t" is listed twice in this DiagramView's Tables`,
+      at(9, 4),
+    ],
+    [
+      "* listed twice",
+      "DiagramView v {\n  Notes {\n    *\n    *\n  }\n}\n",
+      `"*" is listed twice in this DiagramView's Notes`,
+      at(4, 4),
+    ],
+    [
+      "a view defined twice",
+      "DiagramView v {\n  *\n}\nDiagramView v {\n  *\n}\n",
+      'DiagramView "v" is defined twice',
+      at(4, 12),
+    ],
+  ])("reports %s", (_, text, msg, start) => {
+    expect(errors(text)).toEqual([{ msg, start }]);
+  });
+
+  it("allows a table and its alias in one block, and a * with names, as @dbml/core does", () => {
+    expect(
+      errors(
+        "Table t as T {\n  id int\n}\nDiagramView v {\n  Tables {\n    t\n    T\n    *\n  }\n}\nDiagramView V {\n}\n",
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("resolve: Metadata", () => {
+  it("sets known fields and merges custom properties, Metadata winning and keeping its key's case", () => {
+    const doc = model(
+      "Table s.t as T [Owner: 'inline', b: 1, note: 'inline'] {\n  id int [note: 'n']\n}\nMetadata Table T {\n  OWNER: 'meta'\n  note: 'meta note'\n  headercolor: #abc\n  c: 3\n}\nMetadata Table s.t {\n  c: 4\n}\nMetadata Column T.id {\n  note: 'column note'\n  pii: true\n}\n",
+    );
+    const t = table(doc, "t");
+    expect([t.note, t.headerColor, t.columns[0]!.note]).toEqual(["meta note", "#abc", "column note"]);
+    expect(t.properties.map(({ name, value, origin }) => [name, value, origin])).toEqual([
+      ["OWNER", { kind: "string", value: "meta" }, "metadata"],
+      ["b", { kind: "number", value: 1 }, "setting"],
+      ["c", { kind: "number", value: 4 }, "metadata"],
+    ]);
+    expect(t.columns[0]!.properties).toEqual([
+      { name: "pii", value: { kind: "boolean", value: true }, origin: "metadata" },
+    ]);
+  });
+
+  it("applies to table groups, sticky notes, named refs and named Deps", () => {
+    const doc = model(
+      "Table a {\n  id int\n  x int\n}\nTableGroup g {\n  a\n}\nNote n [color: #111] {\n  'x'\n}\nRef r: a.id > a.x\nDep d: a.id -> a.x\nMetadata TableGroup g {\n  color: #222\n  note: 'group'\n}\nMetadata Note public.n {\n  color: none\n  note: 'a property'\n}\nMetadata Ref r {\n  color: #333\n  note: 'ref'\n}\nMetadata Dep d {\n  color: #444\n  k: 1\n}\n",
+    );
+    expect([doc.tableGroups[0]!.color, doc.tableGroups[0]!.note]).toEqual(["#222", "group"]);
+    expect(doc.stickyNotes[0]).toMatchObject({
+      color: "none",
+      properties: [{ name: "note", value: { kind: "string", value: "a property" }, origin: "metadata" }],
+    });
+    expect([doc.refs[0]!.color, doc.refs[0]!.note]).toEqual(["#333", "ref"]);
+    expect(doc.deps[0]).toMatchObject({
+      color: "#444",
+      properties: [{ name: "k", value: { kind: "number", value: 1 }, origin: "metadata" }],
+    });
+  });
+
+  it("finds a column a partial injects but changes nothing on it, as @dbml/core does", () => {
+    const doc = model("TablePartial p {\n  x int [k: 0]\n}\nTable t {\n  ~p\n}\nMetadata Column t.x {\n  k: 1\n}\n");
+    expect(table(doc, "t").columns[0]!.properties).toMatchObject([
+      { name: "k", value: { value: 0 }, origin: "setting" },
+    ]);
+  });
+
+  it.each([
+    ["an unknown table", "Metadata Table t {\n  k: 1\n}\n", 'Metadata target Table "t" does not exist', at(1, 15)],
+    [
+      "a table name of three parts",
+      "Table s.t {\n  id int\n}\nMetadata Table x.s.t {\n  k: 1\n}\n",
+      'Metadata target Table "x.s.t" does not exist',
+      at(4, 15),
+    ],
+    [
+      "a column without its table",
+      "Table t {\n  id int\n}\nMetadata Column id {\n  k: 1\n}\n",
+      'Metadata target Column "id" does not exist',
+      at(4, 16),
+    ],
+    [
+      "an unknown column",
+      "Table t {\n  id int\n}\nMetadata Column t.x {\n  k: 1\n}\n",
+      'Metadata target Column "t.x" does not exist',
+      at(4, 16),
+    ],
+    [
+      "a sticky note written in a schema",
+      "Note s.n {\n  'x'\n}\nMetadata Note n {\n  k: 1\n}\n",
+      'Metadata target Note "n" does not exist',
+      at(4, 14),
+    ],
+    [
+      "an unnamed ref",
+      "Table a {\n  id int\n  x int\n}\nRef: a.id > a.x\nMetadata Ref r {\n  k: 1\n}\n",
+      'Metadata target Ref "r" does not exist',
+      at(6, 13),
+    ],
+    [
+      "a Dep name used twice",
+      "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d: a -> b\nDep d: b -> a\nMetadata Dep d {\n  k: 1\n}\n",
+      `Dep "d" is defined more than once, so Metadata can't tell which`,
+      at(9, 13),
+    ],
+    [
+      "a key given twice, in any case",
+      "Table t {\n  id int\n}\nMetadata Table t {\n  k: 1\n  K: 2\n}\n",
+      '"K" is set more than once in this Metadata block',
+      at(6, 2),
+    ],
+    [
+      "a colour that isn't 3 or 6 hex digits",
+      "Table t {\n  id int\n}\nMetadata Table t {\n  headercolor: #ffff\n}\n",
+      '"headercolor" must be a color, # and 3 or 6 hex digits, not "#ffff"',
+      at(5, 15),
+    ],
+  ])("reports %s", (_, text, msg, start) => {
+    expect(errors(text)).toEqual([{ msg, start }]);
+  });
+});
+
+describe("resolve: names that are Object.prototype keys", () => {
+  it("treats constructor, __proto__ and toString as ordinary names", () => {
+    const text =
+      "Table constructor {\n  __proto__ int\n}\nTable toString {\n  id int [ref: > constructor.__proto__]\n}\nTableGroup hasOwnProperty {\n  constructor\n}\nDep valueOf: constructor -> toString\nDiagramView __proto__ {\n  Tables {\n    constructor\n  }\n}\nMetadata Table constructor {\n  __proto__: 1\n  constructor: 2\n}\n";
+    const doc = model(text);
+    expect(table(doc, "constructor").properties.map((property) => property.name)).toEqual(["__proto__", "constructor"]);
+    expect(doc.refs).toHaveLength(1);
+    expect(doc.deps[0]!.name).toBe("valueOf");
+    expect(doc.diagramViews[0]!.name).toBe("__proto__");
+    expect(
+      errors("Metadata Table constructor {\n  k: 1\n}\nDiagramView v {\n  Notes {\n    toString\n  }\n}\n"),
+    ).toEqual([
+      { msg: 'Metadata target Table "constructor" does not exist', start: at(1, 15) },
+      { msg: 'Note "toString" does not exist', start: at(6, 4) },
+    ]);
+  });
+});
+
+describe("resolve: what @dbml/core resolves before it compares", () => {
+  it.each([
+    [
+      "a table written with and without public",
+      "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep: a -> b\nDep: public.a -> b\n",
+      at(8, 5),
+    ],
+    [
+      "a table written as its alias",
+      "Table a as A {\n  id int\n}\nTable b {\n  id int\n}\nDep: A -> b\nDep: a -> b\n",
+      at(8, 5),
+    ],
+    [
+      "a column written with and without public, in one block",
+      "Table a as A {\n  id int\n}\nTable b {\n  id int\n}\nDep x {\n  a.id -> b.id\n  public.A.id -> b.id\n}\n",
+      at(9, 2),
+    ],
+    [
+      "an inline dep and a Dep spelling its table differently",
+      "Table a {\n  id int\n}\nTable public.b [dep: <- a] {\n  id int\n}\nDep: public.a -> b\n",
+      at(7, 5),
+    ],
+  ])("keys a Dep edge on the tables it resolves to: %s", (_, text, start) => {
+    expect(errors(text)).toEqual([{ msg: "Another Dep already has this edge", start }]);
+  });
+
+  it("takes any value in a Dep body's custom key, a colour's digits unchecked, as @dbml/core does", () => {
+    const doc = model("Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  k: #zz\n}\n");
+    expect(doc.deps[0]!.properties).toMatchObject([{ name: "k", value: { kind: "color", value: "#zz" } }]);
+    expect(errors("Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  color: #12\n}\n")).toEqual([
+      { msg: '"color" must be a color, # and 3 or 6 hex digits, not "#12"', start: at(9, 9) },
+    ]);
+  });
+
+  it("finds a sticky note for Metadata by its name as written, schema included", () => {
+    const doc = model("Note s.n {\n  'x'\n}\nMetadata Note s.n {\n  k: 1\n}\n");
+    expect(doc.stickyNotes[0]!.properties).toMatchObject([{ name: "k", origin: "metadata" }]);
+    expect(errors("Note s.n {\n  'x'\n}\nMetadata Note t.n {\n  k: 1\n}\n")).toEqual([
+      { msg: 'Metadata target Note "t.n" does not exist', start: at(4, 14) },
+    ]);
+  });
+
+  it("doesn't count a Dep with no edges as a Metadata target", () => {
+    expect(errors("Dep d {\n  note: 'x'\n}\nMetadata Dep d {\n  k: 1\n}\n")).toEqual([
+      { msg: 'Metadata target Dep "d" does not exist', start: at(4, 13) },
+    ]);
+    const doc = model("Table a {\n  id int\n}\nDep d {\n}\nDep d: a -> a\nMetadata Dep d {\n  k: 1\n}\n");
+    expect(doc.deps[0]!.properties).toMatchObject([{ name: "k", origin: "metadata" }]);
+  });
+
+  it("adds public to a repeated DiagramView name only for tables", () => {
+    expect(
+      errors(
+        "Table t {\n  id int\n}\nTableGroup g {\n  t\n}\nNote n {\n  'x'\n}\nDiagramView v {\n  Notes {\n    n\n    public.n\n  }\n  TableGroups {\n    g\n    public.g\n  }\n}\n",
+      ),
+    ).toEqual([]);
+  });
+
+  it("takes a schema written with public, and names the unknown part", () => {
+    expect(errors("Table s.t {\n  id int\n}\nDiagramView v {\n  Schemas {\n    public.s\n  }\n}\n")).toEqual([]);
+    expect(errors("Table s.t {\n  id int\n}\nDiagramView v {\n  Schemas {\n    public.x\n  }\n}\n")).toEqual([
+      { msg: 'Schema "x" does not exist', start: at(6, 11) },
+    ]);
+  });
+});
+
+describe("resolve: qualified names @dbml/core reads part by part", () => {
+  it("looks a DiagramView note or table group up by its last part, whatever its qualifier", () => {
+    const doc = model(
+      "Table t {\n  id int\n}\nTableGroup g {\n  t\n}\nNote n {\n  'x'\n}\nDiagramView v {\n  Notes {\n    x.n\n    n\n  }\n  TableGroups {\n    y.g\n  }\n}\n",
+    );
+    expect([doc.diagramViews[0]!.stickyNotes, doc.diagramViews[0]!.tableGroups]).toEqual([
+      { all: false, names: ["n"] },
+      { all: false, names: ["g"] },
+    ]);
+  });
+
+  it("checks each part of a DiagramView schema name as a schema", () => {
+    expect(
+      errors("Table t.b {\n  id int\n}\nTable s.a {\n  id int\n}\nDiagramView v {\n  Schemas {\n    t.s\n  }\n}\n"),
+    ).toEqual([]);
+    expect(errors("Table s.a {\n  id int\n}\nDiagramView v {\n  Schemas {\n    s.x\n  }\n}\n")).toEqual([
+      { msg: 'Schema "x" does not exist', start: at(6, 6) },
+    ]);
+    expect(errors("Table s.a {\n  id int\n}\nDiagramView v {\n  Schemas {\n    x.y\n  }\n}\n")).toEqual([
+      { msg: 'Schema "x" does not exist', start: at(6, 4) },
+      { msg: 'Schema "y" does not exist', start: at(6, 6) },
+    ]);
+  });
+
+  it("finds a named Ref or Dep for Metadata written with public", () => {
+    const doc = model(
+      "Table a {\n  id int\n  x int\n}\nRef r: a.id > a.x\nDep d: a.id -> a.x\nMetadata Ref public.r {\n  note: 'ref'\n}\nMetadata Dep public.d {\n  note: 'dep'\n}\n",
+    );
+    expect([doc.refs[0]!.note, doc.deps[0]!.note]).toEqual(["ref", "dep"]);
+    expect(errors("Table a {\n  id int\n  x int\n}\nRef r: a.id > a.x\nMetadata Ref x.r {\n  k: 1\n}\n")).toEqual([
+      { msg: 'Metadata target Ref "x.r" does not exist', start: at(6, 13) },
+    ]);
+  });
+});
+
+describe("resolve: imports in a single document", () => {
+  it("reports each use and reuse as not loaded, and resolves the rest as if they imported nothing", () => {
+    const { model: doc, errors: found } = resolved(
+      "use * from './base'\nreuse {\n  table users\n} from './auth'\nTable posts {\n  id int\n  author int [ref: > users.id]\n}\n",
+    );
+    expect(found.map(({ msg, start }) => ({ msg, start }))).toEqual([
+      { msg: 'The import "./base" is not loaded: resolve() reads one document', start: at(1, 11) },
+      { msg: 'The import "./auth" is not loaded: resolve() reads one document', start: at(4, 7) },
+      { msg: 'Table "users" does not exist', start: at(7, 21) },
+    ]);
+    expect(doc.schemas[0]!.tables.map((table) => table.name)).toEqual(["posts"]);
+  });
+});
+
+describe("resolve: a DiagramView's lines, as @dbml/core reads them", () => {
+  const view = (body: string) =>
+    model(
+      `Table t {\n  id int\n}\nTable u {\n  id int\n}\nNote n {\n  'x'\n}\nNote m {\n  'y'\n}\nDiagramView v {\n${body}}\n`,
+    ).diagramViews[0]!;
+
+  it("shows everything for a * line only when it is the body's one line", () => {
+    expect(view("  *\n").all).toBe(true);
+    expect(view("  *\n  Tables {\n    t\n  }\n")).toMatchObject({
+      all: false,
+      tables: { all: false, names: [{ schema: "public", name: "t" }] },
+    });
+    expect(view("  *\n  *\n")).toMatchObject({ all: false, tables: null, stickyNotes: null });
+  });
+
+  it("lets a later non-empty block replace a category's list, an empty one changing nothing", () => {
+    expect(view("  Tables {\n    t\n  }\n  Tables {\n    u\n  }\n  Tables {\n  }\n").tables).toEqual({
+      all: false,
+      names: [{ schema: "public", name: "u" }],
+    });
+    expect(view("  Notes {\n    *\n  }\n  Notes {\n    n\n  }\n").stickyNotes).toEqual({ all: false, names: ["n"] });
+    expect(view("  Notes {\n    n\n  }\n  Notes {\n    *\n  }\n").stickyNotes).toEqual({ all: true, names: [] });
+  });
+
+  it("keeps a * in Tables or Schemas over a later block", () => {
+    expect(view("  Tables {\n    *\n  }\n  Tables {\n    t\n  }\n").tables).toEqual({ all: true, names: [] });
+    expect(view("  Schemas {\n    *\n  }\n  Schemas {\n    public\n  }\n").schemas).toEqual({ all: true, names: [] });
   });
 });

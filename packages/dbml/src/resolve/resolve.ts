@@ -3,10 +3,17 @@ import type {
   Column,
   DataType,
   DbmlDocument,
+  Dep,
+  DepEndpoint,
+  DiagramView,
+  DiagramViewCategory,
+  DiagramViewEntry,
   Element,
   Endpoint,
   Enum,
+  Ident,
   IndexEntry,
+  Metadata,
   Note,
   QualifiedName,
   Records,
@@ -24,6 +31,9 @@ import type {
   ModelCheck,
   ModelColumn,
   ModelColumnType,
+  ModelDep,
+  ModelDepEnd,
+  ModelDiagramView,
   ModelEndpoint,
   ModelEnum,
   ModelIndex,
@@ -36,6 +46,7 @@ import type {
   ModelStickyNote,
   ModelTable,
   ModelTableGroup,
+  ModelViewSelection,
 } from "./model";
 
 // The semantic pass. It walks a parsed document once per concern (names,
@@ -105,6 +116,18 @@ class Resolver {
   private readonly partials = new Map<string, TablePartial>();
   /** A partial column's inline ref target, resolved once (and reported once) at the partial. */
   private readonly partialTargets = new Map<RefSetting, Resolved | null>();
+  /** What Metadata and DiagramViews look up, filled in as each element is resolved. */
+  private readonly refOf = new Map<object, ModelRef>();
+  private readonly depOf = new Map<object, ModelDep>();
+  private readonly groups = new Map<string, ModelTableGroup>();
+  /**
+   * Sticky notes by name, with the schema their name was written with
+   * (`public` when none): a DiagramView finds only those in `public`, and
+   * Metadata only by the same schema.
+   */
+  private readonly stickies = new Map<string, { note: ModelStickyNote; schema: string }>();
+  /** Every schema a table, an enum or a sticky note was written in, and `public`. */
+  private readonly schemaNames = new Set<string>([PUBLIC]);
 
   constructor(
     private readonly doc: DbmlDocument,
@@ -141,7 +164,10 @@ class Resolver {
     }
 
     const frontMatter = this.doc.frontMatter?.entries ?? [];
-    return {
+    for (const element of this.doc.elements)
+      if (element.type === "table" || element.type === "enum" || element.type === "stickyNote")
+        this.schemaNames.add(element.name.schema?.value ?? PUBLIC);
+    const model: DbmlModel = {
       frontMatter:
         frontMatter.length === 0
           ? null
@@ -149,9 +175,17 @@ class Resolver {
       project: this.project(of("project")),
       schemas,
       refs: this.refs(built),
+      deps: this.deps(built),
       tableGroups: this.tableGroups(of("tableGroup")),
       stickyNotes: this.stickyNotes(of("stickyNote")),
+      diagramViews: this.diagramViews(of("diagramView")),
     };
+    for (const metadata of of("metadata")) this.applyMetadata(metadata);
+    // A single document's imports aren't loaded: each is reported, and the
+    // rest resolves as if it imported nothing.
+    for (const use of of("use"))
+      this.report(`The import "${use.path.value}" is not loaded: resolve() reads one document`, use.path.span);
+    return model;
   }
 
   // --- Lookups ---
@@ -630,7 +664,7 @@ class Resolver {
     const refs: ModelRef[] = [];
     const seen = new Set<string>();
     /** Adds a ref; one a partial injects is dropped silently when another ref has its endpoints. */
-    const add = (ref: ModelRef, span: Span, injected = false) => {
+    const add = (ref: ModelRef, span: Span, injected = false, element?: object) => {
       const [left, right] = ref.endpoints;
       if (left.columns.length !== right.columns.length) {
         this.report("The two endpoints of a ref have different numbers of columns", span);
@@ -648,6 +682,7 @@ class Resolver {
       }
       seen.add(pair);
       refs.push(ref);
+      if (element) this.refOf.set(element, ref);
     };
 
     // `@dbml/core` adds the refs partials inject after every other ref.
@@ -677,6 +712,8 @@ class Resolver {
             source: source(element.span),
           },
           element.span,
+          false,
+          element,
         );
         continue;
       }
@@ -707,6 +744,461 @@ class Resolver {
     }
     for (const [ref, span] of injected) add(ref, span, true);
     return refs;
+  }
+
+  // --- Deps ---
+
+  /**
+   * A written Dep endpoint: one part is a table (or its alias); two are
+   * `schema.table` when that table exists, and `table.column` otherwise;
+   * three are `schema.table.column`. Reports what doesn't resolve.
+   */
+  private depEnd(end: DepEndpoint): DepEnd | null {
+    const [a, b, c] = end.path;
+    const name = (schema: Ident | null, table: Ident): QualifiedName => ({
+      schema,
+      name: table,
+      span: { start: (schema ?? table).span.start, end: table.span.end },
+    });
+    if (!b) {
+      const found = this.lookUpTable(name(null, a!));
+      return found ? { built: found, columns: [] } : null;
+    }
+    if (!c) {
+      const table = this.findTable(name(a!, b));
+      if (table) return { built: table, columns: [] };
+      const owner = this.findTable(name(null, a!));
+      if (!owner) {
+        this.report(`Neither table "${a!.value}.${b.value}" nor table "${a!.value}" exists`, end.span);
+        return null;
+      }
+      return this.depColumn(owner, b);
+    }
+    const owner = this.lookUpTable(name(a!, b));
+    return owner ? this.depColumn(owner, c) : null;
+  }
+
+  private depColumn(owner: Built, column: Ident): DepEnd | null {
+    if (!owner.table.columns.some((entry) => entry.name === column.value)) {
+      this.report(
+        `Column "${column.value}" does not exist in table ${display(owner.table.schema, owner.table.name)}`,
+        column.span,
+      );
+      return null;
+    }
+    return { built: owner, columns: [column.value] };
+  }
+
+  private deps(built: readonly Built[]): ModelDep[] {
+    const deps: ModelDep[] = [];
+    /** Each directed edge, by the tables and columns it resolves to; an edge may appear once in the document. */
+    const edges = new Set<string>();
+    const byTable = new Map(built.map((entry) => [entry.ast, entry]));
+
+    const add = (dep: ModelDep, ends: [DepEnd, DepEnd, Span][], element: object | null, long: boolean) => {
+      for (const [up, down, span] of ends) {
+        if (up.columns.length > 0 && up.built === down.built && up.columns.join() === down.columns.join()) {
+          this.report("A column can't depend on itself", span);
+          return;
+        }
+      }
+      const keys = ends.map(([up, down]) =>
+        JSON.stringify([
+          up.built.table.schema,
+          up.built.table.name,
+          up.columns,
+          down.built.table.schema,
+          down.built.table.name,
+          down.columns,
+        ]),
+      );
+      const repeated = keys.findIndex((edgeKey, index) => edges.has(edgeKey) || keys.indexOf(edgeKey) !== index);
+      for (const edgeKey of keys) edges.add(edgeKey);
+      if (repeated >= 0) {
+        this.report("Another Dep already has this edge", ends[repeated]![2]);
+        return;
+      }
+      if (long && ends.length > 1) {
+        const [first] = ends;
+        if (ends.some(([, down]) => down.built !== first![1].built)) {
+          this.report("All edges of a Dep block must have the same downstream table", dep.source.span);
+          return;
+        }
+        const level = (up: DepEnd, down: DepEnd) => up.columns.length > 0 || down.columns.length > 0;
+        if (ends.some(([up, down]) => level(up, down) !== level(first![0], first![1]))) {
+          this.report("The edges of a Dep block must all link tables or all link columns", dep.source.span);
+          return;
+        }
+      }
+      dep.edges = ends.map(([up, down, span]) => ({
+        upstream: modelDepEnd(up),
+        downstream: modelDepEnd(down),
+        source: source(span),
+      }));
+      deps.push(dep);
+      if (element) this.depOf.set(element, dep);
+    };
+
+    /** An inline `[dep: …]` setting: its own Dep with one edge, `own` being the table or column that carries it. */
+    const inline = (setting: DepSetting, own: DepEnd | null, targetsColumn: boolean) => {
+      let other: DepEnd | null;
+      const { path } = setting.target;
+      if (targetsColumn) {
+        if (path.length === 1) {
+          this.report("A column's dep must name a table and a column", setting.target.span);
+          return;
+        }
+        other = this.depEnd(setting.target);
+        if (other && other.columns.length === 0) {
+          // Two parts naming `schema.table`: a column's dep reads them as `table.column`.
+          const owner = this.findTable({ schema: null, name: path[0]!, span: path[0]!.span });
+          other = owner ? this.depColumn(owner, path[1]!) : null;
+          if (!owner) this.report(`Table "${path[0]!.value}" does not exist`, path[0]!.span);
+        }
+      } else {
+        if (path.length === 3) {
+          this.report(`Table "${path.map((part) => part.value).join(".")}" does not exist`, setting.target.span);
+          return;
+        }
+        const name = path.length === 1 ? { schema: null, name: path[0]! } : { schema: path[0]!, name: path[1]! };
+        const found = this.lookUpTable({ ...name, span: setting.target.span });
+        other = found ? { built: found, columns: [] } : null;
+      }
+      if (!other || !own) return;
+      const [up, down] = setting.arrow === "<-" ? [other, own] : [own, other];
+      const dep: ModelDep = {
+        name: null,
+        edges: [],
+        inline: true,
+        note: null,
+        color: null,
+        properties: [],
+        source: source(setting.span),
+      };
+      add(dep, [[up, down, setting.span]], null, false);
+    };
+
+    for (const element of this.doc.elements) {
+      if (element.type === "table") {
+        const entry = byTable.get(element);
+        if (!entry) continue;
+        const ownTable: DepEnd = { built: entry, columns: [] };
+        for (const setting of settingsOf(element.settings, "dep")) inline(setting, ownTable, false);
+        for (const item of element.items) {
+          if (item.type !== "column") continue;
+          const ownColumn: DepEnd = { ...ownTable, columns: [item.name.value] };
+          for (const setting of settingsOf(item.settings, "dep")) inline(setting, ownColumn, true);
+        }
+        continue;
+      }
+      if (element.type !== "dep") continue;
+      const dep = this.depElement(element);
+      const ends: [DepEnd, DepEnd, Span][] = [];
+      let ok = true;
+      for (const item of element.items) {
+        if (item.type !== "edge") continue;
+        const from = this.depEnd(item.from);
+        const to = this.depEnd(item.to);
+        if (!from || !to) {
+          ok = false;
+          continue;
+        }
+        ends.push(item.arrow === "->" ? [from, to, item.span] : [to, from, item.span]);
+      }
+      // A Dep with no edges is left out of the model, as `@dbml/core` leaves it out.
+      if (ok && ends.length > 0) add(dep, ends, element, element.form === "long");
+    }
+    return deps;
+  }
+
+  /**
+   * A Dep element's own fields: its note and color, and custom properties
+   * from the header list, the body and the edges' lists, which share one set
+   * of keys (each may appear once).
+   */
+  private depElement(element: Dep): ModelDep {
+    const dep: ModelDep = {
+      name: element.name?.value ?? null,
+      edges: [],
+      inline: false,
+      note: null,
+      color: null,
+      properties: [],
+      source: source(element.span),
+    };
+    const seen = new Set<string>();
+    const once = (name: string, span: Span) => {
+      if (seen.has(name)) this.report(`"${name}" is set more than once`, span);
+      seen.add(name);
+    };
+    /** A key and its value; `@dbml/core` checks a colour's digits except in a body line's custom key. */
+    const property = (keyName: string, value: Value, span: Span, inBody = false) => {
+      const name = keyName.toLowerCase();
+      once(name, span);
+      if (value.kind === "color" && !isHexColor(value.value) && !(inBody && name !== "color")) {
+        this.report(badColor(name, value.value), value.span);
+        return;
+      }
+      if (name === "color" && value.kind === "color") dep.color = value.value;
+      else dep.properties.push({ name, value: copy(value), origin: "setting", source: source(span) });
+    };
+    const settings = (list: readonly Setting[]) => {
+      for (const setting of list) {
+        if (setting.kind === "note") {
+          once("note", setting.span);
+          dep.note = setting.value.value;
+        } else if (setting.kind === "property") property(setting.key.value, setting.value, setting.span);
+      }
+    };
+    settings(element.settings);
+    for (const item of element.items) {
+      if (item.type === "note") {
+        once("note", item.span);
+        dep.note = item.value.value;
+      } else if (item.type === "property") property(item.key.value, item.value, item.span, true);
+    }
+    for (const item of element.items) if (item.type === "edge") settings(item.settings);
+    return dep;
+  }
+
+  // --- DiagramViews ---
+
+  private diagramViews(views: readonly DiagramView[]): ModelDiagramView[] {
+    const result: ModelDiagramView[] = [];
+    for (const view of views) {
+      if (result.some((other) => other.name === view.name.value)) {
+        this.report(`DiagramView "${view.name.value}" is defined twice`, view.name.span);
+        continue;
+      }
+      const entry: ModelDiagramView = {
+        name: view.name.value,
+        all: false,
+        tables: null,
+        stickyNotes: null,
+        tableGroups: null,
+        schemas: null,
+        source: source(view.span),
+      };
+      // A `*` line shows everything only as the body's one line, as `@dbml/core` reads it.
+      entry.all = view.blocks.length === 1 && view.blocks[0]!.type === "all";
+      /** What each category lists, by name as written, to find repeats, which count across blocks. */
+      const listed = new Map<string, Set<string>>();
+      for (const block of view.blocks) {
+        if (block.type === "all" || block.entries.length === 0) continue;
+        const selection: ModelViewSelection<unknown> = { all: false, names: [] };
+        const seen = listed.get(block.category) ?? new Set<string>();
+        listed.set(block.category, seen);
+        for (const item of block.entries) {
+          // A table's name counts with `public` added, as `@dbml/core` compares them; other names as written.
+          const qualifier =
+            item.type === "all" ? null : (item.name.schema?.value ?? (block.category === "tables" ? PUBLIC : null));
+          const written = item.type === "all" ? "*" : `${qualifier ?? ""}.${item.name.name.value}`;
+          if (seen.has(written)) {
+            const shown = item.type === "all" ? '"*"' : display(item.name.schema?.value ?? null, item.name.name.value);
+            this.report(`${shown} is listed twice in this DiagramView's ${CATEGORY_NAMES[block.category]}`, item.span);
+            continue;
+          }
+          seen.add(written);
+          this.viewEntry(selection, block.category, item);
+        }
+        // Each non-empty block replaces what earlier ones listed for its
+        // category, except that a `*` in Tables or Schemas holds.
+        const field = VIEW_FIELDS[block.category];
+        const before = entry[field] as ModelViewSelection<unknown> | null;
+        const sticky = (block.category === "tables" || block.category === "schemas") && before?.all;
+        if (!sticky) (entry as unknown as Record<string, ModelViewSelection<unknown>>)[field] = selection;
+      }
+      result.push(entry);
+    }
+    return result;
+  }
+
+  /** Adds one block line to its block's selection, resolving its name; reports a name that doesn't resolve. */
+  private viewEntry(selection: ModelViewSelection<unknown>, category: DiagramViewCategory, item: DiagramViewEntry) {
+    if (item.type === "all") {
+      selection.all = true;
+      selection.names = [];
+      return;
+    }
+    const { name } = item;
+    const add = (value: unknown) => {
+      if (selection.all || selection.names.some((other) => JSON.stringify(other) === JSON.stringify(value))) return;
+      selection.names.push(value);
+    };
+    switch (category) {
+      case "tables": {
+        const found = this.lookUpTable(name);
+        if (found) add({ schema: found.table.schema, name: found.table.name });
+        return;
+      }
+      // `@dbml/core` looks a note or a table group up by the last part of its
+      // name, whatever qualifier is written, and a note only among those in `public`.
+      case "notes": {
+        const found = this.stickies.get(name.name.value);
+        if (found?.schema === PUBLIC) add(found.note.name);
+        else this.report(`Note "${name.name.value}" does not exist`, name.name.span);
+        return;
+      }
+      case "tableGroups": {
+        const found = this.groups.get(name.name.value);
+        if (found) add(found.name);
+        else this.report(`TableGroup "${name.name.value}" does not exist`, name.name.span);
+        return;
+      }
+      case "schemas": {
+        // Each part of the name must be a schema (`public.s`, `t.s`); the last is the one listed.
+        const missing = [name.schema, name.name].filter(
+          (part): part is Ident => part !== null && !this.schemaNames.has(part.value),
+        );
+        for (const part of missing) this.report(`Schema "${part.value}" does not exist`, part.span);
+        if (missing.length === 0) add(name.name.value);
+        return;
+      }
+    }
+  }
+
+  // --- Metadata ---
+
+  /**
+   * Applies a Metadata block to its target: `note` and the target's known
+   * colour key set those fields; every other key is a custom property, merged
+   * with the target's own by name in any case, the block's spelling and value
+   * winning. Blocks apply in source order, so a later one wins.
+   */
+  private applyMetadata(metadata: Metadata) {
+    const target = this.metadataTarget(metadata);
+    const known = KNOWN_METADATA_KEYS[metadata.target];
+    const seen = new Set<string>();
+    for (const item of metadata.items) {
+      const name = item.key.value.toLowerCase();
+      if (seen.has(name)) {
+        this.report(`"${item.key.value}" is set more than once in this Metadata block`, item.key.span);
+        continue;
+      }
+      seen.add(name);
+      const { value } = item;
+      // The grammar gives a known key its one type: a string, or a colour (`none` too for a sticky note).
+      const kind = Object.hasOwn(known, name) ? known[name] : undefined;
+      if (value.kind === "color" && !isHexColor(value.value)) {
+        this.report(badColor(item.key.value, value.value), value.span);
+        continue;
+      }
+      if (kind !== undefined) {
+        if (value.kind === "string") target?.setNote(value.value);
+        else target?.setColor(value.kind === "color" ? value.value : "none");
+        continue;
+      }
+      if (!target) continue;
+      const property: ModelProperty = {
+        name: item.key.value,
+        value: copy(value),
+        origin: "metadata",
+        source: source(item.span),
+      };
+      const index = target.properties.findIndex((other) => other.name.toLowerCase() === name);
+      if (index >= 0) target.properties[index] = property;
+      else target.properties.push(property);
+    }
+  }
+
+  /** What a Metadata block applies to; `null` (reported) when it names nothing, or nothing it may change. */
+  private metadataTarget(metadata: Metadata): MetadataTarget | null {
+    const parts = metadata.name;
+    const written = parts.map((part) => part.value).join(".");
+    const span = { start: parts[0]!.span.start, end: parts[parts.length - 1]!.span.end };
+    const missing = (): null => {
+      this.report(`Metadata target ${TARGET_NAMES[metadata.target]} "${written}" does not exist`, span);
+      return null;
+    };
+    const qualified = (from: Ident[]): QualifiedName =>
+      from.length === 1 ? { schema: null, name: from[0]!, span } : { schema: from[0]!, name: from[1]!, span };
+    const single = parts.length === 1 || (parts.length === 2 && parts[0]!.value === PUBLIC);
+    const last = parts[parts.length - 1]!.value;
+    switch (metadata.target) {
+      case "table": {
+        const found = parts.length <= 2 ? this.findTable(qualified(parts)) : undefined;
+        if (!found) return missing();
+        const { table } = found;
+        return {
+          properties: table.properties,
+          setNote: (text) => {
+            table.note = text;
+          },
+          setColor: (color) => {
+            table.headerColor = color;
+          },
+        };
+      }
+      case "column": {
+        const owner =
+          parts.length >= 2 && parts.length <= 3 ? this.findTable(qualified(parts.slice(0, -1))) : undefined;
+        const column = owner?.table.columns.find((entry) => entry.name === last);
+        if (!column) return missing();
+        // `@dbml/core` finds a column a partial injects, but doesn't change it.
+        if (column.partial !== null) return null;
+        return {
+          properties: column.properties,
+          setNote: (text) => {
+            column.note = text;
+          },
+          setColor: () => {},
+        };
+      }
+      case "tableGroup": {
+        const group = single ? this.groups.get(last) : undefined;
+        if (!group) return missing();
+        return {
+          properties: group.properties,
+          setNote: (text) => {
+            group.note = text;
+          },
+          setColor: (color) => {
+            group.color = color;
+          },
+        };
+      }
+      case "note": {
+        const written = parts.length === 1 ? PUBLIC : parts.length === 2 ? parts[0]!.value : null;
+        const found = this.stickies.get(last);
+        if (!found || found.schema !== written) return missing();
+        const { note } = found;
+        return {
+          properties: note.properties,
+          setNote: () => {},
+          setColor: (color) => {
+            note.color = color;
+          },
+        };
+      }
+      case "ref":
+      case "dep": {
+        const kind = metadata.target;
+        // A Dep with no edges isn't in `@dbml/core`'s model, so Metadata can't find it.
+        const named = this.doc.elements.filter(
+          (element) =>
+            element.type === kind &&
+            single &&
+            element.name?.value === last &&
+            (element.type !== "dep" || element.items.some((item) => item.type === "edge")),
+        );
+        if (named.length === 0) return missing();
+        if (named.length > 1) {
+          this.report(`${TARGET_NAMES[kind]} "${last}" is defined more than once, so Metadata can't tell which`, span);
+          return null;
+        }
+        const entry = kind === "ref" ? this.refOf.get(named[0]!) : this.depOf.get(named[0]!);
+        if (!entry) return null;
+        return {
+          properties: entry.properties,
+          setNote: (text) => {
+            entry.note = text;
+          },
+          setColor: (color) => {
+            entry.color = color;
+          },
+        };
+      }
+    }
   }
 
   // --- Other elements ---
@@ -758,14 +1250,16 @@ class Resolver {
         groupOf.set(table, name);
         tables.push({ schema: table.schema, name: table.name });
       }
-      result.push({
+      const entry: ModelTableGroup = {
         name,
         note: bodyNote(group.items, group.settings),
         color: this.color(group.settings, "color"),
         properties: customProperties(group.settings, ["color"]),
         tables,
         source: source(group.span),
-      });
+      };
+      result.push(entry);
+      this.groups.set(name, entry);
     }
     return result;
   }
@@ -779,13 +1273,84 @@ class Resolver {
         this.report(`Note "${name}" is defined twice`, note.name.span);
         continue;
       }
-      result.push({ name, content: note.value.value, color, source: source(note.span) });
+      const entry: ModelStickyNote = {
+        name,
+        content: note.value.value,
+        color,
+        properties: customProperties(note.settings, ["color"]),
+        source: source(note.span),
+      };
+      result.push(entry);
+      const schema = note.name.schema?.value ?? null;
+      this.stickies.set(name, { note: entry, schema: schema ?? PUBLIC });
     }
     return result;
   }
 }
 
 // --- Helpers ---
+
+type DepSetting = Extract<Setting, { kind: "dep" }>;
+
+/** A Dep endpoint resolved to a table. */
+interface DepEnd {
+  built: Built;
+  /** `[]` for a table-level endpoint. */
+  columns: string[];
+}
+
+const modelDepEnd = ({ built, columns }: DepEnd): ModelDepEnd => ({
+  schema: built.table.schema,
+  table: built.table.name,
+  columns,
+});
+
+/** Each DiagramView block keyword, as messages name it, and the model field it fills. */
+const CATEGORY_NAMES: Readonly<Record<DiagramViewCategory, string>> = {
+  tables: "Tables",
+  notes: "Notes",
+  tableGroups: "TableGroups",
+  schemas: "Schemas",
+};
+const VIEW_FIELDS = {
+  tables: "tables",
+  notes: "stickyNotes",
+  tableGroups: "tableGroups",
+  schemas: "schemas",
+} as const satisfies Record<DiagramViewCategory, keyof ModelDiagramView>;
+
+/** What a Metadata block changes on its target. */
+interface MetadataTarget {
+  properties: ModelProperty[];
+  setNote: (text: string) => void;
+  setColor: (color: string) => void;
+}
+
+/**
+ * The keys a Metadata block reads as fields rather than custom properties,
+ * per target, and what their value must be. A sticky note's `note` is a
+ * custom property; only a sticky note's color may be `none`.
+ */
+const KNOWN_METADATA_KEYS: Readonly<
+  Record<Metadata["target"], Readonly<Record<string, "string" | "color" | "colorOrNone">>>
+> = {
+  table: { note: "string", headercolor: "color" },
+  column: { note: "string" },
+  tableGroup: { note: "string", color: "color" },
+  note: { color: "color" },
+  ref: { note: "string", color: "color" },
+  dep: { note: "string", color: "color" },
+};
+
+/** How messages name each Metadata target kind. */
+const TARGET_NAMES: Readonly<Record<Metadata["target"], string>> = {
+  table: "Table",
+  column: "Column",
+  tableGroup: "TableGroup",
+  note: "Note",
+  ref: "Ref",
+  dep: "Dep",
+};
 
 const last = <T>(items: readonly T[]): T | undefined => items[items.length - 1];
 
@@ -838,7 +1403,12 @@ const customProperties = (settings: readonly Setting[], known: readonly string[]
   const result: ModelProperty[] = [];
   for (const setting of settingsOf(settings, "property"))
     if (!known.includes(setting.key.value))
-      result.push({ name: setting.key.value.toLowerCase(), value: copy(setting.value), source: source(setting.span) });
+      result.push({
+        name: setting.key.value.toLowerCase(),
+        value: copy(setting.value),
+        origin: "setting",
+        source: source(setting.span),
+      });
   return result;
 };
 
