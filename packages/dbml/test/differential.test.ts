@@ -5,6 +5,7 @@ import { type DbmlTokenType, dbml, dbmlLexer } from "../src/index";
 import { type CoreModel, projectCoreModel } from "./core-projection";
 import { CORE_CRASHES, CORPUS, MALFORMED, PROJECTION_DEFERRED, type Sample } from "./corpus";
 import { type ProjectedDocument, projectDocument } from "./projection";
+import { WORKSPACE_CORPUS } from "./workspace-corpus";
 
 // --- differential test against @dbml/core ---
 //
@@ -21,7 +22,10 @@ import { type ProjectedDocument, projectDocument } from "./projection";
 //     compared; they differ by design. The exception is `CORE_CRASHES`
 //     (corpus.ts): inputs `@dbml/core` crashes on instead of rejecting, where
 //     the test checks that it still crashes.
-//   - A deterministic batch of mutants of the corpus (a token dropped,
+//   - Every `WORKSPACE_CORPUS` document (one that imports other files)
+//     parses here, and `@dbml/core`'s single-file parse rejects it only for
+//     the imports it can't load (codes it counts as semantic).
+//   - A deterministic batch of mutants of the corpus and of `WORKSPACE_CORPUS` (a token dropped,
 //     repeated or replaced, another token inserted, or a line break inserted)
 //     gets the same verdict from both.
 //
@@ -71,6 +75,7 @@ const SEMANTIC_CODES = new Set([
   3098, // DUPLICATE_TABLEGROUP_SETTING
   3100, // DUPLICATE_DEP_SETTING (a Dep body or list key given twice)
   4000, // BINDING_ERROR (unknown table, column, enum or schema)
+  4001, // NONEXISTENT_MODULE (a file a `use` names isn't there: loading, not syntax)
   5001, // CIRCULAR_REF (two refs with the same endpoints)
   5002, // SAME_ENDPOINT (a ref from a column to itself; a Dep edge given twice)
   5003, // DEP_SELF_LOOP
@@ -501,9 +506,10 @@ const KNOWN_DIFFERENCES: KnownDifference[] = [
   },
   {
     reason:
-      "More than two parts in a table, enum, sticky note, records or table group member name (`a.b.c`), or " +
-      "more than three in a ref endpoint or a records field's enum value: `@dbml/core`'s parser reads the extra parts as a nested schema, which " +
-      "its model then accepts where nothing has to resolve against it and otherwise reports as unknown.",
+      "More than two parts in a table, enum, sticky note, records, table group member or `use` specifier name " +
+      "(`a.b.c`), or more than three in a ref endpoint or a records field's enum value: `@dbml/core`'s parser " +
+      "reads the extra parts as a nested schema, which its model then accepts where nothing has to resolve " +
+      "against it and otherwise reports as unknown (a `use` specifier's, as a missing import).",
     ours: "rejects",
     documents: [
       "Table a.b.c {\n  id int\n}\n",
@@ -513,6 +519,7 @@ const KNOWN_DIFFERENCES: KnownDifference[] = [
       "Table t {\n  id int\n}\nTableGroup g {\n  x.y.t\n}\n",
       "enum a.b.c {\n  x\n}\n",
       "Table t {\n  id int\n}\nrecords t(id) {\n  s.e.v.w\n}\n",
+      "use {\n  table a.b.c\n} from './x'\n",
     ],
     malformed: ["table name with three parts", "ref endpoint with four parts"],
     mutants: ["hr and payroll schema #4"],
@@ -636,7 +643,7 @@ const MUTANTS_PER_DOCUMENT = 8;
  */
 const mutants = ({ withPartials }: { withPartials: boolean }): { id: string; source: string }[] => {
   const result: { id: string; source: string }[] = [];
-  for (const sample of CORPUS) {
+  for (const sample of [...CORPUS, ...WORKSPACE_CORPUS]) {
     if (sample.dbml.length > 2000) continue;
     if (!withPartials && injectsPartial(sample.dbml)) continue;
     const tokens = tokenize(sample.dbml);
@@ -717,6 +724,14 @@ describe("differential: @dbml/core crashes on settings named after Object.protot
     "Table t {\n  id int [constructor: 'x']\n}\n",
   ])("%j", (source) => {
     expect(() => coreVerdict(source)).toThrow(/@dbml\/core crashed/);
+  });
+});
+
+describe("differential: WORKSPACE_CORPUS parses, and @dbml/core rejects it only for what it imports", () => {
+  it.each(named(WORKSPACE_CORPUS))("%s", (_, sample: Sample) => {
+    expect(accepts(sample.dbml)).toBe(true);
+    // A single-file parse can't find the imported files (4001) or names (4000).
+    expect(coreVerdict(sample.dbml)).toBe("invalid");
   });
 });
 

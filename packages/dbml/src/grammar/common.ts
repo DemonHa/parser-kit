@@ -628,6 +628,8 @@ export interface ElementEntry<T> {
   colonHeader?: true;
   /** It may have no name after its keyword (`Project {`, `Ref:`). */
   nameOptional?: true;
+  /** Its header is `*` or `{` on the keyword's line (`use * from …`, `use { … } from …`), as the top-level recovery reads it. */
+  importHeader?: true;
 }
 
 /**
@@ -638,7 +640,7 @@ export const defineElement = <T extends { type: string }>(
   keyword: string,
   display: string,
   parse: (ctx: Ctx, start: Position) => T,
-  shape: Pick<ElementEntry<T>, "colonHeader" | "nameOptional"> = {},
+  shape: Pick<ElementEntry<T>, "colonHeader" | "nameOptional" | "importHeader"> = {},
 ): ElementEntry<T> => ({
   keyword,
   display,
