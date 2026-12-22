@@ -17,6 +17,7 @@ export type {
   Value,
 } from "./grammar/common";
 export type { Enum, EnumValue } from "./grammar/enum";
+export type { FrontMatter, FrontMatterEntry, FrontMatterText } from "./grammar/front-matter";
 export type { TableGroup, TableGroupMember } from "./grammar/group";
 export type {
   CheckEntry,
