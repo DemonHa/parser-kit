@@ -2270,6 +2270,18 @@ export type SemanticSample = Sample & {
  */
 export const SEMANTIC: SemanticSample[] = [
   {
+    name: "semantic: dep edge given twice, its table spelled two ways",
+    category: "deps",
+    code: 5002,
+    dbml: "Table a {\n  id int\n}\n\nTable b {\n  id int\n}\n\nDep: a -> b\nDep: public.a -> b\n",
+  },
+  {
+    name: "semantic: metadata for a dep with no edges",
+    category: "metadata",
+    code: 4000,
+    dbml: "Dep d {\n  note: 'x'\n}\n\nMetadata Dep d {\n  k: 1\n}\n",
+  },
+  {
     name: "semantic: dep to an unknown table",
     category: "deps",
     code: 4000,

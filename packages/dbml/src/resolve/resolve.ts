@@ -120,8 +120,12 @@ class Resolver {
   private readonly refOf = new Map<object, ModelRef>();
   private readonly depOf = new Map<object, ModelDep>();
   private readonly groups = new Map<string, ModelTableGroup>();
-  /** Sticky notes by name, with whether their name was written without a schema (or with `public`). */
-  private readonly stickies = new Map<string, { note: ModelStickyNote; unqualified: boolean }>();
+  /**
+   * Sticky notes by name, with the schema their name was written with
+   * (`public` when none): a DiagramView finds only those in `public`, and
+   * Metadata only by the same schema.
+   */
+  private readonly stickies = new Map<string, { note: ModelStickyNote; schema: string }>();
   /** Every schema a table, an enum or a sticky note was written in, and `public`. */
   private readonly schemaNames = new Set<string>([PUBLIC]);
 
@@ -752,23 +756,23 @@ class Resolver {
     });
     if (!b) {
       const found = this.lookUpTable(name(null, a!));
-      return found ? { built: found, columns: [], keySchema: this.keySchema(null, a!.value, found) } : null;
+      return found ? { built: found, columns: [] } : null;
     }
     if (!c) {
       const table = this.findTable(name(a!, b));
-      if (table) return { built: table, columns: [], keySchema: a!.value };
+      if (table) return { built: table, columns: [] };
       const owner = this.findTable(name(null, a!));
       if (!owner) {
         this.report(`Neither table "${a!.value}.${b.value}" nor table "${a!.value}" exists`, end.span);
         return null;
       }
-      return this.depColumn(owner, b, this.keySchema(null, a!.value, owner));
+      return this.depColumn(owner, b);
     }
     const owner = this.lookUpTable(name(a!, b));
-    return owner ? this.depColumn(owner, c, a!.value) : null;
+    return owner ? this.depColumn(owner, c) : null;
   }
 
-  private depColumn(owner: Built, column: Ident, keySchema: string | null): DepEnd | null {
+  private depColumn(owner: Built, column: Ident): DepEnd | null {
     if (!owner.table.columns.some((entry) => entry.name === column.value)) {
       this.report(
         `Column "${column.value}" does not exist in table ${display(owner.table.schema, owner.table.name)}`,
@@ -776,22 +780,12 @@ class Resolver {
       );
       return null;
     }
-    return { built: owner, columns: [column.value], keySchema };
-  }
-
-  /**
-   * The schema `@dbml/core` keys a Dep edge on: as written; the table's when
-   * an alias was written; and none (`null`) for an unqualified table name, so
-   * `b` and `public.b` are different endpoints there.
-   */
-  private keySchema(written: string | null, writtenName: string, found: Built): string | null {
-    if (written !== null) return written;
-    return writtenName !== found.table.name ? found.table.schema : null;
+    return { built: owner, columns: [column.value] };
   }
 
   private deps(built: readonly Built[]): ModelDep[] {
     const deps: ModelDep[] = [];
-    /** Each directed edge, keyed as `@dbml/core` keys it; an edge may appear once in the document. */
+    /** Each directed edge, by the tables and columns it resolves to; an edge may appear once in the document. */
     const edges = new Set<string>();
     const byTable = new Map(built.map((entry) => [entry.ast, entry]));
 
@@ -804,10 +798,10 @@ class Resolver {
       }
       const keys = ends.map(([up, down]) =>
         JSON.stringify([
-          up.keySchema,
+          up.built.table.schema,
           up.built.table.name,
           up.columns,
-          down.keySchema,
+          down.built.table.schema,
           down.built.table.name,
           down.columns,
         ]),
@@ -852,7 +846,7 @@ class Resolver {
         if (other && other.columns.length === 0) {
           // Two parts naming `schema.table`: a column's dep reads them as `table.column`.
           const owner = this.findTable({ schema: null, name: path[0]!, span: path[0]!.span });
-          other = owner ? this.depColumn(owner, path[1]!, this.keySchema(null, path[0]!.value, owner)) : null;
+          other = owner ? this.depColumn(owner, path[1]!) : null;
           if (!owner) this.report(`Table "${path[0]!.value}" does not exist`, path[0]!.span);
         }
       } else {
@@ -862,8 +856,7 @@ class Resolver {
         }
         const name = path.length === 1 ? { schema: null, name: path[0]! } : { schema: path[0]!, name: path[1]! };
         const found = this.lookUpTable({ ...name, span: setting.target.span });
-        const keySchema = path.length === 2 ? path[0]!.value : found && this.keySchema(null, path[0]!.value, found);
-        other = found ? { built: found, columns: [], keySchema: keySchema ?? null } : null;
+        other = found ? { built: found, columns: [] } : null;
       }
       if (!other || !own) return;
       const [up, down] = setting.arrow === "<-" ? [other, own] : [own, other];
@@ -883,7 +876,7 @@ class Resolver {
       if (element.type === "table") {
         const entry = byTable.get(element);
         if (!entry) continue;
-        const ownTable: DepEnd = { built: entry, columns: [], keySchema: element.name.schema?.value ?? null };
+        const ownTable: DepEnd = { built: entry, columns: [] };
         for (const setting of settingsOf(element.settings, "dep")) inline(setting, ownTable, false);
         for (const item of element.items) {
           if (item.type !== "column") continue;
@@ -932,10 +925,11 @@ class Resolver {
       if (seen.has(name)) this.report(`"${name}" is set more than once`, span);
       seen.add(name);
     };
-    const property = (keyName: string, value: Value, span: Span) => {
+    /** A key and its value; `@dbml/core` checks a colour's digits except in a body line's custom key. */
+    const property = (keyName: string, value: Value, span: Span, inBody = false) => {
       const name = keyName.toLowerCase();
       once(name, span);
-      if (value.kind === "color" && !isHexColor(value.value)) {
+      if (value.kind === "color" && !isHexColor(value.value) && !(inBody && name !== "color")) {
         this.report(badColor(name, value.value), value.span);
         return;
       }
@@ -955,7 +949,7 @@ class Resolver {
       if (item.type === "note") {
         once("note", item.span);
         dep.note = item.value.value;
-      } else if (item.type === "property") property(item.key.value, item.value, item.span);
+      } else if (item.type === "property") property(item.key.value, item.value, item.span, true);
     }
     for (const item of element.items) if (item.type === "edge") settings(item.settings);
     return dep;
@@ -990,7 +984,10 @@ class Resolver {
         const seen = listed.get(block.category) ?? new Set<string>();
         listed.set(block.category, seen);
         for (const item of block.entries) {
-          const written = item.type === "all" ? "*" : `${item.name.schema?.value ?? PUBLIC}.${item.name.name.value}`;
+          // A table's name counts with `public` added, as `@dbml/core` compares them; other names as written.
+          const qualifier =
+            item.type === "all" ? null : (item.name.schema?.value ?? (block.category === "tables" ? PUBLIC : null));
+          const written = item.type === "all" ? "*" : `${qualifier ?? ""}.${item.name.name.value}`;
           if (seen.has(written)) {
             const shown = item.type === "all" ? '"*"' : display(item.name.schema?.value ?? null, item.name.name.value);
             this.report(`${shown} is listed twice in this DiagramView's ${CATEGORY_NAMES[block.category]}`, item.span);
@@ -1028,7 +1025,7 @@ class Resolver {
       }
       case "notes": {
         const found = schema === null || schema === PUBLIC ? this.stickies.get(name.name.value) : undefined;
-        if (found?.unqualified) add(found.note.name);
+        if (found?.schema === PUBLIC) add(found.note.name);
         else this.report(`Note ${display(schema, name.name.value)} does not exist`, name.span);
         return;
       }
@@ -1039,8 +1036,10 @@ class Resolver {
         return;
       }
       case "schemas": {
-        if (schema === null && this.schemaNames.has(name.name.value)) add(name.name.value);
-        else this.report(`Schema "${schema ?? name.name.value}" does not exist`, name.span);
+        // `public.s` names the schema `s`; any other qualifier is itself an unknown schema.
+        if (schema !== null && schema !== PUBLIC) this.report(`Schema "${schema}" does not exist`, name.span);
+        else if (this.schemaNames.has(name.name.value)) add(name.name.value);
+        else this.report(`Schema "${name.name.value}" does not exist`, name.span);
         return;
       }
     }
@@ -1147,8 +1146,9 @@ class Resolver {
         };
       }
       case "note": {
-        const found = single ? this.stickies.get(last) : undefined;
-        if (!found?.unqualified) return missing();
+        const written = parts.length === 1 ? PUBLIC : parts.length === 2 ? parts[0]!.value : null;
+        const found = this.stickies.get(last);
+        if (!found || found.schema !== written) return missing();
         const { note } = found;
         return {
           properties: note.properties,
@@ -1161,8 +1161,13 @@ class Resolver {
       case "ref":
       case "dep": {
         const kind = metadata.target;
+        // A Dep with no edges isn't in `@dbml/core`'s model, so Metadata can't find it.
         const named = this.doc.elements.filter(
-          (element) => element.type === kind && parts.length === 1 && element.name?.value === last,
+          (element) =>
+            element.type === kind &&
+            parts.length === 1 &&
+            element.name?.value === last &&
+            (element.type !== "dep" || element.items.some((item) => item.type === "edge")),
         );
         if (named.length === 0) return missing();
         if (named.length > 1) {
@@ -1265,7 +1270,7 @@ class Resolver {
       };
       result.push(entry);
       const schema = note.name.schema?.value ?? null;
-      this.stickies.set(name, { note: entry, unqualified: schema === null || schema === PUBLIC });
+      this.stickies.set(name, { note: entry, schema: schema ?? PUBLIC });
     }
     return result;
   }
@@ -1275,12 +1280,11 @@ class Resolver {
 
 type DepSetting = Extract<Setting, { kind: "dep" }>;
 
-/** A Dep endpoint resolved to a table, with `@dbml/core`'s schema key for repeated edges (see `keySchema`). */
+/** A Dep endpoint resolved to a table. */
 interface DepEnd {
   built: Built;
   /** `[]` for a table-level endpoint. */
   columns: string[];
-  keySchema: string | null;
 }
 
 const modelDepEnd = ({ built, columns }: DepEnd): ModelDepEnd => ({

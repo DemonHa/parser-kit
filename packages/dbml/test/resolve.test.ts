@@ -1208,3 +1208,69 @@ describe("resolve: names that are Object.prototype keys", () => {
     ]);
   });
 });
+
+describe("resolve: what @dbml/core resolves before it compares", () => {
+  it.each([
+    [
+      "a table written with and without public",
+      "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep: a -> b\nDep: public.a -> b\n",
+      at(8, 5),
+    ],
+    [
+      "a table written as its alias",
+      "Table a as A {\n  id int\n}\nTable b {\n  id int\n}\nDep: A -> b\nDep: a -> b\n",
+      at(8, 5),
+    ],
+    [
+      "a column written with and without public, in one block",
+      "Table a as A {\n  id int\n}\nTable b {\n  id int\n}\nDep x {\n  a.id -> b.id\n  public.A.id -> b.id\n}\n",
+      at(9, 2),
+    ],
+    [
+      "an inline dep and a Dep spelling its table differently",
+      "Table a {\n  id int\n}\nTable public.b [dep: <- a] {\n  id int\n}\nDep: public.a -> b\n",
+      at(7, 5),
+    ],
+  ])("keys a Dep edge on the tables it resolves to: %s", (_, text, start) => {
+    expect(errors(text)).toEqual([{ msg: "Another Dep already has this edge", start }]);
+  });
+
+  it("takes any value in a Dep body's custom key, a colour's digits unchecked, as @dbml/core does", () => {
+    const doc = model("Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  k: #zz\n}\n");
+    expect(doc.deps[0]!.properties).toMatchObject([{ name: "k", value: { kind: "color", value: "#zz" } }]);
+    expect(errors("Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  color: #12\n}\n")).toEqual([
+      { msg: '"color" must be a color, # and 3 or 6 hex digits, not "#12"', start: at(9, 9) },
+    ]);
+  });
+
+  it("finds a sticky note for Metadata by its name as written, schema included", () => {
+    const doc = model("Note s.n {\n  'x'\n}\nMetadata Note s.n {\n  k: 1\n}\n");
+    expect(doc.stickyNotes[0]!.properties).toMatchObject([{ name: "k", origin: "metadata" }]);
+    expect(errors("Note s.n {\n  'x'\n}\nMetadata Note t.n {\n  k: 1\n}\n")).toEqual([
+      { msg: 'Metadata target Note "t.n" does not exist', start: at(4, 14) },
+    ]);
+  });
+
+  it("doesn't count a Dep with no edges as a Metadata target", () => {
+    expect(errors("Dep d {\n  note: 'x'\n}\nMetadata Dep d {\n  k: 1\n}\n")).toEqual([
+      { msg: 'Metadata target Dep "d" does not exist', start: at(4, 13) },
+    ]);
+    const doc = model("Table a {\n  id int\n}\nDep d {\n}\nDep d: a -> a\nMetadata Dep d {\n  k: 1\n}\n");
+    expect(doc.deps[0]!.properties).toMatchObject([{ name: "k", origin: "metadata" }]);
+  });
+
+  it("adds public to a repeated DiagramView name only for tables", () => {
+    expect(
+      errors(
+        "Table t {\n  id int\n}\nTableGroup g {\n  t\n}\nNote n {\n  'x'\n}\nDiagramView v {\n  Notes {\n    n\n    public.n\n  }\n  TableGroups {\n    g\n    public.g\n  }\n}\n",
+      ),
+    ).toEqual([]);
+  });
+
+  it("takes a schema written with public, and names the unknown part", () => {
+    expect(errors("Table s.t {\n  id int\n}\nDiagramView v {\n  Schemas {\n    public.s\n  }\n}\n")).toEqual([]);
+    expect(errors("Table s.t {\n  id int\n}\nDiagramView v {\n  Schemas {\n    public.x\n  }\n}\n")).toEqual([
+      { msg: 'Schema "x" does not exist', start: at(6, 4) },
+    ]);
+  });
+});
