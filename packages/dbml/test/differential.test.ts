@@ -18,7 +18,9 @@ import { type ProjectedDocument, projectDocument } from "./projection";
 //     groups, sticky notes, records and the project, with table partials
 //     merged the way `@dbml/core` merges them.
 //   - Every `MALFORMED` input is rejected by both. Error messages are not
-//     compared; they differ by design.
+//     compared; they differ by design. The exception is `CORE_CRASHES`
+//     (corpus.ts): inputs `@dbml/core` crashes on instead of rejecting, where
+//     the test checks that it still crashes.
 //   - A deterministic batch of mutants of the corpus (a token dropped,
 //     repeated or replaced, another token inserted, or a line break inserted)
 //     gets the same verdict from both.
@@ -31,7 +33,8 @@ import { type ProjectedDocument, projectDocument } from "./projection";
 // Where the two parsers deliberately disagree, the case is listed in
 // `KNOWN_DIFFERENCES` with its reason, and the test checks that the
 // difference still holds, so an entry can't go stale. Nothing is skipped
-// silently: a new disagreement is either a bug to fix or a new entry.
+// silently: a new disagreement is either a bug to fix or a new entry (in
+// `KNOWN_DIFFERENCES`, or in `CORE_CRASHES` when core crashes on it).
 
 const coreParser = new Parser();
 

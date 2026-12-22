@@ -10,7 +10,9 @@ import { dbml } from "../src/index";
 // (`@dbml/core` 13.1.1 itself crashes on `constructor` and `__proto__` here,
 // so the differential test can't compare them; see `differential.test.ts`.)
 
-const WORDS = ["constructor", "__proto__", "toString", "hasOwnProperty"];
+// Identifiers are lowercased before a lookup, so mixed-case spellings reach the
+// same members; `toString` and `hasOwnProperty` fold to words no member has.
+const WORDS = ["constructor", "__proto__", "Constructor", "__PROTO__", "toString", "hasOwnProperty"];
 
 const CONTEXTS: Record<string, (setting: string) => string> = {
   table: (s) => `Table t [${s}] {\n  id int\n}`,
