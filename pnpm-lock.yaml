@@ -22,11 +22,11 @@ catalogs:
       specifier: ^19.2.2
       version: 19.8.1
     '@dbml/core':
-      specifier: 12.1.0
-      version: 12.1.0
+      specifier: 13.1.1
+      version: 13.1.1
     '@dbml/parse':
-      specifier: 12.1.0
-      version: 12.1.0
+      specifier: 13.1.1
+      version: 13.1.1
     esbuild:
       specifier: ^0.28.2
       version: 0.28.2
@@ -114,10 +114,10 @@ importers:
     devDependencies:
       '@dbml/core':
         specifier: 'catalog:'
-        version: 12.1.0
+        version: 13.1.1
       '@dbml/parse':
         specifier: 'catalog:'
-        version: 12.1.0
+        version: 13.1.1
       tsc-alias:
         specifier: 'catalog:'
         version: 1.9.2
@@ -369,12 +369,12 @@ packages:
     resolution: {integrity: sha512-/yCrWGCoA1SVKOks25EGadP9Pnj0oAIHGpl2wH2M2Y46dPM2ueb8wyCVOD7O3WCTkaJ0IkKvzhl1JY7+uCT2Dw==}
     engines: {node: '>=v18'}
 
-  '@dbml/core@12.1.0':
-    resolution: {integrity: sha512-aXR/h7pvw6aaCbpa4I88yOYBJEoVVp6CK4X46j2kcsQdsFMSgbJhBAdgWqrEUpproYW4pwdZpU/i+7tBqwJAOg==}
+  '@dbml/core@13.1.1':
+    resolution: {integrity: sha512-fSOQOdbX+obgvx1yZ1UidX3ESfhHnYmqU8l2PbGmcuQrlni+UurIcyWVeM6/XcwOazI8pCY6wom00HPEmKIlrg==}
     engines: {node: '>=16'}
 
-  '@dbml/parse@12.1.0':
-    resolution: {integrity: sha512-A9+HKS+yjQzKr+hKs8NZvsX1W65AiXmHrGAhBzr058Pm3WH0pR/lTD82Gv9QiSXp8YJBEXS353JJ0Ba0bl9OKQ==}
+  '@dbml/parse@13.1.1':
+    resolution: {integrity: sha512-2ANbK7tZwnccKqkm16msYGoVVQpjxeURBEUy09YoUgLa15oym8DFvAUHth6d+/FgP5S1EQOopUxR4UyfvjxqnA==}
     engines: {node: '>=18'}
 
   '@esbuild/aix-ppc64@0.28.2':
@@ -1785,9 +1785,9 @@ snapshots:
       '@types/conventional-commits-parser': 5.0.2
       chalk: 5.6.2
 
-  '@dbml/core@12.1.0':
+  '@dbml/core@13.1.1':
     dependencies:
-      '@dbml/parse': 12.1.0
+      '@dbml/parse': 13.1.1
       antlr4: 4.13.2
       lodash: 4.18.1
       lodash-es: 4.18.1
@@ -1795,7 +1795,7 @@ snapshots:
       parsimmon: 1.18.1
       pluralize: 8.0.0
 
-  '@dbml/parse@12.1.0':
+  '@dbml/parse@13.1.1':
     dependencies:
       lodash-es: 4.18.1
       luxon: 3.7.2

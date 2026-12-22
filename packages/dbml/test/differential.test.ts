@@ -8,7 +8,7 @@ import { type ProjectedDocument, projectDocument } from "./projection";
 
 // --- differential test against @dbml/core ---
 //
-// `@dbml/core` (pinned to 12.1.0 in the workspace catalog) is the incumbent
+// `@dbml/core` (pinned to 13.1.1 in the workspace catalog) is the incumbent
 // DBML parser and the de facto spec. This file holds this package to it:
 //
 //   - Every `CORPUS` document, and every `PROJECTION_CASES` document below,
@@ -139,7 +139,7 @@ const canonical = (doc: ProjectedDocument): ProjectedDocument => {
   };
 };
 
-// `@dbml/core` 12.1.0 merges table partials with `Array#toReversed`, which
+// `@dbml/core` 13.1.1 merges table partials with `Array#toReversed`, which
 // Node 18 lacks, so on Node 18 it crashes on any table that injects a
 // partial. There, those documents are still parsed by this package, but their
 // comparison is reported as skipped and their mutants aren't generated; both
@@ -564,7 +564,7 @@ const named = <T extends { name: string }>(items: readonly T[]) => items.map((it
 
 const compareProjections = (sample: Pick<Sample, "dbml">, skip: (note?: string) => void) => {
   const ours = canonical(projectDocument(dbml.parse(sample.dbml)));
-  if (!coreMergesPartials && injectsPartial(sample.dbml)) skip("@dbml/core 12.1.0 needs Node 20+ to merge partials");
+  if (!coreMergesPartials && injectsPartial(sample.dbml)) skip("@dbml/core 13.1.1 needs Node 20+ to merge partials");
   expect(ours).toEqual(canonical(coreProjection(sample.dbml)));
 };
 
