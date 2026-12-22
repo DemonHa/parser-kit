@@ -372,7 +372,7 @@ check_size "the PostgreSQL printer and formatter (/postgres less /postgres/parse
 # about 13.6 KB, measured in December 2026; about 13.3 KB at its first release).
 check_size "@parser-kit/dbml" "$(size_of "@parser-kit/dbml")" 16384
 # The ./resolve entry on its own, the ParseError class it shares with
-# @parser-kit/core included (5,113 bytes when it was added; 7,836 once it
+# @parser-kit/core included (5,113 bytes when it was added; 7,827 once it
 # resolved Deps, DiagramViews and Metadata, December 2026). The main entry
 # doesn't import it, so a bundle that only parses leaves it out.
 check_size "@parser-kit/dbml/resolve" "$(size_of "@parser-kit/dbml/resolve")" 9216

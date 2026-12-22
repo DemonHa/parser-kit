@@ -1012,7 +1012,6 @@ class Resolver {
       return;
     }
     const { name } = item;
-    const schema = name.schema?.value ?? null;
     const add = (value: unknown) => {
       if (selection.all || selection.names.some((other) => JSON.stringify(other) === JSON.stringify(value))) return;
       selection.names.push(value);
@@ -1023,23 +1022,27 @@ class Resolver {
         if (found) add({ schema: found.table.schema, name: found.table.name });
         return;
       }
+      // `@dbml/core` looks a note or a table group up by the last part of its
+      // name, whatever qualifier is written, and a note only among those in `public`.
       case "notes": {
-        const found = schema === null || schema === PUBLIC ? this.stickies.get(name.name.value) : undefined;
+        const found = this.stickies.get(name.name.value);
         if (found?.schema === PUBLIC) add(found.note.name);
-        else this.report(`Note ${display(schema, name.name.value)} does not exist`, name.span);
+        else this.report(`Note "${name.name.value}" does not exist`, name.name.span);
         return;
       }
       case "tableGroups": {
-        const found = schema === null || schema === PUBLIC ? this.groups.get(name.name.value) : undefined;
+        const found = this.groups.get(name.name.value);
         if (found) add(found.name);
-        else this.report(`TableGroup ${display(schema, name.name.value)} does not exist`, name.span);
+        else this.report(`TableGroup "${name.name.value}" does not exist`, name.name.span);
         return;
       }
       case "schemas": {
-        // `public.s` names the schema `s`; any other qualifier is itself an unknown schema.
-        if (schema !== null && schema !== PUBLIC) this.report(`Schema "${schema}" does not exist`, name.span);
-        else if (this.schemaNames.has(name.name.value)) add(name.name.value);
-        else this.report(`Schema "${name.name.value}" does not exist`, name.span);
+        // Each part of the name must be a schema (`public.s`, `t.s`); the last is the one listed.
+        const missing = [name.schema, name.name].filter(
+          (part): part is Ident => part !== null && !this.schemaNames.has(part.value),
+        );
+        for (const part of missing) this.report(`Schema "${part.value}" does not exist`, part.span);
+        if (missing.length === 0) add(name.name.value);
         return;
       }
     }
@@ -1165,7 +1168,7 @@ class Resolver {
         const named = this.doc.elements.filter(
           (element) =>
             element.type === kind &&
-            parts.length === 1 &&
+            single &&
             element.name?.value === last &&
             (element.type !== "dep" || element.items.some((item) => item.type === "edge")),
         );

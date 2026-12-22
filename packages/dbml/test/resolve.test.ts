@@ -1270,7 +1270,42 @@ describe("resolve: what @dbml/core resolves before it compares", () => {
   it("takes a schema written with public, and names the unknown part", () => {
     expect(errors("Table s.t {\n  id int\n}\nDiagramView v {\n  Schemas {\n    public.s\n  }\n}\n")).toEqual([]);
     expect(errors("Table s.t {\n  id int\n}\nDiagramView v {\n  Schemas {\n    public.x\n  }\n}\n")).toEqual([
+      { msg: 'Schema "x" does not exist', start: at(6, 11) },
+    ]);
+  });
+});
+
+describe("resolve: qualified names @dbml/core reads part by part", () => {
+  it("looks a DiagramView note or table group up by its last part, whatever its qualifier", () => {
+    const doc = model(
+      "Table t {\n  id int\n}\nTableGroup g {\n  t\n}\nNote n {\n  'x'\n}\nDiagramView v {\n  Notes {\n    x.n\n    n\n  }\n  TableGroups {\n    y.g\n  }\n}\n",
+    );
+    expect([doc.diagramViews[0]!.stickyNotes, doc.diagramViews[0]!.tableGroups]).toEqual([
+      { all: false, names: ["n"] },
+      { all: false, names: ["g"] },
+    ]);
+  });
+
+  it("checks each part of a DiagramView schema name as a schema", () => {
+    expect(
+      errors("Table t.b {\n  id int\n}\nTable s.a {\n  id int\n}\nDiagramView v {\n  Schemas {\n    t.s\n  }\n}\n"),
+    ).toEqual([]);
+    expect(errors("Table s.a {\n  id int\n}\nDiagramView v {\n  Schemas {\n    s.x\n  }\n}\n")).toEqual([
+      { msg: 'Schema "x" does not exist', start: at(6, 6) },
+    ]);
+    expect(errors("Table s.a {\n  id int\n}\nDiagramView v {\n  Schemas {\n    x.y\n  }\n}\n")).toEqual([
       { msg: 'Schema "x" does not exist', start: at(6, 4) },
+      { msg: 'Schema "y" does not exist', start: at(6, 6) },
+    ]);
+  });
+
+  it("finds a named Ref or Dep for Metadata written with public", () => {
+    const doc = model(
+      "Table a {\n  id int\n  x int\n}\nRef r: a.id > a.x\nDep d: a.id -> a.x\nMetadata Ref public.r {\n  note: 'ref'\n}\nMetadata Dep public.d {\n  note: 'dep'\n}\n",
+    );
+    expect([doc.refs[0]!.note, doc.deps[0]!.note]).toEqual(["ref", "dep"]);
+    expect(errors("Table a {\n  id int\n  x int\n}\nRef r: a.id > a.x\nMetadata Ref x.r {\n  k: 1\n}\n")).toEqual([
+      { msg: 'Metadata target Ref "x.r" does not exist', start: at(6, 13) },
     ]);
   });
 });
