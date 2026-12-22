@@ -1,6 +1,6 @@
 import { stripSpans } from "@parser-kit/core";
 import type { DbmlDocument, RecordField, Value } from "../src/index";
-import type { DbmlModel, ModelColumnType, ModelProperty, ModelRef } from "../src/resolve/index";
+import type { DbmlModel, ModelColumnType, ModelProperty, ModelRecordValue, ModelRef } from "../src/resolve/index";
 import { resolve } from "../src/resolve/index";
 
 // --- A common shape for a resolved DBML schema ---
@@ -167,22 +167,11 @@ export interface ProjectedDep {
 }
 
 /**
- * A record field. Strings, booleans, numbers and expressions keep their value;
- * `null` and an empty field are both `null`; an enum value keeps only that it
- * is one, since the model drops which member it names.
- *
- * `@dbml/core` coerces a value that doesn't fit its column's type (it
- * truncates a fraction in an integer column, turns a number into text in a
- * string column, …), and this shape doesn't model that: the documents the test
- * compares hold only values that fit their columns.
+ * A record field as `@dbml/core`'s model types it against its column
+ * (`integer`, `real`, `bool`, `string`, `datetime`, `expression`, …). An enum
+ * value's member is `"<enum>"`: core's model keeps no value for it.
  */
-export type ProjectedField =
-  | string
-  | boolean
-  | null
-  | { number: number }
-  | { expression: string }
-  | { enumValue: true };
+export type ProjectedField = { type: string; value: string | number | boolean | null };
 
 export const DEFAULT_SCHEMA = "public";
 
@@ -241,22 +230,9 @@ const coreType = (type: ModelColumnType) => {
   };
 };
 
-const field = (value: RecordField): ProjectedField => {
-  switch (value.kind) {
-    case "string":
-    case "boolean":
-      return value.value;
-    case "null":
-    case "empty":
-      return null;
-    case "number":
-      return { number: value.value };
-    case "expression":
-      return { expression: value.value };
-    case "enumConstant":
-      return { enumValue: true };
-  }
-};
+/** A typed records value; an enum member's name becomes `"<enum>"`, as `@dbml/core` keeps none. */
+const field = (fieldAst: RecordField, value: ModelRecordValue): ProjectedField =>
+  fieldAst.kind === "enumConstant" && value.type !== "expression" ? { type: value.type, value: "<enum>" } : value;
 
 const projectedDefault = (value: Value) => {
   switch (value.kind) {
@@ -368,7 +344,7 @@ export const projectModel = (model: DbmlModel): ProjectedDocument => {
               schema: table.schema,
               table: table.name,
               columns: table.records.columns,
-              rows: table.records.rows.map((row) => row.fields.map(field)),
+              rows: table.records.rows.map((row) => row.fields.map((ast, index) => field(ast, row.values[index]!))),
             },
           ]
         : [],

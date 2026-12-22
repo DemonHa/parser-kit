@@ -2276,6 +2276,24 @@ export type SemanticSample = Sample & {
  */
 export const SEMANTIC: SemanticSample[] = [
   {
+    name: "semantic: records row with too few values",
+    category: "records",
+    code: 3085,
+    dbml: "Table users {\n  id int\n  name varchar\n}\n\nrecords users(id, name) {\n  1, 'Ann'\n  2\n}\n",
+  },
+  {
+    name: "semantic: records row with too many values in a table",
+    category: "records",
+    code: 3085,
+    dbml: "Table users {\n  id int\n  records {\n    1, 'extra'\n  }\n}\n",
+  },
+  {
+    name: "semantic: records row naming an unknown enum value",
+    category: "records",
+    code: 4000,
+    dbml: "enum status {\n  active\n}\n\nTable users {\n  id int\n  status status\n}\n\nrecords users(id, status) {\n  1, status.deleted\n}\n",
+  },
+  {
     name: "semantic: an import in a single document",
     category: "imports",
     code: 4001,

@@ -303,6 +303,43 @@ Ref: t.c > t.d [Who: 'me']
     name: "metadata on a column a partial injects is not applied",
     dbml: "TablePartial p {\n  x int [k: 0]\n}\n\nTable t {\n  id int\n  ~p\n}\n\nMetadata Column t.x {\n  k: 1\n}\n",
   },
+  {
+    name: "records: values read against their columns' types",
+    dbml: `enum status as St {
+  active
+  banned
+}
+
+enum s.kind {
+  a
+}
+
+Table t {
+  i int
+  big bigint
+  r decimal(10, 2)
+  b boolean
+  v varchar(20)
+  d date
+  tm time
+  ts timestamp
+  e status
+  ea St
+  es s.kind
+  u UUID
+  j json
+}
+
+records t(i, big, r, b, v, d, tm, ts, e, ea, es, u, j) {
+  1, -1.5, 1, true, 'x', '2024-01-01', '10:00:00', '2024-01-01T10:00:00', status.active, 'banned', s.kind.a, 'id', '{}'
+  1.9, '3', '2.5', 'Y', 1.50, null, , \`now()\`, 'nope', St.active, 'a', 1, 2
+  'x', true, false, 1, true, '', 20240101, '', null, , , , ''
+  -2, 0, 'abc', 'no', '', 'x', 'y', 'z', status.banned, 'active', 'b', null, false
+  , , , 0, null, 1, 2, 3, , , , ,
+  \`a + 1\`, 2, 3, 2, 'q', 'w', 'e', 'r', 'active', 'x', s.kind.a, \`u\`, 1.5
+}
+`,
+  },
 ];
 
 // --- Tests ---

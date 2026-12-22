@@ -156,8 +156,38 @@ export interface ModelCheck {
 export interface ModelRecords {
   /** The columns the rows fill, in order: as listed, or every column when a block in a table lists none. */
   columns: string[];
-  rows: { fields: RecordField[]; source: ModelSource }[];
+  /** Each row's fields as written, and their `values` read against their columns' types. */
+  rows: { fields: RecordField[]; values: ModelRecordValue[]; source: ModelSource }[];
   source: ModelSource;
+}
+
+/**
+ * A records field read against its column's type, as `@dbml/core` types it.
+ * `type` is `integer`, `real`, `bool`, `string`, `date`, `time`, `datetime` or
+ * `expression`, or, for any other column type, its name as written (`uuid`,
+ * `json`). A field that doesn't fit is kept, not rejected, as in `@dbml/core`:
+ *
+ *   - a number in an integer column is rounded down (`1.5` gives `1`);
+ *   - a number, boolean or string in a numeric column that isn't a number
+ *     keeps its text (`'3'` gives `"3"`), as does one in a boolean column
+ *     that isn't a boolean;
+ *   - in a boolean column, `true` / `false`, `1` / `0` and the strings
+ *     `'true'`, `'yes'`, `'y'`, `'t'`, `'1'` and `'false'`, `'no'`, `'n'`,
+ *     `'f'`, `'0'` (any case) are booleans;
+ *   - in a string column every value is its text (`1.50` gives `"1.5"`);
+ *   - `null`, an empty field, and `''` outside a string column are `null`;
+ *   - a backtick expression is `{ type: "expression", value }` with its text,
+ *     and so is an enum value (`e.a`) outside an enum column, with `""`;
+ *   - in a column typed with an enum's unqualified name or alias, the value
+ *     is the member's name or the string; a type written with its schema
+ *     (`s.e`) is read as a type named `e`, as `@dbml/core` reads it.
+ *
+ * Unlike `@dbml/core`, date and time values keep their text as written; it
+ * rewrites them to ISO form.
+ */
+export interface ModelRecordValue {
+  type: string;
+  value: string | number | boolean | null;
 }
 
 /** `1` / `*`, prefixed with `0..` when that side is optional (`?`). */
