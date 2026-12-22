@@ -156,6 +156,14 @@ export const peekPastNewlines = (ctx: Ctx, from = 0): Tok | null => {
   return lookAhead(ctx, n);
 };
 
+/**
+ * `record[key]`, but only for the record's own keys: a word from the input
+ * such as `constructor` or `__proto__` must not find `Object.prototype`'s
+ * members in a lookup table.
+ */
+export const ownEntry = <T>(record: Readonly<Record<string, T>>, key: string): T | undefined =>
+  Object.hasOwn(record, key) ? record[key] : undefined;
+
 /** Join already-rendered options: `"a"`, `"a" or "b"`, `"a", "b" or "c"`. */
 export const quoteOptions = (options: readonly string[]): string =>
   options.length <= 1 ? (options[0] ?? "") : `${options.slice(0, -1).join(", ")} or ${options[options.length - 1]}`;

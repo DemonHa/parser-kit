@@ -10,6 +10,7 @@ import {
   isPunc,
   isWord,
   lowerKey,
+  ownEntry,
   peekPastNewlines,
   quoteOptions,
   readBody,
@@ -88,7 +89,7 @@ const readProperty = (ctx: Ctx, target: MetadataTarget): MetadataProperty => {
   const start = ctx.position();
   if (ctx.peek()?.type !== "ident") fail(ctx, "a property");
   const word = identFrom(ctx.next()!);
-  const known = KNOWN_KEYS[target][word.value.toLowerCase()];
+  const known = ownEntry(KNOWN_KEYS[target], word.value.toLowerCase());
   const key = known === undefined ? word : lowerKey(word);
   if (isPunc(peekPastNewlines(ctx), ":")) skipNewlines(ctx);
   if (!isPunc(ctx.peek(), ":")) fail(ctx, '":"');
@@ -102,7 +103,7 @@ const readProperty = (ctx: Ctx, target: MetadataTarget): MetadataProperty => {
 export const metadataElement = defineElement("metadata", "Metadata", (ctx, start): Metadata => {
   skipNewlines(ctx);
   const word = ctx.peek();
-  const target = word?.type === "ident" ? TARGETS[word.value] : undefined;
+  const target = word?.type === "ident" ? ownEntry(TARGETS, word.value) : undefined;
   if (target === undefined) return fail(ctx, EXPECTED_TARGET);
   ctx.next();
   skipNewlines(ctx);

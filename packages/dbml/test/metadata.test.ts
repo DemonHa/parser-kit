@@ -132,6 +132,21 @@ describe("Metadata errors", () => {
   });
 });
 
+describe("Metadata and Object.prototype names", () => {
+  it("reads constructor and __proto__ as neither a kind nor a known key", () => {
+    const kinds = '"Table", "Column", "TableGroup", "Note", "Ref" or "Dep"';
+    for (const word of ["constructor", "__proto__", "toString"]) {
+      const text = `Metadata ${word} a {\n  k: 1\n}`;
+      expect(parseError(text)).toEqual({ msg: `Expected ${kinds} but found "${word}"`, start: { row: 1, col: 9 } });
+      expect(dbml.diagnose(text).errors.map((error) => error.msg)).toEqual([`Expected ${kinds} but found "${word}"`]);
+    }
+    expect(metadata("Metadata Table a {\n  constructor: 1\n  __proto__: 'x'\n}").items).toEqual([
+      prop("constructor", { kind: "number", value: 1 }),
+      prop("__proto__", { kind: "string", value: "x" }),
+    ]);
+  });
+});
+
 describe("Metadata known keys", () => {
   it("types each kind's known keys as @dbml/core does, keys lowercased, other keys free", () => {
     expect(metadata("Metadata Table a {\n  Note: 'x'\n  HeaderColor: #abc\n  color: 1\n}").items).toEqual([
