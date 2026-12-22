@@ -1348,7 +1348,8 @@ describe("resolve: a DiagramView's lines, as @dbml/core reads them", () => {
     expect(view("  Notes {\n    n\n  }\n  Notes {\n    *\n  }\n").stickyNotes).toEqual({ all: true, names: [] });
   });
 
-  it("keeps a * in Tables over a later block", () => {
+  it("keeps a * in Tables or Schemas over a later block", () => {
     expect(view("  Tables {\n    *\n  }\n  Tables {\n    t\n  }\n").tables).toEqual({ all: true, names: [] });
+    expect(view("  Schemas {\n    *\n  }\n  Schemas {\n    public\n  }\n").schemas).toEqual({ all: true, names: [] });
   });
 });

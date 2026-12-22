@@ -249,7 +249,7 @@ export interface ModelDep {
  */
 export interface ModelViewSelection<T> {
   all: boolean;
-  /** `[]` when `all` is set. */
+  /** `[]` when `all` is set, and when every name its block listed was reported and left out. */
   names: T[];
 }
 
