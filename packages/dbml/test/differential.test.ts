@@ -371,6 +371,13 @@ describe("differential: WORKSPACE_SETS load, with syntax errors in the files @db
     ["C:/x", "/C:/x.dbml"],
     ["C:\\x", "/C:\\x.dbml"],
     ["\\x", "/\\x.dbml"],
+    // A bare drive is a root, and so is a path that reaches one once its . and .. are applied.
+    ["C:", "/C:.dbml"],
+    ["c:", "/c:.dbml"],
+    ["./C:", "/C:.dbml"],
+    ["a/../C:", "/C:.dbml"],
+    ["./C:/x", "/C:/x.dbml"],
+    ["x/../c:/y", "/c:/y.dbml"],
   ])("neither resolves the use path %j, which starts at a root", (specifier, present) => {
     const source = `use * from '${specifier.replaceAll("\\", "\\\\")}'\n`;
     const files: Record<string, string> = { "/main.dbml": source, [present]: "" };

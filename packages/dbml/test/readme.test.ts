@@ -732,6 +732,12 @@ describe("README workspace differences from @dbml/core", () => {
     ]);
   });
 
+  it("a drive letter after the first segment is a folder name here, and core reads it as a drive", () => {
+    const files = { "/main.dbml": "use * from '../C:'\n", "/C:.dbml": "" };
+    expect(() => core("/main.dbml", files)).toThrow();
+    expect(ours("/main.dbml", files).errors).toEqual([]);
+  });
+
   it("a relative entry loads here, and core needs an absolute one", () => {
     expect(() => core("main.dbml", { "/main.dbml": "" })).toThrow(/absolute path/);
     expect(ours("main.dbml", { "main.dbml": "" }).errors).toEqual([]);

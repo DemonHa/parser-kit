@@ -53,7 +53,7 @@ The layout below is where code goes; a new construct follows it.
     grammar never imports it.
 - `test/` — vitest, one file per area (`table.test.ts`, `ref.test.ts`, …) so
   parallel changes add files instead of editing a shared one. `entry.test.ts`
-  pins the public surface, and `readme.test.ts` runs the README's examples. The corpus (`corpus.ts`; documents that import other files are in `workspace-corpus.ts`, outside `CORPUS`, with their own golden), the parity harness and its
+  pins the public surface, and `readme.test.ts` runs the README's examples. The corpus (`corpus.ts`; documents that import other files are in `workspace-corpus.ts`, outside `CORPUS`, with their own golden, along with `WORKSPACE_SETS`, whole workspaces the differential loads with `@dbml/core`'s `parseDbmlProject` through `coreWorkspace` in `differential-shared.ts`), the parity harness and its
   goldens (`parity.*.golden.json`) and the differential tests against
   `@dbml/core` live here too: `differential.test.ts` (the parser's verdicts,
   and the models on a common shape: `projection.ts` maps `resolve()`'s model,

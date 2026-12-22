@@ -116,13 +116,15 @@ export const WORKSPACE_SETS: WorkspaceSample[] = [
   {
     name: "a drive-like folder, and backslashes as separators",
     files: {
-      "/main.dbml": "use * from 'C:x'\nuse * from 'sub\\\\x'\nuse * from '//./y'\n\nTable m {\n  id int\n}\n",
+      "/main.dbml":
+        "use * from 'C:x'\nuse * from 'sub\\\\x'\nuse * from '//./y'\nuse * from '///.w'\n\nTable m {\n  id int\n}\n",
       "/C:x.dbml": "Table c {\n  id int\n}\n",
       "/sub/x.dbml": "use * from '..\\\\z'\n\nTable x {\n  id int\n}\n",
       "/y.dbml": "Table y {\n  id int\n}\n",
       "/z.dbml": "Table z {\n  id int\n}\n",
+      "/.w.dbml": "Table w {\n  id int\n}\n",
     },
-    loads: ["/main.dbml", "/C:x.dbml", "/sub/x.dbml", "/y.dbml", "/z.dbml"],
+    loads: ["/main.dbml", "/C:x.dbml", "/sub/x.dbml", "/y.dbml", "/.w.dbml", "/z.dbml"],
   },
   {
     name: "a backslashed entry",

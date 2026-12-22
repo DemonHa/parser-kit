@@ -103,7 +103,7 @@ for (const { path, error } of errors) console.log(path, error.message);
 // /main.dbml Cannot find "./billing" (resolved to "/billing.dbml") (2:11)
 ```
 
-- **Paths** are resolved the way `@dbml/core` resolves them: `\` read as `/`, relative to the importing file's folder, `.` and `..` segments applied but never above the root, and `.dbml` added unless the path already ends in it. A `use` path that starts at a root (`/`, `\`, `C:/`, `C:\`) isn't resolved (`Cannot resolve "/lib" from "/main.dbml"`), as in `@dbml/core`. The entry path gets the same treatment, but no `.dbml`: it names the file as it is. A host can replace all this with its own `resolvePath(importer, specifier)`, which returns the path or `undefined` for none, and gets the entry as given.
+- **Paths** are resolved the way `@dbml/core` resolves them: `\` read as `/`, relative to the importing file's folder, `.` and `..` segments applied but never above the root, and `.dbml` added unless the path already ends in it. A `use` path that starts at a root once its `.` and `..` are applied (`/`, `\`, `C:/`, `C:\`, a bare `C:`) isn't resolved (`Cannot resolve "/lib" from "/main.dbml"`), as in `@dbml/core`. The entry path gets the same treatment, but no `.dbml`: it names the file as it is. A host can replace all this with its own `resolvePath(importer, specifier)`, which returns the path or `undefined` for none, and gets the entry as given.
 - **The workspace** has the `entry` path and its `files`, entry first. Each file has its `path`, its `document` (the tree `dbml.diagnose` returns) and its `imports`: each `use` statement, the path it resolved to (`null` if none) and whether the host had that file.
 - **Errors** are `{ path, error }`: each file's syntax errors and missing imports, in source order, file by file. `dbml.parseWorkspace` throws the first one. A host that throws stops the load, and the error passes through.
 - **`resolve()` takes one document today.** Following imports across files, and looking up the names they make visible, is still to come; `resolve(doc)` reports each `use` in it as not loaded (`The import "./users" is not loaded: resolve() reads one document`).
@@ -298,7 +298,7 @@ for (const error of errors) console.log(error.message);
 
 **Crashes in `@dbml/core`:** a setting named `constructor` or `__proto__` (`[constructor]`, `[__proto__: 1]`) makes core 13.1.1 fail inside its own lookup tables. Here it is read like any other unknown word: an unknown flag is an error, and a `key: value` is a custom property where the context takes them.
 
-**Workspaces:** an empty `use` path (`use * from ''`) is an error here (`Cannot resolve ""`); core skips it without one. A relative entry path (`main.dbml`) loads here, where core needs an absolute one, and a missing entry is an error here, where core returns an empty model.
+**Workspaces:** an empty `use` path (`use * from ''`) is an error here (`Cannot resolve ""`); core skips it without one. A drive letter after the first segment (`../C:`, `../../c:/y`) is an ordinary folder name here, where core applies Windows drive rules to it. A relative entry path (`main.dbml`) loads here, where core needs an absolute one, and a missing entry is an error here, where core returns an empty model.
 
 **Model details:** an empty note is `""` here (core: `null`), and index fields keep their source order.
 

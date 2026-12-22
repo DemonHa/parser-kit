@@ -20,8 +20,8 @@ export interface WorkspaceHost {
    * default resolves paths as `@dbml/core` does: relative to
    * the importing file's folder, `.` and `..` applied but never above the
    * root, `.dbml` added unless the path ends in it, and an empty path or one
-   * that starts at a root (`/`, `\`, `C:/`, `C:\`) not resolved; `\` reads as
-   * `/` throughout. With the default, the entry path gets the same treatment
+   * that starts at a root (`/`, `\`, `C:/`, `C:\` or a bare `C:`, once its `.`
+   * and `..` are applied) not resolved; `\` reads as `/` throughout. With the default, the entry path gets the same treatment
    * (but no `.dbml`); a host's own `resolvePath` gets the entry as given.
    */
   resolvePath?(importer: string, specifier: string): string | undefined;
@@ -79,15 +79,37 @@ const join = (path: string, parts: string[]): string => (slashes(path).startsWit
 /** The entry path as `@dbml/core` reads it: `\` read as `/`, `.` and `..` applied, never above the root. */
 const normalizeEntry = (entry: string): string => join(entry, segments([], entry));
 
+/** A path that starts at a root, as `@dbml/core` tests it: `/x` or `//x`, but not `//.x`, or a drive (`C:/`). */
+const ROOT = /^\/(?!\/)|^\/\/(?!\.)|^[a-z]:\//i;
+
+/**
+ * Whether `@dbml/core` reads a `use` path as starting at a root. It decides
+ * after applying the path's `.` and `..` (keeping a relative path's leading
+ * `..`), and counts a bare drive (`C:`) as a root, so `./C:/x` and `a/../C:`
+ * are roots and `///.x` is not.
+ */
+const rooted = (specifier: string): boolean => {
+  const path = slashes(specifier);
+  const absolute = ROOT.test(path);
+  const parts: string[] = [];
+  for (const part of path.split("/")) {
+    if (part === ".." && parts.length > 0 && parts[parts.length - 1] !== "..") parts.pop();
+    else if (part === ".." ? !absolute : part !== "." && part !== "") parts.push(part);
+  }
+  const body = parts.join("/");
+  if (path.startsWith("//")) return absolute && !body.startsWith(".");
+  return absolute || /^[a-z]:(\/|$)/i.test(body);
+};
+
 /**
  * The default `resolvePath`, as `@dbml/core` resolves a `use` path: `\` read
  * as `/`, joined to the importing file's folder, `.` and `..` segments
  * applied (never above the root), and `.dbml` added unless the path already
- * ends in it. An empty path, and one that starts at a root (`/`, `C:/`, but
- * not `//.`), resolve to nothing, as in `@dbml/core`.
+ * ends in it. An empty path, and one that starts at a root (see `rooted`),
+ * resolve to nothing, as in `@dbml/core`.
  */
 const resolveDbmlPath = (importer: string, specifier: string): string | undefined => {
-  if (!specifier || /^\/(?!\/\.)|^[a-z]:\//i.test(slashes(specifier))) return undefined;
+  if (!specifier || rooted(specifier)) return undefined;
   const path = join(importer, segments(segments([], importer).slice(0, -1), specifier));
   return path.endsWith(".dbml") ? path : `${path}.dbml`;
 };
