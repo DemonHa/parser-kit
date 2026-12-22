@@ -980,11 +980,13 @@ describe("resolve differential: the workspaces resolve() and @dbml/core give dif
 });
 
 describe("resolve differential: workspace mutants get the same verdict from parse + resolve() and @dbml/core", () => {
-  it("agrees on every mutant the loader reads without a syntax error", () => {
-    // Each token of each file of each workspace, dropped or repeated.
-    const disagreements: unknown[] = [];
-    let compared = 0;
-    for (const sample of [...WORKSPACE_SETS, ...RESOLVE_WORKSPACES])
+  // Each token of each file of each workspace, dropped or repeated; one test
+  // per workspace, so each stays inside the default timeout.
+  let compared = 0;
+  it.for(named([...WORKSPACE_SETS, ...RESOLVE_WORKSPACES]))(
+    "agrees on every mutant of %s the loader reads without a syntax error",
+    ([, sample]) => {
+      const disagreements: unknown[] = [];
       for (const [path, text] of Object.entries(sample.files))
         for (const token of tokenize(text)) {
           const before = text.slice(0, token.start);
@@ -997,10 +999,13 @@ describe("resolve differential: workspace mutants get the same verdict from pars
             compared++;
             const ours = resolve(loaded.workspace).errors;
             if ((ours.length === 0) !== coreAcceptsWorkspace(files))
-              disagreements.push({ workspace: sample.name, path, variant, ours: ours.map((error) => error.error.msg) });
+              disagreements.push({ path, variant, ours: ours.map((error) => error.error.msg) });
           }
         }
+      expect(disagreements).toEqual([]);
+    },
+  );
+  it("compares more than 400 mutants in all", () => {
     expect(compared).toBeGreaterThan(400);
-    expect(disagreements).toEqual([]);
   });
 });
