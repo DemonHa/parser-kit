@@ -4,7 +4,7 @@
 
 A fast, typed [DBML](https://dbml.dbdiagram.io/docs/) parser for JavaScript and TypeScript, built with [`@parser-kit/core`](https://www.npmjs.com/package/@parser-kit/core). It turns DBML into a span-annotated AST with exported TypeScript types, and can recover from errors for editor tooling.
 
-- **The DBML language as [`@dbml/core`](https://www.npmjs.com/package/@dbml/core) 13 reads it:** `Project`, `Table`, `Ref`, `Enum`, indexes and checks, `TableGroup`, sticky notes, `TablePartial` and `records`. A differential test holds it to `@dbml/core` 13.1.1, and the few deliberate [differences](#differences-from-dbmlcore) are listed below.
+- **The DBML language as [`@dbml/core`](https://www.npmjs.com/package/@dbml/core) 13 reads it:** `Project`, `Table`, `Ref`, `Enum`, indexes and checks, `TableGroup`, sticky notes, `TablePartial`, `records` and `DiagramView`. A differential test holds it to `@dbml/core` 13.1.1, and the few deliberate [differences](#differences-from-dbmlcore) are listed below.
 - **Fast.** About 2× faster than `@dbml/parse`'s lex and parse stage, and 10–22× faster than `@dbml/core`'s `Parser.parse`, which also validates and builds a model. See [Benchmarks](#benchmarks).
 - **Recovers from errors.** `dbml.diagnose` reports every error it finds and keeps the rest of the document: a bad setting, line or element is dropped, not the whole file.
 - **Typed.** Every element, table item, setting and value is a discriminated union member (`Element`, `TableItem`, `Setting`, `Value`, …), exported for `switch (node.type)` or `switch (node.kind)`.
@@ -98,6 +98,7 @@ Everything below parses to its own node. Keywords are case-insensitive (`Table`,
 - **Sticky notes:** `Note name [color: #hex] { '…' }` at the top level.
 - **TablePartial and injection:** `TablePartial name [headercolor: #hex, note: '…'] { … }`, whose body takes columns, notes, indexes and checks, and `~name` inside a table. Injections are kept where they are written, not merged.
 - **records:** top level (`records users(id, name) [example] { … }`) and inside a table (`records (id, name) { … }`, column list optional). One row per line, fields separated by commas; a field may be a string, a signed number, `true` / `false` / `null`, a backtick expression or an enum value (`status.active`), or empty (`1, , 3`).
+- **DiagramView:** `DiagramView name { Tables { … }  Notes { … }  TableGroups { … }  Schemas { … } }`, block keywords in any case. Each block lists one name per line (`users`, `sales.orders`), or `*` for everything in its category; a view or a block may be empty (`DiagramView v {}`, `Tables { }`).
 - **Lexical:** `//` and `/* */` comments anywhere whitespace may go; `'…'` strings with escapes (`\'`, `\n`, `\t`, `\uHHHH`, line continuation, …); `'''…'''` multi-line strings; `"…"` quoted names; backtick expressions (raw, may span lines); colors (`#3498DB`); Unicode and digit-led names (`bảng`, `2fa_code`); CRLF line endings.
 
 ## The AST at a glance
@@ -114,6 +115,7 @@ Everything below parses to its own node. Keywords are case-insensitive (`Table`,
 | `"stickyNote"` | `StickyNote` | `name`, `settings`, `value` |
 | `"tablePartial"` | `TablePartial` | `name`, `settings`, `items` (`Column`, `Note`, `Indexes`, `Checks`) |
 | `"records"` | `Records` | `table`, `columns`, `settings`, `rows` |
+| `"diagramView"` | `DiagramView` | `name`, `blocks`: `{ category: "tables" \| "notes" \| "tableGroups" \| "schemas", entries }`, each entry `{ type: "name", name }` or `{ type: "all" }` for `*` |
 
 Inline refs are settings on their column (`{ kind: "ref", relation, target }`), not `Ref` elements. A column, with spans removed by `stripSpans` from `@parser-kit/core`:
 
@@ -153,7 +155,7 @@ if (table?.type === "table") stripSpans(table.items[0]);
 | Where the error is | What is dropped | Where reading resumes |
 |---|---|---|
 | A settings list `[…]`, or a records column list `(…)` | the setting | the list's next `,` or `]` |
-| A `{ … }` body: table, partial, project, enum, group, indexes, checks, records rows | the line | the next line, or the body's `}` |
+| A `{ … }` body: table, partial, project, enum, group, indexes, checks, records rows, a DiagramView and its blocks | the line | the next line, or the body's `}` |
 | The top level | the element | the next element keyword that starts a line, outside braces |
 
 Junk after a complete item (`id int pk junk`) keeps the item and reports the junk once. Errors come out in source order, and an error that is a consequence of an earlier one (an unclosed list at the end of input, closers swallowed by an unterminated string) is reported once, not again for every body around it. `diagnose` costs about what `parse` does.
@@ -172,6 +174,7 @@ Recovery is a best effort. Some errors take more with them than you might expect
 
 - More than two parts in a table, enum, sticky-note, group-member or records-target name (`Table a.b.c`), more than three in a ref endpoint, or more than three in a records field's enum value (`s.e.v.w`). Core's parser reads these as a nested schema.
 - A single-part inline ref target (`[ref: > id]`).
+- A DiagramView block line that isn't one name or `*` (`a, b`, `'a'`, `* a`, a nested block, a three-part name), and a block keyword followed by more than its `{` (`Tables x { … }`). Core drops or ignores these.
 - Repeated signs (`--1`, `- -1`) in a default or a records field.
 - Chained type suffixes (`int(1)(2)`, `int[](1)`) and comma-separated array sizes (`int[1,2]`).
 - YAML front matter (`---` … `---`).
@@ -190,7 +193,7 @@ Recovery is a best effort. Some errors take more with them than you might expect
 
 ## Not yet supported
 
-- `DiagramView`, `Dep` (lineage), `Metadata`, and the multi-file `use` / `reuse` imports. They are errors today.
+- `Dep` (lineage), `Metadata`, and the multi-file `use` / `reuse` imports. They are errors today.
 - Architecture files (front matter with `diagram_type: arch`).
 - A semantic pass: schema defaulting, partial merging, and resolving and validating names (what `@dbml/core` reports as validation errors).
 - Printing an AST back to DBML.

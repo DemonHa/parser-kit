@@ -16,6 +16,12 @@ export type {
   StringValue,
   Value,
 } from "./grammar/common";
+export type {
+  DiagramView,
+  DiagramViewBlock,
+  DiagramViewCategory,
+  DiagramViewEntry,
+} from "./grammar/diagram-view";
 export type { Enum, EnumValue } from "./grammar/enum";
 export type { TableGroup, TableGroupMember } from "./grammar/group";
 export type {

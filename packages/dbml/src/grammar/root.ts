@@ -1,5 +1,6 @@
 import { custom, type Infer, ParseError, type Position, type Span, type Token } from "@parser-kit/core";
 import { type Ctx, fail, isName, isNewline, isPunc, isWord, quoteOptions, skipNewlines, type TT } from "./common";
+import { diagramViewElement } from "./diagram-view";
 import { enumElement } from "./enum";
 import { tableGroupElement } from "./group";
 import { stickyNoteElement } from "./note";
@@ -22,6 +23,7 @@ const ELEMENTS = [
   stickyNoteElement,
   tablePartialElement,
   recordsElement,
+  diagramViewElement,
 ] as const;
 
 export type Element = Infer<(typeof ELEMENTS)[number]["rule"]>;

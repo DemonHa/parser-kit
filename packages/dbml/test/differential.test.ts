@@ -64,6 +64,8 @@ const SEMANTIC_CODES = new Set([
   3086, // DUPLICATE_COLUMN_REFERENCES_IN_RECORDS
   3087, // DUPLICATE_RECORDS_FOR_TABLE
   3089, // DUPLICATE_RECORDS_SETTING
+  3095, // DUPLICATE_DIAGRAMVIEW_NAME
+  3097, // DUPLICATE_DIAGRAMVIEW_FIELD (a name listed twice in a DiagramView block)
   3098, // DUPLICATE_TABLEGROUP_SETTING
   4000, // BINDING_ERROR (unknown table, column, enum or schema)
   5001, // CIRCULAR_REF (two refs with the same endpoints)
@@ -381,6 +383,27 @@ interface KnownDifference {
 }
 
 const KNOWN_DIFFERENCES: KnownDifference[] = [
+  {
+    reason:
+      "A DiagramView block line that isn't one name or `*`, or a block header with more than its keyword: " +
+      "`@dbml/core` drops a comma-separated list (`a, b`), a string, a nested block or a `*` followed by more on " +
+      "its line, keeps a three-part name's last two parts, and ignores a name or settings list after a block's " +
+      "keyword (`Tables x { … }`, `Tables [k: 1] { … }`); here each block line is one name (`t` or `s.t`) or `*`, " +
+      "and a block's keyword is followed by its `{`.",
+    ours: "rejects",
+    documents: [
+      "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDiagramView v {\n  Tables { a, b }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables { 'a' }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables { Tables { a } }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables { * a }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables { * * }\n}\n",
+      "Table s.b {\n  id int\n}\nDiagramView v {\n  Tables { x.s.b }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables x { a }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables [k: 1] { a }\n}\n",
+    ],
+    malformed: ["diagram view comma-separated names"],
+    mutants: ["diagram view layout #6"],
+  },
   {
     reason:
       "More than two parts in a table, enum, sticky note, records or table group member name (`a.b.c`), or " +

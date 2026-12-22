@@ -895,6 +895,71 @@ Table t {
   { category: "lexical", name: "no trailing newline", dbml: "Table t {\n  id int\n}" },
   { category: "lexical", name: "tabs for indentation", dbml: "Table t {\n\tid\tint\t[pk]\n\tname\ttext\n}\n" },
 
+  // --- diagram views ---
+  {
+    category: "diagram-view",
+    name: "diagram views",
+    dbml: `Table users {
+  id int
+}
+Table sales.orders {
+  id int
+}
+Table products {
+  id int
+}
+Note reminder_note {
+  'Check the order totals'
+}
+TableGroup group_2 {
+  users
+}
+
+DiagramView full_view {
+  Tables { * }
+  Notes { * }
+  TableGroups { * }
+  Schemas { * }
+}
+
+DiagramView empty_view {}
+
+DiagramView sales_view {
+  Tables {
+    users
+    sales.orders
+    products
+  }
+}
+
+DiagramView mixed_view {
+  Tables { * }
+  Notes { reminder_note }
+  TableGroups {
+    group_2
+  }
+  Schemas { sales }
+}
+`,
+  },
+  {
+    category: "diagram-view",
+    name: "diagram view layout",
+    dbml: `Table a {
+  id int
+}
+
+diagramview "lower case" {
+  tables {
+  }
+  notes { }
+}
+DIAGRAMVIEW
+  upper_case
+{ TABLES { a } }
+`,
+  },
+
   // --- keywords as names ---
   {
     category: "keywords",
@@ -1748,6 +1813,22 @@ export const MALFORMED: Sample[] = [
   { category: "lexical", name: "unterminated expression", dbml: "Table t {\n  id int [default: `now()]\n}\n" },
   // The lexer path of "unknown character", kept because it is the commonest SQL habit.
   { category: "lexical", name: "trailing semicolon", dbml: "Table t {\n  id int\n};\n" },
+
+  // --- diagram views ---
+  { category: "diagram-view", name: "diagram view without a name", dbml: "DiagramView {\n  Tables { * }\n}\n" },
+  { category: "diagram-view", name: "diagram view unknown block", dbml: "DiagramView v {\n  Columns { * }\n}\n" },
+  {
+    category: "diagram-view",
+    name: "diagram view two names on a line",
+    dbml: "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDiagramView v {\n  Tables { a b }\n}\n",
+  },
+  { category: "diagram-view", name: "diagram view with settings", dbml: "DiagramView v [note: 'x'] {\n}\n" },
+  // Accepted by @dbml/core's parser; rejected here on purpose (a known difference).
+  {
+    category: "diagram-view",
+    name: "diagram view comma-separated names",
+    dbml: "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDiagramView v {\n  Tables { a, b }\n}\n",
+  },
 
   // --- recovery: several errors in one document ---
   // Each holds errors after its first, and valid parts around them, so the

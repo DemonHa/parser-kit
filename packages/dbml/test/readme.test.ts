@@ -215,6 +215,33 @@ records users(id, name) [example] {
     expect(accepts("table Table as Note {\n  id int\n}\nenum ref {\n  note\n  pk\n}")).toBe(true);
   });
 
+  it("reads DiagramView blocks in any case, names and *, and empty views and blocks", () => {
+    const doc = stripSpans(
+      dbml.parse(
+        "DiagramView sales_view {\n  tables {\n    users\n    sales.orders\n  }\n  Notes { * }\n  Schemas { }\n}\nDiagramView v {}",
+      ),
+    );
+    expect(doc.elements).toEqual([
+      {
+        type: "diagramView",
+        name: { value: "sales_view" },
+        blocks: [
+          {
+            type: "block",
+            category: "tables",
+            entries: [
+              { type: "name", name: { schema: null, name: { value: "users" } } },
+              { type: "name", name: { schema: { value: "sales" }, name: { value: "orders" } } },
+            ],
+          },
+          { type: "block", category: "notes", entries: [{ type: "all" }] },
+          { type: "block", category: "schemas", entries: [] },
+        ],
+      },
+      { type: "diagramView", name: { value: "v" }, blocks: [] },
+    ]);
+  });
+
   it("reads the listed lexical forms", () => {
     const doc = dbml.parse(
       "// line\r\nTable bảng { /* block */ 2fa_code int [note: '''\r\n  multi\r\n  line'''] }\r\n" +
@@ -318,6 +345,11 @@ describe("README differences from @dbml/core", () => {
     "enum a.b.c {\n  x\n}",
     "Table t {\n  id int\n}\nrecords t(id) {\n  s.e.v.w\n}",
     "Table t {\n  id int [ref: > id]\n}",
+    "DiagramView v {\n  Tables { a, b }\n}",
+    "DiagramView v {\n  Tables { 'a' }\n}",
+    "DiagramView v {\n  Tables { * a }\n}",
+    "DiagramView v {\n  Tables { x.s.b }\n}",
+    "DiagramView v {\n  Tables x { a }\n}",
     "Table t {\n  id int [default: --1]\n}",
     "Table t {\n  id int [default: - -1]\n}",
     "Table t {\n  id int(1)(2)\n}",
@@ -381,13 +413,10 @@ describe("README differences from @dbml/core", () => {
 });
 
 describe("README not yet supported", () => {
-  it.each([
-    "DiagramView v {\n  Tables { * }\n}",
-    "Dep: a -> b",
-    "Metadata Table t {\n  k: 'v'\n}",
-    "use * from './f'",
-    "reuse * from './f'",
-  ])("rejects %j", (text) => {
-    expect(accepts(text)).toBe(false);
-  });
+  it.each(["Dep: a -> b", "Metadata Table t {\n  k: 'v'\n}", "use * from './f'", "reuse * from './f'"])(
+    "rejects %j",
+    (text) => {
+      expect(accepts(text)).toBe(false);
+    },
+  );
 });

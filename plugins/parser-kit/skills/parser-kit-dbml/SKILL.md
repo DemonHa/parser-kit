@@ -31,7 +31,7 @@ The methods don't use `this`, so `const { parse } = dbml` works. `ParseError` an
 ## Workflow
 
 1. **`dbml.parse` for trusted input, `dbml.diagnose` for editors.** `diagnose` reports every error and keeps the rest of the document, and its first error is always the one `parse` throws.
-2. **Walk `doc.elements` with `switch (element.type)`**: `"table"`, `"ref"`, `"enum"`, `"project"`, `"tableGroup"`, `"stickyNote"`, `"tablePartial"`, `"records"`. Table items are discriminated by `type` (`"column"`, `"note"`, `"indexes"`, `"checks"`, `"partialInjection"`, `"records"`); settings and values by `kind`.
+2. **Walk `doc.elements` with `switch (element.type)`**: `"table"`, `"ref"`, `"enum"`, `"project"`, `"tableGroup"`, `"stickyNote"`, `"tablePartial"`, `"records"`, and `"diagramView"` (unreleased; `blocks` of `{ category, entries }`, an entry being a name or `*`). Table items are discriminated by `type` (`"column"`, `"note"`, `"indexes"`, `"checks"`, `"partialInjection"`, `"records"`); settings and values by `kind`.
 3. **Resolve what you need yourself** (see below): the tree doesn't connect refs to tables.
 4. **Test** with `stripSpans` from `@parser-kit/core` when comparing nodes.
 
@@ -61,7 +61,7 @@ Do what your tool needs on top of the tree (the recipes normalize refs into one 
 ## Limits
 
 - **No printer.** There is no AST → DBML output yet. Generate DBML text yourself, or keep using `@dbml/core`'s exporters for that.
-- **Not yet supported** (parse errors today): `DiagramView`, `Dep`, `Metadata`, the multi-file `use` / `reuse` imports, and architecture files.
+- **Not yet supported** (parse errors today): `Dep`, `Metadata`, the multi-file `use` / `reuse` imports, and architecture files.
 - **Recovery is best effort.** A missing `}` makes the following elements read as lines of that body. A `[` or `(` left open runs until the next brace, because line breaks don't end a list.
 - **Small syntactic differences from `@dbml/core`** are listed in the README's "Differences from @dbml/core". Check them before migrating a corpus that relies on edge cases.
 
