@@ -118,8 +118,16 @@ it("exports the AST types", () => {
 // bundle which only parses leaves it out.
 it("exports resolve from the resolve entry", () => {
   expect(Object.keys(resolveEntry).sort()).toEqual(["resolve"]);
-  expectTypeOf(resolveEntry.resolve).parameters.toEqualTypeOf<[doc: DbmlDocument]>();
-  expectTypeOf(resolveEntry.resolve).returns.toEqualTypeOf<{ model: DbmlModel; errors: ParseError[] }>();
+  // Two overloads: a document, and a loaded workspace.
+  type Overloads = typeof resolveEntry.resolve extends {
+    (doc: infer A): infer B;
+    (workspace: infer C): infer D;
+  }
+    ? [A, B, C, D]
+    : never;
+  expectTypeOf<Overloads>().toEqualTypeOf<
+    [DbmlDocument, { model: DbmlModel; errors: ParseError[] }, DbmlWorkspace, { model: DbmlModel; errors: FileError[] }]
+  >();
   expectTypeOf<keyof DbmlModel>().toEqualTypeOf<
     "frontMatter" | "project" | "schemas" | "refs" | "deps" | "tableGroups" | "stickyNotes" | "diagramViews"
   >();

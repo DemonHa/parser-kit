@@ -1,9 +1,12 @@
+import { Parser } from "@dbml/core";
 import { describe, expect, it } from "vitest";
 import { dbml } from "../src/index";
 import { resolve } from "../src/resolve/index";
+import { type CoreModel, projectCoreModel } from "./core-projection";
 import { CORPUS, type Sample, SEMANTIC } from "./corpus";
 import {
   accepts,
+  canonical,
   coreCodes,
   coreDiagnostics,
   coreMergesPartials,
@@ -11,7 +14,10 @@ import {
   KNOWN_DIFFERENCES,
   mutants,
   named,
+  tokenize,
 } from "./differential-shared";
+import { projectModel } from "./projection";
+import { WORKSPACE_SETS } from "./workspace-corpus";
 
 // --- resolve() against @dbml/core's validator ---
 //
@@ -69,6 +75,427 @@ describe("resolve differential: corpus mutants get the same verdict from parse +
       }
       return (ours.length === 0) === (core.length === 0) ? [] : [{ id, ours, core, source }];
     });
+    expect(disagreements).toEqual([]);
+  });
+});
+
+// --- Workspaces ---
+
+/**
+ * Workspaces beyond `WORKSPACE_SETS` that exercise what a file sees of its
+ * imports: `*` and lists, `use` against `reuse`, aliases, each import kind,
+ * what a table brings (its refs and records), conflicts and missing names,
+ * errors in an imported file, and Metadata across files.
+ */
+const RESOLVE_WORKSPACES: { name: string; files: Record<string, string> }[] = [
+  {
+    name: "records for an imported table in two files, the import's block further down its file",
+    files: {
+      "/main.dbml": "use { table a } from './a'\nrecords a(id) {\n  5\n}\n",
+      "/a.dbml": "Table a {\n  id int\n}\n\n\n\nrecords a(id) {\n  1\n}\n",
+    },
+  },
+  {
+    name: "star",
+    files: {
+      "/main.dbml": "use * from './a'\nTable m { id int [ref: > a.id] }",
+      "/a.dbml": "Table a { id int }\nTable a2 { id int }",
+    },
+  },
+  {
+    name: "list",
+    files: {
+      "/main.dbml": "use { table a } from './a'\nTable m { id int [ref: > a.id] }",
+      "/a.dbml": "Table a { id int }\nTable a2 { id int }",
+    },
+  },
+  {
+    name: "list not visible",
+    files: {
+      "/main.dbml": "use { table a } from './a'\nTable m { id int [ref: > a2.id] }",
+      "/a.dbml": "Table a { id int }\nTable a2 { id int }",
+    },
+  },
+  {
+    name: "not transitive",
+    files: {
+      "/main.dbml": "use * from './a'\nTable m { id int [ref: > b.id] }",
+      "/a.dbml": "use * from './b'\nTable a { id int }",
+      "/b.dbml": "Table b { id int }",
+    },
+  },
+  {
+    name: "reuse transitive",
+    files: {
+      "/main.dbml": "use * from './a'\nTable m { id int [ref: > b.id] }",
+      "/a.dbml": "reuse * from './b'\nTable a { id int }",
+      "/b.dbml": "Table b { id int }",
+    },
+  },
+  {
+    name: "alias",
+    files: {
+      "/main.dbml": "use { table a as x } from './a'\nTable m { id int [ref: > x.id] }",
+      "/a.dbml": "Table a { id int }",
+    },
+  },
+  {
+    name: "alias hides",
+    files: {
+      "/main.dbml": "use { table a as x } from './a'\nTable m { id int [ref: > a.id] }",
+      "/a.dbml": "Table a { id int }",
+    },
+  },
+  {
+    name: "missing name",
+    files: { "/main.dbml": "use { table zz } from './a'\nTable m { id int }", "/a.dbml": "Table a { id int }" },
+  },
+  {
+    name: "conflict",
+    files: { "/main.dbml": "use { table a } from './a'\nTable a { id int }", "/a.dbml": "Table a { id int }" },
+  },
+  {
+    name: "unused file content",
+    files: {
+      "/main.dbml": "use { table a } from './a'\nTable m { id int }",
+      "/a.dbml": "Table a { id int }\nTable a2 { id int }\nRef: a2.id > a.id\nrecords a(id) { 1 }",
+    },
+  },
+  {
+    name: "table brings refs records",
+    files: {
+      "/main.dbml": "use { table a } from './a'\nTable m { id int }",
+      "/a.dbml": "Table a { id int\n x int }\nRef: a.id > a.x\nrecords a(id, x) { 1, 2 }",
+    },
+  },
+  {
+    name: "schema import",
+    files: {
+      "/main.dbml": "use { schema s } from './a'\nTable m { id int [ref: > s.a.id] }",
+      "/a.dbml": "Table s.a { id int }\nTable s.b { id int }\nTable c { id int }",
+    },
+  },
+  {
+    name: "tablegroup import",
+    files: {
+      "/main.dbml": "use { tablegroup g } from './a'\nTable m { id int [ref: > a.id] }",
+      "/a.dbml": "Table a { id int }\nTable b { id int }\nTableGroup g { a }",
+    },
+  },
+  {
+    name: "enum import",
+    files: { "/main.dbml": "use { enum e } from './a'\nTable m { id e }", "/a.dbml": "enum e { x }\nenum f { y }" },
+  },
+  {
+    name: "partial import",
+    files: {
+      "/main.dbml": "use { tablepartial p } from './a'\nTable m { id int\n ~p }",
+      "/a.dbml": "TablePartial p { x int }",
+    },
+  },
+  {
+    name: "note import",
+    files: {
+      "/main.dbml": "use { note n } from './a'\nTable m { id int }",
+      "/a.dbml": "Note n { 'x' }\nNote o { 'y' }",
+    },
+  },
+  {
+    name: "metadata imported",
+    files: {
+      "/main.dbml": "use * from './a'\nTable m { id int }",
+      "/a.dbml": "use * from './b'\nMetadata Table b { k: 'a' }",
+      "/b.dbml": "Table b [k: 'inline'] { id int }",
+    },
+  },
+  {
+    name: "metadata precedence",
+    files: {
+      "/main.dbml": "use * from './a'\nuse * from './c'\nMetadata Table b { k: 'main' }",
+      "/a.dbml": "reuse * from './b'\nMetadata Table b { k: 'a'\n j: 'a' }",
+      "/c.dbml": "reuse * from './b'\nMetadata Table b { k: 'c'\n j: 'c' }",
+      "/b.dbml": "Table b [k: 'inline'] { id int }",
+    },
+  },
+  {
+    name: "ref one side imported",
+    files: {
+      "/main.dbml": "use { table a } from './a'\nTable m { id int }",
+      "/a.dbml": "Table a { id int }\nTable b { id int }\nRef: a.id > b.id",
+    },
+  },
+  {
+    name: "inline ref to hidden",
+    files: {
+      "/main.dbml": "use { table a } from './a'\nTable m { id int }",
+      "/a.dbml": "Table a { id int [ref: > b.id] }\nTable b { id int }",
+    },
+  },
+  {
+    name: "alias with ref",
+    files: {
+      "/main.dbml": "use { table a as x\n table b } from './a'\nTable m { id int }",
+      "/a.dbml": "Table a { id int }\nTable b { id int }\nRef: a.id > b.id",
+    },
+  },
+  {
+    name: "enum type hidden",
+    files: {
+      "/main.dbml": "use { table a } from './a'\nTable m { id int }",
+      "/a.dbml": "enum e { x }\nTable a { id e }",
+    },
+  },
+  {
+    name: "partial hidden",
+    files: {
+      "/main.dbml": "use { table a } from './a'\nTable m { id int }",
+      "/a.dbml": "TablePartial p { x int }\nTable a { id int\n ~p }",
+    },
+  },
+  {
+    name: "dep brought",
+    files: {
+      "/main.dbml": "use { table a\n table b } from './a'\nTable m { id int }",
+      "/a.dbml": "Table a { id int }\nTable b { id int }\nDep: a -> b",
+    },
+  },
+  {
+    name: "view brought",
+    files: {
+      "/main.dbml": "use * from './a'\nTable m { id int }",
+      "/a.dbml": "Table a { id int }\nDiagramView v { * }",
+    },
+  },
+  {
+    name: "metadata own file",
+    files: {
+      "/main.dbml": "use * from './b'\nTable m { id int }",
+      "/b.dbml": "Table b [k: 'inline'] { id int }\nMetadata Table b { k: 'b' }",
+    },
+  },
+  {
+    name: "error in imported",
+    files: { "/main.dbml": "use * from './a'\nTable m { id int }", "/a.dbml": "Table a { id int [ref: > zz.id] }" },
+  },
+  {
+    name: "error in unused imported",
+    files: {
+      "/main.dbml": "use { table a } from './a'\nTable m { id int }",
+      "/a.dbml": "Table a { id int }\nTable b { id int [ref: > zz.id] }",
+    },
+  },
+  {
+    name: "dup in imported",
+    files: {
+      "/main.dbml": "use { table a } from './a'\nTable m { id int }",
+      "/a.dbml": "Table a { id int }\nTable b { id int }\nTable b { id int }",
+    },
+  },
+  {
+    name: "same table imported twice",
+    files: {
+      "/main.dbml": "use * from './a'\nuse * from './b'\nTable m { id int }",
+      "/a.dbml": "reuse * from './c'",
+      "/b.dbml": "reuse * from './c'",
+      "/c.dbml": "Table c { id int }",
+    },
+  },
+  {
+    name: "two files same name",
+    files: {
+      "/main.dbml": "use * from './a'\nuse * from './b'\nTable m { id int }",
+      "/a.dbml": "Table c { id int }",
+      "/b.dbml": "Table c { id int }",
+    },
+  },
+  {
+    name: "records top imported",
+    files: { "/main.dbml": "use { table a } from './a'\nrecords a(id) { 5 }", "/a.dbml": "Table a { id int }" },
+  },
+  {
+    name: "records dup across",
+    files: {
+      "/main.dbml": "use { table a } from './a'\nrecords a(id) { 5 }",
+      "/a.dbml": "Table a { id int }\nrecords a(id) { 1 }",
+    },
+  },
+  {
+    name: "group of hidden",
+    files: {
+      "/main.dbml": "use { tablegroup g } from './a'\nTable m { id int }",
+      "/a.dbml": "Table a { id int }\nTable b { id int }\nTableGroup g { a\n b }",
+    },
+  },
+  {
+    name: "project imported",
+    files: {
+      "/main.dbml": "use * from './a'\nTable m { id int }",
+      "/a.dbml": "Project p { database_type: 'x' }\nTable a { id int }",
+    },
+  },
+  {
+    name: "enum used by imported col",
+    files: {
+      "/main.dbml": "use { table a\n enum e } from './a'\nTable m { id e }",
+      "/a.dbml": "enum e { x }\nTable a { id e [default: e.x] }",
+    },
+  },
+  {
+    name: "dep star",
+    files: {
+      "/main.dbml": "use * from './a'\nTable m { id int }",
+      "/a.dbml": "Table a { id int }\nTable b { id int }\nDep: a -> b\nDep d: a.id -> b.id",
+    },
+  },
+  {
+    name: "view star",
+    files: {
+      "/main.dbml": "use * from './a'\nTable m { id int }",
+      "/a.dbml": "Table a { id int }\nDiagramView v { * }",
+    },
+  },
+  {
+    name: "note star",
+    files: { "/main.dbml": "use * from './a'\nTable m { id int }", "/a.dbml": "Note n { 'x' }" },
+  },
+  {
+    name: "note list",
+    files: {
+      "/main.dbml": "use { note n } from './a'\nTable m { id int }",
+      "/a.dbml": "Note n { 'x' }\nNote o { 'y' }",
+    },
+  },
+  {
+    name: "schema import enums",
+    files: {
+      "/main.dbml": "use { schema s } from './a'\nTable m { id s.e }",
+      "/a.dbml": "enum s.e { x }\nTable s.t { id int }\nTableGroup g { s.t }",
+    },
+  },
+  {
+    name: "group star",
+    files: {
+      "/main.dbml": "use * from './a'\nTable m { id int }",
+      "/a.dbml": "Table a { id int }\nTableGroup g { a }",
+    },
+  },
+  {
+    name: "partial star",
+    files: { "/main.dbml": "use * from './a'\nTable m { id int\n ~p }", "/a.dbml": "TablePartial p { x int }" },
+  },
+  {
+    name: "table alias enum",
+    files: { "/main.dbml": "use { enum e as f } from './a'\nTable m { id f }", "/a.dbml": "enum e { x }" },
+  },
+  {
+    name: "alias kind mismatch",
+    files: { "/main.dbml": "use { enum a } from './a'\nTable m { id int }", "/a.dbml": "Table a { id int }" },
+  },
+  {
+    name: "use alias of table with records",
+    files: {
+      "/main.dbml": "use { table a as x } from './a'\nTable m { id int }",
+      "/a.dbml": "Table a { id int }\nrecords a(id) { 1 }",
+    },
+  },
+  {
+    name: "metadata alias",
+    files: {
+      "/main.dbml": "use { table a as x } from './a'\nMetadata Table x { k: 1 }",
+      "/a.dbml": "Table a { id int }\nMetadata Table a { j: 2 }",
+    },
+  },
+  {
+    name: "schema qualified import",
+    files: {
+      "/main.dbml": "use { table s.a } from './a'\nTable m { id int [ref: > s.a.id] }",
+      "/a.dbml": "Table s.a { id int }",
+    },
+  },
+  {
+    name: "own alias of imported",
+    files: {
+      "/main.dbml": "use { table a } from './a'\nTable m { id int [ref: > A.id] }",
+      "/a.dbml": "Table a as A { id int }",
+    },
+  },
+];
+
+/** `@dbml/core`'s `parseDbmlProject` on `files` (the first is the entry): its model on the common shape, or `null` when it rejects them. */
+const coreWorkspaceModel = (files: Record<string, string>) => {
+  const parser = new Parser();
+  for (const [path, text] of Object.entries(files)) parser.setDbmlSource(path, text);
+  try {
+    return projectCoreModel(parser.parseDbmlProject(Object.keys(files)[0]!).normalize() as unknown as CoreModel);
+  } catch (error) {
+    if (!(error as { diags?: unknown }).diags) throw error;
+    return null;
+  }
+};
+
+describe("resolve differential: workspaces resolve as @dbml/core's parseDbmlProject resolves them", () => {
+  const cases = [...WORKSPACE_SETS.map(({ name, files }) => ({ name, files })), ...RESOLVE_WORKSPACES];
+
+  it.for(cases.map((sample) => [sample.name, sample] as const))("%s", ([, { files }]) => {
+    // `@dbml/core` keys its sources with backslashes read as slashes, so the host does too.
+    const sources = new Map(Object.entries(files).map(([path, text]) => [path.replaceAll("\\", "/"), text]));
+    const { workspace, errors: syntax } = dbml.diagnoseWorkspace(Object.keys(files)[0]!, {
+      read: (path) => sources.get(path),
+    });
+    const core = coreWorkspaceModel(files);
+    if (syntax.length > 0) {
+      // A syntax error: both reject, and resolve() has nothing more to say about it.
+      expect(core).toBeNull();
+      return;
+    }
+    const { model, errors } = resolve(workspace);
+    expect(errors.length === 0).toBe(core !== null);
+    if (core !== null) expect(canonical(projectModel(model))).toEqual(canonical(core));
+  });
+});
+
+/**
+ * `@dbml/core`'s verdict on a workspace: whether `parseDbmlProject` accepts it.
+ * A crash inside it (a diagnostic without a code) propagates.
+ */
+const coreAcceptsWorkspace = (files: Record<string, string>): boolean => {
+  const parser = new Parser();
+  for (const [path, text] of Object.entries(files)) parser.setDbmlSource(path, text);
+  try {
+    parser.parseDbmlProject(Object.keys(files)[0]!);
+    return true;
+  } catch (error) {
+    const diags = (error as { diags?: { code?: unknown; message?: string }[] }).diags;
+    if (!diags) throw error;
+    for (const diag of diags)
+      if (typeof diag.code !== "number" && !(diag instanceof Error))
+        throw new Error(`@dbml/core crashed: ${diag.message}`, { cause: diag });
+    return false;
+  }
+};
+
+describe("resolve differential: workspace mutants get the same verdict from parse + resolve() and @dbml/core", () => {
+  it("agrees on every mutant the loader reads without a syntax error", () => {
+    // Each token of each file of each workspace, dropped or repeated.
+    const disagreements: unknown[] = [];
+    let compared = 0;
+    for (const sample of [...WORKSPACE_SETS, ...RESOLVE_WORKSPACES])
+      for (const [path, text] of Object.entries(sample.files))
+        for (const token of tokenize(text)) {
+          const before = text.slice(0, token.start);
+          const word = text.slice(token.start, token.end);
+          for (const variant of [before + text.slice(token.end), `${before}${word} ${text.slice(token.start)}`]) {
+            const files = { ...sample.files, [path]: variant };
+            const sources = new Map(Object.entries(files).map(([key, value]) => [key.replaceAll("\\", "/"), value]));
+            const loaded = dbml.diagnoseWorkspace(Object.keys(files)[0]!, { read: (key) => sources.get(key) });
+            if (loaded.errors.length > 0) continue;
+            compared++;
+            const ours = resolve(loaded.workspace).errors;
+            if ((ours.length === 0) !== coreAcceptsWorkspace(files))
+              disagreements.push({ workspace: sample.name, path, variant, ours: ours.map((error) => error.error.msg) });
+          }
+        }
+    expect(compared).toBeGreaterThan(400);
     expect(disagreements).toEqual([]);
   });
 });

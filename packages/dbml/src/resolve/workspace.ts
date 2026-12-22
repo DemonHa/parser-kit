@@ -1,0 +1,323 @@
+import { ParseError, type Position, type Span } from "@parser-kit/core";
+import type { DbmlDocument, Element, Ident, QualifiedName, Use } from "../ast";
+import type { DbmlFile, DbmlWorkspace, FileError } from "../workspace";
+import type { DbmlModel } from "./model";
+import { type DeclarationKind, type FileScope, resolveWith } from "./resolve";
+
+// Resolving a workspace, as `@dbml/core`'s `parseDbmlProject` does. Each file
+// sees its own declarations and what its `use` / `reuse` statements import:
+//
+//   - `use` makes a file's imports visible in it; `reuse` also passes them on
+//     to files that import it, so `use` is not transitive and `reuse` is;
+//   - a list imports the named declarations (`table`, `enum`, `tablepartial`,
+//     `note`), every declaration in a `schema`, or a `tablegroup` with its
+//     tables; `*` imports everything the file passes on;
+//   - an alias renames what it imports, and hides the name it had;
+//   - refs, records, Deps and Metadata come along from the files a file
+//     reaches, where every name they use is visible in it. Metadata applies in
+//     import order (a later import's wins), and a file's own last.
+//
+// Each file resolves on its own: its declarations and its imports' make one
+// document, and a name written in an imported file is looked up the way that
+// file sees it (`FileScope`). Only errors in the file's own text count for it;
+// an imported file reports its own. The model is the entry file's.
+
+/** A declaration a file can see, under the name it sees it by. */
+interface Visible {
+  kind: DeclarationKind;
+  element: Declaration;
+  /** The file it is declared in. */
+  origin: string;
+  schema: string;
+  name: string;
+  /** The alias it was imported under, renaming it; `null` when it keeps its name. */
+  alias: Ident | null;
+  /** The import in the file whose scope this is that brought it; `null` for its own declarations. */
+  via: Use | null;
+}
+
+type Declaration = Extract<Element, { type: "table" | "enum" | "tablePartial" | "tableGroup" | "stickyNote" }>;
+
+const PUBLIC = "public";
+
+const KIND_OF: Readonly<Record<Declaration["type"], DeclarationKind>> = {
+  table: "table",
+  enum: "enum",
+  tablePartial: "tablePartial",
+  tableGroup: "tableGroup",
+  stickyNote: "note",
+};
+
+const KIND_NAMES: Readonly<Record<DeclarationKind | "schema", string>> = {
+  table: "Table",
+  enum: "Enum",
+  tablePartial: "TablePartial",
+  tableGroup: "TableGroup",
+  note: "Note",
+  schema: "Schema",
+};
+
+/** A declaration's own name: `public` for one written without a schema. */
+const declaredName = (element: Declaration): { schema: string; name: string } =>
+  element.type === "tablePartial" || element.type === "tableGroup"
+    ? { schema: PUBLIC, name: element.name.value }
+    : { schema: element.name.schema?.value ?? PUBLIC, name: element.name.name.value };
+
+const display = (schema: string, name: string) => `"${schema === PUBLIC ? "" : `${schema}.`}${name}"`;
+
+/** Resolves a loaded workspace: the entry file's model, and the semantic errors of every file. */
+export function resolveWorkspace(workspace: DbmlWorkspace): { model: DbmlModel; errors: FileError[] } {
+  const files = new Map(workspace.files.map((file) => [file.path, file]));
+  const errors: FileError[] = [];
+  const fail = (path: string, msg: string, span: Span) =>
+    errors.push({ path, error: new ParseError(msg, span.start, span.end) });
+
+  // Which file each position is in: every node of a file carries its positions.
+  const fileOf = new WeakMap<object, string>();
+  const mark = (node: unknown, path: string) => {
+    if (node === null || typeof node !== "object") return;
+    if ("row" in node && "col" in node) fileOf.set(node, path);
+    for (const child of Object.values(node)) mark(child, path);
+  };
+  for (const file of workspace.files) mark(file.document, file.path);
+  const pathOf = (position: Position) => fileOf.get(position) ?? null;
+
+  const locals = (file: DbmlFile): Visible[] =>
+    file.document.elements.flatMap((element) =>
+      element.type in KIND_OF
+        ? [
+            {
+              kind: KIND_OF[element.type as Declaration["type"]],
+              element: element as Declaration,
+              origin: file.path,
+              ...declaredName(element as Declaration),
+              alias: null,
+              via: null,
+            },
+          ]
+        : [],
+    );
+
+  /** What one import of `file` brings: the declarations it names, as `file` sees them. Reports a name it lacks. */
+  const imported = (file: DbmlFile, index: number, report: boolean): Visible[] => {
+    const { use, path, found } = file.imports[index]!;
+    const target = path !== null && found ? files.get(path) : undefined;
+    if (!target) return [];
+    const offered = exportsOf(target.path);
+    const bring = (entries: Visible[], alias: Ident | null = null) =>
+      entries.map((entry) => ({ ...entry, via: use, ...(alias ? { schema: PUBLIC, name: alias.value, alias } : {}) }));
+    if (use.imports === null) return bring(offered);
+    return use.imports.flatMap((specifier) => {
+      const schema = specifier.name.schema?.value ?? PUBLIC;
+      const name = specifier.name.name.value;
+      const kind = specifier.importKind;
+      let matched: Visible[];
+      if (kind === "schema") matched = offered.filter((entry) => entry.schema === name && entry.kind !== "tableGroup");
+      else matched = offered.filter((entry) => entry.kind === kind && entry.schema === schema && entry.name === name);
+      if (matched.length === 0) {
+        if (report)
+          fail(
+            file.path,
+            `${KIND_NAMES[kind]} ${display(schema, name)} is not in "${use.path.value}"`,
+            specifier.name.span,
+          );
+        return [];
+      }
+      // A table group brings its tables, as its own file sees them.
+      if (kind === "tableGroup")
+        for (const group of matched)
+          if (group.element.type === "tableGroup")
+            for (const member of group.element.items)
+              if (member.type === "member") {
+                const table = lookUp(group.origin, "table", member);
+                if (table) matched.push(table);
+              }
+      return bring(matched, kind === "schema" ? null : specifier.alias);
+    });
+  };
+
+  const exportCache = new Map<string, Visible[]>();
+  /** What a file passes on: its declarations and its `reuse` imports. */
+  function exportsOf(path: string): Visible[] {
+    const cached = exportCache.get(path);
+    if (cached) return cached;
+    exportCache.set(path, []); // an import cycle sees what is known so far
+    const file = files.get(path)!;
+    const result = [
+      ...locals(file),
+      ...file.imports.flatMap((entry, index) => (entry.use.reexport ? imported(file, index, false) : [])),
+    ];
+    exportCache.set(path, result);
+    return result;
+  }
+
+  const scopeCache = new Map<string, Visible[]>();
+  /** What a file sees: its declarations and every import's, each declaration once. */
+  const scopeOf = (path: string, report = false): Visible[] => {
+    const cached = scopeCache.get(path);
+    if (cached && !report) return cached;
+    const file = files.get(path)!;
+    const seen = new Set<object>();
+    const result = [...locals(file), ...file.imports.flatMap((_, index) => imported(file, index, report))].filter(
+      (entry) => !seen.has(entry.element) && Boolean(seen.add(entry.element)),
+    );
+    scopeCache.set(path, result);
+    return result;
+  };
+
+  /** The declaration a name written in `path` refers to there; a table's own alias counts in its own file. */
+  function lookUp(path: string, kind: DeclarationKind, name: QualifiedName | { schema: null; name: Ident }) {
+    const schema = name.schema?.value ?? PUBLIC;
+    const scope = scopeOf(path);
+    return (
+      scope.find((entry) => entry.kind === kind && entry.schema === schema && entry.name === name.name.value) ??
+      (name.schema === null
+        ? scope.find(
+            (entry) =>
+              entry.via === null &&
+              (entry.element.type === "table" || entry.element.type === "enum") &&
+              entry.element.alias?.value === name.name.value,
+          )
+        : undefined)
+    );
+  }
+
+  const results = new Map<string, { model: DbmlModel; errors: FileError[] }>();
+  for (const file of workspace.files) {
+    const own: FileError[] = [];
+    const before = errors.length;
+    const scope = scopeOf(file.path, true);
+    own.push(...errors.splice(before));
+    const report = (msg: string, span: Span) => {
+      if (pathOf(span.start) === file.path)
+        own.push({ path: file.path, error: new ParseError(msg, span.start, span.end) });
+    };
+    const fileScope: FileScope = {
+      pathOf,
+      rename: (kind, schema, name, at) => {
+        const written = pathOf(at);
+        if (written === null || written === file.path) return undefined;
+        const entry = lookUp(written, kind, {
+          schema: schema === null ? null : ({ value: schema } as Ident),
+          name: { value: name } as Ident,
+        } as QualifiedName);
+        const here = entry && scope.find((candidate) => candidate.element === entry.element);
+        if (!here) return null;
+        return { schema: here.schema === PUBLIC ? null : here.schema, name: here.name };
+      },
+    };
+    const model = resolveWith(merged(file, scope, own), report, fileScope);
+    results.set(file.path, { model, errors: own });
+  }
+
+  // An import whose file has errors, or imports one that has, is an error too.
+  const broken = new Set([...results].filter(([, result]) => result.errors.length > 0).map(([path]) => path));
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const file of workspace.files)
+      if (!broken.has(file.path) && file.imports.some((entry) => entry.path !== null && broken.has(entry.path))) {
+        broken.add(file.path);
+        changed = true;
+      }
+  }
+  for (const file of workspace.files) {
+    const result = results.get(file.path)!;
+    for (const entry of file.imports)
+      if (entry.path !== null && broken.has(entry.path))
+        result.errors.push({
+          path: file.path,
+          error: new ParseError(
+            `The import "${entry.use.path.value}" has errors`,
+            entry.use.path.span.start,
+            entry.use.path.span.end,
+          ),
+        });
+    result.errors.sort((a, b) => a.error.start.row - b.error.start.row || a.error.start.col - b.error.start.col);
+  }
+
+  const entry = workspace.files[0];
+  return {
+    model: entry ? results.get(entry.path)!.model : emptyModel(),
+    errors: workspace.files.flatMap((file) => results.get(file.path)!.errors),
+  };
+
+  /**
+   * One file's document: the declarations it imports (renamed by an alias),
+   * then the refs, records, Deps and Metadata of the files it reaches, then
+   * its own elements. Reports what only the import makes wrong: two imports of
+   * one name, and an imported table whose partial isn't imported too.
+   */
+  function merged(file: DbmlFile, scope: Visible[], own: FileError[]): DbmlDocument {
+    const add = (msg: string, span: Span) =>
+      own.push({ path: file.path, error: new ParseError(msg, span.start, span.end) });
+    const ownElements = new Set<object>(file.document.elements);
+    const declarations: Element[] = [];
+    const taken = new Map<string, Visible>();
+    for (const entry of scope) {
+      if (entry.via === null || ownElements.has(entry.element)) continue;
+      const name = `${entry.kind}\0${entry.schema}\0${entry.name}`;
+      const other = taken.get(name);
+      if (other) {
+        add(`${KIND_NAMES[entry.kind]} ${display(entry.schema, entry.name)} is imported twice`, entry.via.path.span);
+        continue;
+      }
+      taken.set(name, entry);
+      if (entry.element.type === "table")
+        for (const item of entry.element.items)
+          if (item.type === "partialInjection") {
+            const partial = lookUp(entry.origin, "tablePartial", { schema: null, name: item.name });
+            if (!partial || !scope.some((candidate) => candidate.element === partial.element))
+              add(
+                `Table ${display(entry.schema, entry.name)} injects TablePartial "${item.name.value}", which isn't imported`,
+                entry.via.path.span,
+              );
+          }
+      declarations.push(renamed(entry));
+    }
+    // The files this one reaches, in import order, each after the files it imports.
+    const reached: DbmlFile[] = [];
+    const visit = (path: string) => {
+      const next = files.get(path);
+      if (!next || reached.includes(next) || next === file) return;
+      reached.push(next);
+      for (const entry of next.imports) if (entry.path !== null) visit(entry.path);
+      reached.push(reached.splice(reached.indexOf(next), 1)[0]!);
+    };
+    for (const entry of file.imports) if (entry.path !== null) visit(entry.path);
+    const brought = reached.flatMap((other) =>
+      other.document.elements.filter(
+        (element) =>
+          element.type === "ref" || element.type === "records" || element.type === "dep" || element.type === "metadata",
+      ),
+    );
+    return { ...file.document, elements: [...declarations, ...brought, ...file.document.elements] };
+  }
+}
+
+/** A declaration as an importing file sees it: under its alias, and without its own table or enum alias. */
+const renamed = ({ element, alias }: Visible): Element => {
+  switch (element.type) {
+    case "table":
+    case "enum":
+      return {
+        ...element,
+        name: alias ? { schema: null, name: alias, span: alias.span } : element.name,
+        alias: null,
+      };
+    case "stickyNote":
+      return alias ? { ...element, name: { schema: null, name: alias, span: alias.span } } : element;
+    default:
+      return alias ? { ...element, name: alias } : element;
+  }
+};
+
+const emptyModel = (): DbmlModel => ({
+  frontMatter: null,
+  project: null,
+  schemas: [],
+  refs: [],
+  deps: [],
+  tableGroups: [],
+  stickyNotes: [],
+  diagramViews: [],
+});

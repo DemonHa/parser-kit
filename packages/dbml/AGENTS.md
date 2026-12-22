@@ -47,7 +47,8 @@ The layout below is where code goes; a new construct follows it.
     recovery reads; a context whose custom values differ (a Dep's take bare
     words) sets `customValue` on its spec.
   - `resolve/` — the `@parser-kit/dbml/resolve` entry (`index.ts`): the
-    semantic pass (`resolve.ts`) and the types of the model it returns
+    semantic pass (`resolve.ts`), what each file of a workspace sees of its
+    imports (`workspace.ts`) and the types of the model it returns
     (`model.ts`). It imports the AST's types and `ParseError`, never the
     grammar, so that a bundle that only parses leaves it out, and the
     grammar never imports it.

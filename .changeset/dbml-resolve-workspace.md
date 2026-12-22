@@ -1,0 +1,19 @@
+---
+"@parser-kit/dbml": minor
+---
+
+`resolve()` now takes a loaded workspace as well as a single document: `resolve(workspace)`, with the workspace `dbml.diagnoseWorkspace` returns, resolves every file as `@dbml/core`'s `parseDbmlProject` does. It returns `{ model, errors }`, where the model is the entry file's and the errors are `{ path, error }`, file by file.
+
+What a file sees:
+- its own declarations, and what its imports bring;
+- `use` makes the imports visible in the file, and `reuse` also passes them on to the files that import it, so `use` isn't transitive and `reuse` is;
+- a list imports the declarations it names (`table`, `enum`, `tablepartial`, `note`), everything in a `schema`, or a `tablegroup` with its tables, and `*` imports everything the file passes on;
+- an alias renames what it imports and hides the name it had.
+
+Refs, records, Deps and Metadata come along from the files a file reaches, when every name they use is visible in it. Metadata applies in import order (a later import's wins), and the file's own last. Every model entity's `source.path` is the file it is written in.
+
+New errors, at the import:
+- a name a list imports that the file doesn't have;
+- a declaration imported twice under one name;
+- an imported table whose partial isn't imported too;
+- an import of a file that has errors, or imports one that has.

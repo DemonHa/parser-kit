@@ -9,7 +9,7 @@ A fast, typed [DBML](https://dbml.dbdiagram.io/docs/) parser for JavaScript and 
 - **Recovers from errors.** `dbml.diagnose` reports every error it finds and keeps the rest of the document: a bad setting, line or element is dropped, not the whole file.
 - **Resolves, when you ask.** `resolve()`, on its own `@parser-kit/dbml/resolve` entry, turns a document into `@dbml/core`'s model (partials merged, aliases and refs resolved, schemas defaulted) and reports what `@dbml/core`'s validator would. See [Resolving](#resolving).
 - **Typed.** Every element, table item, setting and value is a discriminated union member (`Element`, `TableItem`, `Setting`, `Value`, …), exported for `switch (node.type)` or `switch (node.kind)`.
-- **Small.** About 16 KB minified and gzipped, `@parser-kit/core` included, with no other dependencies. `resolve()` adds about 9 KB, and only to bundles that import it.
+- **Small.** About 16 KB minified and gzipped, `@parser-kit/core` included, with no other dependencies. `resolve()` adds about 11 KB, and only to bundles that import it.
 - **Dual ESM / CommonJS**, with type declarations. Node 18 or later.
 
 ## Install
@@ -32,7 +32,7 @@ pnpm add @parser-kit/dbml
 | AST types | `DbmlDocument`, `Element`, `Table`, `Column`, `Ref`, `Setting`, `Value`, … (type-only exports) |
 | `dbml.parseWorkspace(entry, host)` | Loads an entry file and every file its `use` / `reuse` statements reach, through a host you supply, into a `DbmlWorkspace`, or throws the first error. See [Multi-file workspaces](#multi-file-workspaces) |
 | `dbml.diagnoseWorkspace(entry, host)` | The same, but recovers: returns `{ workspace: DbmlWorkspace, errors: FileError[] }`. `…Async` forms of both take a host whose `read` returns a promise |
-| `resolve(doc)` | From `@parser-kit/dbml/resolve`: the document's model and its semantic errors, `{ model: DbmlModel, errors: ParseError[] }`. See [Resolving](#resolving) |
+| `resolve(doc)`, `resolve(workspace)` | From `@parser-kit/dbml/resolve`: a document's model and its semantic errors, `{ model: DbmlModel, errors: ParseError[] }`, or a workspace's: its entry file's model and every file's errors as `{ path, error }`. See [Resolving](#resolving) |
 
 ```ts
 import { dbml } from "@parser-kit/dbml";
@@ -106,7 +106,7 @@ for (const { path, error } of errors) console.log(path, error.message);
 - **Paths** are resolved the way `@dbml/core` resolves them: `\` read as `/`, relative to the importing file's folder, `.` and `..` segments applied but never above the root, and `.dbml` added unless the path already ends in it. A `use` path that starts at a root once its `.` and `..` are applied (`/`, `\`, `C:/`, `C:\`, a bare `C:`) isn't resolved (`Cannot resolve "/lib" from "/main.dbml"`), as in `@dbml/core`. The entry path gets the same treatment, but no `.dbml`: it names the file as it is. A host can replace all this with its own `resolvePath(importer, specifier)`, which returns the path or `undefined` for none, and gets the entry as given.
 - **The workspace** has the `entry` path and its `files`, entry first. Each file has its `path`, its `document` (the tree `dbml.diagnose` returns) and its `imports`: each `use` statement, the path it resolved to (`null` if none) and whether the host had that file.
 - **Errors** are `{ path, error }`: each file's syntax errors and missing imports, in source order, file by file. `dbml.parseWorkspace` throws the first one. A host that throws stops the load, and the error passes through.
-- **`resolve()` takes one document today.** Following imports across files, and looking up the names they make visible, is still to come; `resolve(doc)` reports each `use` in it as not loaded (`The import "./users" is not loaded: resolve() reads one document`).
+- **Resolving a workspace.** `resolve(workspace)` follows its imports, as `@dbml/core`'s `parseDbmlProject` does (see [Resolving](#resolving)). `resolve(doc)` on a single document reports each `use` in it as not loaded (`The import "./users" is not loaded: resolve() reads one document`).
 
 On Node, a host reads from disk. Keep it inside one folder, since a `use` path comes from the file being read:
 
@@ -264,6 +264,12 @@ for (const error of errors) console.log(error.message);
 - **Metadata** is applied to its target in source order, so a later block wins over an earlier one, and both over the target's own settings. `note` and the target's colour key (`headercolor` for a table, `color` for a group, sticky note, ref or Dep) set those fields; any other key is a custom property, merged with the target's own by name in any case, the block's spelling and value winning. A Ref or Dep target must be named, and named once. A Metadata block for a column a partial injects changes nothing, as in `@dbml/core`.
 - **No references into the AST.** Every entity has `source: { path, span }` instead, `path` being `null` for a single document, so the model is plain data that survives `JSON.stringify`. The AST values it keeps (defaults, custom property values, records fields) are copies, so changing the model never changes the tree.
 - **Errors** are `ParseError`s in source order. Their messages state the problem (`Table "users" is defined twice`), and each points at the name at fault, or at the ref, setting or value when there is no name. `resolve` makes the checks `@dbml/core`'s validator makes: names defined twice; names that don't resolve (ref endpoints, inline refs, index columns, partials, group members, records targets and columns, enum defaults); refs whose endpoints differ in column count, refs from an endpoint to itself, and two refs between the same endpoints; empty tables and enums; repeated settings and notes; `null` with `not null`; a table in two groups; a descending column in a primary key index; colours that aren't 3 or 6 hex digits; Dep endpoints that don't resolve, a column depending on itself, an edge given twice, a Dep block with more than one downstream table or mixing table and column edges, and a Dep key given twice; DiagramView names that don't resolve or are listed twice, and a view defined twice; Metadata targets that don't resolve, and a Metadata key given twice; and each `use` or `reuse` import, which a single document can't load (the rest resolves as if it imported nothing). Records: a row whose field count differs from its column list, and an enum value (`e.x`) that doesn't exist. A value that doesn't fit its column's type (`'abc'` in an `int` column), and a `null` in a `not null` column, are accepted, as `@dbml/core` accepts them (it reports them only as warnings, which `resolve` doesn't produce).
+- **Workspaces.** `resolve(workspace)` takes what `dbml.diagnoseWorkspace` loaded and resolves each file as `@dbml/core`'s `parseDbmlProject` does:
+  - A file sees its own declarations and what its imports bring. `use` makes them visible in the file; `reuse` also passes them on to the files that import it, so `use` isn't transitive and `reuse` is.
+  - A list imports the declarations it names (`table`, `enum`, `tablepartial`, `note`), everything in a `schema`, or a `tablegroup` with its tables; `*` imports everything the file passes on. An alias renames what it imports and hides the name it had.
+  - Refs, records, Deps and Metadata come along from the files a file reaches, when every name they use is visible in it (an imported table brings its records and its refs to other imported tables). Metadata applies in import order, a later import's winning, and the file's own last.
+  - The model is the entry file's: imported declarations under the names it sees them by, and every entity's `source.path` the file it is written in.
+  - Errors are `{ path, error }`, file by file. A name a list imports that the file doesn't have, a declaration imported twice under one name, and an imported table whose partial isn't imported too are reported at the import. So is an import of a file that has errors, or imports one that has (`The import "./users" has errors`), as in `@dbml/core`.
 - **It recovers.** A bad item is reported and left out of the model, and the rest still resolves. `resolve` also takes the tree `dbml.diagnose` recovered, so an editor can show syntax and semantic errors together.
 
 ## Differences from @dbml/core
@@ -304,7 +310,6 @@ for (const error of errors) console.log(error.message);
 
 ## Not yet supported
 
-- Resolving across files: `resolve()` takes one document, so the names a `use` imports aren't looked up yet.
 - Architecture files (front matter with `diagram_type: arch`): the front matter is read, the elements are an error.
 - `@dbml/core`'s warnings, such as a records value that doesn't fit its column's type, a `null` in a `not null` column, or a repeated primary key value.
 - Printing an AST back to DBML.
