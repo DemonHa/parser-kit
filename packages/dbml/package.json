@@ -43,7 +43,24 @@
         "default": "./build/cjs/index.js"
       }
     },
+    "./resolve": {
+      "import": {
+        "types": "./build/esm/resolve/index.d.ts",
+        "default": "./build/esm/resolve/index.js"
+      },
+      "require": {
+        "types": "./build/cjs/resolve/index.d.ts",
+        "default": "./build/cjs/resolve/index.js"
+      }
+    },
     "./package.json": "./package.json"
+  },
+  "typesVersions": {
+    "*": {
+      "resolve": [
+        "./build/cjs/resolve/index.d.ts"
+      ]
+    }
   },
   "files": [
     "build",

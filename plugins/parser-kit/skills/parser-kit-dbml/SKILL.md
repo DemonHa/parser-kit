@@ -1,6 +1,6 @@
 ---
 name: parser-kit-dbml
-description: "Parse DBML (dbdiagram.io's Database Markup Language) in JavaScript/TypeScript with @parser-kit/dbml: Table, Ref, Enum, Project, TableGroup, TablePartial, records and notes to a typed, span-annotated AST, with error recovery for editors and a lexer for highlighting. Use when the project depends on @parser-kit/dbml or the user wants to adopt it to read DBML schemas, build DBML editor tooling, or replace @dbml/core's parser."
+description: "Parse DBML (dbdiagram.io's Database Markup Language) in JavaScript/TypeScript with @parser-kit/dbml: Table, Ref, Enum, Project, TableGroup, TablePartial, records and notes to a typed, span-annotated AST, with error recovery for editors, a lexer for highlighting, and a resolve() pass to @dbml/core's model with its validation errors. Use when the project depends on @parser-kit/dbml or the user wants to adopt it to read DBML schemas, build DBML editor tooling, or replace @dbml/core's parser."
 license: MIT
 metadata:
   package: "@parser-kit/dbml"
@@ -9,7 +9,7 @@ metadata:
 
 # Using @parser-kit/dbml
 
-A fast, typed DBML parser built on `@parser-kit/core`. It reads the DBML language as `@dbml/core` 13 does and returns a **syntax tree**: nothing is resolved or validated, and there is no printer.
+A fast, typed DBML parser built on `@parser-kit/core`. It reads the DBML language as `@dbml/core` 13 does and returns a **syntax tree**, in which nothing is resolved or validated. A separate entry, `@parser-kit/dbml/resolve` (unreleased), resolves a tree to `@dbml/core`'s model and reports its validation errors. There is no printer.
 
 ## Read first
 
@@ -25,6 +25,7 @@ A fast, typed DBML parser built on `@parser-kit/core`. It reads the DBML languag
 | `dbml.diagnose(text)` | `{ ast: DbmlDocument, errors: ParseError[] }`; recovers and never throws |
 | `dbmlLexer` | The lexer, comments included, for highlighters; tokens are typed `DbmlTokenType` |
 | AST types | `DbmlDocument`, `Element`, `Table`, `Column`, `Ref`, `Endpoint`, `Setting`, `Value`, `QualifiedName`, `Ident`, … (type-only) |
+| `resolve(doc)` (unreleased) | From `@parser-kit/dbml/resolve`: `{ model: DbmlModel, errors: ParseError[] }`, the document's model and its semantic errors; never throws |
 
 The methods don't use `this`, so `const { parse } = dbml` works. `ParseError` and `stripSpans` come from `@parser-kit/core`. If you import them, add `@parser-kit/core` to your dependencies in a range that matches the one `@parser-kit/dbml` declares, so `instanceof ParseError` sees one class.
 
@@ -32,7 +33,7 @@ The methods don't use `this`, so `const { parse } = dbml` works. `ParseError` an
 
 1. **`dbml.parse` for trusted input, `dbml.diagnose` for editors.** `diagnose` reports every error and keeps the rest of the document, and its first error is always the one `parse` throws.
 2. **Walk `doc.elements` with `switch (element.type)`**: `"table"`, `"ref"`, `"enum"`, `"project"`, `"tableGroup"`, `"stickyNote"`, `"tablePartial"`, `"records"`, and `"diagramView"` (unreleased; `blocks` of `{ category, entries }`, an entry being a name or `*`). Table items are discriminated by `type` (`"column"`, `"note"`, `"indexes"`, `"checks"`, `"partialInjection"`, `"records"`); settings and values by `kind`.
-3. **Resolve what you need yourself** (see below): the tree doesn't connect refs to tables.
+3. **Need what the schema means** (merged partials, every ref with resolved endpoints, defaulted schemas) **or `@dbml/core`'s validation errors? Call `resolve(doc)`** (unreleased) rather than rebuilding it from the tree (see below).
 4. **Test** with `stripSpans` from `@parser-kit/core` when comparing nodes.
 
 ## AST conventions that trip agents
@@ -47,16 +48,18 @@ Full details: the README's [The AST at a glance](https://github.com/DemonHa/pars
 - **Values**: strings are decoded, and note text is dedented as `@dbml/core` does it. A number has `raw` when `value` alone loses the text (`1.50`, `1e5`, `007`). Backtick expressions are kept raw.
 - **Spans** have a 1-based `row` and a 0-based `col`. **Comments are not in the AST**, but `dbmlLexer` emits them.
 
-## Nothing is resolved
+## The tree is not resolved; `resolve()` is
 
-This is a syntax tree, not `@dbml/core`'s model. It does no semantic pass:
+`dbml.parse` returns a syntax tree, not `@dbml/core`'s model, and does no semantic pass:
 
 - schemas are not defaulted (`schema: null` means "not written", not `public`);
 - `TablePartial`s are not merged into the tables that inject them (`~name` stays a `partialInjection` item);
 - refs, enum types, group members and `records` targets are not checked against the tables they name;
 - duplicates, empty tables and mismatched record rows are accepted.
 
-Do what your tool needs on top of the tree (the recipes normalize refs into one list and expand partials). Don't promise users the validation errors `@dbml/core` reports.
+`resolve(doc)` from `@parser-kit/dbml/resolve` (unreleased) does that pass. Its `DbmlModel` has `schemas` (each with `tables` and `enums`, unqualified names in `public`), `refs` (inline refs included, endpoints resolved through aliases, a cardinality per side, `foreignKey` for the side that holds it), `tableGroups`, `stickyNotes` and `project`. Tables have their partials merged as `@dbml/core` merges them, and their records attached. Each entity has `source: { path, span }` (no AST references), and names are plain strings. Its `errors` are what `@dbml/core`'s validator reports (duplicates, unknown names, refs to themselves, empty tables, repeated settings, bad colours, …), as `ParseError`s in source order. It doesn't check records' field counts or value types yet. See the recipes and the README's [Resolving](https://github.com/DemonHa/parser-kit/blob/main/packages/dbml/README.md#resolving) section.
+
+On a package version without `resolve`, do what your tool needs on top of the tree (the recipes normalize refs into one list and expand partials), and don't promise users the validation errors `@dbml/core` reports.
 
 ## Limits
 

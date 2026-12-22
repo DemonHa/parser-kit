@@ -1,7 +1,10 @@
+import { readFileSync } from "node:fs";
 import type { Lexer, ParseError } from "@parser-kit/core";
 import { expect, expectTypeOf, it } from "vitest";
 import type { DbmlDocument, DbmlTokenType } from "../src/index";
 import * as entry from "../src/index";
+import type { DbmlModel } from "../src/resolve/index";
+import * as resolveEntry from "../src/resolve/index";
 
 // The package's public surface: `src/index.ts` is what `@parser-kit/dbml`
 // resolves to. A value disappearing from (or appearing in) it is an API change
@@ -58,4 +61,23 @@ it("exports the AST types", () => {
     | "property"
     | "check"
   >();
+});
+
+// The semantic pass is its own entry, `@parser-kit/dbml/resolve`, so that a
+// bundle which only parses leaves it out.
+it("exports resolve from the resolve entry", () => {
+  expect(Object.keys(resolveEntry).sort()).toEqual(["resolve"]);
+  expectTypeOf(resolveEntry.resolve).parameters.toEqualTypeOf<[doc: DbmlDocument]>();
+  expectTypeOf(resolveEntry.resolve).returns.toEqualTypeOf<{ model: DbmlModel; errors: ParseError[] }>();
+  expectTypeOf<keyof DbmlModel>().toEqualTypeOf<"project" | "schemas" | "refs" | "tableGroups" | "stickyNotes">();
+});
+
+it("maps the entries in the package manifest, with types for the legacy node resolution", () => {
+  const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  expect(Object.keys(manifest.exports)).toEqual([".", "./resolve", "./package.json"]);
+  expect(manifest.exports["./resolve"]).toEqual({
+    import: { types: "./build/esm/resolve/index.d.ts", default: "./build/esm/resolve/index.js" },
+    require: { types: "./build/cjs/resolve/index.d.ts", default: "./build/cjs/resolve/index.js" },
+  });
+  expect(manifest.typesVersions).toEqual({ "*": { resolve: ["./build/cjs/resolve/index.d.ts"] } });
 });
