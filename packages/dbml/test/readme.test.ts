@@ -216,6 +216,38 @@ records users(id, name) [example] {
     expect(accepts("table Table as Note {\n  id int\n}\nenum ref {\n  note\n  pk\n}")).toBe(true);
   });
 
+  it("reads DiagramView blocks in any case, names and *, and empty views and blocks", () => {
+    const doc = stripSpans(
+      dbml.parse(
+        "DiagramView sales_view {\n  tables {\n    users\n    sales.orders\n  }\n  Notes { * }\n  Schemas { }\n}\nDiagramView v {}",
+      ),
+    );
+    expect(doc.elements).toEqual([
+      {
+        type: "diagramView",
+        name: { value: "sales_view" },
+        blocks: [
+          {
+            type: "block",
+            category: "tables",
+            entries: [
+              { type: "name", name: { schema: null, name: { value: "users" } } },
+              { type: "name", name: { schema: { value: "sales" }, name: { value: "orders" } } },
+            ],
+          },
+          { type: "block", category: "notes", entries: [{ type: "all" }] },
+          { type: "block", category: "schemas", entries: [] },
+        ],
+      },
+      { type: "diagramView", name: { value: "v" }, blocks: [] },
+    ]);
+    expect(stripSpans(dbml.parse("DiagramView all_of_it { * }")).elements[0]).toEqual({
+      type: "diagramView",
+      name: { value: "all_of_it" },
+      blocks: [{ type: "all" }],
+    });
+  });
+
   it("reads front matter the way @dbml/core does, not as YAML", () => {
     const doc = dbml.parse(
       "---\ntitle: E-commerce\nowner: 'data-team'\nno key here\nurl: http://x:1/y\n---\nTable t {\n  id int\n}",
@@ -431,6 +463,15 @@ describe("README differences from @dbml/core", () => {
     "Dep d {\n  a -> b\n  Note n { 'x' }\n}",
     "Dep d {\n  a -> b\n  Note [color: #fff] { 'x' }\n}",
     "Dep d {\n  a -> b\n  note: 'x' [k: 1]\n}",
+    "DiagramView v {\n  Tables { a, b }\n}",
+    "DiagramView v {\n  Tables { 'a' }\n}",
+    "DiagramView v {\n  Tables { * a }\n}",
+    "DiagramView v {\n  Tables { x.s.b }\n}",
+    "DiagramView v {\n  Tables { s.* }\n}",
+    "DiagramView v {\n  Tables { `a` }\n}",
+    "DiagramView v {\n  Tables x { a }\n}",
+    "DiagramView v [] {}",
+    "DiagramView v {\n  Tables [] { a }\n}",
     "Table t {\n  id int [default: --1]\n}",
     "Table t {\n  id int [default: - -1]\n}",
     "Table t {\n  id int(1)(2)\n}",
@@ -450,6 +491,7 @@ describe("README differences from @dbml/core", () => {
     "Table a\r\n[note: 'x'] {\n  id int\n}",
     "Table t {\n  id int\n  indexes {\n    (id)// c\n[unique]\n  }\n}",
     "Project p {\n  table: 'x'\n}",
+    "DiagramView v {\n  Tables/* c */{ a }\n}",
     "Table t [headercolor: #3a5x] {\n  id int\n}",
     "Table t {\n  id int\n  indexes {\n    id [unique, unique]\n  }\n}",
   ])("accepts %j", (text) => {
@@ -495,7 +537,6 @@ describe("README differences from @dbml/core", () => {
 
 describe("README not yet supported", () => {
   it.each([
-    "DiagramView v {\n  Tables { * }\n}",
     "Metadata Table t {\n  k: 'v'\n}",
     "use * from './f'",
     "reuse * from './f'",

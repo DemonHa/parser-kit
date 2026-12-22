@@ -64,6 +64,7 @@ const SEMANTIC_CODES = new Set([
   3086, // DUPLICATE_COLUMN_REFERENCES_IN_RECORDS
   3087, // DUPLICATE_RECORDS_FOR_TABLE
   3089, // DUPLICATE_RECORDS_SETTING
+  3097, // DUPLICATE_DIAGRAMVIEW_FIELD (a name listed twice in a DiagramView block)
   3098, // DUPLICATE_TABLEGROUP_SETTING
   3100, // DUPLICATE_DEP_SETTING (a Dep body or list key given twice)
   4000, // BINDING_ERROR (unknown table, column, enum or schema)
@@ -426,6 +427,40 @@ const KNOWN_DIFFERENCES: KnownDifference[] = [
   },
   {
     reason:
+      "A DiagramView block line that isn't one name or `*`, or a block header with more than its keyword: " +
+      "`@dbml/core` takes any single expression on a block line and silently drops what isn't a name or `*` " +
+      "(`a, b`, `s.*`, a string, a backtick expression, a number, a color, `(a)`, `a()`, `a[1]`, `a: b`, a " +
+      "nested block, `* a`), keeps a three-part name's last two parts, and ignores a name or settings list after " +
+      "a block's keyword or an empty one after the view's name (`Tables x { … }`, `Tables [k: 1] { … }`, " +
+      "`DiagramView v [] {}`); here each block line is one name (`t` or `s.t`) or `*`, and a view's name or a " +
+      "block's keyword is followed by its `{`.",
+    ours: "rejects",
+    documents: [
+      "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDiagramView v {\n  Tables { a, b }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables { 'a' }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables { Tables { a } }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables { * a }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables { * * }\n}\n",
+      "Table s.b {\n  id int\n}\nDiagramView v {\n  Tables { x.s.b }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables x { a }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables [k: 1] { a }\n}\n",
+      "Table s.a {\n  id int\n}\nDiagramView v {\n  Tables { s.* }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables { `a` }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables { 1 }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables { #abc }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables { (a) }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables { a() }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables { a: b }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables { -a }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables { *, a }\n}\n",
+      "DiagramView v [] {}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables [] { a }\n}\n",
+    ],
+    malformed: ["diagram view comma-separated names"],
+    mutants: ["diagram view layout #6"],
+  },
+  {
+    reason:
       "More than two parts in a table, enum, sticky note, records or table group member name (`a.b.c`), or " +
       "more than three in a ref endpoint or a records field's enum value: `@dbml/core`'s parser reads the extra parts as a nested schema, which " +
       "its model then accepts where nothing has to resolve against it and otherwise reports as unknown.",
@@ -487,6 +522,7 @@ const KNOWN_DIFFERENCES: KnownDifference[] = [
       "Table t {\n  id int\n  indexes {\n    (id)// c\n    [unique]\n  }\n}\n",
       "Table t {\n  v text/* c */[pk]\n}\n",
       "Table t {\n  id int\n  indexes {\n    (id)/* c */[unique]\n  }\n}\n",
+      "Table a {\n  id int\n}\nDiagramView v {\n  Tables/* c */{ a }\n}\n",
     ],
   },
   {
@@ -643,6 +679,24 @@ describe("differential: MALFORMED is rejected by both parsers", () => {
     const names = new Set(MALFORMED.map((sample) => sample.name));
     expect([...allowed].filter((name) => !names.has(name))).toEqual([]);
     expect(KNOWN_DIFFERENCES.filter((difference) => difference.malformed && difference.ours !== "rejects")).toEqual([]);
+  });
+});
+
+/**
+ * Documents `@dbml/core` rejects only for a semantic error, one per code this
+ * package's newer constructs rely on in `SEMANTIC_CODES`: this package must
+ * accept them, and core's verdict must be `invalid`, not `rejects`. (The
+ * semantic checks themselves belong to `resolve()`.)
+ */
+const SEMANTIC_ONLY: { code: number; dbml: string }[] = [
+  { code: 3097, dbml: "Table a {\n  id int\n}\nDiagramView v {\n  Tables {\n    a\n    a\n  }\n}\n" },
+  { code: 3003, dbml: "DiagramView v {}\nDiagramView v {}\n" },
+];
+
+describe("differential: semantic-only errors are accepted here", () => {
+  it.each(SEMANTIC_ONLY.map((sample) => [sample.code, sample.dbml] as const))("%i: %j", (_, source) => {
+    expect(accepts(source)).toBe(true);
+    expect(coreVerdict(source)).toBe("invalid");
   });
 });
 

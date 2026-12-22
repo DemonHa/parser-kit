@@ -17,6 +17,12 @@ export type {
   Value,
 } from "./grammar/common";
 export type { Dep, DepEdge, DepEndpoint, DepItem, DepProperty } from "./grammar/dep";
+export type {
+  DiagramView,
+  DiagramViewBlock,
+  DiagramViewCategory,
+  DiagramViewEntry,
+} from "./grammar/diagram-view";
 export type { Enum, EnumValue } from "./grammar/enum";
 export type { FrontMatter, FrontMatterEntry, FrontMatterText } from "./grammar/front-matter";
 export type { TableGroup, TableGroupMember } from "./grammar/group";
