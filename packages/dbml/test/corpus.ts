@@ -2142,6 +2142,14 @@ export const MALFORMED: Sample[] = [
     dbml: "Table a {\n  id int\n}\nMetadata Table a as A {\n  k: 1\n}\n",
   },
 
+  // --- settings named after Object.prototype members ---
+  // `@dbml/core` 13.1.1 crashes on these (see `CORE_CRASHES` in the differential test).
+  {
+    category: "column-settings",
+    name: "column setting named constructor",
+    dbml: "Table t {\n  id int [constructor]\n}\n",
+  },
+
   // --- recovery: several errors in one document ---
   // Each holds errors after its first, and valid parts around them, so the
   // diagnostics golden pins what `diagnose` resynchronises at and what it keeps.

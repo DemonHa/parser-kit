@@ -707,11 +707,35 @@ describe("differential: more documents project the same with both parsers", () =
   it.for(named(PROJECTION_CASES))("%s", ([, sample], { skip }) => compareProjections(sample, skip));
 });
 
+/**
+ * `MALFORMED` entries `@dbml/core` 13.1.1 crashes on instead of rejecting:
+ * a setting named `constructor` or `__proto__` reaches an `Object.prototype`
+ * member in its own lookup tables (`i.push is not a function`). This package
+ * reads such a name as any unknown word (see `prototype-names.test.ts`). The
+ * test checks that core still crashes, so a fixed core moves the entry back to
+ * an ordinary comparison.
+ */
+const CORE_CRASHES = new Set(["column setting named constructor"]);
+
+describe("differential: @dbml/core crashes on settings named after Object.prototype members", () => {
+  it.each([
+    "Table t {\n  id int [constructor]\n}\n",
+    "Table t [__proto__: 1] {\n  id int\n}\n",
+    "Table t {\n  id int [constructor: 'x']\n}\n",
+  ])("%j", (source) => {
+    expect(() => coreVerdict(source)).toThrow(/@dbml\/core crashed/);
+  });
+});
+
 describe("differential: MALFORMED is rejected by both parsers", () => {
   const allowed = allowlist((difference) => difference.malformed);
 
   it.each(named(MALFORMED))("%s", (name, sample: Sample) => {
     expect(accepts(sample.dbml)).toBe(false);
+    if (CORE_CRASHES.has(name)) {
+      expect(() => coreVerdict(sample.dbml)).toThrow(/@dbml\/core crashed/);
+      return;
+    }
     // Unless it is a known difference, `@dbml/core` rejects it too.
     expect(coreParses(sample.dbml)).toBe(allowed.has(name));
   });

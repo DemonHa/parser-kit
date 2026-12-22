@@ -474,7 +474,7 @@ const readSetting = (ctx: Ctx, spec: SettingsSpec): Setting => {
     return ctx.croak(`Expected ${quoteList(names)} but found "${key.value}"`, key.span.start, key.span.end);
   };
   if (!isPunc(ctx.peek(), ":")) {
-    const flag = spec.flags[folded];
+    const flag = ownEntry(spec.flags, folded);
     if (flag !== undefined) return flag(ctx.spanFrom(start));
     if (spec.custom) return fail(ctx, '":"');
     // Without custom keys, words after a known key can only be a missing
@@ -486,7 +486,11 @@ const readSetting = (ctx: Ctx, spec: SettingsSpec): Setting => {
         .map((word) => word.value)
         .join(" ");
       const missing =
-        spec.flags[prefix] !== undefined ? '"," or "]"' : spec.values[prefix] !== undefined ? '":"' : null;
+        ownEntry(spec.flags, prefix) !== undefined
+          ? '"," or "]"'
+          : ownEntry(spec.values, prefix) !== undefined
+            ? '":"'
+            : null;
       if (missing !== null) {
         const next = words[n]!;
         return ctx.croak(
@@ -496,11 +500,11 @@ const readSetting = (ctx: Ctx, spec: SettingsSpec): Setting => {
         );
       }
     }
-    return spec.values[folded] !== undefined ? fail(ctx, '":"') : unknownKey();
+    return ownEntry(spec.values, folded) !== undefined ? fail(ctx, '":"') : unknownKey();
   }
-  if (spec.flags[folded] !== undefined) fail(ctx, '"," or "]"');
+  if (ownEntry(spec.flags, folded) !== undefined) fail(ctx, '"," or "]"');
   ctx.next();
-  const known = spec.values[folded];
+  const known = ownEntry(spec.values, folded);
   if (known !== undefined) return known(ctx, key, start);
   if (!spec.custom) return unknownKey();
   const value = (spec.customValue ?? readPropertyValue)(ctx);
