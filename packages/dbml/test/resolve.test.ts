@@ -374,7 +374,7 @@ Table s.likes {
 
   it("attaches records to their table, from its body or the top level, through an alias", () => {
     const doc = model(
-      "Table t {\n  a int\n  b int\n  records {\n    1, 2\n  }\n}\nTable u as U {\n  a int\n  b int\n}\nrecords U(b) {\n  3\n  ,\n}\n",
+      "Table t {\n  a int\n  b int\n  records {\n    1, 2\n  }\n}\nTable u as U {\n  a int\n  b int\n}\nrecords U(b) {\n  3\n}\n",
     );
     expect(table(doc, "t").records).toEqual({
       columns: ["a", "b"],
@@ -383,6 +383,10 @@ Table s.likes {
           fields: [
             { kind: "number", value: 1 },
             { kind: "number", value: 2 },
+          ],
+          values: [
+            { type: "integer", value: 1 },
+            { type: "integer", value: 2 },
           ],
         },
       ],
@@ -1351,5 +1355,92 @@ describe("resolve: a DiagramView's lines, as @dbml/core reads them", () => {
   it("keeps a * in Tables or Schemas over a later block", () => {
     expect(view("  Tables {\n    *\n  }\n  Tables {\n    t\n  }\n").tables).toEqual({ all: true, names: [] });
     expect(view("  Schemas {\n    *\n  }\n  Schemas {\n    public\n  }\n").schemas).toEqual({ all: true, names: [] });
+  });
+});
+
+describe("resolve: records", () => {
+  it.each([
+    [
+      "a row with too few values",
+      "Table t {\n  a int\n  b int\n}\nrecords t(a, b) {\n  1, 2\n  3\n}\n",
+      "This row has 1 value for 2 columns",
+      at(7, 2),
+    ],
+    [
+      "a row with too many values, in a block listing every column",
+      "Table t {\n  a int\n  records {\n    1, 2\n  }\n}\n",
+      "This row has 2 values for 1 column",
+      at(4, 4),
+    ],
+    [
+      "an unknown enum in a row",
+      "Table t {\n  a int\n}\nrecords t(a) {\n  e.x\n}\n",
+      'Enum "e" does not exist',
+      at(5, 2),
+    ],
+    [
+      "an unknown enum value in a row",
+      "enum s.e {\n  x\n}\nTable t {\n  a s.e\n}\nrecords t(a) {\n  s.e.y\n}\n",
+      'Enum "s.e" has no value "y"',
+      at(8, 6),
+    ],
+  ])("reports %s", (_, text, msg, start) => {
+    expect(errors(text)).toEqual([{ msg, start }]);
+  });
+
+  it("checks an enum value in a row even when the block's table doesn't resolve", () => {
+    expect(errors("records t(a) {\n  e.x\n}\n").map((error) => error.msg)).toEqual([
+      'Table "t" does not exist',
+      'Enum "e" does not exist',
+    ]);
+  });
+
+  it("accepts what @dbml/core accepts: values that don't fit their column, and rows of a block that lists no columns", () => {
+    expect(
+      errors(
+        "Table t {\n  a int [not null, unique]\n  b bool\n  c date\n}\nrecords t(a, b, c) {\n  'abc', 2, 'not a date'\n  null, 'maybe', 1\n  null, true, '2024-01-01'\n}\nTable u {\n  a int\n}\nrecords u() {\n  1, 2\n}\n",
+      ),
+    ).toEqual([]);
+  });
+
+  it("reads each value against its column's type, as @dbml/core types it", () => {
+    const doc = model(
+      "enum e {\n  x\n}\nTable t {\n  i int\n  b bool\n  v varchar\n  e e\n  u UUID\n  ts timestamp\n}\nrecords t(i, b, v, e, u, ts) {\n  -1.5, 'Yes', 1.50, e.x, 'id', '2024-01-01 10:00:00'\n  '7', 2, null, 'x', `gen()`, \n}\n",
+    );
+    expect(table(doc, "t").records!.rows.map((row) => row.values)).toEqual([
+      [
+        { type: "integer", value: -2 },
+        { type: "bool", value: true },
+        { type: "string", value: "1.5" },
+        { type: "string", value: "x" },
+        { type: "UUID", value: "id" },
+        // Kept as written; `@dbml/core` rewrites it to ISO form (`2024-01-01T10:00:00`).
+        { type: "datetime", value: "2024-01-01 10:00:00" },
+      ],
+      [
+        { type: "integer", value: "7" },
+        { type: "bool", value: "2" },
+        { type: "string", value: null },
+        { type: "string", value: "x" },
+        { type: "expression", value: "gen()" },
+        { type: "datetime", value: null },
+      ],
+    ]);
+  });
+});
+
+describe("resolve: records values @dbml/core keeps no value for", () => {
+  it("keeps an enum value's member name and a number's text in an enum-typed column", () => {
+    const doc = model("enum e {\n  x\n}\nTable t {\n  a e\n}\nrecords t(a) {\n  e.x\n  2\n  true\n}\n");
+    expect(table(doc, "t").records!.rows.map((row) => row.values[0])).toEqual([
+      { type: "string", value: "x" },
+      { type: "string", value: "2" },
+      { type: "string", value: "true" },
+    ]);
+  });
+
+  it('types a field with no column as "", keeping its text', () => {
+    const { model: doc } = resolved("Table t {\n  a int\n}\nrecords t() {\n  1\n}\n");
+    expect(doc.schemas[0]!.tables[0]!.records!.rows[0]!.values).toEqual([{ type: "", value: "1" }]);
   });
 });

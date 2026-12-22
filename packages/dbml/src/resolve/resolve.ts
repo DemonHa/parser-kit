@@ -16,6 +16,7 @@ import type {
   Metadata,
   Note,
   QualifiedName,
+  RecordField,
   Records,
   Relation,
   Setting,
@@ -40,6 +41,7 @@ import type {
   ModelProject,
   ModelProperty,
   ModelRecords,
+  ModelRecordValue,
   ModelRef,
   ModelSchema,
   ModelSource,
@@ -400,8 +402,11 @@ class Resolver {
   /** A default naming an enum value (`e.a`, `s.e.a`) must name a declared enum and one of its values. */
   private checkDefault(column: Column) {
     const setting = last(settingsOf(column.settings, "default"));
-    if (setting?.value.kind !== "enumConstant") return;
-    const path = setting.value.path;
+    if (setting?.value.kind === "enumConstant") this.checkEnumValue(setting.value.path);
+  }
+
+  /** An enum value (`e.a`, `s.e.a`), in a default or a records field, must name a declared enum and one of its values. */
+  private checkEnumValue(path: readonly Ident[]) {
     const member = path[path.length - 1]!;
     const enumName = path[path.length - 2]!;
     const schema = path.length === 3 ? path[0]!.value : null;
@@ -606,6 +611,8 @@ class Resolver {
     );
 
     for (const { records, entry } of blocks) {
+      for (const row of records.rows)
+        for (const field of row.fields) if (field.kind === "enumConstant") this.checkEnumValue(field.path);
       if (!entry) continue;
       const { table } = entry;
       if (table.records) {
@@ -632,9 +639,22 @@ class Resolver {
         listed.add(column.value);
       }
       if (!ok) continue;
+      const columns = records.columns?.map((column) => column.value) ?? table.columns.map((column) => column.name);
+      const byName = new Map(table.columns.map((column) => [column.name, column]));
+      // A block that lists no columns is left out by `@dbml/core`, its rows unchecked.
+      for (const row of records.rows)
+        if (columns.length > 0 && row.fields.length !== columns.length)
+          this.report(
+            `This row has ${row.fields.length} ${row.fields.length === 1 ? "value" : "values"} for ${columns.length} ${columns.length === 1 ? "column" : "columns"}`,
+            row.span,
+          );
       const block: ModelRecords = {
-        columns: records.columns?.map((column) => column.value) ?? table.columns.map((column) => column.name),
-        rows: records.rows.map((row) => ({ fields: copy(row.fields), source: source(row.span) })),
+        columns,
+        rows: records.rows.map((row) => ({
+          fields: copy(row.fields),
+          values: row.fields.map((field, index) => recordValue(field, byName.get(columns[index] ?? ""))),
+          source: source(row.span),
+        })),
         source: source(records.span),
       };
       table.records = block;
@@ -1287,6 +1307,76 @@ class Resolver {
     return result;
   }
 }
+
+// --- Records values ---
+
+// The column type names `@dbml/core` reads records values against: every
+// dialect's, matched in lowercase with single spaces.
+const words = (text: string) => new Set(text.split(","));
+const INTEGER_TYPES = words(
+  "bigint,bigint unsigned,bigserial,binary_integer,byteint,int,int unsigned,int2,int4,int8,integer,integer unsigned,mediumint,mediumint unsigned,pls_integer,serial,smallint,smallint unsigned,smallserial,tinyint,tinyint unsigned",
+);
+const REAL_TYPES = words(
+  "binary_double,binary_float,dec,dec unsigned,decimal,decimal unsigned,double,double precision,double precision unsigned,double unsigned,fixed,fixed unsigned,float,float unsigned,float4,float8,money,number,numeric,numeric unsigned,real,real unsigned,smallmoney",
+);
+const BOOL_TYPES = words("bit,bool,boolean");
+const STRING_TYPES = words(
+  "char,character,character varying,longtext,mediumtext,nchar,ntext,nvarchar,nvarchar2,string,text,tinytext,varchar,varchar2",
+);
+const DATETIME_TYPES = words(
+  "date,datetime,datetime2,smalldatetime,time,time with time zone,time without time zone,timestamp,timestamp with local time zone,timestamp with time zone,timestamp without time zone,timestamptz,timetz",
+);
+const TIME_TYPES = words("time,timetz,time with time zone,time without time zone");
+const TRUE_TEXTS = words("true,yes,y,t,1");
+const FALSE_TEXTS = words("false,no,n,f,0");
+
+/** A records field read against its column, as `@dbml/core` reads it (see `ModelRecordValue`). */
+const recordValue = (field: RecordField, column: ModelColumn | undefined): ModelRecordValue => {
+  const name = column?.type.name ?? "";
+  const key = name.toLowerCase().trim().replace(/\s+/g, " ");
+  // `@dbml/core` links a column to its enum here only when the type is written unqualified (`e` or an alias).
+  const isEnum = column?.type.enum != null && column.type.schema === null;
+  const type = isEnum
+    ? "string"
+    : INTEGER_TYPES.has(key)
+      ? "integer"
+      : REAL_TYPES.has(key)
+        ? "real"
+        : BOOL_TYPES.has(key)
+          ? "bool"
+          : STRING_TYPES.has(key)
+            ? "string"
+            : key === "date"
+              ? "date"
+              : TIME_TYPES.has(key)
+                ? "time"
+                : DATETIME_TYPES.has(key)
+                  ? "datetime"
+                  : name;
+  if (field.kind === "expression") return { type: "expression", value: field.value };
+  if (
+    field.kind === "null" ||
+    field.kind === "empty" ||
+    (field.kind === "string" && field.value === "" && !STRING_TYPES.has(key))
+  )
+    return { type, value: null };
+  // The field's text: a literal's, or none for an enum value.
+  const text = field.kind === "enumConstant" ? null : String(field.value);
+  const asWritten: ModelRecordValue = text === null ? { type: "expression", value: "" } : { type, value: text };
+  if (isEnum) return { type, value: field.kind === "enumConstant" ? field.path[field.path.length - 1]!.value : text };
+  if (INTEGER_TYPES.has(key) || REAL_TYPES.has(key)) {
+    if (field.kind !== "number") return asWritten;
+    return { type, value: type === "integer" ? Math.floor(field.value) : field.value };
+  }
+  if (BOOL_TYPES.has(key)) {
+    if (field.kind === "boolean") return { type, value: field.value };
+    if (field.kind === "number")
+      return field.value === 0 || field.value === 1 ? { type, value: field.value === 1 } : asWritten;
+    const lower = text?.toLowerCase() ?? "";
+    return TRUE_TEXTS.has(lower) ? { type, value: true } : FALSE_TEXTS.has(lower) ? { type, value: false } : asWritten;
+  }
+  return asWritten;
+};
 
 // --- Helpers ---
 
