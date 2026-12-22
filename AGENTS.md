@@ -37,7 +37,7 @@ pnpm bench:compare                # benchmarks against the committed baseline (n
 
 - **Tests live at the level the change lives** (lexer, combinator, pratt, rule, grammar), and a user-facing core feature is also exercised end to end in one of the grammars.
 - **Never regenerate a golden or snapshot to make a change pass.** The `parity.*.golden.json` and `stringify.*.golden.sql` files pin observable output byte for byte. When output is meant to move, regenerate with `pnpm test -- -u` (the `--` matters: a bare `-u` is swallowed by pnpm, which exits 0 without running anything) and call the diff out in the PR.
-- **Public API** is each package's `src/index.ts` (plus `packages/sql/src/postgres/index.ts` and core's `./print` entries). Changing it is a breaking change for npm consumers.
+- **Public API** is each package's `src/index.ts` (plus `packages/sql/src/postgres/index.ts`, `packages/dbml/src/resolve/index.ts` and core's `./print` entries). Changing it is a breaking change for npm consumers.
 - **Changesets.** Run `pnpm changeset` for every user-visible change to a published package; skip it for CI, tests, internal docs and agent tooling. The packages are pre-1.0: breaking changes and features are `minor`, fixes and docs `patch`.
 - **Size budgets** live in `scripts/verify-packages.sh`. Raising one is a decision to call out in the PR, with the before and after sizes.
 - Biome formats and lints everything not gitignored (2 spaces, 120 columns, double quotes); `*.golden.json` is excluded on purpose.

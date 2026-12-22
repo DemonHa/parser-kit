@@ -29,10 +29,11 @@ const ENTRIES = [
   { entry: "@parser-kit/sql/postgres", file: src("sql/src/postgres/index.ts"), skill: "parser-kit-sql" },
   { entry: "@parser-kit/sql/postgres/parser", file: src("sql/src/postgres/parser.ts"), skill: "parser-kit-sql" },
   { entry: "@parser-kit/dbml", file: src("dbml/src/index.ts"), skill: "parser-kit-dbml" },
+  { entry: "@parser-kit/dbml/resolve", file: src("dbml/src/resolve/index.ts"), skill: "parser-kit-dbml" },
 ];
 
-/** Modules whose exports are the AST node types, exempt as a group. */
-const AST_MODULES = [src("sql/src/postgres/ast.ts"), src("dbml/src/ast.ts")];
+/** Modules whose exports are the AST node types (and the DBML model's), exempt as a group. */
+const AST_MODULES = [src("sql/src/postgres/ast.ts"), src("dbml/src/ast.ts"), src("dbml/src/resolve/model.ts")];
 
 /** Exports a skill deliberately doesn't teach, per entry, with the reason. */
 const NOT_COVERED: Record<string, Record<string, string>> = {

@@ -1,0 +1,903 @@
+import { ParseError, type Span } from "@parser-kit/core";
+import type {
+  Column,
+  DataType,
+  DbmlDocument,
+  Element,
+  Endpoint,
+  Enum,
+  IndexEntry,
+  Note,
+  QualifiedName,
+  Records,
+  Relation,
+  Setting,
+  Table,
+  TableGroup,
+  TableItem,
+  TablePartial,
+  Value,
+} from "../ast";
+import type {
+  Cardinality,
+  DbmlModel,
+  ModelCheck,
+  ModelColumn,
+  ModelColumnType,
+  ModelEndpoint,
+  ModelEnum,
+  ModelIndex,
+  ModelProject,
+  ModelProperty,
+  ModelRecords,
+  ModelRef,
+  ModelSchema,
+  ModelSource,
+  ModelStickyNote,
+  ModelTable,
+  ModelTableGroup,
+} from "./model";
+
+// The semantic pass. It walks a parsed document once per concern (names,
+// partials and tables, records, refs, groups), builds the model and reports
+// what `@dbml/core`'s validator and model would reject, no more: the checks
+// mirror its own. An item that fails a check is reported and left out of the
+// model, and resolution goes on, so one mistake costs one error.
+//
+// Messages state the problem plainly (`Table "users" is defined twice`), as
+// `@dbml/core`'s validator words them; `Expected X but found Y` is for parse
+// errors. Each points at the offending name, or at the item when it has none.
+
+const PUBLIC = "public";
+
+/** Resolves a parsed document: its model, and the semantic errors in source order. */
+export function resolve(doc: DbmlDocument): { model: DbmlModel; errors: ParseError[] } {
+  const errors: ParseError[] = [];
+  const report = (msg: string, span: Span) => {
+    errors.push(new ParseError(msg, span.start, span.end));
+  };
+  const model = new Resolver(doc, report).run();
+  errors.sort((a, b) => a.start.row - b.start.row || a.start.col - b.start.col);
+  return { model, errors };
+}
+
+type Report = (msg: string, span: Span) => void;
+
+/**
+ * A copy of an AST value or span, so the model shares no object with the tree:
+ * changing one never changes the other. AST nodes are plain JSON.
+ */
+const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value));
+
+const source = (span: Span): ModelSource => ({ path: null, span: copy(span) });
+
+const key = (schema: string, name: string) => `${schema}\0${name}`;
+
+/** `"t"`, or `"s.t"` outside the `public` schema. */
+const display = (schema: string | null, name: string) =>
+  `"${schema === null || schema === PUBLIC ? "" : `${schema}.`}${name}"`;
+
+/** A table being built: the model entry plus what later passes look up. */
+interface Built {
+  table: ModelTable;
+  ast: Table;
+  /** Each final column's inline refs: the column, its settings' refs, and the partial it came from. */
+  inline: { column: ModelColumn; refs: RefSetting[]; partial: TablePartial | null }[];
+}
+
+type RefSetting = Extract<Setting, { kind: "ref" }>;
+
+/** An endpoint resolved to a table and existing columns. */
+interface Resolved {
+  table: ModelTable;
+  columns: string[];
+}
+
+class Resolver {
+  private readonly tables = new Map<string, Built>();
+  /** Table aliases, and the names of `public` tables, which share one namespace. */
+  private readonly tableAliases = new Map<string, Built>();
+  private readonly enums = new Map<string, ModelEnum>();
+  private readonly enumAliases = new Map<string, ModelEnum>();
+  /** Aliases alone, which `public.alias` also reaches. */
+  private readonly tableAliasesOnly = new Map<string, Built>();
+  private readonly enumAliasesOnly = new Map<string, ModelEnum>();
+  private readonly partials = new Map<string, TablePartial>();
+  /** A partial column's inline ref target, resolved once (and reported once) at the partial. */
+  private readonly partialTargets = new Map<RefSetting, Resolved | null>();
+
+  constructor(
+    private readonly doc: DbmlDocument,
+    private readonly report: Report,
+  ) {}
+
+  run(): DbmlModel {
+    const of = <T extends Element["type"]>(type: T) =>
+      this.doc.elements.filter((element): element is Extract<Element, { type: T }> => element.type === type);
+
+    for (const element of this.doc.elements) this.checkElementSettings(element);
+
+    const enums = new Map(of("enum").flatMap((element) => this.declareEnum(element).map((entry) => [element, entry])));
+    for (const partial of of("tablePartial")) this.declarePartial(partial);
+    const built = of("table").flatMap((table) => this.declareTable(table));
+    for (const entry of built) this.mergeTable(entry);
+    for (const partial of this.partials.values()) this.checkPartial(partial);
+    this.attachRecords(built, of("records"));
+
+    const schemas: ModelSchema[] = [];
+    const schemaOf = (name: string) => {
+      let schema = schemas.find((entry) => entry.name === name);
+      if (!schema) schemas.push((schema = { name, tables: [], enums: [] }));
+      return schema;
+    };
+    for (const element of this.doc.elements) {
+      if (element.type === "table") {
+        const entry = built.find((candidate) => candidate.ast === element);
+        if (entry) schemaOf(entry.table.schema).tables.push(entry.table);
+      } else if (element.type === "enum") {
+        const entry = enums.get(element);
+        if (entry) schemaOf(entry.schema).enums.push(entry);
+      }
+    }
+
+    return {
+      project: this.project(of("project")),
+      schemas,
+      refs: this.refs(built),
+      tableGroups: this.tableGroups(of("tableGroup")),
+      stickyNotes: this.stickyNotes(of("stickyNote")),
+    };
+  }
+
+  // --- Lookups ---
+
+  /**
+   * The table a name refers to. An unqualified name may be an alias, and so
+   * may a name in `public` (`public.U`), except where `@dbml/core` doesn't
+   * look (a table group member). Reports nothing.
+   */
+  private findTable(name: QualifiedName, publicAlias = true): Built | undefined {
+    if (name.schema === null) return this.tableAliases.get(name.name.value);
+    const found = this.tables.get(key(name.schema.value, name.name.value));
+    if (found || !publicAlias || name.schema.value !== PUBLIC) return found;
+    return this.tableAliasesOnly.get(name.name.value);
+  }
+
+  private lookUpTable(name: QualifiedName, publicAlias = true): Built | undefined {
+    const found = this.findTable(name, publicAlias);
+    if (!found) this.report(`Table ${display(name.schema?.value ?? null, name.name.value)} does not exist`, name.span);
+    return found;
+  }
+
+  /** The enum `schema.name` (an unqualified or `public` name may be an alias), if declared. */
+  private findEnum(schema: string | null, name: string): ModelEnum | undefined {
+    if (schema === null) return this.enumAliases.get(name);
+    const found = this.enums.get(key(schema, name));
+    return found ?? (schema === PUBLIC ? this.enumAliasesOnly.get(name) : undefined);
+  }
+
+  // --- Settings ---
+
+  /** Every settings list of an element, checked for repeats and for `null` with `not null`. */
+  private checkElementSettings(element: Element) {
+    const lists: Setting[][] = [];
+    const columns = (items: readonly TableItem[]) => {
+      for (const item of items) {
+        if (item.type === "column") lists.push(item.settings);
+        else if (item.type === "indexes" || item.type === "checks")
+          for (const entry of item.entries) lists.push(entry.settings);
+        else if (item.type === "records") lists.push(item.settings);
+      }
+    };
+    switch (element.type) {
+      case "table":
+      case "tablePartial":
+        lists.push(element.settings);
+        columns(element.items);
+        break;
+      case "enum":
+        for (const value of element.values) lists.push(value.settings);
+        break;
+      case "ref":
+      case "tableGroup":
+      case "stickyNote":
+      case "records":
+        lists.push(element.settings);
+        break;
+      case "project":
+        break;
+    }
+    for (const settings of lists) this.checkSettings(settings);
+  }
+
+  /**
+   * Repeated settings, `null` with `not null`, and colour literals (`#…`) that
+   * aren't 3 or 6 hex digits, as a custom property's value too.
+   */
+  private checkSettings(settings: readonly Setting[]) {
+    const seen = new Set<string>();
+    for (const setting of settings) {
+      if (setting.kind === "property" && setting.value.kind === "color" && !isHexColor(setting.value.value))
+        this.report(badColor(setting.key.value.toLowerCase(), setting.value.value), setting.value.span);
+      const name = settingKey(setting);
+      if (name === null) continue;
+      if (seen.has(name)) {
+        const written = setting.kind === "pk" ? setting.spelling : name;
+        this.report(`"${written}" is set more than once`, setting.span);
+      }
+      seen.add(name);
+      if (setting.kind === "null" && seen.has(setting.not ? "null" : "not null"))
+        this.report(`"null" and "not null" can't both be set`, setting.span);
+    }
+  }
+
+  /** A known colour setting's value; `null` when it is invalid (`checkSettings` reports it). */
+  private color(settings: readonly Setting[], name: string): string | null {
+    return settingText(settings, name, (text) => isHexColor(text) || text === "none");
+  }
+
+  // --- Enums ---
+
+  private declareEnum(element: Enum): ModelEnum[] {
+    const schema = element.name.schema?.value ?? PUBLIC;
+    const name = element.name.name.value;
+    const values: ModelEnum["values"] = [];
+    for (const value of element.values) {
+      if (values.some((other) => other.name === value.name.value)) {
+        this.report(
+          `Enum value "${value.name.value}" is defined twice in enum ${display(schema, name)}`,
+          value.name.span,
+        );
+        continue;
+      }
+      values.push({ name: value.name.value, note: noteOf(value.settings), source: source(value.span) });
+    }
+    if (element.values.length === 0) this.report(`Enum ${display(schema, name)} has no values`, element.name.span);
+    const entry: ModelEnum = {
+      schema,
+      name,
+      alias: element.alias?.value ?? null,
+      values,
+      source: source(element.span),
+    };
+
+    if (this.enums.has(key(schema, name)) || (schema === PUBLIC && this.enumAliases.has(name))) {
+      this.report(`Enum ${display(schema, name)} is defined twice`, element.name.span);
+      return [];
+    }
+    this.enums.set(key(schema, name), entry);
+    if (schema === PUBLIC) this.enumAliases.set(name, entry);
+    if (element.alias) {
+      // An alias may repeat the enum's own name.
+      const taken = this.enumAliases.get(element.alias.value);
+      if (taken && taken !== entry) {
+        this.report(`Enum alias "${element.alias.value}" is already a name in use`, element.alias.span);
+        entry.alias = null;
+      } else {
+        this.enumAliases.set(element.alias.value, entry);
+        this.enumAliasesOnly.set(element.alias.value, entry);
+      }
+    }
+    return [entry];
+  }
+
+  // --- Partials and tables ---
+
+  private declarePartial(partial: TablePartial) {
+    const name = partial.name.value;
+    if (this.partials.has(name)) {
+      this.report(`TablePartial "${name}" is defined twice`, partial.name.span);
+      return;
+    }
+    this.partials.set(name, partial);
+  }
+
+  private declareTable(table: Table): Built[] {
+    const schema = table.name.schema?.value ?? PUBLIC;
+    const name = table.name.name.value;
+    if (this.tables.has(key(schema, name)) || (schema === PUBLIC && this.tableAliases.has(name))) {
+      this.report(`Table ${display(schema, name)} is defined twice`, table.name.span);
+      return [];
+    }
+    const entry: Built = {
+      ast: table,
+      inline: [],
+      table: {
+        schema,
+        name,
+        alias: table.alias?.value ?? null,
+        columns: [],
+        indexes: [],
+        checks: [],
+        note: null,
+        headerColor: null,
+        properties: customProperties(table.settings, ["headercolor"]),
+        records: null,
+        source: source(table.span),
+      },
+    };
+    this.tables.set(key(schema, name), entry);
+    if (schema === PUBLIC) this.tableAliases.set(name, entry);
+    if (table.alias) {
+      // An alias may repeat the table's own name.
+      const taken = this.tableAliases.get(table.alias.value);
+      if (taken && taken !== entry) {
+        this.report(`Table alias "${table.alias.value}" is already a name in use`, table.alias.span);
+        entry.table.alias = null;
+      } else {
+        this.tableAliases.set(table.alias.value, entry);
+        this.tableAliasesOnly.set(table.alias.value, entry);
+      }
+    }
+    return [entry];
+  }
+
+  /**
+   * A table's or a partial's own columns, with repeats reported and left out.
+   * A table's enum defaults are checked; `@dbml/core` doesn't check a partial's.
+   */
+  private ownColumns(items: readonly TableItem[], owner: string, checkDefaults: boolean): Map<string, Column> {
+    const columns = new Map<string, Column>();
+    for (const item of items) {
+      if (item.type !== "column") continue;
+      if (columns.has(item.name.value)) {
+        this.report(`Column "${item.name.value}" is defined twice in ${owner}`, item.name.span);
+        continue;
+      }
+      columns.set(item.name.value, item);
+    }
+    if (checkDefaults) for (const column of columns.values()) this.checkDefault(column);
+    return columns;
+  }
+
+  /** A default naming an enum value (`e.a`, `s.e.a`) must name a declared enum and one of its values. */
+  private checkDefault(column: Column) {
+    const setting = last(settingsOf(column.settings, "default"));
+    if (setting?.value.kind !== "enumConstant") return;
+    const path = setting.value.path;
+    const member = path[path.length - 1]!;
+    const enumName = path[path.length - 2]!;
+    const schema = path.length === 3 ? path[0]!.value : null;
+    const found = this.findEnum(schema, enumName.value);
+    if (!found) this.report(`Enum ${display(schema, enumName.value)} does not exist`, enumName.span);
+    else if (!found.values.some((value) => value.name === member.value))
+      this.report(`Enum ${display(found.schema, found.name)} has no value "${member.value}"`, member.span);
+  }
+
+  /** Repeated `Note` items in a body: one is allowed. */
+  private checkNotes(items: readonly { type: string }[], owner: string) {
+    const notes = items.filter((item): item is Note => item.type === "note");
+    for (const note of notes.slice(1)) this.report(`${owner} has more than one note`, note.span);
+  }
+
+  /** An index's columns must exist in `columns`, appear once, and not be `desc` in a primary key index. */
+  private checkIndexes(items: readonly TableItem[], columns: ReadonlySet<string>, owner: string) {
+    for (const item of items) {
+      if (item.type !== "indexes") continue;
+      for (const entry of item.entries) {
+        const pk = entry.settings.some((setting) => setting.kind === "pk");
+        const seen = new Set<string>();
+        for (const column of indexColumns(entry)) {
+          if (pk && column.order === "desc")
+            this.report("A primary key index can't sort a column in descending order", column.span);
+          if (column.kind !== "column") continue;
+          const name = column.name.value;
+          if (!columns.has(name)) this.report(`Column "${name}" does not exist in ${owner}`, column.name.span);
+          else if (seen.has(name)) this.report(`Column "${name}" appears twice in this index`, column.name.span);
+          seen.add(name);
+        }
+      }
+    }
+  }
+
+  /**
+   * Merges a table's partials into it, as `@dbml/core` merges them: a
+   * partial's columns take the place of its injection; a column the table
+   * defines wins over a partial's of the same name, and among partials the
+   * last injected wins; `note` and `headercolor` follow the same precedence;
+   * the partials' indexes and checks come first, the last injected first.
+   */
+  private mergeTable(entry: Built) {
+    const { ast, table } = entry;
+    const owner = `table ${display(table.schema, table.name)}`;
+    const own = this.ownColumns(ast.items, owner, true);
+    this.checkNotes(ast.items, `Table ${display(table.schema, table.name)}`);
+
+    // Each injection's partial; an unknown or repeated one is reported and adds nothing.
+    const injected = new Map<TableItem, TablePartial>();
+    const injectedNames = new Set<string>();
+    let unknownPartial = false;
+    for (const item of ast.items) {
+      if (item.type !== "partialInjection") continue;
+      const partial = this.partials.get(item.name.value);
+      if (!partial) {
+        this.report(`TablePartial "${item.name.value}" does not exist`, item.name.span);
+        unknownPartial = true;
+      } else if (injectedNames.has(item.name.value))
+        this.report(`TablePartial "${item.name.value}" is injected twice`, item.name.span);
+      else injected.set(item, partial);
+      injectedNames.add(item.name.value);
+    }
+    const lastFirst = [...injected].reverse();
+
+    // Which injection supplies each column name the table doesn't define.
+    const taken = new Set(own.keys());
+    const supplier = new Map<string, TableItem>();
+    for (const [item, partial] of lastFirst)
+      for (const column of partialColumns(partial))
+        if (!taken.has(column.name.value)) {
+          taken.add(column.name.value);
+          supplier.set(column.name.value, item);
+        }
+
+    for (const item of ast.items) {
+      if (item.type === "column") {
+        if (own.get(item.name.value) !== item) continue;
+        const column = this.column(item, null);
+        table.columns.push(column);
+        entry.inline.push({ column, refs: settingsOf(item.settings, "ref"), partial: null });
+      }
+      const partial = injected.get(item);
+      if (!partial) continue;
+      for (const ast of partialColumns(partial)) {
+        if (supplier.get(ast.name.value) !== item) continue;
+        const column = this.column(ast, partial.name.value);
+        table.columns.push(column);
+        entry.inline.push({ column, refs: settingsOf(ast.settings, "ref"), partial });
+      }
+    }
+
+    const partialBodies = lastFirst.map(([, partial]) => partial);
+    // Each body (each partial, the last injected first, then the table) adds
+    // its indexes, then, when two or more of its own columns are `pk`, a
+    // primary key index over them. Those columns, where they reach the table,
+    // lose their own flag. A column the table shadows still counts for its
+    // partial's index, as `@dbml/core` builds it.
+    const bodyIndexes = (items: readonly TableItem[], partial: string | null, span: Span): ModelIndex[] => {
+      const result = indexes(items);
+      const pk = items.filter((item): item is Column => item.type === "column" && isPk(item));
+      const names = [...new Set(pk.map((column) => column.name.value))];
+      if (names.length < 2) return result;
+      result.push({
+        columns: names.map((name) => ({ kind: "column", value: name, order: null })),
+        name: null,
+        type: null,
+        unique: false,
+        pk: true,
+        note: null,
+        source: source(span),
+      });
+      for (const column of table.columns)
+        if (column.partial === partial && names.includes(column.name)) column.pk = false;
+      return result;
+    };
+    table.indexes = [
+      ...partialBodies.flatMap((partial) => bodyIndexes(partial.items, partial.name.value, partial.span)),
+      ...bodyIndexes(ast.items, null, ast.span),
+    ];
+    table.checks = [
+      ...partialBodies.flatMap((partial) =>
+        checks(partial.items).map((check) => ({
+          ...check,
+          name: check.name === null ? null : `${table.name}.${check.name}`,
+        })),
+      ),
+      ...checks(ast.items),
+    ];
+    const fromPartials = <T>(pick: (partial: TablePartial) => T | null): T | null =>
+      partialBodies.map(pick).find((value) => value !== null) ?? null;
+    table.note =
+      bodyNote(ast.items, ast.settings) ?? fromPartials((partial) => bodyNote(partial.items, partial.settings));
+    table.headerColor =
+      this.color(ast.settings, "headercolor") ?? fromPartials((partial) => this.color(partial.settings, "headercolor"));
+
+    this.checkIndexes(ast.items, new Set(table.columns.map((column) => column.name)), owner);
+    if (table.columns.length === 0 && !unknownPartial)
+      this.report(`Table ${display(table.schema, table.name)} has no columns`, ast.name.span);
+  }
+
+  /** A partial's own checks, made once whether or not a table injects it. */
+  private checkPartial(partial: TablePartial) {
+    const owner = `table partial "${partial.name.value}"`;
+    const columns = this.ownColumns(partial.items, owner, false);
+    this.checkNotes(partial.items, `TablePartial "${partial.name.value}"`);
+    this.checkIndexes(partial.items, new Set(columns.keys()), owner);
+    for (const column of columns.values())
+      for (const ref of settingsOf(column.settings, "ref")) this.partialTargets.set(ref, this.target(ref.target));
+  }
+
+  private column(column: Column, partial: string | null): ModelColumn {
+    const { settings } = column;
+    const nullSetting = last(settingsOf(settings, "null"));
+    const defaultSetting = last(settingsOf(settings, "default"));
+    return {
+      name: column.name.value,
+      type: this.columnType(column.dataType),
+      pk: isPk(column),
+      unique: settings.some((setting) => setting.kind === "unique"),
+      notNull: nullSetting ? nullSetting.not : null,
+      increment: settings.some((setting) => setting.kind === "increment"),
+      default: defaultSetting ? copy(defaultSetting.value) : null,
+      note: noteOf(settings),
+      checks: settingsOf(settings, "check").map((check) => ({
+        expression: check.expression.value,
+        source: source(check.span),
+      })),
+      properties: customProperties(settings, []),
+      partial,
+      source: source(column.span),
+    };
+  }
+
+  private columnType(dataType: DataType): ModelColumnType {
+    const schema = dataType.name.schema?.value ?? null;
+    const name = dataType.name.name.value;
+    const found = this.findEnum(schema, name);
+    return {
+      schema,
+      name,
+      args: dataType.args?.map(typeArg) ?? null,
+      arraySizes: dataType.arraySizes.map((size) => size?.value ?? null),
+      enum: found ? { schema: found.schema, name: found.name } : null,
+    };
+  }
+
+  // --- Records ---
+
+  /** Gives each table its records block, from its body or the top level; a table takes one. */
+  private attachRecords(built: readonly Built[], topLevel: readonly Records[]) {
+    const blocks: { records: Records; entry: Built | undefined }[] = [];
+    for (const entry of built)
+      for (const item of entry.ast.items) if (item.type === "records") blocks.push({ records: item, entry });
+    for (const records of topLevel) {
+      if (records.table === null) throw new Error("a top-level records block names its table");
+      blocks.push({ records, entry: this.lookUpTable(records.table) });
+    }
+    blocks.sort(
+      (a, b) =>
+        a.records.span.start.row - b.records.span.start.row || a.records.span.start.col - b.records.span.start.col,
+    );
+
+    for (const { records, entry } of blocks) {
+      if (!entry) continue;
+      const { table } = entry;
+      if (table.records) {
+        this.report(
+          `Table ${display(table.schema, table.name)} has more than one records block`,
+          records.table?.span ?? records.span,
+        );
+        continue;
+      }
+      const names = new Set(table.columns.map((column) => column.name));
+      let ok = true;
+      const listed = new Set<string>();
+      for (const column of records.columns ?? []) {
+        if (!names.has(column.value)) {
+          this.report(
+            `Column "${column.value}" does not exist in table ${display(table.schema, table.name)}`,
+            column.span,
+          );
+          ok = false;
+        } else if (records.table !== null && listed.has(column.value)) {
+          this.report(`Column "${column.value}" is listed twice in this records block`, column.span);
+          ok = false;
+        }
+        listed.add(column.value);
+      }
+      if (!ok) continue;
+      const block: ModelRecords = {
+        columns: records.columns?.map((column) => column.value) ?? table.columns.map((column) => column.name),
+        rows: records.rows.map((row) => ({ fields: copy(row.fields), source: source(row.span) })),
+        source: source(records.span),
+      };
+      table.records = block;
+    }
+  }
+
+  // --- Refs ---
+
+  /** An endpoint's table and columns, reported and `null` when either doesn't exist. */
+  private target(end: Endpoint): Resolved | null {
+    const found = this.lookUpTable(end.table);
+    if (!found) return null;
+    const names = new Set(found.table.columns.map((column) => column.name));
+    let ok = true;
+    for (const column of end.columns)
+      if (!names.has(column.value)) {
+        this.report(
+          `Column "${column.value}" does not exist in table ${display(found.table.schema, found.table.name)}`,
+          column.span,
+        );
+        ok = false;
+      }
+    return ok ? { table: found.table, columns: end.columns.map((column) => column.value) } : null;
+  }
+
+  private refs(built: readonly Built[]): ModelRef[] {
+    const refs: ModelRef[] = [];
+    const seen = new Set<string>();
+    /** Adds a ref; one a partial injects is dropped silently when another ref has its endpoints. */
+    const add = (ref: ModelRef, span: Span, injected = false) => {
+      const [left, right] = ref.endpoints;
+      if (left.columns.length !== right.columns.length) {
+        this.report("The two endpoints of a ref have different numbers of columns", span);
+        return;
+      }
+      const ends = ref.endpoints.map((end) => JSON.stringify([end.schema, end.table, [...end.columns].sort()])).sort();
+      if (ends[0] === ends[1]) {
+        this.report("The two endpoints of a ref are the same", span);
+        return;
+      }
+      const pair = ends.join("\0");
+      if (seen.has(pair)) {
+        if (!injected) this.report("Another ref already connects these endpoints", span);
+        return;
+      }
+      seen.add(pair);
+      refs.push(ref);
+    };
+
+    // `@dbml/core` adds the refs partials inject after every other ref.
+    const injected: [ModelRef, Span][] = [];
+    const byTable = new Map(built.map((entry) => [entry.ast, entry]));
+    for (const element of this.doc.elements) {
+      if (element.type === "ref") {
+        const left = this.target(element.left);
+        const right = this.target(element.right);
+        if (!left || !right) continue;
+        const [l, r] = cardinalities(element.relation);
+        const { settings } = element;
+        const action = (on: "delete" | "update") =>
+          last(settingsOf(settings, "action").filter((setting) => setting.on === on))?.action ?? null;
+        add(
+          {
+            name: element.name?.value ?? null,
+            endpoints: [endpoint(left, l), endpoint(right, r)],
+            foreignKey: foreignKey(element.relation, 1),
+            inline: false,
+            onDelete: action("delete"),
+            onUpdate: action("update"),
+            color: this.color(settings, "color"),
+            inactive: settings.some((setting) => setting.kind === "inactive"),
+            note: noteOf(settings),
+            properties: customProperties(settings, ["color"]),
+            source: source(element.span),
+          },
+          element.span,
+        );
+        continue;
+      }
+      const entry = element.type === "table" ? byTable.get(element) : undefined;
+      if (!entry) continue;
+      for (const { column, refs: settings, partial } of entry.inline)
+        for (const setting of settings) {
+          const other = partial ? this.partialTargets.get(setting) : this.target(setting.target);
+          if (!other) continue;
+          const [l, r] = cardinalities(setting.relation);
+          const own: Resolved = { table: entry.table, columns: [column.name] };
+          const ref: ModelRef = {
+            name: null,
+            endpoints: [endpoint(own, l), endpoint(other, r)],
+            foreignKey: foreignKey(setting.relation, 0),
+            inline: true,
+            onDelete: null,
+            onUpdate: null,
+            color: null,
+            inactive: false,
+            note: null,
+            properties: [],
+            source: source(setting.span),
+          };
+          if (partial) injected.push([ref, setting.span]);
+          else add(ref, setting.span);
+        }
+    }
+    for (const [ref, span] of injected) add(ref, span, true);
+    return refs;
+  }
+
+  // --- Other elements ---
+
+  private project(projects: readonly Extract<Element, { type: "project" }>[]): ModelProject | null {
+    for (const extra of projects.slice(1))
+      this.report("A document can have only one Project", extra.name?.span ?? extra.span);
+    const project = projects[0];
+    if (!project) return null;
+    let note: string | null = null;
+    const properties: ModelProject["properties"] = [];
+    for (const item of project.items) {
+      if (item.type === "note") note = item.value.value;
+      else properties.push({ name: item.key.value, value: item.value.value, source: source(item.span) });
+    }
+    return {
+      name: project.name?.value ?? null,
+      databaseType:
+        last(properties.filter((property) => property.name.toLowerCase() === "database_type"))?.value ?? null,
+      note,
+      properties,
+      source: source(project.span),
+    };
+  }
+
+  private tableGroups(groups: readonly TableGroup[]): ModelTableGroup[] {
+    const result: ModelTableGroup[] = [];
+    const names = new Set<string>();
+    const groupOf = new Map<ModelTable, string>();
+    for (const group of groups) {
+      const name = group.name.value;
+      this.checkNotes(group.items, `TableGroup "${name}"`);
+      if (names.has(name)) {
+        this.report(`TableGroup "${name}" is defined twice`, group.name.span);
+        continue;
+      }
+      names.add(name);
+      const tables: ModelTableGroup["tables"] = [];
+      for (const item of group.items) {
+        if (item.type !== "member") continue;
+        const found = this.lookUpTable(item, false);
+        if (!found) continue;
+        const { table } = found;
+        const other = groupOf.get(table);
+        if (other !== undefined) {
+          this.report(`Table ${display(table.schema, table.name)} is already in table group "${other}"`, item.span);
+          continue;
+        }
+        groupOf.set(table, name);
+        tables.push({ schema: table.schema, name: table.name });
+      }
+      result.push({
+        name,
+        note: bodyNote(group.items, group.settings),
+        color: this.color(group.settings, "color"),
+        properties: customProperties(group.settings, ["color"]),
+        tables,
+        source: source(group.span),
+      });
+    }
+    return result;
+  }
+
+  private stickyNotes(notes: readonly Extract<Element, { type: "stickyNote" }>[]): ModelStickyNote[] {
+    const result: ModelStickyNote[] = [];
+    for (const note of notes) {
+      const name = note.name.name.value;
+      const color = this.color(note.settings, "color");
+      if (result.some((other) => other.name === name)) {
+        this.report(`Note "${name}" is defined twice`, note.name.span);
+        continue;
+      }
+      result.push({ name, content: note.value.value, color, source: source(note.span) });
+    }
+    return result;
+  }
+}
+
+// --- Helpers ---
+
+const last = <T>(items: readonly T[]): T | undefined => items[items.length - 1];
+
+type SettingOf<K extends Setting["kind"]> = Extract<Setting, { kind: K }>;
+
+const settingsOf = <K extends Setting["kind"]>(settings: readonly Setting[], kind: K): SettingOf<K>[] =>
+  settings.filter((setting): setting is SettingOf<K> => setting.kind === kind);
+
+/** What a setting is called when it repeats; `null` for the settings that may repeat (`ref`, `check`). */
+const settingKey = (setting: Setting): string | null => {
+  switch (setting.kind) {
+    case "ref":
+    case "check":
+      return null;
+    case "null":
+      return setting.not ? "not null" : "null";
+    case "action":
+      return setting.on;
+    case "property":
+      return setting.key.value.toLowerCase();
+    default:
+      return setting.kind;
+  }
+};
+
+const isPk = (column: Column) => column.settings.some((setting) => setting.kind === "pk");
+
+const noteOf = (settings: readonly Setting[]): string | null => last(settingsOf(settings, "note"))?.value.value ?? null;
+
+/** A body's note: a `Note` item wins over a `note:` setting. */
+const bodyNote = (items: readonly { type: string }[], settings: readonly Setting[]): string | null =>
+  last(items.filter((item): item is Note => item.type === "note"))?.value.value ?? noteOf(settings);
+
+const isHexColor = (text: string) => /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(text);
+
+const badColor = (name: string, text: string) => `"${name}" must be a color, # and 3 or 6 hex digits, not "${text}"`;
+
+/** The text of a known `key: value` property, when `valid` takes it. */
+const settingText = (settings: readonly Setting[], name: string, valid: (text: string) => boolean = () => true) => {
+  const setting = last(settingsOf(settings, "property").filter((property) => property.key.value === name));
+  if (!setting) return null;
+  const { value } = setting;
+  const text = value.kind === "identifier" ? value.value.value : "value" in value ? String(value.value) : null;
+  return text !== null && valid(text) ? text : null;
+};
+
+/** The custom properties among `settings`, named in lowercase; `known` lists the keys that aren't custom. */
+const customProperties = (settings: readonly Setting[], known: readonly string[]): ModelProperty[] => {
+  const result: ModelProperty[] = [];
+  for (const setting of settingsOf(settings, "property"))
+    if (!known.includes(setting.key.value))
+      result.push({ name: setting.key.value.toLowerCase(), value: copy(setting.value), source: source(setting.span) });
+  return result;
+};
+
+const typeArg = (value: Value): string => {
+  switch (value.kind) {
+    case "number":
+      return value.raw ?? String(value.value);
+    case "identifier":
+      return value.value.value;
+    case "enumConstant":
+      return value.path.map((part) => part.value).join(".");
+    case "null":
+      return "null";
+    default:
+      return String(value.value);
+  }
+};
+
+const partialColumns = (partial: TablePartial): Column[] => {
+  const seen = new Set<string>();
+  return partial.items.filter((item): item is Column => {
+    if (item.type !== "column" || seen.has(item.name.value)) return false;
+    seen.add(item.name.value);
+    return true;
+  });
+};
+
+const indexColumns = (entry: IndexEntry) =>
+  entry.fields.flatMap((field) => (field.kind === "composite" ? field.columns : [field]));
+
+const indexes = (items: readonly TableItem[]): ModelIndex[] =>
+  items.flatMap((item) =>
+    item.type === "indexes"
+      ? item.entries.map((entry) => ({
+          columns: indexColumns(entry).map((column) =>
+            column.kind === "column"
+              ? { kind: "column" as const, value: column.name.value, order: column.order }
+              : { kind: "expression" as const, value: column.expression.value, order: column.order },
+          ),
+          name: settingText(entry.settings, "name"),
+          type: settingText(entry.settings, "type"),
+          unique: entry.settings.some((setting) => setting.kind === "unique"),
+          pk: entry.settings.some((setting) => setting.kind === "pk"),
+          note: noteOf(entry.settings),
+          source: source(entry.span),
+        }))
+      : [],
+  );
+
+const checks = (items: readonly TableItem[]): ModelCheck[] =>
+  items.flatMap((item) =>
+    item.type === "checks"
+      ? item.entries.map((entry) => ({
+          name: settingText(entry.settings, "name"),
+          expression: entry.expression.value,
+          source: source(entry.span),
+        }))
+      : [],
+  );
+
+const cardinalities = (relation: Relation): [Cardinality, Cardinality] => {
+  const [left, right]: ["1" | "*", "1" | "*"] =
+    relation.op === ">" ? ["*", "1"] : relation.op === "<" ? ["1", "*"] : relation.op === "-" ? ["1", "1"] : ["*", "*"];
+  return [relation.leftOptional ? `0..${left}` : left, relation.rightOptional ? `0..${right}` : right];
+};
+
+/** Which endpoint holds the foreign key; `oneToOne` is the side that does for `-`. */
+const foreignKey = (relation: Relation, oneToOne: 0 | 1): 0 | 1 | null =>
+  relation.op === ">" ? 0 : relation.op === "<" ? 1 : relation.op === "-" ? oneToOne : null;
+
+const endpoint = ({ table, columns }: Resolved, relation: Cardinality): ModelEndpoint => ({
+  schema: table.schema,
+  table: table.name,
+  columns,
+  relation,
+});

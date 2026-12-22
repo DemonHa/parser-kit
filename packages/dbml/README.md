@@ -7,8 +7,9 @@ A fast, typed [DBML](https://dbml.dbdiagram.io/docs/) parser for JavaScript and 
 - **The DBML language as [`@dbml/core`](https://www.npmjs.com/package/@dbml/core) 13 reads it:** `Project`, `Table`, `Ref`, `Enum`, indexes and checks, `TableGroup`, sticky notes, `TablePartial` and `records`. A differential test holds it to `@dbml/core` 13.1.1, and the few deliberate [differences](#differences-from-dbmlcore) are listed below.
 - **Fast.** About 2× faster than `@dbml/parse`'s lex and parse stage, and 10–22× faster than `@dbml/core`'s `Parser.parse`, which also validates and builds a model. See [Benchmarks](#benchmarks).
 - **Recovers from errors.** `dbml.diagnose` reports every error it finds and keeps the rest of the document: a bad setting, line or element is dropped, not the whole file.
+- **Resolves, when you ask.** `resolve()`, on its own `@parser-kit/dbml/resolve` entry, turns a document into `@dbml/core`'s model (partials merged, aliases and refs resolved, schemas defaulted) and reports what `@dbml/core`'s validator would. See [Resolving](#resolving).
 - **Typed.** Every element, table item, setting and value is a discriminated union member (`Element`, `TableItem`, `Setting`, `Value`, …), exported for `switch (node.type)` or `switch (node.kind)`.
-- **Small.** About 13 KB minified and gzipped, `@parser-kit/core` included, with no other dependencies.
+- **Small.** About 13 KB minified and gzipped, `@parser-kit/core` included, with no other dependencies. `resolve()` adds about 5 KB, and only to bundles that import it.
 - **Dual ESM / CommonJS**, with type declarations. Node 18 or later.
 
 ## Install
@@ -29,6 +30,7 @@ pnpm add @parser-kit/dbml
 | `dbml.diagnose(text)` | The same, but recovers: returns `{ ast: DbmlDocument, errors: ParseError[] }` |
 | `dbmlLexer` | The lexer, comments included, for highlighters: a `Lexer<DbmlTokenType>` from `@parser-kit/core` |
 | AST types | `DbmlDocument`, `Element`, `Table`, `Column`, `Ref`, `Setting`, `Value`, … (type-only exports) |
+| `resolve(doc)` | From `@parser-kit/dbml/resolve`: the document's model and its semantic errors, `{ model: DbmlModel, errors: ParseError[] }`. See [Resolving](#resolving) |
 
 ```ts
 import { dbml } from "@parser-kit/dbml";
@@ -144,7 +146,7 @@ if (table?.type === "table") stripSpans(table.items[0]);
 - **Settings** are an ordered list in source order, duplicates kept. Known flags and keys have their own `kind` (`pk`, `null`, `unique`, `default`, `note`, `ref`, `action`, `check`, …); other `key: value` settings, and known ones that only carry a value (`headercolor`, `color`, an index's `name` and `type`, a check's `name`), are `{ kind: "property", key, value }`.
 - **Absent fields** are `null` or `[]` (`alias: null`, `args: null` without parentheses). Optional flags are `?: true`, present only when set (`quoted`, `multiline`, `leftOptional`, …); a few yes/no fields are plain booleans, always present (`not` on a `null` setting, `composite` on an endpoint).
 - **Comments are not kept.** `dbmlLexer` still emits them as `comment` tokens.
-- **Nothing is resolved.** This is a syntax tree: schemas are not defaulted, partials are not merged, and refs, enum types, group members and records targets are not checked against the tables they name.
+- **Nothing is resolved in the tree.** It is a syntax tree: schemas are not defaulted, partials are not merged, and refs, enum types, group members and records targets are not checked against the tables they name. [`resolve()`](#resolving) does that.
 
 ## Error recovery
 
@@ -162,11 +164,53 @@ Junk after a complete item (`id int pk junk`) keeps the item and reports the jun
 
 Recovery is a best effort. Some errors take more with them than you might expect: a missing `}` makes the elements after it read as lines of that body, and a list left open (`[` or `(` with no closer) runs until the next brace, because line breaks don't end a list.
 
+## Resolving
+
+`resolve` is the semantic pass. It lives on its own entry, `@parser-kit/dbml/resolve`, so a bundle that only parses leaves it out. It takes a parsed document and returns what the document means, as `@dbml/core`'s model reads it, with the errors `@dbml/core`'s validator would report:
+
+```ts
+import { dbml } from "@parser-kit/dbml";
+import { resolve } from "@parser-kit/dbml/resolve";
+
+const { model, errors } = resolve(
+  dbml.parse(`
+TablePartial stamps {
+  created_at timestamp
+}
+
+Table users as U {
+  id integer [pk]
+  ~stamps
+}
+
+Table posts {
+  id integer [pk]
+  author_id integer [ref: > U.id]
+  editor_id integer [ref: > editors.id]
+}
+`),
+);
+for (const table of model.schemas[0]!.tables) console.log(table.name, table.columns.map((column) => column.name));
+// users [ 'id', 'created_at' ]
+// posts [ 'id', 'author_id', 'editor_id' ]
+for (const ref of model.refs) console.log(ref.endpoints.map((end) => `${end.table}.${end.columns}`).join(" > "));
+// posts.author_id > users.id
+for (const error of errors) console.log(error.message);
+// Table "editors" does not exist (14:28)
+```
+
+- **The model** (`DbmlModel`) has `schemas`, each with its `tables` and `enums` (an unqualified name is in `public`, and an alias can also be written `public.alias`, except as a table group member), `refs`, `tableGroups`, `stickyNotes` and `project`. Names are plain strings. A custom property's name is lowercased, as `@dbml/core` keys it, and its value stays the AST `Value`.
+- **Tables** have their partials merged as `@dbml/core` merges them: a partial's columns take the place of its injection, a column the table defines wins over a partial's, and among partials the last injected wins (`column.partial` says where a column came from). When two or more of one body's columns (the table's own, or one partial's) are `pk`, they become a primary key index. A ref a partial injects is dropped, without an error, when another ref has the same endpoints. A table's records, from its body or the top level, are on `table.records`. A column type naming an enum, or its alias, links to it (`type.enum`).
+- **Refs** are `Ref` elements and inline refs alike (`inline` tells them apart). Their endpoints are resolved through aliases to a schema, a table and columns, with a cardinality per side (`1`, `*`, `0..1`, `0..*`), and `foreignKey` is the endpoint that holds the foreign key: the many side, the second endpoint of a one-to-one `Ref`, or the column of a one-to-one inline ref.
+- **No references into the AST.** Every entity has `source: { path, span }` instead, `path` being `null` for a single document, so the model is plain data that survives `JSON.stringify`. The AST values it keeps (defaults, custom property values, records fields) are copies, so changing the model never changes the tree.
+- **Errors** are `ParseError`s in source order. Their messages state the problem (`Table "users" is defined twice`), and each points at the name at fault, or at the ref, setting or value when there is no name. `resolve` makes the checks `@dbml/core`'s validator makes: names defined twice; names that don't resolve (ref endpoints, inline refs, index columns, partials, group members, records targets and columns, enum defaults); refs whose endpoints differ in column count, refs from an endpoint to itself, and two refs between the same endpoints; empty tables and enums; repeated settings and notes; `null` with `not null`; a table in two groups; a descending column in a primary key index; colours that aren't 3 or 6 hex digits. It doesn't check records' field counts or value types yet.
+- **It recovers.** A bad item is reported and left out of the model, and the rest still resolves. `resolve` also takes the tree `dbml.diagnose` recovered, so an editor can show syntax and semantic errors together.
+
 ## Differences from @dbml/core
 
 `@parser-kit/dbml` follows `@dbml/core` 13.1.1's `dbmlv2` parser, not its docs, where the two disagree. Its differential test runs the whole corpus, the malformed inputs and over 800 generated mutants through both parsers. These are the deliberate differences, all syntactic edge cases:
 
-**Semantic checks are not done.** `@dbml/core` validates after parsing; this package doesn't, so it accepts documents core rejects for duplicate names or settings (`[unique, unique]`), unknown tables or columns in refs, empty tables, records whose field count differs from the column list, colors that aren't 3- or 6-digit hex (`#3a5x`), and so on. Partials are not merged.
+**Semantic checks are left to `resolve()`.** `@dbml/core` validates as part of parsing; `dbml.parse` and `dbml.diagnose` don't, so they accept documents core rejects for duplicate names or settings (`[unique, unique]`), unknown tables or columns in refs, empty tables, records whose field count differs from the column list, colors that aren't 3- or 6-digit hex (`#3a5x`), and so on. [`resolve()`](#resolving) reports those, except records' field counts and value types.
 
 **Rejected here, accepted by `@dbml/core`'s parser:**
 
@@ -192,7 +236,7 @@ Recovery is a best effort. Some errors take more with them than you might expect
 
 - `DiagramView`, `Dep` (lineage), `Metadata`, and the multi-file `use` / `reuse` imports. They are errors today.
 - Architecture files (front matter with `diagram_type: arch`).
-- A semantic pass: schema defaulting, partial merging, and resolving and validating names (what `@dbml/core` reports as validation errors).
+- Checking records in `resolve()`: a row's field count and its values' types.
 - Printing an AST back to DBML.
 - Keeping comments in the AST.
 
