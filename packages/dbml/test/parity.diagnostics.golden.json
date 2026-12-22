@@ -384,6 +384,26 @@
     "errors": []
   },
   {
+    "name": "front matter before a schema",
+    "errors": []
+  },
+  {
+    "name": "front matter with odd lines",
+    "errors": []
+  },
+  {
+    "name": "front matter only",
+    "errors": []
+  },
+  {
+    "name": "empty front matter",
+    "errors": []
+  },
+  {
+    "name": "front matter with CRLF",
+    "errors": []
+  },
+  {
     "name": "keywords and settings in any case",
     "errors": []
   },
@@ -7054,6 +7074,612 @@
         },
         "end": {
           "row": 3,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "front matter not closed",
+    "source": "---\ntitle: x\nTable t {\n  id int\n}\n",
+    "errors": [
+      {
+        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\" or \"records\" but found \"-\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 1
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "t",
+              "span": {
+                "start": {
+                  "row": 3,
+                  "col": 6
+                },
+                "end": {
+                  "row": 3,
+                  "col": 7
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 3,
+                "col": 6
+              },
+              "end": {
+                "row": 3,
+                "col": 7
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 4,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 4,
+                    "col": 4
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "int",
+                    "span": {
+                      "start": {
+                        "row": 4,
+                        "col": 5
+                      },
+                      "end": {
+                        "row": 4,
+                        "col": 8
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 4,
+                      "col": 5
+                    },
+                    "end": {
+                      "row": 4,
+                      "col": 8
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 4,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 4,
+                    "col": 8
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 4,
+                  "col": 2
+                },
+                "end": {
+                  "row": 4,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 3,
+              "col": 0
+            },
+            "end": {
+              "row": 5,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 5,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "front matter after a blank line",
+    "source": "\n---\ntitle: x\n---\nTable t {\n  id int\n}\n",
+    "errors": [
+      {
+        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\" or \"records\" but found \"-\" (2:0)",
+        "end": {
+          "row": 2,
+          "col": 1
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "t",
+              "span": {
+                "start": {
+                  "row": 5,
+                  "col": 6
+                },
+                "end": {
+                  "row": 5,
+                  "col": 7
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 5,
+                "col": 6
+              },
+              "end": {
+                "row": 5,
+                "col": 7
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 6,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 6,
+                    "col": 4
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "int",
+                    "span": {
+                      "start": {
+                        "row": 6,
+                        "col": 5
+                      },
+                      "end": {
+                        "row": 6,
+                        "col": 8
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 6,
+                      "col": 5
+                    },
+                    "end": {
+                      "row": 6,
+                      "col": 8
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 6,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 6,
+                    "col": 8
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 6,
+                  "col": 2
+                },
+                "end": {
+                  "row": 6,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 5,
+              "col": 0
+            },
+            "end": {
+              "row": 7,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 2,
+          "col": 0
+        },
+        "end": {
+          "row": 7,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "front matter opening with a trailing space",
+    "source": "--- \ntitle: x\n---\nTable t {\n  id int\n}\n",
+    "errors": [
+      {
+        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\" or \"records\" but found \"-\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 1
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "t",
+              "span": {
+                "start": {
+                  "row": 4,
+                  "col": 6
+                },
+                "end": {
+                  "row": 4,
+                  "col": 7
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 4,
+                "col": 6
+              },
+              "end": {
+                "row": 4,
+                "col": 7
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 5,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 5,
+                    "col": 4
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "int",
+                    "span": {
+                      "start": {
+                        "row": 5,
+                        "col": 5
+                      },
+                      "end": {
+                        "row": 5,
+                        "col": 8
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 5,
+                      "col": 5
+                    },
+                    "end": {
+                      "row": 5,
+                      "col": 8
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 5,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 5,
+                    "col": 8
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 5,
+                  "col": 2
+                },
+                "end": {
+                  "row": 5,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 4,
+              "col": 0
+            },
+            "end": {
+              "row": 6,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 6,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "second front matter",
+    "source": "---\ntitle: x\n---\n---\nowner: y\n---\nTable t {\n  id int\n}\n",
+    "errors": [
+      {
+        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\" or \"records\" but found \"-\" (4:0)",
+        "end": {
+          "row": 4,
+          "col": 1
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "t",
+              "span": {
+                "start": {
+                  "row": 7,
+                  "col": 6
+                },
+                "end": {
+                  "row": 7,
+                  "col": 7
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 7,
+                "col": 6
+              },
+              "end": {
+                "row": 7,
+                "col": 7
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 8,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 8,
+                    "col": 4
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "int",
+                    "span": {
+                      "start": {
+                        "row": 8,
+                        "col": 5
+                      },
+                      "end": {
+                        "row": 8,
+                        "col": 8
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 8,
+                      "col": 5
+                    },
+                    "end": {
+                      "row": 8,
+                      "col": 8
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 8,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 8,
+                    "col": 8
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 8,
+                  "col": 2
+                },
+                "end": {
+                  "row": 8,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 7,
+              "col": 0
+            },
+            "end": {
+              "row": 9,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "frontMatter": {
+        "type": "frontMatter",
+        "entries": [
+          {
+            "type": "entry",
+            "key": {
+              "value": "title",
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 0
+                },
+                "end": {
+                  "row": 2,
+                  "col": 5
+                }
+              }
+            },
+            "value": {
+              "value": "x",
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 7
+                },
+                "end": {
+                  "row": 2,
+                  "col": 8
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 2,
+                "col": 0
+              },
+              "end": {
+                "row": 2,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 3,
+            "col": 3
+          }
+        }
+      },
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 9,
           "col": 1
         }
       }

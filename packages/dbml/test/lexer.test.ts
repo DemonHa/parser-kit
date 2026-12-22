@@ -379,21 +379,27 @@ describe("punctuation", () => {
     expect(lexError("a | b").msg).toBe('Unexpected character "|"');
   });
 
-  it("does not lex front matter specially", () => {
-    expect(kinds("---\nk: v\n---\n")).toEqual([
-      "punc:-",
-      "punc:-",
-      "punc:-",
-      "punc:⏎",
-      "ident:k",
-      "punc::",
-      "ident:v",
-      "punc:⏎",
-      "punc:-",
-      "punc:-",
-      "punc:-",
-      "punc:⏎",
-    ]);
+  it("lexes front matter at the very start of a file as one token, delimiter lines included", () => {
+    expect(kinds("---\nk: v\n---\nTable")).toEqual(["frontMatter:---\nk: v\n---", "punc:⏎", "ident:Table"]);
+    expect(kinds("---\n---")).toEqual(["frontMatter:---\n---"]);
+    // It ends at the first line that starts with `---`, taking the rest of that line.
+    expect(kinds("---\nk: ---\n---- x\ny")).toEqual(["frontMatter:---\nk: ---\n---- x", "punc:⏎", "ident:y"]);
+    expect(only("---\nk: v\n---").position).toEqual({ start: { row: 1, col: 0 }, end: { row: 3, col: 3 } });
+    // A CRLF that ends the closing line stays out of the token, as with a line comment.
+    const crlf = only("---\r\nk: v\r\n---\r");
+    expect(crlf.value).toBe("---\r\nk: v\r\n---");
+    expect(crlf.position.end).toEqual({ row: 3, col: 3 });
+    expect(kinds("---\nk\n---", dbmlParseLexer)).toEqual(["frontMatter:---\nk\n---"]);
+  });
+
+  it("lexes --- as punctuation anywhere else, or with no closing line", () => {
+    const dashes = ["punc:-", "punc:-", "punc:-"];
+    expect(kinds("\n---\nk\n---")).toEqual(["punc:⏎", ...dashes, "punc:⏎", "ident:k", "punc:⏎", ...dashes]);
+    expect(kinds(" ---\n---")).toEqual([...dashes, "punc:⏎", ...dashes]);
+    expect(kinds("--- \n---")).toEqual([...dashes, "punc:⏎", ...dashes]);
+    expect(kinds("----\n---")).toEqual([...dashes, "punc:-", "punc:⏎", ...dashes]);
+    expect(kinds("---\nk: v")).toEqual([...dashes, "punc:⏎", "ident:k", "punc::", "ident:v"]);
+    expect(kinds("---")).toEqual(dashes);
   });
 
   it("has no arrow tokens", () => {

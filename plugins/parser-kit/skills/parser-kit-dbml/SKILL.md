@@ -45,6 +45,7 @@ Full details: the README's [The AST at a glance](https://github.com/DemonHa/pars
 - **Settings are an ordered list**, duplicates kept. Known ones have their own `kind` (`pk`, `null` with a `not` flag, `unique`, `increment`, `default`, `note`, `ref`, `check`, `action`, …). Others, and value-only keys such as `headercolor`, are `{ kind: "property", key, value }`.
 - **Absent fields are `null` or `[]`** (`alias: null`, `args: null`). Optional flags are `?: true`, present only when set (`quoted`, `multiline`, `leftOptional`). A few yes/no fields are always-present booleans (`composite`, a `null` setting's `not`).
 - **Values**: strings are decoded, and note text is dedented as `@dbml/core` does it. A number has `raw` when `value` alone loses the text (`1.50`, `1e5`, `007`). Backtick expressions are kept raw.
+- **Front matter** (unreleased): `doc.frontMatter`, present only when the file opens with a `---` block, holds `entries` of `{ key, value }`, each `{ value: string, span }`. It is read as `@dbml/core` reads it, not as YAML. A file with `diagram_type: arch` is an architecture file: its elements are an error.
 - **Spans** have a 1-based `row` and a 0-based `col`. **Comments are not in the AST**, but `dbmlLexer` emits them.
 
 ## Nothing is resolved
@@ -61,7 +62,7 @@ Do what your tool needs on top of the tree (the recipes normalize refs into one 
 ## Limits
 
 - **No printer.** There is no AST → DBML output yet. Generate DBML text yourself, or keep using `@dbml/core`'s exporters for that.
-- **Not yet supported** (parse errors today): `DiagramView`, `Dep`, `Metadata`, the multi-file `use` / `reuse` imports, and architecture files.
+- **Not yet supported** (parse errors today): `DiagramView`, `Dep`, `Metadata`, the multi-file `use` / `reuse` imports, and the elements of architecture files.
 - **Recovery is best effort.** A missing `}` makes the following elements read as lines of that body. A `[` or `(` left open runs until the next brace, because line breaks don't end a list.
 - **Small syntactic differences from `@dbml/core`** are listed in the README's "Differences from @dbml/core". Check them before migrating a corpus that relies on edge cases.
 

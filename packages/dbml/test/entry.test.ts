@@ -22,7 +22,16 @@ it("is frozen and works with its methods detached", () => {
 it("types the lexer over the DBML token vocabulary", () => {
   expectTypeOf(entry.dbmlLexer).toEqualTypeOf<Lexer<DbmlTokenType>>();
   expectTypeOf<DbmlTokenType>().toEqualTypeOf<
-    "ident" | "qident" | "string" | "blockString" | "expression" | "number" | "color" | "punc" | "comment"
+    | "ident"
+    | "qident"
+    | "string"
+    | "blockString"
+    | "expression"
+    | "number"
+    | "color"
+    | "punc"
+    | "comment"
+    | "frontMatter"
   >();
 });
 

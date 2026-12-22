@@ -424,9 +424,11 @@ const KNOWN_DIFFERENCES: KnownDifference[] = [
     ],
   },
   {
-    reason: "YAML front matter (`---` … `---`), which `@dbml/core` uses for architecture files.",
+    reason:
+      "An architecture file (front matter with `diagram_type: arch` or `architecture`): `@dbml/core` reads its " +
+      "elements as another language, and this package rejects them.",
     ours: "rejects",
-    documents: ["---\nfoo: bar\n---\nTable t {\n  id int\n}\n"],
+    documents: ["---\ndiagram_type: arch\n---\nServer api\nDatabase db\nLink: api > db\n"],
   },
   {
     reason:

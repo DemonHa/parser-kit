@@ -23,7 +23,12 @@ type Metadata = Record<string, { value: string | number | boolean; type: string 
 
 /** The parts of `Database#normalize()` that the projection reads. */
 export interface CoreModel {
-  database: Ids<{ name?: string | null; databaseType?: string | null; note?: string | null }>;
+  database: Ids<{
+    name?: string | null;
+    databaseType?: string | null;
+    note?: string | null;
+    frontMatter?: Record<string, string> | null;
+  }>;
   schemas: Ids<{ name: string }>;
   tables: Ids<{
     name: string;
@@ -94,6 +99,7 @@ export const projectCoreModel = (model: CoreModel): ProjectedDocument => {
   const database = Object.values(model.database)[0]!;
 
   return {
+    frontMatter: database.frontMatter ?? null,
     project: { name: database.name ?? null, databaseType: database.databaseType ?? null, note: database.note ?? null },
     tables: Object.values(model.tables).map((table) => ({
       schema: schemaName(table.schemaId),

@@ -98,11 +98,12 @@ Everything below parses to its own node. Keywords are case-insensitive (`Table`,
 - **Sticky notes:** `Note name [color: #hex] { '…' }` at the top level.
 - **TablePartial and injection:** `TablePartial name [headercolor: #hex, note: '…'] { … }`, whose body takes columns, notes, indexes and checks, and `~name` inside a table. Injections are kept where they are written, not merged.
 - **records:** top level (`records users(id, name) [example] { … }`) and inside a table (`records (id, name) { … }`, column list optional). One row per line, fields separated by commas; a field may be a string, a signed number, `true` / `false` / `null`, a backtick expression or an enum value (`status.active`), or empty (`1, , 3`).
+- **Front matter:** `key: value` lines between two `---` lines at the very start of a file (`title: E-commerce`, quoted or not), in `doc.frontMatter`. They are read the way `@dbml/core` reads them, which is not YAML: each line splits at its first `:`, keys and values are trimmed, a value loses one quote from each end, and a line with no key is skipped. A file whose `diagram_type` is `arch` or `architecture` is an architecture file, a different language: its front matter is read, and its first element is an error.
 - **Lexical:** `//` and `/* */` comments anywhere whitespace may go; `'…'` strings with escapes (`\'`, `\n`, `\t`, `\uHHHH`, line continuation, …); `'''…'''` multi-line strings; `"…"` quoted names; backtick expressions (raw, may span lines); colors (`#3498DB`); Unicode and digit-led names (`bảng`, `2fa_code`); CRLF line endings.
 
 ## The AST at a glance
 
-`dbml.parse` returns a `DbmlDocument`: `{ type: "document", elements, span }`. Elements and table items are discriminated by `type`; values and settings by `kind`.
+`dbml.parse` returns a `DbmlDocument`: `{ type: "document", elements, span }`, plus `frontMatter` when the file has front matter: `{ type: "frontMatter", entries, span }`, each entry `{ type: "entry", key, value, span }` with `key` and `value` as `{ value: string, span }`. The document's span then starts at the front matter. Elements and table items are discriminated by `type`; values and settings by `kind`.
 
 | Element `type` | Node | Main fields |
 |---|---|---|
@@ -174,7 +175,7 @@ Recovery is a best effort. Some errors take more with them than you might expect
 - A single-part inline ref target (`[ref: > id]`).
 - Repeated signs (`--1`, `- -1`) in a default or a records field.
 - Chained type suffixes (`int(1)(2)`, `int[](1)`) and comma-separated array sizes (`int[1,2]`).
-- YAML front matter (`---` … `---`).
+- The elements of an architecture file (front matter with `diagram_type: arch` or `architecture`). Core reads them as its architecture language; this package doesn't parse that language yet.
 - An empty Ref or Note body, and an empty composite after a schema (`s.a.()`). Core rejects these too, but only in its validator.
 - A glued comment or a CRLF line break between a field and a later-line `[`: an index sort order (`id// c⏎[desc]`, `id\r\n[desc]`) or a column type's array suffix (`text// c⏎[]`), and a glued block comment before `[` (`text/* c */[3]`, `id/* c */[desc]`).
 
@@ -191,7 +192,7 @@ Recovery is a best effort. Some errors take more with them than you might expect
 ## Not yet supported
 
 - `DiagramView`, `Dep` (lineage), `Metadata`, and the multi-file `use` / `reuse` imports. They are errors today.
-- Architecture files (front matter with `diagram_type: arch`).
+- Architecture files (front matter with `diagram_type: arch`): the front matter is read, the elements are an error.
 - A semantic pass: schema defaulting, partial merging, and resolving and validating names (what `@dbml/core` reports as validation errors).
 - Printing an AST back to DBML.
 - Keeping comments in the AST.

@@ -895,6 +895,45 @@ Table t {
   { category: "lexical", name: "no trailing newline", dbml: "Table t {\n  id int\n}" },
   { category: "lexical", name: "tabs for indentation", dbml: "Table t {\n\tid\tint\t[pk]\n\tname\ttext\n}\n" },
 
+  // --- front matter ---
+  {
+    category: "front-matter",
+    name: "front matter before a schema",
+    dbml: `---
+title: E-commerce database
+owner: 'data-team'
+updated: "2026-10-12"
+---
+Table orders {
+  id int [pk]
+  status varchar
+}
+`,
+  },
+  {
+    category: "front-matter",
+    name: "front matter with odd lines",
+    dbml: `---
+
+# not YAML: a line with no key is skipped
+url: https://example.com:8080/docs
+last-updated: 2026-12-22
+title: 'Unclosed quote
+diagram_type: erd
+---- closes here, the rest of the line included
+Table t {
+  id int
+}
+`,
+  },
+  { category: "front-matter", name: "front matter only", dbml: "---\nk: v\n---\n" },
+  { category: "front-matter", name: "empty front matter", dbml: "---\n---\nTable t {\n  id int\n}\n" },
+  {
+    category: "front-matter",
+    name: "front matter with CRLF",
+    dbml: crlf("---", "title: x", "---", "Table t {", "  id int", "}", ""),
+  },
+
   // --- keywords as names ---
   {
     category: "keywords",
@@ -1748,6 +1787,24 @@ export const MALFORMED: Sample[] = [
   { category: "lexical", name: "unterminated expression", dbml: "Table t {\n  id int [default: `now()]\n}\n" },
   // The lexer path of "unknown character", kept because it is the commonest SQL habit.
   { category: "lexical", name: "trailing semicolon", dbml: "Table t {\n  id int\n};\n" },
+
+  // --- front matter ---
+  { category: "front-matter", name: "front matter not closed", dbml: "---\ntitle: x\nTable t {\n  id int\n}\n" },
+  {
+    category: "front-matter",
+    name: "front matter after a blank line",
+    dbml: "\n---\ntitle: x\n---\nTable t {\n  id int\n}\n",
+  },
+  {
+    category: "front-matter",
+    name: "front matter opening with a trailing space",
+    dbml: "--- \ntitle: x\n---\nTable t {\n  id int\n}\n",
+  },
+  {
+    category: "front-matter",
+    name: "second front matter",
+    dbml: "---\ntitle: x\n---\n---\nowner: y\n---\nTable t {\n  id int\n}\n",
+  },
 
   // --- recovery: several errors in one document ---
   // Each holds errors after its first, and valid parts around them, so the
