@@ -381,9 +381,10 @@ check_size "@parser-kit/sql/postgres" "$POSTGRES_SIZE" 86016
 check_size "@parser-kit/sql" "$ROOT_SIZE" 86016
 check_size "the PostgreSQL printer and formatter (/postgres less /postgres/parser)" $((POSTGRES_SIZE - PARSER_SIZE)) 28672
 # @parser-kit/dbml's whole entry, @parser-kit/core included: about 13.3 KB at
-# its first release, 15,690 bytes with the DBML 13 syntax, and 16,305 bytes
-# (December 2026) with the workspace loader.
-check_size "@parser-kit/dbml" "$(size_of "@parser-kit/dbml")" 16384
+# its first release, 15,690 bytes with the DBML 13 syntax, and 16,397 bytes
+# (December 2026) with the workspace loader, which took it over the earlier
+# 16,384-byte budget.
+check_size "@parser-kit/dbml" "$(size_of "@parser-kit/dbml")" 18432
 # The ./resolve entry on its own, the ParseError class it shares with
 # @parser-kit/core included (5,113 bytes when it was added, December 2026). The
 # main entry doesn't import it, so a bundle that only parses leaves it out.

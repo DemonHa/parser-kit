@@ -19,9 +19,10 @@ export interface WorkspaceHost {
    * written, or `undefined` when it names no file (reported as an error). The
    * default resolves `/`-separated paths as `@dbml/core` does: relative to
    * the importing file's folder, `.` and `..` applied but never above the
-   * root, `.dbml` added unless the path ends in it, and a path that starts
-   * with `/` not resolved. With the default, the entry path is normalized the
-   * same way; a host's own `resolvePath` gets the entry as given.
+   * root, `.dbml` added unless the path ends in it, and a path that starts at
+   * a root (`/`, `\`, `C:/`, `C:\`) not resolved. With the default, the
+   * entry path gets its `.` and `..` applied (but no `.dbml`); a host's own
+   * `resolvePath` gets the entry as given.
    */
   resolvePath?(importer: string, specifier: string): string | undefined;
 }
@@ -70,24 +71,23 @@ const segments = (parts: string[], path: string): string[] => {
   return parts;
 };
 
-const toPath = (rooted: boolean, parts: string[]): string => {
-  const path = (rooted ? "/" : "") + parts.join("/");
-  return path.endsWith(".dbml") ? path : `${path}.dbml`;
-};
+const join = (rooted: boolean, parts: string[]): string => (rooted ? "/" : "") + parts.join("/");
 
-/** The entry path as the default resolution reads it: `.` and `..` applied, `.dbml` added. */
-const normalizeEntry = (entry: string): string => toPath(entry.startsWith("/"), segments([], entry));
+/** The entry path as `@dbml/core` reads it: `.` and `..` applied, never above the root. */
+const normalizeEntry = (entry: string): string => join(entry.startsWith("/"), segments([], entry));
 
 /**
  * The default `resolvePath`, as `@dbml/core` resolves a `use` path: joined to
  * the importing file's folder, `.` and `..` segments applied (never above the
  * root), and `.dbml` added unless the path already ends in it. A path that
- * starts with `/` resolves to nothing, as in `@dbml/core`.
+ * starts at a root (`/`, `\`, `C:/`, `C:\`) resolves to nothing, as in
+ * `@dbml/core`.
  */
-const resolveDbmlPath = (importer: string, specifier: string): string | undefined =>
-  specifier.startsWith("/")
-    ? undefined
-    : toPath(importer.startsWith("/"), segments(segments([], importer).slice(0, -1), specifier));
+const resolveDbmlPath = (importer: string, specifier: string): string | undefined => {
+  if (/^[/\\]|^[a-z]:[/\\]/i.test(specifier)) return undefined;
+  const path = join(importer.startsWith("/"), segments(segments([], importer).slice(0, -1), specifier));
+  return path.endsWith(".dbml") ? path : `${path}.dbml`;
+};
 
 type Diagnose = (text: string) => { ast: DbmlDocument; errors: ParseError[] };
 type Loaded = { workspace: DbmlWorkspace; errors: FileError[] };

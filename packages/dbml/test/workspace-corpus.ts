@@ -106,6 +106,23 @@ export const WORKSPACE_SETS: WorkspaceSample[] = [
     loads: ["/app/main.dbml", "/app/auth/users.dbml", "/shared/enums.dbml"],
   },
   {
+    name: "an entry not named .dbml",
+    files: {
+      "/schema.txt": "use * from './users'\n\nTable posts {\n  id int\n}\n",
+      "/users.dbml": "Table users {\n  id int\n}\n",
+    },
+    loads: ["/schema.txt", "/users.dbml"],
+  },
+  {
+    name: "a drive-like folder and a backslash in a relative path",
+    files: {
+      "/main.dbml": "use * from 'C:x'\nuse * from './a\\\\b'\n\nTable m {\n  id int\n}\n",
+      "/C:x.dbml": "Table c {\n  id int\n}\n",
+      "/a\\b.dbml": "Table ab {\n  id int\n}\n",
+    },
+    loads: ["/main.dbml", "/C:x.dbml", "/a\\b.dbml"],
+  },
+  {
     name: "an import cycle",
     files: {
       "/a.dbml": "use * from './b'\n\nTable a {\n  id int\n}\n",

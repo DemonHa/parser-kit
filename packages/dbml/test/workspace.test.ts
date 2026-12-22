@@ -105,19 +105,42 @@ describe("Loading a workspace", () => {
     ]);
   });
 
-  it("normalizes the entry path as @dbml/core does: .dbml added, . and .. applied, never above the root", () => {
+  it("normalizes the entry path as @dbml/core does: . and .. applied, never above the root, no .dbml added", () => {
     const reads: string[] = [];
-    const files = { "/main.dbml": "use * from './main'\nuse * from './x'", "/x.dbml": "" };
-    expect(dbml.parseWorkspace("/main", host(files, reads)).files.map((file) => file.path)).toEqual([
-      "/main.dbml",
-      "/x.dbml",
-    ]);
-    expect(reads).toEqual(["/main.dbml", "/x.dbml"]);
-    expect(dbml.parseWorkspace("/main", host(files)).entry).toBe("/main.dbml");
+    const files = { "/schema.txt": "use * from './x'", "/x.dbml": "" };
+    const workspace = dbml.parseWorkspace("/schema.txt", host(files, reads));
+    expect(workspace.entry).toBe("/schema.txt");
+    expect(workspace.files.map((file) => file.path)).toEqual(["/schema.txt", "/x.dbml"]);
+    expect(reads).toEqual(["/schema.txt", "/x.dbml"]);
+    expect(errorsOf({ "/main.dbml": "" }, "/main")).toEqual(['/main Cannot find the entry file "/main" @1:0']);
     const nested = { "/a/main.dbml": "use * from '../x'", "/x.dbml": "" };
     expect(paths(nested, "/a/./b/../main.dbml")).toEqual(["/a/main.dbml", "/x.dbml"]);
     expect(paths({ "/main.dbml": "" }, "/../../main.dbml")).toEqual(["/main.dbml"]);
-    expect(paths({ "main.dbml": "use * from '../x'", "x.dbml": "" }, "./sub/../main")).toEqual(["main.dbml", "x.dbml"]);
+    expect(paths({ "main.dbml": "use * from '../x'", "x.dbml": "" }, "./sub/../main.dbml")).toEqual([
+      "main.dbml",
+      "x.dbml",
+    ]);
+  });
+
+  it("doesn't resolve a use path that starts at a drive or with a backslash, as @dbml/core doesn't", () => {
+    const specifiers = ["C:\\\\x", "C:/x", "c:/x", "\\\\x", "\\\\\\\\srv\\\\x"];
+    const text = specifiers.map((specifier) => `use * from '${specifier}'`).join("\n");
+    const { workspace } = dbml.diagnoseWorkspace("/main.dbml", host({ "/main.dbml": text }));
+    expect(workspace.files[0]!.imports.map((link) => [link.use.path.value, link.path])).toEqual([
+      ["C:\\x", null],
+      ["C:/x", null],
+      ["c:/x", null],
+      ["\\x", null],
+      ["\\\\srv\\x", null],
+    ]);
+    // Without a separator after the colon, or a backslash later on, the path is relative.
+    const relative = "use * from 'C:x'\nuse * from '1:/x'\nuse * from './a\\\\b'";
+    const loaded = dbml.diagnoseWorkspace("/main.dbml", host({ "/main.dbml": relative }));
+    expect(loaded.workspace.files[0]!.imports.map((link) => link.path)).toEqual([
+      "/C:x.dbml",
+      "/1:/x.dbml",
+      "/a\\b.dbml",
+    ]);
   });
 
   it("passes the entry to a host's own resolvePath as given, and lets it refuse a path", () => {

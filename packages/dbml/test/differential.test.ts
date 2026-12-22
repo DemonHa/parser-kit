@@ -777,10 +777,20 @@ describe("differential: WORKSPACE_SETS load, with syntax errors in the files @db
     expect([...new Set(errors.map((error) => error.path))].sort()).toEqual(core.broken);
   });
 
-  it("@dbml/core doesn't resolve a use path that starts at the root, and neither does this package", () => {
-    const sample = { name: "rooted", files: { "/main.dbml": "use * from '/lib'\n", "/lib.dbml": "" }, loads: [] };
-    expect(coreWorkspace(sample).missing).toEqual(["/main.dbml: Failed to resolve the non-existent file '/lib'"]);
-    const { workspace } = dbml.diagnoseWorkspace("/main.dbml", { read: (path) => sample.files[path as "/main.dbml"] });
+  // Each with the file it would name present, so a refusal isn't a missing file.
+  it.each([
+    ["/lib", "/lib.dbml"],
+    ["C:/x", "/C:/x.dbml"],
+    ["C:\\x", "/C:\\x.dbml"],
+    ["\\x", "/\\x.dbml"],
+  ])("neither resolves the use path %j, which starts at a root", (specifier, present) => {
+    const source = `use * from '${specifier.replaceAll("\\", "\\\\")}'\n`;
+    const files: Record<string, string> = { "/main.dbml": source, [present]: "" };
+    const sample = { name: specifier, files, loads: [] };
+    expect(coreWorkspace(sample).missing).toEqual([
+      `/main.dbml: Failed to resolve the non-existent file '${specifier}'`,
+    ]);
+    const { workspace } = dbml.diagnoseWorkspace("/main.dbml", { read: (path) => files[path] });
     expect(workspace.files[0]!.imports.map((link) => link.path)).toEqual([null]);
   });
 
