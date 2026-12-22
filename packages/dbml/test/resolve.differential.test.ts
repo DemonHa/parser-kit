@@ -924,8 +924,9 @@ const coreWorkspaceModel = (files: Record<string, string>) => {
 describe("resolve differential: workspaces resolve as @dbml/core's parseDbmlProject resolves them", () => {
   const cases = [...WORKSPACE_SETS.map(({ name, files }) => ({ name, files })), ...RESOLVE_WORKSPACES];
 
-  it.for(cases.map((sample) => [sample.name, sample] as const))("%s", ([, sample]) => {
+  it.for(cases.map((sample) => [sample.name, sample] as const))("%s", ([, sample], { skip }) => {
     const { files } = sample;
+    if (!coreMergesPartials && mayInjectPartial(files)) skip("@dbml/core 13.1.1 needs Node 20+ to merge partials");
     const differs = "differs" in sample ? sample.differs : undefined;
     // `@dbml/core` keys its sources with backslashes read as slashes, so the host does too.
     const sources = new Map(Object.entries(files).map(([path, text]) => [path.replaceAll("\\", "/"), text]));
@@ -948,6 +949,13 @@ describe("resolve differential: workspaces resolve as @dbml/core's parseDbmlProj
 });
 
 /**
+ * Whether a workspace's files may inject a partial (`~p`), which `@dbml/core`
+ * 13.1.1 can merge only on Node 20+ (see `coreMergesPartials`). A file with a
+ * syntax error can't be parsed to tell, so any `~` counts.
+ */
+const mayInjectPartial = (files: Record<string, string>) => Object.values(files).some((text) => text.includes("~"));
+
+/**
  * `@dbml/core`'s verdict on a workspace: whether `parseDbmlProject` accepts it.
  * A crash inside it (a diagnostic without a code) propagates.
  */
@@ -968,15 +976,20 @@ const coreAcceptsWorkspace = (files: Record<string, string>): boolean => {
 };
 
 describe("resolve differential: the workspaces resolve() and @dbml/core give different verdicts, on purpose", () => {
-  it.for(RESOLVE_WORKSPACE_DIFFERENCES.map((sample) => [sample.name, sample] as const))("%s", ([, sample]) => {
-    const sources = new Map(Object.entries(sample.files));
-    const { workspace, errors: syntax } = dbml.diagnoseWorkspace(Object.keys(sample.files)[0]!, {
-      read: (path) => sources.get(path),
-    });
-    expect(syntax).toEqual([]);
-    expect(resolve(workspace).errors.length === 0 ? "accepts" : "rejects").toBe(sample.ours);
-    expect(coreAcceptsWorkspace(sample.files)).toBe(sample.ours === "rejects");
-  });
+  it.for(RESOLVE_WORKSPACE_DIFFERENCES.map((sample) => [sample.name, sample] as const))(
+    "%s",
+    ([, sample], { skip }) => {
+      if (!coreMergesPartials && mayInjectPartial(sample.files))
+        skip("@dbml/core 13.1.1 needs Node 20+ to merge partials");
+      const sources = new Map(Object.entries(sample.files));
+      const { workspace, errors: syntax } = dbml.diagnoseWorkspace(Object.keys(sample.files)[0]!, {
+        read: (path) => sources.get(path),
+      });
+      expect(syntax).toEqual([]);
+      expect(resolve(workspace).errors.length === 0 ? "accepts" : "rejects").toBe(sample.ours);
+      expect(coreAcceptsWorkspace(sample.files)).toBe(sample.ours === "rejects");
+    },
+  );
 });
 
 describe("resolve differential: workspace mutants get the same verdict from parse + resolve() and @dbml/core", () => {
@@ -985,7 +998,9 @@ describe("resolve differential: workspace mutants get the same verdict from pars
   let compared = 0;
   it.for(named([...WORKSPACE_SETS, ...RESOLVE_WORKSPACES]))(
     "agrees on every mutant of %s the loader reads without a syntax error",
-    ([, sample]) => {
+    ([, sample], { skip }) => {
+      if (!coreMergesPartials && mayInjectPartial(sample.files))
+        skip("@dbml/core 13.1.1 needs Node 20+ to merge partials");
       const disagreements: unknown[] = [];
       for (const [path, text] of Object.entries(sample.files))
         for (const token of tokenize(text)) {
