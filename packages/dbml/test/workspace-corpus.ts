@@ -10,7 +10,9 @@ import type { Sample } from "./corpus";
 //     missing file or name (codes it counts as semantic), and runs the same
 //     mutants over them as over `CORPUS`.
 //
-// The multi-file loader adds the files these documents import.
+// `WORKSPACE_SETS`, below, are whole workspaces (every imported file
+// present) for the multi-file loader, compared with `@dbml/core`'s
+// `parseDbmlProject`.
 
 /** Valid DBML that imports other files: `dbml.parse` must accept every entry. */
 export const WORKSPACE_CORPUS: Sample[] = [
@@ -66,5 +68,76 @@ Table t {
   id int
 }
 `,
+  },
+];
+
+/** A set of files for the workspace loader: `files` maps each path to its text, the first path being the entry. */
+export interface WorkspaceSample {
+  name: string;
+  files: Record<string, string>;
+  /** The paths the loader reaches from the entry, in load order. */
+  loads: string[];
+}
+
+/**
+ * Workspaces where every file the entry reaches is present. The differential
+ * test loads each with `@dbml/core`'s `parseDbmlProject` and checks that both
+ * find syntax errors in the same files (none, unless a file is broken on
+ * purpose). Missing files are covered by `workspace.test.ts` alone: core's
+ * report of one is a different shape, not a different verdict.
+ */
+export const WORKSPACE_SETS: WorkspaceSample[] = [
+  {
+    name: "an entry and one import",
+    files: {
+      "/main.dbml": "use * from './users'\n\nTable posts {\n  id int [pk]\n  user_id int [ref: > users.id]\n}\n",
+      "/users.dbml": "Table users {\n  id int [pk]\n}\n",
+    },
+    loads: ["/main.dbml", "/users.dbml"],
+  },
+  {
+    name: "folders, .. and an explicit .dbml",
+    files: {
+      "/app/main.dbml":
+        "use { table users } from './auth/users.dbml'\nuse { enum status } from '../shared/enums'\n\nTable posts {\n  id int\n  state status\n}\n",
+      "/app/auth/users.dbml": "reuse * from '/shared/enums'\n\nTable users {\n  id int\n}\n",
+      "/shared/enums.dbml": "Enum status {\n  active\n  archived\n}\n",
+    },
+    loads: ["/app/main.dbml", "/app/auth/users.dbml", "/shared/enums.dbml"],
+  },
+  {
+    name: "an import cycle",
+    files: {
+      "/a.dbml": "use * from './b'\n\nTable a {\n  id int\n}\n",
+      "/b.dbml": "use * from './a'\n\nTable b {\n  id int\n}\n",
+    },
+    loads: ["/a.dbml", "/b.dbml"],
+  },
+  {
+    name: "a diamond and front matter",
+    files: {
+      "/main.dbml":
+        "---\ndatabase_type: PostgreSQL\n---\nuse * from './left'\nuse * from './right'\n\nTable main {\n  id int\n}\n",
+      "/left.dbml": "use * from './base'\n\nTable l {\n  id int\n}\n",
+      "/right.dbml": "use * from './base'\n\nTable r {\n  id int\n}\n",
+      "/base.dbml": "TablePartial stamps {\n  created_at timestamp\n}\n",
+    },
+    loads: ["/main.dbml", "/left.dbml", "/right.dbml", "/base.dbml"],
+  },
+  {
+    name: "a syntax error in an imported file",
+    files: {
+      "/main.dbml": "use * from './users'\n\nTable posts {\n  id int\n}\n",
+      "/users.dbml": "Table users {\n  id int [\n}\n",
+    },
+    loads: ["/main.dbml", "/users.dbml"],
+  },
+  {
+    name: "a syntax error in the entry",
+    files: {
+      "/main.dbml": "use * from './users'\n\nTable posts {\n  id\n}\n",
+      "/users.dbml": "Table users {\n  id int\n}\n",
+    },
+    loads: ["/main.dbml", "/users.dbml"],
   },
 ];

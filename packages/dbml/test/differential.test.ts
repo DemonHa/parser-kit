@@ -5,7 +5,7 @@ import { type DbmlTokenType, dbml, dbmlLexer } from "../src/index";
 import { type CoreModel, projectCoreModel } from "./core-projection";
 import { CORE_CRASHES, CORPUS, MALFORMED, PROJECTION_DEFERRED, type Sample } from "./corpus";
 import { type ProjectedDocument, projectDocument } from "./projection";
-import { WORKSPACE_CORPUS } from "./workspace-corpus";
+import { WORKSPACE_CORPUS, WORKSPACE_SETS, type WorkspaceSample } from "./workspace-corpus";
 
 // --- differential test against @dbml/core ---
 //
@@ -25,6 +25,10 @@ import { WORKSPACE_CORPUS } from "./workspace-corpus";
 //   - Every `WORKSPACE_CORPUS` document (one that imports other files)
 //     parses here, and `@dbml/core`'s single-file parse rejects it only for
 //     the imports it can't load (codes it counts as semantic).
+//   - Every `WORKSPACE_SETS` workspace (workspace-corpus.ts: an entry and
+//     every file it imports) loads here, and both this package and
+//     `@dbml/core`'s multi-file `parseDbmlProject` find syntax errors in the
+//     same files.
 //   - A deterministic batch of mutants of the corpus and of `WORKSPACE_CORPUS` (a token dropped,
 //     repeated or replaced, another token inserted, or a line break inserted)
 //     gets the same verdict from both.
@@ -732,6 +736,45 @@ describe("differential: WORKSPACE_CORPUS parses, and @dbml/core rejects it only 
     expect(accepts(sample.dbml)).toBe(true);
     // A single-file parse can't find the imported files (4001) or names (4000).
     expect(coreVerdict(sample.dbml)).toBe("invalid");
+  });
+});
+
+/**
+ * The files `@dbml/core`'s multi-file `parseDbmlProject` finds a syntax error
+ * in: every diagnostic's file, less semantic ones and 5013, its note on the
+ * importing file that an imported file has errors.
+ */
+const coreBrokenFiles = (sample: WorkspaceSample): string[] => {
+  const parser = new Parser();
+  for (const [path, text] of Object.entries(sample.files)) parser.setDbmlSource(path, text);
+  try {
+    parser.parseDbmlProject(Object.keys(sample.files)[0]!);
+    return [];
+  } catch (error) {
+    const diags = (error as { diags?: { code?: unknown; message?: string; filepath?: string }[] }).diags;
+    if (!diags) throw error;
+    const broken = new Set<string>();
+    for (const diag of diags) {
+      if (typeof diag.code !== "number") throw new Error(`@dbml/core crashed: ${diag.message}`, { cause: diag });
+      if (diag.code !== 5013 && !isSemantic(diag.code, diag.message ?? "")) broken.add(diag.filepath!);
+    }
+    return [...broken].sort();
+  }
+};
+
+describe("differential: WORKSPACE_SETS load, with syntax errors in the files @dbml/core finds them in", () => {
+  it.each(WORKSPACE_SETS.map((sample) => [sample.name, sample] as const))("%s", (_, sample) => {
+    const entry = Object.keys(sample.files)[0]!;
+    const { workspace, errors } = dbml.diagnoseWorkspace(entry, { read: (path) => sample.files[path] });
+    expect(workspace.files.map((file) => file.path)).toEqual(sample.loads);
+    expect(workspace.files.flatMap((file) => file.imports.filter((link) => !link.found))).toEqual([]);
+    expect([...new Set(errors.map((error) => error.path))].sort()).toEqual(coreBrokenFiles(sample));
+  });
+
+  it("includes clean sets and sets with a broken file", () => {
+    const broken = WORKSPACE_SETS.filter((sample) => coreBrokenFiles(sample).length > 0);
+    expect(broken.length).toBeGreaterThan(0);
+    expect(broken.length).toBeLessThan(WORKSPACE_SETS.length);
   });
 });
 

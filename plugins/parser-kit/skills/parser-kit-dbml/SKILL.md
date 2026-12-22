@@ -23,8 +23,12 @@ A fast, typed DBML parser built on `@parser-kit/core`. It reads the DBML languag
 |---|---|
 | `dbml.parse(text)` | A `DbmlDocument` (`{ type: "document", elements, span }`), or throws the first `ParseError` |
 | `dbml.diagnose(text)` | `{ ast: DbmlDocument, errors: ParseError[] }`; recovers and never throws |
+| `dbml.parseWorkspace(entry, host)` (unreleased) | Loads `entry` and every file its `use` / `reuse` reach through `host.read(path)` (the package reads no files itself): a `DbmlWorkspace` of `files` (`{ path, document, imports }`), or throws the first `ParseError` |
+| `dbml.diagnoseWorkspace(entry, host)` (unreleased) | `{ workspace: DbmlWorkspace, errors: FileError[] }`, each error with the `path` of its file; a missing import is reported at its `use` |
+| `dbml.parseWorkspaceAsync` / `dbml.diagnoseWorkspaceAsync` (unreleased) | The same, with a `read` that may return a promise (`AsyncWorkspaceHost`) |
 | `dbmlLexer` | The lexer, comments included, for highlighters; tokens are typed `DbmlTokenType` |
 | AST types | `DbmlDocument`, `Element`, `Table`, `Column`, `Ref`, `Endpoint`, `Setting`, `Value`, `QualifiedName`, `Ident`, … (type-only) |
+| Workspace types (unreleased) | `WorkspaceHost`, `AsyncWorkspaceHost`, `DbmlWorkspace`, `DbmlFile`, `FileImport`, `FileError` (type-only) |
 | `resolve(doc)` (unreleased) | From `@parser-kit/dbml/resolve`: `{ model: DbmlModel, errors: ParseError[] }`, the document's model and its semantic errors; never throws |
 
 The methods don't use `this`, so `const { parse } = dbml` works. `ParseError` and `stripSpans` come from `@parser-kit/core`. If you import them, add `@parser-kit/core` to your dependencies in a range that matches the one `@parser-kit/dbml` declares, so `instanceof ParseError` sees one class.
@@ -66,7 +70,7 @@ On a package version without `resolve`, do what your tool needs on top of the tr
 ## Limits
 
 - **No printer.** There is no AST → DBML output yet. Generate DBML text yourself, or keep using `@dbml/core`'s exporters for that.
-- **Not yet supported** (parse errors today): architecture files. `use` / `reuse` statements parse (unreleased), but nothing loads the files they name yet. Front matter is read (unreleased); older versions reject any front matter.
+- **Not yet supported** (parse errors today): architecture files. `use` / `reuse` statements parse (unreleased), and `dbml.diagnoseWorkspace` loads the files they name (unreleased), but `resolve()` takes one document, so imported names aren't looked up across files yet. Front matter is read (unreleased); older versions reject any front matter.
 - **Recovery is best effort.** A missing `}` makes the following elements read as lines of that body. A `[` or `(` left open runs until the next brace, because line breaks don't end a list.
 - **Small syntactic differences from `@dbml/core`** are listed in the README's "Differences from @dbml/core". Check them before migrating a corpus that relies on edge cases.
 

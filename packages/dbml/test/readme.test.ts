@@ -1,4 +1,6 @@
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import * as nodePath from "node:path";
 import { Parser } from "@dbml/core";
 import { createInputStream, ParseError, stripSpans } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
@@ -593,6 +595,82 @@ describe("README crashes in @dbml/core", () => {
     expect(accepts("Table t [constructor: 1, __proto__: 'x'] {\n  id int\n}")).toBe(true);
     expect(accepts("Table t {\n  id int [constructor]\n}")).toBe(false);
     expect(accepts("Table t {\n  id int [__proto__]\n}")).toBe(false);
+  });
+});
+
+describe("README multi-file workspaces", () => {
+  /** Runs a README block as JavaScript: imports dropped (their names passed in), type annotations removed, console.log captured. */
+  const run = (code: string, scope: Record<string, unknown>, last = ""): { printed: string[]; value: unknown } => {
+    const printed: string[] = [];
+    const body = code
+      .split("\n")
+      .filter((line) => !line.startsWith("import "))
+      .join("\n")
+      .replace(/: WorkspaceHost/g, "");
+    const names = Object.keys(scope);
+    const value = new Function("console", ...names, `${body}\nreturn ${last || "undefined"};`)(
+      {
+        log: (...args: unknown[]) =>
+          printed.push(args.map((arg) => (typeof arg === "string" ? arg : String(arg))).join(" ")),
+      },
+      ...names.map((name) => scope[name]),
+    );
+    return { printed, value };
+  };
+
+  it("loads the entry and the file it imports, and reports the missing one", () => {
+    const code = block("dbml.diagnoseWorkspace(");
+    const { printed, value } = run(code, { dbml }, "{ workspace, errors }");
+    const { workspace, errors } = value as ReturnType<typeof dbml.diagnoseWorkspace>;
+    expect(workspace.files.map((file) => file.path)).toEqual(["/main.dbml", "/auth/users.dbml"]);
+    expect(`[ ${workspace.files.map((file) => `'${file.path}'`).join(", ")} ]`).toBe(
+      commentAfter(code, "console.log(workspace")[0],
+    );
+    expect(printed.slice(1)).toEqual(commentAfter(code, "for (const { path, error }"));
+    expect(errors).toHaveLength(1);
+  });
+
+  it("the Node host reads files under its folder and refuses paths outside it", () => {
+    const code = block("readFileSync(file");
+    const base = mkdtempSync(nodePath.join(tmpdir(), "dbml-readme-"));
+    try {
+      const root = nodePath.join(base, "schema");
+      mkdirSync(nodePath.join(root, "auth"), { recursive: true });
+      writeFileSync(nodePath.join(root, "main.dbml"), "use * from './auth/users'\nTable posts {\n  id int\n}");
+      writeFileSync(nodePath.join(root, "auth", "users.dbml"), "Table users {\n  id int\n}");
+      writeFileSync(nodePath.join(base, "secret.dbml"), "Table secret {\n  id int\n}");
+      const { value } = run(
+        code.replace('resolve("schema")', "resolve(schemaRoot)"),
+        {
+          dbml,
+          readFileSync,
+          isAbsolute: nodePath.isAbsolute,
+          join: nodePath.join,
+          relative: nodePath.relative,
+          resolve: nodePath.resolve,
+          schemaRoot: root,
+        },
+        "{ workspace, host }",
+      );
+      const { workspace, host } = value as {
+        workspace: ReturnType<typeof dbml.parseWorkspace>;
+        host: { read(path: string): string | undefined };
+      };
+      expect(workspace.files.map((file) => file.path)).toEqual(["/main.dbml", "/auth/users.dbml"]);
+      expect(host.read("/../secret.dbml")).toBeUndefined();
+      expect(host.read("../secret.dbml")).toBeUndefined();
+      expect(host.read("/missing.dbml")).toBeUndefined();
+      // The default resolver never climbs above the root, so a use path can't reach the secret either.
+      const climbing = dbml.diagnoseWorkspace("/main.dbml", {
+        read: (path) => (path === "/main.dbml" ? "use * from '../../secret'" : host.read(path)),
+      });
+      expect(climbing.workspace.files[0]!.imports[0]!.path).toBe("/secret.dbml");
+      expect(climbing.errors.map(({ error }) => error.msg)).toEqual([
+        'Cannot find "../../secret" (resolved to "/secret.dbml")',
+      ]);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
   });
 });
 

@@ -30,6 +30,8 @@ pnpm add @parser-kit/dbml
 | `dbml.diagnose(text)` | The same, but recovers: returns `{ ast: DbmlDocument, errors: ParseError[] }` |
 | `dbmlLexer` | The lexer, comments included, for highlighters: a `Lexer<DbmlTokenType>` from `@parser-kit/core` |
 | AST types | `DbmlDocument`, `Element`, `Table`, `Column`, `Ref`, `Setting`, `Value`, … (type-only exports) |
+| `dbml.parseWorkspace(entry, host)` | Loads an entry file and every file its `use` / `reuse` statements reach, through a host you supply, into a `DbmlWorkspace`, or throws the first error. See [Multi-file workspaces](#multi-file-workspaces) |
+| `dbml.diagnoseWorkspace(entry, host)` | The same, but recovers: returns `{ workspace: DbmlWorkspace, errors: FileError[] }`. `…Async` forms of both take a host whose `read` returns a promise |
 | `resolve(doc)` | From `@parser-kit/dbml/resolve`: the document's model and its semantic errors, `{ model: DbmlModel, errors: ParseError[] }`. See [Resolving](#resolving) |
 
 ```ts
@@ -83,6 +85,52 @@ Enum status {
 
 The methods don't use `this`, so `const { parse } = dbml` and `sources.map(dbml.parse)` work.
 
+## Multi-file workspaces
+
+`use` and `reuse` name other files. `dbml.diagnoseWorkspace` loads an entry file and every file those statements reach, each once and in breadth-first order, so import cycles are fine. The package reads no files itself: you pass a host whose `read(path)` returns a file's text, or `undefined` when there is none.
+
+```ts
+import { dbml } from "@parser-kit/dbml";
+
+const files = new Map([
+  ["/main.dbml", "use { table users } from './auth/users'\nuse * from './billing'\n\nTable posts {\n  id integer [pk]\n}"],
+  ["/auth/users.dbml", "Table users {\n  id integer [pk]\n}"],
+]);
+const { workspace, errors } = dbml.diagnoseWorkspace("/main.dbml", { read: (path) => files.get(path) });
+console.log(workspace.files.map((file) => file.path));
+// [ '/main.dbml', '/auth/users.dbml' ]
+for (const { path, error } of errors) console.log(path, error.message);
+// /main.dbml Cannot find "./billing" (resolved to "/billing.dbml") (2:11)
+```
+
+- **Paths** are resolved the way `@dbml/core` resolves them: relative to the importing file's folder (a leading `/` starts at the root), `.` and `..` segments applied but never above the root, and `.dbml` added unless the path already ends in it. A host can replace this with its own `resolvePath(importer, specifier)`.
+- **The workspace** has the `entry` path and its `files`, entry first. Each file has its `path`, its `document` (the tree `dbml.diagnose` returns) and its `imports`: each `use` statement, the path it resolved to and whether the host had that file.
+- **Errors** are `{ path, error }`: each file's syntax errors and missing imports, in source order, file by file. `dbml.parseWorkspace` throws the first one. A host that throws stops the load, and the error passes through.
+- **`resolve()` takes one document today.** Following imports across files, and looking up the names they make visible, is still to come; today a `use` adds nothing to the model.
+
+On Node, a host reads from disk. Keep it inside one folder, since a `use` path comes from the file being read:
+
+```ts
+import { readFileSync } from "node:fs";
+import { isAbsolute, join, relative, resolve } from "node:path";
+import { dbml, type WorkspaceHost } from "@parser-kit/dbml";
+
+const root = resolve("schema");
+const host: WorkspaceHost = {
+  read(path) {
+    const file = join(root, path);
+    const inside = relative(root, file);
+    if (inside.startsWith("..") || isAbsolute(inside)) return undefined; // outside the folder
+    try {
+      return readFileSync(file, "utf8");
+    } catch {
+      return undefined; // no such file
+    }
+  },
+};
+const workspace = dbml.parseWorkspace("/main.dbml", host);
+```
+
 ## Supported syntax
 
 Everything below parses to its own node. Keywords are case-insensitive (`Table`, `table`, `TABLE`) and contextual, never reserved: a table, column, enum value or alias may be called `note`, `ref`, `table`, `indexes`, `records`, `pk`, `null` and so on.
@@ -103,7 +151,7 @@ Everything below parses to its own node. Keywords are case-insensitive (`Table`,
 - **records:** top level (`records users(id, name) [example] { … }`) and inside a table (`records (id, name) { … }`, column list optional). One row per line, fields separated by commas; a field may be a string, a signed number, `true` / `false` / `null`, a backtick expression or an enum value (`status.active`), or empty (`1, , 3`).
 - **DiagramView:** `DiagramView name { Tables { … }  Notes { … }  TableGroups { … }  Schemas { … } }`, block keywords in any case. Each block lists one name per line (`users`, `sales.orders`), or `*` for everything in its category; a `*` line in the view's own body shows everything; a view or a block may be empty (`DiagramView v {}`, `Tables { }`).
 - **Metadata:** `Metadata <Table|Column|TableGroup|Note|Ref|Dep> name { key: value … }`, the kind in any case, a name of one to three parts (`users`, `users.id`, `auth.users.id`), one `key: value` per line with a one-word key and a value a custom property takes (a string, a signed number, a boolean, a color or `none`). A kind's known keys take one type, as in core: `note` a string (Table, Column, TableGroup, Ref, Dep), `headercolor` a color (Table), `color` a color (TableGroup, Ref, Dep) or a color or `none` (Note); their keys are lowercased. Whether the target exists and a key given twice are checked by `resolve()`, later.
-- **Imports:** `use * from './base'`, `use { table users as u  enum status  tablepartial base  note n  schema auth  tablegroup g } from './base'` (one specifier per line, kinds in any case, an optional alias), and `reuse` in place of `use` to pass the imports on to files that import this one. The path is a single-quoted string (`.dbml` optional), decoded like any string but not resolved. `dbml.parse` reads the statement only; loading the files it names comes with the multi-file API.
+- **Imports:** `use * from './base'`, `use { table users as u  enum status  tablepartial base  note n  schema auth  tablegroup g } from './base'` (one specifier per line, kinds in any case, an optional alias), and `reuse` in place of `use` to pass the imports on to files that import this one. The path is a single-quoted string (`.dbml` optional), decoded like any string but not resolved. `dbml.parse` reads the statement only; `dbml.diagnoseWorkspace` loads the files it names (see [Multi-file workspaces](#multi-file-workspaces)).
 - **Front matter:** `key: value` lines between two `---` lines at the very start of a file (`title: E-commerce`, quoted or not), in `doc.frontMatter`. They are read the way `@dbml/core` reads them, which is not YAML: each line splits at its first `:`, keys and values are trimmed, a value loses one quote from each end, and a line with no key is skipped. A file whose `diagram_type` is `arch` or `architecture` is an architecture file, a different language: its front matter is read, and its first element is an error.
 - **Lexical:** `//` and `/* */` comments anywhere whitespace may go; `'…'` strings with escapes (`\'`, `\n`, `\t`, `\uHHHH`, line continuation, …); `'''…'''` multi-line strings; `"…"` quoted names; backtick expressions (raw, may span lines); colors (`#3498DB`); Unicode and digit-led names (`bảng`, `2fa_code`); CRLF line endings.
 
@@ -251,7 +299,7 @@ for (const error of errors) console.log(error.message);
 
 ## Not yet supported
 
-- Loading the files `use` / `reuse` name (a multi-file API); `dbml.parse` reads the statements only.
+- Resolving across files: `resolve()` takes one document, so the names a `use` imports aren't looked up yet.
 - Architecture files (front matter with `diagram_type: arch`): the front matter is read, the elements are an error.
 - Checking records in `resolve()`: a row's field count and its values' types; and checking DiagramViews and applying Metadata there.
 - Printing an AST back to DBML.

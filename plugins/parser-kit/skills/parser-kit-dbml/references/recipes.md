@@ -9,6 +9,7 @@ Every block below is a complete module that the parser-kit repo type-checks and 
 - [Editor diagnostics](#editor-diagnostics)
 - [Expand table partials](#expand-table-partials)
 - [Resolve to the model, with validation errors](#resolve-to-the-model-with-validation-errors)
+- [Multi-file workspaces](#multi-file-workspaces)
 - [Tokens for highlighting](#tokens-for-highlighting)
 
 ## Tables and columns
@@ -242,6 +243,29 @@ ref?.foreignKey; // → 0
 model.refs.length; // → 1
 errors.map((error) => error.message); // → ['Table "users" does not exist (18:24)']
 ```
+
+## Multi-file workspaces
+
+`use` / `reuse` (unreleased) name other files. `dbml.parseWorkspace` loads them through a `read` you supply; with Node, read from disk inside a folder you trust (`resolve` and `readFileSync` from `node:path` and `node:fs`), and refuse paths outside it.
+
+```ts
+import { dbml, type WorkspaceHost } from "@parser-kit/dbml";
+
+const files: Record<string, string> = {
+  "/main.dbml": "use * from\n'./users'\nTable posts {\n  user_id int [ref: > users.id]\n}",
+  "/users.dbml": "Table users {\n  id int [pk]\n}",
+};
+const host: WorkspaceHost = { read: (path) => files[path] };
+
+const workspace = dbml.parseWorkspace("/main.dbml", host);
+workspace.files.map((file) => file.path); // → ["/main.dbml", "/users.dbml"]
+workspace.files[0]!.imports.map((link) => [link.path, link.found]); // → [["/users.dbml", true]]
+
+const { errors } = dbml.diagnoseWorkspace("/main.dbml", { read: (path) => (path === "/main.dbml" ? "use * from\n'./gone'" : undefined) });
+errors.map((error) => `${error.path}: ${error.error.msg}`); // → ['/main.dbml: Cannot find "./gone" (resolved to "/gone.dbml")']
+```
+
+`resolve()` takes one document today; following imports across a workspace comes later.
 
 ## Tokens for highlighting
 

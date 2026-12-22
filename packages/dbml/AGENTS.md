@@ -18,6 +18,10 @@ The layout below is where code goes; a new construct follows it.
 
 - `src/` — the published code.
   - `index.ts` — the package entry.
+  - `workspace.ts` — the multi-file loader behind `dbml.parseWorkspace` and
+    its siblings: one generator yields each path to read, and a sync and an
+    async driver feed it, so the two can't drift. It reads through the
+    caller's host only; the package never touches a file system.
   - `lexer.ts` — the lexer, the parse-stream wrapper (comments dropped,
     identifiers case-folded, and, for `diagnose`, line breaks restored after
     an unterminated string inside brackets), the raw-name lookup and the note
@@ -66,7 +70,7 @@ fixtures reach the tarball.
 
 - **The public API is `src/index.ts` and `src/resolve/index.ts`** (the
   `./resolve` subpath). `test/entry.test.ts` pins their exported values, the
-  parameters and return types of `dbml.parse` / `dbml.diagnose` and `resolve`,
+  parameters and return types of the `dbml` methods and `resolve`,
   and the package's `exports` map; any change to the exports updates it. Don't
   export grammar internals (rules, the raw-name lookup). A new subpath also
   needs a `typesVersions` entry, and `verify-packages.sh` entries (required
