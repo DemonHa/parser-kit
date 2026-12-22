@@ -337,6 +337,8 @@ records t(i, big, r, b, v, d, tm, ts, e, ea, es, u, j) {
   -2, 0, 'abc', 'no', '', 'x', 'y', 'z', status.banned, 'active', 'b', null, false
   , , , 0, null, 1, 2, 3, , , , ,
   \`a + 1\`, 2, 3, 2, 'q', 'w', 'e', 'r', 'active', 'x', s.kind.a, \`u\`, 1.5
+  1, 1, 1, 1, 'a', 'b', 'c', 'd', 2, -1, 3, 4, 5
+  1, 1, 1, 1, 'a', 'b', 'c', 'd', true, St.banned, 'a', 'b', 'c'
 }
 `,
   },

@@ -178,12 +178,16 @@ export interface ModelRecords {
  *   - `null`, an empty field, and `''` outside a string column are `null`;
  *   - a backtick expression is `{ type: "expression", value }` with its text,
  *     and so is an enum value (`e.a`) outside an enum column, with `""`;
- *   - in a column typed with an enum's unqualified name or alias, the value
- *     is the member's name or the string; a type written with its schema
- *     (`s.e`) is read as a type named `e`, as `@dbml/core` reads it.
+ *   - in a column typed with an enum's unqualified name or alias, the type
+ *     is `string` and the value the field's text, or an enum value's member
+ *     name; a type written with its schema (`s.e`) is read as a type named
+ *     `e`, as `@dbml/core` reads it;
+ *   - a field with no column (past the end of a row that is too long, or in
+ *     a block that lists no columns) has type `""` and its text.
  *
- * Unlike `@dbml/core`, date and time values keep their text as written; it
- * rewrites them to ISO form.
+ * Unlike `@dbml/core`, date and time values keep their text as written (it
+ * rewrites them to ISO form), and in an enum-typed column an enum value keeps
+ * its member's name and a number its text (it keeps no value for either).
  */
 export interface ModelRecordValue {
   type: string;

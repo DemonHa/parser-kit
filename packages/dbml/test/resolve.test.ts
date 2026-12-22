@@ -1428,3 +1428,19 @@ describe("resolve: records", () => {
     ]);
   });
 });
+
+describe("resolve: records values @dbml/core keeps no value for", () => {
+  it("keeps an enum value's member name and a number's text in an enum-typed column", () => {
+    const doc = model("enum e {\n  x\n}\nTable t {\n  a e\n}\nrecords t(a) {\n  e.x\n  2\n  true\n}\n");
+    expect(table(doc, "t").records!.rows.map((row) => row.values[0])).toEqual([
+      { type: "string", value: "x" },
+      { type: "string", value: "2" },
+      { type: "string", value: "true" },
+    ]);
+  });
+
+  it('types a field with no column as "", keeping its text', () => {
+    const { model: doc } = resolved("Table t {\n  a int\n}\nrecords t() {\n  1\n}\n");
+    expect(doc.schemas[0]!.tables[0]!.records!.rows[0]!.values).toEqual([{ type: "", value: "1" }]);
+  });
+});

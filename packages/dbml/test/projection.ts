@@ -231,8 +231,15 @@ const coreType = (type: ModelColumnType) => {
 };
 
 /** A typed records value; an enum member's name becomes `"<enum>"`, as `@dbml/core` keeps none. */
-const field = (fieldAst: RecordField, value: ModelRecordValue): ProjectedField =>
-  fieldAst.kind === "enumConstant" && value.type !== "expression" ? { type: value.type, value: "<enum>" } : value;
+/**
+ * A typed records value. `@dbml/core` keeps no value for an enum member, nor
+ * for a number in a column typed with an enum, where the model has the
+ * member's name or the number's text: both become `"<enum>"`.
+ */
+const field = (fieldAst: RecordField, value: ModelRecordValue, enumColumn: boolean): ProjectedField =>
+  (fieldAst.kind === "enumConstant" && value.type !== "expression") || (enumColumn && fieldAst.kind === "number")
+    ? { type: value.type, value: "<enum>" }
+    : value;
 
 const projectedDefault = (value: Value) => {
   switch (value.kind) {
@@ -344,7 +351,13 @@ export const projectModel = (model: DbmlModel): ProjectedDocument => {
               schema: table.schema,
               table: table.name,
               columns: table.records.columns,
-              rows: table.records.rows.map((row) => row.fields.map((ast, index) => field(ast, row.values[index]!))),
+              rows: table.records.rows.map((row) =>
+                row.fields.map((ast, index) => {
+                  const column = table.columns.find((entry) => entry.name === table.records!.columns[index]);
+                  const enumColumn = column?.type.enum != null && column.type.schema === null;
+                  return field(ast, row.values[index]!, enumColumn);
+                }),
+              ),
             },
           ]
         : [],
