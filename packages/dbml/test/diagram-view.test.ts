@@ -37,6 +37,15 @@ describe("DiagramView", () => {
     });
   });
 
+  it("takes a * line in the view's body, alone or among blocks, as @dbml/core does", () => {
+    expect(view("DiagramView v { * }").blocks).toEqual([all]);
+    expect(view("DiagramView v {\n  *\n  Tables { a }\n}").blocks).toEqual([
+      all,
+      { type: "block", category: "tables", entries: [name("a")] },
+    ]);
+    expect(parseError("DiagramView v {\n  * *\n}").msg).toBe('Expected a new line or "}" but found "*"');
+  });
+
   it("parses an empty view and empty blocks", () => {
     expect(view("DiagramView empty_view {}").blocks).toEqual([]);
     expect(view("DiagramView v {\n}").blocks).toEqual([]);
@@ -55,8 +64,13 @@ describe("DiagramView", () => {
 
   it("matches the keywords in any case, and takes a quoted name", () => {
     const lower = view("diagramview v {\n  tables { a }\n  notes { n }\n  tablegroups { g }\n  schemas { s }\n}");
-    expect(lower.blocks.map((block) => block.category)).toEqual(["tables", "notes", "tableGroups", "schemas"]);
-    expect(view("DIAGRAMVIEW v {\n  TABLES { a }\n}").blocks[0]!.category).toBe("tables");
+    expect(lower.blocks.map((block) => block.type === "block" && block.category)).toEqual([
+      "tables",
+      "notes",
+      "tableGroups",
+      "schemas",
+    ]);
+    expect(view("DIAGRAMVIEW v {\n  TABLES { a }\n}").blocks[0]).toMatchObject({ category: "tables" });
     expect(view('DiagramView "my view" {\n  Tables { "a" }\n}')).toEqual({
       type: "diagramView",
       name: id("my view", true),
@@ -78,6 +92,7 @@ describe("DiagramView", () => {
     expect(element.span).toEqual(span(1, 0, 6, 1));
     expect(element.name.span).toEqual(span(1, 12, 1, 13));
     const block = element.blocks[0]!;
+    if (block.type !== "block") throw new Error("expected a block");
     expect(block.span).toEqual(span(2, 2, 5, 3));
     expect(block.entries[0]!.span).toEqual(span(3, 4, 3, 7));
     expect(block.entries[1]!.span).toEqual(span(4, 4, 4, 5));
@@ -97,7 +112,7 @@ describe("DiagramView errors", () => {
   });
 
   it("takes only the four blocks, each with its { on its line", () => {
-    const blocks = '"Tables", "Notes", "TableGroups" or "Schemas"';
+    const blocks = '"Tables", "Notes", "TableGroups", "Schemas" or "*"';
     expect(parseError("DiagramView v {\n  Foo { a }\n}")).toEqual({
       msg: `Expected ${blocks} but found "Foo"`,
       start: { row: 2, col: 2 },
@@ -145,7 +160,7 @@ describe("DiagramView recovery", () => {
     );
     expect(errors.map(({ msg, start }) => ({ msg, start }))).toEqual([
       { msg: 'Expected a new line or "}" but found "b"', start: { row: 3, col: 6 } },
-      { msg: 'Expected "Tables", "Notes", "TableGroups" or "Schemas" but found "Foo"', start: { row: 6, col: 2 } },
+      { msg: 'Expected "Tables", "Notes", "TableGroups", "Schemas" or "*" but found "Foo"', start: { row: 6, col: 2 } },
     ]);
     const element = stripSpans(ast).elements[0] as DiagramView;
     expect(element.blocks).toEqual([

@@ -17,8 +17,8 @@ import {
 
 // `DiagramView name { Tables { … }  Notes { … }  TableGroups { … }  Schemas { … } }`:
 // a named view of the diagram. Each block lists what the view shows, one name
-// per line, or `*` for everything in that category; a view may be empty
-// (`DiagramView v {}`). Block keywords are case-insensitive. Whether the names
+// per line, or `*` for everything in that category; a `*` line in the view's
+// own body shows everything; a view may be empty (`DiagramView v {}`). Block keywords are case-insensitive. Whether the names
 // exist, and a block or name given twice, are semantic checks.
 
 export type DiagramViewCategory = "tables" | "notes" | "tableGroups" | "schemas";
@@ -37,7 +37,8 @@ export interface DiagramViewBlock {
 export interface DiagramView {
   type: "diagramView";
   name: Ident;
-  blocks: DiagramViewBlock[];
+  /** The view's body lines: its blocks, and `{ type: "all" }` for a `*` line, which shows everything. */
+  blocks: (DiagramViewBlock | Extract<DiagramViewEntry, { type: "all" }>)[];
   span: Span;
 }
 
@@ -47,7 +48,7 @@ const CATEGORIES: Readonly<Record<string, DiagramViewCategory>> = {
   tablegroups: "tableGroups",
   schemas: "schemas",
 };
-const EXPECTED_BLOCK = quoteOptions(['"Tables"', '"Notes"', '"TableGroups"', '"Schemas"']);
+const EXPECTED_BLOCK = quoteOptions(['"Tables"', '"Notes"', '"TableGroups"', '"Schemas"', '"*"']);
 
 // One line of a block: `*` or a name (`t`, `s.t`).
 const readEntry = (ctx: Ctx): DiagramViewEntry => {
@@ -57,9 +58,10 @@ const readEntry = (ctx: Ctx): DiagramViewEntry => {
   return { type: "name", name, span: name.span };
 };
 
-// One line of the view's body: a category keyword and its block, whose `{`
-// is on the keyword's line, as in `@dbml/core`.
-const readBlock = (ctx: Ctx): DiagramViewBlock => {
+// One line of the view's body: `*`, or a category keyword and its block, whose
+// `{` is on the keyword's line, as in `@dbml/core`.
+const readBlock = (ctx: Ctx): DiagramView["blocks"][number] => {
+  if (isPunc(ctx.peek(), "*")) return { type: "all", span: { ...ctx.next()!.position } };
   const token = ctx.peek();
   const category = token?.type === "ident" ? CATEGORIES[token.value] : undefined;
   if (category === undefined) return fail(ctx, EXPECTED_BLOCK);

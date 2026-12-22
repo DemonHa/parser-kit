@@ -7099,7 +7099,7 @@
     "source": "DiagramView v {\n  Columns { * }\n}\n",
     "errors": [
       {
-        "message": "Expected \"Tables\", \"Notes\", \"TableGroups\" or \"Schemas\" but found \"Columns\" (2:2)",
+        "message": "Expected \"Tables\", \"Notes\", \"TableGroups\", \"Schemas\" or \"*\" but found \"Columns\" (2:2)",
         "end": {
           "row": 2,
           "col": 9

@@ -100,7 +100,7 @@ Everything below parses to its own node. Keywords are case-insensitive (`Table`,
 - **Sticky notes:** `Note name [color: #hex] { '…' }` at the top level.
 - **TablePartial and injection:** `TablePartial name [headercolor: #hex, note: '…'] { … }`, whose body takes columns, notes, indexes and checks, and `~name` inside a table. Injections are kept where they are written, not merged.
 - **records:** top level (`records users(id, name) [example] { … }`) and inside a table (`records (id, name) { … }`, column list optional). One row per line, fields separated by commas; a field may be a string, a signed number, `true` / `false` / `null`, a backtick expression or an enum value (`status.active`), or empty (`1, , 3`).
-- **DiagramView:** `DiagramView name { Tables { … }  Notes { … }  TableGroups { … }  Schemas { … } }`, block keywords in any case. Each block lists one name per line (`users`, `sales.orders`), or `*` for everything in its category; a view or a block may be empty (`DiagramView v {}`, `Tables { }`).
+- **DiagramView:** `DiagramView name { Tables { … }  Notes { … }  TableGroups { … }  Schemas { … } }`, block keywords in any case. Each block lists one name per line (`users`, `sales.orders`), or `*` for everything in its category; a `*` line in the view's own body shows everything; a view or a block may be empty (`DiagramView v {}`, `Tables { }`).
 - **Lexical:** `//` and `/* */` comments anywhere whitespace may go; `'…'` strings with escapes (`\'`, `\n`, `\t`, `\uHHHH`, line continuation, …); `'''…'''` multi-line strings; `"…"` quoted names; backtick expressions (raw, may span lines); colors (`#3498DB`); Unicode and digit-led names (`bảng`, `2fa_code`); CRLF line endings.
 
 ## The AST at a glance
@@ -117,7 +117,7 @@ Everything below parses to its own node. Keywords are case-insensitive (`Table`,
 | `"stickyNote"` | `StickyNote` | `name`, `settings`, `value` |
 | `"tablePartial"` | `TablePartial` | `name`, `settings`, `items` (`Column`, `Note`, `Indexes`, `Checks`) |
 | `"records"` | `Records` | `table`, `columns`, `settings`, `rows` |
-| `"diagramView"` | `DiagramView` | `name`, `blocks`: `{ category: "tables" \| "notes" \| "tableGroups" \| "schemas", entries }`, each entry `{ type: "name", name }` or `{ type: "all" }` for `*` |
+| `"diagramView"` | `DiagramView` | `name`, `blocks`: `{ type: "block", category: "tables" \| "notes" \| "tableGroups" \| "schemas", entries }` or `{ type: "all" }` for a `*` line, each entry `{ type: "name", name }` or `{ type: "all" }` for `*` |
 
 Inline refs are settings on their column (`{ kind: "ref", relation, target }`), not `Ref` elements. A column, with spans removed by `stripSpans` from `@parser-kit/core`:
 
@@ -218,7 +218,7 @@ for (const error of errors) console.log(error.message);
 
 - More than two parts in a table, enum, sticky-note, group-member or records-target name (`Table a.b.c`), more than three in a ref endpoint, or more than three in a records field's enum value (`s.e.v.w`). Core's parser reads these as a nested schema.
 - A single-part inline ref target (`[ref: > id]`).
-- A DiagramView block line that isn't one name or `*` (`a, b`, `'a'`, `* a`, a nested block, a three-part name), and a block keyword followed by more than its `{` (`Tables x { … }`). Core drops or ignores these.
+- A DiagramView block line that isn't one name or `*` (`a, b`, `s.*`, `'a'`, `` `a` ``, `* a`, a nested block, a three-part name), and a block keyword followed by more than its `{` (`Tables x { … }`). Core drops or ignores these.
 - Repeated signs (`--1`, `- -1`) in a default or a records field.
 - Chained type suffixes (`int(1)(2)`, `int[](1)`) and comma-separated array sizes (`int[1,2]`).
 - YAML front matter (`---` … `---`).

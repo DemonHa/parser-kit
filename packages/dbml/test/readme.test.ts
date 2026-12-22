@@ -241,6 +241,11 @@ records users(id, name) [example] {
       },
       { type: "diagramView", name: { value: "v" }, blocks: [] },
     ]);
+    expect(stripSpans(dbml.parse("DiagramView all_of_it { * }")).elements[0]).toEqual({
+      type: "diagramView",
+      name: { value: "all_of_it" },
+      blocks: [{ type: "all" }],
+    });
   });
 
   it("reads the listed lexical forms", () => {
@@ -402,6 +407,8 @@ describe("README differences from @dbml/core", () => {
     "DiagramView v {\n  Tables { 'a' }\n}",
     "DiagramView v {\n  Tables { * a }\n}",
     "DiagramView v {\n  Tables { x.s.b }\n}",
+    "DiagramView v {\n  Tables { s.* }\n}",
+    "DiagramView v {\n  Tables { `a` }\n}",
     "DiagramView v {\n  Tables x { a }\n}",
     "Table t {\n  id int [default: --1]\n}",
     "Table t {\n  id int [default: - -1]\n}",
