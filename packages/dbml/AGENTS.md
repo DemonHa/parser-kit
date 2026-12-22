@@ -50,8 +50,11 @@ The layout below is where code goes; a new construct follows it.
 - `test/` — vitest, one file per area (`table.test.ts`, `ref.test.ts`, …) so
   parallel changes add files instead of editing a shared one. `entry.test.ts`
   pins the public surface, and `readme.test.ts` runs the README's examples. The corpus (`corpus.ts`; documents that import other files are in `workspace-corpus.ts`, outside `CORPUS`, with their own golden), the parity harness and its
-  goldens (`parity.*.golden.json`) and the differential test against
-  `@dbml/core` live here too.
+  goldens (`parity.*.golden.json`) and the differential tests against
+  `@dbml/core` live here too: `differential.test.ts` (the parser's verdicts,
+  and the models on a common shape: `projection.ts` maps `resolve()`'s model,
+  `core-projection.ts` core's) and `resolve.differential.test.ts` (`resolve()`
+  against core's validator), which share `differential-shared.ts`.
 - `bench/` — comparisons against `@dbml/core` (its full `Parser.parse`) and
   `@dbml/parse` (its lex + parse stage alone); `incumbent.ts` says what each
   one measures, `generate.ts` builds the large schemas. `bench-baseline.json`
@@ -129,10 +132,12 @@ fixtures reach the tarball.
   throw exactly `diagnose`'s first error; the parity harness checks it.
 - **Semantic checks live in `resolve()`, never in the grammar.** It mirrors
   the checks `@dbml/core`'s validator and model make, and no more: a check core
-  doesn't make is out of scope. `test/resolve.differential.test.ts` holds it to
-  core: every `CORPUS` document resolves with no errors to core's model, and
-  every `SEMANTIC` document (`corpus.ts`: valid syntax, one validator error,
-  tagged with core's code) is rejected by both. A new check adds a `SEMANTIC`
+  doesn't make is out of scope. The differential tests hold it to core: every
+  `CORPUS` document resolves with no errors to core's model; every `SEMANTIC`
+  document (`corpus.ts`: valid syntax, one validator error, tagged with core's
+  code) is rejected by both; and every corpus mutant this package parses gets
+  the same verdict from `resolve()` as from core, apart from the checks listed
+  as deferred and the mutants listed under a parse-level known difference. A new check adds a `SEMANTIC`
   entry and a test in `resolve.test.ts`. A bad item is reported and left out of
   the model, and resolution goes on. The model holds no AST references: each
   entity has `source: { path, span }`.

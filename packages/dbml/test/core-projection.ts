@@ -84,7 +84,15 @@ export interface CoreModel {
     schemaId: number;
     tableIds: number[];
   }>;
-  notes: Ids<{ name: string; content: string; color?: string }>;
+  notes: Ids<{ name: string; content: string; color?: string; metadata?: Metadata }>;
+  deps: Ids<{
+    name?: string | null;
+    note?: string | null;
+    color?: string | null;
+    metadata?: Metadata;
+    edgeIds: number[];
+  }>;
+  depEdges: Ids<{ upstream: DepEnd; downstream: DepEnd }>;
   records: Ids<{
     schemaName?: string | null;
     tableName: string;
@@ -93,10 +101,24 @@ export interface CoreModel {
   }>;
 }
 
+type DepEnd = { schemaName?: string | null; tableName: string; fieldNames: string[] };
+
 /** Maps `new Parser().parse(source, "dbmlv2").normalize()` onto the common shape. */
 export const projectCoreModel = (model: CoreModel): ProjectedDocument => {
   const schemaName = (id: number) => model.schemas[id]!.name;
   const database = Object.values(model.database)[0]!;
+  // `@dbml/core` keeps an endpoint's and a records block's table as written:
+  // its schema `null` when unqualified, and a records block's alias unresolved.
+  // The model resolves both.
+  const tables = Object.values(model.tables);
+  const resolveName = (schema: string | null | undefined, table: string) => {
+    const aliased =
+      (schema ?? "public") === "public" ? tables.find((candidate) => candidate.alias === table) : undefined;
+    return aliased
+      ? { schema: schemaName(aliased.schemaId), table: aliased.name }
+      : { schema: schema ?? "public", table };
+  };
+  const depEnd = (end: DepEnd) => ({ ...resolveName(end.schemaName, end.tableName), columns: [...end.fieldNames] });
 
   return {
     frontMatter: database.frontMatter ?? null,
@@ -149,7 +171,7 @@ export const projectCoreModel = (model: CoreModel): ProjectedDocument => {
           ref.endpointIds.map((id) => {
             const end = model.endpoints[id]!;
             return {
-              schema: end.schemaName ?? null,
+              schema: end.schemaName ?? "public",
               table: end.tableName,
               columns: [...end.fieldNames],
               relation: end.relation,
@@ -188,10 +210,20 @@ export const projectCoreModel = (model: CoreModel): ProjectedDocument => {
       name: note.name,
       content: note.content,
       color: note.color ?? null,
+      settings: properties(note.metadata),
+    })),
+    deps: Object.values(model.deps).map((dep) => ({
+      name: dep.name ?? null,
+      note: dep.note ?? null,
+      color: dep.color ?? null,
+      settings: properties(dep.metadata),
+      edges: dep.edgeIds.map((id) => {
+        const edge = model.depEdges[id]!;
+        return { upstream: depEnd(edge.upstream), downstream: depEnd(edge.downstream) };
+      }),
     })),
     records: Object.values(model.records).map((records) => ({
-      schema: records.schemaName ?? null,
-      table: records.tableName,
+      ...resolveName(records.schemaName, records.tableName),
       columns: [...records.columns],
       rows: records.values.map((row) => row.map(field)),
     })),
