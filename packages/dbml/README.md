@@ -4,7 +4,7 @@
 
 A fast, typed [DBML](https://dbml.dbdiagram.io/docs/) parser for JavaScript and TypeScript, built with [`@parser-kit/core`](https://www.npmjs.com/package/@parser-kit/core). It turns DBML into a span-annotated AST with exported TypeScript types, and can recover from errors for editor tooling.
 
-- **The DBML language as [`@dbml/core`](https://www.npmjs.com/package/@dbml/core) 13 reads it:** `Project`, `Table`, `Ref`, `Enum`, indexes and checks, `TableGroup`, sticky notes, `TablePartial`, `records`, `Dep` (data lineage) and `DiagramView`. A differential test holds it to `@dbml/core` 13.1.1, and the few deliberate [differences](#differences-from-dbmlcore) are listed below.
+- **The DBML language as [`@dbml/core`](https://www.npmjs.com/package/@dbml/core) 13 reads it:** `Project`, `Table`, `Ref`, `Enum`, indexes and checks, `TableGroup`, sticky notes, `TablePartial`, `records`, `Dep` (data lineage), `DiagramView` and `Metadata`. A differential test holds it to `@dbml/core` 13.1.1, and the few deliberate [differences](#differences-from-dbmlcore) are listed below.
 - **Fast.** About 2× faster than `@dbml/parse`'s lex and parse stage, and 10–22× faster than `@dbml/core`'s `Parser.parse`, which also validates and builds a model. See [Benchmarks](#benchmarks).
 - **Recovers from errors.** `dbml.diagnose` reports every error it finds and keeps the rest of the document: a bad setting, line or element is dropped, not the whole file.
 - **Resolves, when you ask.** `resolve()`, on its own `@parser-kit/dbml/resolve` entry, turns a document into `@dbml/core`'s model (partials merged, aliases and refs resolved, schemas defaulted) and reports what `@dbml/core`'s validator would. See [Resolving](#resolving).
@@ -102,6 +102,7 @@ Everything below parses to its own node. Keywords are case-insensitive (`Table`,
 - **TablePartial and injection:** `TablePartial name [headercolor: #hex, note: '…'] { … }`, whose body takes columns, notes, indexes and checks, and `~name` inside a table. Injections are kept where they are written, not merged.
 - **records:** top level (`records users(id, name) [example] { … }`) and inside a table (`records (id, name) { … }`, column list optional). One row per line, fields separated by commas; a field may be a string, a signed number, `true` / `false` / `null`, a backtick expression or an enum value (`status.active`), or empty (`1, , 3`).
 - **DiagramView:** `DiagramView name { Tables { … }  Notes { … }  TableGroups { … }  Schemas { … } }`, block keywords in any case. Each block lists one name per line (`users`, `sales.orders`), or `*` for everything in its category; a `*` line in the view's own body shows everything; a view or a block may be empty (`DiagramView v {}`, `Tables { }`).
+- **Metadata:** `Metadata <Table|Column|TableGroup|Note|Ref|Dep> name { key: value … }`, the kind in any case, a name of one to three parts (`users`, `users.id`, `auth.users.id`), one `key: value` per line with a one-word key and a value a custom property takes (a string, a signed number, a boolean, a color or `none`). Whether the target exists and a key given twice are checked by `resolve()`, later.
 - **Front matter:** `key: value` lines between two `---` lines at the very start of a file (`title: E-commerce`, quoted or not), in `doc.frontMatter`. They are read the way `@dbml/core` reads them, which is not YAML: each line splits at its first `:`, keys and values are trimmed, a value loses one quote from each end, and a line with no key is skipped. A file whose `diagram_type` is `arch` or `architecture` is an architecture file, a different language: its front matter is read, and its first element is an error.
 - **Lexical:** `//` and `/* */` comments anywhere whitespace may go; `'…'` strings with escapes (`\'`, `\n`, `\t`, `\uHHHH`, line continuation, …); `'''…'''` multi-line strings; `"…"` quoted names; backtick expressions (raw, may span lines); colors (`#3498DB`); Unicode and digit-led names (`bảng`, `2fa_code`); CRLF line endings.
 
@@ -121,6 +122,7 @@ Everything below parses to its own node. Keywords are case-insensitive (`Table`,
 | `"records"` | `Records` | `table`, `columns`, `settings`, `rows` |
 | `"dep"` | `Dep` | `name`, `form` (`"short"` / `"long"`), `settings`, `items`: `DepEdge` (`from`, `arrow`, `to`, `settings`; an endpoint is `{ path: Ident[] }`), `Note`, `DepProperty` |
 | `"diagramView"` | `DiagramView` | `name`, `blocks`: `{ type: "block", category: "tables" \| "notes" \| "tableGroups" \| "schemas", entries }` or `{ type: "all" }` for a `*` line, each entry `{ type: "name", name }` or `{ type: "all" }` for `*` |
+| `"metadata"` | `Metadata` | `target` (`"table"`, `"column"`, `"tableGroup"`, `"note"`, `"ref"`, `"dep"`), `name` (`Ident[]`, as written), `items`: `{ type: "property", key, value }` |
 
 Inline refs are settings on their column (`{ kind: "ref", relation, target }`), not `Ref` elements, and an inline `dep:` is a setting too (`{ kind: "dep", arrow, target }`). A column, with spans removed by `stripSpans` from `@parser-kit/core`:
 
@@ -160,7 +162,7 @@ if (table?.type === "table") stripSpans(table.items[0]);
 | Where the error is | What is dropped | Where reading resumes |
 |---|---|---|
 | A settings list `[…]`, or a records column list `(…)` | the setting | the list's next `,` or `]` |
-| A `{ … }` body: table, partial, project, enum, group, indexes, checks, records rows, Dep, a DiagramView and its blocks | the line | the next line, or the body's `}` |
+| A `{ … }` body: table, partial, project, enum, group, indexes, checks, records rows, Dep, a DiagramView and its blocks, Metadata | the line | the next line, or the body's `}` |
 | The top level | the element | the next element keyword that starts a line, outside braces |
 
 Junk after a complete item (`id int pk junk`) keeps the item and reports the junk once. Errors come out in source order, and an error that is a consequence of an earlier one (an unclosed list at the end of input, closers swallowed by an unterminated string) is reported once, not again for every body around it. In an architecture file (front matter with `diagram_type: arch`), `diagnose` reports one error at the first element and reads nothing after the front matter, lexer errors included. `diagnose` costs about what `parse` does.
@@ -208,19 +210,20 @@ for (const error of errors) console.log(error.message);
 - **Tables** have their partials merged as `@dbml/core` merges them: a partial's columns take the place of its injection, a column the table defines wins over a partial's, and among partials the last injected wins (`column.partial` says where a column came from). When two or more of one body's columns (the table's own, or one partial's) are `pk`, they become a primary key index. A ref a partial injects is dropped, without an error, when another ref has the same endpoints. A table's records, from its body or the top level, are on `table.records`. A column type naming an enum, or its alias, links to it (`type.enum`).
 - **Refs** are `Ref` elements and inline refs alike (`inline` tells them apart). Their endpoints are resolved through aliases to a schema, a table and columns, with a cardinality per side (`1`, `*`, `0..1`, `0..*`), and `foreignKey` is the endpoint that holds the foreign key: the many side, the second endpoint of a one-to-one `Ref`, or the column of a one-to-one inline ref.
 - **No references into the AST.** Every entity has `source: { path, span }` instead, `path` being `null` for a single document, so the model is plain data that survives `JSON.stringify`. The AST values it keeps (defaults, custom property values, records fields) are copies, so changing the model never changes the tree.
-- **Errors** are `ParseError`s in source order. Their messages state the problem (`Table "users" is defined twice`), and each points at the name at fault, or at the ref, setting or value when there is no name. `resolve` makes the checks `@dbml/core`'s validator makes: names defined twice; names that don't resolve (ref endpoints, inline refs, index columns, partials, group members, records targets and columns, enum defaults); refs whose endpoints differ in column count, refs from an endpoint to itself, and two refs between the same endpoints; empty tables and enums; repeated settings and notes; `null` with `not null`; a table in two groups; a descending column in a primary key index; colours that aren't 3 or 6 hex digits. It doesn't check records' field counts or value types yet, nor DiagramViews (a view defined twice, a name it lists twice or that doesn't resolve).
+- **Errors** are `ParseError`s in source order. Their messages state the problem (`Table "users" is defined twice`), and each points at the name at fault, or at the ref, setting or value when there is no name. `resolve` makes the checks `@dbml/core`'s validator makes: names defined twice; names that don't resolve (ref endpoints, inline refs, index columns, partials, group members, records targets and columns, enum defaults); refs whose endpoints differ in column count, refs from an endpoint to itself, and two refs between the same endpoints; empty tables and enums; repeated settings and notes; `null` with `not null`; a table in two groups; a descending column in a primary key index; colours that aren't 3 or 6 hex digits. It doesn't check records' field counts or value types yet, nor DiagramViews (a view defined twice, a name it lists twice or that doesn't resolve), nor Metadata (its target, a key given twice, and applying it to the target's properties).
 - **It recovers.** A bad item is reported and left out of the model, and the rest still resolves. `resolve` also takes the tree `dbml.diagnose` recovered, so an editor can show syntax and semantic errors together.
 
 ## Differences from @dbml/core
 
 `@parser-kit/dbml` follows `@dbml/core` 13.1.1's `dbmlv2` parser, not its docs, where the two disagree. Its differential test runs the whole corpus, the malformed inputs and over 800 generated mutants through both parsers. These are the deliberate differences, all syntactic edge cases:
 
-**Semantic checks are left to `resolve()`.** `@dbml/core` validates as part of parsing; `dbml.parse` and `dbml.diagnose` don't, so they accept documents core rejects for duplicate names or settings (`[unique, unique]`), unknown tables or columns in refs, empty tables, records whose field count differs from the column list, colors that aren't 3- or 6-digit hex (`#3a5x`), and so on. [`resolve()`](#resolving) reports those, except records' field counts and value types and the DiagramView checks.
+**Semantic checks are left to `resolve()`.** `@dbml/core` validates as part of parsing; `dbml.parse` and `dbml.diagnose` don't, so they accept documents core rejects for duplicate names or settings (`[unique, unique]`), unknown tables or columns in refs, empty tables, records whose field count differs from the column list, colors that aren't 3- or 6-digit hex (`#3a5x`), and so on. [`resolve()`](#resolving) reports those, except records' field counts and value types and the DiagramView and Metadata checks.
 
 **Rejected here, accepted by `@dbml/core`'s parser:**
 
 - More than two parts in a table, enum, sticky-note, group-member or records-target name (`Table a.b.c`), more than three in a ref endpoint, or more than three in a records field's enum value (`s.e.v.w`). Core's parser reads these as a nested schema.
 - A single-part inline ref target (`[ref: > id]`).
+- A Metadata header with an alias or a settings list (`Metadata Table a as A { … }`), which core ignores, and a Metadata name of more than three parts.
 - A Dep endpoint of more than three parts (`x.s.t.id`, also in `[dep: <- …]`) or a composite one (`a.(id, x)`), which core reports only when it can't resolve it.
 - In a Dep: a value of several tokens that aren't all bare words (`k: 1 2`, `owner: data 2`), which core keeps as source text; and a body note with a name, two strings or a settings list (`Note n { 'x' }`, `note: 'x' 'y'`, `Note [color: #fff] { 'x' }`, `note: 'x' [k: 1]`), which core takes there, keeping the first string, but not in a table or group.
 - A DiagramView block line that isn't one name or `*` (`a, b`, `s.*`, `'a'`, `` `a` ``, `* a`, a nested block, a three-part name), and a DiagramView or block keyword followed by more than its `{` (`Tables x { … }`, an empty list `DiagramView v [] {}` or `Tables [] { … }`). Core drops or ignores these.
@@ -235,6 +238,7 @@ for (const error of errors) console.log(error.message);
 - A comment as the only separator between glued tokens (`id/**/int`, `(id)/* c */[unique]`, `Tables/* c */{ a }`), and a `\r` before a header's settings list (`Table a\r\n[note: 'x']`). This package drops comments and `\r` before parsing.
 - `(id)// c⏎[unique]`: a later-line `[` after a glued line comment starts a new index entry.
 - An element keyword as a Project property key (`table: 'x'`).
+- A Metadata color that isn't valid hex (`c: #zz`), which core rejects as a value; here `resolve()` checks colors, as everywhere else.
 
 **Read differently:** `text/* c */[]` is the type `text` and an empty settings list here, and the array type `text[]` in core.
 
@@ -242,9 +246,9 @@ for (const error of errors) console.log(error.message);
 
 ## Not yet supported
 
-- `Metadata`, and the multi-file `use` / `reuse` imports. They are errors today.
+- The multi-file `use` / `reuse` imports. They are errors today.
 - Architecture files (front matter with `diagram_type: arch`): the front matter is read, the elements are an error.
-- Checking records in `resolve()`: a row's field count and its values' types; and checking DiagramViews there.
+- Checking records in `resolve()`: a row's field count and its values' types; and checking DiagramViews and applying Metadata there.
 - Printing an AST back to DBML.
 - Keeping comments in the AST.
 

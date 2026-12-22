@@ -16,6 +16,7 @@ import { diagramViewElement } from "./diagram-view";
 import { enumElement } from "./enum";
 import { architectureType, type FrontMatter, readFrontMatter } from "./front-matter";
 import { tableGroupElement } from "./group";
+import { metadataElement } from "./metadata";
 import { stickyNoteElement } from "./note";
 import { tablePartialElement } from "./partial";
 import { projectElement } from "./project";
@@ -38,6 +39,7 @@ const ELEMENTS = [
   recordsElement,
   depElement,
   diagramViewElement,
+  metadataElement,
 ] as const;
 
 export type Element = Infer<(typeof ELEMENTS)[number]["rule"]>;

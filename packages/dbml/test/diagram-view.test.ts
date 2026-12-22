@@ -183,6 +183,6 @@ describe("DiagramView recovery", () => {
   });
 
   it("is listed among the elements the top level expects", () => {
-    expect(ELEMENTS.endsWith('or "DiagramView"')).toBe(true);
+    expect(ELEMENTS).toContain('"DiagramView"');
   });
 });

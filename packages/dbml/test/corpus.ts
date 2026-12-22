@@ -1093,6 +1093,76 @@ DIAGRAMVIEW
 `,
   },
 
+  // --- metadata ---
+  {
+    category: "metadata",
+    name: "metadata blocks",
+    dbml: `Table users {
+  id int [pk]
+  email varchar
+}
+Table posts {
+  id int
+  user_id int
+}
+TableGroup g1 {
+  users
+}
+Note reminder {
+  'Check the owners'
+}
+Ref user_posts: posts.user_id > users.id
+Dep posts_staging {
+  users -> posts
+}
+
+Metadata Table users {
+  owner: 'scott'
+  note: 'scott is the owner'
+}
+Metadata Column users.id {
+  pii: true
+  masking: 'partial'
+}
+Metadata TableGroup g1 {
+  team: 'growth'
+  color: #3498DB
+}
+Metadata Note reminder {
+  author: "docs"
+}
+Metadata Ref user_posts {
+  owner: 'reporting'
+  critical: true
+}
+Metadata Dep posts_staging {
+  owner: 'analytics'
+  lag_hours: 24
+  ratio: -0.5
+  hidden: none
+}
+`,
+  },
+  {
+    category: "metadata",
+    name: "metadata layout",
+    dbml: `Table s.orders {
+  id int
+}
+
+metadata table s.orders { owner: 'x' }
+METADATA COLUMN
+  s.orders.id
+{
+  pii
+    : false
+  tag:
+    'id'
+}
+Metadata Table s.orders {}
+`,
+  },
+
   // --- keywords as names ---
   {
     category: "keywords",
@@ -2038,6 +2108,30 @@ export const MALFORMED: Sample[] = [
     dbml: "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDiagramView v {\n  Tables { a, b }\n}\n",
   },
 
+  // --- metadata ---
+  {
+    category: "metadata",
+    name: "metadata unknown target kind",
+    dbml: "Table a {\n  id int\n}\nMetadata Enum a {\n  k: 1\n}\n",
+  },
+  { category: "metadata", name: "metadata without a name", dbml: "Metadata Table {\n  k: 1\n}\n" },
+  {
+    category: "metadata",
+    name: "metadata bare word value",
+    dbml: "Table a {\n  id int\n}\nMetadata Table a {\n  owner: scott\n}\n",
+  },
+  {
+    category: "metadata",
+    name: "metadata two fields on a line",
+    dbml: "Table a {\n  id int\n}\nMetadata Table a {\n  k: 1 j: 2\n}\n",
+  },
+  // Accepted by @dbml/core's parser; rejected here on purpose (a known difference).
+  {
+    category: "metadata",
+    name: "metadata with an alias",
+    dbml: "Table a {\n  id int\n}\nMetadata Table a as A {\n  k: 1\n}\n",
+  },
+
   // --- recovery: several errors in one document ---
   // Each holds errors after its first, and valid parts around them, so the
   // diagnostics golden pins what `diagnose` resynchronises at and what it keeps.
@@ -2132,6 +2226,15 @@ export const MALFORMED: Sample[] = [
     dbml: "Table a {\n  id int $\n  name text\n}\n@\nTable b {\n  id int [default: `now()]\n  x int\n}\n",
   },
 ];
+
+/**
+ * `CORPUS` entries whose content the differential projections can't compare
+ * yet: `@dbml/core` merges a `Metadata` block into its target's properties,
+ * which only `resolve()` can match, so until it does, both differentials only
+ * check that both parsers accept these. Temporary: emptied once `resolve()`
+ * applies Metadata.
+ */
+export const PROJECTION_DEFERRED: ReadonlySet<string> = new Set(["metadata blocks", "metadata layout"]);
 
 /** A `SEMANTIC` entry: valid syntax, rejected by `@dbml/core`'s validator or model with `code`. */
 export type SemanticSample = Sample & {

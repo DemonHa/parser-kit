@@ -37,6 +37,7 @@ export type {
   IndexOrder,
 } from "./grammar/indexes";
 export type { PartialInjection } from "./grammar/injection";
+export type { Metadata, MetadataProperty, MetadataTarget } from "./grammar/metadata";
 export type { Note, StickyNote } from "./grammar/note";
 export type { TablePartial } from "./grammar/partial";
 export type { Project, ProjectProperty } from "./grammar/project";

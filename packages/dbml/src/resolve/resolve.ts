@@ -214,6 +214,8 @@ class Resolver {
       case "dep":
       // A DiagramView takes no settings; its names are checked once views are resolved.
       case "diagramView":
+      // A Metadata block's properties are checked, and applied to their target, once Metadata is resolved.
+      case "metadata":
         break;
     }
     for (const settings of lists) this.checkSettings(settings);
