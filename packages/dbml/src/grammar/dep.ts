@@ -114,9 +114,11 @@ const readDepValue = (ctx: Ctx): Value => {
   const token = ctx.peek();
   if (isString(token)) return stringFrom(ctx.next()!);
   if (atNumber(ctx)) return readNumber(ctx);
-  if (isBooleanWord(token)) return readBoolean(ctx);
   if (token?.type === "color") return readColor(ctx);
-  if (isWord(token, "null")) return { kind: "null", span: { ...ctx.next()!.position } };
+  // `true`, `false` or `null` alone is a literal; followed by a word, it starts a run of words.
+  const alone = lookAhead(ctx, 1)?.type !== "ident";
+  if (alone && isBooleanWord(token)) return readBoolean(ctx);
+  if (alone && isWord(token, "null")) return { kind: "null", span: { ...ctx.next()!.position } };
   if (token?.type === "ident") {
     const words = [identFrom(ctx.next()!)];
     while (ctx.peek()?.type === "ident") words.push(identFrom(ctx.next()!));

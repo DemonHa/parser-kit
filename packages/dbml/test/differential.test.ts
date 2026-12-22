@@ -409,7 +409,7 @@ const KNOWN_DIFFERENCES: KnownDifference[] = [
   {
     reason:
       "A Dep value of several tokens that aren't all bare words (`k: 1 2`, `owner: data 2`, `note: 'x' 'y'`, " +
-      "`color: #fff #000`), and a body note with two strings or a settings list (`Note [color: #fff] { 'x' }`): " +
+      "`color: #fff #000`), and a body note with two strings or a settings list (`Note [color: #fff] { 'x' }`, `note: 'x' [k: 1]`): " +
       "`@dbml/core` keeps such a value's source text (or its first color) and takes those notes in a Dep body, " +
       "though not elsewhere; here a value is one literal or a run of bare words.",
     ours: "rejects",
@@ -420,6 +420,7 @@ const KNOWN_DIFFERENCES: KnownDifference[] = [
       "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  color: #fff #000\n}\n",
       "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  Note { 'x' 'y' }\n}\n",
       "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  Note [color: #fff] { 'x' }\n}\n",
+      "Table a {\n  id int\n}\nTable b {\n  id int\n}\nDep d {\n  a -> b\n  note: 'x' [k: 1]\n}\n",
     ],
   },
   {

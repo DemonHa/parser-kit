@@ -356,6 +356,7 @@ describe("README differences from @dbml/core", () => {
     "Dep d {\n  a -> b\n  note: 'x' 'y'\n}",
     "Dep d {\n  a -> b\n  Note n { 'x' }\n}",
     "Dep d {\n  a -> b\n  Note [color: #fff] { 'x' }\n}",
+    "Dep d {\n  a -> b\n  note: 'x' [k: 1]\n}",
     "Table t {\n  id int [default: --1]\n}",
     "Table t {\n  id int [default: - -1]\n}",
     "Table t {\n  id int(1)(2)\n}",

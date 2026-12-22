@@ -163,6 +163,21 @@ describe("Dep settings and values", () => {
     expect(spanned.items[1]?.type === "property" && spanned.items[1].value.span).toEqual(span(3, 9, 3, 18));
   });
 
+  it("joins words that start with true, false or null too, and keeps a lone one a literal", () => {
+    const short = dep("Dep: a -> b [k: true false, n: null x, t: true]").items[0];
+    expect(
+      short?.type === "edge" && short.settings.map((setting) => setting.kind === "property" && setting.value),
+    ).toEqual([
+      { kind: "identifier", value: id("true false") },
+      { kind: "identifier", value: id("null x") },
+      { kind: "boolean", value: true },
+    ]);
+    expect(dep("Dep d {\n  a -> b\n  k: true x\n  z: null\n}").items.slice(1)).toEqual([
+      { type: "property", key: id("k"), value: { kind: "identifier", value: id("true x") } },
+      { type: "property", key: id("z"), value: { kind: "null" } },
+    ]);
+  });
+
   it("lets a line break follow a body key's colon", () => {
     expect(dep("Dep d {\n  a -> b\n  x:\n    'y'\n  color:\n    #fff\n}").items.slice(1)).toEqual([
       { type: "property", key: id("x"), value: { kind: "string", value: "y" } },

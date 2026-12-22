@@ -175,7 +175,7 @@ Recovery is a best effort. Some errors take more with them than you might expect
 - More than two parts in a table, enum, sticky-note, group-member or records-target name (`Table a.b.c`), more than three in a ref endpoint, or more than three in a records field's enum value (`s.e.v.w`). Core's parser reads these as a nested schema.
 - A single-part inline ref target (`[ref: > id]`).
 - A Dep endpoint of more than three parts (`x.s.t.id`, also in `[dep: <- …]`) or a composite one (`a.(id, x)`), which core reports only when it can't resolve it.
-- In a Dep: a value of several tokens that aren't all bare words (`k: 1 2`, `owner: data 2`, `note: 'x' 'y'`), which core keeps as source text; and a body note with a name, two strings or a settings list (`Note n { 'x' }`, `Note [color: #fff] { 'x' }`), which core takes there but not in a table or group.
+- In a Dep: a value of several tokens that aren't all bare words (`k: 1 2`, `owner: data 2`), which core keeps as source text; and a body note with a name, two strings or a settings list (`Note n { 'x' }`, `note: 'x' 'y'`, `Note [color: #fff] { 'x' }`, `note: 'x' [k: 1]`), which core takes there, keeping the first string, but not in a table or group.
 - Repeated signs (`--1`, `- -1`) in a default or a records field.
 - Chained type suffixes (`int(1)(2)`, `int[](1)`) and comma-separated array sizes (`int[1,2]`).
 - YAML front matter (`---` … `---`).
