@@ -133,14 +133,32 @@ describe("Loading a workspace", () => {
       ["\\x", null],
       ["\\\\srv\\x", null],
     ]);
-    // Without a separator after the colon, or a backslash later on, the path is relative.
-    const relative = "use * from 'C:x'\nuse * from '1:/x'\nuse * from './a\\\\b'";
+    // Without a separator after the colon the path is relative, and so is one that starts with //.
+    const relative = "use * from 'C:x'\nuse * from '1:/x'\nuse * from '//./y'";
     const loaded = dbml.diagnoseWorkspace("/main.dbml", host({ "/main.dbml": relative }));
-    expect(loaded.workspace.files[0]!.imports.map((link) => link.path)).toEqual([
-      "/C:x.dbml",
-      "/1:/x.dbml",
-      "/a\\b.dbml",
+    expect(loaded.workspace.files[0]!.imports.map((link) => link.path)).toEqual(["/C:x.dbml", "/1:/x.dbml", "/y.dbml"]);
+  });
+
+  it("reads a backslash as a separator, in a use path and in the entry, as @dbml/core does", () => {
+    const files = {
+      "/main.dbml": "use * from 'sub\\\\x'\nuse * from '.\\\\sub\\\\..\\\\y'",
+      "/sub/x.dbml": "use * from '..\\\\z'",
+      "/y.dbml": "",
+      "/z.dbml": "",
+    };
+    expect(paths(files)).toEqual(["/main.dbml", "/sub/x.dbml", "/y.dbml", "/z.dbml"]);
+    expect(paths({ "/a/main.dbml": "use * from './x'", "/a/x.dbml": "" }, "\\a\\main.dbml")).toEqual([
+      "/a/main.dbml",
+      "/a/x.dbml",
     ]);
+  });
+
+  it("doesn't resolve an empty use path, and doesn't ask the host for it", () => {
+    const reads: string[] = [];
+    const { workspace, errors } = dbml.diagnoseWorkspace("/main.dbml", host({ "/main.dbml": "use * from ''" }, reads));
+    expect(reads).toEqual(["/main.dbml"]);
+    expect(workspace.files[0]!.imports.map((link) => link.path)).toEqual([null]);
+    expect(errors.map(({ error }) => error.msg)).toEqual(['Cannot resolve "" from "/main.dbml"']);
   });
 
   it("passes the entry to a host's own resolvePath as given, and lets it refuse a path", () => {

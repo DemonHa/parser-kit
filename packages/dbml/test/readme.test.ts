@@ -715,6 +715,36 @@ describe("README multi-file workspaces", () => {
   });
 });
 
+describe("README workspace differences from @dbml/core", () => {
+  const core = (entry: string, files: Record<string, string>) => {
+    const parser = new Parser();
+    for (const [path, text] of Object.entries(files)) parser.setDbmlSource(path, text);
+    return parser.parseDbmlProject(entry);
+  };
+  const ours = (entry: string, files: Record<string, string>) =>
+    dbml.diagnoseWorkspace(entry, { read: (path) => files[path] });
+
+  it("an empty use path is an error here, and core skips it", () => {
+    const files = { "/main.dbml": "use * from ''\nTable t {\n  id int\n}\n" };
+    expect(() => core("/main.dbml", files)).not.toThrow();
+    expect(ours("/main.dbml", files).errors.map(({ error }) => error.msg)).toEqual([
+      'Cannot resolve "" from "/main.dbml"',
+    ]);
+  });
+
+  it("a relative entry loads here, and core needs an absolute one", () => {
+    expect(() => core("main.dbml", { "/main.dbml": "" })).toThrow(/absolute path/);
+    expect(ours("main.dbml", { "main.dbml": "" }).errors).toEqual([]);
+  });
+
+  it("a missing entry is an error here, and core returns an empty model", () => {
+    expect(core("/main.dbml", {}).schemas.flatMap((schema) => schema.tables)).toEqual([]);
+    expect(ours("/main.dbml", {}).errors.map(({ error }) => error.msg)).toEqual([
+      'Cannot find the entry file "/main.dbml"',
+    ]);
+  });
+});
+
 describe("README not yet supported", () => {
   it.each(["---\ndiagram_type: arch\n---\nServer api"])("rejects %j", (text) => {
     expect(accepts(text)).toBe(false);

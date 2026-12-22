@@ -355,7 +355,9 @@ describe("differential: WORKSPACE_CORPUS parses, and @dbml/core rejects it only 
 describe("differential: WORKSPACE_SETS load, with syntax errors in the files @dbml/core finds them in", () => {
   it.each(WORKSPACE_SETS.map((sample) => [sample.name, sample] as const))("%s", (_, sample) => {
     const entry = Object.keys(sample.files)[0]!;
-    const { workspace, errors } = dbml.diagnoseWorkspace(entry, { read: (path) => sample.files[path] });
+    // `@dbml/core` keys its sources with backslashes read as slashes, so the host does too.
+    const files = new Map(Object.entries(sample.files).map(([path, text]) => [path.replaceAll("\\", "/"), text]));
+    const { workspace, errors } = dbml.diagnoseWorkspace(entry, { read: (path) => files.get(path) });
     expect(workspace.files.map((file) => file.path)).toEqual(sample.loads);
     expect(workspace.files.flatMap((file) => file.imports.filter((link) => !link.found))).toEqual([]);
     const core = coreWorkspace(sample);

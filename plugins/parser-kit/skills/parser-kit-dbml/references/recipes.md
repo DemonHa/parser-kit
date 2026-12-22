@@ -292,7 +292,7 @@ const { errors } = dbml.diagnoseWorkspace("/main.dbml", { read: (path) => (path 
 errors.map((error) => `${error.path}: ${error.error.msg}`); // → ['/main.dbml: Cannot find "./gone" (resolved to "/gone.dbml")']
 ```
 
-Paths resolve as in `@dbml/core`: relative to the importing file, never above the root, `.dbml` added; a `use` path starting at a root (`/`, `\`, `C:/`) is reported as `Cannot resolve`, and the entry path is read as given, `.` and `..` applied (no `.dbml` added). Pass `resolvePath(importer, specifier)` on the host to resolve paths your own way. `resolve()` takes one document today; following imports across a workspace comes later.
+Paths resolve as in `@dbml/core`: `\` read as `/`, relative to the importing file, never above the root, `.dbml` added; an empty `use` path or one starting at a root (`/`, `\`, `C:/`) is reported as `Cannot resolve`, and the entry path is read the same way but with no `.dbml` added. Pass `resolvePath(importer, specifier)` on the host to resolve paths your own way. `resolve()` takes one document today; following imports across a workspace comes later.
 
 ## Tokens for highlighting
 
