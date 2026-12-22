@@ -62,7 +62,7 @@ Do what your tool needs on top of the tree (the recipes normalize refs into one 
 ## Limits
 
 - **No printer.** There is no AST → DBML output yet. Generate DBML text yourself, or keep using `@dbml/core`'s exporters for that.
-- **Not yet supported** (parse errors today): `DiagramView`, `Dep`, `Metadata`, the multi-file `use` / `reuse` imports, and architecture files. Front matter is read (unreleased); in released versions any front matter is a parse error.
+- **Not yet supported** (parse errors today): `DiagramView`, `Dep`, `Metadata`, the multi-file `use` / `reuse` imports, and architecture files. Front matter is read (unreleased); older versions reject any front matter.
 - **Recovery is best effort.** A missing `}` makes the following elements read as lines of that body. A `[` or `(` left open runs until the next brace, because line breaks don't end a list.
 - **Small syntactic differences from `@dbml/core`** are listed in the README's "Differences from @dbml/core". Check them before migrating a corpus that relies on edge cases.
 
