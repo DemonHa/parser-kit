@@ -111,7 +111,10 @@ export const projectCoreModel = (model: CoreModel): ProjectedDocument => {
   // its schema `null` when unqualified, and a records block's alias unresolved.
   // The model resolves both.
   const tables = Object.values(model.tables);
-  const resolveName = (schema: string | null | undefined, table: string) => {
+  // An imported table's endpoints and records have the schema `""` when the
+  // import renamed it (`use { table a as x }`); that is `public` too.
+  const resolveName = (written: string | null | undefined, table: string) => {
+    const schema = written || null;
     const aliased =
       (schema ?? "public") === "public" ? tables.find((candidate) => candidate.alias === table) : undefined;
     return aliased
@@ -171,7 +174,7 @@ export const projectCoreModel = (model: CoreModel): ProjectedDocument => {
           ref.endpointIds.map((id) => {
             const end = model.endpoints[id]!;
             return {
-              schema: end.schemaName ?? "public",
+              schema: end.schemaName || "public",
               table: end.tableName,
               columns: [...end.fieldNames],
               relation: end.relation,

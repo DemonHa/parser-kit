@@ -1,4 +1,4 @@
-import { ParseError, type Span } from "@parser-kit/core";
+import { ParseError, type Position, type Span } from "@parser-kit/core";
 import type {
   Column,
   DataType,
@@ -64,17 +64,54 @@ import type {
 const PUBLIC = "public";
 
 /** Resolves a parsed document: its model, and the semantic errors in source order. */
-export function resolve(doc: DbmlDocument): { model: DbmlModel; errors: ParseError[] } {
+export function resolveDocument(doc: DbmlDocument): { model: DbmlModel; errors: ParseError[] } {
   const errors: ParseError[] = [];
-  const report = (msg: string, span: Span) => {
-    errors.push(new ParseError(msg, span.start, span.end));
-  };
-  const model = new Resolver(doc, report).run();
+  const model = resolveWith(doc, (msg, span) => errors.push(new ParseError(msg, span.start, span.end)));
   errors.sort((a, b) => a.start.row - b.start.row || a.start.col - b.start.col);
   return { model, errors };
 }
 
-type Report = (msg: string, span: Span) => void;
+/** Kinds of declaration a name may refer to across files. */
+export type DeclarationKind = "table" | "enum" | "tablePartial" | "tableGroup" | "note";
+
+/**
+ * How one file of a workspace sees the others. A name written in another
+ * file (an imported table's inline ref, a ref an imported file brings) is
+ * looked up in that file's scope and renamed to how this file sees the same
+ * declaration, or is hidden here.
+ */
+export interface FileScope {
+  /** The file a position is in. */
+  pathOf(position: Position): string | null;
+  /** Whether an element of this file's document comes from another file. */
+  imported(element: object): boolean;
+  /**
+   * For a name written in another file: its name in this file (`schema` `null`
+   * for an unqualified one), or `null` when this file can't see it.
+   * `undefined` when it is written in this file.
+   */
+  rename(
+    kind: DeclarationKind,
+    schema: string | null,
+    name: string,
+    at: Position,
+  ): { schema: string | null; name: string } | null | undefined;
+}
+
+/** Resolves `doc`, reporting through `report`; with a `scope`, as one file of a workspace. */
+export const resolveWith = (doc: DbmlDocument, report: Report, scope?: FileScope): DbmlModel => {
+  pathOf = scope ? (position) => scope.pathOf(position) : () => null;
+  try {
+    return new Resolver(doc, report, scope).run();
+  } finally {
+    pathOf = () => null;
+  }
+};
+
+export type Report = (msg: string, span: Span) => void;
+
+/** The file a position is in, while a workspace file resolves; `null` for a single document. */
+let pathOf: (position: Position) => string | null = () => null;
 
 /**
  * A copy of an AST value or span, so the model shares no object with the tree:
@@ -82,7 +119,7 @@ type Report = (msg: string, span: Span) => void;
  */
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
-const source = (span: Span): ModelSource => ({ path: null, span: copy(span) });
+const source = (span: Span): ModelSource => ({ path: pathOf(span.start), span: copy(span) });
 
 const key = (schema: string, name: string) => `${schema}\0${name}`;
 
@@ -134,7 +171,14 @@ class Resolver {
   constructor(
     private readonly doc: DbmlDocument,
     private readonly report: Report,
+    private readonly scope?: FileScope,
   ) {}
+
+  /** How a name written at `at` reads in this file (see `FileScope.rename`); unchanged in a single document. */
+  private seen(kind: DeclarationKind, schema: string | null, name: string, at: Position) {
+    const renamed = this.scope?.rename(kind, schema, name, at);
+    return renamed === undefined ? { schema, name } : renamed;
+  }
 
   run(): DbmlModel {
     const of = <T extends Element["type"]>(type: T) =>
@@ -147,7 +191,7 @@ class Resolver {
     const built = of("table").flatMap((table) => this.declareTable(table));
     for (const entry of built) this.mergeTable(entry);
     for (const partial of this.partials.values()) this.checkPartial(partial);
-    this.attachRecords(built, of("records"));
+    this.attachRecords(built);
 
     const schemas: ModelSchema[] = [];
     const schemaOf = (name: string) => {
@@ -185,8 +229,9 @@ class Resolver {
     for (const metadata of of("metadata")) this.applyMetadata(metadata);
     // A single document's imports aren't loaded: each is reported, and the
     // rest resolves as if it imported nothing.
-    for (const use of of("use"))
-      this.report(`The import "${use.path.value}" is not loaded: resolve() reads one document`, use.path.span);
+    if (!this.scope)
+      for (const use of of("use"))
+        this.report(`The import "${use.path.value}" is not loaded: resolve() reads one document`, use.path.span);
     return model;
   }
 
@@ -197,11 +242,13 @@ class Resolver {
    * may a name in `public` (`public.U`), except where `@dbml/core` doesn't
    * look (a table group member). Reports nothing.
    */
-  private findTable(name: QualifiedName, publicAlias = true): Built | undefined {
-    if (name.schema === null) return this.tableAliases.get(name.name.value);
-    const found = this.tables.get(key(name.schema.value, name.name.value));
-    if (found || !publicAlias || name.schema.value !== PUBLIC) return found;
-    return this.tableAliasesOnly.get(name.name.value);
+  private findTable(written: QualifiedName, publicAlias = true): Built | undefined {
+    const name = this.seen("table", written.schema?.value ?? null, written.name.value, written.span.start);
+    if (name === null) return undefined;
+    if (name.schema === null) return this.tableAliases.get(name.name);
+    const found = this.tables.get(key(name.schema, name.name));
+    if (found || !publicAlias || name.schema !== PUBLIC) return found;
+    return this.tableAliasesOnly.get(name.name);
   }
 
   private lookUpTable(name: QualifiedName, publicAlias = true): Built | undefined {
@@ -211,7 +258,10 @@ class Resolver {
   }
 
   /** The enum `schema.name` (an unqualified or `public` name may be an alias), if declared. */
-  private findEnum(schema: string | null, name: string): ModelEnum | undefined {
+  private findEnum(writtenSchema: string | null, writtenName: string, at: Position): ModelEnum | undefined {
+    const seen = this.seen("enum", writtenSchema, writtenName, at);
+    if (seen === null) return undefined;
+    const { schema, name } = seen;
     if (schema === null) return this.enumAliases.get(name);
     const found = this.enums.get(key(schema, name));
     return found ?? (schema === PUBLIC ? this.enumAliasesOnly.get(name) : undefined);
@@ -410,7 +460,7 @@ class Resolver {
     const member = path[path.length - 1]!;
     const enumName = path[path.length - 2]!;
     const schema = path.length === 3 ? path[0]!.value : null;
-    const found = this.findEnum(schema, enumName.value);
+    const found = this.findEnum(schema, enumName.value, enumName.span.start);
     if (!found) this.report(`Enum ${display(schema, enumName.value)} does not exist`, enumName.span);
     else if (!found.values.some((value) => value.name === member.value))
       this.report(`Enum ${display(found.schema, found.name)} has no value "${member.value}"`, member.span);
@@ -461,7 +511,8 @@ class Resolver {
     let unknownPartial = false;
     for (const item of ast.items) {
       if (item.type !== "partialInjection") continue;
-      const partial = this.partials.get(item.name.value);
+      const seen = this.seen("tablePartial", null, item.name.value, item.name.span.start);
+      const partial = seen ? this.partials.get(seen.name) : undefined;
       if (!partial) {
         this.report(`TablePartial "${item.name.value}" does not exist`, item.name.span);
         unknownPartial = true;
@@ -584,7 +635,7 @@ class Resolver {
   private columnType(dataType: DataType): ModelColumnType {
     const schema = dataType.name.schema?.value ?? null;
     const name = dataType.name.name.value;
-    const found = this.findEnum(schema, name);
+    const found = this.findEnum(schema, name, dataType.name.span.start);
     return {
       schema,
       name,
@@ -597,18 +648,19 @@ class Resolver {
   // --- Records ---
 
   /** Gives each table its records block, from its body or the top level; a table takes one. */
-  private attachRecords(built: readonly Built[], topLevel: readonly Records[]) {
+  private attachRecords(built: readonly Built[]) {
+    // In document order: within one file, source order; in a workspace file, its imports' before its own.
     const blocks: { records: Records; entry: Built | undefined }[] = [];
-    for (const entry of built)
-      for (const item of entry.ast.items) if (item.type === "records") blocks.push({ records: item, entry });
-    for (const records of topLevel) {
-      if (records.table === null) throw new Error("a top-level records block names its table");
-      blocks.push({ records, entry: this.lookUpTable(records.table) });
+    const byTable = new Map(built.map((entry) => [entry.ast, entry]));
+    for (const element of this.doc.elements) {
+      if (element.type === "records") {
+        if (element.table === null) throw new Error("a top-level records block names its table");
+        blocks.push({ records: element, entry: this.lookUpTable(element.table) });
+      } else if (element.type === "table") {
+        const entry = byTable.get(element);
+        if (entry) for (const item of element.items) if (item.type === "records") blocks.push({ records: item, entry });
+      }
     }
-    blocks.sort(
-      (a, b) =>
-        a.records.span.start.row - b.records.span.start.row || a.records.span.start.col - b.records.span.start.col,
-    );
 
     for (const { records, entry } of blocks) {
       for (const row of records.rows)
@@ -1165,7 +1217,8 @@ class Resolver {
         };
       }
       case "tableGroup": {
-        const group = single ? this.groups.get(last) : undefined;
+        const seen = single ? this.seen("tableGroup", null, last, span.start) : null;
+        const group = seen ? this.groups.get(seen.name) : undefined;
         if (!group) return missing();
         return {
           properties: group.properties,
@@ -1178,9 +1231,10 @@ class Resolver {
         };
       }
       case "note": {
-        const written = parts.length === 1 ? PUBLIC : parts.length === 2 ? parts[0]!.value : null;
-        const found = this.stickies.get(last);
-        if (!found || found.schema !== written) return missing();
+        if (parts.length > 2) return missing();
+        const seen = this.seen("note", parts.length === 2 ? parts[0]!.value : null, last, span.start);
+        const found = seen ? this.stickies.get(seen.name) : undefined;
+        if (!found || found.schema !== (seen?.schema ?? PUBLIC)) return missing();
         const { note } = found;
         return {
           properties: note.properties,
@@ -1262,6 +1316,14 @@ class Resolver {
         const found = this.lookUpTable(item, false);
         if (!found) continue;
         const { table } = found;
+        // A group in a workspace file may list only that file's own tables.
+        if (this.scope && !this.scope.imported(group) && this.scope.imported(found.ast)) {
+          this.report(
+            `TableGroup "${name}" can't list ${display(table.schema, table.name)}: the table is imported`,
+            item.span,
+          );
+          continue;
+        }
         const other = groupOf.get(table);
         if (other !== undefined) {
           this.report(`Table ${display(table.schema, table.name)} is already in table group "${other}"`, item.span);

@@ -532,6 +532,31 @@ describe("README resolving", () => {
     expect(table!.columns[1]!.properties).toEqual([]);
   });
 
+  it("resolves a workspace as the entry file sees it: use, reuse, aliases, brought refs, errors at the import", () => {
+    const files: Record<string, string> = {
+      "/main.dbml":
+        "use { table users as u } from './a'\nuse * from './b'\nTable posts {\n  author int [ref: > u.id]\n}",
+      "/a.dbml": "Table users {\n  id int\n  boss int\n}\nRef: users.boss > users.id",
+      "/b.dbml": "use { tablegroup g } from './c'\nreuse { enum e } from './c'",
+      "/c.dbml": "Table t {\n  id int\n}\nTableGroup g {\n  t\n}\nenum e {\n  x\n}\nenum nope {\n}",
+    };
+    const loaded = dbml.diagnoseWorkspace("/main.dbml", { read: (path) => files[path] });
+    const { model, errors } = resolve(loaded.workspace);
+    expect(model.schemas[0]!.tables.map((table) => [table.name, table.source.path])).toEqual([
+      ["u", "/a.dbml"],
+      ["posts", "/main.dbml"],
+    ]);
+    expect(model.schemas[0]!.enums.map((element) => element.name)).toEqual(["e"]);
+    expect(model.refs.map((ref) => ref.source.path)).toEqual(["/a.dbml", "/main.dbml"]);
+    expect(errors.map(({ path, error }) => `${path} ${error.msg}`)).toEqual([
+      '/main.dbml The import "./b" has errors',
+      // One for each import of the file.
+      '/b.dbml The import "./c" has errors',
+      '/b.dbml The import "./c" has errors',
+      '/c.dbml Enum "nope" has no values',
+    ]);
+  });
+
   it("checks records' field counts and enum values, and types each value against its column", () => {
     const { model, errors } = resolve(dbml.parse("Table t {\n  a int\n}\nrecords t(a) {\n  1, 2\n  e.x\n  '3'\n}"));
     expect(errors.map((error) => error.msg)).toEqual(["This row has 2 values for 1 column", 'Enum "e" does not exist']);

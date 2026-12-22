@@ -1444,3 +1444,150 @@ describe("resolve: records values @dbml/core keeps no value for", () => {
     expect(doc.schemas[0]!.tables[0]!.records!.rows[0]!.values).toEqual([{ type: "", value: "1" }]);
   });
 });
+
+describe("resolve: workspaces", () => {
+  /** `files` loaded from the first, then resolved. */
+  const workspace = (files: Record<string, string>) => {
+    const loaded = dbml.diagnoseWorkspace(Object.keys(files)[0]!, { read: (path) => files[path] });
+    expect(loaded.errors).toEqual([]);
+    return resolve(loaded.workspace);
+  };
+  const fileErrors = (files: Record<string, string>) =>
+    workspace(files).errors.map(({ path, error }) => ({ path, msg: error.msg, start: error.start }));
+
+  it("builds the entry file's model, imported declarations under their aliases, with each entity's file", () => {
+    const { model: doc, errors: found } = workspace({
+      "/main.dbml": "use { table users as u } from './users'\nTable posts {\n  id int\n  author int [ref: > u.id]\n}\n",
+      "/users.dbml": "Table users as U {\n  id int\n}\nTable hidden {\n  id int\n}\nrecords users(id) {\n  1\n}\n",
+    });
+    expect(found).toEqual([]);
+    expect(doc.schemas[0]!.tables.map((t) => [t.name, t.alias, t.source.path, t.records?.rows.length ?? 0])).toEqual([
+      ["u", null, "/users.dbml", 1],
+      ["posts", null, "/main.dbml", 0],
+    ]);
+    expect(doc.refs.map((ref) => [ref.endpoints.map((end) => end.table), ref.source.path])).toEqual([
+      [["posts", "u"], "/main.dbml"],
+    ]);
+  });
+
+  it("sees what use imports, but passes on only what reuse imports", () => {
+    const files = {
+      "/main.dbml": "use * from './a'\nTable m {\n  b int [ref: > b.id]\n  c int [ref: > c.id]\n}\n",
+      "/a.dbml": "use * from './b'\nreuse * from './c'\n",
+      "/b.dbml": "Table b {\n  id int\n}\n",
+      "/c.dbml": "Table c {\n  id int\n}\n",
+    };
+    expect(fileErrors(files)).toEqual([{ path: "/main.dbml", msg: 'Table "b" does not exist', start: at(3, 16) }]);
+  });
+
+  it("brings an imported file's refs and Metadata where what they name is visible, Metadata in import order", () => {
+    const { model: doc } = workspace({
+      "/main.dbml": "use * from './a'\nuse * from './c'\nMetadata Table b {\n  k: 'main'\n}\n",
+      "/a.dbml": "reuse * from './b'\nMetadata Table b {\n  k: 'a'\n  j: 'a'\n}\n",
+      "/c.dbml": "reuse * from './b'\nMetadata Table b {\n  k: 'c'\n  j: 'c'\n}\n",
+      "/b.dbml":
+        "Table b [k: 'inline'] {\n  id int\n  x int\n}\nTable hidden {\n  id int\n}\nRef: b.id > b.x\nRef: hidden.id > b.id\n",
+    });
+    const [b] = doc.schemas[0]!.tables;
+    expect(
+      b!.properties.map(({ name, value, source: { path } }) => [name, value.kind === "string" && value.value, path]),
+    ).toEqual([
+      ["k", "main", "/main.dbml"],
+      ["j", "c", "/c.dbml"],
+    ]);
+    // `hidden` is visible too: `a` and `c` reuse all of `b`.
+    expect(doc.refs.map((ref) => ref.source.path)).toEqual(["/b.dbml", "/b.dbml"]);
+  });
+
+  it.each([
+    [
+      "a name the imported file doesn't have",
+      { "/main.dbml": "use {\n  table users\n  enum users\n} from './a'\n", "/a.dbml": "Table users {\n  id int\n}\n" },
+      [{ path: "/main.dbml", msg: 'Enum "users" is not in "./a"', start: at(3, 7) }],
+    ],
+    [
+      "an import that clashes with a declaration",
+      { "/main.dbml": "use * from './a'\nTable users {\n  id int\n}\n", "/a.dbml": "Table users {\n  id int\n}\n" },
+      [{ path: "/main.dbml", msg: 'Table "users" is defined twice', start: at(2, 6) }],
+    ],
+    [
+      "two imports of one name",
+      {
+        "/main.dbml": "use * from './a'\nuse * from './b'\n",
+        "/a.dbml": "Table users {\n  id int\n}\n",
+        "/b.dbml": "Table users {\n  id int\n}\n",
+      },
+      [{ path: "/main.dbml", msg: 'Table "users" is imported twice', start: at(2, 11) }],
+    ],
+    [
+      "an imported table whose partial isn't imported",
+      {
+        "/main.dbml": "use { table users } from './a'\n",
+        "/a.dbml": "TablePartial stamps {\n  at timestamp\n}\nTable users {\n  id int\n  ~stamps\n}\n",
+      },
+      [
+        {
+          path: "/main.dbml",
+          msg: `Table "users" injects TablePartial "stamps", which isn't imported`,
+          start: at(1, 25),
+        },
+      ],
+    ],
+    [
+      "a table group listing an imported table",
+      { "/main.dbml": "use * from './c'\nTableGroup g {\n  c\n}\n", "/c.dbml": "Table c {\n  id int\n}\n" },
+      [{ path: "/main.dbml", msg: `TableGroup "g" can't list "c": the table is imported`, start: at(3, 2) }],
+    ],
+    [
+      "the same ref brought by two imported files",
+      {
+        "/main.dbml": "use * from './a'\nuse * from './b'\n",
+        "/a.dbml": "reuse * from './c'\nRef: c.id > d.id\n",
+        "/b.dbml": "reuse * from './c'\nRef: c.id > d.id\n",
+        "/c.dbml": "Table c {\n  id int\n}\nTable d {\n  id int\n}\n",
+      },
+      [{ path: "/main.dbml", msg: 'Another ref already connects these endpoints, in "/b.dbml"', start: at(2, 11) }],
+    ],
+    [
+      "an error in an imported file, and in a file it imports",
+      {
+        "/main.dbml": "use * from './a'\n",
+        "/a.dbml": "use * from './b'\n",
+        "/b.dbml": "Table b {\n  id int [ref: > nope.id]\n}\n",
+      },
+      [
+        { path: "/main.dbml", msg: 'The import "./a" has errors', start: at(1, 11) },
+        { path: "/a.dbml", msg: 'The import "./b" has errors', start: at(1, 11) },
+        { path: "/b.dbml", msg: 'Table "nope" does not exist', start: at(2, 17) },
+      ],
+    ],
+  ])("reports %s", (_, files, expected) => {
+    expect(fileErrors(files)).toEqual(expected);
+  });
+
+  it("drops a ref or Metadata an imported file brings when what it names isn't visible, without an error", () => {
+    expect(
+      fileErrors({
+        "/main.dbml": "use { table a } from './a'\n",
+        "/a.dbml": "Table a {\n  id int [ref: > b.id]\n}\nTable b {\n  id int\n}\nMetadata Table b {\n  k: 1\n}\n",
+      }),
+    ).toEqual([]);
+  });
+
+  it("resolves an empty workspace, whose entry wasn't found, to an empty model", () => {
+    const loaded = dbml.diagnoseWorkspace("/nope.dbml", { read: () => undefined });
+    expect(resolve(loaded.workspace)).toEqual({
+      model: {
+        frontMatter: null,
+        project: null,
+        schemas: [],
+        refs: [],
+        deps: [],
+        tableGroups: [],
+        stickyNotes: [],
+        diagramViews: [],
+      },
+      errors: [],
+    });
+  });
+});
