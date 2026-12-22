@@ -1534,6 +1534,21 @@ describe("resolve: workspaces", () => {
       ],
     ],
     [
+      "a table group listing an imported table",
+      { "/main.dbml": "use * from './c'\nTableGroup g {\n  c\n}\n", "/c.dbml": "Table c {\n  id int\n}\n" },
+      [{ path: "/main.dbml", msg: `TableGroup "g" can't list "c": the table is imported`, start: at(3, 2) }],
+    ],
+    [
+      "the same ref brought by two imported files",
+      {
+        "/main.dbml": "use * from './a'\nuse * from './b'\n",
+        "/a.dbml": "reuse * from './c'\nRef: c.id > d.id\n",
+        "/b.dbml": "reuse * from './c'\nRef: c.id > d.id\n",
+        "/c.dbml": "Table c {\n  id int\n}\nTable d {\n  id int\n}\n",
+      },
+      [{ path: "/main.dbml", msg: 'Another ref already connects these endpoints, in "/b.dbml"', start: at(2, 11) }],
+    ],
+    [
       "an error in an imported file, and in a file it imports",
       {
         "/main.dbml": "use * from './a'\n",

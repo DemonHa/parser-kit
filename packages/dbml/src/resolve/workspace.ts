@@ -46,6 +46,9 @@ type Declaration = Extract<Element, { type: "table" | "enum" | "tablePartial" | 
 
 const PUBLIC = "public";
 
+/** Errors that two imported files' refs, records or Deps make together. */
+const CONFLICTS = [/^Another ref already connects/, /^Another Dep already has/, /has more than one records block$/];
+
 const KIND_OF: Readonly<Record<Declaration["type"], DeclarationKind>> = {
   table: "table",
   enum: "enum",
@@ -133,14 +136,15 @@ export function resolveWorkspace(workspace: DbmlWorkspace): { model: DbmlModel; 
         missing(specifier.name.span);
         return [];
       }
-      // A table group brings its tables, as its own file sees them; its alias renames the group alone.
+      // A table group brings its tables, which are its own file's (a group can't
+      // list an imported table); its alias renames the group alone.
       const members: Visible[] = [];
       if (kind === "tableGroup")
         for (const group of matched)
           if (group.element.type === "tableGroup")
             for (const member of group.element.items)
               if (member.type === "member") {
-                const table = lookUp(group.origin, "table", member);
+                const table = find(locals(files.get(group.origin)!), "table", member);
                 if (table) members.push(table);
               }
       return [...bring(matched, specifier.alias), ...bring(members)];
@@ -174,23 +178,32 @@ export function resolveWorkspace(workspace: DbmlWorkspace): { model: DbmlModel; 
   }
 
   const scopeCache = new Map<string, Visible[]>();
-  /** What a file sees: its declarations and every import's, each declaration once. */
+  /** What a file sees: its declarations and every import's, each under every name it is imported by. */
   const scopeOf = (path: string, report = false): Visible[] => {
     const cached = scopeCache.get(path);
     if (cached && !report) return cached;
     const file = files.get(path)!;
-    const seen = new Set<object>();
+    const names = new Map<object, Set<string>>();
     const result = [...locals(file), ...file.imports.flatMap((_, index) => imported(file, index, report))].filter(
-      (entry) => !seen.has(entry.element) && Boolean(seen.add(entry.element)),
+      (entry) => {
+        const seen = names.get(entry.element) ?? new Set<string>();
+        names.set(entry.element, seen);
+        const name = `${entry.schema}\0${entry.name}\0${entry.ownAlias?.value ?? ""}`;
+        return !seen.has(name) && Boolean(seen.add(name));
+      },
     );
     scopeCache.set(path, result);
     return result;
   };
 
-  /** The declaration a name written in `path` refers to there; a table's own alias counts in its own file. */
+  /** The declaration a name written in `path` refers to there. */
   function lookUp(path: string, kind: DeclarationKind, name: QualifiedName | { schema: null; name: Ident }) {
+    return find(scopeOf(path), kind, name);
+  }
+
+  /** The entry of `scope` a name refers to: by its name, or, unqualified, by a table's or enum's own alias. */
+  function find(scope: Visible[], kind: DeclarationKind, name: QualifiedName | { schema: null; name: Ident }) {
     const schema = name.schema?.value ?? PUBLIC;
-    const scope = scopeOf(path);
     return (
       scope.find((entry) => entry.kind === kind && entry.schema === schema && entry.name === name.name.value) ??
       (name.schema === null
@@ -200,31 +213,63 @@ export function resolveWorkspace(workspace: DbmlWorkspace): { model: DbmlModel; 
   }
 
   const results = new Map<string, { model: DbmlModel; errors: FileError[] }>();
+  const conflicts: { file: DbmlFile; origin: string; msg: string; start: Position }[] = [];
   for (const file of workspace.files) {
     const own: FileError[] = [];
     const before = errors.length;
     const scope = scopeOf(file.path, true);
     own.push(...errors.splice(before));
     const report = (msg: string, span: Span) => {
-      if (pathOf(span.start) === file.path)
-        own.push({ path: file.path, error: new ParseError(msg, span.start, span.end) });
+      const path = pathOf(span.start);
+      if (path === file.path) own.push({ path: file.path, error: new ParseError(msg, span.start, span.end) });
+      // A conflict between what two imported files bring, which neither sees on its own.
+      else if (path !== null && CONFLICTS.some((conflict) => conflict.test(msg)))
+        conflicts.push({ file, origin: path, msg, start: span.start });
+    };
+    const ownElements = new Set<object>(file.document.elements);
+    /** The name a declaration goes by in this file's document: the first it is seen by. */
+    const primary = (element: object) => {
+      const here = scope.find((candidate) => candidate.element === element)!;
+      return { schema: here.schema === PUBLIC ? null : here.schema, name: here.name };
     };
     const fileScope: FileScope = {
       pathOf,
+      imported: (element) => !ownElements.has(element),
       rename: (kind, schema, name, at) => {
         const written = pathOf(at);
-        if (written === null || written === file.path) return undefined;
+        if (written === null) return undefined;
+        if (written === file.path) {
+          // Another name this file imports a declaration by reads as the one its document uses.
+          const entry = find(scope, kind, {
+            schema: schema === null ? null : ({ value: schema } as Ident),
+            name: { value: name } as Ident,
+          } as QualifiedName);
+          if (!entry || entry.via === null) return undefined;
+          const first = primary(entry.element);
+          return first.name === name && (first.schema ?? PUBLIC) === (schema ?? PUBLIC) ? undefined : first;
+        }
         const entry = lookUp(written, kind, {
           schema: schema === null ? null : ({ value: schema } as Ident),
           name: { value: name } as Ident,
         } as QualifiedName);
-        const here = entry && scope.find((candidate) => candidate.element === entry.element);
-        if (!here) return null;
-        return { schema: here.schema === PUBLIC ? null : here.schema, name: here.name };
+        return entry && scope.some((candidate) => candidate.element === entry.element) ? primary(entry.element) : null;
       },
     };
     const model = resolveWith(merged(file, scope, own), report, fileScope);
     results.set(file.path, { model, errors: own });
+  }
+
+  // A conflict an imported file reports itself is that file's; any other is
+  // reported at the import that reaches the file it is written in.
+  for (const { file, origin, msg, start } of conflicts) {
+    if (results.get(origin)?.errors.some(({ error }) => error.msg === msg && error.start === start)) continue;
+    const via = file.imports.find((entry) => entry.path !== null && reaches(entry.path, origin, new Set()));
+    if (!via) continue;
+    const { span } = via.use.path;
+    const error = new ParseError(`${msg}, in "${origin}"`, span.start, span.end);
+    const errors = results.get(file.path)!.errors;
+    if (!errors.some((other) => other.error.msg === error.msg && other.error.start === span.start))
+      errors.push({ path: file.path, error });
   }
 
   // An import whose file has errors, or imports one that has, is an error too.
@@ -252,6 +297,14 @@ export function resolveWorkspace(workspace: DbmlWorkspace): { model: DbmlModel; 
     result.errors.sort((a, b) => a.error.start.row - b.error.start.row || a.error.start.col - b.error.start.col);
   }
 
+  /** Whether `from`, or a file it imports, is `to`. */
+  function reaches(from: string, to: string, seen: Set<string>): boolean {
+    if (from === to) return true;
+    if (seen.has(from)) return false;
+    seen.add(from);
+    return (files.get(from)?.imports ?? []).some((entry) => entry.path !== null && reaches(entry.path, to, seen));
+  }
+
   const entry = workspace.files[0];
   return {
     model: entry ? results.get(entry.path)!.model : emptyModel(),
@@ -270,10 +323,12 @@ export function resolveWorkspace(workspace: DbmlWorkspace): { model: DbmlModel; 
     const ownElements = new Set<object>(file.document.elements);
     const declarations: Element[] = [];
     const taken = new Map<string, Visible>();
+    const added = new Set<object>();
     for (const entry of scope) {
       if (entry.via === null || ownElements.has(entry.element)) continue;
       const name = `${entry.kind}\0${entry.schema}\0${entry.name}`;
       const other = taken.get(name);
+      if (other?.element === entry.element || added.has(entry.element)) continue;
       if (other) {
         add(`${KIND_NAMES[entry.kind]} ${display(entry.schema, entry.name)} is imported twice`, entry.via.path.span);
         continue;
@@ -289,6 +344,7 @@ export function resolveWorkspace(workspace: DbmlWorkspace): { model: DbmlModel; 
                 entry.via.path.span,
               );
           }
+      added.add(entry.element);
       declarations.push(renamed(entry));
     }
     // The files this one reaches, in import order, each after the files it imports.

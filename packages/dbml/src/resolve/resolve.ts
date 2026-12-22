@@ -83,6 +83,8 @@ export type DeclarationKind = "table" | "enum" | "tablePartial" | "tableGroup" |
 export interface FileScope {
   /** The file a position is in. */
   pathOf(position: Position): string | null;
+  /** Whether an element of this file's document comes from another file. */
+  imported(element: object): boolean;
   /**
    * For a name written in another file: its name in this file (`schema` `null`
    * for an unqualified one), or `null` when this file can't see it.
@@ -1314,6 +1316,14 @@ class Resolver {
         const found = this.lookUpTable(item, false);
         if (!found) continue;
         const { table } = found;
+        // A group in a workspace file may list only that file's own tables.
+        if (this.scope && !this.scope.imported(group) && this.scope.imported(found.ast)) {
+          this.report(
+            `TableGroup "${name}" can't list ${display(table.schema, table.name)}: the table is imported`,
+            item.span,
+          );
+          continue;
+        }
         const other = groupOf.get(table);
         if (other !== undefined) {
           this.report(`Table ${display(table.schema, table.name)} is already in table group "${other}"`, item.span);

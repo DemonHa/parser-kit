@@ -94,6 +94,55 @@ const RESOLVE_WORKSPACES: {
   differs?: string;
 }[] = [
   {
+    name: "a reuse of a table group, imported further",
+    files: {
+      "/main.dbml": "use * from './z'\nTable m {\n  id int [ref: > b.id]\n}\n",
+      "/z.dbml": "reuse {\n  tablegroup g\n} from './a'\n",
+      "/a.dbml": "Table b {\n  id int\n}\nTableGroup g {\n  b\n}\n",
+    },
+  },
+  {
+    name: "a table group listing an imported table",
+    files: { "/main.dbml": "use * from './c'\nTableGroup g {\n  c\n}\n", "/c.dbml": "Table c {\n  id int\n}\n" },
+  },
+  {
+    name: "a table imported under two names",
+    differs:
+      "The model keeps one table for a declaration a file imports under several names, under the first; core makes a table of each name.",
+    files: {
+      "/main.dbml":
+        "use * from './a'\nuse {\n  table a as x\n  table a as y\n} from './a'\nTable m {\n  a int [ref: > a.id]\n  x int [ref: > x.id]\n  y int [ref: > y.id]\n}\n",
+      "/a.dbml": "Table a {\n  id int\n}\n",
+    },
+  },
+  {
+    name: "the same ref in two imported files",
+    files: {
+      "/main.dbml": "use * from './a'\nuse * from './b'\n",
+      "/a.dbml": "reuse * from './c'\nRef: c.id > d.id\n",
+      "/b.dbml": "reuse * from './c'\nRef: c.id > d.id\n",
+      "/c.dbml": "Table c {\n  id int\n}\nTable d {\n  id int\n}\n",
+    },
+  },
+  {
+    name: "records for one table in two imported files",
+    files: {
+      "/main.dbml": "use * from './a'\nuse * from './b'\n",
+      "/a.dbml": "reuse * from './c'\nrecords c(id) {\n  1\n}\n",
+      "/b.dbml": "reuse * from './c'\nrecords c(id) {\n  2\n}\n",
+      "/c.dbml": "Table c {\n  id int\n}\n",
+    },
+  },
+  {
+    name: "the same Dep in two imported files",
+    files: {
+      "/main.dbml": "use * from './a'\nuse * from './b'\n",
+      "/a.dbml": "reuse * from './c'\nDep: c -> d\n",
+      "/b.dbml": "reuse * from './c'\nDep: c -> d\n",
+      "/c.dbml": "Table c {\n  id int\n}\nTable d {\n  id int\n}\n",
+    },
+  },
+  {
     name: "a table renamed by an alias in a reuse, seen from a file that imports it",
     differs:
       "The model names a table renamed by a `reuse` alias by that alias in a file that imports it further; core keeps its own name there, though the alias is what that file writes.",
