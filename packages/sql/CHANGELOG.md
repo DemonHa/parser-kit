@@ -1,5 +1,13 @@
 # @parser-kit/sql
 
+## 0.1.1
+
+### Patch Changes
+
+- [#106](https://github.com/DemonHa/parser-kit/pull/106) [`ffc46df`](https://github.com/DemonHa/parser-kit/commit/ffc46df63164ee1fc6673539572c6125dd994c5e) Thanks [@DemonHa](https://github.com/DemonHa)! - README: a "Using with AI coding agents" section on installing the parser-kit Claude Code plugin, whose agent skills teach coding agents to use this package.
+- Updated dependencies [[`ffc46df`](https://github.com/DemonHa/parser-kit/commit/ffc46df63164ee1fc6673539572c6125dd994c5e)]:
+  - @parser-kit/core@0.3.1
+
 ## 0.1.0
 
 ### Minor Changes

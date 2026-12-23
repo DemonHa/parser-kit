@@ -1,5 +1,92 @@
 # @parser-kit/dbml
 
+## 0.2.0
+
+### Minor Changes
+
+- [#111](https://github.com/DemonHa/parser-kit/pull/111) [`c50dfec`](https://github.com/DemonHa/parser-kit/commit/c50dfec491b65b0495db307d00c51ed3af1c3170) Thanks [@DemonHa](https://github.com/DemonHa)! - Parse data lineage, `Dep`, as `@dbml/core` 13 reads it:
+  
+  - the short form `Dep name: raw_orders -> stg_orders [settings]`;
+  - the long form `Dep name [settings] { a -> b  note: '…'  key: value }`;
+  - inline `[dep: <- source]` / `[dep: -> target]` settings on tables and columns.
+  
+  A new `Dep` element (`type: "dep"`) holds `DepEdge` items with endpoints kept as written (`{ path: Ident[] }`), plus notes and `key: value` properties. The exported `Element` union gains `Dep` and the `Setting` union gains `{ kind: "dep", arrow, target }`, so an exhaustive `switch` over either needs a new case.
+  
+  `dbmlLexer` now emits `->` and `<-` as single punctuation tokens. They used to be two tokens each (`-` and `>`, `<` and `-`). A `[dep: …]` setting that used to be a custom property is now read as lineage, as in `@dbml/core`, except in a table partial, where it stays a custom property. The top-level error message's list of elements now ends in `"records" or "Dep"`.
+
+- [#112](https://github.com/DemonHa/parser-kit/pull/112) [`c396866`](https://github.com/DemonHa/parser-kit/commit/c3968660287938b840b7266cd7ec50a80ee19b09) Thanks [@DemonHa](https://github.com/DemonHa)! - Parse `DiagramView name { Tables { … }  Notes { … }  TableGroups { … }  Schemas { … } }`, as `@dbml/core` 13 reads it. Each block lists one name per line, or `*` for everything in its category; a `*` line in the view's own body shows everything; a view or block may be empty. A new `DiagramView` element (`type: "diagramView"`) holds `blocks`: `{ type: "block", category, entries }`, or `{ type: "all" }` for a `*` line. The exported `Element` union gains a member, so an exhaustive `switch` over it needs a new case. The top-level error message's list of elements now ends in `"Dep" or "DiagramView"`.
+
+- [#110](https://github.com/DemonHa/parser-kit/pull/110) [`c89101d`](https://github.com/DemonHa/parser-kit/commit/c89101dbd0e4b22bd6d536e7183c994ecc85f9ac) Thanks [@DemonHa](https://github.com/DemonHa)! - Parse front matter: `key: value` lines between two `---` lines at the very start of a file. They land in a new optional `frontMatter` field on the document (`{ type: "frontMatter", entries, span }`), read the way `@dbml/core` reads them. An architecture file (`diagram_type: arch` or `architecture`) still fails, now at its first element with `Expected a schema element but found an architecture file (diagram_type: …)`, and `diagnose` reports that once. `resolve()`'s model gains `frontMatter`: each key's last value, or `null`, as `@dbml/core` keeps it.
+  
+  `DbmlTokenType` gains `"frontMatter"`: `dbmlLexer` emits the block at the start of a file as one token, where it used to emit `-` punctuation. An exhaustive `switch` over token types needs a new case.
+
+- [#113](https://github.com/DemonHa/parser-kit/pull/113) [`1e6864c`](https://github.com/DemonHa/parser-kit/commit/1e6864c7805ac36fd3d3abc61ca8cecf8c06c383) Thanks [@DemonHa](https://github.com/DemonHa)! - Parse `Metadata <Table|Column|TableGroup|Note|Ref|Dep> name { key: value … }` blocks, as `@dbml/core` 13 reads them. A new `Metadata` element (`type: "metadata"`) holds its `target` kind, its `name` as written (one to three parts), and `items` of `{ type: "property", key, value }`; values are those a custom property takes, except that each kind's known keys (`note`, `headercolor`, `color`) take one type, as in `@dbml/core`, and are stored lowercased. Whether the target exists, and a key given twice, are left to `resolve()`, which doesn't apply Metadata yet. The exported `Element` union gains a member, so an exhaustive `switch` over it needs a new case. The top-level error message's list of elements now ends in `"DiagramView" or "Metadata"`.
+
+- [#116](https://github.com/DemonHa/parser-kit/pull/116) [`c27bd11`](https://github.com/DemonHa/parser-kit/commit/c27bd11090ed1dd32c663638a39b3eff2dd03919) Thanks [@DemonHa](https://github.com/DemonHa)! - `resolve()` now resolves Deps, DiagramViews and Metadata, as `@dbml/core` 13 does. The model gains `deps` and `diagramViews`:
+  
+  - **`deps`.** Every `Dep` element, and each inline `[dep: …]` setting as a Dep of its own. Each Dep has its `note`, `color` and custom properties, and edges with an `upstream` and a `downstream` end (a schema, a table and, for a column-level edge, its columns), whichever way the arrow was written.
+  - **`diagramViews`.** What each view lists, per category, read as `@dbml/core` reads its lines: `null`, `{ all: true }` for `*`, or the names it lists, resolved.
+  
+  Metadata blocks are applied to their targets in source order:
+  - `note` and the target's colour key set those fields;
+  - any other key is a custom property, merged with the target's own by name in any case, the block winning.
+  
+  Every custom property now has an `origin` (`"setting"` or `"metadata"`). Sticky notes gain `properties`. A Dep with no edges is left out of the model, as in `@dbml/core`.
+  
+  New errors:
+  - **Deps:** an endpoint that doesn't resolve; a column that depends on itself; an edge given twice; a Dep block with more than one downstream table, or with both table and column edges; a Dep key given twice; a colour that isn't 3 or 6 hex digits.
+  - **DiagramViews:** a name that doesn't resolve; a name listed twice; a view defined twice.
+  - **Metadata:** a target that doesn't resolve, or a Ref or Dep name defined more than once; a key given twice; a colour that isn't 3 or 6 hex digits.
+  - **Imports:** each `use` or `reuse` in a single document is reported as not loaded, and the rest resolves as if it imported nothing.
+
+- [#117](https://github.com/DemonHa/parser-kit/pull/117) [`83d2b2a`](https://github.com/DemonHa/parser-kit/commit/83d2b2a2a28da44e39af25432280b0b9010bd881) Thanks [@DemonHa](https://github.com/DemonHa)! - `resolve()` now checks records as `@dbml/core` does, and types their values.
+  
+  New errors:
+  - a row whose number of values differs from its block's column list;
+  - an enum value in a row (`status.deleted`) whose enum or member doesn't exist.
+  
+  Each records row in the model gains `values` beside `fields`: each field read against its column's type, as `@dbml/core` types it (`{ type: "integer" | "real" | "bool" | "string" | "date" | "time" | "datetime" | "expression" | <type name>, value }`). For example, a number in an integer column is rounded down, `'Y'` and `0` in a boolean column are booleans, and any value in a string column is its text.
+  
+  Like `@dbml/core`, `resolve()` accepts a value that doesn't fit its column's type and keeps it as written; core reports such a value only as a warning. Unlike core, date and time values keep their text rather than being rewritten to ISO form, and in an enum-typed column an enum value keeps its member's name and a number its text, where core keeps no value.
+
+- [#119](https://github.com/DemonHa/parser-kit/pull/119) [`34baa38`](https://github.com/DemonHa/parser-kit/commit/34baa38d6ddddc504668f641077f45c723d4a4fc) Thanks [@DemonHa](https://github.com/DemonHa)! - `resolve()` now takes a loaded workspace as well as a single document: `resolve(workspace)`, with the workspace `dbml.diagnoseWorkspace` returns, resolves every file as `@dbml/core`'s `parseDbmlProject` does. It returns `{ model, errors }`, where the model is the entry file's and the errors are `{ path, error }`, file by file.
+  
+  What a file sees:
+  - its own declarations, and what its imports bring;
+  - `use` makes the imports visible in the file, and `reuse` also passes them on to the files that import it, so `use` isn't transitive and `reuse` is;
+  - a list imports the declarations it names (`table`, `enum`, `tablepartial`, `note`), everything in a `schema`, or a `tablegroup` with its tables, and `*` imports everything the file passes on;
+  - an alias renames what it imports and hides the name it had;
+  - a table's or enum's own alias is visible beside its name through `*` alone: a list or a table group makes it visible by the name it is listed by, and a `schema` import by its declaration's own alias or else its own name, in the schema it is shown in; `public` is always there, and holds table groups, which bring their tables.
+  
+  Refs, records, Deps and Metadata come along from the files a file reaches, when every name they use is visible in it. Metadata applies in import order (a later import's wins), and the file's own last. Every model entity's `source.path` is the file it is written in.
+  
+  New errors, at the import:
+  - a name a list imports that the file doesn't have;
+  - a declaration imported twice under one name;
+  - an imported table whose partial isn't imported too;
+  - a conflict between refs, records or Deps that two imported files bring;
+  - an import of a file in which `resolve()` finds errors, or that imports one (load and syntax errors stay `dbml.diagnoseWorkspace`'s).
+  
+  A table group may list only its own file's tables; listing an imported one is an error at the group's member line.
+  
+  It accepts and rejects workspaces as `@dbml/core` does on ordinary imports (`use` and `reuse`, `*`, lists, aliases, `schema`, `tablegroup`). Where own aliases, schema-qualified names, `schema` imports, re-exported table groups and import aliases combine, the verdicts can differ, as the README lists: `use { table s.a }` from a file without schema `s`, for one, is an error here and imports nothing silently in `@dbml/core`. The model names a few imported declarations differently, as the README lists: a table group imported under an alias, or a table renamed by a `reuse` alias seen from a file further down, goes by that alias; a table made visible by its own alias keeps its own name through `*`, and goes by the one name another import makes it visible by, with no alias, also when a `schema` import brings it from a file that listed it; and a declaration imported under several names is one entity.
+
+- [#109](https://github.com/DemonHa/parser-kit/pull/109) [`5c96eda`](https://github.com/DemonHa/parser-kit/commit/5c96edaf02d8b93398b9ef08f2acbbc1ae3add2b) Thanks [@DemonHa](https://github.com/DemonHa)! - Add `resolve()`, a semantic pass, on a new entry: `import { resolve } from "@parser-kit/dbml/resolve"`. It takes a parsed `DbmlDocument` and returns `{ model, errors }`. The model is what the document means, as `@dbml/core`'s model reads it: tables and enums filed by schema (`public` by default), table partials merged into the tables that inject them, two or more `pk` columns of one body (the table's, or one partial's) turned into a primary key index, inline refs listed with the other refs, aliases resolved, each ref side's cardinality and the side that holds the foreign key, records attached to their table, column types linked to their enum. Every entity carries `source: { path, span }` instead of a reference into the AST, so the model is plain data. The errors are `ParseError`s, in source order, for what `@dbml/core`'s validator rejects: names defined twice, names that don't resolve (ref endpoints, inline refs, index columns, partials, group members, records targets and columns, enum defaults), refs with different numbers of columns, refs from an endpoint to itself and two refs between the same endpoints, empty tables and enums, repeated settings and notes, `null` with `not null`, a table in two groups, a descending column in a primary key index, and colours that aren't 3 or 6 hex digits. A bad item is reported and left out of the model, and the rest still resolves. Record field counts and value types are not checked yet. The entry is separate so that a bundle that only parses leaves it out; the main entry is unchanged.
+
+- [#115](https://github.com/DemonHa/parser-kit/pull/115) [`5340baa`](https://github.com/DemonHa/parser-kit/commit/5340baa42440e79a302ed185d7ca629ec1c32d85) Thanks [@DemonHa](https://github.com/DemonHa)! - Parse `use` and `reuse` imports, as `@dbml/core` 13 reads them: `use * from './base'`, `use { table users as u  enum status } from './base'` (one specifier per line; the kinds `table`, `enum`, `tablepartial`, `note`, `schema` and `tablegroup`, in any case), and `reuse` to pass the imports on. A new `Use` element (`type: "use"`) holds `reexport`, `imports` (`null` for `*`) and the `path` as written. `dbml.parse` reads the statements only; loading the files they name comes with the multi-file API. The exported `Element` union gains a member, so an exhaustive `switch` over it needs a new case. The top-level error message's list of elements now ends in `"use" or "reuse"`.
+
+- [#118](https://github.com/DemonHa/parser-kit/pull/118) [`140a677`](https://github.com/DemonHa/parser-kit/commit/140a67721b02aafbca2976b049d113192dffd290) Thanks [@DemonHa](https://github.com/DemonHa)! - Load multi-file workspaces. `dbml.parseWorkspace(entry, host)` and `dbml.diagnoseWorkspace(entry, host)` load an entry file and every file its `use` / `reuse` statements reach, each once, in breadth-first order (cycles are fine), and `parseWorkspaceAsync` / `diagnoseWorkspaceAsync` take a host whose `read` returns a promise. The package reads no files itself: the host's `read(path)` returns a file's text or `undefined`, and an optional `resolvePath(importer, specifier)` replaces the default, which resolves paths as `@dbml/core` does (`\` read as `/`, relative to the importer, never above the root, `.dbml` added, an empty path or one starting at a root, `C:` included, not resolved) and applies the same to the entry path, without adding `.dbml`. The result is a `DbmlWorkspace` (the entry and its `files`, each with its `path`, `document` and `imports`), with errors as `FileError`s (`{ path, error }`), a missing file reported at the `use` that names it. New type exports: `WorkspaceHost`, `AsyncWorkspaceHost`, `DbmlWorkspace`, `DbmlFile`, `FileImport` and `FileError`. `resolve()` still takes one document; resolving names across files comes later.
+
+### Patch Changes
+
+- [#106](https://github.com/DemonHa/parser-kit/pull/106) [`ffc46df`](https://github.com/DemonHa/parser-kit/commit/ffc46df63164ee1fc6673539572c6125dd994c5e) Thanks [@DemonHa](https://github.com/DemonHa)! - README: a "Using with AI coding agents" section on installing the parser-kit Claude Code plugin, whose agent skills teach coding agents to use this package.
+
+- [#108](https://github.com/DemonHa/parser-kit/pull/108) [`8eb81d8`](https://github.com/DemonHa/parser-kit/commit/8eb81d8055f881581d45a76b6829f0098be002b7) Thanks [@DemonHa](https://github.com/DemonHa)! - The README now says `@parser-kit/dbml` follows `@dbml/core` 13.1.1, the version its differential test now compares against (it was 12.1.0). Parsing is unchanged: the whole differential suite gives the same results against 13.1.1, with no new known differences. The benchmark figures in the README are still the ones measured against 12.1.0.
+
+- [#114](https://github.com/DemonHa/parser-kit/pull/114) [`68611d0`](https://github.com/DemonHa/parser-kit/commit/68611d014365acf4e5f3f306bf27423e30f9d56a) Thanks [@DemonHa](https://github.com/DemonHa)! - Fix settings named after `Object.prototype` members. A settings list read `constructor` and `__proto__` through the prototype of its own lookup tables, so `[constructor]` produced a setting with no `kind`, `[__proto__]` threw a plain `TypeError` from `dbml.parse` and `dbml.diagnose` instead of a `ParseError`, and `[constructor: 1]` was rejected. These words now read like any other unknown word in every settings context: an unknown flag is a `ParseError`, and a `key: value` is a custom property where the context takes them. This is a robustness fix for untrusted input (see `SECURITY.md`): `parse` throws only `ParseError`s, `diagnose` never throws, and neither builds malformed nodes on these inputs.
+- Updated dependencies [[`ffc46df`](https://github.com/DemonHa/parser-kit/commit/ffc46df63164ee1fc6673539572c6125dd994c5e)]:
+  - @parser-kit/core@0.3.1
+
 ## 0.1.0
 
 ### Minor Changes
