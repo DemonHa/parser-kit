@@ -1446,6 +1446,90 @@ describe("resolve: records values @dbml/core keeps no value for", () => {
   });
 });
 
+describe("resolve: warnings", () => {
+  const warned = (text: string) =>
+    resolve(dbml.parse(text)).warnings.map(({ msg, start }) => ({ msg, start: [start.row, start.col] }));
+  const table = (columns: string, row: string, names = "a") =>
+    `Table t {\n${columns}\n}\nrecords t(${names}) {\n  ${row}\n}\n`;
+
+  it("reports each kind of value that doesn't fit its column, at the field", () => {
+    const text = `Enum e {\n  x\n}\n${table(
+      "  a int [not null]\n  b e\n  c int\n  d int\n  e decimal(4,2)\n  f decimal(4,2)\n  g bool\n  h date\n  i varchar\n  j varchar(3)",
+      "null, 'y', 'z', 1.5, 123.456, 1.234, 'maybe', 'soon', e.x, 'abcd'",
+      "a, b, c, d, e, f, g, h, i, j",
+    )}`;
+    expect(warned(text)).toEqual([
+      { msg: 'Column "a" is not null and has no default, so it can\'t be null here', start: [17, 2] },
+      { msg: '\'y\' is not a value of enum "e" (column "b")', start: [17, 8] },
+      { msg: "Column \"c\" takes a number, not 'z'", start: [17, 13] },
+      { msg: 'Column "d" takes an integer, not 1.5', start: [17, 18] },
+      { msg: '123.456 has 6 digits; column "e" (decimal(4,2)) takes at most 4', start: [17, 23] },
+      { msg: '1.234 has 3 decimal places; column "f" (decimal(4,2)) takes at most 2', start: [17, 32] },
+      { msg: "Column \"g\" takes a boolean, not 'maybe'", start: [17, 39] },
+      { msg: "Column \"h\" takes a date or time, not 'soon'", start: [17, 48] },
+      { msg: 'Column "i" takes a string, not e.x', start: [17, 56] },
+      { msg: "'abcd' is 4 bytes; column \"j\" (varchar(3)) takes at most 3", start: [17, 61] },
+    ]);
+  });
+
+  it("keeps the values core accepts silent", () => {
+    const text = table(
+      "  a varchar\n  b bool\n  c bool\n  d date\n  e int [not null, default: 0]\n  f int [increment, not null]\n  g serial [not null]\n  h int [pk]\n  i decimal\n  j int\n  k varchar(max)",
+      "1, 1, 'yes', '1/2/2020', null, null, null, null, 1.23456, -3, 'abcdef'",
+      "a, b, c, d, e, f, g, h, i, j, k",
+    );
+    expect(resolve(dbml.parse(text))).toMatchObject({ errors: [], warnings: [] });
+    expect(warned(table("  a date [not null]", "`now()`"))).toEqual([]);
+  });
+
+  it("shows a value as written, cut to 40 characters", () => {
+    const long = "x".repeat(50);
+    expect(warned(table("  a int", `'${long}'`))).toEqual([
+      { msg: `Column "a" takes a number, not '${"x".repeat(39)}…`, start: [5, 2] },
+    ]);
+    // Digits are counted as core counts them, on the number: 1.50 is 1.5.
+    expect(warned(table("  a decimal(2,1)", "1.50"))).toEqual([]);
+    expect(warned(table("  a decimal(2,0)", "1.50"))[0]!.msg).toBe(
+      '1.5 has 1 decimal place; column "a" (decimal(2,0)) takes at most 0',
+    );
+  });
+
+  it("checks a 100 KB value in linear time", () => {
+    const long = "1".repeat(100_000);
+    const started = performance.now();
+    const found = warned(table("  a timestamp\n  b varchar(3)", `'${long}:', '${long}'`, "a, b"));
+    expect(found.map(({ msg }) => msg.slice(0, 25))).toEqual([
+      'Column "a" takes a date o',
+      `'${"1".repeat(39)}…`.slice(0, 25),
+    ]);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
+  it("is empty on a clean document", () => {
+    expect(resolve(dbml.parse("Table t {\n  id int\n}\n")).warnings).toEqual([]);
+  });
+
+  it("warnings beside errors: none on a row with the wrong field count or a field with an error, nor in a block with one", () => {
+    // Another row still draws its warnings.
+    expect(warned(table("  a int\n  b int", "'x', 'y', 3\n  'z', 1", "a, b"))).toEqual([
+      { msg: "Column \"a\" takes a number, not 'z'", start: [7, 2] },
+    ]);
+    expect(warned(`Enum e {\n  x\n}\n${table("  a e", "e.zz")}`)).toEqual([]);
+    // A second records block draws none; the first still does.
+    expect(warned(`${table("  a int", "'x'")}records t(a) {\n  'y'\n}\n`)).toEqual([
+      { msg: "Column \"a\" takes a number, not 'x'", start: [5, 2] },
+    ]);
+    for (const text of [
+      "records nope(a) {\n  'x'\n}\n",
+      table("  a int", "'x', 1", "a, zz"),
+      table("  a int", "'x', 'y'", "a, a"),
+    ]) {
+      const { errors, warnings } = resolve(dbml.parse(text));
+      expect([errors.length > 0, warnings]).toEqual([true, []]);
+    }
+  });
+});
+
 describe("resolve: one resolution's state", () => {
   it("keeps each source's path when another resolve() runs while it resolves", () => {
     const doc = dbml.parse("Table a {\n  id int\n}\nTable b {\n  id int [note: 'n']\n}\nRef: a.id > b.id\n");
@@ -1622,6 +1706,17 @@ describe("resolve: workspaces", () => {
     ).toEqual([]);
   });
 
+  it("reports each file's records warnings in that file, once", () => {
+    const { warnings } = workspace({
+      "/main.dbml": "use * from './a'\nTable m {\n  id int\n}\nrecords m(id) {\n  'x'\n}\n",
+      "/a.dbml": "Table a {\n  b bool\n}\nrecords a(b) {\n  'maybe'\n}\n",
+    });
+    expect(warnings.map(({ path, error }) => [path, error.msg, error.start.row])).toEqual([
+      ["/main.dbml", "Column \"id\" takes a number, not 'x'", 6],
+      ["/a.dbml", "Column \"b\" takes a boolean, not 'maybe'", 5],
+    ]);
+  });
+
   it("resolves an empty workspace, whose entry wasn't found, to an empty model", () => {
     const loaded = dbml.diagnoseWorkspace("/nope.dbml", { read: () => undefined });
     expect(resolve(loaded.workspace)).toEqual({
@@ -1636,6 +1731,7 @@ describe("resolve: workspaces", () => {
         diagramViews: [],
       },
       errors: [],
+      warnings: [],
     });
   });
 });

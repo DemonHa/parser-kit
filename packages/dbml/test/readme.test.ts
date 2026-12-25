@@ -6,6 +6,7 @@ import { createInputStream, ParseError, stripSpans } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
 import { dbml, dbmlLexer } from "../src/index";
 import { resolve } from "../src/resolve/index";
+import { coreInfos } from "./differential-shared";
 import { parseError } from "./helpers";
 
 // Keeps README.md honest. The code examples are read out of the README itself
@@ -500,8 +501,59 @@ describe("README AST conventions", () => {
   });
 });
 
+describe("README warnings", () => {
+  const warnings = (text: string) => resolve(dbml.parse(text)).warnings.map((warning) => warning.msg);
+  const table = (columns: string, row: string, names = "a") =>
+    `Table t {\n${columns}\n}\nrecords t(${names}) {\n  ${row}\n}\n`;
+
+  it("the warnings example prints what its comments say", () => {
+    const code = block("for (const warning of warnings)");
+    const printed = resolve(dbml.parse(template(code))).warnings.map((warning) => warning.message);
+    expect(printed).toEqual(commentAfter(code, "for (const warning of warnings)"));
+  });
+
+  it("core reports these as infos (3085), which its Parser drops", () => {
+    const text = table("  a int", "'x'");
+    expect(coreInfos({ "/main.dbml": text }).size).toBe(1);
+    expect(() => Parser.parse(text, "dbmlv2")).not.toThrow();
+    expect(warnings(text)).toHaveLength(1);
+  });
+
+  it("takes the date and time forms the README names, and an enum value only quoted", () => {
+    for (const value of ["'2020-01-31'", "'1/31/2020'", "'31 Jan 2020'", "'10:20:30'", "'2020-01-31T10:20Z'"])
+      expect(warnings(table("  a timestamp", value))).toEqual([]);
+    expect(warnings(`Enum e {\n  x\n}\n${table("  a e", "e.x")}`)).toHaveLength(1);
+  });
+
+  it("draws none on a row with the wrong field count, nor in a block resolve rejects", () => {
+    expect(warnings(table("  a int", "'x', 1"))).toEqual([]);
+    expect(warnings(table("  a int", "'x', 1", "a, a"))).toEqual([]);
+  });
+
+  it("differs from core on a leading empty field's position and the rarer ISO forms", () => {
+    const leading = table("  a int\n  b int [not null]", "1, 2\n  , 3", "b, a");
+    expect(resolve(dbml.parse(leading)).warnings.map((warning) => warning.start)).toEqual([{ row: 7, col: 2 }]);
+    expect([...coreInfos({ "/main.dbml": leading })]).toEqual(["/main.dbml|notNull|6|7"]);
+    for (const value of ["'20200101T1000'", "'2020-W01-1'", "'2020-123'", "'+002020-01-01'"]) {
+      const text = table("  a timestamp", value);
+      expect([warnings(text).length, coreInfos({ "/main.dbml": text }).size]).toEqual([1, 0]);
+    }
+  });
+
+  it("doesn't yet warn on a repeated primary key, which core reports", () => {
+    const text = table("  a int [pk]", "1\n  1");
+    expect(warnings(text)).toEqual([]);
+    const parser = new Parser() as unknown as {
+      setDbmlSource(path: string, text: string): void;
+      DBMLCompiler: { interpretProject(): { getInfos(): { diagnostic: string }[] } };
+    };
+    parser.setDbmlSource("/main.dbml", text);
+    expect(parser.DBMLCompiler.interpretProject().getInfos()[0]!.diagnostic).toMatch(/^Duplicate PK/);
+  });
+});
+
 describe("README resolving", () => {
-  const code = () => block('from "@parser-kit/dbml/resolve"');
+  const code = () => block("for (const table of model.schemas[0]!.tables)");
   const run = () => resolve(dbml.parse(template(code())));
 
   it("lists each table's columns, partials merged", () => {

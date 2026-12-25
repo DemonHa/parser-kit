@@ -63,12 +63,19 @@ import type {
 
 const PUBLIC = "public";
 
-/** Resolves a parsed document: its model, and the semantic errors in source order. */
-export function resolveDocument(doc: DbmlDocument): { model: DbmlModel; errors: ParseError[] } {
+/** Resolves a parsed document: its model, and the semantic errors and the warnings, each in source order. */
+export function resolveDocument(doc: DbmlDocument): {
+  model: DbmlModel;
+  errors: ParseError[];
+  warnings: ParseError[];
+} {
   const errors: ParseError[] = [];
-  const model = resolveWith(doc, (msg, span) => errors.push(new ParseError(msg, span.start, span.end)));
-  errors.sort((a, b) => a.start.row - b.start.row || a.start.col - b.start.col);
-  return { model, errors };
+  const warnings: ParseError[] = [];
+  const into = (list: ParseError[]) => (msg: string, span: Span) =>
+    list.push(new ParseError(msg, span.start, span.end));
+  const model = resolveWith(doc, into(errors), undefined, into(warnings));
+  for (const list of [errors, warnings]) list.sort((a, b) => a.start.row - b.start.row || a.start.col - b.start.col);
+  return { model, errors, warnings };
 }
 
 /** Kinds of declaration a name may refer to across files. */
@@ -99,8 +106,13 @@ export interface FileScope {
 }
 
 /** Resolves `doc`, reporting through `report`; with a `scope`, as one file of a workspace. */
-export const resolveWith = (doc: DbmlDocument, report: Report, scope?: FileScope): DbmlModel =>
-  new Resolver(doc, report, scope).run();
+/**
+ * Resolves `doc`, reporting errors through `report` and warnings (what
+ * `@dbml/core`'s compiler reports as infos: records values that don't fit
+ * their column) through `warn`; with a `scope`, as one file of a workspace.
+ */
+export const resolveWith = (doc: DbmlDocument, report: Report, scope?: FileScope, warn: Report = () => {}): DbmlModel =>
+  new Resolver(doc, report, scope, warn).run();
 
 export type Report = (msg: string, span: Span) => void;
 
@@ -164,6 +176,7 @@ class Resolver {
     private readonly doc: DbmlDocument,
     private readonly report: Report,
     private readonly scope?: FileScope,
+    private readonly warn: Report = () => {},
   ) {}
 
   /** The source of an entity at `span`, in this resolution's file. */
@@ -450,8 +463,11 @@ class Resolver {
     if (setting?.value.kind === "enumConstant") this.checkEnumValue(setting.value.path);
   }
 
-  /** An enum value (`e.a`, `s.e.a`), in a default or a records field, must name a declared enum and one of its values. */
-  private checkEnumValue(path: readonly Ident[]) {
+  /**
+   * An enum value (`e.a`, `s.e.a`), in a default or a records field, must name
+   * a declared enum and one of its values. True when it reported an error.
+   */
+  private checkEnumValue(path: readonly Ident[]): boolean {
     const member = path[path.length - 1]!;
     const enumName = path[path.length - 2]!;
     const schema = path.length === 3 ? path[0]!.value : null;
@@ -459,6 +475,8 @@ class Resolver {
     if (!found) this.report(`Enum ${display(schema, enumName.value)} does not exist`, enumName.span);
     else if (!found.values.some((value) => value.name === member.value))
       this.report(`Enum ${display(found.schema, found.name)} has no value "${member.value}"`, member.span);
+    else return false;
+    return true;
   }
 
   /** Repeated `Note` items in a body: one is allowed. */
@@ -658,8 +676,11 @@ class Resolver {
     }
 
     for (const { records, entry } of blocks) {
+      // Fields and rows with an error of their own draw no warnings, as in `@dbml/core`.
+      const quiet = new Set<object>();
       for (const row of records.rows)
-        for (const field of row.fields) if (field.kind === "enumConstant") this.checkEnumValue(field.path);
+        for (const field of row.fields)
+          if (field.kind === "enumConstant" && this.checkEnumValue(field.path)) quiet.add(field);
       if (!entry) continue;
       const { table } = entry;
       if (table.records) {
@@ -690,7 +711,7 @@ class Resolver {
       const byName = new Map(table.columns.map((column) => [column.name, column]));
       // A block that lists no columns is left out by `@dbml/core`, its rows unchecked.
       for (const row of records.rows)
-        if (columns.length > 0 && row.fields.length !== columns.length)
+        if (columns.length > 0 && row.fields.length !== columns.length && quiet.add(row))
           this.report(
             `This row has ${row.fields.length} ${row.fields.length === 1 ? "value" : "values"} for ${columns.length} ${columns.length === 1 ? "column" : "columns"}`,
             row.span,
@@ -699,7 +720,12 @@ class Resolver {
         columns,
         rows: records.rows.map((row) => ({
           fields: copy(row.fields),
-          values: row.fields.map((field, index) => recordValue(field, byName.get(columns[index] ?? ""))),
+          values: row.fields.map((field, index) => {
+            const column = byName.get(columns[index] ?? "");
+            const members = column?.type.enum && this.enums.get(key(column.type.enum.schema, column.type.enum.name));
+            const warn = quiet.has(row) || quiet.has(field) ? undefined : (msg: string) => this.warn(msg, field.span);
+            return recordValue(field, column, warn, members ? members.values.map((value) => value.name) : []);
+          }),
           source: this.source(row.span),
         })),
         source: this.source(records.span),
@@ -1387,8 +1413,71 @@ const TIME_TYPES = words("time,timetz,time with time zone,time without time zone
 const TRUE_TEXTS = words("true,yes,y,t,1");
 const FALSE_TEXTS = words("false,no,n,f,0");
 
-/** A records field read against its column, as `@dbml/core` reads it (see `ModelRecordValue`). */
-const recordValue = (field: RecordField, column: ModelColumn | undefined): ModelRecordValue => {
+const SERIAL_TYPES = words("serial,smallserial,bigserial");
+
+// The texts `@dbml/core` (through Luxon) takes as a date or time: its own
+// formats, then ISO 8601's extended forms. Basic format, week and ordinal
+// dates, comma fractions and extended years are left out (see the README).
+const MONTHS = "jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec";
+const OFFSET = "(?:z|[+-]\\d\\d?(?::?\\d\\d)?)?";
+const CLOCK = `(?<h>\\d\\d):(?<mi>\\d\\d):(?<s>\\d\\d)(?:\\.(?<f>\\d{3}))?${OFFSET}`;
+const ISO_CLOCK = `(?<h>\\d\\d)(?::(?<mi>\\d\\d)(?::(?<s>\\d\\d)(?:\\.(?<f>\\d{1,30}))?)?)?${OFFSET}`;
+const DATE = "(?<y>\\d{4})-(?<m>\\d\\d)-(?<d>\\d\\d)";
+const DATETIME_FORMS = [
+  CLOCK,
+  DATE,
+  "(?<m>\\d\\d?)/(?<d>\\d\\d?)/(?<y>\\d{4})",
+  `(?<d>\\d\\d?) (?<mon>${MONTHS}) (?<y>\\d{4})`,
+  `(?<mon>${MONTHS}) (?<d>\\d\\d?), (?<y>\\d{4})`,
+  `${DATE} ${CLOCK}`,
+  `(?<y>\\d{4})(?:-(?<m>\\d\\d)(?:-(?<d>\\d\\d))?)?(?:T${ISO_CLOCK})?`,
+  ISO_CLOCK,
+].map((form) => new RegExp(`^${form}$`, "i"));
+
+/** Whether `@dbml/core` reads `text` as a date or time: a known form, with a real date and a clock time (24:00 allowed). */
+const isDatetime = (text: string) =>
+  DATETIME_FORMS.some((form) => {
+    const parts = form.exec(text)?.groups;
+    if (!parts) return false;
+    const month = parts.mon ? MONTHS.split("|").indexOf(parts.mon.toLowerCase()) + 1 : Number(parts.m ?? 1);
+    const day = Number(parts.d ?? 1);
+    const [hour, minute, second] = [parts.h, parts.mi, parts.s].map((part) => Number(part ?? 0));
+    return (
+      month >= 1 &&
+      month <= 12 &&
+      day >= 1 &&
+      day <= new Date(Date.UTC(Number(parts.y ?? 2000), month, 0)).getUTCDate() &&
+      (hour! < 24 ? minute! < 60 && second! < 60 : hour === 24 && !minute && !second && !/[1-9]/.test(parts.f ?? ""))
+    );
+  });
+
+const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
+
+/** A records field as a warning shows it: as written, cut to 40 characters. */
+const shown = (field: RecordField): string => {
+  const text =
+    field.kind === "string"
+      ? `'${field.value}'`
+      : field.kind === "number"
+        ? (field.raw ?? String(field.value))
+        : field.kind === "enumConstant"
+          ? field.path.map((part) => part.value).join(".")
+          : String("value" in field ? field.value : "");
+  return text.length > 40 ? `${text.slice(0, 40)}…` : text;
+};
+
+/**
+ * A records field read against its column, as `@dbml/core` reads it (see
+ * `ModelRecordValue`). With `warn`, it also reports what `@dbml/core`'s
+ * compiler reports as an info about the value, in the same order; `members`
+ * are an enum column's values.
+ */
+const recordValue = (
+  field: RecordField,
+  column: ModelColumn | undefined,
+  warn?: (msg: string) => void,
+  members: readonly string[] = [],
+): ModelRecordValue => {
   const name = column?.type.name ?? "";
   const key = name.toLowerCase().trim().replace(/\s+/g, " ");
   // `@dbml/core` links a column to its enum here only when the type is written unqualified (`e` or an alias).
@@ -1410,27 +1499,91 @@ const recordValue = (field: RecordField, column: ModelColumn | undefined): Model
                 : DATETIME_TYPES.has(key)
                   ? "datetime"
                   : name;
+  const col = `column "${column?.name}"`;
+  // A type's arguments, which `@dbml/core` doesn't see on an array type.
+  const args = column && column.type.arraySizes.length === 0 ? column.type.args : null;
+  const typeText = `${name}(${args?.join(",")})`;
+  const report = (msg: string) => warn?.(msg[0]!.toUpperCase() + msg.slice(1));
   if (field.kind === "expression") return { type: "expression", value: field.value };
   if (
     field.kind === "null" ||
     field.kind === "empty" ||
     (field.kind === "string" && field.value === "" && !STRING_TYPES.has(key))
-  )
+  ) {
+    const fallback = column?.default;
+    const noDefault =
+      !fallback ||
+      fallback.kind === "null" ||
+      String("value" in fallback ? fallback.value : "").toLowerCase() === "null";
+    if (column?.notNull && noDefault && !column.increment && !SERIAL_TYPES.has(key))
+      report(`${col} is not null and has no default, so it can't be null here`);
     return { type, value: null };
+  }
   // The field's text: a literal's, or none for an enum value.
   const text = field.kind === "enumConstant" ? null : String(field.value);
   const asWritten: ModelRecordValue = text === null ? { type: "expression", value: "" } : { type, value: text };
-  if (isEnum) return { type, value: field.kind === "enumConstant" ? field.path[field.path.length - 1]!.value : text };
+  if (isEnum) {
+    const value = field.kind === "enumConstant" ? field.path[field.path.length - 1]!.value : text;
+    // `@dbml/core` takes only a string as an enum column's value here; `e.a` draws a warning too.
+    if (field.kind !== "string" || !members.includes(field.value))
+      report(`${shown(field)} is not a value of enum "${column.type.enum!.name}" (${col})`);
+    return { type, value };
+  }
   if (INTEGER_TYPES.has(key) || REAL_TYPES.has(key)) {
-    if (field.kind !== "number") return asWritten;
-    return { type, value: type === "integer" ? Math.floor(field.value) : field.value };
+    if (field.kind !== "number") {
+      report(`${col} takes a number, not ${shown(field)}`);
+      return asWritten;
+    }
+    const number = field.value;
+    if (type === "integer" && !Number.isInteger(number)) report(`${col} takes an integer, not ${shown(field)}`);
+    else if (type === "real" && args?.length) {
+      const [whole, fraction = ""] = String(number).replace(/^-/, "").split(".");
+      const precision = Number(args[0]);
+      const scale = args.length > 1 ? Number(args[1]) : 0;
+      const digits = whole!.length + fraction.length;
+      if (digits > precision)
+        report(`${number} has ${plural(digits, "digit")}; ${col} (${typeText}) takes at most ${precision}`);
+      else if (fraction.length > scale)
+        report(
+          `${number} has ${plural(fraction.length, "decimal place")}; ${col} (${typeText}) takes at most ${scale}`,
+        );
+    }
+    return { type, value: type === "integer" ? Math.floor(number) : number };
   }
   if (BOOL_TYPES.has(key)) {
-    if (field.kind === "boolean") return { type, value: field.value };
-    if (field.kind === "number")
-      return field.value === 0 || field.value === 1 ? { type, value: field.value === 1 } : asWritten;
     const lower = text?.toLowerCase() ?? "";
-    return TRUE_TEXTS.has(lower) ? { type, value: true } : FALSE_TEXTS.has(lower) ? { type, value: false } : asWritten;
+    const value =
+      field.kind === "boolean"
+        ? field.value
+        : field.kind === "number"
+          ? field.value === 0 || field.value === 1
+            ? field.value === 1
+            : null
+          : field.kind === "string" && TRUE_TEXTS.has(lower)
+            ? true
+            : field.kind === "string" && FALSE_TEXTS.has(lower)
+              ? false
+              : null;
+    if (value === null) {
+      report(`${col} takes a boolean, not ${shown(field)}`);
+      return asWritten;
+    }
+    return { type, value };
+  }
+  if (DATETIME_TYPES.has(key)) {
+    if (field.kind !== "string" || !isDatetime(field.value)) report(`${col} takes a date or time, not ${shown(field)}`);
+    return asWritten;
+  }
+  if (STRING_TYPES.has(key)) {
+    if (text === null) report(`${col} takes a string, not ${shown(field)}`);
+    else {
+      const max = Number(args?.[0]);
+      const bytes = new TextEncoder().encode(text).length;
+      if (max && bytes > max) {
+        const value = field.kind === "string" ? shown(field) : text;
+        report(`${value} is ${bytes} bytes; ${col} (${typeText}) takes at most ${max}`);
+      }
+    }
   }
   return asWritten;
 };

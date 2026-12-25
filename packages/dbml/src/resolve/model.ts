@@ -165,7 +165,8 @@ export interface ModelRecords {
  * A records field read against its column's type, as `@dbml/core` types it.
  * `type` is `integer`, `real`, `bool`, `string`, `date`, `time`, `datetime` or
  * `expression`, or, for any other column type, its name as written (`uuid`,
- * `json`). A field that doesn't fit is kept, not rejected, as in `@dbml/core`:
+ * `json`). A field that doesn't fit is kept, not rejected, as in `@dbml/core`,
+ * and `resolve` reports it in `warnings`:
  *
  *   - a number in an integer column is rounded down (`1.5` gives `1`);
  *   - a number, boolean or string in a numeric column that isn't a number
