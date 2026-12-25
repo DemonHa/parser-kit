@@ -510,8 +510,9 @@ describe("stringify on hand-built trees", () => {
   });
 
   it("prints names that are Object.prototype keys wherever a user names something", () => {
-    // Every printer lookup keyed by user text uses Object.hasOwn, a Set or a
-    // switch; this keeps them that way.
+    // Every printer lookup keyed by a name the user wrote goes through
+    // Object.hasOwn, a Set or a switch (`ESCAPES`, keyed by one character of a
+    // string, is reached only for control characters); this keeps them that way.
     const templates = [
       "SET % TO 1",
       "SHOW %",
