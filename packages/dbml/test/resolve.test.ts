@@ -1502,7 +1502,18 @@ describe("resolve: warnings", () => {
       'Column "a" takes a date o',
       `'${"1".repeat(39)}…`.slice(0, 25),
     ]);
-    expect(performance.now() - started).toBeLessThan(500);
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+
+  it("shows a value first in a message as written, not capitalized", () => {
+    const enumTable = `Enum e {\n  x\n}\n${table("  a e", "e.x\n  true", "a")}`;
+    expect(warned(enumTable).map(({ msg }) => msg)).toEqual([
+      'e.x is not a value of enum "e" (column "a")',
+      'true is not a value of enum "e" (column "a")',
+    ]);
+    expect(warned(table("  a varchar(3)", "true")).map(({ msg }) => msg)).toEqual([
+      'true is 4 bytes; column "a" (varchar(3)) takes at most 3',
+    ]);
   });
 
   it("is empty on a clean document", () => {

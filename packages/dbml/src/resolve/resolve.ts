@@ -1419,9 +1419,10 @@ const SERIAL_TYPES = words("serial,smallserial,bigserial");
 // formats, then ISO 8601's extended forms. Basic format, week and ordinal
 // dates, comma fractions and extended years are left out (see the README).
 const MONTHS = "jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec";
-const OFFSET = "(?:z|[+-]\\d\\d?(?::?\\d\\d)?)?";
-const CLOCK = `(?<h>\\d\\d):(?<mi>\\d\\d):(?<s>\\d\\d)(?:\\.(?<f>\\d{3}))?${OFFSET}`;
-const ISO_CLOCK = `(?<h>\\d\\d)(?::(?<mi>\\d\\d)(?::(?<s>\\d\\d)(?:\\.(?<f>\\d{1,30}))?)?)?${OFFSET}`;
+// Luxon's format offset (`ZZ`: `+5`, `+05:30`, no `Z`) and ISO's (`Z`, `+05`, `+0530`).
+const CLOCK = "(?<h>\\d\\d):(?<mi>\\d\\d):(?<s>\\d\\d)(?:\\.(?<f>\\d{3}))?(?:[+-]\\d\\d?(?::\\d\\d)?)?";
+const ISO_CLOCK =
+  "(?<h>\\d\\d)(?::(?<mi>\\d\\d)(?::(?<s>\\d\\d)(?:\\.(?<f>\\d{1,30}))?)?)?(?:z|[+-]\\d\\d(?::?\\d\\d)?)?";
 const DATE = "(?<y>\\d{4})-(?<m>\\d\\d)-(?<d>\\d\\d)";
 const DATETIME_FORMS = [
   CLOCK,
@@ -1433,6 +1434,14 @@ const DATETIME_FORMS = [
   `(?<y>\\d{4})(?:-(?<m>\\d\\d)(?:-(?<d>\\d\\d))?)?(?:T${ISO_CLOCK})?`,
   ISO_CLOCK,
 ].map((form) => new RegExp(`^${form}$`, "i"));
+
+/** The days in `month` of `year`, on the proleptic Gregorian calendar (year 0 is a leap year), as Luxon counts them. */
+const daysIn = (year: number, month: number) =>
+  month === 2
+    ? year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
+      ? 29
+      : 28
+    : 30 + ((month + (month >> 3)) & 1);
 
 /** Whether `@dbml/core` reads `text` as a date or time: a known form, with a real date and a clock time (24:00 allowed). */
 const isDatetime = (text: string) =>
@@ -1446,7 +1455,7 @@ const isDatetime = (text: string) =>
       month >= 1 &&
       month <= 12 &&
       day >= 1 &&
-      day <= new Date(Date.UTC(Number(parts.y ?? 2000), month, 0)).getUTCDate() &&
+      day <= daysIn(Number(parts.y ?? 2000), month) &&
       (hour! < 24 ? minute! < 60 && second! < 60 : hour === 24 && !minute && !second && !/[1-9]/.test(parts.f ?? ""))
     );
   });
@@ -1503,7 +1512,8 @@ const recordValue = (
   // A type's arguments, which `@dbml/core` doesn't see on an array type.
   const args = column && column.type.arraySizes.length === 0 ? column.type.args : null;
   const typeText = `${name}(${args?.join(",")})`;
-  const report = (msg: string) => warn?.(msg[0]!.toUpperCase() + msg.slice(1));
+  const report = (msg: string) => warn?.(msg);
+  const Col = `Column "${column?.name}"`;
   if (field.kind === "expression") return { type: "expression", value: field.value };
   if (
     field.kind === "null" ||
@@ -1516,7 +1526,7 @@ const recordValue = (
       fallback.kind === "null" ||
       String("value" in fallback ? fallback.value : "").toLowerCase() === "null";
     if (column?.notNull && noDefault && !column.increment && !SERIAL_TYPES.has(key))
-      report(`${col} is not null and has no default, so it can't be null here`);
+      report(`${Col} is not null and has no default, so it can't be null here`);
     return { type, value: null };
   }
   // The field's text: a literal's, or none for an enum value.
@@ -1531,11 +1541,11 @@ const recordValue = (
   }
   if (INTEGER_TYPES.has(key) || REAL_TYPES.has(key)) {
     if (field.kind !== "number") {
-      report(`${col} takes a number, not ${shown(field)}`);
+      report(`${Col} takes a number, not ${shown(field)}`);
       return asWritten;
     }
     const number = field.value;
-    if (type === "integer" && !Number.isInteger(number)) report(`${col} takes an integer, not ${shown(field)}`);
+    if (type === "integer" && !Number.isInteger(number)) report(`${Col} takes an integer, not ${shown(field)}`);
     else if (type === "real" && args?.length) {
       const [whole, fraction = ""] = String(number).replace(/^-/, "").split(".");
       const precision = Number(args[0]);
@@ -1565,17 +1575,17 @@ const recordValue = (
               ? false
               : null;
     if (value === null) {
-      report(`${col} takes a boolean, not ${shown(field)}`);
+      report(`${Col} takes a boolean, not ${shown(field)}`);
       return asWritten;
     }
     return { type, value };
   }
   if (DATETIME_TYPES.has(key)) {
-    if (field.kind !== "string" || !isDatetime(field.value)) report(`${col} takes a date or time, not ${shown(field)}`);
+    if (field.kind !== "string" || !isDatetime(field.value)) report(`${Col} takes a date or time, not ${shown(field)}`);
     return asWritten;
   }
   if (STRING_TYPES.has(key)) {
-    if (text === null) report(`${col} takes a string, not ${shown(field)}`);
+    if (text === null) report(`${Col} takes a string, not ${shown(field)}`);
     else {
       const max = Number(args?.[0]);
       const bytes = new TextEncoder().encode(text).length;
