@@ -70,10 +70,10 @@ const parseWithNode = (sql: string) => nodeParser.astify(sql, { database: "Postg
   console.log(`\n[large-file corpus]\n${lines.join("\n")}\n`);
 }
 
-for (const { sql } of BLOBS) {
-  const bytes = Buffer.byteLength(sql, "utf8");
-  const label = `${(bytes / 1024).toFixed(0)}KB file`;
-  describe(label, () => {
+// Named by target size, not the text's exact size, so the bench-baseline.json
+// rows survive a change to the generator.
+for (const { kb, sql } of BLOBS) {
+  describe(`~${kb}KB file`, () => {
     bench("@parser-kit/sql", () => {
       postgres.parse(sql);
     });
@@ -108,7 +108,7 @@ const parses = (sql: string) => {
   console.log(`\n[pg_dump corpus]\n  pagila schema: ${parsed} / ${PAGILA.length} statements parse\n`);
 }
 
-describe(`pg_dump: pagila schema, ${PAGILA.length} statements`, () => {
+describe("pg_dump: pagila schema", () => {
   bench("@parser-kit/sql", () => {
     for (const sql of PAGILA) parses(sql);
   });
