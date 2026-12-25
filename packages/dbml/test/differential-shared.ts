@@ -421,11 +421,6 @@ export const KNOWN_DIFFERENCES: KnownDifference[] = [
     ],
   },
   {
-    reason: "An element keyword as a Project property key (`table: 'x'`), which `@dbml/core` reads as an element.",
-    ours: "accepts",
-    documents: ["Project p {\n  table: 'x'\n}\n"],
-  },
-  {
     reason:
       "Colour literals aren't validated: `#` followed by letters and digits is a colour (`#3a5x`, `#11223344`), " +
       "as `@dbml/core`'s lexer reads it, but its validator takes only 3- or 6-digit hex.",
