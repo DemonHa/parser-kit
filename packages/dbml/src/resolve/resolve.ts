@@ -105,7 +105,6 @@ export interface FileScope {
   ): { schema: string | null; name: string } | null | undefined;
 }
 
-/** Resolves `doc`, reporting through `report`; with a `scope`, as one file of a workspace. */
 /**
  * Resolves `doc`, reporting errors through `report` and warnings (what
  * `@dbml/core`'s compiler reports as infos: records values that don't fit
@@ -1538,7 +1537,11 @@ const recordValue = (
     const value = field.kind === "enumConstant" ? field.path[field.path.length - 1]!.value : text;
     // `@dbml/core` takes only a string as an enum column's value here; `e.a` draws a warning too.
     // A bare `true` / `false` counts by its name, as core reads an identifier.
-    if (!(field.kind === "string" || field.kind === "boolean") || !members.includes(String(field.value)))
+    // `@dbml/core` doesn't check an enum array's values (`e[]`).
+    if (
+      column.type.arraySizes.length === 0 &&
+      (!(field.kind === "string" || field.kind === "boolean") || !members.includes(String(field.value)))
+    )
       report(`${shown(field)} is not a value of enum "${column.type.enum!.name}" (${col})`);
     return { type, value };
   }
@@ -1577,10 +1580,10 @@ const recordValue = (
             : field.kind === "string" && FALSE_TEXTS.has(lower)
               ? false
               : null;
-    // `@dbml/core` reads only an unsigned 0 or 1 as a boolean (`-0` and `+1` draw a warning, kept as read here).
-    if (field.kind === "number" && /^[+-]/.test(field.raw ?? "")) report(`${Col} takes a boolean, not ${shown(field)}`);
-    if (value === null) {
+    // `@dbml/core` reads only an unsigned 0 or 1 as a boolean: `-0` and `+1` draw a warning, kept as read here.
+    if (value === null || (field.kind === "number" && /^[+-]/.test(field.raw ?? "")))
       report(`${Col} takes a boolean, not ${shown(field)}`);
+    if (value === null) {
       return asWritten;
     }
     return { type, value };

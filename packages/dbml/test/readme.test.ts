@@ -524,6 +524,8 @@ describe("README warnings", () => {
       expect(warnings(table("  a timestamp", value))).toEqual([]);
     expect(warnings(`Enum e {\n  x\n}\n${table("  a e", "e.x")}`)).toHaveLength(1);
     expect(warnings(`Enum e {\n  "true"\n}\n${table("  a e", "true")}`)).toEqual([]);
+    // Compared as `true` here; core compares `True` as written and finds no member.
+    expect(warnings(`Enum e {\n  "true"\n}\n${table("  a e", "True")}`)).toEqual([]);
   });
 
   it("draws none on a row with the wrong field count, nor in a block resolve rejects", () => {

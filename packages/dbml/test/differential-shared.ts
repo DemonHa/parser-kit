@@ -708,6 +708,14 @@ export const RECORDS_WARNING_DIFFERENCES: { document: string; reason: string; ou
     core: ["/main.dbml|notNull|13|27"],
   },
   {
+    document: "a capitalized true or false as an enum member",
+    reason:
+      "A bare `True` / `False` in an enum column: `@dbml/core` compares the word as written with the members; the " +
+      "parse stream folds it to `true` / `false`, so here it matches a member `true` and not `False`.",
+    ours: ["/main.dbml|enum|12|9"],
+    core: ["/main.dbml|enum|12|3"],
+  },
+  {
     document: "dates ISO and core read differently",
     reason:
       "ISO 8601 forms `@dbml/core` (through Luxon's `fromISO`) takes as a date or time and this package " +

@@ -3455,6 +3455,39 @@ records t(b, s, f) {
   +1, '2020-01-01T24:00:00.0009', false
   0, '24:00:00.001', 'no'
   1.0, '2020-01-01T24:00:00.0010', 'true'
+  +2, '2020-01-01', 'no'
+}
+`,
+  },
+  {
+    name: "enum arrays",
+    dbml: `Enum e {
+  a
+}
+Table t {
+  x e[]
+  y e[2]
+}
+records t(x, y) {
+  e.a, 'zz'
+  1, 'a'
+}
+`,
+  },
+  {
+    name: "a capitalized true or false as an enum member",
+    dbml: `Enum f {
+  true
+}
+Enum g {
+  False
+}
+Table t {
+  x f
+  y g
+}
+records t(x, y) {
+  True, False
 }
 `,
   },
