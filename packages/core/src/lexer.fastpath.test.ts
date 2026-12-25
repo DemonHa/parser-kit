@@ -69,6 +69,9 @@ const PIECES = [
   "a",
   "b_1",
   "café",
+  // Names that start with a non-ASCII letter: the identifier-start table only answers for ASCII.
+  "ñame",
+  "用户",
   "e\u0301",
   "\u212Aelvin",
   "12",
@@ -162,11 +165,13 @@ describe("the fast paths step aside", () => {
       const c = f();
       return c === "a" ? "b" : c === "," ? ";" : c;
     },
-    // `#` can't continue a name, so the general path stops where a scan that
-    // bypassed peek() wouldn't.
+    // `,` can't continue a name, so the general path stops where a scan that
+    // bypassed peek() wouldn't; and where peek() says `,` but next() reads `a`,
+    // the trie walk (which reads next()) finds no token, so the punctuation
+    // shortcut must not trust peek() on such a stream.
     peek: (f: () => string) => () => {
       const c = f();
-      return c === "a" ? "#" : c;
+      return c === "a" ? "," : c;
     },
     // Ends the input in the middle of a name.
     eof: (f: () => boolean, s: { peek(): string }) => () => f() || s.peek() === "b",

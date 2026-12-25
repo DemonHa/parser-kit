@@ -59,7 +59,8 @@ mid-migration onto the rest.
   that shortcut step aside for any other stream (a copy, or one whose `eof`,
   `peek` or `next` was replaced); the class and reader tables apply to every
   stream but answer only for ASCII, so function classes and non-ASCII
-  characters go through the predicates as before.
+  characters go through the predicates as before. A reader whose `startsWith`
+  was replaced after the lexer was defined is always asked.
 - `combinators.ts` — the `Rule` combinators and `bindTokens`.
 - `pratt.ts` — precedence climbing, built on `ParseContext`.
 - `rule.ts` — `makeRule`, `createParseContext`, `Infer`, first-set machinery.

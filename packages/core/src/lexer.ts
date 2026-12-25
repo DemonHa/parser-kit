@@ -301,12 +301,12 @@ export function defineLexer<const TT extends string>(def: LexerDef<TT>): Lexer<T
       };
     };
 
-    const readPunctuation = (mode: CompiledMode<TT>, char: string): Token<TT> | null => {
+    const readPunctuation = (mode: CompiledMode<TT>): Token<TT> | null => {
       const startPosition = input.position();
-      let value: string | null = char;
+      let value: string | null;
       // Only on a createInputStream stream with its own methods: any other
       // stream's next() answers for the token, as the trie walk lets it.
-      if (mode.singles.has(char) && fastScan(input)) input.next();
+      if (fastScan(input) && mode.singles.has(input.peek())) value = input.next();
       else value = extractTokenByTree(mode.punctuationTree!, input.snapshot, input.reload, input.next, noSkip);
       if (value === null) return null;
       return {
@@ -350,7 +350,7 @@ export function defineLexer<const TT extends string>(def: LexerDef<TT>): Lexer<T
       }
 
       if (mode.punctuationTree) {
-        const token = readPunctuation(mode, char);
+        const token = readPunctuation(mode);
         if (token) return token;
       }
 

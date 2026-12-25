@@ -94,6 +94,8 @@ const SCANS = new WeakMap<object, [InputStream, Scan]>();
 export const fastScan = (stream: InputStream): Scan | undefined => {
   const [own, scan] = SCANS.get(stream) ?? [];
   // The scan stands in for a loop of eof()/peek()/next(), so those three must
-  // be the stream's own; the lexer still calls the others itself.
+  // be the stream's own. (The lexer's one-unit punctuation shortcut also skips
+  // a snapshot()/reload() pair, which only a stream that doesn't restore what it
+  // saved could tell apart.)
   return own && stream.next === own.next && stream.peek === own.peek && stream.eof === own.eof ? scan : undefined;
 };
