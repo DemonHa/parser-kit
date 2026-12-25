@@ -11,7 +11,6 @@ import type {
   Expr,
   Indirection,
   Insert,
-  LockMode,
   MaintenanceTarget,
   MergeAction,
   MergeWhen,
@@ -30,6 +29,7 @@ import {
   ident,
   isColNameKeyword,
   kw,
+  kwWords,
   parenList,
   parens,
   qualified,
@@ -39,7 +39,7 @@ import {
 import { expr } from "./expr";
 import { aliasClause, printFrom, printQuery, selectItems, withClause } from "./query";
 import { defineFamily, statementPrinter } from "./registry";
-import { type OptionStyle, partitionKey, relationOptions } from "./shared";
+import { configTarget, type OptionStyle, parameterSet, partitionKey, relationOptions } from "./shared";
 import { typeName } from "./types";
 
 // --- shared pieces ---
@@ -119,8 +119,6 @@ const setClause = (set: Assignment[]): Doc => clause(kw("SET"), commaList(set.ma
 
 // --- INSERT ---
 
-const OVERRIDING = { system: "OVERRIDING SYSTEM VALUE", user: "OVERRIDING USER VALUE" } as const;
-
 const valuesRows = (rows: (Expr | DefaultValue)[][]): Doc =>
   clause(kw("VALUES"), commaList(rows.map((row) => parenList(row.map(item)))));
 
@@ -156,12 +154,6 @@ const onConflict = (c: OnConflict): Doc => {
 
 // --- MERGE ---
 
-const MATCH = {
-  matched: "WHEN MATCHED",
-  notMatched: "WHEN NOT MATCHED",
-  notMatchedBySource: "WHEN NOT MATCHED BY SOURCE",
-} as const;
-
 const mergeAction = (a: MergeAction): Doc => {
   switch (a.kind) {
     case "update":
@@ -174,7 +166,7 @@ const mergeAction = (a: MergeAction): Doc => {
       return statement([
         kw("INSERT"),
         a.columns !== null ? targetList(a.columns, a.indirection) : "",
-        a.overriding !== undefined ? kw(OVERRIDING[a.overriding]) : "",
+        a.overriding !== undefined ? kw(`OVERRIDING ${a.overriding.toUpperCase()} VALUE`) : "",
         a.source.kind === "values" ? valuesRows(a.source.rows) : kw("DEFAULT VALUES"),
       ]);
   }
@@ -182,7 +174,7 @@ const mergeAction = (a: MergeAction): Doc => {
 
 const mergeWhen = (w: MergeWhen): Doc =>
   group([
-    kw(MATCH[w.match]),
+    `${kw("WHEN")} ${kwWords(w.match)}`,
     w.condition !== null ? [" ", kw("AND"), " ", expr(w.condition)] : "",
     " ",
     kw("THEN"),
@@ -291,17 +283,10 @@ const copy = (c: Copy): Doc => {
 
 // --- transactions and session ---
 
-const ISOLATION = {
-  serializable: "SERIALIZABLE",
-  repeatableRead: "REPEATABLE READ",
-  readCommitted: "READ COMMITTED",
-  readUncommitted: "READ UNCOMMITTED",
-} as const;
-
 const transactionMode = (m: TransactionMode): string => {
   switch (m.kind) {
     case "isolation":
-      return kw(`ISOLATION LEVEL ${ISOLATION[m.level]}`);
+      return `${kw("ISOLATION LEVEL")} ${kwWords(m.level)}`;
     case "readWrite":
       return kw(m.value ? "READ WRITE" : "READ ONLY");
     case "deferrable":
@@ -317,76 +302,12 @@ const chain = (c: boolean): string => (c ? ` ${kw("AND CHAIN")}` : "");
 const scope = (s: "session" | "local" | null): string =>
   s === "session" ? `${kw("SESSION")} ` : s === "local" ? `${kw("LOCAL")} ` : "";
 
-// The multi-word targets SHOW, RESET and SET name as one name part.
-const CONFIG_FORMS: Record<string, string> = {
-  "time zone": "TIME ZONE",
-  "transaction isolation level": "TRANSACTION ISOLATION LEVEL",
-  "session authorization": "SESSION AUTHORIZATION",
-};
-
-// SHOW and RESET's target: ALL, a multi-word form, or a dotted parameter name.
-const configTarget = (name: string[], generic?: true): Doc => {
-  if (generic) return qualified(name);
-  if (name.length === 1 && name[0] === "all") return kw("ALL");
-  const form = name.length === 1 ? CONFIG_FORMS[name[0]!] : undefined;
-  return form !== undefined ? kw(form) : qualified(name);
-};
-
-// One value of a SET list: a number, a string, a boolean or a word (a name
-// node). `on`, reserved, is a value word to the grammar; any other word is
-// written as a name would be.
-const configValue = (e: Expr, words: "value" | "word" | "zone"): Doc => {
-  if (e.kind !== "name") return expr(e);
-  const word = e.parts[0]!;
-  if (words === "value" && word === "on") return word;
-  // PG's zone_value takes an IDENT, no keyword: a word is always quoted
-  // (bare LOCAL, for one, is TIME ZONE's DEFAULT).
-  if (words === "zone") return quoted(word);
-  return ident(word);
-};
-
-// A value SET's special forms take, by form; the generic `name TO value` form
-// takes anything else.
-const isString = (v: Expr): boolean => v.kind === "string";
-const isWord = (v: Expr): boolean => v.kind === "string" || (v.kind === "name" && v.parts.length === 1);
-const isZone = (v: Expr): boolean => v.kind === "number" || v.kind === "unary" || v.kind === "interval" || isWord(v);
-
-const SPECIAL_SET: Record<string, { words: string; one: (v: Expr) => boolean; byDefault: boolean }> = {
-  "time zone": { words: "TIME ZONE", one: isZone, byDefault: true },
-  schema: { words: "SCHEMA", one: isString, byDefault: false },
-  names: { words: "NAMES", one: isString, byDefault: true },
-  role: { words: "ROLE", one: isWord, byDefault: false },
-  "session authorization": { words: "SESSION AUTHORIZATION", one: isWord, byDefault: true },
-  "xml option": {
-    words: "XML OPTION",
-    one: (v) => v.kind === "name" && v.parts.length === 1 && (v.parts[0] === "document" || v.parts[0] === "content"),
-    byDefault: false,
-  },
-  "transaction snapshot": { words: "TRANSACTION SNAPSHOT", one: isString, byDefault: false },
-};
-
-const setStmt = (s: Extract<Stmt, { kind: "set" }>): Doc => {
-  const head = [kw("SET"), " ", scope(s.scope)];
-  // A form's name written as a parameter (`generic`) prints as one.
-  const special = s.name.length === 1 && !s.generic ? SPECIAL_SET[s.name[0]!] : undefined;
-  if (special !== undefined) {
-    if (s.values === "default" && special.byDefault) return [head, kw(special.words), " ", kw("DEFAULT")];
-    if (Array.isArray(s.values) && s.values.length === 1 && special.one(s.values[0]!)) {
-      const v = s.values[0]!;
-      const word = s.name[0] === "time zone" ? "zone" : s.name[0] === "xml option" ? "value" : "word";
-      return [
-        head,
-        kw(special.words),
-        " ",
-        s.name[0] === "xml option" ? kw((v as { parts: string[] }).parts[0]!.toUpperCase()) : configValue(v, word),
-      ];
-    }
-  }
-  const name = qualified(s.name);
-  if (s.values === "fromCurrent") return [head, name, " ", kw("FROM CURRENT")];
-  if (s.values === "default") return [head, name, " ", kw("TO DEFAULT")];
-  return group([head, name, " ", kw("TO"), indent([line, commaList(s.values.map((v) => configValue(v, "value")))])]);
-};
+const setStmt = (s: Extract<Stmt, { kind: "set" }>): Doc => [
+  kw("SET"),
+  " ",
+  scope(s.scope),
+  parameterSet(s.name, s.values, s.generic, true),
+];
 
 // --- cursors ---
 
@@ -434,25 +355,11 @@ const targets = (tables: MaintenanceTarget[]): Doc =>
       )
     : "";
 
-const LOCK_MODES: Record<LockMode, string> = {
-  accessShare: "ACCESS SHARE",
-  rowShare: "ROW SHARE",
-  rowExclusive: "ROW EXCLUSIVE",
-  shareUpdateExclusive: "SHARE UPDATE EXCLUSIVE",
-  share: "SHARE",
-  shareRowExclusive: "SHARE ROW EXCLUSIVE",
-  exclusive: "EXCLUSIVE",
-  accessExclusive: "ACCESS EXCLUSIVE",
-};
-
 const isVerboseFlag = (options: readonly RelationOption[]): boolean =>
   options.length === 1 &&
   options[0]!.name === "verbose" &&
   options[0]!.value === null &&
   options[0]!.namespace === undefined;
-
-const DISCARD = { all: "ALL", plans: "PLANS", sequences: "SEQUENCES", temp: "TEMP" } as const;
-const REINDEX = { index: "INDEX", table: "TABLE", schema: "SCHEMA", database: "DATABASE", system: "SYSTEM" } as const;
 
 export const dmlFamily = defineFamily(
   "dml",
@@ -467,7 +374,7 @@ export const dmlFamily = defineFamily(
           s.alias !== undefined ? [" ", kw("AS"), " ", ident(s.alias)] : "",
           s.columns !== null ? [" ", targetList(s.columns, s.indirection)] : "",
         ],
-        s.overriding !== undefined ? kw(OVERRIDING[s.overriding]) : "",
+        s.overriding !== undefined ? kw(`OVERRIDING ${s.overriding.toUpperCase()} VALUE`) : "",
         insertSource(s.source),
         s.onConflict !== null ? onConflict(s.onConflict) : "",
         returning(s.returning),
@@ -559,20 +466,20 @@ export const dmlFamily = defineFamily(
       kw("REINDEX"),
       utilityOptions(s.options),
       " ",
-      kw(REINDEX[s.target]),
+      kw(s.target.toUpperCase()),
       s.concurrently ? ` ${kw("CONCURRENTLY")}` : "",
       s.name !== undefined ? [" ", qualified(s.name)] : "",
     ],
     checkpoint: () => kw("CHECKPOINT"),
     load: (s) => [kw("LOAD"), " ", str(s.file)],
-    discard: (s) => [kw("DISCARD"), " ", kw(DISCARD[s.target])],
+    discard: (s) => [kw("DISCARD"), " ", kw(s.target.toUpperCase())],
     listen: (s) => [kw("LISTEN"), " ", ident(s.channel)],
     notify: (s) => [kw("NOTIFY"), " ", ident(s.channel), s.payload !== undefined ? [", ", str(s.payload)] : ""],
     unlisten: (s) => [kw("UNLISTEN"), " ", s.channel !== null ? ident(s.channel) : "*"],
     lock: (s) =>
       statement([
         clause(kw("LOCK TABLE"), commaList(s.tables.map((t) => relation(t.name, t.only)))),
-        s.mode !== null ? [kw("IN"), " ", kw(LOCK_MODES[s.mode]), " ", kw("MODE")] : "",
+        s.mode !== null ? [kw("IN"), " ", kwWords(s.mode), " ", kw("MODE")] : "",
         s.nowait ? kw("NOWAIT") : "",
       ]),
     // PG's func_name: a one-part name is no col_name keyword (`CALL "coalesce"()`).

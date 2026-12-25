@@ -3,10 +3,12 @@
 // action, ALTER … ALL IN TABLESPACE, and CREATE / ALTER INDEX.
 //
 // The element printers (`tableElements`, `partitionBound`) are exported for
-// CREATE FOREIGN TABLE, which takes the same elements and bounds.
-import { type Doc, group, indent, join, line } from "@parser-kit/core/print";
+// CREATE FOREIGN TABLE, which takes the same elements and bounds, and
+// `alterAction` for ALTER VIEW and ALTER DOMAIN, which share its actions.
+import { type Doc, group, indent, line } from "@parser-kit/core/print";
 import type {
   AlterAction,
+  AlterDomainAction,
   AlterIndexAction,
   ColConstraint,
   ColumnDef,
@@ -25,7 +27,7 @@ import type {
   TableConstraintAttrs,
   TableItem,
 } from "../ast";
-import { clause, commaList, ident, kw, lastText, parenList, parens, qualified } from "./context";
+import { clause, commaList, ident, kw, kwWords, lastText, parenList, parens, qualified, words } from "./context";
 import { bExpr, expr } from "./expr";
 import { printQuery } from "./query";
 import { defineFamily, statementPrinter } from "./registry";
@@ -53,13 +55,6 @@ type CreateIndex = Extract<Stmt, { kind: "createIndex" }>;
 type AlterTable = Extract<Stmt, { kind: "alterTable" }>;
 type AlterIndex = Extract<Stmt, { kind: "alterIndex" }>;
 type AlterAllInTablespace = Extract<Stmt, { kind: "alterAllInTablespace" }>;
-
-/** Words separated by single spaces, the empty ones dropped. */
-const words = (...parts: Doc[]): Doc =>
-  join(
-    " ",
-    parts.filter((p) => p !== ""),
-  );
 
 /** `lead clause …`, each clause on an indented line of its own when the whole doesn't fit. */
 const phrase = (lead: Doc, ...clauses: Doc[]): Doc => {
@@ -294,14 +289,12 @@ const createHead = (modifiers: readonly string[] | undefined, ifNotExists: boole
 
 type StorageClauses = Pick<CreateTable, "accessMethod" | "withoutOids" | "options" | "onCommit" | "tablespace">;
 
-const ON_COMMIT = { preserveRows: "PRESERVE ROWS", deleteRows: "DELETE ROWS", drop: "DROP" } as const;
-
 /** `[USING m] [WITH (…) | WITHOUT OIDS] [ON COMMIT …] [TABLESPACE t]`, in PG's fixed order. */
 const storageClauses = (s: StorageClauses): Doc[] => [
   ...(s.accessMethod !== undefined ? [`${kw("USING")} ${ident(s.accessMethod)}`] : []),
   ...(s.options !== undefined ? [[kw("WITH"), " ", relationOptions(s.options, STORAGE_PARAMETERS)]] : []),
   ...(s.withoutOids ? [kw("WITHOUT OIDS")] : []),
-  ...(s.onCommit !== undefined ? [kw(`ON COMMIT ${ON_COMMIT[s.onCommit]}`)] : []),
+  ...(s.onCommit !== undefined ? [`${kw("ON COMMIT")} ${kwWords(s.onCommit)}`] : []),
   ...(s.tablespace !== undefined ? [`${kw("TABLESPACE")} ${ident(s.tablespace)}`] : []),
 ];
 
@@ -379,14 +372,21 @@ const createIndex = (i: CreateIndex): Doc => {
 
 // --- ALTER TABLE ---
 
-const alterColumn = (column: string, rest: Doc): Doc => [kw("ALTER COLUMN"), " ", ident(column), " ", rest];
+// A column's action, or a domain's own (no column: ALTER DOMAIN d SET DEFAULT …).
+const alterColumn = (column: string | undefined, rest: Doc): Doc =>
+  column === undefined ? rest : [kw("ALTER COLUMN"), " ", ident(column), " ", rest];
+
+// The actions ALTER DOMAIN shares with ALTER TABLE, which name no column.
+type DomainAction = Exclude<AlterDomainAction, { kind: "rename" | "ownerTo" | "setSchema" | "addConstraint" }>;
+const columnOf = (a: object): string | undefined => (a as { column?: string }).column;
 
 const statistics = (value: number | null): string =>
   value === null ? kw("DEFAULT") : (signedZero(value) ?? `${value}`);
 
 const optionalIfExists = (ifExists: boolean | undefined): string => (ifExists ? ` ${kw("IF EXISTS")}` : "");
 
-const alterAction = (a: AlterAction): Doc => {
+/** One ALTER TABLE action; ALTER [MATERIALIZED] VIEW and ALTER DOMAIN print theirs here too. */
+export const alterAction = (a: AlterAction | DomainAction): Doc => {
   switch (a.kind) {
     case "addColumn":
       // COLUMN is always written: without it, a column named like a constraint
@@ -402,13 +402,13 @@ const alterAction = (a: AlterAction): Doc => {
     case "addConstraint":
       return [kw("ADD"), " ", tableConstraint(a.constraint, a.name ?? a.constraint.name)];
     case "setDefault":
-      return alterColumn(a.column, [kw("SET DEFAULT"), " ", expr(a.expr)]);
+      return alterColumn(columnOf(a), [kw("SET DEFAULT"), " ", expr(a.expr)]);
     case "dropDefault":
-      return alterColumn(a.column, kw("DROP DEFAULT"));
+      return alterColumn(columnOf(a), kw("DROP DEFAULT"));
     case "setNotNull":
-      return alterColumn(a.column, kw("SET NOT NULL"));
+      return alterColumn(columnOf(a), kw("SET NOT NULL"));
     case "dropNotNull":
-      return alterColumn(a.column, kw("DROP NOT NULL"));
+      return alterColumn(columnOf(a), kw("DROP NOT NULL"));
     case "setDataType":
       return alterColumn(
         a.column,
@@ -526,7 +526,7 @@ const alterAction = (a: AlterAction): Doc => {
     case "disableRule":
       return `${kw("DISABLE RULE")} ${ident(a.rule)}`;
     case "rowSecurity":
-      return kw(`${ROW_SECURITY[a.action]} ROW LEVEL SECURITY`);
+      return `${kwWords(a.action)} ${kw("ROW LEVEL SECURITY")}`;
     case "inherit":
       return `${kw("INHERIT")} ${qualified(a.parent)}`;
     case "noInherit":
@@ -537,8 +537,6 @@ const alterAction = (a: AlterAction): Doc => {
       return kw("NOT OF");
   }
 };
-
-const ROW_SECURITY = { enable: "ENABLE", disable: "DISABLE", force: "FORCE", noForce: "NO FORCE" } as const;
 
 /** `head action, action, …`, the actions on the next lines when they don't fit. */
 const actionList = (head: Doc, actions: readonly Doc[]): Doc => group([head, indent([line, commaList(actions)])]);
