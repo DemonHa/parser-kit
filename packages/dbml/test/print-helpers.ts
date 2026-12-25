@@ -1,5 +1,5 @@
 import { stripSpans } from "@parser-kit/core";
-import type { DbmlDocument, Element, Setting, TableItem } from "../src/ast";
+import type { DbmlDocument, Element, TableItem } from "../src/ast";
 import { dbml } from "../src/index";
 import { NotPrintableError, type StringifyOptions, stringify } from "../src/print/index";
 
@@ -14,24 +14,6 @@ export const OPTIONS: readonly StringifyOptions[] = [
   { indent: 4, width: 40 },
   { indent: "\t", width: 1 },
 ];
-
-const STUB_ELEMENTS = new Set(["dep", "diagramView", "metadata", "use"]);
-
-const hasDepSetting = (settings: readonly Setting[] | undefined): boolean =>
-  settings?.some((s) => s.kind === "dep") === true;
-
-/**
- * True when the tree uses a kind M1a doesn't print yet: a Dep, DiagramView,
- * Metadata or `use` / `reuse` element, front matter, or a `dep:` setting.
- */
-export const usesStub = (tree: DbmlDocument): boolean =>
-  tree.frontMatter !== undefined ||
-  tree.elements.some(
-    (e) =>
-      STUB_ELEMENTS.has(e.type) ||
-      (e.type === "table" &&
-        (hasDepSetting(e.settings) || e.items.some((i) => i.type === "column" && hasDepSetting(i.settings)))),
-  );
 
 /** `stripSpans` as JSON, for an exact comparison that reports nicely. */
 export const shape = (tree: unknown): string => JSON.stringify(stripSpans(tree as object));
@@ -93,45 +75,6 @@ export const reasonOf = (run: () => unknown): string | null => {
     throw error;
   }
 };
-
-/**
- * Documents that use a kind M1a doesn't print yet (Dep, DiagramView,
- * Metadata, `use` / `reuse`, front matter, the `dep:` setting). M1b prints
- * them and removes this list. A test in print-roundtrip.test.ts holds it to exactly the documents
- * whose `stringify` throws `not-yet-printable`.
- */
-export const PRINT_PENDING: ReadonlySet<string> = new Set([
-  "architecture file",
-  "dep across schemas",
-  "dep block",
-  "dep body value an expression",
-  "dep inline settings",
-  "dep named note in a body",
-  "dep short forms",
-  "dep with two edges on a line",
-  "diagram view comma-separated names",
-  "diagram view layout",
-  "diagram view two names on a line",
-  "diagram view unknown block",
-  "diagram views",
-  "empty front matter",
-  "front matter before a schema",
-  "front matter only",
-  "front matter with CRLF",
-  "front matter with odd lines",
-  "metadata bare word value",
-  "metadata blocks",
-  "metadata known key of the wrong type",
-  "metadata layout",
-  "metadata note color of the wrong type",
-  "metadata two fields on a line",
-  "second front matter",
-  "use a list",
-  "use everything",
-  "use layout",
-  "use with an unknown kind",
-  "use with two specifiers on a line",
-]);
 
 // --- Names ---
 

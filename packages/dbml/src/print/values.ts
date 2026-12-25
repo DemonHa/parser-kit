@@ -143,6 +143,11 @@ export interface ValuePosition {
   kinds: readonly ValueKind[];
   /** An identifier value here may only be the word `none`, unquoted. */
   noneOnly?: true;
+  /**
+   * An identifier value here is a run of bare words joined by single spaces,
+   * written as is (a Dep's custom values: `owner: data team`).
+   */
+  words?: true;
   /** A string value here is a note's (dedented on reading). */
   note?: true;
   /** A double-quoted string here reads back as a name. */
@@ -161,6 +166,12 @@ export const POSITIONS = {
   colorOrNone: { display: "a sticky note's color", kinds: ["color", "identifier"], noneOnly: true },
   string: { display: "this setting", kinds: ["string"] },
   identifier: { display: "an index type", kinds: ["identifier"] },
+  depValue: {
+    display: "a Dep's custom value",
+    kinds: ["string", "number", "boolean", "null", "color", "identifier"],
+    words: true,
+  },
+  path: { display: "a use path", kinds: ["string"], noDoubleQuoted: true },
 } as const satisfies Record<string, ValuePosition>;
 
 let position: ValuePosition = POSITIONS.default;
@@ -173,6 +184,7 @@ const printValue = definePrinter<Value>()("kind", {
   expression: (e) => expression(e.value, e),
   color: (c) => color(c.value, c),
   identifier: (v) => {
+    if (position.words === true) return words(v.value);
     if (position.noneOnly === true && (v.value.quoted === true || v.value.value.toLowerCase() !== "none")) {
       unprintable("bad-value", `Only the word none can stand as ${position.display}`, v);
     }
@@ -180,6 +192,35 @@ const printValue = definePrinter<Value>()("kind", {
   },
   enumConstant,
 });
+
+/**
+ * A Dep's bare-word value: words joined by single spaces, never quoted, and
+ * not `true`, `false` or `null` alone (those read back as literals).
+ */
+const words = (ident: Ident): string => {
+  const parts = ident.value.split(" ");
+  const literal = parts.length === 1 && ["true", "false", "null"].includes(ident.value.toLowerCase());
+  if (ident.quoted === true || literal || !parts.every(isBareWord)) {
+    unprintable(
+      "bad-value",
+      `${JSON.stringify(ident.value)} can't be written as a Dep value: bare words joined by single spaces, not true, false or null alone`,
+      ident,
+    );
+  }
+  return ident.value;
+};
+
+/** A Dep endpoint or a Metadata name: one to three dotted names. */
+export const dottedPath = (path: readonly Ident[], node: unknown, what: string): string => {
+  if (path.length < 1 || path.length > 3) unprintable("bad-name", `${what} has one to three dotted parts`, node);
+  return path.map(name).join(".");
+};
+
+/** A Dep's arrow, `->` or `<-`. */
+export const arrow = (a: string, node: unknown): string => {
+  if (a !== "->" && a !== "<-") unprintable("bad-dep", `${JSON.stringify(a)} isn't a Dep arrow: -> or <-`, node);
+  return a;
+};
 
 /** A backtick expression; it has no escapes, so a backtick inside can't be written. */
 export const expression = (value: string, node: unknown): string => {
