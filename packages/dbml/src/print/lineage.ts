@@ -152,7 +152,7 @@ export const use = (u: Use): Doc => {
 const QUOTE_ENDS = /^\s|\s$|^['"]|['"]$/;
 
 /**
- * The `---` block: one `key: value` line per entry. A value with spaces or a
+ * The `---` block: one `key: value` line per entry. A value with whitespace or a
  * quote at either end is wrapped in `"…"`, which the reader strips again.
  */
 export const frontMatter = (f: FrontMatter): string => {

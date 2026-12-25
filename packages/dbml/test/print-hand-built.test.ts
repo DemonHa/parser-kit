@@ -469,7 +469,7 @@ describe("the typed error, one rule at a time, next to a valid neighbour", () =>
       () => edit("DiagramView v {\n Tables {}\n}", (t) => (t.elements[0].blocks[0].category = "columns")),
       "bad-view",
     ],
-    ["a DiagramView entry of three parts", () => edit("DiagramView v {\n Tables {\n  t\n }\n}", () => {}), null],
+    ["a DiagramView entry of two parts", () => edit("DiagramView v {\n Tables {\n  s.t\n }\n}", () => {}), null],
     // Metadata.
     [
       "a Metadata name of four parts",
