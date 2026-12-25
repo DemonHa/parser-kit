@@ -112,7 +112,7 @@ describe.each(skills().map((skill) => [skill.name, skill] as const))("skill %s",
   });
 
   it(`marks unreleased API "${UNRELEASED}" only while a changeset for its package is pending`, () => {
-    // Every form the release sync dates: `(unreleased)`, `(unreleased; details)` and the like.
+    // Every form the release sync dates: `(unreleased)` and `(unreleased; details)`.
     const marked = skill.files.filter((file) => UNRELEASED_MARKER.test(file.text)).map((file) => file.rel);
     if (marked.length === 0) return;
     const pkg = (data.metadata as Record<string, string>).package!;
