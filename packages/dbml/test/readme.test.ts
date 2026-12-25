@@ -515,7 +515,7 @@ describe("README warnings", () => {
 
   it("core reports these as infos (3085), which its Parser drops", () => {
     const text = table("  a int", "'x'");
-    expect(coreInfos({ "/main.dbml": text }).size).toBe(1);
+    expect(coreInfos({ "/main.dbml": text }).length).toBe(1);
     expect(() => Parser.parse(text, "dbmlv2")).not.toThrow();
     expect(warnings(text)).toHaveLength(1);
   });
@@ -537,18 +537,27 @@ describe("README warnings", () => {
   it("differs from core on a leading empty field's position and the rarer ISO forms", () => {
     const leading = table("  a int\n  b int [not null]", "1, 2\n  , 3", "b, a");
     expect(resolve(dbml.parse(leading)).warnings.map((warning) => warning.start)).toEqual([{ row: 7, col: 2 }]);
-    expect([...coreInfos({ "/main.dbml": leading })]).toEqual(["/main.dbml|notNull|6|7"]);
+    expect(coreInfos({ "/main.dbml": leading })).toEqual(["/main.dbml|notNull|6|7"]);
     for (const value of ["'20200101T1000'", "'2020-W01-1'", "'2020-123'", "'+002020-01-01'"]) {
       const text = table("  a timestamp", value);
-      expect([warnings(text).length, coreInfos({ "/main.dbml": text }).size]).toEqual([1, 0]);
+      expect([warnings(text).length, coreInfos({ "/main.dbml": text }).length]).toEqual([1, 0]);
     }
+  });
+
+  it("puts a trailing empty field's ref warning at the field, where core puts it at the block's {", () => {
+    const trailing =
+      "Table a {\n  id int [pk]\n}\nTable b {\n  id int\n  a_id int [ref: > a.id]\n}\nrecords a(id) {\n  1\n}\nrecords b(id, a_id) {\n  1, 1\n  2,\n}\n";
+    expect(resolve(dbml.parse(trailing)).warnings.map((warning) => [warning.start.row, warning.start.col])).toEqual([
+      [13, 4],
+    ]);
+    expect(coreInfos({ "/main.dbml": trailing })).toEqual(["/main.dbml|fkNull|11|21"]);
   });
 
   it("still warns beside other errors, where core reports no infos", () => {
     const text = `${table("  a int", "'x'")}Table t {\n  b int\n}\n`;
     expect(resolve(dbml.parse(text)).errors.length).toBeGreaterThan(0);
     expect(warnings(text)).toHaveLength(1);
-    expect(coreInfos({ "/main.dbml": text }).size).toBe(0);
+    expect(coreInfos({ "/main.dbml": text }).length).toBe(0);
   });
 
   it("warns on a repeated primary key, as core reports it", () => {
@@ -557,15 +566,15 @@ describe("README warnings", () => {
       'Primary key "t.a" is 1 in more than one row',
       'Primary key "t.a" is 1 in more than one row',
     ]);
-    expect([...coreInfos({ "/main.dbml": text })].map((key) => key.split("|")[1])).toEqual([
-      "duplicatePk",
-      "duplicatePk",
-    ]);
+    expect(coreInfos({ "/main.dbml": text }).map((key) => key.split("|")[1])).toEqual(["duplicatePk", "duplicatePk"]);
   });
   it("warns on keys and refs as the README lists them", () => {
     const text = (records: string) =>
       `Table a {\n  id int [pk]\n  u int [unique]\n  n int\n}\nTable b {\n  a_id int [ref: > a.id]\n}\n${records}`;
-    const kinds = (doc: string) => [...coreInfos({ "/main.dbml": doc })].map((key) => key.split("|")[1]).sort();
+    const kinds = (doc: string) =>
+      coreInfos({ "/main.dbml": doc })
+        .map((key) => key.split("|")[1])
+        .sort();
     const missing = text("records a(n) {\n  1\n}\n");
     // The skipped key is still null to the ref, which core reports too.
     expect(warnings(missing)).toEqual([
@@ -586,14 +595,14 @@ describe("README warnings", () => {
   it("leaves a ref into a table outside public with no records unchecked, as core does", () => {
     const text = "Table s.a {\n  id int [pk]\n}\nTable b {\n  a_id int [ref: > s.a.id]\n}\nrecords b(a_id) {\n  3\n}\n";
     expect(warnings(text)).toEqual([]);
-    expect(coreInfos({ "/main.dbml": text }).size).toBe(0);
+    expect(coreInfos({ "/main.dbml": text }).length).toBe(0);
     expect(warnings(text.replace("Table s.a", "Table a").replace("s.a.id", "a.id"))).toHaveLength(1);
   });
 
   it("keys a date by its text, where core keys it by its ISO form", () => {
     const text = table("  a date [pk]", "'2020-01-01'\n  '1/1/2020'");
     expect(warnings(text)).toEqual([]);
-    expect(coreInfos({ "/main.dbml": text }).size).toBe(2);
+    expect(coreInfos({ "/main.dbml": text }).length).toBe(2);
   });
 });
 

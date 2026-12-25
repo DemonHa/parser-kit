@@ -662,12 +662,14 @@ const kindOf = (message: string, side: "core" | "ours"): string => {
 
 /**
  * `@dbml/core`'s records infos for `files` (the first is the entry), read
- * through its own compiler (`Parser#DBMLCompiler`), as a set of
- * `path|kind|line|column` keys (1-based). The compiler interprets every file,
- * and an imported file's records may come more than once: a set takes them
- * once.
+ * through its own compiler (`Parser#DBMLCompiler`), as sorted
+ * `path|kind|line|column` keys (1-based), one per info: a multiset, so a
+ * warning that comes twice, or one that two merge into, shows. The compiler
+ * interprets every file, so an imported file's records may come more than
+ * once: an info at the same place with the same message counts once, as
+ * `resolve()` reports one.
  */
-export const coreInfos = (files: Record<string, string>): Set<string> => {
+export const coreInfos = (files: Record<string, string>): string[] => {
   const parser = new Parser() as Parser & {
     DBMLCompiler: {
       interpretProject(): {
@@ -681,22 +683,26 @@ export const coreInfos = (files: Record<string, string>): Set<string> => {
     };
   };
   for (const [path, text] of Object.entries(files)) parser.setDbmlSource(path, text);
-  const keys = new Set<string>();
+  const seen = new Set<string>();
+  const keys: string[] = [];
   for (const info of parser.DBMLCompiler.interpretProject().getInfos()) {
     // 3038: a ref whose operator doesn't fit its columns (a nullable column under `>`), which isn't a records warning.
     if (info.code === 3038) continue;
     if (info.code !== 3085) throw new Error(`unexpected @dbml/core info ${info.code}: ${info.diagnostic}`);
     const { line, column } = info.nodeOrToken.startPos;
-    keys.add(`${info.filepath.absolute}|${kindOf(info.diagnostic, "core")}|${line + 1}|${column + 1}`);
+    const key = `${info.filepath.absolute}|${kindOf(info.diagnostic, "core")}|${line + 1}|${column + 1}`;
+    if (seen.has(`${key}|${info.diagnostic}`)) continue;
+    seen.add(`${key}|${info.diagnostic}`);
+    keys.push(key);
   }
-  return keys;
+  return keys.sort();
 };
 
-/** This package's warnings as `coreInfos` keys. */
-export const warningKeys = (warnings: readonly { path: string; error: ParseError }[]): Set<string> =>
-  new Set(
-    warnings.map(({ path, error }) => `${path}|${kindOf(error.msg, "ours")}|${error.start.row}|${error.start.col + 1}`),
-  );
+/** This package's warnings as `coreInfos` keys, sorted, one per warning. */
+export const warningKeys = (warnings: readonly { path: string; error: ParseError }[]): string[] =>
+  warnings
+    .map(({ path, error }) => `${path}|${kindOf(error.msg, "ours")}|${error.start.row}|${error.start.col + 1}`)
+    .sort();
 
 /**
  * Where `resolve()`'s warnings and `@dbml/core`'s infos differ on purpose, by
@@ -728,6 +734,15 @@ export const RECORDS_WARNING_DIFFERENCES: { document: string; reason: string; ou
       "field, at the row's start; `@dbml/core` puts it at the end of the row before.",
     ours: ["/main.dbml|pkNull|9|3"],
     core: ["/main.dbml|pkNull|8|10"],
+  },
+  {
+    document: "a trailing empty field in a ref column",
+    reason:
+      "A trailing empty field (`2,`) in a ref column: the ref warning is the same, but here it is at the field; " +
+      "`@dbml/core` has no node for the field and puts it at the records block's body. Its not-null warning is " +
+      "at the field in both.",
+    ours: ["/main.dbml|fkNull|13|5"],
+    core: ["/main.dbml|fkNull|11|21"],
   },
   {
     document: "keys on dates, enums and defaults",

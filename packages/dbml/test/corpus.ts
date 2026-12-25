@@ -3730,6 +3730,24 @@ records k(id, n_id) {
 `,
   },
   {
+    name: "a trailing empty field in a ref column",
+    dbml: `Table a {
+  id int [pk]
+}
+Table b {
+  id int [pk]
+  a_id int [not null, ref: > a.id]
+}
+records a(id) {
+  1
+}
+records b(id, a_id) {
+  1, 1
+  2,
+}
+`,
+  },
+  {
     name: "keys on dates, enums and defaults",
     dbml: `Enum e {
   a
