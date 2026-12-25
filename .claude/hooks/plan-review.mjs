@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 // Plan review loop guard for Claude Code. Wired in .claude/settings.json for
 // UserPromptSubmit, PreToolUse (ExitPlanMode, AskUserQuestion), PostToolUse
-// (Write, Edit, Agent, Task), SubagentStop and Stop; one script, dispatched on
+// (Write, Edit, Agent, Task, TaskStop), SubagentStop and Stop; one script, dispatched on
 // the payload's hook_event_name. See the "Plan review loop" section of AGENTS.md.
 //
 // It counts review rounds from real `plan-reviewer` subagent calls (a
 // foreground one at its PostToolUse, a background one at its SubagentStop),
+// reading a foreground reviewer's report from its SubagentStop when the Agent
+// result only says the report was handed back separately,
 // reads each reviewer's final `VERDICT: clean|minor|changes` line, and:
 //   - denies ExitPlanMode while the plan's loop is open;
 //   - blocks Stop while a plan touched this turn is open and no review of it is
@@ -47,6 +49,8 @@ export const SKIP_TAG = "#skip-plan-review";
 export const REVIEWER = "plan-reviewer";
 const VERDICT_LINE = /^VERDICT: (clean|minor|changes)$/;
 const PLAN_LINE = /^Plan:\s*(\S.*?)\s*$/;
+const NOT_THE_USER =
+  /^(<task-notification>|<agent-message[\s>]|<cross-session-message[\s>]|Another Claude session sent a message:)/;
 const QUOTED = /^([`'"])(.*)\1$/;
 const LOG_HEADING = /^##\s+Review log\s*$/i;
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
@@ -212,6 +216,7 @@ class PlanReview {
     if (event === "PreToolUse" && tool === "AskUserQuestion") return this.bumpTurn(true);
     if (event === "PostToolUse" && (tool === "Write" || tool === "Edit")) return this.onEdit();
     if (event === "PostToolUse" && (tool === "Agent" || tool === "Task")) return this.onAgent();
+    if (event === "PostToolUse" && tool === "TaskStop") return this.onTaskStop();
     if (event === "SubagentStop") return this.onSubagentStop();
     if (event === "Stop") return this.onStop();
     return null;
@@ -308,8 +313,10 @@ class PlanReview {
 
   onPrompt() {
     const prompt = String(this.input.prompt ?? "");
-    // Background-task notifications arrive as prompts; they are not the user.
-    if (prompt.trimStart().startsWith("<task-notification>")) return null;
+    // Background-task notifications, subagent hand-backs and other sessions'
+    // messages arrive as prompts; they are not the user, and a skip tag they
+    // quote isn't the user's either.
+    if (NOT_THE_USER.test(prompt.trimStart())) return null;
     this.bumpTurn();
     if (!prompt.includes(SKIP_TAG)) return null;
     this.state.skipTurn = this.state.turn;
@@ -374,7 +381,25 @@ class PlanReview {
       path = open[0][0];
     }
     const response = this.input.tool_response;
-    if (response?.isAsync === true || response?.status === "async_launched") {
+    const async = response?.isAsync === true || response?.status === "async_launched";
+    let reply = textOf(response);
+    let unseen = false;
+    if (!async && parseVerdict(reply) === null) {
+      // A foreground reviewer whose report came as a SubagentHandback: the result
+      // only points at it. Its SubagentStop, which usually comes first, recorded
+      // the report's verdict, or that it had none.
+      const id = handbackId(response, reply);
+      const stopped = id === null ? undefined : this.state.reports?.[id];
+      if (stopped) {
+        delete this.state.reports[id];
+        if (stopped.verdict) reply = `VERDICT: ${stopped.verdict}`;
+      } else if (isHandbackStub(reply)) {
+        // Its SubagentStop was lost (it comes before this result): the verdict
+        // is unknown, so the round counts as `changes`, as any missing verdict does.
+        unseen = true;
+      }
+    }
+    if (async) {
       // A background reviewer: the round counts at its SubagentStop.
       const id = response.agentId;
       if (typeof id !== "string" || !id)
@@ -387,13 +412,27 @@ class PlanReview {
         "The plan review runs in the background; its round counts when it finishes. Wait for it before the next round or ExitPlanMode.",
       );
     }
-    return context("PostToolUse", this.countRound(path, textOf(response)));
+    const missing = unseen
+      ? " The reviewer's report wasn't seen (the result only points at a hand-back), so the round counts as `changes`."
+      : undefined;
+    return context("PostToolUse", this.countRound(path, reply, undefined, missing));
   }
 
   onSubagentStop() {
     const id = this.input.agent_id;
     const pending = this.state.pending?.[id];
-    if (!pending) return null;
+    if (!pending) {
+      // Maybe a foreground reviewer whose Agent result will only point at its
+      // report: record the report's verdict (or null) until that result arrives.
+      if (typeof id === "string" && id) {
+        this.state.reports ??= {};
+        this.state.reports[id] = {
+          verdict: parseVerdict(String(this.input.last_assistant_message ?? "")),
+          at: Date.now(),
+        };
+      }
+      return null;
+    }
     delete this.state.pending[id];
     this.state.notes ??= [];
     this.state.notes.push(this.countRound(pending.path, String(this.input.last_assistant_message ?? ""), pending.hash));
@@ -402,9 +441,10 @@ class PlanReview {
 
   /**
    * Counts one review round for the plan; returns what the agent should do next.
-   * `reviewedHash` is the plan's text as the reviewer saw it (background reviews).
+   * `reviewedHash` is the plan's text as the reviewer saw it (background reviews);
+   * `missingNote` replaces the "no VERDICT line" note when the report itself wasn't seen.
    */
-  countRound(path, reply, reviewedHash) {
+  countRound(path, reply, reviewedHash, missingNote) {
     const p = this.plan(path);
     if (p.status !== "open") this.reopen(p); // a voluntary extra review starts a new cycle
     const parsed = parseVerdict(reply);
@@ -414,7 +454,9 @@ class PlanReview {
     p.touchedTurn = this.state.turn;
     p.stalls = 0;
     p.blockedAtRound = null;
-    const missing = parsed ? "" : " The reviewer gave no `VERDICT:` line, so the round counts as `changes`.";
+    const missing = parsed
+      ? ""
+      : (missingNote ?? " The reviewer gave no `VERDICT:` line, so the round counts as `changes`.");
     if (verdict !== "changes" && reviewedHash !== undefined && reviewedHash !== this.hashOf(path)) {
       if (p.round < MAX_ROUNDS)
         return `Plan review round ${p.round} of ${MAX_ROUNDS}: ${verdict}, but the plan changed while the review ran, so the loop stays open. Run round ${p.round + 1} on the current text.`;
@@ -488,9 +530,24 @@ class PlanReview {
     return null;
   }
 
+  /** A background review stopped with TaskStop never reports back: stop waiting for it. */
+  onTaskStop() {
+    const id = this.input.tool_input?.task_id ?? this.input.tool_input?.shell_id;
+    const pending = this.state.pending?.[id];
+    if (!pending) return null;
+    delete this.state.pending[id];
+    return context(
+      "PostToolUse",
+      `The review of ${pending.path} was stopped, so its round won't count; run that round again on the current text.`,
+    );
+  }
+
   /** Forgets background reviews that never reported back (the agent died, or its SubagentStop was lost). */
   dropLostReviews() {
     const now = Date.now();
+    // Reports kept for a foreground result that never came are dropped as well.
+    for (const [id, r] of Object.entries(this.state.reports ?? {}))
+      if (typeof r?.at !== "number" || now - r.at > PENDING_STALE_MS) delete this.state.reports[id];
     // A review reporting back right now is counted by its SubagentStop, however long it took.
     const reporting = this.input.hook_event_name === "SubagentStop" ? this.input.agent_id : undefined;
     for (const [id, q] of Object.entries(this.state.pending ?? {})) {
@@ -518,6 +575,19 @@ class PlanReview {
     }
   }
 }
+
+/**
+ * The agent id a foreground Agent result names (its `agentId` field, or the
+ * id in a handback stub's text), or null.
+ */
+function handbackId(response, text) {
+  if (typeof response?.agentId === "string" && response.agentId) return response.agentId;
+  if (!isHandbackStub(text)) return null;
+  return /\bagentId:\s*([\w-]+)/.exec(text)?.[1] ?? /message from "([\w-]+)"/.exec(text)?.[1] ?? null;
+}
+
+/** Whether a foreground Agent result only says the report was handed back separately. */
+const isHandbackStub = (text) => /SubagentHandback|report was delivered/i.test(text);
 
 function context(hookEventName, additionalContext) {
   return { hookSpecificOutput: { hookEventName, additionalContext } };

@@ -8,8 +8,9 @@ A fast, typed [DBML](https://dbml.dbdiagram.io/docs/) parser for JavaScript and 
 - **Fast.** About 2× faster than `@dbml/parse`'s lex and parse stage, and 10–22× faster than `@dbml/core`'s `Parser.parse`, which also validates and builds a model. See [Benchmarks](#benchmarks).
 - **Recovers from errors.** `dbml.diagnose` reports every error it finds and keeps the rest of the document: a bad setting, line or element is dropped, not the whole file.
 - **Resolves, when you ask.** `resolve()`, on its own `@parser-kit/dbml/resolve` entry, turns a document into `@dbml/core`'s model (partials merged, aliases and refs resolved, schemas defaulted) and reports what `@dbml/core`'s validator would. See [Resolving](#resolving).
+- **Prints, too.** `stringify()`, on its own `@parser-kit/dbml/print` entry, prints a tree back to DBML text that parses back to the same tree. See [Printing DBML](#printing-dbml).
 - **Typed.** Every element, table item, setting and value is a discriminated union member (`Element`, `TableItem`, `Setting`, `Value`, …), exported for `switch (node.type)` or `switch (node.kind)`.
-- **Small.** About 16 KB minified and gzipped, `@parser-kit/core` included, with no other dependencies. `resolve()` adds about 11 KB, and only to bundles that import it.
+- **Small.** About 16 KB minified and gzipped, `@parser-kit/core` included, with no other dependencies. `resolve()` adds about 11 KB and `stringify()` about 7 KB, each only to bundles that import it.
 - **Dual ESM / CommonJS**, with type declarations. Node 18 or later.
 
 ## Install
@@ -32,6 +33,7 @@ pnpm add @parser-kit/dbml
 | AST types | `DbmlDocument`, `Element`, `Table`, `Column`, `Ref`, `Setting`, `Value`, … (type-only exports) |
 | `dbml.parseWorkspace(entry, host)` | Loads an entry file and every file its `use` / `reuse` statements reach, through a host you supply, into a `DbmlWorkspace`, or throws the first error. See [Multi-file workspaces](#multi-file-workspaces) |
 | `dbml.diagnoseWorkspace(entry, host)` | The same, but recovers: returns `{ workspace: DbmlWorkspace, errors: FileError[] }`. `…Async` forms of both take a host whose `read` returns a promise |
+| `stringify(node, options?)` | From `@parser-kit/dbml/print`: a document, an element or a table item as DBML text that parses back to the same tree; throws `NotPrintableError` for a hand-built tree no DBML text gives. See [Printing DBML](#printing-dbml) |
 | `resolve(doc)`, `resolve(workspace)` | From `@parser-kit/dbml/resolve`: a document's model and its semantic errors, `{ model: DbmlModel, errors: ParseError[] }`, or a workspace's: its entry file's model and every file's errors as `{ path, error }`. See [Resolving](#resolving) |
 
 ```ts
@@ -274,6 +276,35 @@ for (const error of errors) console.log(error.message);
   - Errors are `{ path, error }`, file by file. A name a list imports that the file doesn't have, a declaration imported twice under one name, an imported table whose partial isn't imported too, and a conflict between refs, records or Deps that two imported files bring are reported at the import; a table group may list only its own file's tables. So is an import of a file in which `resolve` finds errors, or that imports one (`The import "./users" has errors`), as in `@dbml/core`. A file's load and syntax errors are `dbml.diagnoseWorkspace`'s to report, and don't make its importers' imports errors here.
 - **It recovers.** A bad item is reported and left out of the model, and the rest still resolves. `resolve` also takes the tree `dbml.diagnose` recovered, so an editor can show syntax and semantic errors together.
 
+## Printing DBML
+
+`stringify` prints a syntax tree back to DBML text. It lives on its own entry, `@parser-kit/dbml/print`, so a bundle that only parses leaves it out. It takes a whole document, one element or one table-body item:
+
+```ts
+import { dbml } from "@parser-kit/dbml";
+import { stringify } from "@parser-kit/dbml/print";
+
+const doc = dbml.parse(`table users [headercolor: #3498DB] {
+  id   int   [PK, increment]
+  "full name" varchar(255)
+}
+Ref: posts.user_id > users.id`);
+const text = stringify(doc, { indent: "\t" });
+// Table users [headercolor: #3498DB] {
+// 	id int [pk, increment]
+// 	"full name" varchar(255)
+// }
+//
+// Ref: posts.user_id > users.id
+```
+
+- **It reads back the same.** The text parses back to the same tree, spans aside, and printing that tree again gives the same text. This holds for every tree `dbml.parse` returns and every tree `dbml.diagnose` recovers, under every option.
+- **The tree decides every spelling.** A name keeps its quotes (`quoted`), a string its form (`'…'`, `'''…'''` with `multiline`, `"…"` with `doubleQuoted`), a number its text as written (`raw`), a Ref, Dep or Note its short or long form, a `pk` its spelling, and a column its bare `pk` / `unique`. Keywords are written in one case (`Table`, `Ref`, `pk`), since the tree doesn't keep theirs, and so are front-matter values: the reader drops their quotes, so a value is written bare, or in `"…"` when it has whitespace or a quote at either end.
+- **The options change only layout.** `indent` is one indentation level, a number of spaces or a string of spaces and tabs (default 2). `width` is where a settings list or a `( … )` column list breaks onto one item per line (default `Infinity`: never). A bad option throws a `TypeError`.
+- **Comments aren't kept**: the tree has none.
+- **Hand-built trees** need no spans. A name that can't be written bare is quoted (it reads back with `quoted: true`), and a number without `raw` prints its value (`1.5`, `-0`). Anything else no DBML text could give throws `NotPrintableError`, with the offending `node` and a stable `reason` (`bad-number`, `bad-setting`, `note-dedent`, …): a `NaN`, a backtick in an expression, a key that isn't bare words, a value of a kind its place doesn't take (a color as a `default`), a setting its list doesn't take, a note's value that the parser's dedent wouldn't give back (leading blank lines, or indentation every line shares; an index's `note:` isn't dedented, so any value prints there), a Dep's bare-word value that isn't bare words joined by single spaces or is `true`, `false` or `null` alone, a Dep endpoint or Metadata name of more than three parts, a front-matter key that is empty, has whitespace at either end, holds a `:` or a newline (`\n`) or starts with `---`, a front-matter value with a newline, or an architecture file's front matter (`diagram_type: arch`) together with elements.
+- **Names read the same in `@dbml/core`.** A name is written bare exactly when this lexer reads it as one name, which is also when `@dbml/core` 13 does: keywords, Unicode letters and digit-led words (`2fa`) stay bare.
+
 ## Differences from @dbml/core
 
 `@parser-kit/dbml` follows `@dbml/core` 13.1.1's `dbmlv2` parser, not its docs, where the two disagree. Its differential test runs the whole corpus, the malformed inputs and over 800 generated mutants through both parsers. These are the deliberate differences, all syntactic edge cases:
@@ -313,7 +344,6 @@ for (const error of errors) console.log(error.message);
 
 - Architecture files (front matter with `diagram_type: arch`): the front matter is read, the elements are an error.
 - `@dbml/core`'s warnings, such as a records value that doesn't fit its column's type, a `null` in a `not null` column, or a repeated primary key value.
-- Printing an AST back to DBML.
 - Keeping comments in the AST.
 
 ## Benchmarks
