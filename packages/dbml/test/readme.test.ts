@@ -107,6 +107,13 @@ describe("README examples", () => {
 });
 
 describe("README supported syntax", () => {
+  it("takes any word as a Project key but an element keyword other than Note", () => {
+    expect(accepts("Project p {\n  owner: 'me'\n  use: 'x'\n  Note: 'n'\n}")).toBe(true);
+    for (const key of ["table", "ref", "dep", "Project", "indexes"]) {
+      expect(accepts(`Project p {\n  ${key}: 'x'\n}`)).toBe(false);
+    }
+  });
+
   it("parses a document using every listed construct", () => {
     const doc = dbml.parse(`
 Project shop {
@@ -361,6 +368,49 @@ records users(id, name) [example] {
   });
 });
 
+describe("README error recovery", () => {
+  const errors = (text: string) => dbml.diagnose(text).errors.map(({ msg, start }) => ({ msg, start }));
+  const types = (text: string) => dbml.diagnose(text).ast.elements.map((element) => element.type);
+
+  it("ends a body whose } is missing at a line that starts an element", () => {
+    expect(errors("Table a {\n  id int\nTable b {\n  id int\n}\nRef: a.id > b.id\n")).toEqual([
+      { msg: 'Expected "}" but found "Table"', start: { row: 3, col: 0 } },
+    ]);
+    expect(types("Table a {\n  id int\nTable b {\n  id int\n}\nRef: a.id > b.id\n")).toEqual(["table", "table", "ref"]);
+    expect(types("Table a {\n  id int\nRef: a.id > b.id\n")).toEqual(["table", "ref"]);
+    // `Note` and `records` lines are body items, not elements that end a body.
+    expect(errors("Table a {\n  id int\n  Note { 'x' }\n  records (id) {\n    1\n  }\n}\n")).toEqual([]);
+    // `ref:` is a key in a Metadata body.
+    expect(errors("Table a {\n  id int\n}\nMetadata Table a {\n  ref: 'x'\n}\n")).toEqual([]);
+  });
+
+  it("ends a list left open at its first line break after a value", () => {
+    const text = "Table a {\n  id int [pk\n  name text\n}\n";
+    expect(errors(text)).toEqual([{ msg: 'Expected "," or "]" but found a new line', start: { row: 2, col: 12 } }]);
+    const [table] = dbml.diagnose(text).ast.elements;
+    expect(table?.type === "table" && table.items.length).toBe(2);
+    expect(() => dbml.parse(text)).toThrow('Expected "," or "]" but found a new line');
+  });
+
+  it("states its limits", () => {
+    // A header whose `{` is on a later line doesn't end the body.
+    expect(errors("Table a {\n  id int\nTable b\n{\n  id int\n}\n")[0]!.msg).not.toBe('Expected "}" but found "Table"');
+    expect(errors("Table a {\n  id int\nTable b [\n  note: 'x'\n] {\n  id int\n}\n")[0]!.msg).not.toBe(
+      'Expected "}" but found "Table"',
+    );
+    // A lexer error before the brace leaves a list left open running to it.
+    expect(errors("Table a {\n  id int [pk\n  name text $\n}\n")[0]!.msg).not.toContain("a new line");
+    // A header with a settings list doesn't end the body.
+    expect(errors("Table a {\n  id int\nTable b [note: 'x'] {\n  id int\n}\n")[0]!.msg).not.toBe(
+      'Expected "}" but found "Table"',
+    );
+    // A lexer error later on a keyword-led line, outside brackets, is the one reported.
+    expect(errors("Table t {\n  table x y $\n}\n")).toEqual([
+      { msg: 'Unexpected character "$"', start: { row: 2, col: 12 } },
+    ]);
+  });
+});
+
 describe("README AST conventions", () => {
   it("spans: 1-based rows, 0-based columns, quotes included", () => {
     const [table] = dbml.parse('Table "users" {\n  id int\n}').elements;
@@ -611,7 +661,6 @@ describe("README differences from @dbml/core", () => {
     "Table t {\n  id/**/int\n}",
     "Table a\r\n[note: 'x'] {\n  id int\n}",
     "Table t {\n  id int\n  indexes {\n    (id)// c\n[unique]\n  }\n}",
-    "Project p {\n  table: 'x'\n}",
     "Table a {\n  id int\n}\nMetadata Table a {\n  c: #zz\n}",
     "Table a {\n  id int\n}\nMetadata Table a {\n  headercolor: #ffff\n}",
     "DiagramView v {\n  Tables/* c */{ a }\n}",

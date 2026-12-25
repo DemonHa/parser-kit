@@ -155,7 +155,7 @@ const actionSetting =
     return { kind: "action", on, action, span: ctx.spanFrom(start) };
   };
 
-const REF_SETTINGS: SettingsSpec = {
+export const REF_SETTINGS: SettingsSpec = {
   display: "a Ref setting",
   flags: { inactive: (span) => ({ kind: "inactive", span }) },
   values: {

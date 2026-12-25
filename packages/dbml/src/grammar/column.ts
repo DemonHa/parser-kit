@@ -155,7 +155,7 @@ export const COLUMN_SETTINGS: SettingsSpec = {
 };
 
 /** A table partial's column: no `dep:`, which `@dbml/core` reads there as a custom property. */
-const PARTIAL_COLUMN_SETTINGS: SettingsSpec = {
+export const PARTIAL_COLUMN_SETTINGS: SettingsSpec = {
   ...COLUMN_SETTINGS,
   values: Object.fromEntries(Object.entries(COLUMN_SETTINGS.values).filter(([key]) => key !== "dep")),
 };

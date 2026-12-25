@@ -382,7 +382,7 @@ describe("malformed indexes and checks", () => {
     [`${head}  indexes { (id [asc] [desc]) }\n}`, 'Expected "," or ")" but found "["', 3, 22],
     [`${head}  indexes { (id a) }\n}`, 'Expected "[", "," or ")" but found "a"', 3, 16],
     [`${head}  indexes { (s.id) }\n}`, 'Expected "[", "," or ")" but found "."', 3, 14],
-    [`${head}  indexes { (id\n  }\n}`, 'Expected "[", "," or ")" but found "}"', 4, 2],
+    [`${head}  indexes { (id\n  }\n}`, 'Expected "[", "," or ")" but found a new line', 3, 15],
     // indexes: sort orders
     [`${head}  indexes { (id []) }\n}`, 'Expected "asc" or "desc" but found "]"', 3, 17],
     [`${head}  indexes { (id [up]) }\n}`, 'Expected "asc" or "desc" but found "up"', 3, 17],

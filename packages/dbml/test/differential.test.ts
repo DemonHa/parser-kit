@@ -541,6 +541,27 @@ describe("differential: semantic-only errors are accepted here", () => {
   });
 });
 
+/** Project property keys: `@dbml/core` reads an element keyword other than `note` before a `:` as a nested element. */
+const PROJECT_KEYS = {
+  rejected: [
+    ...["table", "ref", "dep", "project", "enum", "tablegroup", "tablepartial", "records", "diagramview", "metadata"],
+    ...["checks", "indexes", "TABLE", "Project"],
+  ],
+  accepted: ["use", "reuse", "tables", "schemas", "as", "default", "pk", "null", "owner"],
+};
+
+describe("differential: Project keys get @dbml/core's verdict", () => {
+  const project = (key: string) => `Project p {\n  ${key}: 'x'\n}\n`;
+  it.each(PROJECT_KEYS.rejected)("rejects %s", (key) => {
+    expect(accepts(project(key))).toBe(false);
+    expect(coreParses(project(key))).toBe(false);
+  });
+  it.each(PROJECT_KEYS.accepted)("accepts %s", (key) => {
+    expect(accepts(project(key))).toBe(true);
+    expect(coreParses(project(key))).toBe(true);
+  });
+});
+
 describe("differential: known differences still hold", () => {
   const cases = KNOWN_DIFFERENCES.flatMap((difference) =>
     difference.documents.map((source, index) => [JSON.stringify(source), difference, source, index] as const),

@@ -133,9 +133,9 @@ const workspace = dbml.parseWorkspace("/main.dbml", host);
 
 ## Supported syntax
 
-Everything below parses to its own node. Keywords are case-insensitive (`Table`, `table`, `TABLE`) and contextual, never reserved: a table, column, enum value or alias may be called `note`, `ref`, `table`, `indexes`, `records`, `pk`, `null` and so on.
+Everything below parses to its own node. Keywords are case-insensitive (`Table`, `table`, `TABLE`) and contextual, never reserved: a table, column, enum value or alias may be called `note`, `ref`, `table`, `indexes`, `records`, `pk`, `null` and so on. The one exception follows `@dbml/core`: a Project property key may not be an element keyword (see Project below).
 
-- **Project:** `Project name { … }`, name optional, with one `key: 'string'` property (`database_type: 'PostgreSQL'`) or note per line, in both note forms.
+- **Project:** `Project name { … }`, name optional, with one `key: 'string'` property (`database_type: 'PostgreSQL'`) or note per line, in both note forms. A key may be any word but an element keyword other than `Note` (`table`, `ref`, `dep`, `Project`, `indexes`, …), which `@dbml/core` reads as an element that can't appear there.
 - **Table:** a schema-qualified or quoted name (`Table s."order items"`), an alias (`as U`), settings (`[headercolor: #3498DB, note: '…']` plus custom properties, multi-word keys included), and a single-line body (`Table a { id int }`).
   - **Columns:** types with arguments (`varchar(255)`, `decimal(10, 2)`, `varchar(MAX)`), array suffixes (`int[]`, `int[3]`), quoted (`"double precision"`) and schema-qualified (`s.status`) types.
   - **Column settings:** `pk` / `primary key`, `null` / `not null`, `unique`, `increment`, `default:` (number, signed or with an exponent, string, backtick expression, `true` / `false` / `null`, enum value), `note:`, inline `ref:` (repeatable), `check:` (repeatable) and custom properties. A bare `pk` or `unique` may follow the type (`id int pk`). A settings list may span lines.
@@ -212,14 +212,16 @@ if (table?.type === "table") stripSpans(table.items[0]);
 | Where the error is | What is dropped | Where reading resumes |
 |---|---|---|
 | A settings list `[…]`, or a records column list `(…)` | the setting | the list's next `,` or `]` |
-| A `{ … }` body: table, partial, project, enum, group, indexes, checks, records rows, Dep, a DiagramView and its blocks, Metadata, a `use` list | the line | the next line, or the body's `}` |
+| A `{ … }` body: table, partial, project, enum, group, indexes, checks, records rows, Dep, a DiagramView and its blocks, Metadata, a `use` list | the line | the next line, or the body's `}`; the body ends at a line that starts an element |
 | The top level | the element | the next element keyword that starts a line, outside braces |
 
 Junk after a complete item (`id int pk junk`) keeps the item and reports the junk once. Errors come out in source order, and an error that is a consequence of an earlier one (an unclosed list at the end of input, closers swallowed by an unterminated string) is reported once, not again for every body around it. In an architecture file (front matter with `diagram_type: arch`), `diagnose` reports one error at the first element and reads nothing after the front matter, lexer errors included. `diagnose` costs about what `parse` does.
 
 `dbml.parse` still throws at the first error, and it is always the error `diagnose` reports first.
 
-Recovery is a best effort. Some errors take more with them than you might expect: a missing `}` makes the elements after it read as lines of that body, and a list left open (`[` or `(` with no closer) runs until the next brace, because line breaks don't end a list.
+Two errors end what they leave open at the most likely place. A body whose `}` is missing ends at the next line that starts an element (such as an element keyword, its name and its `{` on that line, or `Ref:` / `Dep:` outside a Project, Metadata or Dep body; not `Note` or `records`, which bodies hold too), with `Expected "}" but found "Table"` there; the element is read as usual. A list left open (`[` or `(` with no closer) ends at its first line break after a value (`Expected "," or "]" but found a new line`), so the next line is read as the next item. `parse` reports these errors at the same places.
+
+Recovery is still a best effort. A header with a settings list (`Table b [headercolor: #fff] {`), or whose `{` is on a later line, doesn't end a body; a list left open runs to the next brace as before when a lexer error comes between it and that brace; and on a line that starts with an element keyword, a lexer error later on that line, outside brackets, is reported and an earlier grammar error on it is not. An element written inside a body whose `}` is there ends the body the same way, and its `}` (or those of the nested bodies it ends) are then taken as their own.
 
 ## Resolving
 
@@ -297,7 +299,6 @@ for (const error of errors) console.log(error.message);
 
 - A comment as the only separator between glued tokens (`id/**/int`, `(id)/* c */[unique]`, `Tables/* c */{ a }`), and a `\r` before a header's settings list (`Table a\r\n[note: 'x']`). This package drops comments and `\r` before parsing.
 - `(id)// c⏎[unique]`: a later-line `[` after a glued line comment starts a new index entry.
-- An element keyword as a Project property key (`table: 'x'`).
 - A Metadata color that isn't 3 or 6 hex digits (`c: #zz`, `headercolor: #ffff`), which core rejects as a Metadata value. Here colors are a semantic check, which `resolve()` makes.
 
 **Read differently:** `text/* c */[]` is the type `text` and an empty settings list here, and the array type `text[]` in core.

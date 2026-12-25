@@ -37,8 +37,10 @@ export const COMMENT_CASES: string[] = [
   "-- crlf\r\nSELECT 1; -- t\r\n/* a\r\n b */\r\nSELECT 2;\r\n-- end",
   "SELECT 1; /* no newline at the end */",
   "SELECT 1 -- no newline at the end",
-  // A bare CR ends a `--` comment but isn't a new row: what follows must not join it.
+  // A bare CR ends a `--` comment and starts a new row: what follows must not join it.
   "SELECT 1; -- a\r/* b */\r-- c\rSELECT 2 -- d\r-- e\r;",
+  // Bare-CR line endings throughout, as in an old Mac file.
+  "-- mac\rSELECT 1; -- t\r/* a\r b */\r\rSELECT 2;\r\r\n-- end\r",
   "COPY t FROM stdin -- a\r-- b\r;\n1\n\\.\n",
   "COPY t FROM stdin\n; --a\rSELECT 1\n\\.\n",
   "COPY t FROM stdin /* x */\n-- y\n; -- z\r/* not a comment */\n1\n\\.\n",
@@ -63,7 +65,7 @@ export const DUMPS = readdirSync(new URL("./fixtures/pg-dump/", import.meta.url)
 
 /**
  * The text of every comment in a script, sorted, as `format` keeps it: a block
- * comment's CRLFs as LFs, a line comment without a trailing `\r`.
+ * comment's line breaks (CRLF, bare CR) as LFs, a line comment without a trailing `\r`.
  */
 export const commentTexts = (text: string): string[] => {
   const lines = [0];
@@ -73,7 +75,7 @@ export const commentTexts = (text: string): string[] => {
   for (const { start, end } of comments) {
     const from = lines[start.row - 1]! + start.col;
     const raw = text.slice(from, lines[end.row - 1]! + end.col);
-    seen.set(from, raw.startsWith("--") ? raw.replace(/\r+$/, "") : raw.replace(/\r+\n/g, "\n"));
+    seen.set(from, raw.startsWith("--") ? raw.replace(/\r+$/, "") : raw.replace(/\r\n?/g, "\n"));
   }
   return [...seen.values()].sort();
 };

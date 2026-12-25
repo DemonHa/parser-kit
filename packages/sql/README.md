@@ -4,7 +4,7 @@
 
 A fast, typed SQL parser for JavaScript and TypeScript, built with [`@parser-kit/core`](https://www.npmjs.com/package/@parser-kit/core). Its first dialect is **PostgreSQL 17**; more dialects are planned. It turns SQL into a span-annotated AST with exported TypeScript types, reads whole psql and pg_dump scripts, and can recover from errors for editor tooling.
 
-- **Nearly all of PostgreSQL 17.** It accepts 604 of the 609 statements in the [coverage battery](#compared-with-node-sql-parser) (node-sql-parser: 235), and every statement in the [pg_dump corpus](#pg_dump-corpus). See [PostgreSQL coverage](#postgresql-coverage) for what is still missing.
+- **Nearly all of PostgreSQL 17.** It accepts 605 of the 610 statements in the [coverage battery](#compared-with-node-sql-parser) (node-sql-parser: 235), and every statement in the [pg_dump corpus](#pg_dump-corpus). See [PostgreSQL coverage](#postgresql-coverage) for what is still missing.
 - **Fast.** 2–5.5× faster than [`node-sql-parser`](https://www.npmjs.com/package/node-sql-parser) on most [benchmarks](#benchmarks) (about even on a bulk `INSERT`), measured only on input both parsers accept.
 - **Typed.** Every node is a discriminated union member (`Stmt`, `Query`, `Expr`, …), exported for `switch (node.kind)`.
 - **Prints back to SQL.** `postgres.stringify` turns any tree, parsed or built by hand, back into PostgreSQL, on one line or laid out for a line width, and the output parses back to the same tree. See [Printing SQL](#printing-sql).
@@ -206,7 +206,7 @@ The statements are printed from the tree, so the SQL is canonical as `stringify`
 - A comment inside a statement moves to just before that statement, on a line of its own, and comments keep their order. After a `COPY … FROM STDIN`'s `;` psql allows a single `--` comment, before the rows. That is the comment after the `;` in the source if there is one (psql reads it to the end of the line), otherwise a trailing `--` comment. Any other comment on that line moves before the statement too (`COPY t FROM stdin /* x */;`).
 - One blank line is kept where the source had one or more between two of these.
 
-Comments are copied verbatim, nested block comments and all. `--` inside a string, a quoted name or a dollar-quoted body is not a comment and is left in it. The output's own line breaks are `\n`, and a line break inside a block comment is written `\n` (a CRLF, or any run of CRs before an LF). COPY rows are data and are kept byte for byte, CRLFs included. A comment never shares a line with SQL after it, so a `--` comment can't swallow the code that follows.
+Comments are copied verbatim, nested block comments and all. `--` inside a string, a quoted name or a dollar-quoted body is not a comment and is left in it. A line break is an LF, a CRLF or a bare CR, for placing comments and keeping blank lines alike. The output's own line breaks are `\n`, and so is each line break inside a block comment. COPY rows are data and are kept byte for byte, CRLFs included. A comment never shares a line with SQL after it, so a `--` comment can't swallow the code that follows.
 
 **What is guaranteed.**
 
@@ -221,7 +221,7 @@ The tests check all three over the test corpora, both pg_dump files and a list o
 - Comments are placed at statement level: one inside a statement moves out of it, ahead of the statement. Keeping comments between clauses or list items would need spans on more of the AST.
 - The text is read as a psql script, so the rows after a `COPY … FROM STDIN;` are data and must end with a `\.` line. A last `COPY … FROM STDIN` with no `;` and no rows gets an empty rows block, as in `stringifyScript`.
 - SQL that doesn't parse throws the first `ParseError`. Nothing is formatted.
-- Placement counts only `\n` (and so CRLF) as a line break. With bare-CR line endings the meaning and every comment are still kept, but a comment on its own line can end up trailing the statement before it, blank lines aren't kept, and a bare CR inside a block comment stays as it is.
+- psql reads a meta-command, a COPY's rows and the `--` comment after a COPY's `;` up to the LF, past any bare CR, so a bare CR inside one of those is kept as it is. A COPY with rows places the comments between its last word and its `;` by LF lines too: those on the LF line its last word is on trail the statement or move before it, and one on a later LF line goes after the rows.
 
 ## AST conventions
 
@@ -267,7 +267,7 @@ The package lives at [`packages/sql`](https://github.com/DemonHa/parser-kit/tree
 | `test/format.test.ts` + `test/format-cases.ts` | `postgres.format` over the corpora, the pg_dump files and comment-heavy scripts: same items back, every comment kept, idempotent. `format-cases.ts` also holds that check (`tree`, `problem`, `LAYOUTS`) and the `PLAIN` token set, for the other suites |
 | `test/property.test.ts` + `test/arbitraries.ts` | Property-based round trips (fast-check) over random expressions, statements and scripts with comments: `stringify` gives back the same tree and the same text at every option set, and `format` keeps its guarantees. Seeded and capped for CI; `PROPERTY_RUNS` (with no timeout) and `PROPERTY_SEED` explore further |
 | `test/libpg-query.differential.test.ts` | The differential test against PostgreSQL 17's own parser (libpg_query): over the corpus, `postgres.parse` accepts what PostgreSQL accepts, and PostgreSQL parses every printable statement's output, and `format`'s, to the same tree as its source. Deliberate differences are listed in the file with their reasons (`LIBPG_QUERY_REPORT=1` prints the counts) |
-| `test/pg-coverage.ts` + `test/pg-coverage.test.ts` | The PostgreSQL coverage battery: 609 statements with the bucket each one lands in |
+| `test/pg-coverage.ts` + `test/pg-coverage.test.ts` | The PostgreSQL coverage battery: 610 statements with the bucket each one lands in |
 | `test/pg-dump-corpus.ts` + `test/pg-dump-corpus.test.ts` | The pg_dump corpus: whether each statement of the dumps in `test/fixtures/pg-dump/` parses, and whether each file parses whole through `postgres.parseScript` |
 | `bench/postgres.bench.ts` | Throughput over the corpus, per category |
 | `bench/postgres.large.bench.ts` | Throughput on 64 KB / 256 KB / 1 MB multi-statement files, and on the pagila schema dump |
@@ -306,7 +306,7 @@ The target is PostgreSQL 17's `gram.y`. The lists below are grouped the way the 
 
 **Types and lexical**
 
-- Multi-word types (`double precision`, `character varying(n)`, `timestamp(p) with time zone`, `bit varying`, `interval day to second(p)`), array types including the `int ARRAY` / `int ARRAY[n]` spelling, schema-qualified and quoted types, `SETOF`.
+- Multi-word types (`double precision`, `character varying(n)`, `timestamp(p) with time zone`, `bit varying`, `nchar varying(n)`, `interval day to second(p)`), array types including the `int ARRAY` / `int ARRAY[n]` spelling, schema-qualified and quoted types, `SETOF`.
 - Typed literals for any type name: `DATE '…'`, `jsonb '{}'`, `timestamptz '…'`, `int4 '42'`, `s.t '…'`, `INTERVAL '…' HOUR TO MINUTE`, `INTERVAL(3) '…'`, `INTERVAL '…' SECOND(3)`.
 - Strings: `E'…'` with every PostgreSQL escape, dollar quotes, bit / hex / `U&'…'` strings with `UESCAPE`, `N'…'`, and string constants continued across a line break. `U&"…"` identifiers. Non-ASCII unquoted identifiers.
 - Numbers: decimal, hex, octal and binary integers, `_` separators, trailing-dot and exponent forms. Exact text is kept for values a double can't hold (see [AST conventions](#ast-conventions)).
@@ -397,22 +397,22 @@ The target is PostgreSQL 17's `gram.y`. The lists below are grouped the way the 
 
 ### Compared with node-sql-parser
 
-The battery in `test/pg-coverage.ts` has 609 distinct statements, all syntactically valid in PostgreSQL 17 (a few need 17 rather than 16). They cover the command reference and the query and expression chapters, from everyday idioms (upserts, pagination, `date_trunc` reports, pg_dump-style DDL) to the long tail. Each statement goes through `postgres.parse(sql)` and node-sql-parser 5.1.0's `new Parser().astify(sql, { database: "PostgreSQL" })`:
+The battery in `test/pg-coverage.ts` has 610 distinct statements, all syntactically valid in PostgreSQL 17 (a few need 17 rather than 16). They cover the command reference and the query and expression chapters, from everyday idioms (upserts, pagination, `date_trunc` reports, pg_dump-style DDL) to the long tail. Each statement goes through `postgres.parse(sql)` and node-sql-parser 5.1.0's `new Parser().astify(sql, { database: "PostgreSQL" })`:
 
 | Area | Statements | Both | @parser-kit/sql only | node-sql-parser only | Neither |
 |---|---:|---:|---:|---:|---:|
 | Queries | 99 | 64 | 35 | 0 | 0 |
 | Expressions | 87 | 51 | 36 | 0 | 0 |
-| Types and lexical | 36 | 20 | 16 | 0 | 0 |
+| Types and lexical | 37 | 20 | 17 | 0 | 0 |
 | DML | 77 | 38 | 39 | 0 | 0 |
 | Transactions and session | 72 | 19 | 53 | 0 | 0 |
 | Utility and maintenance | 35 | 2 | 33 | 0 | 0 |
 | Tables and indexes | 84 | 15 | 68 | 0 | 1 |
 | Other schema objects | 93 | 18 | 71 | 0 | 4 |
 | Roles and privileges | 26 | 8 | 18 | 0 | 0 |
-| **Total** | **609** | **235** | **369** | **0** | **5** |
+| **Total** | **610** | **235** | **370** | **0** | **5** |
 
-So @parser-kit/sql accepts 604 of the 609 statements (99.2%), and node-sql-parser accepts 235 (38.6%). No statement is accepted by node-sql-parser alone. The five @parser-kit/sql rejects:
+So @parser-kit/sql accepts 605 of the 610 statements (99.2%), and node-sql-parser accepts 235 (38.5%). No statement is accepted by node-sql-parser alone. The five @parser-kit/sql rejects:
 
 - `ALTER TABLE … ADD CONSTRAINT … UNIQUE USING INDEX idx`.
 - `ALTER TYPE … ADD / DROP ATTRIBUTE`.
