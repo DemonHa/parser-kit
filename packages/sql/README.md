@@ -221,7 +221,7 @@ The tests check all three over the test corpora, both pg_dump files and a list o
 - Comments are placed at statement level: one inside a statement moves out of it, ahead of the statement. Keeping comments between clauses or list items would need spans on more of the AST.
 - The text is read as a psql script, so the rows after a `COPY … FROM STDIN;` are data and must end with a `\.` line. A last `COPY … FROM STDIN` with no `;` and no rows gets an empty rows block, as in `stringifyScript`.
 - SQL that doesn't parse throws the first `ParseError`. Nothing is formatted.
-- psql reads a meta-command, a COPY's rows and the `--` comment after a COPY's `;` up to the LF, past any bare CR, so a bare CR inside one of those is kept as it is. A COPY's comments between its last word and its `;` are placed by LF lines too, so that none lands after its rows: one on that LF line trails the statement, or moves before it.
+- psql reads a meta-command, a COPY's rows and the `--` comment after a COPY's `;` up to the LF, past any bare CR, so a bare CR inside one of those is kept as it is. A COPY's comments on the LF line its last word is on go by that LF line too, so a bare CR there doesn't send one past its rows: each trails the statement or moves before it. A comment on a later line before the `;` goes after the rows, whatever the line endings.
 
 ## AST conventions
 
