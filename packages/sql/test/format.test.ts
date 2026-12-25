@@ -1,10 +1,9 @@
-import { stripSpans } from "@parser-kit/core";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import * as entry from "../src/index";
 import * as postgresEntry from "../src/postgres/index";
 import * as parserEntry from "../src/postgres/parser";
 import { CORPUS } from "./corpus";
-import { COMMENT_CASES, commentTexts, DUMPS, withComments } from "./format-cases";
+import { COMMENT_CASES, commentTexts, DUMPS, LAYOUTS, problem, tree, withComments } from "./format-cases";
 import { LEXER_EDGE_CASES, MULTI_LINE, SUPPLEMENTAL } from "./parity-corpus";
 import { PG_BATTERY } from "./pg-coverage";
 
@@ -20,40 +19,6 @@ import { PG_BATTERY } from "./pg-coverage";
 
 const { postgres } = postgresEntry;
 type FormatOptions = postgresEntry.FormatOptions;
-
-const LAYOUTS: FormatOptions[] = [
-  {},
-  { width: 80 },
-  { width: 40 },
-  { width: 1 },
-  { width: 40, indent: "\t", keywordCase: "lower", identifierQuote: "always", strings: "escape" },
-];
-
-// A trailing `COPY … FROM STDIN` with neither `;` nor rows has `data`
-// undefined; `format`, like `stringifyScript`, gives it an empty block.
-const tree = (text: string) =>
-  stripSpans(postgres.parseScript(text)).map((item) =>
-    item.kind === "copy" && item.data === undefined && item.direction === "from" && item.location.kind === "stdin"
-      ? { ...item, data: "" }
-      : item,
-  );
-
-/** What is wrong with `format` on `text` at `options`, or undefined. */
-const problem = (text: string, options: FormatOptions): string | undefined => {
-  const out = postgres.format(text, options);
-  const label = `${JSON.stringify(options)} ${JSON.stringify(text.slice(0, 300))}\n  -> ${JSON.stringify(out.slice(0, 300))}`;
-  try {
-    expect(tree(out)).toStrictEqual(tree(text));
-  } catch {
-    return `${label}\n  parses to a different script`;
-  }
-  if (postgres.format(out, options) !== out) return `${label}\n  is not idempotent`;
-  const [before, after] = [commentTexts(text), commentTexts(out)];
-  if (JSON.stringify(before) !== JSON.stringify(after)) {
-    return `${label}\n  comments ${JSON.stringify(before)} became ${JSON.stringify(after)}`;
-  }
-  return undefined;
-};
 
 const parses = (text: string): boolean => {
   try {

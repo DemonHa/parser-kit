@@ -1,11 +1,14 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { createInputStream, type Token } from "@parser-kit/core";
-import { postgres } from "../src/postgres/index";
+import { createInputStream, stripSpans, type Token } from "@parser-kit/core";
+import { expect } from "vitest";
+import { type FormatOptions, postgres } from "../src/postgres/index";
 import { collectComments, type SqlTokenType } from "../src/postgres/lexer";
 
-// Shared by `format.test.ts` and the libpg_query differential: comment-heavy
-// sources, a way to put comments between every pair of tokens of a corpus
-// source, and the comments a script holds, as `format` must keep them.
+// Shared by `format.test.ts`, the libpg_query differential and the property
+// tests (`property.test.ts`): comment-heavy sources, a way to put comments
+// between every pair of tokens of a corpus source, the comments a script holds
+// as `format` must keep them, the token types a comment may go before
+// (`PLAIN`), and `format`'s check itself (`LAYOUTS`, `tree`, `problem`).
 
 /** Sources whose comments sit everywhere `format` has to handle. */
 export const COMMENT_CASES: string[] = [
@@ -77,7 +80,7 @@ export const commentTexts = (text: string): string[] => {
 
 // Token types whose span starts where the token does. A quoted token's span
 // covers its body only, so no comment is put right before one.
-const PLAIN: ReadonlySet<SqlTokenType> = new Set(["ident", "number", "op", "punc", "param"]);
+export const PLAIN: ReadonlySet<SqlTokenType> = new Set(["ident", "number", "op", "punc", "param"]);
 
 /**
  * `sql` with a comment before every token that starts plainly (a name, number,
@@ -103,4 +106,40 @@ export const withComments = (sql: string): string | null => {
     last = start;
   });
   return out + sql.slice(last);
+};
+
+/** The layouts `format` is checked at. */
+export const LAYOUTS: FormatOptions[] = [
+  {},
+  { width: 80 },
+  { width: 40 },
+  { width: 1 },
+  { width: 40, indent: "\t", keywordCase: "lower", identifierQuote: "always", strings: "escape" },
+];
+
+// A trailing `COPY … FROM STDIN` with neither `;` nor rows has `data`
+// undefined; `format`, like `stringifyScript`, gives it an empty block.
+/** A script's tree, spans aside, as `format` must keep it. */
+export const tree = (text: string) =>
+  stripSpans(postgres.parseScript(text)).map((item) =>
+    item.kind === "copy" && item.data === undefined && item.direction === "from" && item.location.kind === "stdin"
+      ? { ...item, data: "" }
+      : item,
+  );
+
+/** What is wrong with `format` on `text` at `options`, or undefined. */
+export const problem = (text: string, options: FormatOptions): string | undefined => {
+  const out = postgres.format(text, options);
+  const label = `${JSON.stringify(options)} ${JSON.stringify(text.slice(0, 300))}\n  -> ${JSON.stringify(out.slice(0, 300))}`;
+  try {
+    expect(tree(out)).toStrictEqual(tree(text));
+  } catch {
+    return `${label}\n  parses to a different script`;
+  }
+  if (postgres.format(out, options) !== out) return `${label}\n  is not idempotent`;
+  const [before, after] = [commentTexts(text), commentTexts(out)];
+  if (JSON.stringify(before) !== JSON.stringify(after)) {
+    return `${label}\n  comments ${JSON.stringify(before)} became ${JSON.stringify(after)}`;
+  }
+  return undefined;
 };
