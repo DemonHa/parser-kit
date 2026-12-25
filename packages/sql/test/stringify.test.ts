@@ -454,6 +454,51 @@ describe("stringify on hand-built trees", () => {
     }
   });
 
+  it("prints a hand-built tree's parens markers, and nothing without them", () => {
+    const x = { kind: "name", parts: ["x"] };
+    const index = (column: Record<string, unknown>) =>
+      stringify({
+        kind: "createIndex",
+        unique: false,
+        concurrently: false,
+        ifNotExists: false,
+        name: "i",
+        table: ["t"],
+        using: null,
+        columns: [column],
+        include: null,
+        where: null,
+      } as unknown as Stmt);
+    expect(index({ expr: x, parens: true })).toBe("CREATE INDEX i ON t ((x));");
+    expect(index({ expr: x })).toBe("CREATE INDEX i ON t (x);");
+    const stats = (parens?: (true | null)[]) =>
+      stringify({
+        kind: "createStatistics",
+        ifNotExists: false,
+        on: [x],
+        from: [["t"]],
+        ...(parens && { parens }),
+      } as unknown as Stmt);
+    expect(stats([true])).toBe("CREATE STATISTICS ON (x) FROM t;");
+    expect(stats()).toBe("CREATE STATISTICS ON x FROM t;");
+    const sets = (call: Record<string, unknown>) =>
+      stringify({
+        ...(postgres.parse("SELECT 1 FROM t GROUP BY GROUPING SETS ((rollup(a)))")[0] as object),
+        groupBy: [{ kind: "groupingSets", sets: [[{ kind: "call", name: ["rollup"], args: [x], ...call }]] }],
+      } as unknown as Stmt);
+    expect(sets({ parens: true })).toBe("SELECT 1 FROM t GROUP BY GROUPING SETS ((rollup(x)));");
+    expect(sets({})).toBe("SELECT 1 FROM t GROUP BY GROUPING SETS (rollup(x));");
+    const select = (left: Record<string, unknown>) =>
+      stringify({
+        kind: "setOp",
+        op: "union",
+        left: { ...(postgres.parse("WITH a AS (SELECT 1) SELECT 2")[0] as object), ...left },
+        right: postgres.parse("SELECT 3")[0],
+      } as unknown as Stmt);
+    expect(select({ parens: true })).toBe("(WITH a AS (SELECT 1) SELECT 2) UNION SELECT 3;");
+    expect(select({})).toBe("WITH a AS (SELECT 1) SELECT 2 UNION SELECT 3;");
+  });
+
   it("writes a multi-word type name as its words, nchar varying included", () => {
     const type = (name: string, args: number[] = []) => ({ name: [name], args, array: false });
     expect(stringify(type("nchar varying", [3]))).toBe("nchar varying(3)");

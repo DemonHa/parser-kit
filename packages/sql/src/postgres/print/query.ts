@@ -204,7 +204,7 @@ const needsParens = (a: Query, hoisted: Query | null, looser: boolean): boolean 
   a.parens === true || hasTail(a) || (hasWith(a) && a !== hoisted) || looser;
 const arm = (a: Query, hoisted: Query | null, looser: (a: Query) => boolean, parts: Doc[]): void => {
   if (needsParens(a, hoisted, looser(a))) {
-    parts.push(parens(printQuery(a, a.parens ? null : hoisted)));
+    parts.push(parens(printQuery(a, hoisted)));
   } else {
     body(a, hoisted, parts);
   }

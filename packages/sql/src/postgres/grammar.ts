@@ -632,7 +632,7 @@ export type TableConstraint =
 // One `element WITH operator` pair of an EXCLUDE constraint. `operator` is the
 // operator's text (`=`, `&&`).
 // `parens` marks an element written wholly in parentheses whose expression
-// would read otherwise bare: `(x)` (an expression element, where `x` is the
+// would read differently if written bare: `(x)` (an expression element, where `x` is the
 // column) and `(c COLLATE "C")` (an expression, where `c COLLATE "C"` gives the
 // element its own collation). Omitted otherwise.
 export type ExclusionElement = { expr: Expr; operator: string; parens?: true; span: Span };
@@ -724,7 +724,7 @@ export type RelationOption = { namespace?: string; name: string; value: Relation
 // A COLLATE clause stays on `expr`, as it does everywhere else. Every key but
 // `expr` is present only when its clause is written.
 // `parens` marks an element written wholly in parentheses whose expression
-// would read otherwise bare (see ExclusionElement); omitted otherwise.
+// would read differently if written bare (see ExclusionElement); omitted otherwise.
 export type IndexColumn = {
   expr: Expr;
   opclass?: string[];
@@ -7053,7 +7053,7 @@ function parseElementExpr(ctx: ParseContext<SqlTokenType>): { expr: Expr; wholly
   return { expr, wholly: close !== null && end.row === close.row && end.col === close.col };
 }
 
-// Whether a wholly parenthesised element would read otherwise bare: a one-part
+// Whether a wholly parenthesised element would read differently if written bare: a one-part
 // name is a column element there, and a COLLATE the element's own collation.
 const parensMatter = (e: Expr): boolean => (e.kind === "name" && e.parts.length === 1) || e.kind === "collate";
 
