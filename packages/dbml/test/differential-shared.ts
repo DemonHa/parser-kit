@@ -622,3 +622,106 @@ export const coreWorkspace = (sample: WorkspaceSample): { missing: string[]; bro
     return { missing, broken: [...broken].sort() };
   }
 };
+
+// --- Records warnings ---
+
+/**
+ * The kinds of records warning, by the start of `@dbml/core`'s info message
+ * (its compiler reports them as infos, code 3085) and by this package's
+ * wording. Duplicate keys and FK violations come later; `coreInfos` leaves
+ * them out by name, and throws on any other message, so a kind this list
+ * misses fails loudly.
+ */
+const WARNING_KINDS: { kind: string; core: RegExp; ours: RegExp }[] = [
+  { kind: "notNull", core: /^NULL not allowed for NOT NULL column/, ours: /is not null and has no default/ },
+  { kind: "enum", core: /^Invalid enum value/, ours: /is not a value of enum/ },
+  { kind: "numeric", core: /^Invalid numeric value/, ours: /takes a number, not/ },
+  { kind: "integer", core: /^Invalid integer value/, ours: /takes an integer, not/ },
+  { kind: "precision", core: /^Numeric value .* exceeds precision/, ours: / digits?; column / },
+  { kind: "scale", core: /^Numeric value .* exceeds scale/, ours: / decimal places?; column / },
+  { kind: "boolean", core: /^Invalid boolean value/, ours: /takes a boolean, not/ },
+  { kind: "datetime", core: /^Invalid datetime value/, ours: /takes a date or time, not/ },
+  { kind: "string", core: /^Invalid string value/, ours: /takes a string, not/ },
+  { kind: "length", core: /^String value for column .* exceeds maximum length/, ours: / bytes; column / },
+];
+/** `@dbml/core`'s infos this package doesn't produce yet: duplicate keys and FK violations. */
+const LATER_INFOS = /^(Duplicate |FK violation|NULL in |.*: Column `)/;
+
+const kindOf = (message: string, side: "core" | "ours"): string => {
+  const found = WARNING_KINDS.find((entry) => entry[side].test(message));
+  if (!found) throw new Error(`no warning kind for ${side} message ${JSON.stringify(message)}`);
+  return found.kind;
+};
+
+/**
+ * `@dbml/core`'s records infos for `files` (the first is the entry), read
+ * through its own compiler (`Parser#DBMLCompiler`), as a set of
+ * `path|kind|line|column` keys (1-based). The compiler interprets every file,
+ * and an imported file's records may come more than once: a set takes them
+ * once.
+ */
+export const coreInfos = (files: Record<string, string>): Set<string> => {
+  const parser = new Parser() as Parser & {
+    DBMLCompiler: {
+      interpretProject(): {
+        getInfos(): {
+          code: number;
+          diagnostic: string;
+          filepath: { absolute: string };
+          nodeOrToken: { startPos: { line: number; column: number } };
+        }[];
+      };
+    };
+  };
+  for (const [path, text] of Object.entries(files)) parser.setDbmlSource(path, text);
+  const keys = new Set<string>();
+  for (const info of parser.DBMLCompiler.interpretProject().getInfos()) {
+    // 3038: a ref whose operator doesn't fit its columns (a nullable column under `>`), which isn't a records warning.
+    if (info.code === 3038) continue;
+    if (info.code !== 3085) throw new Error(`unexpected @dbml/core info ${info.code}: ${info.diagnostic}`);
+    if (LATER_INFOS.test(info.diagnostic) && !WARNING_KINDS.some((entry) => entry.core.test(info.diagnostic))) continue;
+    const { line, column } = info.nodeOrToken.startPos;
+    keys.add(`${info.filepath.absolute}|${kindOf(info.diagnostic, "core")}|${line + 1}|${column + 1}`);
+  }
+  return keys;
+};
+
+/** This package's warnings as `coreInfos` keys. */
+export const warningKeys = (warnings: readonly { path: string; error: ParseError }[]): Set<string> =>
+  new Set(
+    warnings.map(({ path, error }) => `${path}|${kindOf(error.msg, "ours")}|${error.start.row}|${error.start.col + 1}`),
+  );
+
+/**
+ * Where `resolve()`'s warnings and `@dbml/core`'s infos differ on purpose, by
+ * `RECORDS_WARNINGS` document: keys (`coreInfos`' form, path `/main.dbml`)
+ * only this package has (`ours`), and only core has (`core`). The
+ * differential checks each still holds, so an entry can't go stale.
+ */
+export const RECORDS_WARNING_DIFFERENCES: { document: string; reason: string; ours: string[]; core: string[] }[] = [
+  {
+    document: "not null without a default",
+    reason:
+      "A leading empty field (`, 2, 3`): the warning is the same, but here it is at the field, at the row's " +
+      "start; `@dbml/core` puts it at the end of the row before.",
+    ours: ["/main.dbml|notNull|14|3"],
+    core: ["/main.dbml|notNull|13|27"],
+  },
+  {
+    document: "a capitalized true or false as an enum member",
+    reason:
+      "A bare `True` / `False` in an enum column: `@dbml/core` compares the word as written with the members; the " +
+      "parse stream folds it to `true` / `false`, so here it matches a member `true` and not `False`.",
+    ours: ["/main.dbml|enum|12|9"],
+    core: ["/main.dbml|enum|12|3"],
+  },
+  {
+    document: "dates ISO and core read differently",
+    reason:
+      "ISO 8601 forms `@dbml/core` (through Luxon's `fromISO`) takes as a date or time and this package " +
+      "doesn't check for: basic format, week and ordinal dates, a comma fraction, an extended year and a " +
+      "bracketed zone. Here they draw a warning.",
+    ours: [5, 6, 7, 8, 9, 10].map((line) => `/main.dbml|datetime|${line}|3`),
+    core: [],
+  },
+];
