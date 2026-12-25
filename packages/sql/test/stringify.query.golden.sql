@@ -619,10 +619,10 @@ SELECT 1 FROM t ORDER BY a FETCH FIRST (rows) ROWS WITH TIES;
 WITH "recursive" AS (SELECT 1) SELECT 1;
 
 -- SELECT "interval" '1', a::"interval", a::"between", "row" 'x';
-SELECT "interval" '1', a::interval, a::"between", "row" 'x';
+SELECT "interval" '1', a::"interval", a::"between", "row" 'x';
 
 -- SELECT "system_user", "current_catalog", "current_schema", "collation", "isnull" FROM "similar" AS "full";
-SELECT system_user, current_catalog, current_schema, "collation", "isnull"
+SELECT "system_user", "current_catalog", "current_schema", "collation", "isnull"
 FROM "similar" AS "full";
 
 -- SELECT JSON_OBJECT('a' VALUE (x IS JSON) WITH UNIQUE KEYS), JSON((x IS JSON OBJECT) WITHOUT UNIQUE KEYS), JSON_OBJECTAGG(k VALUE (v IS JSON) WITH UNIQUE KEYS) FROM t;
@@ -725,6 +725,21 @@ GROUP BY
   ROLLUP ((aaaa + bbbb IS NULL)),
   CUBE ((aaaa + bbbb = ANY (ARRAY[1, 2]))),
   GROUPING SETS ((-aaaaaaaaaaaaaaaaaaaaaa AT TIME ZONE 'utc'));
+
+-- SELECT x::"varchar", x::"numeric", x::"time", x::"timestamp", x::"json", x::varchar, x::json
+SELECT
+  x::"varchar",
+  x::"numeric",
+  x::"time",
+  x::"timestamp",
+  x::"json",
+  x::varchar,
+  x::json;
+
+-- SELECT 1 FROM t GROUP BY GROUPING SETS ("rollup"(a), "cube"(b), ("rollup"(c), d)), "cube"(e)
+SELECT 1
+FROM t
+GROUP BY GROUPING SETS ("rollup"(a), "cube"(b), ("rollup"(c), d)), "cube"(e);
 
 -- WITH m AS (MERGE INTO t USING s ON true WHEN MATCHED THEN DELETE RETURNING *) SELECT * FROM m
 WITH m AS (MERGE INTO t USING s ON TRUE WHEN MATCHED THEN DELETE RETURNING *)

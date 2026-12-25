@@ -126,6 +126,9 @@ export const cases = [
   "SELECT id FROM customers WHERE lower(first_name) || ' ' || lower(middle_name) || ' ' || lower(last_name) || ' ' || lower(suffix) IN (SELECT full_name FROM vip_list WHERE active AND region = 'emea' AND tier > 2);",
   "SELECT 1 FROM t WHERE aaaaaaaaaaaaaaaaaaaaaaaaaa + bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb = ANY (ARRAY[cccccccccccccccccccc, dddddddddddddddddddddd]);",
   "SELECT a FROM t GROUP BY GROUPING SETS (aaaa + bbbb IN (1, 2), c), ROLLUP (aaaa + bbbb IS NULL), CUBE (aaaa + bbbb = ANY (ARRAY[1, 2])), GROUPING SETS (- aaaaaaaaaaaaaaaaaaaaaa AT TIME ZONE 'utc');",
+  // Quoted spellings the tree marks (README: AST conventions), each printed as written.
+  'SELECT x::"varchar", x::"numeric", x::"time", x::"timestamp", x::"json", x::varchar, x::json',
+  'SELECT 1 FROM t GROUP BY GROUPING SETS ("rollup"(a), "cube"(b), ("rollup"(c), d)), "cube"(e)',
 ];
 
 // Variants of the nested unions the printer reads (beyond expressions, FROM

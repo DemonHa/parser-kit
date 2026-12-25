@@ -268,6 +268,20 @@ export const cases: string[] = [
   "CLOSE c",
   "CLOSE ALL",
   'CLOSE "all"',
+  // Quoted spellings the tree marks (README: AST conventions), each printed as written.
+  `SET "time zone" = 'UTC'`,
+  `SET schema = 'x'`,
+  `SET "schema" = 'x'`,
+  `SET names = 'u'`,
+  "SET names TO DEFAULT",
+  `SET "session authorization" = 'u'`,
+  'SET "xml option" = document',
+  `SET "transaction snapshot" = 'x'`,
+  'RESET "all"',
+  'RESET "time zone"',
+  'RESET "session authorization"',
+  'SHOW "time zone"',
+  'SHOW "transaction isolation level"',
 ];
 
 // Variants of the nested unions the family's printer reads, so P4 reports one

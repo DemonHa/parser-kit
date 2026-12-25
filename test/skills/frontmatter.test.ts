@@ -252,10 +252,17 @@ describe("sync-skill-versions.mjs", () => {
       `${read(root, sqlSkill)}\nA new method ${UNRELEASED}.\n\`"kind"\` (unreleased; \`a\` or \`b\`)\n`,
     );
     const dbmlBefore = read(root, dbmlSkill);
+    // The markers the skills already hold on main count too: a pending
+    // changeset's skill note is dated in the same release.
+    const held = (skill: string) =>
+      skills()
+        .flatMap((s) => s.files)
+        .filter((f) => f.rel.startsWith(`${SKILLS_DIR}/${skill}/`))
+        .reduce((n, f) => n + (f.text.match(new RegExp(UNRELEASED_MARKER.source, "gi"))?.length ?? 0), 0);
 
     expect(syncSkillVersions(root)).toEqual([
-      { skill: "parser-kit-core", from: current.core, to: "9.1.0", markers: 2 },
-      { skill: "parser-kit-sql", from: current.sql, to: "9.0.1", markers: 2 },
+      { skill: "parser-kit-core", from: current.core, to: "9.1.0", markers: 2 + held("parser-kit-core") },
+      { skill: "parser-kit-sql", from: current.sql, to: "9.0.1", markers: 2 + held("parser-kit-sql") },
     ]);
     expect(read(root, coreRecipes)).toContain("- `newThing` (since 9.1.0)\n- `other` (since 9.1.0)\n");
     expect(read(root, coreRecipes)).not.toContain(UNRELEASED);
