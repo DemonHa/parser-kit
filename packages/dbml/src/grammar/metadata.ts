@@ -54,7 +54,7 @@ export interface Metadata {
   span: Span;
 }
 
-const TARGETS: Readonly<Record<string, MetadataTarget>> = {
+export const TARGETS: Readonly<Record<string, MetadataTarget>> = {
   table: "table",
   column: "column",
   tablegroup: "tableGroup",
@@ -65,7 +65,7 @@ const TARGETS: Readonly<Record<string, MetadataTarget>> = {
 type KnownValue = "string" | "color" | "color or none";
 
 /** Each kind's known keys and the one type each takes; any other key is free. */
-const KNOWN_KEYS: Readonly<Record<MetadataTarget, Readonly<Record<string, KnownValue>>>> = {
+export const KNOWN_KEYS: Readonly<Record<MetadataTarget, Readonly<Record<string, KnownValue>>>> = {
   table: { note: "string", headercolor: "color" },
   column: { note: "string" },
   tableGroup: { note: "string", color: "color" },

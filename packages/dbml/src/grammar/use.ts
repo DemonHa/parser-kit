@@ -53,7 +53,7 @@ export interface Use {
   span: Span;
 }
 
-const KINDS: Readonly<Record<string, UseImportKind>> = {
+export const KINDS: Readonly<Record<string, UseImportKind>> = {
   table: "table",
   enum: "enum",
   tablepartial: "tablePartial",

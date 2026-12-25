@@ -29,7 +29,7 @@ import { reuseElement, useElement } from "./use";
 // The top level: a document is a run of elements, each led by its keyword (any
 // case). A new element kind is one line in `ELEMENTS`.
 
-const ELEMENTS = [
+export const ELEMENTS = [
   projectElement,
   tableElement,
   refElement,
