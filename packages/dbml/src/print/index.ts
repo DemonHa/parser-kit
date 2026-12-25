@@ -32,7 +32,16 @@ export interface StringifyOptions {
   width?: number;
 }
 
-const TABLE_ITEMS: ReadonlySet<string> = new Set(["column", "note", "indexes", "checks", "partialInjection"]);
+// The table-item types an input may have, besides `records` (also an element).
+// A table item the grammar adds is a compile error here until it is listed.
+const ITEM_TYPES: Record<Exclude<TableItem["type"], "records">, true> = {
+  column: true,
+  note: true,
+  indexes: true,
+  checks: true,
+  partialInjection: true,
+};
+const TABLE_ITEMS: ReadonlySet<string> = new Set(Object.keys(ITEM_TYPES));
 
 const unitOf = (indent: number | string | undefined): string => {
   if (indent === undefined) return "  ";

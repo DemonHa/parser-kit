@@ -3,14 +3,16 @@ import { resolve } from "node:path";
 import { createInputStream } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
 import type { DbmlDocument, Setting, Value } from "../src/ast";
-import { COLUMN_SETTINGS } from "../src/grammar/column";
+import { COLUMN_SETTINGS, PARTIAL_COLUMN_SETTINGS } from "../src/grammar/column";
 import type { SettingsSpec } from "../src/grammar/common";
 import { ENUM_VALUE_SETTINGS } from "../src/grammar/enum";
 import { TABLE_GROUP_SETTINGS } from "../src/grammar/group";
 import { CHECK_SETTINGS, INDEX_SETTINGS } from "../src/grammar/indexes";
 import { STICKY_NOTE_SETTINGS } from "../src/grammar/note";
 import { TABLE_PARTIAL_SETTINGS } from "../src/grammar/partial";
+import { ELEMENT_KEYS } from "../src/grammar/project";
 import { RECORDS_SETTINGS } from "../src/grammar/records";
+import { REF_SETTINGS } from "../src/grammar/ref";
 import { TABLE_SETTINGS } from "../src/grammar/table";
 import { dbml, dbmlLexer } from "../src/index";
 import { PROJECT_RESERVED_KEYS } from "../src/print/elements";
@@ -29,6 +31,8 @@ type Any = any;
 
 const SPECS: [keyof typeof CONTEXTS, SettingsSpec][] = [
   ["column", COLUMN_SETTINGS],
+  ["partialColumn", PARTIAL_COLUMN_SETTINGS],
+  ["ref", REF_SETTINGS],
   ["table", TABLE_SETTINGS],
   ["tablePartial", TABLE_PARTIAL_SETTINGS],
   ["enumValue", ENUM_VALUE_SETTINGS],
@@ -45,11 +49,6 @@ describe("settings contexts", () => {
     expect([...context.flags].sort()).toEqual(Object.keys(spec.flags).sort());
     expect([...context.values].sort()).toEqual(Object.keys(spec.values).sort());
     expect(context.custom).toBe(spec.custom);
-  });
-
-  it("gives a partial's column the column's settings less dep", () => {
-    expect(CONTEXTS.partialColumn.flags).toEqual(CONTEXTS.column.flags);
-    expect([...CONTEXTS.partialColumn.values].sort()).toEqual(CONTEXTS.column.values.filter((k) => k !== "dep").sort());
   });
 });
 
@@ -205,6 +204,10 @@ describe("values each position takes", () => {
     }
     expect(problems).toEqual([]);
   });
+});
+
+it("reserves the Project body's element keywords and note", () => {
+  expect([...PROJECT_RESERVED_KEYS].sort()).toEqual([...ELEMENT_KEYS, "note"].sort());
 });
 
 it("reserves the Project keys the Project body doesn't read as a property", () => {
