@@ -780,11 +780,14 @@ export const statement: fc.Arbitrary<string> = fc.oneof(
         name,
         fc.option(list(name, 1, 3), OPT),
         // A query led by VALUES takes no tail or set operation in INSERT here
-        // (the README's "Not yet supported"), so such a source is bare rows.
+        // (the README's "Not yet supported"), so the source is a query led by
+        // something else, bare VALUES rows built as such, or DEFAULT VALUES.
         fc.oneof(
-          query.map((q) =>
-            q.startsWith("values") ? q.replace(/\)( (order|limit|fetch|for|union|intersect|except)\b.*)$/s, ")") : q,
-          ),
+          query.filter((q) => !q.startsWith("values")),
+          fc
+            .integer({ min: 1, max: 3 })
+            .chain((width) => list(list(expression, width, width), 1, 2))
+            .map((rows) => `values ${rows.map((r) => `(${r.map((e) => e.t).join(", ")})`).join(", ")}`),
           fc.constant("default values"),
         ),
         fc.oneof(

@@ -26,12 +26,19 @@ import { STRINGIFY_OPTIONS } from "./stringify-options";
 // Text the parser rejects fails first, with "doesn't parse": triage it against
 // the grammar before changing the generator (see `arbitraries.ts`).
 
-const overridden = process.env.PROPERTY_RUNS !== undefined;
-const SEED = Number(process.env.PROPERTY_SEED ?? 20261225);
-const run = (numRuns: number): fc.Parameters<[string]> => ({
-  seed: SEED,
-  numRuns: overridden ? Number(process.env.PROPERTY_RUNS) : numRuns,
-});
+/** An integer environment variable, at least `min`, or undefined when unset. */
+const envInt = (name: string, min: number): number | undefined => {
+  const raw = process.env[name];
+  if (raw === undefined) return undefined;
+  const value = Number(raw);
+  if (raw.trim() === "" || !Number.isInteger(value) || value < min)
+    throw new Error(`${name} must be an integer ≥ ${min}, not ${JSON.stringify(raw)}`);
+  return value;
+};
+const RUNS = envInt("PROPERTY_RUNS", 1);
+const overridden = RUNS !== undefined;
+const SEED = envInt("PROPERTY_SEED", Number.MIN_SAFE_INTEGER) ?? 20261225;
+const run = (numRuns: number): fc.Parameters<[string]> => ({ seed: SEED, numRuns: RUNS ?? numRuns });
 const TIMEOUT = overridden ? 0 : undefined;
 
 /** The statements `sql` parses to; a generator or grammar problem if it doesn't parse. */
