@@ -8,7 +8,17 @@ import { functionQualified, isColNameKeyword, kw, quoted, typeQualified } from "
 // (`["double precision"]`), keyed by their lead word. A part holding one of
 // these is written as the words; quoted, it would be one name looked up as
 // written, which is what `quoted` records.
-const MULTI_WORD_LEADS = new Set(["double", "character", "char", "national", "bit", "timestamp", "time", "interval"]);
+const MULTI_WORD_LEADS = new Set([
+  "double",
+  "character",
+  "char",
+  "national",
+  "nchar",
+  "bit",
+  "timestamp",
+  "time",
+  "interval",
+]);
 const isMultiWord = (part: string): boolean => {
   const space = part.indexOf(" ");
   return space > 0 && MULTI_WORD_LEADS.has(part.slice(0, space)) && /^[a-z ]+$/.test(part);

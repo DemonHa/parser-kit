@@ -6823,6 +6823,7 @@ describe("PostgreSQL multi-word type names", () => {
     // Listed before the bare `national char`, so the greedy match takes the
     // longer spelling rather than choking on the leftover `varying`.
     expect(colType("national char varying(3)")).toEqual(ct(["national char varying"], { args: [3] }));
+    expect(colType("nchar varying(5)")).toEqual(ct(["nchar varying"], { args: [5] }));
     expect(colType("bit varying(4)")).toEqual(ct(["bit varying"], { args: [4] }));
     expect(colType("timestamp with time zone")).toEqual(ct(["timestamp with time zone"]));
     expect(colType("timestamp without time zone")).toEqual(ct(["timestamp without time zone"]));
@@ -6855,6 +6856,7 @@ describe("PostgreSQL multi-word type names", () => {
     expect(castType("a::timestamp(3) with time zone")).toEqual(ct(["timestamp with time zone"], { args: [3] }));
     // A trailing INTERVAL field now belongs to the type name, as it does in PG.
     expect(castType("x::interval day")).toEqual(ct(["interval day"]));
+    expect(castType("x::nchar varying(3)")).toEqual(ct(["nchar varying"], { args: [3] }));
   });
 
   it("only extends a bare, unqualified lead word", () => {
@@ -6931,6 +6933,7 @@ describe("PostgreSQL multi-word type names", () => {
     // `precision`.
     expect(fnArgs("double precision")).toEqual([arg({ type: ct(["double precision"]) })]);
     expect(fnArgs("timestamp with time zone")).toEqual([arg({ type: ct(["timestamp with time zone"]) })]);
+    expect(fnArgs("nchar varying")).toEqual([arg({ type: ct(["nchar varying"]) })]);
     // A name in front of one still works, and used to fail outright.
     expect(fnArgs("a double precision")).toEqual([arg({ name: "a", type: ct(["double precision"]) })]);
     expect(fnArgs("a timestamp with time zone")).toEqual([arg({ name: "a", type: ct(["timestamp with time zone"]) })]);

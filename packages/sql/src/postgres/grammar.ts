@@ -4469,6 +4469,7 @@ const MULTI_WORD_TYPES: ReadonlyMap<string, readonly (readonly string[])[]> = ne
   ["character", [["varying"]]],
   ["char", [["varying"]]],
   ["national", [["character", "varying"], ["char", "varying"], ["character"], ["char"]]],
+  ["nchar", [["varying"]]],
   ["bit", [["varying"]]],
   [
     "timestamp",
