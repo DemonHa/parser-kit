@@ -3772,6 +3772,19 @@ describe("PostgreSQL GROUP BY ROLLUP / CUBE / GROUPING SETS", () => {
     ]);
   });
 
+  it("reads an element that starts with a parenthesis and goes on as an expression", () => {
+    // `(a) + b` is one expression, not the column group `(a)`: PostgreSQL reads
+    // an element as a group only when its `)` ends the element.
+    const plus = { kind: "binary", op: "+", left: name("a"), right: name("b") };
+    expect(groupBy("CUBE ((a) + b)")).toEqual([{ kind: "cube", args: [[plus]] }]);
+    expect(groupBy("ROLLUP ((a) + b, c)")).toEqual([{ kind: "rollup", args: [[plus], [name("c")]] }]);
+    expect(groupBy("GROUPING SETS ((a) + b, (c))")).toEqual([{ kind: "groupingSets", sets: [[plus], [name("c")]] }]);
+    // A group stays a group, the empty one included.
+    expect(groupBy("CUBE ((a, b), (c), ())")).toEqual([
+      { kind: "cube", args: [[name("a"), name("b")], [name("c")], []] },
+    ]);
+  });
+
   it("keeps rollup/cube/grouping unreserved as names and functions", () => {
     // `cube` with no following `(` is an ordinary column; `grouping(a)` is a call.
     expect(groupBy("cube")).toEqual([name("cube")]);

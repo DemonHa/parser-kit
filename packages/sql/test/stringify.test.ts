@@ -24,6 +24,7 @@ import * as objects from "./stringify-cases/objects";
 import * as query from "./stringify-cases/query";
 import * as roles from "./stringify-cases/roles";
 import * as tables from "./stringify-cases/tables";
+import { STRINGIFY_OPTIONS, WIDTHS } from "./stringify-options";
 
 // The printer's round-trip harness, over the benchmark corpus, the parity
 // lists, the accepted PostgreSQL coverage battery rows, the statements of the
@@ -81,8 +82,6 @@ const SOURCES = [
   ]),
 ];
 
-const WIDTHS = [Number.POSITIVE_INFINITY, 80, 40, 1];
-
 // Each statement kind's family, and the kinds the families print.
 const FAMILY_OF = new Map<string, string>();
 const PRINTED_KINDS = new Set<string>();
@@ -137,14 +136,7 @@ describe("stringify round trips", () => {
     expect([...skipped.keys()].filter((kind) => PRINTED_KINDS.has(kind) || !FAMILY_OF.has(kind))).toEqual([]);
   });
 
-  const options: StringifyOptions[] = [
-    ...WIDTHS.map((width) => ({ width })),
-    { keywordCase: "lower", identifierQuote: "always", strings: "escape" },
-    { width: 40, keywordCase: "lower", identifierQuote: "always", strings: "escape", indent: "\t" },
-    { semicolons: "never" },
-    { semicolons: "between", width: 40, indent: 4 },
-  ];
-  for (const o of options) {
+  for (const o of STRINGIFY_OPTIONS) {
     it(`P1: parses back to the same tree with ${JSON.stringify({ ...o, width: String(o.width) })}`, () => {
       const failures: string[] = [];
       for (const { source, stmt } of printable) {
