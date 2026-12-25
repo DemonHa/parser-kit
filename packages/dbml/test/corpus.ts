@@ -3532,4 +3532,225 @@ records t(a, b) {
 }
 `,
   },
+  {
+    name: "primary keys",
+    dbml: `Table a {
+  id int [pk]
+  v int
+}
+records a(id, v) {
+  1, 1
+  1, 2
+  null, 3
+  , 4
+}
+Table b {
+  x int [pk]
+  y int [pk]
+}
+records b(x, y) {
+  1, 1
+  1, 2
+}
+Table c {
+  x int
+  y int [default: 0]
+  z int
+  indexes {
+    (x, y) [pk]
+  }
+}
+records c(x, z) {
+  1, 1
+  1, 2
+  null, 3
+}
+Table d {
+  k int [pk, increment]
+  v int
+}
+records d(k, v) {
+  1, 1
+  1, 2
+}
+Table e {
+  k int [pk]
+  j int [pk]
+  v int
+}
+records e(v) {
+  1
+  2
+}
+Table f {
+  k int [pk]
+  v int
+}
+records f(v) {
+}
+`,
+  },
+  {
+    name: "unique keys",
+    dbml: `Table a {
+  u int [unique]
+  w int [unique, default: 7]
+  x int
+  y int
+  e varchar
+  indexes {
+    (x, y) [unique]
+    (x, \`lower(e)\`) [unique]
+    \`lower(e)\` [unique]
+  }
+}
+records a(u, x, y, e) {
+  1, 1, 1, 'a'
+  1, 1, 1, 'b'
+  null, 2, 2, 'c'
+  null, 3, null, 'd'
+}
+Table b {
+  u varchar [unique]
+  i int [unique]
+  t bool [unique]
+}
+records b(u, i, t) {
+  '1', 1, true
+  1, '1', 1
+  'a', 1.50, 'yes'
+  'b', 1.5, 'y'
+}
+`,
+  },
+  {
+    name: "foreign keys by operator",
+    dbml: `Table a {
+  id int [pk]
+}
+records a(id) {
+  1
+  2
+}
+Table b {
+  id int [pk]
+  one int [ref: - a.id]
+  many int [ref: > a.id]
+  few int [ref: < a.id]
+  both int [ref: <> a.id]
+}
+records b(id, one, many, few, both) {
+  1, 1, 1, 1, 1
+  2, 9, 9, 9, 9
+  3, null, null, null, null
+}
+Table c {
+  id int [pk]
+  a_id int
+  x int
+  y int
+}
+Ref: c.a_id - a.id
+Ref: a.id < c.x
+Ref: c.y <> a.id
+records c(id, a_id, x, y) {
+  1, 1, 1, 1
+  2, 9, 9, 9
+  3, null, null, null
+}
+`,
+  },
+  {
+    name: "foreign keys that are optional",
+    dbml: `Table a {
+  id int [pk]
+}
+records a(id) {
+  1
+}
+Table b {
+  id int [pk]
+  p int
+  q int
+  r int
+}
+Ref: b.p >? a.id
+Ref: b.q ?> a.id
+Ref: b.r ?<>? a.id
+records b(id, p, q, r) {
+  1, 9, 9, 9
+  2, null, null, null
+}
+`,
+  },
+  {
+    name: "foreign keys: composite, defaults, a partial, no records",
+    dbml: `TablePartial owned {
+  owner int [ref: > a.id]
+}
+Table a {
+  id int [pk]
+  x int
+  y int
+}
+records a(id, x, y) {
+  1, 1, 1
+}
+Table b {
+  id int [pk]
+  x int
+  y int [default: 1]
+  ~owned
+}
+Ref: b.(x, y) > a.(x, y)
+records b(id, x, y) {
+  1, 1, null
+  2, 2, 1
+}
+Table n {
+  id int [pk]
+}
+Table m {
+  id int [pk]
+  n_id int [ref: > n.id]
+}
+records m(id, n_id) {
+  1, 5
+}
+Table s.n {
+  id int [pk]
+}
+Table k {
+  id int [pk]
+  n_id int [ref: > s.n.id]
+}
+records k(id, n_id) {
+  1, 5
+}
+`,
+  },
+  {
+    name: "keys on dates, enums and defaults",
+    dbml: `Enum e {
+  a
+}
+Table t {
+  d date [pk]
+  v e [unique]
+  w varchar [unique, default: 1]
+  x int [unique]
+}
+records t(d, v, x) {
+  '2020-01-01', 'a', 1
+  '1/1/2020', 'a', 2
+}
+Table u {
+  k e [pk]
+}
+records u(k) {
+  e.a
+  e.a
+}
+`,
+  },
 ];

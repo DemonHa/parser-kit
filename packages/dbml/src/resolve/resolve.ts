@@ -63,6 +63,18 @@ import type {
 
 const PUBLIC = "public";
 
+/**
+ * `warnings` with a repeat (the same message at the same place: a column that
+ * is `pk` and in a `pk` index, or a workspace file's passes) left out.
+ */
+export const once = <T extends { start: Position; msg: string }>(warnings: T[]): T[] => {
+  const seen = new Set<string>();
+  return warnings.filter(({ start, msg }) => {
+    const id = `${start.row}:${start.col}:${msg}`;
+    return !seen.has(id) && Boolean(seen.add(id));
+  });
+};
+
 /** Resolves a parsed document: its model, and the semantic errors and the warnings, each in source order. */
 export function resolveDocument(doc: DbmlDocument): {
   model: DbmlModel;
@@ -75,7 +87,7 @@ export function resolveDocument(doc: DbmlDocument): {
     list.push(new ParseError(msg, span.start, span.end));
   const model = resolveWith(doc, into(errors), undefined, into(warnings));
   for (const list of [errors, warnings]) list.sort((a, b) => a.start.row - b.start.row || a.start.col - b.start.col);
-  return { model, errors, warnings };
+  return { model, errors, warnings: once(warnings) };
 }
 
 /** Kinds of declaration a name may refer to across files. */
@@ -108,12 +120,14 @@ export interface FileScope {
 /**
  * Resolves `doc`, reporting errors through `report` and warnings (what
  * `@dbml/core`'s compiler reports as infos: records values that don't fit
- * their column) through `warn`; with a `scope`, as one file of a workspace.
+ * their column, repeated or missing keys, refs to values that aren't there)
+ * through `warn`, flagging ref warnings, which a workspace takes from any
+ * file; with a `scope`, as one file of a workspace.
  */
 export const resolveWith = (doc: DbmlDocument, report: Report, scope?: FileScope, warn: Report = () => {}): DbmlModel =>
   new Resolver(doc, report, scope, warn).run();
 
-export type Report = (msg: string, span: Span) => void;
+export type Report = (msg: string, span: Span, fk?: boolean) => void;
 
 /**
  * A copy of an AST value or span, so the model shares no object with the tree:
@@ -168,6 +182,10 @@ class Resolver {
    * Metadata only by the same schema.
    */
   private readonly stickies = new Map<string, { note: ModelStickyNote; schema: string }>();
+  /** Each table's records rows that take part in key and FK checks (none with an error), with their values. */
+  private readonly keyRows = new Map<ModelTable, KeyRow[]>();
+  /** Primary key indexes made from two or more `pk` columns, and the columns that lost their `pk` flag to one. */
+  private readonly madePk = new WeakSet<object>();
   /** Every schema a table, an enum or a sticky note was written in, and `public`. */
   private readonly schemaNames = new Set<string>([PUBLIC]);
 
@@ -233,6 +251,13 @@ class Resolver {
       stickyNotes: this.stickyNotes(of("stickyNote")),
       diagramViews: this.diagramViews(of("diagramView")),
     };
+    checkKeys(
+      built.map((entry) => entry.table),
+      model.refs,
+      (table) => this.keyRows.get(table) ?? [],
+      this.madePk,
+      this.warn,
+    );
     for (const metadata of of("metadata")) this.applyMetadata(metadata);
     // A single document's imports aren't loaded: each is reported, and the
     // rest resolves as if it imported nothing.
@@ -573,7 +598,7 @@ class Resolver {
       const pk = items.filter((item): item is Column => item.type === "column" && isPk(item));
       const names = [...new Set(pk.map((column) => column.name.value))];
       if (names.length < 2) return result;
-      result.push({
+      const made: ModelIndex = {
         columns: names.map((name) => ({ kind: "column", value: name, order: null })),
         name: null,
         type: null,
@@ -581,9 +606,14 @@ class Resolver {
         pk: true,
         note: null,
         source: this.source(span),
-      });
+      };
+      result.push(made);
+      this.madePk.add(made);
       for (const column of table.columns)
-        if (column.partial === partial && names.includes(column.name)) column.pk = false;
+        if (column.partial === partial && names.includes(column.name)) {
+          column.pk = false;
+          this.madePk.add(column);
+        }
       return result;
     };
     table.indexes = [
@@ -731,6 +761,15 @@ class Resolver {
         source: this.source(records.span),
       };
       table.records = block;
+      this.keyRows.set(
+        table,
+        records.rows.flatMap((row, index) =>
+          // A row with an error anywhere, like one with the wrong field count, takes no part in key and ref checks.
+          quiet.has(row) || row.fields.some((field) => quiet.has(field))
+            ? []
+            : [{ fields: row.fields, values: block.rows[index]!.values, block: records.span }],
+        ),
+      );
     }
   }
 
@@ -1606,6 +1645,143 @@ const recordValue = (
     }
   }
   return asWritten;
+};
+
+// --- Keys in records ---
+
+/** A records row that takes part in key checks; `block` is its records block's span (the AST's, which a workspace can place). */
+type KeyRow = { fields: RecordField[]; values: ModelRecordValue[]; block: Span };
+
+/** A ref side's bounds as `@dbml/core` reads its cardinality: `*` is one or more. */
+const bounds = (cardinality: Cardinality): [number, number | "*"] => [
+  cardinality[0] === "0" ? 0 : 1,
+  cardinality.endsWith("*") ? "*" : 1,
+];
+
+/**
+ * What `@dbml/core`'s compiler reports as infos about records against keys
+ * and refs, as warnings: primary key columns left out, `null` in a primary
+ * key, a key value in more than one row, and ref values that are `null` or
+ * that the other side's records don't have. It follows core's rules (its
+ * `validateRecords`), quirks included: see the README. `rowsOf` gives a
+ * table's rows that take part (none with an error), and `madePk`
+ * the primary key indexes the model made of two or more `pk` columns, with
+ * the columns that lost their flag to them.
+ */
+const checkKeys = (
+  tables: readonly ModelTable[],
+  refs: readonly ModelRef[],
+  rowsOf: (table: ModelTable) => KeyRow[],
+  madePk: WeakSet<object>,
+  warn: Report,
+) => {
+  /** Each column's value in a row, as core keys it: missing or `null` takes the default, and `e.a` keeps none. */
+  const values = (table: ModelTable, row: KeyRow, columns: readonly ModelColumn[]) =>
+    columns.map((column) => {
+      const index = table.records!.columns.indexOf(column.name);
+      const value =
+        index < 0 ? undefined : row.fields[index]!.kind === "enumConstant" ? null : row.values[index]!.value;
+      return value == null && column.default ? ("value" in column.default ? column.default.value : null) : value;
+    });
+  /** Whether one of `columns` is `null` or missing in a row, with no default. */
+  const empty = (table: ModelTable, row: KeyRow, columns: readonly ModelColumn[]) =>
+    values(table, row, columns).some((value, index) => value == null && !columns[index]!.default);
+  /** The fields a warning is at: the columns' own in the row, or else every field. */
+  const at = (table: ModelTable, row: KeyRow, columns: readonly ModelColumn[]) => {
+    const own = columns.flatMap((column) => row.fields[table.records!.columns.indexOf(column.name)] ?? []);
+    return own.length > 0 ? own : row.fields;
+  };
+  /** One item as it is, or more in parentheses. */
+  const tuple = (list: string[]) => (list.length === 1 ? list[0]! : `(${list.join(", ")})`);
+  const names = (table: ModelTable, columns: readonly ModelColumn[]) =>
+    tuple(columns.map((column) => display(table.schema, `${table.name}.${column.name}`)));
+  const shownKey = (table: ModelTable, row: KeyRow, columns: readonly ModelColumn[]) =>
+    tuple(values(table, row, columns).map((value) => JSON.stringify(value ?? null)));
+  /** Rows whose `key` repeats another's, `null` or missing in `required` aside. */
+  const duplicates = (table: ModelTable, key: ModelColumn[], required: ModelColumn[], rows: KeyRow[], what: string) => {
+    const groups = new Map<string, KeyRow[]>();
+    for (const row of rows) {
+      if (empty(table, row, required)) continue;
+      const id = shownKey(table, row, key);
+      groups.set(id, [...(groups.get(id) ?? []), row]);
+    }
+    for (const group of groups.values())
+      if (group.length > 1)
+        for (const row of group)
+          for (const field of at(table, row, key))
+            warn(`${what} ${names(table, key)} is ${shownKey(table, row, key)} in more than one row`, field.span);
+  };
+  for (const table of tables) {
+    const rows = rowsOf(table);
+    if (rows.length === 0) continue;
+    const byName = new Map(table.columns.map((column) => [column.name, column]));
+    const indexed = (pick: "pk" | "unique") =>
+      table.indexes
+        .filter((index) => index[pick] && !madePk.has(index))
+        .map((index) => index.columns.flatMap((column) => byName.get(column.value) ?? []));
+    for (const key of [
+      ...table.columns.filter((column) => column.pk || madePk.has(column)).map((column) => [column]),
+      ...indexed("pk"),
+    ]) {
+      const left = key.filter(
+        (column) => !table.records!.columns.includes(column.name) && !column.increment && !column.default,
+      );
+      if (left.length > 0) {
+        warn(`Primary key ${names(table, left)} is left out of the records, with no default`, rows[0]!.block);
+        continue;
+      }
+      const required = key.filter((column) => !column.increment && !column.default);
+      for (const row of rows)
+        if (empty(table, row, required))
+          for (const field of at(table, row, required))
+            warn(`Primary key ${names(table, required)} can't be null`, field.span);
+      if (!key.some((column) => column.increment)) duplicates(table, key, required, rows, "Primary key");
+    }
+    for (const key of [
+      ...table.columns.filter((column) => column.unique).map((column) => [column]),
+      ...indexed("unique"),
+    ])
+      duplicates(table, key, key, rows, "Unique");
+  }
+  /** One side's rows against the other's, by core's rules for a ref's side `own` against `theirs`. */
+  const check = (
+    table: ModelTable,
+    columns: ModelColumn[],
+    other: ModelTable,
+    otherColumns: ModelColumn[],
+    own: [number, number | "*"],
+    theirs: [number, number | "*"],
+  ) => {
+    const present = new Set(rowsOf(other).map((row) => shownKey(other, row, otherColumns)));
+    for (const row of rowsOf(table)) {
+      const msg = empty(table, row, columns)
+        ? theirs[0] === 0
+          ? null
+          : `Ref: ${names(table, columns)} can't be null (it refers to ${names(other, otherColumns)})`
+        : (theirs[1] === "*" && own[0] === 0 && own[1] === "*") || present.has(shownKey(table, row, columns))
+          ? null
+          : `Ref: ${names(table, columns)} is ${shownKey(table, row, columns)}, which ${names(other, otherColumns)} doesn't have`;
+      if (msg !== null) for (const field of at(table, row, columns)) warn(msg, field.span, true);
+    }
+  };
+  // `@dbml/core` doesn't find a table outside `public` that has no records block: such a ref goes unchecked.
+  const byKey = new Map(
+    tables
+      .filter((table) => table.records || table.schema === PUBLIC)
+      .map((table) => [key(table.schema, table.name), table]),
+  );
+  for (const ref of refs) {
+    // Core orders an inline ref's ends as (referenced, own column).
+    const [first, second] = ref.inline ? [ref.endpoints[1], ref.endpoints[0]] : ref.endpoints;
+    const a = byKey.get(key(first.schema, first.table));
+    const b = byKey.get(key(second.schema, second.table));
+    if (!a || !b) continue;
+    const aColumns = first.columns.flatMap((name) => a.columns.find((column) => column.name === name) ?? []);
+    const bColumns = second.columns.flatMap((name) => b.columns.find((column) => column.name === name) ?? []);
+    const [x, y] = [bounds(first.relation), bounds(second.relation)];
+    if (!((x[1] === 1 && y[0] === 0) || (x[1] !== "*" && y[1] !== "*"))) check(a, aColumns, b, bColumns, x, y);
+    if (!(y[1] === 1 && x[0] === 0)) check(b, bColumns, a, aColumns, y, x);
+  }
 };
 
 // --- Helpers ---

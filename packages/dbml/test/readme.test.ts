@@ -551,15 +551,49 @@ describe("README warnings", () => {
     expect(coreInfos({ "/main.dbml": text }).size).toBe(0);
   });
 
-  it("doesn't yet warn on a repeated primary key, which core reports", () => {
+  it("warns on a repeated primary key, as core reports it", () => {
     const text = table("  a int [pk]", "1\n  1");
+    expect(warnings(text)).toEqual([
+      'Primary key "t.a" is 1 in more than one row',
+      'Primary key "t.a" is 1 in more than one row',
+    ]);
+    expect([...coreInfos({ "/main.dbml": text })].map((key) => key.split("|")[1])).toEqual([
+      "duplicatePk",
+      "duplicatePk",
+    ]);
+  });
+  it("warns on keys and refs as the README lists them", () => {
+    const text = (records: string) =>
+      `Table a {\n  id int [pk]\n  u int [unique]\n  n int\n}\nTable b {\n  a_id int [ref: > a.id]\n}\n${records}`;
+    const kinds = (doc: string) => [...coreInfos({ "/main.dbml": doc })].map((key) => key.split("|")[1]).sort();
+    const missing = text("records a(n) {\n  1\n}\n");
+    // The skipped key is still null to the ref, which core reports too.
+    expect(warnings(missing)).toEqual([
+      'Primary key "a.id" is left out of the records, with no default',
+      'Ref: "a.id" can\'t be null (it refers to "b.a_id")',
+    ]);
+    expect(kinds(missing)).toEqual(["fkNull", "missing"]);
+    const repeated = text("records a(id, u) {\n  1, 5\n  2, 5\n}\nrecords b(a_id) {\n  1\n  2\n  3\n}\n");
+    // Core checks a `>` both ways: every `a.id` must also be in `b`.
+    expect(warnings(repeated)).toEqual([
+      'Unique "a.u" is 5 in more than one row',
+      'Unique "a.u" is 5 in more than one row',
+      'Ref: "b.a_id" is 3, which "a.id" doesn\'t have',
+    ]);
+    expect(kinds(repeated)).toEqual(["duplicateUnique", "duplicateUnique", "fkMissing"]);
+  });
+
+  it("leaves a ref into a table outside public with no records unchecked, as core does", () => {
+    const text = "Table s.a {\n  id int [pk]\n}\nTable b {\n  a_id int [ref: > s.a.id]\n}\nrecords b(a_id) {\n  3\n}\n";
     expect(warnings(text)).toEqual([]);
-    const parser = new Parser() as unknown as {
-      setDbmlSource(path: string, text: string): void;
-      DBMLCompiler: { interpretProject(): { getInfos(): { diagnostic: string }[] } };
-    };
-    parser.setDbmlSource("/main.dbml", text);
-    expect(parser.DBMLCompiler.interpretProject().getInfos()[0]!.diagnostic).toMatch(/^Duplicate PK/);
+    expect(coreInfos({ "/main.dbml": text }).size).toBe(0);
+    expect(warnings(text.replace("Table s.a", "Table a").replace("s.a.id", "a.id"))).toHaveLength(1);
+  });
+
+  it("keys a date by its text, where core keys it by its ISO form", () => {
+    const text = table("  a date [pk]", "'2020-01-01'\n  '1/1/2020'");
+    expect(warnings(text)).toEqual([]);
+    expect(coreInfos({ "/main.dbml": text }).size).toBe(2);
   });
 });
 
