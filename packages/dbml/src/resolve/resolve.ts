@@ -182,7 +182,7 @@ class Resolver {
    * Metadata only by the same schema.
    */
   private readonly stickies = new Map<string, { note: ModelStickyNote; schema: string }>();
-  /** Each table's records rows that take part in key and FK checks (no field-count error), with their values. */
+  /** Each table's records rows that take part in key and FK checks (none with an error), with their values. */
   private readonly keyRows = new Map<ModelTable, KeyRow[]>();
   /** Primary key indexes made from two or more `pk` columns, and the columns that lost their `pk` flag to one. */
   private readonly madePk = new WeakSet<object>();
