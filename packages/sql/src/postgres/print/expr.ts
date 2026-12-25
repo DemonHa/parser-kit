@@ -379,12 +379,15 @@ const chain = (e: Expr): Doc => {
     (root.kind === "param" && !fields) ||
     root.kind === "subquery";
   // A name root is a column reference, whether bare or parenthesised (before a
-  // field step), never one of the functions a lone name prints as.
+  // field step), unless it is one of the functions a lone unquoted name reads
+  // as (`current_schema`): parenthesised, it stays the function.
   const head =
     root.kind === "name"
-      ? bare
-        ? qualified(root.parts)
-        : ["(", qualified(root.parts), ")"]
+      ? root.parts.length === 1 && QUOTED_NAMES.has(root.parts[0]!) && !root.quoted
+        ? ["(", root.parts[0]!, ")"]
+        : bare
+          ? qualified(root.parts)
+          : ["(", qualified(root.parts), ")"]
       : bare
         ? printExpr(root)
         : ["(", expr(root), ")"];

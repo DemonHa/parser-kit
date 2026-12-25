@@ -273,35 +273,6 @@ const PRINTER_DIFFERENCES: PrinterDifference[] = [
     ],
     reason: "A type's array sizes and dimension count aren't in our tree, as in the row above.",
   },
-  {
-    sql: 'CREATE INDEX i ON t (nulls NULLS FIRST, a nulls, (x) "asc")',
-    paths: ["$.0.IndexStmt.indexParams.2.IndexElem.expr", "$.0.IndexStmt.indexParams.2.IndexElem.name"],
-    reason:
-      "An index element `(x)` gives the same tree as the column `x`, which the printer writes. PostgreSQL's tree has an expression for the source, but it indexes an expression that is a plain column as that column.",
-  },
-  {
-    sql: "CREATE STATISTICS (mcv) ON (a::int), (b) FROM t",
-    paths: ["$.0.CreateStatsStmt.exprs.1.StatsElem.expr", "$.0.CreateStatsStmt.exprs.1.StatsElem.name"],
-    reason:
-      "A parenthesised column `(b)` gives the same tree as the column `b`, which the printer writes. PostgreSQL's tree has an expression element for the source and a column element for the print; CREATE STATISTICS stores both as the column (same `stxkeys`, no `stxexprs`, checked on PostgreSQL 16).",
-  },
-  // Printer known limits: real meaning changes our tree can't express.
-  {
-    sql: 'CREATE INDEX i ON t USING gist (a gist_trgm_ops (siglen = 32), (a + b), (c COLLATE "C"), (d::text) DESC, (e IS NULL))',
-    paths: [
-      "$.0.IndexStmt.indexParams.2.IndexElem.expr",
-      "$.0.IndexStmt.indexParams.2.IndexElem.name",
-      "$.0.IndexStmt.indexParams.2.IndexElem.collation",
-    ],
-    reason:
-      'An index element `(c COLLATE "C")` gives the same tree as `c COLLATE "C"`, and the printer writes the second: the column with its own collation, where PostgreSQL indexes the first as an expression.',
-  },
-  {
-    sql: "(WITH a AS (SELECT 1) SELECT 2 ORDER BY 1) UNION SELECT 3;",
-    paths: ["$.0.SelectStmt.larg.withClause", "$.0.SelectStmt.withClause"],
-    reason:
-      "Our tree gives `(WITH a … SELECT …) UNION …` and `WITH a … SELECT … UNION …` the same shape, and the printer writes the second, which scopes the CTE over every arm.",
-  },
 ];
 
 // Each source once, though some sit in more than one list.

@@ -136,6 +136,9 @@ export const cases: string[] = [
   "ALTER INDEX i ATTACH PARTITION s.j",
   // Quoted spellings the tree marks (README: AST conventions), each printed as written.
   'ALTER TABLE t OWNER TO "session_user"',
+  // Parenthesised elements the tree marks, each printed as written.
+  'CREATE INDEX i ON t ((t.c COLLATE "C"), (f(c) COLLATE "C") DESC, (x))',
+  'CREATE TABLE t (c text, EXCLUDE USING gist ((c COLLATE "C") WITH =, (d) WITH &&))',
 ];
 
 // Variants of the nested unions the family's printer reads, so P4 reports one
