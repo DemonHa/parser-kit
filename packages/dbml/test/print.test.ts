@@ -63,6 +63,12 @@ describe("layout", () => {
     );
   });
 
+  it("breaks a composite Ref endpoint at the width", () => {
+    expect(print("Ref: aaaaaaa.(bbbbbbb, ccccccc) > ddddddd.(eeeeeee, fffffff)", { width: 10 })).toBe(
+      "Ref: aaaaaaa.(\n  bbbbbbb,\n  ccccccc\n) > ddddddd.(\n  eeeeeee,\n  fffffff\n)\n",
+    );
+  });
+
   it("rejects bad options with a TypeError", () => {
     const tree = dbml.parse("Table t {\n id int\n}");
     for (const options of [{ indent: -1 }, { indent: 1.5 }, { indent: "x" }, { width: 0 }, { width: Number.NaN }]) {

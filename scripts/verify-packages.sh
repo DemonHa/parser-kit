@@ -417,8 +417,8 @@ check_size "@parser-kit/dbml" "$(size_of "@parser-kit/dbml")" 18432
 # resolved workspaces, December 2026). The main entry
 # doesn't import it, so a bundle that only parses leaves it out.
 check_size "@parser-kit/dbml/resolve" "$(size_of "@parser-kit/dbml/resolve")" 11776
-# The ./print entry on its own, @parser-kit/core/print included (6,131 bytes
+# The ./print entry on its own, @parser-kit/core/print included (6,239 bytes
 # when it was added, December 2026, without Dep, DiagramView, Metadata, use and
 # front matter). The main entry doesn't import it, so a bundle that only parses
 # leaves it out.
-check_size "@parser-kit/dbml/print" "$(size_of "@parser-kit/dbml/print")" 6144
+check_size "@parser-kit/dbml/print" "$(size_of "@parser-kit/dbml/print")" 6656

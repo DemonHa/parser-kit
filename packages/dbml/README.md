@@ -8,7 +8,7 @@ A fast, typed [DBML](https://dbml.dbdiagram.io/docs/) parser for JavaScript and 
 - **Fast.** About 2× faster than `@dbml/parse`'s lex and parse stage, and 10–22× faster than `@dbml/core`'s `Parser.parse`, which also validates and builds a model. See [Benchmarks](#benchmarks).
 - **Recovers from errors.** `dbml.diagnose` reports every error it finds and keeps the rest of the document: a bad setting, line or element is dropped, not the whole file.
 - **Resolves, when you ask.** `resolve()`, on its own `@parser-kit/dbml/resolve` entry, turns a document into `@dbml/core`'s model (partials merged, aliases and refs resolved, schemas defaulted) and reports what `@dbml/core`'s validator would. See [Resolving](#resolving).
-- **Prints, too.** `stringify()`, on its own `@parser-kit/dbml/print` entry, prints a tree back to DBML text that parses back to the same tree (no comments; Dep, DiagramView, Metadata, `use` / `reuse` and front matter aren't printed yet).
+- **Prints, too.** `stringify()`, on its own `@parser-kit/dbml/print` entry, prints a tree back to DBML text that parses back to the same tree (no comments; Dep, DiagramView, Metadata, `use` / `reuse`, front matter and the `dep:` setting aren't printed yet).
 - **Typed.** Every element, table item, setting and value is a discriminated union member (`Element`, `TableItem`, `Setting`, `Value`, …), exported for `switch (node.type)` or `switch (node.kind)`.
 - **Small.** About 16 KB minified and gzipped, `@parser-kit/core` included, with no other dependencies. `resolve()` adds about 11 KB, and only to bundles that import it.
 - **Dual ESM / CommonJS**, with type declarations. Node 18 or later.
@@ -314,7 +314,7 @@ for (const error of errors) console.log(error.message);
 
 - Architecture files (front matter with `diagram_type: arch`): the front matter is read, the elements are an error.
 - `@dbml/core`'s warnings, such as a records value that doesn't fit its column's type, a `null` in a `not null` column, or a repeated primary key value.
-- Printing Dep, DiagramView, Metadata, `use` / `reuse` and front matter (`stringify` throws `NotPrintableError` for them).
+- Printing Dep, DiagramView, Metadata, `use` / `reuse`, front matter and the `dep:` setting (`stringify` throws `NotPrintableError` for them).
 - Keeping comments in the AST.
 
 ## Benchmarks

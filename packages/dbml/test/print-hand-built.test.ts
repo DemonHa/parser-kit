@@ -245,6 +245,17 @@ describe("the typed error, one rule at a time, next to a valid neighbour", () =>
       "bad-setting",
     ],
     [
+      "an unknown referential action",
+      () => edit("Ref: a.b > c.d [delete: cascade]", (t) => (t.elements[0].settings[0].action = "foo")),
+      "bad-setting",
+    ],
+    ["an unknown relation", () => edit("Ref: a.b > c.d", (t) => (t.elements[0].relation.op = "=>")), "bad-ref"],
+    [
+      "an unknown relation in an inline ref",
+      () => edit("Table t {\n id int [ref: > u.id]\n}", (t) => (col(t).settings[0].relation.op = "=")),
+      "bad-ref",
+    ],
+    [
       "a composite inline ref",
       () =>
         edit("Table t {\n id int [ref: > u.id]\n}", (t) =>

@@ -57,7 +57,7 @@ The layout below is where code goes; a new construct follows it.
     (`model.ts`). It imports the AST's types and `ParseError`, never the
     grammar, so that a bundle that only parses leaves it out, and the
     grammar never imports it.
-- `print/` — the `@parser-kit/dbml/print` entry (`index.ts`: `stringify`,
+  - `print/` — the `@parser-kit/dbml/print` entry (`index.ts`: `stringify`,
     `NotPrintableError`, the options): `context.ts` (the error, the layout
     state and helpers), `values.ts` (names, strings, numbers, values, and the
     checks on fields printed verbatim), `settings.ts` (each settings list's

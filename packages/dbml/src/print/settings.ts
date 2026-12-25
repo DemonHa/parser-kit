@@ -3,7 +3,7 @@
 // and how each setting is written.
 import { type Doc, definePrinter } from "@parser-kit/core/print";
 import type { Endpoint, Relation, Setting } from "../ast";
-import { notYet, settingsList, unprintable } from "./context";
+import { notYet, parenList, settingsList, unprintable } from "./context";
 import { bareKey, expression, name, POSITIONS, qualified, string, type ValuePosition, value } from "./values";
 
 type Kind = Setting["kind"];
@@ -140,15 +140,20 @@ export const ANY_COLUMN: SettingsContext = { ...CONTEXTS.column, values: CONTEXT
 // --- Relations and endpoints (Ref elements and `ref:` settings) ---
 
 /** `<`, `>`, `-` or `<>`, with a touching `?` for an optional side. */
-export const relation = (r: Relation): string =>
-  `${r.leftOptional === true ? "?" : ""}${r.op}${r.rightOptional === true ? "?" : ""}`;
+const RELATIONS: readonly string[] = ["<", ">", "-", "<>"];
+const ACTIONS: readonly string[] = ["cascade", "restrict", "set null", "set default", "no action"];
+
+export const relation = (r: Relation): string => {
+  if (!RELATIONS.includes(r.op)) unprintable("bad-ref", `${JSON.stringify(r.op)} isn't a relation: <, >, - or <>`, r);
+  return `${r.leftOptional === true ? "?" : ""}${r.op}${r.rightOptional === true ? "?" : ""}`;
+};
 
 /** `table.column`, `schema.table.column` or `table.(a, b)`. */
 export const endpoint = (e: Endpoint, compositeOk: boolean): Doc => {
   if (e.composite) {
     if (!compositeOk) unprintable("bad-endpoint", "An inline ref's target can't be composite", e);
     if (e.columns.length === 0) unprintable("bad-endpoint", "A composite endpoint lists at least one column", e);
-    return [qualified(e.table), ".(", e.columns.map(name).join(", "), ")"];
+    return [qualified(e.table), ".", parenList(e.columns.map(name))];
   }
   if (e.columns.length !== 1) unprintable("bad-endpoint", "An endpoint that isn't composite has exactly one column", e);
   return `${qualified(e.table)}.${name(e.columns[0]!)}`;
@@ -194,6 +199,8 @@ const printSetting = definePrinter<Setting>()("kind", {
   action: (s) => {
     if (s.on !== "delete" && s.on !== "update")
       unprintable("bad-setting", "A referential action is on delete or update", s);
+    if (!ACTIONS.includes(s.action))
+      unprintable("bad-setting", `${JSON.stringify(s.action)} isn't a referential action`, s);
     return `${s.on}: ${s.action}`;
   },
   property,
