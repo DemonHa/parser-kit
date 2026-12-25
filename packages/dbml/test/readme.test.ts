@@ -5,6 +5,7 @@ import { Parser } from "@dbml/core";
 import { createInputStream, ParseError, stripSpans } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
 import { dbml, dbmlLexer } from "../src/index";
+import { NotPrintableError, type StringifyInput, stringify } from "../src/print/index";
 import { resolve } from "../src/resolve/index";
 import { parseError } from "./helpers";
 
@@ -839,5 +840,33 @@ describe("README workspace differences from @dbml/core", () => {
 describe("README not yet supported", () => {
   it.each(["---\ndiagram_type: arch\n---\nServer api"])("rejects %j", (text) => {
     expect(accepts(text)).toBe(false);
+  });
+});
+
+describe("README: Printing DBML", () => {
+  it("prints the example as its comment says, and it reads back the same", () => {
+    const code = block("stringify(doc, { indent:");
+    const doc = dbml.parse(template(code));
+    const text = stringify(doc, { indent: "\t" });
+    expect(text).toBe(`${commentAfter(code, "const text").join("\n")}\n`);
+    expect(stripSpans(dbml.parse(text))).toEqual(stripSpans(doc));
+  });
+
+  it("holds the claims: quotes kept, a bare name quoted when needed, numbers as written, NotPrintableError", () => {
+    expect(stringify(dbml.parse('Table "users" {\n id int [default: 1.50]\n}'))).toBe(
+      'Table "users" {\n  id int [default: 1.50]\n}\n',
+    );
+    expect(stringify({ type: "partialInjection", name: { value: "has space" } })).toBe('~"has space"');
+    expect(() => stringify(dbml.parse("Table t {\n id int\n}"), { indent: "x" })).toThrow(TypeError);
+    const column: StringifyInput = {
+      type: "column",
+      name: { value: "a" },
+      dataType: { name: { schema: null, name: { value: "int" } }, args: null, arraySizes: [] },
+      settings: [{ kind: "default", value: { kind: "color", value: "#fff" } }],
+    };
+    expect(() => stringify(column)).toThrow(NotPrintableError);
+    expect(stringify(dbml.parse("Table t {\n 2fa int\n bảng int\n note int\n}"))).toBe(
+      "Table t {\n  2fa int\n  bảng int\n  note int\n}\n",
+    );
   });
 });

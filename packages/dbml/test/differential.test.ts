@@ -20,7 +20,7 @@ import {
   named,
 } from "./differential-shared";
 
-import { OPTIONS, PRINT_PENDING } from "./print-helpers";
+import { OPTIONS } from "./print-helpers";
 import { type ProjectedDocument, projectDocument } from "./projection";
 import { WORKSPACE_CORPUS, WORKSPACE_SETS } from "./workspace-corpus";
 
@@ -652,8 +652,7 @@ describe("differential: @dbml/core reads the printed corpus", () => {
   // @dbml/core binds differently shows up here.
   it.each(OPTIONS.map((options) => [JSON.stringify(options), options] as const))("under %s", (_label, options) => {
     const rejected = CORPUS.filter(
-      ({ name, dbml: source }) =>
-        !PRINT_PENDING.has(name) && (coreMergesPartials || !injectsPartial(source)) && coreParses(source),
+      ({ dbml: source }) => (coreMergesPartials || !injectsPartial(source)) && coreParses(source),
     ).flatMap(({ name, dbml: source }) => {
       const text = stringify(dbml.parse(source), options);
       return coreParses(text) ? [] : [{ name, text }];

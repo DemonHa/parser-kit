@@ -376,8 +376,198 @@ describe("the typed error, one rule at a time, next to a valid neighbour", () =>
       "bad-setting",
     ],
     // Not yet printable (M1b).
-    ["a dep setting", () => edit("Table t [dep: -> a.b] {\n a int\n}", () => {}), "not-yet-printable"],
-    ["front matter", () => edit("---\nk: v\n---\nTable t {\n a int\n}", () => {}), "not-yet-printable"],
+    // Dep.
+    [
+      "a Dep endpoint of no parts",
+      () => edit("Dep: a -> b", (t) => (t.elements[0].items[0].from.path = [])),
+      "bad-name",
+    ],
+    [
+      "a Dep endpoint of four parts",
+      () => edit("Dep: a.b.c -> d", (t) => t.elements[0].items[0].from.path.push({ value: "x" })),
+      "bad-name",
+    ],
+    ["a Dep endpoint of three parts", () => edit("Dep: s.t.c -> d", () => {}), null],
+    ["a Dep arrow that isn't one", () => edit("Dep: a -> b", (t) => (t.elements[0].items[0].arrow = "=>")), "bad-dep"],
+    [
+      "a short Dep with two edges",
+      () => edit("Dep: a -> b", (t) => t.elements[0].items.push(t.elements[0].items[0])),
+      "bad-dep",
+    ],
+    [
+      "a short Dep with a note",
+      () =>
+        edit(
+          "Dep: a -> b",
+          (t) => (t.elements[0].items[0] = { type: "note", value: { kind: "string", value: "x" }, form: "inline" }),
+        ),
+      "bad-dep",
+    ],
+    ["a Dep form neither short nor long", () => edit("Dep: a -> b", (t) => (t.elements[0].form = "medium")), "bad-dep"],
+    [
+      "a Dep value of true alone",
+      () => edit("Dep d {\n a -> b\n k: x\n}", (t) => (t.elements[0].items[1].value.value.value = "True")),
+      "bad-value",
+    ],
+    [
+      "a Dep value of null alone",
+      () => edit("Dep d {\n a -> b\n k: x\n}", (t) => (t.elements[0].items[1].value.value.value = "null")),
+      "bad-value",
+    ],
+    ["a Dep value led by true", () => edit("Dep d {\n a -> b\n k: true x\n}", () => {}), null],
+    [
+      "a quoted Dep value word",
+      () => edit("Dep d {\n a -> b\n k: x\n}", (t) => (t.elements[0].items[1].value.value.quoted = true)),
+      "bad-value",
+    ],
+    [
+      "a Dep value with two spaces",
+      () => edit("Dep d {\n a -> b\n k: x\n}", (t) => (t.elements[0].items[1].value.value.value = "a  b")),
+      "bad-value",
+    ],
+    [
+      "a Dep value that isn't words",
+      () => edit("Dep d {\n a -> b\n k: x\n}", (t) => (t.elements[0].items[1].value.value.value = "a-b")),
+      "bad-value",
+    ],
+    [
+      "a Dep property keyed note",
+      () => edit("Dep d {\n a -> b\n k: x\n}", (t) => (t.elements[0].items[1].key.value = "Note")),
+      "bad-key",
+    ],
+    [
+      "a Dep property keyed Color",
+      () => edit("Dep d {\n a -> b\n color: #fff\n}", (t) => (t.elements[0].items[1].key.value = "Color")),
+      "bad-key",
+    ],
+    [
+      "a Dep property color that isn't a color",
+      () =>
+        edit(
+          "Dep d {\n a -> b\n color: #fff\n}",
+          (t) => (t.elements[0].items[1].value = { kind: "string", value: "x" }),
+        ),
+      "bad-value",
+    ],
+    [
+      "a Dep property of two words",
+      () => edit("Dep d {\n a -> b\n k: x\n}", (t) => (t.elements[0].items[1].key.value = "a b")),
+      "bad-key",
+    ],
+    [
+      "a dep setting in a partial's column",
+      () =>
+        edit(
+          "TablePartial p {\n a int [k: 1]\n}",
+          (t) => (col(t).settings[0] = { kind: "dep", arrow: "->", target: { path: [{ value: "x" }] } }),
+        ),
+      "bad-setting",
+    ],
+    // DiagramView.
+    [
+      "an unknown DiagramView category",
+      () => edit("DiagramView v {\n Tables {}\n}", (t) => (t.elements[0].blocks[0].category = "columns")),
+      "bad-view",
+    ],
+    ["a DiagramView entry of two parts", () => edit("DiagramView v {\n Tables {\n  s.t\n }\n}", () => {}), null],
+    // Metadata.
+    [
+      "a Metadata name of four parts",
+      () => edit("Metadata Column s.t.c {\n k: 1\n}", (t) => t.elements[0].name.push({ value: "x" })),
+      "bad-name",
+    ],
+    [
+      "an unknown Metadata target",
+      () => edit("Metadata Table t {\n k: 1\n}", (t) => (t.elements[0].target = "enum")),
+      "bad-metadata",
+    ],
+    [
+      "a Metadata known key in another case",
+      () => edit("Metadata Table t {\n note: 'x'\n}", (t) => (t.elements[0].items[0].key.value = "Note")),
+      "bad-key",
+    ],
+    [
+      "a Metadata known key with the wrong value",
+      () =>
+        edit(
+          "Metadata Table t {\n headercolor: #fff\n}",
+          (t) => (t.elements[0].items[0].value = { kind: "string", value: "x" }),
+        ),
+      "bad-value",
+    ],
+    ["a Metadata note keyed on a Note target", () => edit("Metadata Note n {\n note: 'x'\n}", () => {}), null],
+    [
+      "a Metadata key of two words",
+      () => edit("Metadata Table t {\n k: 1\n}", (t) => (t.elements[0].items[0].key.value = "a b")),
+      "bad-key",
+    ],
+    // use.
+    [
+      "a double-quoted use path",
+      () => edit("use * from './a'", (t) => (t.elements[0].path.doubleQuoted = true)),
+      "bad-string",
+    ],
+    [
+      "an unknown import kind",
+      () => edit("use {\n table t\n} from './a'", (t) => (t.elements[0].imports[0].importKind = "ref")),
+      "bad-use",
+    ],
+    ["a multi-line use path", () => edit("use * from '''./a'''", () => {}), null],
+    // Front matter.
+    [
+      "a front-matter key with a colon",
+      () => edit("---\nk: v\n---\n", (t) => (t.frontMatter.entries[0].key.value = "a:b")),
+      "bad-front-matter",
+    ],
+    [
+      "an empty front-matter key",
+      () => edit("---\nk: v\n---\n", (t) => (t.frontMatter.entries[0].key.value = "")),
+      "bad-front-matter",
+    ],
+    [
+      "a front-matter key with spaces at an end",
+      () => edit("---\nk: v\n---\n", (t) => (t.frontMatter.entries[0].key.value = " k")),
+      "bad-front-matter",
+    ],
+    [
+      "a front-matter key starting ---",
+      () => edit("---\nk: v\n---\n", (t) => (t.frontMatter.entries[0].key.value = "---k")),
+      "bad-front-matter",
+    ],
+    [
+      "a front-matter value with a line break",
+      () => edit("---\nk: v\n---\n", (t) => (t.frontMatter.entries[0].value.value = "a\nb")),
+      "bad-front-matter",
+    ],
+    [
+      "a front-matter value of ---",
+      () => edit("---\nk: v\n---\n", (t) => (t.frontMatter.entries[0].value.value = "---")),
+      null,
+    ],
+    [
+      "a front-matter value with a quote at an end",
+      () => edit("---\nk: v\n---\n", (t) => (t.frontMatter.entries[0].value.value = 'a"')),
+      null,
+    ],
+    [
+      "a front-matter value with spaces at both ends",
+      () => edit("---\nk: v\n---\n", (t) => (t.frontMatter.entries[0].value.value = " a ")),
+      null,
+    ],
+    [
+      "an empty front-matter value",
+      () => edit("---\nk: v\n---\n", (t) => (t.frontMatter.entries[0].value.value = "")),
+      null,
+    ],
+    [
+      "an architecture file with elements",
+      () =>
+        edit("---\ndiagram_type: arch\n---\n", (t) => t.elements.push(dbml.parse("Table t {\n a int\n}").elements[0])),
+      "bad-front-matter",
+    ],
+    ["an architecture file", () => edit("---\ndiagram_type: Architecture\n---\n", () => {}), null],
+    ["a dep setting", () => edit("Table t [dep: -> a.b] {\n a int [dep: <- s.t.c]\n}", () => {}), null],
+    ["front matter", () => edit("---\nk: v\n---\nTable t {\n a int\n}", () => {}), null],
   ];
 
   it.each(cases)("%s", (_label, build, reason) => {
@@ -468,6 +658,12 @@ const TEMPLATES = [
   "Project PLACEHOLDER {\n}",
   "Note PLACEHOLDER.PLACEHOLDER {\n 'x'\n}",
   "records PLACEHOLDER.PLACEHOLDER(PLACEHOLDER) {\n 1\n}",
+  "Dep PLACEHOLDER: PLACEHOLDER.PLACEHOLDER.PLACEHOLDER -> PLACEHOLDER",
+  "Dep {\n PLACEHOLDER.PLACEHOLDER -> PLACEHOLDER\n}",
+  "Table t [dep: -> PLACEHOLDER.PLACEHOLDER] {\n a int [dep: <- PLACEHOLDER]\n}",
+  "DiagramView PLACEHOLDER {\n Tables {\n  PLACEHOLDER.PLACEHOLDER\n }\n Schemas {\n  PLACEHOLDER\n }\n}",
+  "Metadata Column PLACEHOLDER.PLACEHOLDER.PLACEHOLDER {\n k: 1\n}",
+  "use {\n table PLACEHOLDER.PLACEHOLDER as PLACEHOLDER\n} from './a'",
 ];
 
 /** Every `Ident` in the tree spelled PLACEHOLDER, replaced by `make()`. */
