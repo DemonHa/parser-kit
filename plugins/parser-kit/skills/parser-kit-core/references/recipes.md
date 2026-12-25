@@ -52,7 +52,7 @@ const lexer = defineLexer({
   identifier: { type: "ident", start: /[a-z_]/i, part: /[a-z0-9_-]/i, display: "a name" },
   punctuation: { type: "punc", tokens: ["\n"], display: "a new line" },
   readers: [readers.lineComment("comment", "#"), readers.number("num", { decimal: false, display: "a number" })],
-  whitespace: " \t",
+  whitespace: " \t\r", // "\r" too, so CRLF line ends work: the "\n" after it ends the statement
 });
 
 const { token } = bindTokens<TT>();
@@ -82,6 +82,7 @@ const ast = config.parse("# web tier\nservice api\n\nPORT 8080\n");
 stripSpans(ast.program); // → [{ type: "service", name: "api" }, { type: "port", number: 8080 }]
 config.parse("port http"); // throws: Expected a number but found "http"
 config.parse("service api port 80").program.length; // → 2
+config.parse("service api\r\nport 80\r\n").program.length; // → 2
 ```
 
 `caseInsensitive` keywords keep the lowercase form, so `PORT` matches `value: "port"`.

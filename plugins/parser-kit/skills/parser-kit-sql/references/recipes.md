@@ -61,7 +61,7 @@ diagnostics; // → [{ message: 'Expected a name but found "where"', range: { st
 A generic walk visits every node, so subqueries in `WHERE`, `JOIN`s and set-operation arms are covered without a case per node kind. Two traps: names a CTE defines are not tables, and `TABLE name` is a query kind of its own (`tableCmd`).
 
 ```ts
-import { type FromItem, postgres, type Query } from "@parser-kit/sql/postgres";
+import { type Copy, type FromItem, postgres, type Query } from "@parser-kit/sql/postgres";
 
 /** Calls `visit` on every object in the tree that has a `kind`. */
 function walk(node: unknown, visit: (node: { kind: string }) => void): void {
@@ -77,6 +77,7 @@ type TableRef = Extract<FromItem, { kind: "table" }>;
 /** FROM items are the only `kind: "table"` nodes that carry an `alias`. */
 const isTableRef = (node: { kind: string }): node is TableRef => node.kind === "table" && "alias" in node;
 const isTableCmd = (node: { kind: string }): node is Extract<Query, { kind: "tableCmd" }> => node.kind === "tableCmd";
+const isCopy = (node: { kind: string }): node is Copy => node.kind === "copy";
 
 function tablesRead(sql: string): string[] {
   const tables = new Set<string>();
@@ -86,6 +87,8 @@ function tablesRead(sql: string): string[] {
     for (const cte of ctes ?? []) cteNames.add(cte.name);
     if (isTableRef(node)) tables.add(node.name.join("."));
     if (isTableCmd(node)) tables.add(node.name.join("."));
+    // `COPY t TO …` reads its table; `COPY t FROM …` writes it.
+    if (isCopy(node) && node.table && node.direction === "to") tables.add(node.table.join("."));
   });
   return [...tables].filter((name) => !cteNames.has(name)).sort();
 }
@@ -98,9 +101,12 @@ const tables = tablesRead(`
   UNION ALL TABLE archive.totals
 `);
 tables; // → ["Customers", "app.blocked", "archive.totals", "orders"]
+// The walk reaches queries inside other statements too.
+tablesRead("explain analyze create table s as select * from a join b using (id)"); // → ["a", "b"]
+tablesRead("copy (select * from c) to stdout; copy d to stdout; copy e from stdin"); // → ["c", "d"]
 ```
 
-These are the tables a statement *reads*: the target of an `INSERT`, `UPDATE`, `DELETE` or `MERGE` (its `table` field) isn't included unless the statement also reads it. Names come back as written for quoted parts and folded to lower case otherwise. A name qualified with a schema is never a CTE. This sketch drops CTE names everywhere in the input, so a CTE that shadows a real table (`WITH orders AS (SELECT * FROM orders) …`) hides that table too; track CTE scope per query if that matters.
+These are the tables a statement *reads*: the target of an `INSERT`, `UPDATE`, `DELETE` or `MERGE` (its `table` field), of `CREATE TABLE … AS` and of `COPY … FROM` isn't included unless the statement also reads it. Names come back as written for quoted parts and folded to lower case otherwise. A name qualified with a schema is never a CTE. This sketch drops CTE names everywhere in the input, so a CTE that shadows a real table (`WITH orders AS (SELECT * FROM orders) …`) hides that table too; track CTE scope per query if that matters.
 
 ## Cap the rows a query returns
 
@@ -112,17 +118,22 @@ import { type Expr, postgres, type Query, type Stmt } from "@parser-kit/sql/post
 const QUERY_KINDS = new Set(["select", "values", "tableCmd", "setOp"]);
 const isQuery = (stmt: Stmt): stmt is Query => QUERY_KINDS.has(stmt.kind);
 
+function cap(query: Query, max: number): void {
+  const limit = query.limit;
+  const keep = limit?.kind === "number" && limit.raw === undefined && limit.value <= max && query.withTies !== true;
+  if (keep) return;
+  // Parsed trees are typed with spans, so a node put into one needs a span; the printer never reads it.
+  const count: Expr = { kind: "number", value: max, span: query.span };
+  query.limit = count;
+  delete query.withTies;
+}
+
 function capRows(sql: string, max: number): string {
   const stmts = postgres.parse(sql);
   for (const stmt of stmts) {
-    if (!isQuery(stmt)) continue;
-    const limit = stmt.limit;
-    const keep = limit?.kind === "number" && limit.raw === undefined && limit.value <= max && stmt.withTies !== true;
-    if (keep) continue;
-    // Parsed trees are typed with spans, so a node put into one needs a span; the printer never reads it.
-    const cap: Expr = { kind: "number", value: max, span: stmt.span };
-    stmt.limit = cap;
-    delete stmt.withTies;
+    if (isQuery(stmt)) cap(stmt, max);
+    // `COPY (query) TO …` sends the query's rows too.
+    else if (stmt.kind === "copy" && stmt.query && isQuery(stmt.query)) cap(stmt.query, max);
   }
   return postgres.stringify(stmts);
 }
@@ -133,9 +144,12 @@ capRows("select a from t union select a from u order by a", 10); // → "SELECT 
 capRows("delete from t where id = 1", 10); // → "DELETE FROM t WHERE id = 1;"
 // WITH TIES can return more rows than its count, so it is never kept.
 capRows("select * from t order by a fetch first 5 rows with ties", 10); // → "SELECT * FROM t ORDER BY a LIMIT 10;"
+capRows("copy (select * from t) to stdout", 10); // → "COPY (SELECT * FROM t LIMIT 10) TO STDOUT;"
+// EXPLAIN returns a plan and CREATE TABLE AS no rows, so their queries are left alone.
+capRows("explain select * from t", 10); // → "EXPLAIN SELECT * FROM t;"
 ```
 
-`stringify` also takes a tree built from scratch without spans (its input types make `span` optional). `FETCH FIRST n ROWS WITH TIES` (`withTies`) can return more than n rows, so it is replaced too. A `LIMIT $1` or `LIMIT ALL` is replaced too, since it isn't a number at most `max`. A `SELECT … INTO new_table` is capped like any query, which changes what it writes; skip `stmt.into` if that matters.
+`stringify` also takes a tree built from scratch without spans (its input types make `span` optional). `FETCH FIRST n ROWS WITH TIES` (`withTies`) can return more than n rows, so it is replaced too. A `LIMIT $1` or `LIMIT ALL` is replaced too, since it isn't a number at most `max`. A `SELECT … INTO new_table` is capped like any query, which changes what it writes; skip `stmt.into` if that matters. Only the statement's own query is capped (and a `COPY`'s): a query inside `EXPLAIN`, `CREATE TABLE … AS`, `DECLARE … CURSOR` or a CTE is left as written.
 
 ## A schema from CREATE TABLE statements
 
