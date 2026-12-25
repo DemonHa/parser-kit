@@ -33,7 +33,8 @@ const qualified = (name: QualifiedName) => (name.schema ? `${name.schema.value}.
 const argText = (arg: Value): string => {
   if (arg.kind === "number") return arg.raw ?? String(arg.value); // keep the number's text as written
   if (arg.kind === "identifier") return arg.value.value;
-  if (arg.kind === "string") return `'${arg.value.replaceAll("'", "\\'")}'`;
+  // Escape backslashes first, then quotes, so the text parses back to the same value.
+  if (arg.kind === "string") return `'${arg.value.replaceAll("\\", "\\\\").replaceAll("'", "\\'")}'`;
   throw new Error(`unexpected type argument: ${arg.kind}`);
 };
 const typeOf = ({ dataType }: Column) =>
@@ -62,6 +63,9 @@ const tables = dbml.parse(source).elements.flatMap((element) => {
 tables[0]?.columns.map((column) => column.type); // → ["integer", "varchar(255)", "nvarchar(max)", "text[]", "enum('admin', 'member')"]
 tables[0]?.columns[0]; // → { name: "id", type: "integer", primaryKey: true, notNull: true }
 tables[0]?.columns[1]; // → { name: "email", type: "varchar(255)", primaryKey: false, notNull: true }
+const escaped = String.raw`enum('C:\\tmp', 'it\'s')`;
+const [table] = dbml.parse(`Table t {\n  path ${escaped}\n}`).elements;
+table?.type === "table" && table.items[0]?.type === "column" && typeOf(table.items[0]) === escaped; // → true
 dbml.parse("Table users {\n  id integer [pk, uniq]\n}"); // throws: Expected ":" but found "]"
 ```
 
@@ -142,7 +146,7 @@ errors.map((error) => ({ line: error.start.row - 1, character: error.start.col, 
 
 ## Expand table partials
 
-`~name` stays a `partialInjection` item where it is written. `resolve()` (unreleased; see the next recipe) merges partials for you; on a version without it, merge the partials' columns in the way `@dbml/core` 13 does. Each column appears once. A table's own column wins over an injected one with the same name and keeps its own position. A later partial's column replaces an earlier partial's and takes the later position.
+`~name` stays a `partialInjection` item where it is written. `resolve()` (since 0.2.0; see the next recipe) merges partials for you; on a version without it, merge the partials' columns in the way `@dbml/core` 13 does. Each column appears once. A table's own column wins over an injected one with the same name and keeps its own position. A later partial's column replaces an earlier partial's and takes the later position.
 
 ```ts
 import { type Column, dbml, type QualifiedName, type TablePartial } from "@parser-kit/dbml";

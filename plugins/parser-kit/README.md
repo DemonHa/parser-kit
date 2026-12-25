@@ -38,7 +38,7 @@ The plugin has no version number: Claude Code versions it by the last commit tha
 claude plugin update parser-kit@parser-kit
 ```
 
-The skills describe the latest release of each package. Each `SKILL.md` names the version it was checked against in `metadata.package-version`. API that is merged but not yet on npm is marked "(unreleased)", and the release turns that into "(since X.Y.Z)". If your installed version is older, the package README in `node_modules` is the reference.
+The skills describe the latest release of each package. Each `SKILL.md` names the version it was checked against in `metadata.package-version`. API that is merged but not yet on npm is marked "(unreleased)" (or "(unreleased; details)"), and the release turns that into "(since X.Y.Z)" (or "(since X.Y.Z; details)"). If your installed version is older, the package README in `node_modules` is the reference.
 
 ## Other coding agents
 
