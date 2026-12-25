@@ -81,7 +81,8 @@ const BY_KEYWORD = new Map<string, (typeof ELEMENTS)[number]>(ELEMENTS.map((elem
 
 // How a body asks (see `startsElementInBody`): its scan stays on the
 // keyword's line and outside brackets, so a header with a settings list
-// doesn't count, and it ends at a `}` that closes the body (`use { table b } from './y' Table c {`); `keyed` bodies take
+// doesn't count, and it ends at a `}` that closes the body
+// (`use { table b } from './y' Table c {`); `keyed` bodies take
 // `ref: 'x'` as a key, so a `:` makes no header there; `Note` and `records`,
 // which are body items too, don't count; and a lexer error met on the way
 // answers no.

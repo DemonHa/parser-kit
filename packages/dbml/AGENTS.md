@@ -23,10 +23,10 @@ The layout below is where code goes; a new construct follows it.
     async driver feed it, so the two can't drift. It reads through the
     caller's host only; the package never touches a file system.
   - `lexer.ts` — the lexer, the parse-stream wrapper (comments dropped,
-    identifiers case-folded, and line breaks restored inside brackets after
-    an unterminated string, for `diagnose`, and where a list was left open), the raw-name lookup and the note
-    dedent (`dedentNote`). Front matter at the very start of a file is one
-    `frontMatter` token.
+    identifiers case-folded, and line breaks restored inside brackets after an
+    unterminated string, for `diagnose`, and where a list was left open), the
+    raw-name lookup and the note dedent (`dedentNote`). Front matter at the
+    very start of a file is one `frontMatter` token.
   - `grammar/` — one module per construct (`table.ts`, `column.ts`, `ref.ts`,
     `enum.ts`, `project.ts`, `note.ts`, `indexes.ts`, `group.ts`,
     `partial.ts`, `injection.ts`, `records.ts`, `front-matter.ts`, `dep.ts`, `diagram-view.ts`, `metadata.ts`, `use.ts`), the shared rules in `common.ts` (names,

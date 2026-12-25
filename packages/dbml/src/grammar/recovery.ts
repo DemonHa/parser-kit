@@ -120,8 +120,9 @@ export const registerElementStart = (test: ElementStart): void => {
 /**
  * True when a body line starting at `token` starts an element instead (an
  * element keyword other than `Note` or `records` whose line holds a header's
- * `{` before any `}`, `[` or `(` (so a header with a settings list doesn't count), or, unless the body is `keyed`, a short form's `:`): the
- * body's `}` is missing. No valid body line passes, so this changes only what
+ * `{` before any `}`, `[` or `(`, so a header with a settings list doesn't
+ * count, or, unless the body is `keyed`, a short form's `:`): the body's `}`
+ * is missing. No valid body line passes, so this changes only what
  * is an error already.
  */
 export const startsElementInBody = (ctx: Ctx, token: Token<TT>, keyed: boolean): boolean =>
@@ -140,7 +141,10 @@ export const reportBodyEnd = (ctx: Ctx, error: unknown): boolean => {
   return true;
 };
 
-/** Whether a stray `}` at the top level belongs to a body that ended early (see `reportBodyEnd`); consumes the allowance. */
+/**
+ * Whether a stray `}` at the top level belongs to a body that ended early
+ * (see `reportBodyEnd`); takes one from the allowance.
+ */
 export const takeOrphanClose = (ctx: Ctx): boolean => {
   const state = states.get(ctx);
   if (state === undefined || state.orphanCloses === 0) return false;
