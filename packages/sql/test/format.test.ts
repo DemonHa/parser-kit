@@ -180,6 +180,11 @@ describe("postgres.format", () => {
     expect(postgres.format("SELECT 1;\r-- a\rSELECT 2; /* b */\r\rSELECT 3;")).toBe(
       postgres.format("SELECT 1;\n-- a\nSELECT 2; /* b */\n\nSELECT 3;"),
     );
+    // A COPY's rows end at a `\.` line, found by LF lines, so bare CRs before
+    // it don't move where they end, nor the blank line after them.
+    expect(postgres.format("SELECT 1;\r\r\r\rCOPY t FROM stdin;\n1\n\\.\n\n-- x\nSELECT 2;")).toBe(
+      "SELECT 1;\n\nCOPY t FROM STDIN;\n1\n\\.\n\n-- x\nSELECT 2;\n",
+    );
     // CRLF is one line break, and a CR before it another.
     expect(postgres.format("SELECT 1;\r\r\nSELECT 2;\r\nSELECT 3;")).toBe("SELECT 1;\n\nSELECT 2;\nSELECT 3;\n");
   });

@@ -56,8 +56,8 @@ interface Unit {
  */
 export const format = (text: string, options?: FormatOptions): string => {
   const { result: items, comments: spans, semicolons } = collectComments(() => postgresScriptGrammar.parse(text));
-  // Spans count rows by LF, as psql reads lines. Placement counts a line break
-  // as an LF, a CRLF or a bare CR, as an editor shows them.
+  // Spans count lines by LF, as psql reads them (lineStarts). Placement counts
+  // rows, whose breaks are an LF, a CRLF or a bare CR (rowStarts).
   const lineStarts = [0];
   const rowStarts = [0];
   for (const { index, 0: newline } of text.matchAll(/\r\n?|\n/g)) {

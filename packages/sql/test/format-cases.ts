@@ -34,7 +34,7 @@ export const COMMENT_CASES: string[] = [
   "-- crlf\r\nSELECT 1; -- t\r\n/* a\r\n b */\r\nSELECT 2;\r\n-- end",
   "SELECT 1; /* no newline at the end */",
   "SELECT 1 -- no newline at the end",
-  // A bare CR ends a `--` comment but isn't a new row: what follows must not join it.
+  // A bare CR ends a `--` comment and starts a new row: what follows must not join it.
   "SELECT 1; -- a\r/* b */\r-- c\rSELECT 2 -- d\r-- e\r;",
   // Bare-CR line endings throughout, as in an old Mac file.
   "-- mac\rSELECT 1; -- t\r/* a\r b */\r\rSELECT 2;\r\r\n-- end\r",
