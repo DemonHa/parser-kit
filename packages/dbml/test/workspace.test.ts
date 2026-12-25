@@ -245,6 +245,39 @@ describe("Workspace errors", () => {
     };
     expect(() => dbml.diagnoseWorkspace("/main.dbml", failing)).toThrow("disk on fire");
   });
+
+  it("throws a TypeError naming the async API when a sync read returns a promise", async () => {
+    // An untyped caller's async `read` passed to the sync API.
+    const asyncRead = { read: async () => "Table a {\n  id int\n}" } as unknown as WorkspaceHost;
+    const message =
+      'The host\'s read("/main.dbml") returned a promise: use dbml.parseWorkspaceAsync or dbml.diagnoseWorkspaceAsync';
+    for (const load of [dbml.parseWorkspace, dbml.diagnoseWorkspace]) {
+      expect(() => load("/main.dbml", asyncRead)).toThrow(new TypeError(message));
+    }
+    // A read that rejects leaves no unhandled rejection behind.
+    const rejected: unknown[] = [];
+    const onRejection = (reason: unknown) => rejected.push(reason);
+    process.on("unhandledRejection", onRejection);
+    try {
+      const failing = { read: () => Promise.reject(new Error("offline")) } as unknown as WorkspaceHost;
+      expect(() => dbml.diagnoseWorkspace("/main.dbml", failing)).toThrow(new TypeError(message));
+      await new Promise((done) => setTimeout(done, 10));
+    } finally {
+      process.off("unhandledRejection", onRejection);
+    }
+    expect(rejected).toEqual([]);
+  });
+
+  it("throws a TypeError when a read returns something other than a string or undefined", async () => {
+    for (const value of [null, 42, new Uint8Array([65])]) {
+      const odd = { read: () => value } as unknown as WorkspaceHost;
+      const message = `The host's read("/main.dbml") returned ${value === null ? "null" : typeof value}, not a string or undefined`;
+      expect(() => dbml.diagnoseWorkspace("/main.dbml", odd)).toThrow(new TypeError(message));
+      await expect(dbml.diagnoseWorkspaceAsync("/main.dbml", { read: async () => value as never })).rejects.toThrow(
+        new TypeError(message),
+      );
+    }
+  });
 });
 
 describe("Async workspaces", () => {

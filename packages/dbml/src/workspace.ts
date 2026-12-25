@@ -178,11 +178,27 @@ const begin = (entry: string, host: WorkspaceHost | AsyncWorkspaceHost, diagnose
     ? load(entry, diagnose, host.resolvePath.bind(host))
     : load(normalizeEntry(entry), diagnose, resolveDbmlPath);
 
+/**
+ * What a read gave, checked: a string or `undefined`. Untyped callers can hand
+ * the sync API an async `read`, or a read that returns a buffer; either would
+ * otherwise fail deep in the lexer.
+ */
+const text = (path: string, value: unknown, sync: boolean): string | undefined => {
+  if (value === undefined || typeof value === "string") return value;
+  const read = `The host's read(${JSON.stringify(path)}) returned`;
+  if (sync && typeof (value as { then?: unknown } | null)?.then === "function") {
+    // Nothing awaits it now; a rejection would otherwise go unhandled.
+    (value as PromiseLike<unknown>).then(undefined, () => {});
+    throw new TypeError(`${read} a promise: use dbml.parseWorkspaceAsync or dbml.diagnoseWorkspaceAsync`);
+  }
+  throw new TypeError(`${read} ${value === null ? "null" : typeof value}, not a string or undefined`);
+};
+
 /** Run the loader, reading each file synchronously. */
 export const loadSync = (entry: string, host: WorkspaceHost, diagnose: Diagnose): Loaded => {
   const run = begin(entry, host, diagnose);
   let step = run.next();
-  while (!step.done) step = run.next(host.read(step.value));
+  while (!step.done) step = run.next(text(step.value, host.read(step.value), true));
   return step.value;
 };
 
@@ -190,6 +206,6 @@ export const loadSync = (entry: string, host: WorkspaceHost, diagnose: Diagnose)
 export const loadAsync = async (entry: string, host: AsyncWorkspaceHost, diagnose: Diagnose): Promise<Loaded> => {
   const run = begin(entry, host, diagnose);
   let step = run.next();
-  while (!step.done) step = run.next(await host.read(step.value));
+  while (!step.done) step = run.next(text(step.value, await host.read(step.value), false));
   return step.value;
 };
