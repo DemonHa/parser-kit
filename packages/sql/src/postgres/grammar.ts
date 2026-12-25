@@ -12338,8 +12338,10 @@ function whereFields(clause: WhereOrCurrent | null): { where: Expr | null; curre
 
 // One grouping element inside ROLLUP/CUBE/GROUPING SETS: a parenthesised column
 // group `( a, b )` (possibly the empty `()`) or a bare expression (→ `[expr]`).
+// A `(` starts a group only when its `)` ends the element: `(a) + b` is one
+// expression, as in PostgreSQL.
 function parseGroupingElement(ctx: ParseContext<SqlTokenType>): Expr[] {
-  if (ctx.is("punc", "(")) {
+  if (ctx.is("punc", "(") && parenEndsElement(ctx)) {
     ctx.next(); // "("
     const exprs: Expr[] = [];
     if (!ctx.is("punc", ")")) {
@@ -12350,6 +12352,23 @@ function parseGroupingElement(ctx: ParseContext<SqlTokenType>): Expr[] {
     return exprs;
   }
   return [ctx.parse(expression)];
+}
+
+// Whether the `(` at the cursor closes right before a `,`, a `)` or the end: a
+// token scan, so nothing is parsed twice.
+function parenEndsElement(ctx: ParseContext<SqlTokenType>): boolean {
+  let depth = 0;
+  for (let i = 0; ; i++) {
+    const token = ctx.peekAhead(i);
+    if (token === null) return true;
+    if (token.type !== "punc") continue;
+    if (token.value === "(" || token.value === "[") depth++;
+    else if (token.value === ")" || token.value === "]") depth--;
+    if (depth === 0) {
+      const next = ctx.peekAhead(i + 1);
+      return next === null || (next.type === "punc" && (next.value === "," || next.value === ")"));
+    }
+  }
 }
 
 // The parenthesised element list shared by ROLLUP / CUBE / GROUPING SETS:

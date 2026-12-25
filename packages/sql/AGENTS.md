@@ -67,6 +67,13 @@ internals and grammar-authoring gotchas.
   the same tree as its source (`LIBPG_QUERY_REPORT=1` prints the counts). A
   new disagreement is a bug to fix or an entry, with its reason, in that
   file's `PARSER_DIFFERENCES` / `PRINTER_DIFFERENCES`.
+  `property.test.ts` round-trips random SQL from `arbitraries.ts` (fast-check,
+  text-level generators that only build SQL that parses) through `stringify`
+  and `format`, seeded and capped for CI; `PROPERTY_RUNS=20000` (which also
+  lifts the timeout) and `PROPERTY_SEED` explore further. Generated SQL that
+  doesn't parse is triaged against the grammar before the generator changes,
+  and a bug it finds gets a fixed case in `stringify-cases/` or
+  `format-cases.ts`.
 - `bench/` — the node-sql-parser comparisons. `bench-baseline.json` at the repo
   root keys on their file paths and group names.
 
