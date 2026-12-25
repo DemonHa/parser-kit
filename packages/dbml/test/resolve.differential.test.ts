@@ -102,7 +102,9 @@ describe("resolve differential: records warnings are @dbml/core's infos", () => 
     if (!englishLocale && /\b(jan|feb)\b/i.test(sample.dbml)) skip("core reads month names in this machine's locale");
     const ours = ourWarnings(sample.dbml);
     const core = coreInfos({ "/main.dbml": sample.dbml });
-    expect(ours.size).toBe(resolved(sample).warnings.length);
+    // No warning comes twice: no two share a position and a message.
+    const warnings = resolved(sample).warnings;
+    expect(new Set(warnings.map(({ start, msg }) => `${start.row}:${start.col}:${msg}`)).size).toBe(warnings.length);
     const pinned = RECORDS_WARNING_DIFFERENCES.filter((difference) => difference.document === name);
     for (const difference of pinned) {
       // A listed difference must still hold, so the entry can't go stale.
@@ -174,6 +176,38 @@ const RESOLVE_WORKSPACES: {
       "/a.dbml": "Table a {\n  n varchar(3)\n  d date\n}\nrecords a(n, d) {\n  'abcd', 'soon'\n}\n",
       "/b.dbml": "reuse * from './c'\n",
       "/c.dbml": "Table c {\n  b bool\n}\nrecords c(b) {\n  'maybe'\n}\n",
+    },
+  },
+  {
+    name: "a ref in the entry, records in both files: each FK warning in the file of its field",
+    files: {
+      "/main.dbml":
+        "use * from './a'\nTable m {\n  id int [pk]\n  a_id int\n}\nRef: m.a_id > a.id\nrecords m(id, a_id) {\n  1, 9\n}\n",
+      "/a.dbml": "Table a {\n  id int [pk]\n}\nrecords a(id) {\n  1\n}\n",
+    },
+  },
+  {
+    name: "a ref and records in an imported file, records in the entry",
+    files: {
+      "/main.dbml": "use * from './a'\nrecords t(id, a_id) {\n  1, 9\n}\n",
+      "/a.dbml":
+        "Table a {\n  id int [pk]\n}\nTable t {\n  id int [pk]\n  a_id int [ref: > a.id]\n}\nrecords a(id) {\n  1\n  1\n}\n",
+    },
+  },
+  {
+    name: "records for an imported table in the entry, its ref's other side in the imported file",
+    files: {
+      "/main.dbml": "use * from './a'\nrecords a(id) {\n  1\n}\n",
+      "/a.dbml":
+        "Table a {\n  id int [pk]\n}\nTable b {\n  id int [pk]\n  a_id int\n}\nRef: b.a_id > a.id\nrecords b(id, a_id) {\n  1, 1\n  2, 2\n}\n",
+    },
+  },
+  {
+    name: "an aliased import with records and a ref",
+    files: {
+      "/main.dbml":
+        "use { table a as x } from './a'\nTable m {\n  id int [pk]\n  x_id int [ref: > x.id]\n}\nrecords m(id, x_id) {\n  1, 9\n}\n",
+      "/a.dbml": "Table a {\n  id int [pk]\n}\nrecords a(id) {\n  1\n  1\n}\n",
     },
   },
   {
