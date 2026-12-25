@@ -8,8 +8,11 @@
 // - Parentheses by position. Each piece carries the binding power of its
 //   outermost operator (`bp`, Infinity for an atom), read from the grammar's
 //   own Pratt table (`expressionTable`) by operator. An operand goes bare only
-//   where it binds tighter than its parent's operand position, or as the left
-//   operand of the same left-associative tier; anywhere else it is wrapped.
+//   where it binds tighter than its parent's operand position, or at the same
+//   level where the tier chains: the left operand of a left-associative infix
+//   tier (`a - b - c`), the operand of a prefix NOT (`not not a`), and the
+//   operand of a cast or subscript (`a::int::text`, `a[1][2]`, though never a
+//   cast before a subscript). Anywhere else it is wrapped.
 //   That is stricter than the grammar needs (the printer's `precedence` view is
 //   finer), on purpose: the generator mustn't share the printer's logic, or the
 //   test would check the printer against itself. Random extra parentheses go on
