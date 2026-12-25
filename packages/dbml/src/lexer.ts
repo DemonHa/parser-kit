@@ -12,7 +12,7 @@ import {
   type Token,
   type TokenStream,
 } from "@parser-kit/core";
-import { isDigit, isIdPart, isIdStart } from "./text";
+import { ID_PART, ID_START, isDigit, isIdPart } from "./text";
 
 // The DBML lexer. Its rules follow `@dbml/parse`'s hand-written lexer (the
 // compiler behind `@dbml/core`), which is the de facto spec: where the docs and
@@ -409,7 +409,8 @@ const SHARED_MODE = {
     commentReader,
     numberReader,
   ],
-  identifier: { type: "ident", start: isIdStart, part: isIdPart, display: "an identifier" },
+  // The classes as RegExps, so the core lexer answers ASCII characters from a table.
+  identifier: { type: "ident", start: ID_START, part: ID_PART, display: "an identifier" },
   punctuation: { type: "punc", tokens: PUNCTUATION, display: "punctuation" },
 } satisfies ModeDef<DbmlTokenType>;
 
@@ -431,7 +432,8 @@ const TRANSITIONS: readonly ModeTransition<DbmlTokenType>[] = [
   { on: { type: "punc", value: "}" }, inMode: "inline", action: "pop" },
 ];
 
-const DBML_LEXER = {
+// Exported for the lexer differential test only; not re-exported by an entry.
+export const DBML_LEXER = {
   ...SHARED_MODE,
   readers: [frontMatterReader, ...SHARED_MODE.readers],
   whitespace: " \t\r",

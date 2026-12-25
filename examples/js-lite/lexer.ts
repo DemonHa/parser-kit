@@ -1,9 +1,9 @@
-import { defineLexer, readers } from "@parser-kit/core";
+import { defineLexer, type LexerDef, readers } from "@parser-kit/core";
 
 // JS-lite exercises the lexer config DBML doesn't: newlines are plain
 // whitespace (DBML lexes them as punctuation), keywords are case-sensitive,
 // and `/` is both a comment prefix and an operator (reader order decides).
-export const jsLexer = defineLexer({
+export const JS_LEXER = {
   keywords: {
     type: "kw",
     words: ["const", "let", "function", "if", "else", "while", "return", "true", "false", "null"],
@@ -53,6 +53,8 @@ export const jsLexer = defineLexer({
     readers.blockComment("comment", "/*", "*/"),
   ],
   whitespace: /[ \t\r\n]/,
-});
+} satisfies LexerDef<JsTokenType>;
+
+export const jsLexer = defineLexer<JsTokenType>(JS_LEXER);
 
 export type JsTokenType = "kw" | "punc" | "ident" | "number" | "string" | "comment";

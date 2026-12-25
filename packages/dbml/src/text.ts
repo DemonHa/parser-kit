@@ -9,8 +9,9 @@
 // isn't a number (`2fa_code`). Other Unicode digits are not word characters.
 // Both lexers read one UTF-16 unit at a time, so a letter outside the BMP (a
 // surrogate pair) is not a word character either.
-const ID_START = /[\p{L}\p{M}_]/u;
-const ID_PART = /[\p{L}\p{M}_0-9]/u;
+// Exported as RegExps for the lexer, so core's lexer answers ASCII characters from a table.
+export const ID_START = /[\p{L}\p{M}_]/u;
+export const ID_PART = /[\p{L}\p{M}_0-9]/u;
 
 export const isIdStart = (char: string): boolean => char !== "" && ID_START.test(char);
 export const isIdPart = (char: string): boolean => char !== "" && ID_PART.test(char);
