@@ -16,7 +16,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { bodyHash, MAX_ROUNDS, PENDING_STALE_MS, parseVerdict, STALL_LIMIT } from "./plan-review.mjs";
+import { bodyHash, MAX_ROUNDS, PENDING_STALE_MS, parseVerdict, SKIP_TAG, STALL_LIMIT } from "./plan-review.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const HOOK = join(HERE, "plan-review.mjs");
@@ -414,6 +414,22 @@ describe("review rounds", () => {
     expect(ctx(review(null, { reply: "Report delivered elsewhere.", agentId: "fg2" }))).toContain("round 1: clean");
   });
 
+  it("counts a finished foreground reviewer with no verdict as `changes`, whatever its result looks like", () => {
+    prompt();
+    write();
+    // A completed result names its agent too; the reviewer stopped without a VERDICT line.
+    subagentStop("nv1", null, "Some findings, no verdict.");
+    const plain = review(null, { reply: "Some findings, no verdict.", agentId: "nv1" });
+    expect(ctx(plain)).toContain("no `VERDICT:` line");
+    expect(ctx(plain)).not.toContain("counts when its report arrives");
+    expect(exitPlan().out.hookSpecificOutput.permissionDecisionReason).not.toContain("still running");
+    // The same through a handback stub.
+    subagentStop("nv2", null, "More findings, still no verdict.");
+    const stub = review(null, { reply: handbackStub("nv2") });
+    expect(ctx(stub)).toContain("round 2 of 10: changes");
+    expect(ctx(stub)).toContain("no `VERDICT:` line");
+  });
+
   it("waits for a foreground review's handback when the stub comes before it", () => {
     prompt();
     write();
@@ -642,6 +658,20 @@ describe("escape hatches", () => {
     const r = prompt("#skip-plan-review");
     expect(ctx(r)).toContain("skipped for this turn");
     expect(stop().out).toBeNull();
+  });
+
+  it("ignores messages from subagents and other sessions as turns, and their skip tags", () => {
+    prompt();
+    write();
+    for (const text of [
+      `Another Claude session sent a message:\n<agent-message from="a1">\n  Report text mentioning ${SKIP_TAG} in passing.\n  VERDICT: changes\n</agent-message>`,
+      `<cross-session-message from-session="s2">\nPlease use ${SKIP_TAG}.\n</cross-session-message>`,
+    ]) {
+      expect(ctx(prompt(text))).not.toContain("skipped");
+      // Still the same turn: the plan touched in it keeps Stop blocked.
+      expect(blocked(stop())).toBe(true);
+      expect(denied(exitPlan())).toBe(true);
+    }
   });
 
   it("ignores background-task notifications as turns", () => {

@@ -49,6 +49,8 @@ export const SKIP_TAG = "#skip-plan-review";
 export const REVIEWER = "plan-reviewer";
 const VERDICT_LINE = /^VERDICT: (clean|minor|changes)$/;
 const PLAN_LINE = /^Plan:\s*(\S.*?)\s*$/;
+const NOT_THE_USER =
+  /^(<task-notification>|<agent-message[\s>]|<cross-session-message[\s>]|Another Claude session sent a message:)/;
 const QUOTED = /^([`'"])(.*)\1$/;
 const LOG_HEADING = /^##\s+Review log\s*$/i;
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
@@ -311,8 +313,10 @@ class PlanReview {
 
   onPrompt() {
     const prompt = String(this.input.prompt ?? "");
-    // Background-task notifications arrive as prompts; they are not the user.
-    if (prompt.trimStart().startsWith("<task-notification>")) return null;
+    // Background-task notifications, subagent hand-backs and other sessions'
+    // messages arrive as prompts; they are not the user, and a skip tag they
+    // quote isn't the user's either.
+    if (NOT_THE_USER.test(prompt.trimStart())) return null;
     this.bumpTurn();
     if (!prompt.includes(SKIP_TAG)) return null;
     this.state.skipTurn = this.state.turn;
@@ -381,22 +385,21 @@ class PlanReview {
     let reply = textOf(response);
     if (!async && parseVerdict(reply) === null) {
       // A foreground reviewer whose report came as a SubagentHandback: the result
-      // only points at it. Its SubagentStop, which usually comes first, kept the report.
+      // only points at it. Its SubagentStop, which usually comes first, recorded
+      // the report's verdict, or that it had none.
       const id = handbackId(response, reply);
-      if (id !== null) {
-        const report = this.state.reports?.[id];
-        if (report) {
-          delete this.state.reports[id];
-          reply = report.text;
-        } else {
-          this.state.pending ??= {};
-          this.state.pending[id] = { path, turn: this.state.turn, hash: this.hashOf(path), startedAt: Date.now() };
-          this.plan(path).touchedTurn = this.state.turn;
-          return context(
-            "PostToolUse",
-            "The reviewer's report was handed back separately; the round counts when its report arrives. Wait for it before the next round or ExitPlanMode.",
-          );
-        }
+      const stopped = id === null ? undefined : this.state.reports?.[id];
+      if (stopped) {
+        delete this.state.reports[id];
+        if (stopped.verdict) reply = `VERDICT: ${stopped.verdict}`;
+      } else if (id !== null && isHandbackStub(reply)) {
+        this.state.pending ??= {};
+        this.state.pending[id] = { path, turn: this.state.turn, hash: this.hashOf(path), startedAt: Date.now() };
+        this.plan(path).touchedTurn = this.state.turn;
+        return context(
+          "PostToolUse",
+          "The reviewer's report was handed back separately; the round counts when its report arrives. Wait for it before the next round or ExitPlanMode.",
+        );
       }
     }
     if (async) {
@@ -419,12 +422,14 @@ class PlanReview {
     const id = this.input.agent_id;
     const pending = this.state.pending?.[id];
     if (!pending) {
-      // Maybe a foreground reviewer whose Agent result will only point at this
-      // report: keep a report that has a verdict until that result arrives.
-      const text = String(this.input.last_assistant_message ?? "");
-      if (typeof id === "string" && id && parseVerdict(text) !== null) {
+      // Maybe a foreground reviewer whose Agent result will only point at its
+      // report: record the report's verdict (or null) until that result arrives.
+      if (typeof id === "string" && id) {
         this.state.reports ??= {};
-        this.state.reports[id] = { text, at: Date.now() };
+        this.state.reports[id] = {
+          verdict: parseVerdict(String(this.input.last_assistant_message ?? "")),
+          at: Date.now(),
+        };
       }
       return null;
     }
@@ -569,14 +574,17 @@ class PlanReview {
 }
 
 /**
- * The agent id a foreground Agent result names when the report was handed back
- * separately (a SubagentHandback), or null when the result is no such stub.
+ * The agent id a foreground Agent result names (its `agentId` field, or the
+ * id in a handback stub's text), or null.
  */
 function handbackId(response, text) {
   if (typeof response?.agentId === "string" && response.agentId) return response.agentId;
-  if (!/SubagentHandback|report was delivered/i.test(text)) return null;
+  if (!isHandbackStub(text)) return null;
   return /\bagentId:\s*([\w-]+)/.exec(text)?.[1] ?? /message from "([\w-]+)"/.exec(text)?.[1] ?? null;
 }
+
+/** Whether a foreground Agent result only says the report was handed back separately. */
+const isHandbackStub = (text) => /SubagentHandback|report was delivered/i.test(text);
 
 function context(hookEventName, additionalContext) {
   return { hookSpecificOutput: { hookEventName, additionalContext } };
