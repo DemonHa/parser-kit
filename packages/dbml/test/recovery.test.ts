@@ -713,6 +713,8 @@ describe("A body ends at a line that starts an element", () => {
       ["Table a {\n  id int\n  Ref: a.id > b.id\n}\n", "Ref", 3],
       ["TableGroup g {\n  a\n  Ref: a.id > b.id\n}\n", "Ref", 3],
       ["Project {\n  Table t { id int }\n}\n", "Table", 2],
+      ["Table a {\n  id int\n  indexes {\n    id\n  Ref: a.id > b.id\n  }\n}\n", "Ref", 5],
+      ["DiagramView v {\n  Tables {\n    a\n  Table t { id int }\n  }\n}\n", "Table", 4],
     ] as const) {
       expect(diagnose(text).errors).toEqual([{ msg: `Expected "}" but found "${keyword}"`, start: at(row, 2) }]);
     }

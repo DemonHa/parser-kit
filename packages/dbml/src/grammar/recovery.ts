@@ -31,8 +31,8 @@ interface RecoveryState {
   lexer: Position | null;
   /** Where the last recorded lexer error that swallowed the rest of its line (`Unterminated …`) starts. */
   swallowed: Position | null;
-  /** A body ended at a line that starts an element, so a stray `}` at the top level may be its own. */
-  orphanClose: boolean;
+  /** Bodies that ended at a line that starts an element, so as many stray `}` at the top level may be theirs. */
+  orphanCloses: number;
 }
 
 const states = new WeakMap<Ctx, RecoveryState>();
@@ -40,7 +40,7 @@ const states = new WeakMap<Ctx, RecoveryState>();
 const stateOf = (ctx: Ctx): RecoveryState => {
   let state = states.get(ctx);
   if (state === undefined) {
-    state = { reported: new WeakSet(), last: null, exhausted: false, lexer: null, swallowed: null, orphanClose: false };
+    state = { reported: new WeakSet(), last: null, exhausted: false, lexer: null, swallowed: null, orphanCloses: 0 };
     states.set(ctx, state);
   }
   return state;
@@ -120,7 +120,7 @@ export const registerElementStart = (test: ElementStart): void => {
 /**
  * True when a body line starting at `token` starts an element instead (an
  * element keyword other than `Note` or `records` whose line holds a header's
- * `{` before any `}`, or, unless the body is `keyed`, a short form's `:`): the
+ * `{` before any `}`, `[` or `(` (so a header with a settings list doesn't count), or, unless the body is `keyed`, a short form's `:`): the
  * body's `}` is missing. No valid body line passes, so this changes only what
  * is an error already.
  */
@@ -129,21 +129,22 @@ export const startsElementInBody = (ctx: Ctx, token: Token<TT>, keyed: boolean):
 
 /**
  * Report that a body ended at a line that starts an element (see
- * `startsElementInBody`); false under `parse`. The first stray `}` the top
- * level meets after it is then taken as that body's own (an element written
- * inside a body whose `}` is there), with no error of its own.
+ * `startsElementInBody`); false under `parse`. A stray `}` the top level
+ * meets after it is then taken as that body's own (an element written inside
+ * a body whose `}` is there), with no error of its own: one per body ended,
+ * as nested bodies end together.
  */
 export const reportBodyEnd = (ctx: Ctx, error: unknown): boolean => {
   if (!report(ctx, error)) return false;
-  stateOf(ctx).orphanClose = true;
+  stateOf(ctx).orphanCloses++;
   return true;
 };
 
 /** Whether a stray `}` at the top level belongs to a body that ended early (see `reportBodyEnd`); consumes the allowance. */
 export const takeOrphanClose = (ctx: Ctx): boolean => {
   const state = states.get(ctx);
-  if (state === undefined || !state.orphanClose) return false;
-  state.orphanClose = false;
+  if (state === undefined || state.orphanCloses === 0) return false;
+  state.orphanCloses--;
   return true;
 };
 
