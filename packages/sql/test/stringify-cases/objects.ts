@@ -313,6 +313,13 @@ export const cases: string[] = [
   "ALTER OPERATOR FAMILY s.f USING gist OWNER TO bob",
   "ALTER LARGE OBJECT 1234 OWNER TO bob",
   "ALTER LARGE OBJECT -5 OWNER TO bob",
+  // Quoted spellings the tree marks (README: AST conventions), each printed as written.
+  `COMMENT ON TYPE "int" IS 'x'`,
+  `COMMENT ON DOMAIN "char" IS 'x'`,
+  `SECURITY LABEL ON DOMAIN "char" IS 'x'`,
+  'ALTER EXTENSION e ADD TYPE "int"',
+  'ALTER EXTENSION e DROP DOMAIN "char"',
+  'CREATE SCHEMA s AUTHORIZATION "current_user"',
 ];
 
 // Variants of the nested unions the family's printer reads, so P4 reports one

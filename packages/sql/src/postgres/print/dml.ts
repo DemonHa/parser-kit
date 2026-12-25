@@ -325,7 +325,8 @@ const CONFIG_FORMS: Record<string, string> = {
 };
 
 // SHOW and RESET's target: ALL, a multi-word form, or a dotted parameter name.
-const configTarget = (name: string[]): Doc => {
+const configTarget = (name: string[], generic?: true): Doc => {
+  if (generic) return qualified(name);
   if (name.length === 1 && name[0] === "all") return kw("ALL");
   const form = name.length === 1 ? CONFIG_FORMS[name[0]!] : undefined;
   return form !== undefined ? kw(form) : qualified(name);
@@ -366,7 +367,8 @@ const SPECIAL_SET: Record<string, { words: string; one: (v: Expr) => boolean; by
 
 const setStmt = (s: Extract<Stmt, { kind: "set" }>): Doc => {
   const head = [kw("SET"), " ", scope(s.scope)];
-  const special = s.name.length === 1 ? SPECIAL_SET[s.name[0]!] : undefined;
+  // A form's name written as a parameter (`generic`) prints as one.
+  const special = s.name.length === 1 && !s.generic ? SPECIAL_SET[s.name[0]!] : undefined;
   if (special !== undefined) {
     if (s.values === "default" && special.byDefault) return [head, kw(special.words), " ", kw("DEFAULT")];
     if (Array.isArray(s.values) && s.values.length === 1 && special.one(s.values[0]!)) {
@@ -527,8 +529,8 @@ export const dmlFamily = defineFamily(
       " ",
       kw(s.mode === "deferred" ? "DEFERRED" : "IMMEDIATE"),
     ],
-    show: (s) => [kw("SHOW"), " ", configTarget(s.name)],
-    reset: (s) => [kw("RESET"), " ", configTarget(s.name)],
+    show: (s) => [kw("SHOW"), " ", configTarget(s.name, s.generic)],
+    reset: (s) => [kw("RESET"), " ", configTarget(s.name, s.generic)],
     do: (s) => [kw("DO"), s.language !== null ? [" ", kw("LANGUAGE"), " ", ident(s.language)] : "", " ", str(s.body)],
     deallocate: (s) => [kw("DEALLOCATE PREPARE"), " ", s.name !== null ? ident(s.name) : kw("ALL")],
     prepare: (s) =>

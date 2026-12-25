@@ -613,6 +613,9 @@ ALTER INDEX IF EXISTS s.i
 -- ALTER INDEX i ATTACH PARTITION s.j
 ALTER INDEX i ATTACH PARTITION s.j;
 
+-- ALTER TABLE t OWNER TO "session_user"
+ALTER TABLE t OWNER TO "session_user";
+
 -- CREATE TABLE t (id int, name text);
 CREATE TABLE t (id int, name text);
 

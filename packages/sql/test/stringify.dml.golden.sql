@@ -818,6 +818,45 @@ CLOSE ALL;
 -- CLOSE "all"
 CLOSE "all";
 
+-- SET "time zone" = 'UTC'
+SET "time zone" TO 'UTC';
+
+-- SET schema = 'x'
+SET schema TO 'x';
+
+-- SET "schema" = 'x'
+SET schema TO 'x';
+
+-- SET names = 'u'
+SET names TO 'u';
+
+-- SET names TO DEFAULT
+SET names TO DEFAULT;
+
+-- SET "session authorization" = 'u'
+SET "session authorization" TO 'u';
+
+-- SET "xml option" = document
+SET "xml option" TO document;
+
+-- SET "transaction snapshot" = 'x'
+SET "transaction snapshot" TO 'x';
+
+-- RESET "all"
+RESET "all";
+
+-- RESET "time zone"
+RESET "time zone";
+
+-- RESET "session authorization"
+RESET "session authorization";
+
+-- SHOW "time zone"
+SHOW "time zone";
+
+-- SHOW "transaction isolation level"
+SHOW "transaction isolation level";
+
 -- INSERT INTO t (a, b) VALUES (1, 2), (3, 4) RETURNING *;
 INSERT INTO t (a, b) VALUES (1, 2), (3, 4) RETURNING *;
 

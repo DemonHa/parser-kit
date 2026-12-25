@@ -30,6 +30,7 @@ import type {
   PolicyClauses,
   PublicationObject,
   RelationOption,
+  RoleName,
   RoutineBody,
   Stmt,
 } from "../ast";
@@ -290,7 +291,11 @@ const functionOption = (o: FunctionOption): Doc => {
     case "window":
       return kw("WINDOW");
     case "set":
-      return [kw("SET"), " ", parameterSet(o.parameter, o.value.kind === "list" ? o.value.values : o.value.kind)];
+      return [
+        kw("SET"),
+        " ",
+        parameterSet(o.parameter, o.value.kind === "list" ? o.value.values : o.value.kind, o.generic),
+      ];
   }
 };
 
@@ -384,7 +389,7 @@ const fdwFunction = (f: FdwFunction): Doc =>
 const serverVersion = (v: string | null | undefined): Doc =>
   v === undefined ? "" : [kw("VERSION"), " ", v === null ? kw("NULL") : str(v)];
 
-const userMapping = (user: string, server: string): Doc => [
+const userMapping = (user: RoleName, server: string): Doc => [
   kw("FOR"),
   " ",
   roleSpec(user),
