@@ -10,7 +10,15 @@ import {
 } from "@parser-kit/core";
 import { type DbmlTokenType, dedentNote, isRestoredBreak, rawName } from "../lexer";
 import type { DepEndpoint } from "./dep";
-import { bodyCutShort, report, skipLine, skipSetting, startsElementInBody, wasReported } from "./recovery";
+import {
+  bodyCutShort,
+  report,
+  reportBodyEnd,
+  skipLine,
+  skipSetting,
+  startsElementInBody,
+  wasReported,
+} from "./recovery";
 import type { Endpoint, Relation } from "./ref";
 
 // The rules every construct shares: names, values, the settings framework and
@@ -624,7 +632,7 @@ export const readBody = <T>(ctx: Ctx, item: (ctx: Ctx) => T, openSwallowed = fal
         try {
           fail(ctx, '"}"');
         } catch (error) {
-          if (!report(ctx, error)) throw error;
+          if (!reportBodyEnd(ctx, error)) throw error;
         }
         return items;
       }

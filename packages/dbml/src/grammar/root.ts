@@ -21,7 +21,7 @@ import { stickyNoteElement } from "./note";
 import { tablePartialElement } from "./partial";
 import { projectElement } from "./project";
 import { recordsElement } from "./records";
-import { registerElementStart, report, skipElement, wasReported } from "./recovery";
+import { registerElementStart, report, skipElement, takeOrphanClose, wasReported } from "./recovery";
 import { refElement } from "./ref";
 import { tableElement } from "./table";
 import { reuseElement, useElement } from "./use";
@@ -80,7 +80,8 @@ const before = (a: Position, b: Position): boolean => a.row < b.row || (a.row ==
 const BY_KEYWORD = new Map<string, (typeof ELEMENTS)[number]>(ELEMENTS.map((element) => [element.keyword, element]));
 
 // How a body asks (see `startsElementInBody`): its scan stays on the
-// keyword's line, which ends at a `}` that closes the body (`use { table b } from './y' Table c {`); `keyed` bodies take
+// keyword's line and outside brackets, so a header with a settings list
+// doesn't count, and it ends at a `}` that closes the body (`use { table b } from './y' Table c {`); `keyed` bodies take
 // `ref: 'x'` as a key, so a `:` makes no header there; `Note` and `records`,
 // which are body items too, don't count; and a lexer error met on the way
 // answers no.
@@ -138,11 +139,10 @@ const startsElement = (ctx: Ctx, token: Token<TT>, cache?: ScanCache, body?: Bod
     };
     if (next instanceof ParseError) return stop("error");
     if (next === null || isNewline(next)) return stop("end");
-    // A body's scan stays on the keyword's line (a list's line breaks are no
-    // tokens), so it lexes nothing a later line holds, and ends at a `}`.
-    if (body !== undefined && (isPunc(next, "}") || next.position.start.row > token.position.start.row)) {
-      return stop("end");
-    }
+    // A body's scan stays outside brackets, where line breaks are tokens, so
+    // it never lexes a later line (a lexer error met there couldn't be put
+    // back); it ends at a `[`, a `(` and a `}`.
+    if (body !== undefined && (isPunc(next, "}") || isPunc(next, "[") || isPunc(next, "("))) return stop("end");
     if (isPunc(next, "{")) return stop("{");
     if (isPunc(next, "[") || isPunc(next, "(")) depth++;
     else if (isPunc(next, "]") || isPunc(next, ")")) depth--;
@@ -215,6 +215,11 @@ export const document = custom<DbmlDocument, TT>(
         skipNewlines(ctx);
         if (ctx.eof()) break;
         start ??= ctx.position();
+        // The `}` of a body that ended at an element written inside it.
+        if (isPunc(ctx.peek(), "}") && takeOrphanClose(ctx)) {
+          ctx.next();
+          continue;
+        }
         const element = ELEMENTS.find((candidate) => isWord(ctx.peek(), candidate.keyword));
         if (element === undefined) fail(ctx, EXPECTED_ELEMENT);
         elements.push(element.rule.parse(ctx));

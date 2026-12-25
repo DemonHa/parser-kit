@@ -31,6 +31,8 @@ interface RecoveryState {
   lexer: Position | null;
   /** Where the last recorded lexer error that swallowed the rest of its line (`Unterminated …`) starts. */
   swallowed: Position | null;
+  /** A body ended at a line that starts an element, so a stray `}` at the top level may be its own. */
+  orphanClose: boolean;
 }
 
 const states = new WeakMap<Ctx, RecoveryState>();
@@ -38,7 +40,7 @@ const states = new WeakMap<Ctx, RecoveryState>();
 const stateOf = (ctx: Ctx): RecoveryState => {
   let state = states.get(ctx);
   if (state === undefined) {
-    state = { reported: new WeakSet(), last: null, exhausted: false, lexer: null, swallowed: null };
+    state = { reported: new WeakSet(), last: null, exhausted: false, lexer: null, swallowed: null, orphanClose: false };
     states.set(ctx, state);
   }
   return state;
@@ -124,6 +126,26 @@ export const registerElementStart = (test: ElementStart): void => {
  */
 export const startsElementInBody = (ctx: Ctx, token: Token<TT>, keyed: boolean): boolean =>
   startsElement(ctx, token, keyed);
+
+/**
+ * Report that a body ended at a line that starts an element (see
+ * `startsElementInBody`); false under `parse`. The first stray `}` the top
+ * level meets after it is then taken as that body's own (an element written
+ * inside a body whose `}` is there), with no error of its own.
+ */
+export const reportBodyEnd = (ctx: Ctx, error: unknown): boolean => {
+  if (!report(ctx, error)) return false;
+  stateOf(ctx).orphanClose = true;
+  return true;
+};
+
+/** Whether a stray `}` at the top level belongs to a body that ended early (see `reportBodyEnd`); consumes the allowance. */
+export const takeOrphanClose = (ctx: Ctx): boolean => {
+  const state = states.get(ctx);
+  if (state === undefined || !state.orphanClose) return false;
+  state.orphanClose = false;
+  return true;
+};
 
 // Where a lexer error that swallowed the rest of its line (an unterminated
 // string or the like) starts, if one was recorded since `open` (a construct's

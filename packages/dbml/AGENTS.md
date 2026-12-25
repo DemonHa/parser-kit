@@ -137,9 +137,10 @@ fixtures reach the tarball.
   `readHeaderSettings`), for a `{` an unterminated string took with it. Look ahead
   with `lookAhead` / `peekPastNewlines`, not `ctx.peekAhead`, so a lexer error
   met in lookahead is recorded rather than losing the item. A body ends, with a missing-`}` error, at a
-  line that starts an element (`startsElementInBody`: a `}` stops its scan,
+  line that starts an element (`startsElementInBody`: its scan stays outside brackets and stops at a `}`,
   `Note` and `records` don't count, and a `keyed` body of `key: value` lines
-  takes only a `{` header), and the parse stream ends a list left open at
+  takes only a `{` header; the first stray `}` the top level meets after it is
+  taken as that body's own), and the parse stream ends a list left open at
   its first line break after a value (`forParsing`). Neither may fire on a
   valid document. `parse` must still
   throw exactly `diagnose`'s first error; the parity harness checks it.

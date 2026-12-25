@@ -400,8 +400,14 @@ describe("README error recovery", () => {
     );
     // A lexer error before the brace leaves a list left open running to it.
     expect(errors("Table a {\n  id int [pk\n  name text $\n}\n")[0]!.msg).not.toContain("a new line");
-    // A lexer error later on a keyword-led line comes first.
-    expect(errors("Table t {\n  table x y [note: 'a\n}\n")[0]!.msg).toBe("Unterminated string");
+    // A header with a settings list doesn't end the body.
+    expect(errors("Table a {\n  id int\nTable b [note: 'x'] {\n  id int\n}\n")[0]!.msg).not.toBe(
+      'Expected "}" but found "Table"',
+    );
+    // A lexer error later on a keyword-led line, outside brackets, is the one reported.
+    expect(errors("Table t {\n  table x y $\n}\n")).toEqual([
+      { msg: 'Unexpected character "$"', start: { row: 2, col: 12 } },
+    ]);
   });
 });
 

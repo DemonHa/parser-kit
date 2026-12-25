@@ -672,11 +672,21 @@ describe("A body ends at a line that starts an element", () => {
 
   it("keeps the body going when a keyword-led line holds a lexer error", () => {
     const { elements, errors } = diagnose("Table t {\n  table x y [note: 'a\n  b int\n  c int\n}\n");
-    expect(errors).toEqual([{ msg: "Unterminated string", start: at(2, 19) }]);
+    expect(errors).toEqual([
+      { msg: 'Expected "pk", "unique", "[", a new line or "}" but found "y"', start: at(2, 10) },
+      { msg: "Unterminated string", start: at(2, 19) },
+    ]);
     expect(outline(elements)).toEqual(["table t: table b c"]);
-    expect(parseError("Table t {\n  table x y [note: 'a\n  b int\n}\n")).toEqual({
-      msg: "Unterminated string",
-      start: at(2, 19),
+    // Outside brackets the scan does meet a lexer error on its line first.
+    expect(diagnose("Table t {\n  table x y $\n  b int\n}\n").errors).toEqual([
+      { msg: 'Unexpected character "$"', start: at(2, 12) },
+    ]);
+  });
+
+  it("doesn't end a body at a header with a settings list", () => {
+    expect(diagnose("Table a {\n  id int\nTable b [headercolor: #fff] {\n  id int\n}\n").errors[0]).toEqual({
+      msg: 'Expected a new line or "}" but found "{"',
+      start: at(3, 28),
     });
   });
 
@@ -687,6 +697,25 @@ describe("A body ends at a line that starts an element", () => {
       { msg: "Invalid number", start: at(3, 10) },
     ]);
     expect(parseError(text)).toEqual({ msg: 'Expected ":" but found ","', start: at(2, 27) });
+  });
+
+  it("never lexes past the keyword's line, even inside a list", () => {
+    for (const next of [" 'b", " $"]) {
+      const text = `Table t {\n  table x y [note: 'a',\n${next}\n  c int\n}\n`;
+      const first = { msg: 'Expected "pk", "unique", "[", a new line or "}" but found "y"', start: at(2, 10) };
+      expect(diagnose(text).errors[0]).toEqual(first);
+      expect(parseError(text)).toEqual(first);
+    }
+  });
+
+  it("takes the } after an element written inside a body as that body's", () => {
+    for (const [text, keyword, row] of [
+      ["Table a {\n  id int\n  Ref: a.id > b.id\n}\n", "Ref", 3],
+      ["TableGroup g {\n  a\n  Ref: a.id > b.id\n}\n", "Ref", 3],
+      ["Project {\n  Table t { id int }\n}\n", "Table", 2],
+    ] as const) {
+      expect(diagnose(text).errors).toEqual([{ msg: `Expected "}" but found "${keyword}"`, start: at(row, 2) }]);
+    }
   });
 
   it("keeps the errors of a named note or records header in a body", () => {
