@@ -121,7 +121,8 @@ export interface FileScope {
  * Resolves `doc`, reporting errors through `report` and warnings (what
  * `@dbml/core`'s compiler reports as infos: records values that don't fit
  * their column, repeated or missing keys, refs to values that aren't there)
- * through `warn`, flagging ref warnings, which a workspace takes from any file; with a `scope`, as one file of a workspace.
+ * through `warn`, flagging ref warnings, which a workspace takes from any
+ * file; with a `scope`, as one file of a workspace.
  */
 export const resolveWith = (doc: DbmlDocument, report: Report, scope?: FileScope, warn: Report = () => {}): DbmlModel =>
   new Resolver(doc, report, scope, warn).run();
@@ -763,7 +764,10 @@ class Resolver {
       this.keyRows.set(
         table,
         records.rows.flatMap((row, index) =>
-          quiet.has(row) ? [] : [{ fields: row.fields, values: block.rows[index]!.values }],
+          // A row with an error anywhere, like one with the wrong field count, takes no part in key and ref checks.
+          quiet.has(row) || row.fields.some((field) => quiet.has(field))
+            ? []
+            : [{ fields: row.fields, values: block.rows[index]!.values }],
         ),
       );
     }
@@ -1648,12 +1652,10 @@ const recordValue = (
 type KeyRow = { fields: RecordField[]; values: ModelRecordValue[] };
 
 /** A ref side's bounds as `@dbml/core` reads its cardinality: `*` is one or more. */
-const BOUNDS: Record<Cardinality, [number, number | "*"]> = {
-  "1": [1, 1],
-  "*": [1, "*"],
-  "0..1": [0, 1],
-  "0..*": [0, "*"],
-};
+const bounds = (cardinality: Cardinality): [number, number | "*"] => [
+  cardinality[0] === "0" ? 0 : 1,
+  cardinality.endsWith("*") ? "*" : 1,
+];
 
 /**
  * What `@dbml/core`'s compiler reports as infos about records against keys
@@ -1661,7 +1663,7 @@ const BOUNDS: Record<Cardinality, [number, number | "*"]> = {
  * key, a key value in more than one row, and ref values that are `null` or
  * that the other side's records don't have. It follows core's rules (its
  * `validateRecords`), quirks included: see the README. `rowsOf` gives a
- * table's rows that take part (none with a field-count error), and `madePk`
+ * table's rows that take part (none with an error), and `madePk`
  * the primary key indexes the model made of two or more `pk` columns, with
  * the columns that lost their flag to them.
  */
@@ -1778,7 +1780,7 @@ const checkKeys = (
     if (!a || !b) continue;
     const aColumns = first.columns.flatMap((name) => a.columns.find((column) => column.name === name) ?? []);
     const bColumns = second.columns.flatMap((name) => b.columns.find((column) => column.name === name) ?? []);
-    const [x, y] = [BOUNDS[first.relation], BOUNDS[second.relation]];
+    const [x, y] = [bounds(first.relation), bounds(second.relation)];
     if (!((x[1] === 1 && y[0] === 0) || (x[1] !== "*" && y[1] !== "*"))) check(a, aColumns, b, bColumns, x, y);
     if (!(y[1] === 1 && x[0] === 0)) check(b, bColumns, a, aColumns, y, x);
   }

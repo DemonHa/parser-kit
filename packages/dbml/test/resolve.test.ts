@@ -1627,6 +1627,43 @@ describe("resolve: key and ref warnings", () => {
       ['Primary key "a.id" is 1 in more than one row', 7],
     ]);
   });
+
+  it("leaves a row with a field in error out of the key and ref checks, like one with the wrong field count", () => {
+    const text =
+      "Enum e {\n  a\n}\nTable p {\n  id int [pk]\n}\nTable t {\n  k e [pk]\n  p_id int [ref: > p.id]\n}\nrecords p(id) {\n  1\n}\nrecords t(k, p_id) {\n  e.x, 1\n}\n";
+    const { errors, warnings } = resolve(dbml.parse(text));
+    expect(errors.map((error) => error.msg)).toEqual(['Enum "e" has no value "x"']);
+    // Nothing at the bad row; `p`'s side of the ref no longer finds its `1`.
+    expect(warnings.map((warning) => [warning.msg, warning.start.row])).toEqual([
+      ['Ref: "p.id" is 1, which "t.p_id" doesn\'t have', 12],
+    ]);
+  });
+
+  it("reports a warning that two keys find at one field once", () => {
+    const text = "Table t {\n  id int [pk]\n  indexes {\n    id [pk]\n  }\n}\nrecords t(id) {\n  1\n  1\n}\n";
+    expect(warned(text)).toEqual([
+      ['Primary key "t.id" is 1 in more than one row', 8, 2],
+      ['Primary key "t.id" is 1 in more than one row', 9, 2],
+    ]);
+  });
+
+  it("reports a ref warning that two files' passes find once, in the file of its field", () => {
+    const files: Record<string, string> = {
+      "/main.dbml": "use * from './a'\nrecords t(id, a_id) {\n  1, 9\n}\n",
+      "/a.dbml":
+        "Table a {\n  id int [pk]\n}\nTable t {\n  id int [pk]\n  a_id int [ref: > a.id]\n}\nrecords a(id) {\n  1\n  1\n}\n",
+    };
+    const loaded = dbml.diagnoseWorkspace("/main.dbml", { read: (path) => files[path] });
+    expect(
+      resolve(loaded.workspace).warnings.map(({ path, error }) => [path, error.msg, error.start.row, error.start.col]),
+    ).toEqual([
+      ["/main.dbml", 'Ref: "t.a_id" is 9, which "a.id" doesn\'t have', 3, 5],
+      ["/a.dbml", 'Ref: "a.id" is 1, which "t.a_id" doesn\'t have', 9, 2],
+      ["/a.dbml", 'Primary key "a.id" is 1 in more than one row', 9, 2],
+      ["/a.dbml", 'Ref: "a.id" is 1, which "t.a_id" doesn\'t have', 10, 2],
+      ["/a.dbml", 'Primary key "a.id" is 1 in more than one row', 10, 2],
+    ]);
+  });
 });
 
 describe("resolve: one resolution's state", () => {
