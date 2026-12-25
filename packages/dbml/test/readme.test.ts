@@ -822,7 +822,7 @@ describe("README workspace differences from @dbml/core", () => {
     expect(workspace.files.map((file) => file.path)).toEqual(["main.dbml", ".x.dbml"]);
   });
 
-  it("a read that returns anything but a string or undefined is a TypeError naming the async forms", () => {
+  it("a sync read that returns a promise is a TypeError naming the async forms", () => {
     const read = async () => "";
     expect(() => dbml.parseWorkspace("/main.dbml", { read } as never)).toThrow(TypeError);
     expect(() => dbml.parseWorkspace("/main.dbml", { read } as never)).toThrow("dbml.parseWorkspaceAsync");
