@@ -92,12 +92,18 @@ export function resolveWorkspace(workspace: DbmlWorkspace): { model: DbmlModel; 
   const fail = (path: string, msg: string, span: Span) =>
     errors.push({ path, error: new ParseError(msg, span.start, span.end) });
 
-  // Which file each position is in: every node of a file carries its positions.
+  // Which file each position is in: every node of a file carries its positions
+  // (positions are leaves; the walk allocates nothing per node).
   const fileOf = new WeakMap<object, string>();
-  const mark = (node: unknown, path: string) => {
-    if (node === null || typeof node !== "object") return;
-    if ("row" in node && "col" in node) fileOf.set(node, path);
-    for (const child of Object.values(node)) mark(child, path);
+  const mark = (node: object, path: string) => {
+    if ("row" in node && "col" in node) {
+      fileOf.set(node, path);
+      return;
+    }
+    for (const key in node) {
+      const child = (node as Record<string, unknown>)[key];
+      if (child !== null && typeof child === "object") mark(child, path);
+    }
   };
   for (const file of workspace.files) mark(file.document, file.path);
   const pathOf = (position: Position) => fileOf.get(position) ?? null;
@@ -202,6 +208,12 @@ export function resolveWorkspace(workspace: DbmlWorkspace): { model: DbmlModel; 
   // cycles pass things round, so this grows to a fixed point.
   const exported = new Map(workspace.files.map((file) => [file.path, locals(file)]));
   const exportsOf = (path: string): Visible[] => exported.get(path) ?? [];
+  // The loop stops when a pass leaves every file's export count unchanged. The
+  // count, not the contents, on purpose: an unqualified list import falls back
+  // to a table's own alias only while nothing matches by name, so an entry can
+  // be swapped for another without the count changing (`Table x as T` and a
+  // `reuse` of another `T` in one file). Stopping there keeps the entry an
+  // earlier pass found, as `@dbml/core` does (pinned in resolve.test.ts).
   for (let changed = true; changed; ) {
     changed = false;
     for (const file of workspace.files) {
