@@ -1417,7 +1417,8 @@ const SERIAL_TYPES = words("serial,smallserial,bigserial");
 
 // The texts `@dbml/core` (through Luxon) takes as a date or time: its own
 // formats, then ISO 8601's extended forms. Basic format, week and ordinal
-// dates, comma fractions and extended years are left out (see the README).
+// dates, comma fractions, extended years and bracketed zones are left out (see
+// the README).
 const MONTHS = "jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec";
 // Luxon's format offset (`ZZ`: `+5`, `+05:30`, no `Z`) and ISO's (`Z`, `+05`, `+0530`).
 const CLOCK = "(?<h>\\d\\d):(?<mi>\\d\\d):(?<s>\\d\\d)(?:\\.(?<f>\\d{3}))?(?:[+-]\\d\\d?(?::\\d\\d)?)?";
