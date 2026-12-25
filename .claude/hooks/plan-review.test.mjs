@@ -436,6 +436,7 @@ describe("review rounds", () => {
     const r = review(null, { reply: handbackStub("fg3") });
     expect(ctx(r)).toContain("round 1 of 10: changes");
     expect(ctx(r)).toContain("report wasn't seen");
+    expect(ctx(r)).not.toContain("gave no `VERDICT:` line");
     expect(exitPlan().out.hookSpecificOutput.permissionDecisionReason).not.toContain("still running");
     // A late SubagentStop counts nothing more.
     expect(subagentStop("fg3", "clean").out).toBeNull();

@@ -412,11 +412,10 @@ class PlanReview {
         "The plan review runs in the background; its round counts when it finishes. Wait for it before the next round or ExitPlanMode.",
       );
     }
-    const counted = this.countRound(path, reply);
-    return context(
-      "PostToolUse",
-      unseen ? `${counted} The reviewer's report wasn't seen (the result only points at a hand-back).` : counted,
-    );
+    const missing = unseen
+      ? " The reviewer's report wasn't seen (the result only points at a hand-back), so the round counts as `changes`."
+      : undefined;
+    return context("PostToolUse", this.countRound(path, reply, undefined, missing));
   }
 
   onSubagentStop() {
@@ -442,9 +441,10 @@ class PlanReview {
 
   /**
    * Counts one review round for the plan; returns what the agent should do next.
-   * `reviewedHash` is the plan's text as the reviewer saw it (background reviews).
+   * `reviewedHash` is the plan's text as the reviewer saw it (background reviews);
+   * `missingNote` replaces the "no VERDICT line" note when the report itself wasn't seen.
    */
-  countRound(path, reply, reviewedHash) {
+  countRound(path, reply, reviewedHash, missingNote) {
     const p = this.plan(path);
     if (p.status !== "open") this.reopen(p); // a voluntary extra review starts a new cycle
     const parsed = parseVerdict(reply);
@@ -454,7 +454,9 @@ class PlanReview {
     p.touchedTurn = this.state.turn;
     p.stalls = 0;
     p.blockedAtRound = null;
-    const missing = parsed ? "" : " The reviewer gave no `VERDICT:` line, so the round counts as `changes`.";
+    const missing = parsed
+      ? ""
+      : (missingNote ?? " The reviewer gave no `VERDICT:` line, so the round counts as `changes`.");
     if (verdict !== "changes" && reviewedHash !== undefined && reviewedHash !== this.hashOf(path)) {
       if (p.round < MAX_ROUNDS)
         return `Plan review round ${p.round} of ${MAX_ROUNDS}: ${verdict}, but the plan changed while the review ran, so the loop stays open. Run round ${p.round + 1} on the current text.`;
