@@ -30,6 +30,7 @@ const ENTRIES = [
   { entry: "@parser-kit/sql/postgres/parser", file: src("sql/src/postgres/parser.ts"), skill: "parser-kit-sql" },
   { entry: "@parser-kit/dbml", file: src("dbml/src/index.ts"), skill: "parser-kit-dbml" },
   { entry: "@parser-kit/dbml/resolve", file: src("dbml/src/resolve/index.ts"), skill: "parser-kit-dbml" },
+  { entry: "@parser-kit/dbml/print", file: src("dbml/src/print/index.ts"), skill: "parser-kit-dbml" },
 ];
 
 /** Modules whose exports are the AST node types (and the DBML model's), exempt as a group. */

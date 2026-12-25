@@ -1,0 +1,772 @@
+[
+  {
+    "name": "empty script",
+    "default": "",
+    "tab": ""
+  },
+  {
+    "name": "newlines only",
+    "default": "",
+    "tab": ""
+  },
+  {
+    "name": "whitespace and comments only",
+    "default": "",
+    "tab": ""
+  },
+  {
+    "name": "project with database_type and note",
+    "default": "Project ecommerce {\n  database_type: 'PostgreSQL'\n  Note: 'Schema for the online store'\n}\n",
+    "tab": "Project ecommerce {\n\tdatabase_type: 'PostgreSQL'\n\tNote: 'Schema for the online store'\n}\n"
+  },
+  {
+    "name": "project with block note and custom properties",
+    "default": "Project \"Billing Service\" {\n  database_type: 'MySQL'\n  owner: 'payments-team'\n  version: \"2.3\"\n  Note {\n    '''\n      # Billing\n      \n      Holds **invoices**, payments and refunds.\n    '''\n  }\n}\n",
+    "tab": "Project \"Billing Service\" {\n\tdatabase_type: 'MySQL'\n\towner: 'payments-team'\n\tversion: \"2.3\"\n\tNote {\n\t\t'''\n\t\t\t# Billing\n\t\t\t\n\t\t\tHolds **invoices**, payments and refunds.\n\t\t'''\n\t}\n}\n"
+  },
+  {
+    "name": "project without a name",
+    "default": "Project {\n  database_type: 'SQLite'\n}\n",
+    "tab": "Project {\n\tdatabase_type: 'SQLite'\n}\n"
+  },
+  {
+    "name": "table basic",
+    "default": "Table users {\n  id integer\n  name varchar\n}\n",
+    "tab": "Table users {\n\tid integer\n\tname varchar\n}\n"
+  },
+  {
+    "name": "table with schema name",
+    "default": "Table auth.users {\n  id integer\n}\n",
+    "tab": "Table auth.users {\n\tid integer\n}\n"
+  },
+  {
+    "name": "table with alias",
+    "default": "Table users as U {\n  id integer\n}\n",
+    "tab": "Table users as U {\n\tid integer\n}\n"
+  },
+  {
+    "name": "table with quoted name",
+    "default": "Table \"order items\" {\n  \"order id\" integer\n}\n",
+    "tab": "Table \"order items\" {\n\t\"order id\" integer\n}\n"
+  },
+  {
+    "name": "table with quoted schema and alias",
+    "default": "Table \"sales data\".\"order items\" as \"OI\" {\n  id integer\n}\n",
+    "tab": "Table \"sales data\".\"order items\" as \"OI\" {\n\tid integer\n}\n"
+  },
+  {
+    "name": "table with quoted schema name",
+    "default": "Table \"my schema\".accounts {\n  id integer\n}\n",
+    "tab": "Table \"my schema\".accounts {\n\tid integer\n}\n"
+  },
+  {
+    "name": "table with quoted column name and type",
+    "default": "Table measurements {\n  \"taken at\" \"timestamp with time zone\"\n  \"value (raw)\" \"double precision\"\n}\n",
+    "tab": "Table measurements {\n\t\"taken at\" \"timestamp with time zone\"\n\t\"value (raw)\" \"double precision\"\n}\n"
+  },
+  {
+    "name": "table keyword in any case",
+    "default": "Table a {\n  id int\n}\n\nTable b {\n  id int\n}\n",
+    "tab": "Table a {\n\tid int\n}\n\nTable b {\n\tid int\n}\n"
+  },
+  {
+    "name": "single-line table body",
+    "default": "Table tags {\n  id int\n}\n",
+    "tab": "Table tags {\n\tid int\n}\n"
+  },
+  {
+    "name": "single-line blocks",
+    "default": "Enum e {\n  a\n}\n\nTable u {\n  id int\n  indexes {\n    id\n  }\n  checks {\n    `id > 0`\n  }\n  Note {\n    'x'\n  }\n}\n",
+    "tab": "Enum e {\n\ta\n}\n\nTable u {\n\tid int\n\tindexes {\n\t\tid\n\t}\n\tchecks {\n\t\t`id > 0`\n\t}\n\tNote {\n\t\t'x'\n\t}\n}\n"
+  },
+  {
+    "name": "all column type forms",
+    "default": "Table type_zoo {\n  a int\n  b varchar(255)\n  c decimal(10, 2)\n  d \"double precision\"\n  e int[]\n  f text[][]\n  g int[3]\n  h public.mood\n  i \"timestamp with time zone\"\n  j bit(1)\n  k numeric(5, -2)\n  l char(1)[]\n}\n",
+    "tab": "Table type_zoo {\n\ta int\n\tb varchar(255)\n\tc decimal(10, 2)\n\td \"double precision\"\n\te int[]\n\tf text[][]\n\tg int[3]\n\th public.mood\n\ti \"timestamp with time zone\"\n\tj bit(1)\n\tk numeric(5, -2)\n\tl char(1)[]\n}\n"
+  },
+  {
+    "name": "type length single",
+    "default": "Table t {\n  code varchar(32)\n}\n",
+    "tab": "Table t {\n\tcode varchar(32)\n}\n"
+  },
+  {
+    "name": "type length multiple",
+    "default": "Table t {\n  price decimal(12, 4)\n}\n",
+    "tab": "Table t {\n\tprice decimal(12, 4)\n}\n"
+  },
+  {
+    "name": "empty type args",
+    "default": "Table t {\n  c varchar()\n}\n",
+    "tab": "Table t {\n\tc varchar()\n}\n"
+  },
+  {
+    "name": "type args with strings and names",
+    "default": "Table t {\n  pos geometry(point, 4326)\n  label enum_like('a', 'b')\n}\n",
+    "tab": "Table t {\n\tpos geometry(point, 4326)\n\tlabel enum_like('a', 'b')\n}\n"
+  },
+  {
+    "name": "pk and not null",
+    "default": "Table users {\n  id integer [pk, not null]\n  email varchar [not null, unique]\n}\n",
+    "tab": "Table users {\n\tid integer [pk, not null]\n\temail varchar [not null, unique]\n}\n"
+  },
+  {
+    "name": "all column settings",
+    "default": "Table accounts {\n  id integer [primary key, increment]\n  email varchar(320) [unique, not null, note: 'login address']\n  nickname varchar [null]\n  status account_status [default: 'active']\n  referrer_id integer [ref: > accounts.id]\n  owner_id integer [ref: - users.id, not null]\n  balance decimal(12, 2) [default: 0, check: `balance >= 0`, check: `balance < 1000000`]\n  region varchar [pii: false, owner: 'data-team', source system: 'crm', weight: 3, accent: #fff, x: none]\n}\n\nTable users {\n  id integer [pk]\n}\n",
+    "tab": "Table accounts {\n\tid integer [primary key, increment]\n\temail varchar(320) [unique, not null, note: 'login address']\n\tnickname varchar [null]\n\tstatus account_status [default: 'active']\n\treferrer_id integer [ref: > accounts.id]\n\towner_id integer [ref: - users.id, not null]\n\tbalance decimal(12, 2) [default: 0, check: `balance >= 0`, check: `balance < 1000000`]\n\tregion varchar [pii: false, owner: 'data-team', source system: 'crm', weight: 3, accent: #fff, x: none]\n}\n\nTable users {\n\tid integer [pk]\n}\n"
+  },
+  {
+    "name": "empty settings list",
+    "default": "Table t {\n  id int\n}\n",
+    "tab": "Table t {\n\tid int\n}\n"
+  },
+  {
+    "name": "bare pk and unique after the type",
+    "default": "Table t {\n  id int pk\n  code text unique\n  ref_id int pk unique [note: 'both']\n}\n",
+    "tab": "Table t {\n\tid int pk\n\tcode text unique\n\tref_id int pk unique [note: 'both']\n}\n"
+  },
+  {
+    "name": "settings list spanning lines",
+    "default": "Table invoices {\n  id int [pk, increment, note: 'surrogate key']\n  total decimal [not null, default: 0]\n}\n",
+    "tab": "Table invoices {\n\tid int [pk, increment, note: 'surrogate key']\n\ttotal decimal [not null, default: 0]\n}\n"
+  },
+  {
+    "name": "column settings in any case",
+    "default": "Table t {\n  id int [pk, not null, unique, increment]\n  x int [note: 'n', default: 1]\n}\n",
+    "tab": "Table t {\n\tid int [pk, not null, unique, increment]\n\tx int [note: 'n', default: 1]\n}\n"
+  },
+  {
+    "name": "default values of every kind",
+    "default": "Table defaults {\n  s varchar [default: 'unknown']\n  dq varchar [default: \"double quoted\"]\n  n int [default: 42]\n  f float [default: 3.14]\n  neg int [default: -1]\n  negf float [default: -0.5]\n  exp float [default: 1.5e-3]\n  t boolean [default: true]\n  fa boolean [default: false]\n  nu int [default: null]\n  ex timestamp [default: `now()`]\n  en status [default: status.active]\n  sen billing.status [default: billing.status.active]\n}\n\nEnum status {\n  active\n}\n\nEnum billing.status {\n  active\n}\n",
+    "tab": "Table defaults {\n\ts varchar [default: 'unknown']\n\tdq varchar [default: \"double quoted\"]\n\tn int [default: 42]\n\tf float [default: 3.14]\n\tneg int [default: -1]\n\tnegf float [default: -0.5]\n\texp float [default: 1.5e-3]\n\tt boolean [default: true]\n\tfa boolean [default: false]\n\tnu int [default: null]\n\tex timestamp [default: `now()`]\n\ten status [default: status.active]\n\tsen billing.status [default: billing.status.active]\n}\n\nEnum status {\n\tactive\n}\n\nEnum billing.status {\n\tactive\n}\n"
+  },
+  {
+    "name": "default string",
+    "default": "Table t {\n  c text [default: 'n/a']\n}\n",
+    "tab": "Table t {\n\tc text [default: 'n/a']\n}\n"
+  },
+  {
+    "name": "default number",
+    "default": "Table t {\n  c int [default: 10]\n}\n",
+    "tab": "Table t {\n\tc int [default: 10]\n}\n"
+  },
+  {
+    "name": "default float",
+    "default": "Table t {\n  c float [default: 10.25]\n}\n",
+    "tab": "Table t {\n\tc float [default: 10.25]\n}\n"
+  },
+  {
+    "name": "default negative number",
+    "default": "Table t {\n  c int [default: -10]\n}\n",
+    "tab": "Table t {\n\tc int [default: -10]\n}\n"
+  },
+  {
+    "name": "default negative float",
+    "default": "Table t {\n  c float [default: -10.25]\n}\n",
+    "tab": "Table t {\n\tc float [default: -10.25]\n}\n"
+  },
+  {
+    "name": "default true",
+    "default": "Table t {\n  c bool [default: true]\n}\n",
+    "tab": "Table t {\n\tc bool [default: true]\n}\n"
+  },
+  {
+    "name": "default false",
+    "default": "Table t {\n  c bool [default: false]\n}\n",
+    "tab": "Table t {\n\tc bool [default: false]\n}\n"
+  },
+  {
+    "name": "default null",
+    "default": "Table t {\n  c int [default: null]\n}\n",
+    "tab": "Table t {\n\tc int [default: null]\n}\n"
+  },
+  {
+    "name": "default null with not null",
+    "default": "Table t {\n  c int [default: null, not null]\n}\n",
+    "tab": "Table t {\n\tc int [default: null, not null]\n}\n"
+  },
+  {
+    "name": "default expression",
+    "default": "Table t {\n  c timestamp [default: `now() at time zone 'utc'`]\n}\n",
+    "tab": "Table t {\n\tc timestamp [default: `now() at time zone 'utc'`]\n}\n"
+  },
+  {
+    "name": "ref setting valid",
+    "default": "Table users {\n  id int [pk]\n}\n\nTable posts {\n  author_id int [ref: > users.id]\n}\n",
+    "tab": "Table users {\n\tid int [pk]\n}\n\nTable posts {\n\tauthor_id int [ref: > users.id]\n}\n"
+  },
+  {
+    "name": "ref setting every relation",
+    "default": "Table t {\n  a int [ref: > x.id]\n  b int [ref: < x.id]\n  c int [ref: - x.id]\n  d int [ref: <> x.id]\n  e int [ref: > s.x.id]\n  f int [ref: >? x.id]\n  g int [ref: > y.id, ref: - z.id]\n}\n\nTable x {\n  id int\n}\n\nTable y {\n  id int\n}\n\nTable z {\n  id int\n}\n\nTable s.x {\n  id int\n}\n",
+    "tab": "Table t {\n\ta int [ref: > x.id]\n\tb int [ref: < x.id]\n\tc int [ref: - x.id]\n\td int [ref: <> x.id]\n\te int [ref: > s.x.id]\n\tf int [ref: >? x.id]\n\tg int [ref: > y.id, ref: - z.id]\n}\n\nTable x {\n\tid int\n}\n\nTable y {\n\tid int\n}\n\nTable z {\n\tid int\n}\n\nTable s.x {\n\tid int\n}\n"
+  },
+  {
+    "name": "note setting valid",
+    "default": "Table t {\n  c int [note: 'counts things']\n}\n",
+    "tab": "Table t {\n\tc int [note: 'counts things']\n}\n"
+  },
+  {
+    "name": "check setting expression",
+    "default": "Table t {\n  age int [check: `age >= 18`]\n}\n",
+    "tab": "Table t {\n\tage int [check: `age >= 18`]\n}\n"
+  },
+  {
+    "name": "table note double-quoted string",
+    "default": "Table t {\n  id int\n  Note: \"stores things\"\n}\n",
+    "tab": "Table t {\n\tid int\n\tNote: \"stores things\"\n}\n"
+  },
+  {
+    "name": "table note string",
+    "default": "Table t {\n  id int\n  Note: 'stores things'\n}\n",
+    "tab": "Table t {\n\tid int\n\tNote: 'stores things'\n}\n"
+  },
+  {
+    "name": "table note multiline string",
+    "default": "Table t {\n  id int\n  Note: '''\n    Stores things.\n      Indented line.\n    \n    Last line.\n  '''\n}\n",
+    "tab": "Table t {\n\tid int\n\tNote: '''\n\t\tStores things.\n\t\t  Indented line.\n\t\t\n\t\tLast line.\n\t'''\n}\n"
+  },
+  {
+    "name": "table note block form",
+    "default": "Table t {\n  id int\n  Note {\n    'block note'\n  }\n}\n",
+    "tab": "Table t {\n\tid int\n\tNote {\n\t\t'block note'\n\t}\n}\n"
+  },
+  {
+    "name": "string escapes",
+    "default": "Table t {\n  id int [note: 'it\\'s \"quoted\"\ttab\\nnewline é back\\\\slash']\n}\n",
+    "tab": "Table t {\n\tid int [note: 'it\\'s \"quoted\"\ttab\\nnewline é back\\\\slash']\n}\n"
+  },
+  {
+    "name": "headercolor short hex",
+    "default": "Table t [headercolor: #3a5] {\n  id int\n}\n",
+    "tab": "Table t [headercolor: #3a5] {\n\tid int\n}\n"
+  },
+  {
+    "name": "headercolor long hex",
+    "default": "Table t [headercolor: #3498DB] {\n  id int\n}\n",
+    "tab": "Table t [headercolor: #3498DB] {\n\tid int\n}\n"
+  },
+  {
+    "name": "every table setting",
+    "default": "Table audit.events as E [headercolor: #ff8800, note: 'append-only', retention: '90 days', weight: 2] {\n  id bigint [pk]\n}\n",
+    "tab": "Table audit.events as E [headercolor: #ff8800, note: 'append-only', retention: '90 days', weight: 2] {\n\tid bigint [pk]\n}\n"
+  },
+  {
+    "name": "ref short form",
+    "default": "Table users {\n  id int\n}\n\nTable posts {\n  user_id int\n}\n\nRef: posts.user_id > users.id\n",
+    "tab": "Table users {\n\tid int\n}\n\nTable posts {\n\tuser_id int\n}\n\nRef: posts.user_id > users.id\n"
+  },
+  {
+    "name": "ref short form named",
+    "default": "Table users {\n  id int\n}\n\nTable posts {\n  user_id int\n}\n\nRef fk_posts_user: posts.user_id > users.id\n",
+    "tab": "Table users {\n\tid int\n}\n\nTable posts {\n\tuser_id int\n}\n\nRef fk_posts_user: posts.user_id > users.id\n"
+  },
+  {
+    "name": "ref long form",
+    "default": "Table customers {\n  id int\n}\n\nTable orders {\n  customer_id int\n}\n\nRef fk_orders_customer {\n  orders.customer_id > customers.id [delete: cascade, update: no action]\n}\n",
+    "tab": "Table customers {\n\tid int\n}\n\nTable orders {\n\tcustomer_id int\n}\n\nRef fk_orders_customer {\n\torders.customer_id > customers.id [delete: cascade, update: no action]\n}\n"
+  },
+  {
+    "name": "ref long form unnamed",
+    "default": "Table a {\n  b int\n}\n\nTable c {\n  d int\n}\n\nRef {\n  a.b - c.d\n}\n",
+    "tab": "Table a {\n\tb int\n}\n\nTable c {\n\td int\n}\n\nRef {\n\ta.b - c.d\n}\n"
+  },
+  {
+    "name": "ref every relation",
+    "default": "Table a {\n  w int\n  x int\n  y int\n  z int\n}\n\nTable b {\n  w int\n  x int\n  y int\n  z int\n}\n\nRef: a.w < b.w\n\nRef: a.x > b.x\n\nRef: a.y - b.y\n\nRef: a.z <> b.z\n",
+    "tab": "Table a {\n\tw int\n\tx int\n\ty int\n\tz int\n}\n\nTable b {\n\tw int\n\tx int\n\ty int\n\tz int\n}\n\nRef: a.w < b.w\n\nRef: a.x > b.x\n\nRef: a.y - b.y\n\nRef: a.z <> b.z\n"
+  },
+  {
+    "name": "ref optional sides",
+    "default": "Table a {\n  p int\n  q int\n  r int\n  s int\n  t int\n  v int\n  w int\n  x int\n  y int\n}\n\nTable b {\n  p int\n  q int\n  r int\n  s int\n  t int\n  v int\n  w int\n  x int\n  y int\n}\n\nRef: a.p >? b.p\n\nRef: a.q ?> b.q\n\nRef: a.r <? b.r\n\nRef: a.s ?< b.s\n\nRef: a.t -? b.t\n\nRef: a.v ?- b.v\n\nRef: a.w ?<>? b.w\n\nRef: a.x <>? b.x\n\nRef: a.y ?<> b.y\n",
+    "tab": "Table a {\n\tp int\n\tq int\n\tr int\n\ts int\n\tt int\n\tv int\n\tw int\n\tx int\n\ty int\n}\n\nTable b {\n\tp int\n\tq int\n\tr int\n\ts int\n\tt int\n\tv int\n\tw int\n\tx int\n\ty int\n}\n\nRef: a.p >? b.p\n\nRef: a.q ?> b.q\n\nRef: a.r <? b.r\n\nRef: a.s ?< b.s\n\nRef: a.t -? b.t\n\nRef: a.v ?- b.v\n\nRef: a.w ?<>? b.w\n\nRef: a.x <>? b.x\n\nRef: a.y ?<> b.y\n"
+  },
+  {
+    "name": "ref composite",
+    "default": "Table order_items {\n  order_id int\n  product_id int\n}\n\nTable stock {\n  order_id int\n  product_id int\n}\n\nRef: order_items.(order_id, product_id) > stock.(order_id, product_id)\n",
+    "tab": "Table order_items {\n\torder_id int\n\tproduct_id int\n}\n\nTable stock {\n\torder_id int\n\tproduct_id int\n}\n\nRef: order_items.(order_id, product_id) > stock.(order_id, product_id)\n"
+  },
+  {
+    "name": "ref with schema names",
+    "default": "Table sales.orders {\n  customer_id int\n}\n\nTable crm.customers {\n  id int\n}\n\nRef: sales.orders.customer_id > crm.customers.id\n",
+    "tab": "Table sales.orders {\n\tcustomer_id int\n}\n\nTable crm.customers {\n\tid int\n}\n\nRef: sales.orders.customer_id > crm.customers.id\n"
+  },
+  {
+    "name": "ref with quoted schema names",
+    "default": "Table \"sales data\".\"order items\" {\n  \"order id\" int\n}\n\nTable \"sales data\".orders {\n  id int\n}\n\nRef: \"sales data\".\"order items\".\"order id\" > \"sales data\".orders.id\n",
+    "tab": "Table \"sales data\".\"order items\" {\n\t\"order id\" int\n}\n\nTable \"sales data\".orders {\n\tid int\n}\n\nRef: \"sales data\".\"order items\".\"order id\" > \"sales data\".orders.id\n"
+  },
+  {
+    "name": "ref every setting",
+    "default": "Table a {\n  w int\n  x int\n  y int\n  z int\n}\n\nTable b {\n  w int\n  x int\n  y int\n  z int\n}\n\nRef: a.w > b.w [delete: set null, update: set default]\n\nRef: a.x > b.x [delete: restrict, update: cascade, color: #79AD51]\n\nRef: a.y > b.y [inactive, note: 'legacy link']\n\nRef: a.z > b.z [delete: no action, owner: 'ops', weight: 2]\n",
+    "tab": "Table a {\n\tw int\n\tx int\n\ty int\n\tz int\n}\n\nTable b {\n\tw int\n\tx int\n\ty int\n\tz int\n}\n\nRef: a.w > b.w [delete: set null, update: set default]\n\nRef: a.x > b.x [delete: restrict, update: cascade, color: #79AD51]\n\nRef: a.y > b.y [inactive, note: 'legacy link']\n\nRef: a.z > b.z [delete: no action, owner: 'ops', weight: 2]\n"
+  },
+  {
+    "name": "ref without spaces around the relation",
+    "default": "Table a {\n  b int\n  c int\n}\n\nTable c {\n  d int\n  e int\n}\n\nRef: a.b > c.d\n\nRef: a.c <> c.e\n",
+    "tab": "Table a {\n\tb int\n\tc int\n}\n\nTable c {\n\td int\n\te int\n}\n\nRef: a.b > c.d\n\nRef: a.c <> c.e\n"
+  },
+  {
+    "name": "enum basic",
+    "default": "Enum job_status {\n  created\n  running\n  done\n  failure\n}\n",
+    "tab": "Enum job_status {\n\tcreated\n\trunning\n\tdone\n\tfailure\n}\n"
+  },
+  {
+    "name": "enum with schema and alias",
+    "default": "Enum v2.job_status as JobStatus {\n  queued\n  started\n}\n",
+    "tab": "Enum v2.job_status as JobStatus {\n\tqueued\n\tstarted\n}\n"
+  },
+  {
+    "name": "enum with quoted names",
+    "default": "Enum \"grade level\" {\n  \"A+\"\n  \"A\"\n  \"not graded\"\n}\n",
+    "tab": "Enum \"grade level\" {\n\t\"A+\"\n\t\"A\"\n\t\"not graded\"\n}\n"
+  },
+  {
+    "name": "enum with value settings",
+    "default": "Enum order_status {\n  pending [note: 'waiting for payment']\n  paid [note: '''\n    Payment captured.\n  ''']\n  shipped\n}\n",
+    "tab": "Enum order_status {\n\tpending [note: 'waiting for payment']\n\tpaid [note: '''\n\t\tPayment captured.\n\t''']\n\tshipped\n}\n"
+  },
+  {
+    "name": "enum used as a column type",
+    "default": "Enum s.mood {\n  happy\n  sad\n}\n\nTable people {\n  id int\n  mood s.mood [default: s.mood.happy]\n}\n",
+    "tab": "Enum s.mood {\n\thappy\n\tsad\n}\n\nTable people {\n\tid int\n\tmood s.mood [default: s.mood.happy]\n}\n"
+  },
+  {
+    "name": "indexes plain and composite",
+    "default": "Table bookings {\n  id int\n  country varchar\n  booking_date date\n  created_at timestamp\n  indexes {\n    created_at\n    (id, country)\n    (country, booking_date)\n  }\n}\n",
+    "tab": "Table bookings {\n\tid int\n\tcountry varchar\n\tbooking_date date\n\tcreated_at timestamp\n\tindexes {\n\t\tcreated_at\n\t\t(id, country)\n\t\t(country, booking_date)\n\t}\n}\n"
+  },
+  {
+    "name": "indexes with settings",
+    "default": "Table bookings {\n  id int\n  country varchar\n  indexes {\n    id [pk]\n    country [unique]\n    (id, country) [unique, note: '''\n      one per country,\n        kept as written\n    ''']\n  }\n}\n",
+    "tab": "Table bookings {\n\tid int\n\tcountry varchar\n\tindexes {\n\t\tid [pk]\n\t\tcountry [unique]\n\t\t(id, country) [unique, note: '''\n      one per country,\n        kept as written\n    ''']\n\t}\n}\n"
+  },
+  {
+    "name": "indexes with name and type settings",
+    "default": "Table bookings {\n  id int\n  country varchar\n  booking_date date\n  indexes {\n    booking_date [name: 'idx_booking_date', type: btree]\n    country [type: hash]\n    (country, booking_date) [name: 'country_date', unique, type: btree]\n  }\n}\n",
+    "tab": "Table bookings {\n\tid int\n\tcountry varchar\n\tbooking_date date\n\tindexes {\n\t\tbooking_date [name: 'idx_booking_date', type: btree]\n\t\tcountry [type: hash]\n\t\t(country, booking_date) [name: 'country_date', unique, type: btree]\n\t}\n}\n"
+  },
+  {
+    "name": "indexes with expressions",
+    "default": "Table users {\n  id int\n  email varchar\n  indexes {\n    `lower(email)` [unique]\n    (`id*3`, id)\n    (`date_trunc('day', created_at)`, email)\n  }\n}\n",
+    "tab": "Table users {\n\tid int\n\temail varchar\n\tindexes {\n\t\t`lower(email)` [unique]\n\t\t(`id*3`, id)\n\t\t(`date_trunc('day', created_at)`, email)\n\t}\n}\n"
+  },
+  {
+    "name": "indexes with sort order",
+    "default": "Table t {\n  a int\n  b int\n  indexes {\n    (a [asc], b [desc])\n    a[desc]\n  }\n}\n",
+    "tab": "Table t {\n\ta int\n\tb int\n\tindexes {\n\t\t(a [asc], b [desc])\n\t\ta[desc]\n\t}\n}\n"
+  },
+  {
+    "name": "checks block",
+    "default": "Table products {\n  id int\n  price decimal\n  discount decimal\n  checks {\n    `price > 0`\n    `discount between 0 and price` [name: 'chk_discount']\n  }\n}\n",
+    "tab": "Table products {\n\tid int\n\tprice decimal\n\tdiscount decimal\n\tchecks {\n\t\t`price > 0`\n\t\t`discount between 0 and price` [name: 'chk_discount']\n\t}\n}\n"
+  },
+  {
+    "name": "table group with settings and note",
+    "default": "Table invoices {\n  id int\n}\n\nTable payments {\n  id int\n}\n\nTable finance.refunds {\n  id int\n}\n\nTableGroup billing [color: #345, note: 'money things', owner: 'finance', n: 2] {\n  invoices\n  payments\n  finance.refunds\n  Note {\n    '''\n      Everything that\n      touches money\n    '''\n  }\n}\n",
+    "tab": "Table invoices {\n\tid int\n}\n\nTable payments {\n\tid int\n}\n\nTable finance.refunds {\n\tid int\n}\n\nTableGroup billing [color: #345, note: 'money things', owner: 'finance', n: 2] {\n\tinvoices\n\tpayments\n\tfinance.refunds\n\tNote {\n\t\t'''\n\t\t\tEverything that\n\t\t\ttouches money\n\t\t'''\n\t}\n}\n"
+  },
+  {
+    "name": "table group basic",
+    "default": "Table users {\n  id int\n}\n\nTable accounts {\n  id int\n}\n\nTableGroup core {\n  users\n  accounts\n}\n",
+    "tab": "Table users {\n\tid int\n}\n\nTable accounts {\n\tid int\n}\n\nTableGroup core {\n\tusers\n\taccounts\n}\n"
+  },
+  {
+    "name": "sticky note",
+    "default": "Note onboarding {\n  'Start reading from the users table'\n}\n",
+    "tab": "Note onboarding {\n\t'Start reading from the users table'\n}\n"
+  },
+  {
+    "name": "sticky note with settings and multiline text",
+    "default": "Note design_notes [color: #ffcc00, owner: 'design'] {\n  '''\n    - users own accounts\n    - accounts own orders\n  '''\n}\n",
+    "tab": "Note design_notes [color: #ffcc00, owner: 'design'] {\n\t'''\n\t\t- users own accounts\n\t\t- accounts own orders\n\t'''\n}\n"
+  },
+  {
+    "name": "sticky note with a schema-qualified name",
+    "default": "Note docs.readme {\n  'Lives in the docs schema'\n}\n",
+    "tab": "Note docs.readme {\n\t'Lives in the docs schema'\n}\n"
+  },
+  {
+    "name": "sticky note with color none",
+    "default": "Note n [color: none] {\n  'no colour'\n}\n",
+    "tab": "Note n [color: none] {\n\t'no colour'\n}\n"
+  },
+  {
+    "name": "table partial with injection",
+    "default": "TablePartial base_template [headercolor: #aabbcc, note: 'shared columns'] {\n  id int [pk, not null]\n  created_at timestamp [default: `now()`]\n  updated_at timestamp\n  indexes {\n    created_at\n  }\n  checks {\n    `id > 0`\n  }\n  Note {\n    'partial note'\n  }\n}\n\nTablePartial soft_delete {\n  deleted_at timestamp [null]\n}\n\nTable users {\n  ~base_template\n  name varchar\n  ~soft_delete\n  Note: 'users inherit the shared columns'\n}\n",
+    "tab": "TablePartial base_template [headercolor: #aabbcc, note: 'shared columns'] {\n\tid int [pk, not null]\n\tcreated_at timestamp [default: `now()`]\n\tupdated_at timestamp\n\tindexes {\n\t\tcreated_at\n\t}\n\tchecks {\n\t\t`id > 0`\n\t}\n\tNote {\n\t\t'partial note'\n\t}\n}\n\nTablePartial soft_delete {\n\tdeleted_at timestamp [null]\n}\n\nTable users {\n\t~base_template\n\tname varchar\n\t~soft_delete\n\tNote: 'users inherit the shared columns'\n}\n"
+  },
+  {
+    "name": "records with mixed value types",
+    "default": "Enum user_status {\n  active\n  banned\n}\n\nTable users {\n  id int [pk]\n  name varchar\n  score float\n  active bool\n  status user_status\n  joined timestamp\n}\n\nrecords users(id, name, score, active, status, joined) {\n  1, 'Alice', 9.5, true, user_status.active, `now()`\n  2, 'Bob', -1, false, null, '2024-01-01'\n  3, \"Carol\", 1e3, true, user_status.banned,\n  4, , 0, false, user_status.active, null\n}\n",
+    "tab": "Enum user_status {\n\tactive\n\tbanned\n}\n\nTable users {\n\tid int [pk]\n\tname varchar\n\tscore float\n\tactive bool\n\tstatus user_status\n\tjoined timestamp\n}\n\nrecords users(id, name, score, active, status, joined) {\n\t1, 'Alice', 9.5, true, user_status.active, `now()`\n\t2, 'Bob', -1, false, null, '2024-01-01'\n\t3, \"Carol\", 1e3, true, user_status.banned,\n\t4, , 0, false, user_status.active, null\n}\n"
+  },
+  {
+    "name": "records inside a table",
+    "default": "Table countries {\n  code char(2) [pk]\n  name varchar\n  records (code, name) {\n    'NO', 'Norway'\n    'JP', 'Japan'\n  }\n}\n",
+    "tab": "Table countries {\n\tcode char(2) [pk]\n\tname varchar\n\trecords (code, name) {\n\t\t'NO', 'Norway'\n\t\t'JP', 'Japan'\n\t}\n}\n"
+  },
+  {
+    "name": "records with example setting and no column list",
+    "default": "Table t {\n  a int\n  b text\n  records {\n    1, 'one'\n  }\n}\n\nTable s.t {\n  a int\n}\n\nrecords s.t(a) [example] {\n  1\n  2\n}\n",
+    "tab": "Table t {\n\ta int\n\tb text\n\trecords {\n\t\t1, 'one'\n\t}\n}\n\nTable s.t {\n\ta int\n}\n\nrecords s.t(a) [example] {\n\t1\n\t2\n}\n"
+  },
+  {
+    "name": "records row continued on the next line",
+    "default": "Table t {\n  a int\n  b int\n}\n\nrecords t(a, b) {\n  1, 2\n  3, 4\n}\n",
+    "tab": "Table t {\n\ta int\n\tb int\n}\n\nrecords t(a, b) {\n\t1, 2\n\t3, 4\n}\n"
+  },
+  {
+    "name": "records with an empty column list and in-table settings",
+    "default": "Table t {\n  a int\n  records (a) [example] {\n    1\n  }\n}\n\nTable u {\n  a int\n}\n\nrecords u() {}\n",
+    "tab": "Table t {\n\ta int\n\trecords (a) [example] {\n\t\t1\n\t}\n}\n\nTable u {\n\ta int\n}\n\nrecords u() {}\n"
+  },
+  {
+    "name": "comments everywhere",
+    "default": "Table users {\n  id int [pk]\n  name varchar [not null]\n}\n\nTable posts {\n  user_id int\n}\n\nRef: users.id < posts.user_id\n",
+    "tab": "Table users {\n\tid int [pk]\n\tname varchar [not null]\n}\n\nTable posts {\n\tuser_id int\n}\n\nRef: users.id < posts.user_id\n"
+  },
+  {
+    "name": "comments in every block",
+    "default": "Project p {\n  database_type: 'PostgreSQL'\n  Note: 'n'\n}\n\nEnum e {\n  a\n  b [note: 'x']\n}\n\nTablePartial base {\n  id int\n}\n\nTable t {\n  ~base\n  a int\n  indexes {\n    a\n    (id, a) [unique]\n  }\n  checks {\n    `a > 0`\n  }\n  records (id, a) {\n    1, 2\n    3, 4\n  }\n}\n\nRef r {\n  t.a > t.id\n}\n\nTableGroup g {\n  t\n  Note: 'g'\n}\n\nNote sticky {\n  'text'\n}\n",
+    "tab": "Project p {\n\tdatabase_type: 'PostgreSQL'\n\tNote: 'n'\n}\n\nEnum e {\n\ta\n\tb [note: 'x']\n}\n\nTablePartial base {\n\tid int\n}\n\nTable t {\n\t~base\n\ta int\n\tindexes {\n\t\ta\n\t\t(id, a) [unique]\n\t}\n\tchecks {\n\t\t`a > 0`\n\t}\n\trecords (id, a) {\n\t\t1, 2\n\t\t3, 4\n\t}\n}\n\nRef r {\n\tt.a > t.id\n}\n\nTableGroup g {\n\tt\n\tNote: 'g'\n}\n\nNote sticky {\n\t'text'\n}\n"
+  },
+  {
+    "name": "headers and refs across lines",
+    "default": "Table users as U [note: 'x'] {\n  id int\n}\n\nEnum e as E {\n  a\n}\n\nTable posts {\n  a int\n  b int\n  c int\n  d int\n}\n\nRef: posts.a > U.id\n\nRef: posts.b > U.id\n\nRef {\n  posts.c > U.id\n}\n\nRef r: posts.d > U.id\n",
+    "tab": "Table users as U [note: 'x'] {\n\tid int\n}\n\nEnum e as E {\n\ta\n}\n\nTable posts {\n\ta int\n\tb int\n\tc int\n\td int\n}\n\nRef: posts.a > U.id\n\nRef: posts.b > U.id\n\nRef {\n\tposts.c > U.id\n}\n\nRef r: posts.d > U.id\n"
+  },
+  {
+    "name": "blank lines between table rows",
+    "default": "Table t {\n  id int\n  name text\n}\n",
+    "tab": "Table t {\n\tid int\n\tname text\n}\n"
+  },
+  {
+    "name": "blank line before indexes block",
+    "default": "Table t {\n  id int\n  name text\n  indexes {\n    name\n  }\n}\n",
+    "tab": "Table t {\n\tid int\n\tname text\n\tindexes {\n\t\tname\n\t}\n}\n"
+  },
+  {
+    "name": "crlf line endings",
+    "default": "Project p {\n  database_type: 'PostgreSQL'\n}\n\nTable users {\n  id int [pk]\n  bio text [note: '''\n    multi\r\n    line''']\n  indexes {\n    (id, bio)\n  }\n}\n\nTable posts {\n  user_id int\n}\n\nRef: posts.user_id > users.id\n",
+    "tab": "Project p {\n\tdatabase_type: 'PostgreSQL'\n}\n\nTable users {\n\tid int [pk]\n\tbio text [note: '''\n\t\tmulti\r\n\t\tline''']\n\tindexes {\n\t\t(id, bio)\n\t}\n}\n\nTable posts {\n\tuser_id int\n}\n\nRef: posts.user_id > users.id\n"
+  },
+  {
+    "name": "crlf with comments, enums, records and block notes",
+    "default": "Enum state {\n  on\n  off\n}\n\nTable t {\n  id int [pk]\n  s state\n  Note {\n    '''\n      hi\r\n    '''\n  }\n}\n\nrecords t(id, s) {\n  1, state.on\n  2, state.off\n}\n",
+    "tab": "Enum state {\n\ton\n\toff\n}\n\nTable t {\n\tid int [pk]\n\ts state\n\tNote {\n\t\t'''\n\t\t\thi\r\n\t\t'''\n\t}\n}\n\nrecords t(id, s) {\n\t1, state.on\n\t2, state.off\n}\n"
+  },
+  {
+    "name": "unicode names and strings",
+    "default": "Table bảng_người_dùng as 用户 {\n  mã int [pk, note: 'khóa chính — primary key']\n  名前 varchar [note: '名前は必須です 😀']\n  \"prénom\" text\n}\n\nEnum 状態 {\n  有効\n  \"無効 ✗\"\n}\n",
+    "tab": "Table bảng_người_dùng as 用户 {\n\tmã int [pk, note: 'khóa chính — primary key']\n\t名前 varchar [note: '名前は必須です 😀']\n\t\"prénom\" text\n}\n\nEnum 状態 {\n\t有効\n\t\"無効 ✗\"\n}\n"
+  },
+  {
+    "name": "digit-led names and number forms",
+    "default": "Table t {\n  2fa_code varchar\n  a float [default: 1e5]\n  b float [default: 0.000]\n  c int [default: 007]\n  d float [default: -1.5]\n  e bigint [default: 12345678901234567890]\n  f int [default: +1]\n}\n",
+    "tab": "Table t {\n\t2fa_code varchar\n\ta float [default: 1e5]\n\tb float [default: 0.000]\n\tc int [default: 007]\n\td float [default: -1.5]\n\te bigint [default: 12345678901234567890]\n\tf int [default: +1]\n}\n"
+  },
+  {
+    "name": "multi-line strings",
+    "default": "Project docs {\n  Note: '''\n    Line one\n      indented\n    Line three with 'quotes' and \\'\\'' escaped\n  '''\n}\n\nTable t {\n  id int [note: '''\n    single line in triple quotes''']\n  body text [default: '''\n  keeps its text\n  ''']\n}\n",
+    "tab": "Project docs {\n\tNote: '''\n\t\tLine one\n\t\t  indented\n\t\tLine three with 'quotes' and \\'\\'' escaped\n\t'''\n}\n\nTable t {\n\tid int [note: '''\n\t\tsingle line in triple quotes''']\n\tbody text [default: '''\n  keeps its text\n  ''']\n}\n"
+  },
+  {
+    "name": "no trailing newline",
+    "default": "Table t {\n  id int\n}\n",
+    "tab": "Table t {\n\tid int\n}\n"
+  },
+  {
+    "name": "tabs for indentation",
+    "default": "Table t {\n  id int [pk]\n  name text\n}\n",
+    "tab": "Table t {\n\tid int [pk]\n\tname text\n}\n"
+  },
+  {
+    "name": "keywords and settings in any case",
+    "default": "Project p {\n  Note: 'upper-case project note'\n}\n\nTable orders [headercolor: #fff] {\n  \"order id\" int [pk]\n  Status varchar [not null, default: 'new']\n  indexes {\n    \"order id\" [name: 'i', type: hash, unique]\n    (\"order id\", `1`)\n  }\n  checks {\n    `\"order id\" > 0`\n  }\n}\n\nTable items {\n  order_id int\n}\n\nRef: items.order_id > orders.\"order id\" [delete: cascade, update: no action]\n\nTableGroup g {\n  orders\n}\n\nEnum e {\n  a\n}\n\nTablePartial p {\n  x int\n}\n\nNote sticky {\n  'shouting'\n}\n\nrecords items(order_id) {\n  1\n}\n",
+    "tab": "Project p {\n\tNote: 'upper-case project note'\n}\n\nTable orders [headercolor: #fff] {\n\t\"order id\" int [pk]\n\tStatus varchar [not null, default: 'new']\n\tindexes {\n\t\t\"order id\" [name: 'i', type: hash, unique]\n\t\t(\"order id\", `1`)\n\t}\n\tchecks {\n\t\t`\"order id\" > 0`\n\t}\n}\n\nTable items {\n\torder_id int\n}\n\nRef: items.order_id > orders.\"order id\" [delete: cascade, update: no action]\n\nTableGroup g {\n\torders\n}\n\nEnum e {\n\ta\n}\n\nTablePartial p {\n\tx int\n}\n\nNote sticky {\n\t'shouting'\n}\n\nrecords items(order_id) {\n\t1\n}\n"
+  },
+  {
+    "name": "keywords as column names",
+    "default": "Table keyword_columns {\n  note varchar\n  ref int\n  indexes int\n  checks int\n  records int\n  table varchar\n  enum varchar\n  project varchar\n  pk int\n  null int\n  default int\n  as int\n  Note: 'the real note'\n}\n",
+    "tab": "Table keyword_columns {\n\tnote varchar\n\tref int\n\tindexes int\n\tchecks int\n\trecords int\n\ttable varchar\n\tenum varchar\n\tproject varchar\n\tpk int\n\tnull int\n\tdefault int\n\tas int\n\tNote: 'the real note'\n}\n"
+  },
+  {
+    "name": "keywords as table, enum and value names",
+    "default": "Table note {\n  note note\n}\n\nTable indexes as checks {\n  indexes int\n}\n\nEnum ref {\n  table\n  enum\n  note\n}\n\nRef: note.note > indexes.indexes\n",
+    "tab": "Table note {\n\tnote note\n}\n\nTable indexes as checks {\n\tindexes int\n}\n\nEnum ref {\n\ttable\n\tenum\n\tnote\n}\n\nRef: note.note > indexes.indexes\n"
+  },
+  {
+    "name": "keywords as element names",
+    "default": "Table records {\n  id int [pk]\n}\n\nrecords records(id) {\n  1\n}\n\nTable project as ref {\n  pk int\n}\n\nRef: ref.pk > records.id\n\nTableGroup table {\n  records\n}\n\nNote note {\n  'a note called note'\n}\n\nTablePartial enum {\n  x int\n}\n\nEnum values {\n  pk\n  null\n  default\n  as\n}\n",
+    "tab": "Table records {\n\tid int [pk]\n}\n\nrecords records(id) {\n\t1\n}\n\nTable project as ref {\n\tpk int\n}\n\nRef: ref.pk > records.id\n\nTableGroup table {\n\trecords\n}\n\nNote note {\n\t'a note called note'\n}\n\nTablePartial enum {\n\tx int\n}\n\nEnum values {\n\tpk\n\tnull\n\tdefault\n\tas\n}\n"
+  },
+  {
+    "name": "keywords as index columns",
+    "default": "Table t {\n  asc int\n  desc int\n  name int\n  type int\n  indexes {\n    (asc, desc)\n    name\n    type\n  }\n}\n",
+    "tab": "Table t {\n\tasc int\n\tdesc int\n\tname int\n\ttype int\n\tindexes {\n\t\t(asc, desc)\n\t\tname\n\t\ttype\n\t}\n}\n"
+  },
+  {
+    "name": "full example with top-level comments",
+    "default": "Table follows {\n  following_user_id integer\n  followed_user_id integer\n  created_at timestamp\n}\n\nTable users {\n  id integer [primary key]\n  username varchar\n  role varchar\n  created_at timestamp\n}\n\nTable posts {\n  id integer [primary key]\n  title varchar\n  body text [note: 'Content of the post']\n  user_id integer [not null]\n  status varchar\n  created_at timestamp\n}\n\nRef user_posts: posts.user_id > users.id\n\nRef: users.id < follows.following_user_id\n\nRef: users.id < follows.followed_user_id\n",
+    "tab": "Table follows {\n\tfollowing_user_id integer\n\tfollowed_user_id integer\n\tcreated_at timestamp\n}\n\nTable users {\n\tid integer [primary key]\n\tusername varchar\n\trole varchar\n\tcreated_at timestamp\n}\n\nTable posts {\n\tid integer [primary key]\n\ttitle varchar\n\tbody text [note: 'Content of the post']\n\tuser_id integer [not null]\n\tstatus varchar\n\tcreated_at timestamp\n}\n\nRef user_posts: posts.user_id > users.id\n\nRef: users.id < follows.following_user_id\n\nRef: users.id < follows.followed_user_id\n"
+  },
+  {
+    "name": "e-commerce schema",
+    "default": "Project ecommerce {\n  database_type: 'PostgreSQL'\n  Note: '''\n    # E-commerce\n    \n    Customers, catalogue, carts, orders and shipping.\n  '''\n}\n\nEnum ecommerce.order_status {\n  created [note: 'Waiting to be processed']\n  paid\n  shipped\n  delivered\n  cancelled\n  refunded\n}\n\nEnum ecommerce.product_status {\n  out_of_stock\n  in_stock\n  running_low\n}\n\nTable ecommerce.merchants {\n  id int [pk]\n  country_code int\n  merchant_name varchar\n  \"created at\" varchar\n  admin_id int [ref: > users.id]\n  Note: 'Sellers on the marketplace'\n  indexes {\n    (id, country_code) [pk]\n  }\n}\n\nTable users as U {\n  id int [pk, increment]\n  full_name varchar [not null]\n  email varchar(320) [unique, not null]\n  gender varchar(1)\n  date_of_birth date\n  created_at timestamp [default: `now()`]\n  country_code int [ref: > countries.code]\n  indexes {\n    `lower(email)` [unique, name: 'users_email_ci']\n    created_at\n  }\n}\n\nTable countries {\n  code int [pk]\n  name varchar\n  continent_name varchar\n}\n\nTable ecommerce.product_tags {\n  id int [pk]\n  name varchar\n}\n\nTable ecommerce.products [headercolor: #24BAB1] {\n  id int [pk]\n  name varchar [not null]\n  merchant_id int [not null]\n  price decimal(10, 2) [default: 0, check: `price >= 0`]\n  status ecommerce.product_status\n  tags int[]\n  created_at datetime [default: `now()`]\n  indexes {\n    (merchant_id, status) [name: 'product_status']\n    id [unique]\n  }\n}\n\nTable ecommerce.product_tag_links {\n  product_id int [ref: > ecommerce.products.id]\n  tag_id int [ref: > ecommerce.product_tags.id]\n  indexes {\n    (product_id, tag_id) [pk]\n  }\n}\n\nTable ecommerce.carts {\n  id int [pk]\n  user_id int [ref: - U.id]\n  updated_at timestamp\n}\n\nTable ecommerce.cart_items {\n  cart_id int\n  product_id int\n  quantity int [default: 1, check: `quantity > 0`]\n  indexes {\n    (cart_id, product_id) [pk]\n  }\n}\n\nTable ecommerce.orders {\n  id int [pk]\n  user_id int [not null, unique]\n  status ecommerce.order_status [default: ecommerce.order_status.created]\n  total decimal(12, 2)\n  created_at varchar [note: 'When order created']\n  checks {\n    `total >= 0` [name: 'orders_total_positive']\n  }\n}\n\nTable ecommerce.order_items {\n  order_id int\n  product_id int\n  quantity int [default: 1]\n  unit_price decimal(10, 2)\n  indexes {\n    (order_id, product_id) [unique]\n  }\n}\n\nTable ecommerce.shipments {\n  id int [pk]\n  order_id int [ref: - ecommerce.orders.id]\n  carrier varchar\n  tracking_code varchar [unique, null]\n  shipped_at timestamp\n}\n\nRef: ecommerce.orders.user_id > U.id [delete: restrict]\n\nRef: ecommerce.order_items.order_id > ecommerce.orders.id [delete: cascade]\n\nRef: ecommerce.order_items.product_id > ecommerce.products.id\n\nRef: ecommerce.products.merchant_id > ecommerce.merchants.id\n\nRef: ecommerce.cart_items.(cart_id) > ecommerce.carts.(id) [delete: cascade]\n\nRef: ecommerce.cart_items.product_id > ecommerce.products.id\n\nTableGroup storefront [color: #24BAB1] {\n  ecommerce.products\n  ecommerce.product_tags\n  ecommerce.product_tag_links\n  ecommerce.merchants\n}\n\nTableGroup checkout {\n  ecommerce.carts\n  ecommerce.cart_items\n  ecommerce.orders\n  ecommerce.order_items\n  ecommerce.shipments\n  Note: 'From cart to doorstep'\n}\n\nrecords countries(code, name, continent_name) {\n  47, 'Norway', 'Europe'\n  81, 'Japan', 'Asia'\n  1, 'United States', 'North America'\n}\n",
+    "tab": "Project ecommerce {\n\tdatabase_type: 'PostgreSQL'\n\tNote: '''\n\t\t# E-commerce\n\t\t\n\t\tCustomers, catalogue, carts, orders and shipping.\n\t'''\n}\n\nEnum ecommerce.order_status {\n\tcreated [note: 'Waiting to be processed']\n\tpaid\n\tshipped\n\tdelivered\n\tcancelled\n\trefunded\n}\n\nEnum ecommerce.product_status {\n\tout_of_stock\n\tin_stock\n\trunning_low\n}\n\nTable ecommerce.merchants {\n\tid int [pk]\n\tcountry_code int\n\tmerchant_name varchar\n\t\"created at\" varchar\n\tadmin_id int [ref: > users.id]\n\tNote: 'Sellers on the marketplace'\n\tindexes {\n\t\t(id, country_code) [pk]\n\t}\n}\n\nTable users as U {\n\tid int [pk, increment]\n\tfull_name varchar [not null]\n\temail varchar(320) [unique, not null]\n\tgender varchar(1)\n\tdate_of_birth date\n\tcreated_at timestamp [default: `now()`]\n\tcountry_code int [ref: > countries.code]\n\tindexes {\n\t\t`lower(email)` [unique, name: 'users_email_ci']\n\t\tcreated_at\n\t}\n}\n\nTable countries {\n\tcode int [pk]\n\tname varchar\n\tcontinent_name varchar\n}\n\nTable ecommerce.product_tags {\n\tid int [pk]\n\tname varchar\n}\n\nTable ecommerce.products [headercolor: #24BAB1] {\n\tid int [pk]\n\tname varchar [not null]\n\tmerchant_id int [not null]\n\tprice decimal(10, 2) [default: 0, check: `price >= 0`]\n\tstatus ecommerce.product_status\n\ttags int[]\n\tcreated_at datetime [default: `now()`]\n\tindexes {\n\t\t(merchant_id, status) [name: 'product_status']\n\t\tid [unique]\n\t}\n}\n\nTable ecommerce.product_tag_links {\n\tproduct_id int [ref: > ecommerce.products.id]\n\ttag_id int [ref: > ecommerce.product_tags.id]\n\tindexes {\n\t\t(product_id, tag_id) [pk]\n\t}\n}\n\nTable ecommerce.carts {\n\tid int [pk]\n\tuser_id int [ref: - U.id]\n\tupdated_at timestamp\n}\n\nTable ecommerce.cart_items {\n\tcart_id int\n\tproduct_id int\n\tquantity int [default: 1, check: `quantity > 0`]\n\tindexes {\n\t\t(cart_id, product_id) [pk]\n\t}\n}\n\nTable ecommerce.orders {\n\tid int [pk]\n\tuser_id int [not null, unique]\n\tstatus ecommerce.order_status [default: ecommerce.order_status.created]\n\ttotal decimal(12, 2)\n\tcreated_at varchar [note: 'When order created']\n\tchecks {\n\t\t`total >= 0` [name: 'orders_total_positive']\n\t}\n}\n\nTable ecommerce.order_items {\n\torder_id int\n\tproduct_id int\n\tquantity int [default: 1]\n\tunit_price decimal(10, 2)\n\tindexes {\n\t\t(order_id, product_id) [unique]\n\t}\n}\n\nTable ecommerce.shipments {\n\tid int [pk]\n\torder_id int [ref: - ecommerce.orders.id]\n\tcarrier varchar\n\ttracking_code varchar [unique, null]\n\tshipped_at timestamp\n}\n\nRef: ecommerce.orders.user_id > U.id [delete: restrict]\n\nRef: ecommerce.order_items.order_id > ecommerce.orders.id [delete: cascade]\n\nRef: ecommerce.order_items.product_id > ecommerce.products.id\n\nRef: ecommerce.products.merchant_id > ecommerce.merchants.id\n\nRef: ecommerce.cart_items.(cart_id) > ecommerce.carts.(id) [delete: cascade]\n\nRef: ecommerce.cart_items.product_id > ecommerce.products.id\n\nTableGroup storefront [color: #24BAB1] {\n\tecommerce.products\n\tecommerce.product_tags\n\tecommerce.product_tag_links\n\tecommerce.merchants\n}\n\nTableGroup checkout {\n\tecommerce.carts\n\tecommerce.cart_items\n\tecommerce.orders\n\tecommerce.order_items\n\tecommerce.shipments\n\tNote: 'From cart to doorstep'\n}\n\nrecords countries(code, name, continent_name) {\n\t47, 'Norway', 'Europe'\n\t81, 'Japan', 'Asia'\n\t1, 'United States', 'North America'\n}\n"
+  },
+  {
+    "name": "blog schema",
+    "default": "Project blog {\n  database_type: 'MySQL'\n  Note: 'A small multi-author blog'\n}\n\nEnum post_state {\n  draft\n  scheduled\n  published [note: 'visible to readers']\n  archived\n}\n\nTablePartial timestamps {\n  created_at datetime [not null, default: `CURRENT_TIMESTAMP`]\n  updated_at datetime [null]\n}\n\nTable authors {\n  id int [pk, increment]\n  handle varchar(40) [unique, not null]\n  display_name varchar(120)\n  bio text\n  avatar_url varchar\n  ~timestamps\n}\n\nTable posts {\n  id int [pk, increment]\n  author_id int [not null, ref: > authors.id]\n  slug varchar(200) [not null]\n  title varchar(200) [not null]\n  body longtext\n  state post_state [default: 'draft']\n  published_at datetime\n  ~timestamps\n  indexes {\n    slug [unique]\n    (author_id, published_at) [name: 'author_timeline']\n  }\n  Note {\n    'One row per article. The slug is unique site-wide.'\n  }\n}\n\nTable tags {\n  id int [pk, increment]\n  name varchar(50) [unique]\n}\n\nTable post_tags {\n  post_id int [ref: > posts.id]\n  tag_id int [ref: > tags.id]\n  indexes {\n    (post_id, tag_id) [pk]\n  }\n}\n\nTable comments {\n  id int [pk, increment]\n  post_id int [not null]\n  parent_id int [null, note: 'threaded replies']\n  author_name varchar(80)\n  body text [not null]\n  approved boolean [default: false]\n  ~timestamps\n  checks {\n    `char_length(body) > 0`\n  }\n}\n\nRef: comments.post_id > posts.id [delete: cascade]\n\nRef: comments.parent_id > comments.id [delete: set null]\n\nNote editorial_flow [color: #8E44AD] {\n  '''\n    Drafts are private. Scheduled posts publish\n    automatically at published_at.\n  '''\n}\n\nrecords tags(id, name) {\n  1, 'engineering'\n  2, 'culture'\n  3, 'release notes'\n}\n",
+    "tab": "Project blog {\n\tdatabase_type: 'MySQL'\n\tNote: 'A small multi-author blog'\n}\n\nEnum post_state {\n\tdraft\n\tscheduled\n\tpublished [note: 'visible to readers']\n\tarchived\n}\n\nTablePartial timestamps {\n\tcreated_at datetime [not null, default: `CURRENT_TIMESTAMP`]\n\tupdated_at datetime [null]\n}\n\nTable authors {\n\tid int [pk, increment]\n\thandle varchar(40) [unique, not null]\n\tdisplay_name varchar(120)\n\tbio text\n\tavatar_url varchar\n\t~timestamps\n}\n\nTable posts {\n\tid int [pk, increment]\n\tauthor_id int [not null, ref: > authors.id]\n\tslug varchar(200) [not null]\n\ttitle varchar(200) [not null]\n\tbody longtext\n\tstate post_state [default: 'draft']\n\tpublished_at datetime\n\t~timestamps\n\tindexes {\n\t\tslug [unique]\n\t\t(author_id, published_at) [name: 'author_timeline']\n\t}\n\tNote {\n\t\t'One row per article. The slug is unique site-wide.'\n\t}\n}\n\nTable tags {\n\tid int [pk, increment]\n\tname varchar(50) [unique]\n}\n\nTable post_tags {\n\tpost_id int [ref: > posts.id]\n\ttag_id int [ref: > tags.id]\n\tindexes {\n\t\t(post_id, tag_id) [pk]\n\t}\n}\n\nTable comments {\n\tid int [pk, increment]\n\tpost_id int [not null]\n\tparent_id int [null, note: 'threaded replies']\n\tauthor_name varchar(80)\n\tbody text [not null]\n\tapproved boolean [default: false]\n\t~timestamps\n\tchecks {\n\t\t`char_length(body) > 0`\n\t}\n}\n\nRef: comments.post_id > posts.id [delete: cascade]\n\nRef: comments.parent_id > comments.id [delete: set null]\n\nNote editorial_flow [color: #8E44AD] {\n\t'''\n\t\tDrafts are private. Scheduled posts publish\n\t\tautomatically at published_at.\n\t'''\n}\n\nrecords tags(id, name) {\n\t1, 'engineering'\n\t2, 'culture'\n\t3, 'release notes'\n}\n"
+  },
+  {
+    "name": "saas multi-tenant schema",
+    "default": "Project saas {\n  database_type: 'PostgreSQL'\n  Note: 'Row-level multi-tenancy: every tenant-owned row carries tenant_id'\n}\n\nEnum core.plan_tier {\n  free\n  team\n  business\n  enterprise\n}\n\nEnum core.member_role {\n  owner\n  admin\n  member\n  \"read-only\"\n}\n\nTablePartial tenant_owned {\n  tenant_id uuid [not null, ref: > core.tenants.id]\n  indexes {\n    tenant_id\n  }\n}\n\nTablePartial audited {\n  created_at timestamptz [not null, default: `now()`]\n  created_by uuid [ref: > core.users.id]\n  updated_at timestamptz\n}\n\nTable core.tenants [headercolor: #1E8449] {\n  id uuid [pk, default: `gen_random_uuid()`]\n  slug citext [unique, not null]\n  name text [not null]\n  plan core.plan_tier [not null, default: core.plan_tier.free]\n  seats int [default: 5, check: `seats > 0`]\n  settings jsonb [default: '{}']\n  ~audited\n}\n\nTable core.users {\n  id uuid [pk, default: `gen_random_uuid()`]\n  email citext [unique, not null]\n  name text\n  last_seen_at timestamptz\n}\n\nTable core.memberships {\n  ~tenant_owned\n  user_id uuid [not null]\n  role core.member_role [not null, default: 'member']\n  ~audited\n  indexes {\n    (tenant_id, user_id) [unique, name: 'memberships_tenant_user']\n  }\n}\n\nTable app.projects {\n  id uuid [pk]\n  ~tenant_owned\n  name text [not null]\n  archived boolean [default: false]\n  ~audited\n  indexes {\n    (tenant_id, name) [unique]\n    (tenant_id, `lower(name)`) [type: btree]\n  }\n}\n\nTable app.tasks {\n  id bigint [pk, increment]\n  ~tenant_owned\n  project_id uuid [not null]\n  assignee_id uuid [null]\n  title text [not null]\n  priority smallint [default: 3]\n  due_on date\n  ~audited\n  checks {\n    `priority between 1 and 5` [name: 'tasks_priority_range']\n  }\n}\n\nTable billing.subscriptions {\n  id uuid [pk]\n  tenant_id uuid [unique, not null]\n  stripe_customer_id text [unique]\n  current_period_end timestamptz\n  cancel_at_period_end boolean [default: false]\n}\n\nTable billing.invoices {\n  id uuid [pk]\n  subscription_id uuid [not null]\n  amount_cents bigint [not null]\n  currency char(3) [default: 'USD']\n  issued_at timestamptz\n  paid_at timestamptz [null]\n}\n\nRef: core.memberships.user_id > core.users.id [delete: cascade]\n\nRef: app.tasks.project_id > app.projects.id [delete: cascade]\n\nRef: app.tasks.assignee_id > core.users.id [delete: set null]\n\nRef: billing.subscriptions.tenant_id - core.tenants.id\n\nRef: billing.invoices.subscription_id > billing.subscriptions.id\n\nRef tenant_scoped_tasks: app.tasks.(tenant_id, project_id) > app.projects.(tenant_id, id)\n\nTableGroup identity [color: #1E8449] {\n  core.tenants\n  core.users\n  core.memberships\n}\n\nTableGroup work {\n  app.projects\n  app.tasks\n}\n\nTableGroup billing [note: 'Owned by the payments team'] {\n  billing.subscriptions\n  billing.invoices\n}\n\nrecords core.tenants(id, slug, name, plan, seats) [example] {\n  '00000000-0000-0000-0000-000000000001', 'acme', 'Acme Inc.', core.plan_tier.business, 50\n  '00000000-0000-0000-0000-000000000002', 'globex', 'Globex', core.plan_tier.free,\n}\n",
+    "tab": "Project saas {\n\tdatabase_type: 'PostgreSQL'\n\tNote: 'Row-level multi-tenancy: every tenant-owned row carries tenant_id'\n}\n\nEnum core.plan_tier {\n\tfree\n\tteam\n\tbusiness\n\tenterprise\n}\n\nEnum core.member_role {\n\towner\n\tadmin\n\tmember\n\t\"read-only\"\n}\n\nTablePartial tenant_owned {\n\ttenant_id uuid [not null, ref: > core.tenants.id]\n\tindexes {\n\t\ttenant_id\n\t}\n}\n\nTablePartial audited {\n\tcreated_at timestamptz [not null, default: `now()`]\n\tcreated_by uuid [ref: > core.users.id]\n\tupdated_at timestamptz\n}\n\nTable core.tenants [headercolor: #1E8449] {\n\tid uuid [pk, default: `gen_random_uuid()`]\n\tslug citext [unique, not null]\n\tname text [not null]\n\tplan core.plan_tier [not null, default: core.plan_tier.free]\n\tseats int [default: 5, check: `seats > 0`]\n\tsettings jsonb [default: '{}']\n\t~audited\n}\n\nTable core.users {\n\tid uuid [pk, default: `gen_random_uuid()`]\n\temail citext [unique, not null]\n\tname text\n\tlast_seen_at timestamptz\n}\n\nTable core.memberships {\n\t~tenant_owned\n\tuser_id uuid [not null]\n\trole core.member_role [not null, default: 'member']\n\t~audited\n\tindexes {\n\t\t(tenant_id, user_id) [unique, name: 'memberships_tenant_user']\n\t}\n}\n\nTable app.projects {\n\tid uuid [pk]\n\t~tenant_owned\n\tname text [not null]\n\tarchived boolean [default: false]\n\t~audited\n\tindexes {\n\t\t(tenant_id, name) [unique]\n\t\t(tenant_id, `lower(name)`) [type: btree]\n\t}\n}\n\nTable app.tasks {\n\tid bigint [pk, increment]\n\t~tenant_owned\n\tproject_id uuid [not null]\n\tassignee_id uuid [null]\n\ttitle text [not null]\n\tpriority smallint [default: 3]\n\tdue_on date\n\t~audited\n\tchecks {\n\t\t`priority between 1 and 5` [name: 'tasks_priority_range']\n\t}\n}\n\nTable billing.subscriptions {\n\tid uuid [pk]\n\ttenant_id uuid [unique, not null]\n\tstripe_customer_id text [unique]\n\tcurrent_period_end timestamptz\n\tcancel_at_period_end boolean [default: false]\n}\n\nTable billing.invoices {\n\tid uuid [pk]\n\tsubscription_id uuid [not null]\n\tamount_cents bigint [not null]\n\tcurrency char(3) [default: 'USD']\n\tissued_at timestamptz\n\tpaid_at timestamptz [null]\n}\n\nRef: core.memberships.user_id > core.users.id [delete: cascade]\n\nRef: app.tasks.project_id > app.projects.id [delete: cascade]\n\nRef: app.tasks.assignee_id > core.users.id [delete: set null]\n\nRef: billing.subscriptions.tenant_id - core.tenants.id\n\nRef: billing.invoices.subscription_id > billing.subscriptions.id\n\nRef tenant_scoped_tasks: app.tasks.(tenant_id, project_id) > app.projects.(tenant_id, id)\n\nTableGroup identity [color: #1E8449] {\n\tcore.tenants\n\tcore.users\n\tcore.memberships\n}\n\nTableGroup work {\n\tapp.projects\n\tapp.tasks\n}\n\nTableGroup billing [note: 'Owned by the payments team'] {\n\tbilling.subscriptions\n\tbilling.invoices\n}\n\nrecords core.tenants(id, slug, name, plan, seats) [example] {\n\t'00000000-0000-0000-0000-000000000001', 'acme', 'Acme Inc.', core.plan_tier.business, 50\n\t'00000000-0000-0000-0000-000000000002', 'globex', 'Globex', core.plan_tier.free,\n}\n"
+  },
+  {
+    "name": "hr and payroll schema",
+    "default": "Project hr {\n  database_type: 'SQL Server'\n}\n\nEnum hr.employment_type {\n  full_time\n  part_time\n  contractor\n  intern\n}\n\nTable hr.departments {\n  id int [pk, increment]\n  name nvarchar(100) [not null, unique]\n  parent_id int [ref: > hr.departments.id]\n  cost_center varchar(12)\n}\n\nTable hr.employees as E {\n  id int [pk, increment]\n  employee_no varchar(10) [unique, not null]\n  first_name nvarchar(60) [not null]\n  last_name nvarchar(60) [not null]\n  department_id int [not null]\n  manager_id int [ref: > E.id]\n  type hr.employment_type [default: hr.employment_type.full_time]\n  hired_on date [not null]\n  terminated_on date [null]\n  checks {\n    `terminated_on is null or terminated_on >= hired_on`\n  }\n}\n\nTable payroll.salaries {\n  employee_id int\n  effective_from date\n  amount decimal(12, 2) [not null, check: `amount > 0`]\n  currency char(3) [default: 'EUR']\n  indexes {\n    (employee_id, effective_from) [pk]\n  }\n}\n\nTable payroll.payslips {\n  id bigint [pk, increment]\n  employee_id int [not null]\n  period char(7) [note: 'YYYY-MM']\n  gross decimal(12, 2)\n  net decimal(12, 2)\n  indexes {\n    (employee_id, period) [unique, name: 'payslip_per_period']\n  }\n}\n\nRef: payroll.salaries.employee_id > E.id [delete: cascade]\n\nRef: payroll.payslips.employee_id > E.id\n\nRef {\n  hr.departments.id < hr.employees.department_id [update: cascade]\n}\n\nTableGroup people [color: #c0392b] {\n  hr.departments\n  hr.employees\n}\n\nTableGroup money {\n  payroll.salaries\n  payroll.payslips\n}\n",
+    "tab": "Project hr {\n\tdatabase_type: 'SQL Server'\n}\n\nEnum hr.employment_type {\n\tfull_time\n\tpart_time\n\tcontractor\n\tintern\n}\n\nTable hr.departments {\n\tid int [pk, increment]\n\tname nvarchar(100) [not null, unique]\n\tparent_id int [ref: > hr.departments.id]\n\tcost_center varchar(12)\n}\n\nTable hr.employees as E {\n\tid int [pk, increment]\n\temployee_no varchar(10) [unique, not null]\n\tfirst_name nvarchar(60) [not null]\n\tlast_name nvarchar(60) [not null]\n\tdepartment_id int [not null]\n\tmanager_id int [ref: > E.id]\n\ttype hr.employment_type [default: hr.employment_type.full_time]\n\thired_on date [not null]\n\tterminated_on date [null]\n\tchecks {\n\t\t`terminated_on is null or terminated_on >= hired_on`\n\t}\n}\n\nTable payroll.salaries {\n\temployee_id int\n\teffective_from date\n\tamount decimal(12, 2) [not null, check: `amount > 0`]\n\tcurrency char(3) [default: 'EUR']\n\tindexes {\n\t\t(employee_id, effective_from) [pk]\n\t}\n}\n\nTable payroll.payslips {\n\tid bigint [pk, increment]\n\temployee_id int [not null]\n\tperiod char(7) [note: 'YYYY-MM']\n\tgross decimal(12, 2)\n\tnet decimal(12, 2)\n\tindexes {\n\t\t(employee_id, period) [unique, name: 'payslip_per_period']\n\t}\n}\n\nRef: payroll.salaries.employee_id > E.id [delete: cascade]\n\nRef: payroll.payslips.employee_id > E.id\n\nRef {\n\thr.departments.id < hr.employees.department_id [update: cascade]\n}\n\nTableGroup people [color: #c0392b] {\n\thr.departments\n\thr.employees\n}\n\nTableGroup money {\n\tpayroll.salaries\n\tpayroll.payslips\n}\n"
+  },
+  {
+    "name": "iot telemetry schema",
+    "default": "Table fleets {\n  id serial [pk]\n  name text [not null]\n}\n\nTable devices {\n  id uuid [pk]\n  fleet_id int [ref: > fleets.id, not null]\n  serial_no text [unique]\n  firmware text\n  location point\n  tags text[]\n  last_heartbeat timestamptz\n}\n\nTable readings {\n  device_id uuid\n  taken_at timestamptz\n  metric text\n  value \"double precision\"\n  quality smallint [default: 100]\n  indexes {\n    (device_id, taken_at, metric) [pk]\n    (metric, taken_at [desc]) [name: 'readings_by_metric']\n  }\n}\n\nTable hourly_rollups {\n  device_id uuid\n  hour timestamptz\n  metric text\n  min \"double precision\"\n  max \"double precision\"\n  avg \"double precision\"\n  samples int\n  indexes {\n    (device_id, hour, metric) [unique]\n  }\n}\n\nRef: readings.device_id > devices.id [delete: cascade]\n\nRef: hourly_rollups.(device_id) > devices.(id)\n\nNote retention [color: #e67e22] {\n  'Raw readings are kept 30 days; rollups for 2 years.'\n}\n",
+    "tab": "Table fleets {\n\tid serial [pk]\n\tname text [not null]\n}\n\nTable devices {\n\tid uuid [pk]\n\tfleet_id int [ref: > fleets.id, not null]\n\tserial_no text [unique]\n\tfirmware text\n\tlocation point\n\ttags text[]\n\tlast_heartbeat timestamptz\n}\n\nTable readings {\n\tdevice_id uuid\n\ttaken_at timestamptz\n\tmetric text\n\tvalue \"double precision\"\n\tquality smallint [default: 100]\n\tindexes {\n\t\t(device_id, taken_at, metric) [pk]\n\t\t(metric, taken_at [desc]) [name: 'readings_by_metric']\n\t}\n}\n\nTable hourly_rollups {\n\tdevice_id uuid\n\thour timestamptz\n\tmetric text\n\tmin \"double precision\"\n\tmax \"double precision\"\n\tavg \"double precision\"\n\tsamples int\n\tindexes {\n\t\t(device_id, hour, metric) [unique]\n\t}\n}\n\nRef: readings.device_id > devices.id [delete: cascade]\n\nRef: hourly_rollups.(device_id) > devices.(id)\n\nNote retention [color: #e67e22] {\n\t'Raw readings are kept 30 days; rollups for 2 years.'\n}\n"
+  },
+  {
+    "name": "database.io: table basic",
+    "default": "Table users {\n  name string\n  age int\n}\n",
+    "tab": "Table users {\n\tname string\n\tage int\n}\n"
+  },
+  {
+    "name": "database.io: table with schema name",
+    "default": "Table ecommerce.users {\n  name string\n  age int\n}\n",
+    "tab": "Table ecommerce.users {\n\tname string\n\tage int\n}\n"
+  },
+  {
+    "name": "database.io: table alias",
+    "default": "Table ecommerce.users as p {\n  name string\n  age int\n}\n",
+    "tab": "Table ecommerce.users as p {\n\tname string\n\tage int\n}\n"
+  },
+  {
+    "name": "database.io: table quoted name",
+    "default": "Table \"users\" {\n  name string\n  age int\n}\n",
+    "tab": "Table \"users\" {\n\tname string\n\tage int\n}\n"
+  },
+  {
+    "name": "database.io: table quoted schema and alias",
+    "default": "Table \"ecom\".\"users\" as \"A\" {\n  name string\n  age int\n}\n",
+    "tab": "Table \"ecom\".\"users\" as \"A\" {\n\tname string\n\tage int\n}\n"
+  },
+  {
+    "name": "database.io: table quoted schema name",
+    "default": "Table \"ecom\".\"users\" {\n  name string\n  age int\n}\n",
+    "tab": "Table \"ecom\".\"users\" {\n\tname string\n\tage int\n}\n"
+  },
+  {
+    "name": "database.io: table quoted row name and type",
+    "default": "Table \"ecom\".\"users\" {\n  \"name\" \"string\"\n  age \"int\"\n}\n",
+    "tab": "Table \"ecom\".\"users\" {\n\t\"name\" \"string\"\n\tage \"int\"\n}\n"
+  },
+  {
+    "name": "database.io: props pk and not null",
+    "default": "Table users {\n  name string [pk, not null]\n  age int\n}\n",
+    "tab": "Table users {\n\tname string [pk, not null]\n\tage int\n}\n"
+  },
+  {
+    "name": "database.io: props empty list",
+    "default": "Table users {\n  name string\n}\n",
+    "tab": "Table users {\n\tname string\n}\n"
+  },
+  {
+    "name": "database.io: default string",
+    "default": "Table users {\n  name string [default: 'Hello']\n}\n",
+    "tab": "Table users {\n\tname string [default: 'Hello']\n}\n"
+  },
+  {
+    "name": "database.io: default number",
+    "default": "Table users {\n  name string [default: 100]\n}\n",
+    "tab": "Table users {\n\tname string [default: 100]\n}\n"
+  },
+  {
+    "name": "database.io: default float",
+    "default": "Table users {\n  name string [default: 1.5]\n}\n",
+    "tab": "Table users {\n\tname string [default: 1.5]\n}\n"
+  },
+  {
+    "name": "database.io: default negative number",
+    "default": "Table users {\n  name string [default: -3]\n}\n",
+    "tab": "Table users {\n\tname string [default: -3]\n}\n"
+  },
+  {
+    "name": "database.io: default negative float",
+    "default": "Table users {\n  name string [default: -2.75]\n}\n",
+    "tab": "Table users {\n\tname string [default: -2.75]\n}\n"
+  },
+  {
+    "name": "database.io: default true",
+    "default": "Table users {\n  name string [default: true]\n}\n",
+    "tab": "Table users {\n\tname string [default: true]\n}\n"
+  },
+  {
+    "name": "database.io: default false",
+    "default": "Table users {\n  name string [default: false]\n}\n",
+    "tab": "Table users {\n\tname string [default: false]\n}\n"
+  },
+  {
+    "name": "database.io: default null",
+    "default": "Table users {\n  name string [default: null]\n}\n",
+    "tab": "Table users {\n\tname string [default: null]\n}\n"
+  },
+  {
+    "name": "database.io: note prop",
+    "default": "Table users {\n  name string [note: 'Note']\n}\n",
+    "tab": "Table users {\n\tname string [note: 'Note']\n}\n"
+  },
+  {
+    "name": "database.io: check prop expression",
+    "default": "Table users {\n  age int [check: `age > 0`]\n}\n",
+    "tab": "Table users {\n\tage int [check: `age > 0`]\n}\n"
+  },
+  {
+    "name": "database.io: type length",
+    "default": "Table users {\n  name varchar(256)\n  age int\n}\n",
+    "tab": "Table users {\n\tname varchar(256)\n\tage int\n}\n"
+  },
+  {
+    "name": "database.io: type length multiple",
+    "default": "Table users {\n  name varchar(10, 256)\n  age int\n}\n",
+    "tab": "Table users {\n\tname varchar(10, 256)\n\tage int\n}\n"
+  },
+  {
+    "name": "database.io: table note quote string",
+    "default": "Table users {\n  name varchar(256)\n  age int\n  Note: \"Hello World\"\n}\n",
+    "tab": "Table users {\n\tname varchar(256)\n\tage int\n\tNote: \"Hello World\"\n}\n"
+  },
+  {
+    "name": "database.io: table note string",
+    "default": "Table users {\n  name varchar(256)\n  age int\n  Note: 'Hi'\n}\n",
+    "tab": "Table users {\n\tname varchar(256)\n\tage int\n\tNote: 'Hi'\n}\n"
+  },
+  {
+    "name": "database.io: table note multiline string",
+    "default": "Table users {\n  name varchar(256)\n  age int\n  Note: '''\n    line one\n    line two\n  '''\n}\n",
+    "tab": "Table users {\n\tname varchar(256)\n\tage int\n\tNote: '''\n\t\tline one\n\t\tline two\n\t'''\n}\n"
+  },
+  {
+    "name": "database.io: table settings headercolor short hex",
+    "default": "Table users [headercolor: #FF3] {\n  name varchar(256)\n  age int\n}\n",
+    "tab": "Table users [headercolor: #FF3] {\n\tname varchar(256)\n\tage int\n}\n"
+  },
+  {
+    "name": "database.io: table settings headercolor long hex",
+    "default": "Table users [headercolor: #000fff] {\n  name varchar(256)\n  age int\n}\n",
+    "tab": "Table users [headercolor: #000fff] {\n\tname varchar(256)\n\tage int\n}\n"
+  },
+  {
+    "name": "database.io: table settings invalid note setting",
+    "default": "Table users [note: 'Hello'] {\n  name varchar(256)\n  age int\n}\n",
+    "tab": "Table users [note: 'Hello'] {\n\tname varchar(256)\n\tage int\n}\n"
+  },
+  {
+    "name": "database.io: enum basic",
+    "default": "Enum users {\n  BLOCKED\n  DELETED\n}\n",
+    "tab": "Enum users {\n\tBLOCKED\n\tDELETED\n}\n"
+  },
+  {
+    "name": "database.io: enum alias",
+    "default": "Enum users as t {\n  BLOCKED\n  DELETED\n}\n",
+    "tab": "Enum users as t {\n\tBLOCKED\n\tDELETED\n}\n"
+  },
+  {
+    "name": "database.io: enum quoted names",
+    "default": "Enum \"ecom\".\"users\" as \"t\" {\n  BLOCKED\n  DELETED\n}\n",
+    "tab": "Enum \"ecom\".\"users\" as \"t\" {\n\tBLOCKED\n\tDELETED\n}\n"
+  },
+  {
+    "name": "database.io: enum props",
+    "default": "Enum \"ecom\".\"users\" as \"t\" {\n  BLOCKED [note: \"Hello World\"]\n  DELETED\n}\n",
+    "tab": "Enum \"ecom\".\"users\" as \"t\" {\n\tBLOCKED [note: \"Hello World\"]\n\tDELETED\n}\n"
+  },
+  {
+    "name": "database.io: sticky note single line",
+    "default": "Note single_line_note {\n  'This is a single line note'\n}\n",
+    "tab": "Note single_line_note {\n\t'This is a single line note'\n}\n"
+  },
+  {
+    "name": "database.io: sticky note quoted",
+    "default": "Note \"quoted_note\" {\n  \"This is a single line note\"\n}\n",
+    "tab": "Note \"quoted_note\" {\n\t\"This is a single line note\"\n}\n"
+  },
+  {
+    "name": "database.io: project with database_type and note",
+    "default": "Project my_project {\n  database_type: 'PostgreSQL'\n  Note: 'a description'\n}\n",
+    "tab": "Project my_project {\n\tdatabase_type: 'PostgreSQL'\n\tNote: 'a description'\n}\n"
+  },
+  {
+    "name": "database.io: project without a name",
+    "default": "Project {\n  database_type: 'MySQL'\n}\n",
+    "tab": "Project {\n\tdatabase_type: 'MySQL'\n}\n"
+  },
+  {
+    "name": "database.io: table partial definition",
+    "default": "TablePartial base {\n  id int [pk]\n}\n",
+    "tab": "TablePartial base {\n\tid int [pk]\n}\n"
+  },
+  {
+    "name": "database.io: table without injections",
+    "default": "Table users {\n  name varchar\n}\n",
+    "tab": "Table users {\n\tname varchar\n}\n"
+  },
+  {
+    "name": "database.io: case insensitive table",
+    "default": "Table users {\n  id int [pk]\n}\n",
+    "tab": "Table users {\n\tid int [pk]\n}\n"
+  },
+  {
+    "name": "database.io: case insensitive uppercase table",
+    "default": "Table users {\n  id INT [pk]\n}\n",
+    "tab": "Table users {\n\tid INT [pk]\n}\n"
+  },
+  {
+    "name": "database.io: case insensitive enum",
+    "default": "Enum e {\n  A\n}\n",
+    "tab": "Enum e {\n\tA\n}\n"
+  },
+  {
+    "name": "database.io: case insensitive project",
+    "default": "Project p {\n  database_type: 'PG'\n}\n",
+    "tab": "Project p {\n\tdatabase_type: 'PG'\n}\n"
+  },
+  {
+    "name": "database.io: full example with top level comments",
+    "default": "Table follows {\n  following_user_id integer\n  followed_user_id integer\n  created_at timestamp\n}\n\nTable users {\n  id integer [primary key]\n  username varchar\n  role varchar\n  created_at timestamp\n}\n\nTable posts {\n  id integer [primary key]\n  title varchar\n  body text [note: 'Content of the post']\n  user_id integer\n  status varchar\n  created_at timestamp\n}\n\nRef: posts.user_id > users.id\n\nRef: users.id < follows.following_user_id\n\nRef: users.id < follows.followed_user_id\n",
+    "tab": "Table follows {\n\tfollowing_user_id integer\n\tfollowed_user_id integer\n\tcreated_at timestamp\n}\n\nTable users {\n\tid integer [primary key]\n\tusername varchar\n\trole varchar\n\tcreated_at timestamp\n}\n\nTable posts {\n\tid integer [primary key]\n\ttitle varchar\n\tbody text [note: 'Content of the post']\n\tuser_id integer\n\tstatus varchar\n\tcreated_at timestamp\n}\n\nRef: posts.user_id > users.id\n\nRef: users.id < follows.following_user_id\n\nRef: users.id < follows.followed_user_id\n"
+  },
+  {
+    "name": "database.io: blank lines between table rows",
+    "default": "Table users {\n  name string\n  age int\n}\n",
+    "tab": "Table users {\n\tname string\n\tage int\n}\n"
+  },
+  {
+    "name": "database.io: blank lines between enum rows",
+    "default": "Enum status {\n  draft\n  published\n}\n",
+    "tab": "Enum status {\n\tdraft\n\tpublished\n}\n"
+  },
+  {
+    "name": "database.io: comment lines and trailing comments in table body",
+    "default": "Table users {\n  name string\n  age int\n}\n",
+    "tab": "Table users {\n\tname string\n\tage int\n}\n"
+  },
+  {
+    "name": "database.io: blank lines and comments round-trip source",
+    "default": "Table users {\n  id int [pk]\n  name string\n}\n",
+    "tab": "Table users {\n\tid int [pk]\n\tname string\n}\n"
+  },
+  {
+    "name": "database.io: diagnostics valid script",
+    "default": "Table users {\n  id int\n}\n",
+    "tab": "Table users {\n\tid int\n}\n"
+  }
+]

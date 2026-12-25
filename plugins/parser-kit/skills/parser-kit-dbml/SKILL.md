@@ -1,6 +1,6 @@
 ---
 name: parser-kit-dbml
-description: "Parse DBML (dbdiagram.io's Database Markup Language) in JavaScript/TypeScript with @parser-kit/dbml: Table, Ref, Enum, Project, TableGroup, TablePartial, records and notes to a typed, span-annotated AST, with error recovery for editors, a lexer for highlighting, and a resolve() pass to @dbml/core's model with its validation errors. Use when the project depends on @parser-kit/dbml or the user wants to adopt it to read DBML schemas, build DBML editor tooling, or replace @dbml/core's parser."
+description: "Parse DBML (dbdiagram.io's Database Markup Language) in JavaScript/TypeScript with @parser-kit/dbml: Table, Ref, Enum, Project, TableGroup, TablePartial, records and notes to a typed, span-annotated AST, with error recovery for editors, a lexer for highlighting, a resolve() pass to @dbml/core's model with its validation errors, and stringify() to print a tree back to DBML text. Use when the project depends on @parser-kit/dbml or the user wants to adopt it to read DBML schemas, build DBML editor tooling, or replace @dbml/core's parser."
 license: MIT
 metadata:
   package: "@parser-kit/dbml"
@@ -9,7 +9,7 @@ metadata:
 
 # Using @parser-kit/dbml
 
-A fast, typed DBML parser built on `@parser-kit/core`. It reads the DBML language as `@dbml/core` 13 does and returns a **syntax tree**, in which nothing is resolved or validated. A separate entry, `@parser-kit/dbml/resolve` (since 0.2.0), resolves a tree to `@dbml/core`'s model and reports its validation errors. There is no printer.
+A fast, typed DBML parser built on `@parser-kit/core`. It reads the DBML language as `@dbml/core` 13 does and returns a **syntax tree**, in which nothing is resolved or validated. A separate entry, `@parser-kit/dbml/resolve` (since 0.2.0), resolves a tree to `@dbml/core`'s model and reports its validation errors, and a third, `@parser-kit/dbml/print` (unreleased), prints a tree back to DBML text.
 
 ## Read first
 
@@ -29,6 +29,7 @@ A fast, typed DBML parser built on `@parser-kit/core`. It reads the DBML languag
 | `dbmlLexer` | The lexer, comments included, for highlighters; tokens are typed `DbmlTokenType` |
 | AST types | `DbmlDocument`, `Element`, `Table`, `Column`, `Ref`, `Endpoint`, `Setting`, `Value`, `QualifiedName`, `Ident`, … (type-only) |
 | Workspace types (since 0.2.0) | `WorkspaceHost`, `AsyncWorkspaceHost`, `DbmlWorkspace`, `DbmlFile`, `FileImport`, `FileError` (type-only) |
+| `stringify(node, options?)` (unreleased) | From `@parser-kit/dbml/print`: a `DbmlDocument`, an `Element` or a table item (`StringifyInput`, spans optional) as DBML text that parses back to the same tree; `StringifyOptions` are `indent` and `width`; throws `NotPrintableError` for a hand-built tree no DBML text gives |
 | `resolve(doc)`, `resolve(workspace)` (since 0.2.0) | From `@parser-kit/dbml/resolve`: `{ model: DbmlModel, errors: ParseError[] }`, the document's model and its semantic errors; for a workspace from `dbml.diagnoseWorkspace`, the entry file's model and every file's errors as `{ path, error }`; never throws |
 
 The methods don't use `this`, so `const { parse } = dbml` works. `ParseError` and `stripSpans` come from `@parser-kit/core`. If you import them, add `@parser-kit/core` to your dependencies in a range that matches the one `@parser-kit/dbml` declares, so `instanceof ParseError` sees one class.
@@ -67,9 +68,45 @@ Full details: the README's [The AST at a glance](https://github.com/DemonHa/pars
 
 On a package version without `resolve`, do what your tool needs on top of the tree (the recipes normalize refs into one list and expand partials), and don't promise users the validation errors `@dbml/core` reports.
 
+## Printing a tree (unreleased)
+
+`stringify` from `@parser-kit/dbml/print` writes a tree back as DBML. The tree's own flags decide every spelling, keywords aside, which print in one case (a name's `quoted`, a string's `multiline` or `doubleQuoted`, a number's `raw`, a Ref's or Note's `form`), so a parsed tree prints to text that parses back to the same tree, spans aside. The options change only layout: `indent` (spaces, or a string such as `"\t"`; default 2) and `width` (where settings lists and `( … )` lists break; default never). Comments aren't in the tree, so they aren't printed.
+
+```ts
+import { dbml } from "@parser-kit/dbml";
+import { NotPrintableError, type StringifyInput, type StringifyOptions, stringify } from "@parser-kit/dbml/print";
+
+const doc = dbml.parse("table users {\n id int [PK]\n}");
+stringify(doc); // → "Table users {\n  id int [pk]\n}\n"
+const options: StringifyOptions = { indent: "\t" };
+stringify(doc, options); // → "Table users {\n\tid int [pk]\n}\n"
+
+// A hand-built node: no spans needed. A name that needs quotes gets them.
+const column: StringifyInput = {
+  type: "column",
+  name: { value: "full name" },
+  dataType: { name: { schema: null, name: { value: "varchar" } }, args: [{ kind: "number", value: 255 }], arraySizes: [] },
+  settings: [{ kind: "note", value: { kind: "string", value: "it's shown" } }],
+};
+stringify(column); // → "\"full name\" varchar(255) [note: 'it\\'s shown']"
+
+// A value no DBML text gives throws, naming the node and a stable reason.
+const reason = (() => {
+  try {
+    stringify({ ...column, settings: [{ kind: "default", value: { kind: "number", value: Number.NaN } }] });
+    return null;
+  } catch (error) {
+    return error instanceof NotPrintableError ? error.reason : null;
+  }
+})();
+reason; // → "bad-number"
+```
+
+What a hand-built tree must respect: a note's value must be one the parser's dedent gives back (no leading blank lines, no indentation every line shares), keys are bare words, a number's `raw` is a literal for its `value`, an expression holds no backtick, a value's kind is one its position reads. The `Dep`, `DiagramView`, `Metadata` and `use` / `reuse` elements, front matter and the `dep:` setting aren't printed yet: they throw `NotPrintableError` with `reason: "not-yet-printable"`.
+
 ## Limits
 
-- **No printer.** There is no AST → DBML output yet. Generate DBML text yourself, or keep using `@dbml/core`'s exporters for that.
+- **Printing (unreleased) keeps no comments**, and doesn't print Dep, DiagramView, Metadata, `use` / `reuse` or front matter yet. Before it, or on an older version, generate DBML text yourself, or use `@dbml/core`'s exporters.
 - **Not yet supported** (parse errors today): architecture files. `use` / `reuse` statements parse (since 0.2.0), and `dbml.diagnoseWorkspace` loads the files they name (since 0.2.0); `resolve(workspace)` (since 0.2.0) follows the imports as `@dbml/core`'s `parseDbmlProject` does (`use` not transitive, `reuse` re-exports, aliases rename); where own aliases, schema-qualified names, `schema` imports, re-exported table groups and import aliases combine, its verdict can differ from core's (`use { table s.a }` from a file without schema `s` is an error here, and imports nothing silently in core; see the README's differences), while `resolve(doc)` on one document reports each `use` as not loaded. Front matter is read (since 0.2.0); older versions reject any front matter.
 - **Recovery is best effort.** A missing `}` makes the following elements read as lines of that body. A `[` or `(` left open runs until the next brace, because line breaks don't end a list.
 - **Small syntactic differences from `@dbml/core`** are listed in the README's "Differences from @dbml/core". Check them before migrating a corpus that relies on edge cases.

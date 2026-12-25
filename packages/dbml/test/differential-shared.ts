@@ -342,7 +342,7 @@ export const KNOWN_DIFFERENCES: KnownDifference[] = [
     reason: "Repeated signs on a number (`--1`, `- -1`) in a default or a records field.",
     ours: "rejects",
     documents: ["Table t {\n  c int [default: --1]\n}\n", "Table t {\n  a int\n}\nrecords t(a) {\n  - -1\n}\n"],
-    mutants: ["default negative float #2"],
+    mutants: ["default negative float #2", "database.io: default negative number #3"],
   },
   {
     reason: "Chained column type suffixes (`int(1)(2)`, `int[](1)`) and comma-separated array sizes (`int[1,2]`).",
