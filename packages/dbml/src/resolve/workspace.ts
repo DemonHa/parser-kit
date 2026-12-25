@@ -86,7 +86,11 @@ const ownAlias = (element: Declaration): Ident | null =>
 const display = (schema: string, name: string) => `"${schema === PUBLIC ? "" : `${schema}.`}${name}"`;
 
 /** Resolves a loaded workspace: the entry file's model, and the semantic errors of every file. */
-export function resolveWorkspace(workspace: DbmlWorkspace): { model: DbmlModel; errors: FileError[] } {
+export function resolveWorkspace(workspace: DbmlWorkspace): {
+  model: DbmlModel;
+  errors: FileError[];
+  warnings: FileError[];
+} {
   const files = new Map(workspace.files.map((file) => [file.path, file]));
   const errors: FileError[] = [];
   const fail = (path: string, msg: string, span: Span) =>
@@ -267,7 +271,7 @@ export function resolveWorkspace(workspace: DbmlWorkspace): { model: DbmlModel; 
     );
   }
 
-  const results = new Map<string, { model: DbmlModel; errors: FileError[] }>();
+  const results = new Map<string, { model: DbmlModel; errors: FileError[]; warnings: FileError[] }>();
   const conflicts: { file: DbmlFile; origin: string; msg: string; start: Position }[] = [];
   for (const file of workspace.files) {
     const own: FileError[] = [];
@@ -310,8 +314,15 @@ export function resolveWorkspace(workspace: DbmlWorkspace): { model: DbmlModel; 
         return entry && scope.some((candidate) => candidate.element === entry.element) ? primary(entry.element) : null;
       },
     };
-    const model = resolveWith(merged(file, scope, own), report, fileScope);
-    results.set(file.path, { model, errors: own });
+    // A file's records are checked in every file that brings them; the file they are written in reports them.
+    const warnings: FileError[] = [];
+    const warn = (msg: string, span: Span) => {
+      if (pathOf(span.start) === file.path)
+        warnings.push({ path: file.path, error: new ParseError(msg, span.start, span.end) });
+    };
+    const model = resolveWith(merged(file, scope, own), report, fileScope, warn);
+    warnings.sort((a, b) => a.error.start.row - b.error.start.row || a.error.start.col - b.error.start.col);
+    results.set(file.path, { model, errors: own, warnings });
   }
 
   // A conflict an imported file reports itself is that file's; any other is
@@ -364,6 +375,7 @@ export function resolveWorkspace(workspace: DbmlWorkspace): { model: DbmlModel; 
   return {
     model: entry ? results.get(entry.path)!.model : emptyModel(),
     errors: workspace.files.flatMap((file) => results.get(file.path)!.errors),
+    warnings: workspace.files.flatMap((file) => results.get(file.path)!.warnings),
   };
 
   /**

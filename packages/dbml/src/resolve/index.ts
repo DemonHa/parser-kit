@@ -10,10 +10,17 @@ import { resolveWorkspace } from "./workspace";
 
 export type * from "./model";
 
-/** Resolves a parsed document: its model, and its semantic errors in source order. Its imports aren't loaded. */
-export function resolve(doc: DbmlDocument): { model: DbmlModel; errors: ParseError[] };
-/** Resolves a loaded workspace: the entry file's model, and every file's semantic errors, each with its file's path. */
-export function resolve(workspace: DbmlWorkspace): { model: DbmlModel; errors: FileError[] };
+/**
+ * Resolves a parsed document: its model, its semantic errors and its warnings
+ * (records values that don't fit their column), each in source order. Its
+ * imports aren't loaded.
+ */
+export function resolve(doc: DbmlDocument): { model: DbmlModel; errors: ParseError[]; warnings: ParseError[] };
+/**
+ * Resolves a loaded workspace: the entry file's model, and every file's
+ * semantic errors and warnings, each with its file's path.
+ */
+export function resolve(workspace: DbmlWorkspace): { model: DbmlModel; errors: FileError[]; warnings: FileError[] };
 export function resolve(input: DbmlDocument | DbmlWorkspace) {
   return input.type === "workspace" ? resolveWorkspace(input) : resolveDocument(input);
 }

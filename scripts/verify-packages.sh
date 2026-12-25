@@ -416,9 +416,11 @@ check_size "@parser-kit/dbml" "$(size_of "@parser-kit/dbml")" 18432
 # The ./resolve entry on its own, the ParseError class it shares with
 # @parser-kit/core included (5,113 bytes when it was added; 7,916 once it
 # resolved Deps, DiagramViews and Metadata; 8,726 with records typing; 11,414 once it
-# resolved workspaces, December 2026). The main entry
+# resolved workspaces, December 2026; 11,428 with resolver-scoped state; 12,709 with records
+# warnings, under a budget raised once for those and the duplicate-key and FK
+# warnings to come). The main entry
 # doesn't import it, so a bundle that only parses leaves it out.
-check_size "@parser-kit/dbml/resolve" "$(size_of "@parser-kit/dbml/resolve")" 11776
+check_size "@parser-kit/dbml/resolve" "$(size_of "@parser-kit/dbml/resolve")" 13312
 # The ./print entry on its own, @parser-kit/core/print included (6,239 bytes
 # when it was added, December 2026, without Dep, DiagramView, Metadata, use and
 # front matter; 7,332 with them). The main entry doesn't import it, so a bundle
