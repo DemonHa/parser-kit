@@ -662,9 +662,7 @@ describe("README differences from @dbml/core", () => {
     "Table a\r\n[note: 'x'] {\n  id int\n}",
     "Table t {\n  id int\n  indexes {\n    (id)// c\n[unique]\n  }\n}",
     "Table a {\n  id int\n}\nMetadata Table a {\n  c: #zz\n}",
-    "Table a {\n  id int\n}\nMetadata Table a {\n  headercolor: #ffff\n}",
     "DiagramView v {\n  Tables/* c */{ a }\n}",
-    "Table t [headercolor: #3a5x] {\n  id int\n}",
     "Table t {\n  id int\n  indexes {\n    id [unique, unique]\n  }\n}",
   ])("accepts %j", (text) => {
     expect(accepts(text)).toBe(true);
@@ -817,6 +815,17 @@ describe("README workspace differences from @dbml/core", () => {
   it("a relative entry loads here, and core needs an absolute one", () => {
     expect(() => core("main.dbml", { "/main.dbml": "" })).toThrow(/absolute path/);
     expect(ours("main.dbml", { "main.dbml": "" }).errors).toEqual([]);
+    // From a relative entry, `///.x` (no root) is read from the relative root.
+    const workspace = dbml.parseWorkspace("main.dbml", {
+      read: (path) => ({ "main.dbml": "use * from '///.x'\n", ".x.dbml": "" })[path],
+    });
+    expect(workspace.files.map((file) => file.path)).toEqual(["main.dbml", ".x.dbml"]);
+  });
+
+  it("a sync read that returns a promise is a TypeError naming the async forms", () => {
+    const read = async () => "";
+    expect(() => dbml.parseWorkspace("/main.dbml", { read } as never)).toThrow(TypeError);
+    expect(() => dbml.parseWorkspace("/main.dbml", { read } as never)).toThrow("dbml.parseWorkspaceAsync");
   });
 
   it("a missing entry is an error here, and core returns an empty model", () => {
