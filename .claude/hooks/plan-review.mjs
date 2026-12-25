@@ -67,7 +67,8 @@ export function bodyHash(text) {
     if (fence) {
       // A closing fence: the same character, at least as long, nothing after it.
       if (f && f[0] === fence[0] && f.length >= fence.length && !line.trim().slice(f.length)) fence = null;
-    } else if (f) fence = f;
+      // An opening fence; a backtick one can't have a backtick after it (that line is inline code).
+    } else if (f && !(f[0] === "`" && line.trim().slice(f.length).includes("`"))) fence = f;
     else if (LOG_HEADING.test(line)) inLog = true;
     else if (inLog && /^#{1,2}\s/.test(line)) inLog = false;
     if (!inLog) out.push(line.trimEnd());
@@ -489,7 +490,10 @@ class PlanReview {
   /** Forgets background reviews that never reported back (the agent died, or its SubagentStop was lost). */
   dropLostReviews() {
     const now = Date.now();
+    // A review reporting back right now is counted by its SubagentStop, however long it took.
+    const reporting = this.input.hook_event_name === "SubagentStop" ? this.input.agent_id : undefined;
     for (const [id, q] of Object.entries(this.state.pending ?? {})) {
+      if (id === reporting) continue;
       // Entries written before start times were recorded get one now.
       if (typeof q.startedAt !== "number") q.startedAt = now;
       else if (now - q.startedAt > PENDING_STALE_MS) {

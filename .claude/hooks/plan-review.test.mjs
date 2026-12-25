@@ -134,6 +134,13 @@ describe("helpers", () => {
     expect(bodyHash(long)).toBe(bodyHash(long.replace("Round 1", "Round 2")));
   });
 
+  it("doesn't take inline code that opens a line with backticks for a fence", () => {
+    const body = "# Plan\n\n```x``` is inline code.\n\nStep.\n\n## Review log\n\n- Round 1\n";
+    expect(bodyHash(body)).toBe(bodyHash(body.replace("Round 1", "Round 2")));
+    const log = "# Plan\n\nStep.\n\n## Review log\n\n```a``` b\n\n## Notes\n\nmore\n";
+    expect(bodyHash(log)).not.toBe(bodyHash(log.replace("more", "other")));
+  });
+
   it("doesn't start the review log at a heading inside a fenced block", () => {
     const a = "# Plan\n\n```md\n## Review log\n```\n\nStep.\n";
     expect(bodyHash(a)).not.toBe(bodyHash(a.replace("Step.", "Other step.")));
@@ -705,6 +712,21 @@ describe("state files", () => {
     // Its result, if it ever comes, no longer counts.
     expect(subagentStop("lost", "clean").out).toBeNull();
     expect(denied(exitPlan())).toBe(true);
+  });
+
+  it("still counts a slow background review when it does report back", () => {
+    prompt();
+    write();
+    review(null, { background: "slow" });
+    const file = join(stateDir(), "s1.json");
+    const state = JSON.parse(readFileSync(file, "utf8"));
+    state.pending.slow.startedAt = Date.now() - PENDING_STALE_MS - 1000;
+    writeFileSync(file, JSON.stringify(state));
+    subagentStop("slow", "clean");
+    const r = notification("slow");
+    expect(ctx(r)).toContain("round 1: clean");
+    expect(ctx(r)).not.toContain("never reported back");
+    expect(exitPlan().out).toBeNull();
   });
 
   it("gives a background review from before this change a start time instead of keeping it forever", () => {
