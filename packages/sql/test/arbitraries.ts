@@ -31,6 +31,8 @@ import { PLAIN } from "./format-cases";
 export interface Piece {
   readonly t: string;
   readonly bp: number;
+  /** A `::` cast, which a subscript can't follow bare: `x::int[][1]` reads as an array type. */
+  readonly cast?: true;
 }
 
 const ATOM = Number.POSITIVE_INFINITY;
@@ -91,6 +93,8 @@ const BP = {
   cast: nodeBp("postfix", "cast"),
   collate: nodeBp("postfix", "collate"),
   atTimeZone: nodeBp("postfix", "atTimeZone"),
+  // `a OPERATOR(schema.op) b`.
+  operator: nodeBp("infix", "op"),
 };
 /** The bp LIKE's pattern and BETWEEN's bounds are read at. */
 const LIKE_RHS = BP.like + 1;
@@ -552,13 +556,15 @@ const built = fc.letrec<Arbs>((tie) => {
     },
     {
       weight: 2,
-      arbitrary: fc.tuple(expr, typeName).map(([e, t]): Piece => ({ t: `${at(e, BP.cast, true)}::${t}`, bp: BP.cast })),
+      arbitrary: fc
+        .tuple(expr, typeName)
+        .map(([e, t]): Piece => ({ t: `${at(e, BP.cast, true)}::${t}`, bp: BP.cast, cast: true })),
     },
     {
       weight: 1,
       arbitrary: fc.tuple(expr, expr, fc.option(fc.option(expr, OPT), OPT)).map(
         ([e, i, upper]): Piece => ({
-          t: `${at(e, BP.cast, true)}[${i.t}${upper === undefined ? "" : `:${upper?.t ?? ""}`}]`,
+          t: `${e.cast ? `(${e.t})` : at(e, BP.cast, true)}[${i.t}${upper === undefined ? "" : `:${upper?.t ?? ""}`}]`,
           bp: BP.cast,
         }),
       ),
@@ -575,9 +581,12 @@ const built = fc.letrec<Arbs>((tie) => {
     },
     {
       weight: 1,
-      arbitrary: fc
-        .tuple(expr, expr)
-        .map(([a, b]): Piece => ({ t: `${at(a, 12)} operator(pg_catalog.+) ${at(b, 12)}`, bp: 12 })),
+      arbitrary: fc.tuple(expr, expr).map(
+        ([a, b]): Piece => ({
+          t: `${at(a, BP.operator)} operator(pg_catalog.+) ${at(b, BP.operator)}`,
+          bp: BP.operator,
+        }),
+      ),
     },
   );
 
