@@ -597,7 +597,15 @@ const built = fc.letrec<Arbs>((tie) => {
       .map(([a, cols]) => ` as ${a}${cols ? `(${cols.join(", ")})` : ""}`),
     { ...OPT, nil: "" },
   );
-  const tableRef = fc.tuple(fc.boolean(), column, alias).map(([only, t, a]) => `${only ? "only " : ""}${t}${a}`);
+  const sample = fc.option(
+    fc
+      .tuple(fc.constantFrom("system", "bernoulli"), exprs(1, 2), fc.option(expr, OPT))
+      .map(([method, args, seed]) => ` tablesample ${method} (${args})${seed ? ` repeatable (${seed.t})` : ""}`),
+    { ...OPT, nil: "" },
+  );
+  const tableRef = fc
+    .tuple(fc.boolean(), column, alias, sample)
+    .map(([only, t, a, ts]) => `${only ? "only " : ""}${t}${a}${ts}`);
   const fromItem: fc.Arbitrary<string> = fc.letrec<{ item: string }>((tieFrom) => ({
     item: fc.oneof(
       DEPTH,
@@ -677,6 +685,8 @@ const built = fc.letrec<Arbs>((tie) => {
         where: fc.option(expr, OPT),
         group: fc.option(groupBy, OPT),
         having: fc.option(expr, OPT),
+        // `WINDOW w AS (…)`, the second one built on the first.
+        window: fc.option(fc.tuple(windowSpec, fc.option(orderBy, OPT)), OPT),
       },
       { requiredKeys: ["items"] },
     )
@@ -689,6 +699,7 @@ const built = fc.letrec<Arbs>((tie) => {
         s.where ? ` where ${s.where.t}` : "",
         s.group ? ` group by ${s.group}` : "",
         s.having ? ` having ${s.having.t}` : "",
+        s.window ? ` window w1 as (${s.window[0]})${s.window[1] ? `, w2 as (w1${s.window[1]})` : ""}` : "",
       ].join(""),
     );
   const simple = fc.oneof(
