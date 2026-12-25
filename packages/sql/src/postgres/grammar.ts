@@ -86,8 +86,9 @@ import { copyDataError, routineDepth, type SqlTokenType, sqlParseLexer, sqlScrip
 // the one-byte internal type and `"int"` is looked up as written; likewise
 // `double precision` is float8, while `"double precision"` is one name looked
 // up as written, so only the flag tells their `["double precision"]` apart; and
-// `varchar` is pg_catalog.varchar, while `"varchar"` is found on the search
-// path. Any other name means the same quoted or not, as does every qualified
+// `varchar`, `numeric`, `time`, `timestamp`, `interval` and `json` are
+// pg_catalog's own, while quoted each is found on the search path (see
+// KEYWORD_TYPE_NAMES). Any other name means the same quoted or not, as does every qualified
 // one (`pg_catalog.char` is `"char"`), so it carries no flag.
 export type ColType = {
   name: string[];

@@ -17301,6 +17301,8 @@ describe("PostgreSQL name quotedness markers", () => {
     ]);
     expect(columns[1].expr).not.toHaveProperty("quoted");
     expect(columns[4].expr).not.toHaveProperty("quoted");
+    const field = stmt('SELECT ("current_catalog").f').columns[0].expr;
+    expect(JSON.stringify(field)).toContain('"parts":["current_catalog"],"quoted":true');
     expect(stmt('SET x TO "system_user"').values[0]).toEqual({ kind: "name", parts: ["system_user"], quoted: true });
   });
 
