@@ -200,6 +200,10 @@ describe("postgres.format", () => {
     expect(postgres.format("COPY t FROM stdin\n; --a\rSELECT 1\n\\.\n")).toBe(
       "COPY t FROM STDIN; --a\rSELECT 1\n\\.\n",
     );
+    // Found by LF line, so a bare CR earlier in the script doesn't lose it.
+    expect(postgres.format("SELECT 1;\rCOPY t FROM stdin\n; -- a\n1\n\\.\n")).toBe(
+      "SELECT 1;\nCOPY t FROM STDIN; -- a\n1\n\\.\n",
+    );
     expect(postgres.format("COPY t FROM stdin -- a\r/* b */; --c\rd\n1\n\\.\n")).toBe(
       "-- a\n/* b */\nCOPY t FROM STDIN; --c\rd\n1\n\\.\n",
     );

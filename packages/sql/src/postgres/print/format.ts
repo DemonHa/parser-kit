@@ -6,7 +6,7 @@
 //
 // - a comment between two items that starts on the row the previous item ends
 //   on trails that item, after its `;`, on the same line, unless a `--`
-//   comment trails it already;
+//   comment trails it already (a COPY with rows goes by psql's LF lines);
 // - any other comment between two items, or before the first, leads the next
 //   item (or ends the output), on a line of its own;
 // - a comment inside an item's span, which the canonical layout has no safe
