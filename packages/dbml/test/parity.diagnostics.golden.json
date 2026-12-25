@@ -3571,10 +3571,10 @@
     "source": "Table t {\n  c varchar(255\n}\n",
     "errors": [
       {
-        "message": "Expected \",\" or \")\" but found \"}\" (3:0)",
+        "message": "Expected \",\" or \")\" but found a new line (2:15)",
         "end": {
           "row": 3,
-          "col": 1
+          "col": 0
         }
       }
     ],
@@ -5457,10 +5457,10 @@
     "source": "Table t {\n  a int\n  indexes {\n    (a, b\n  }\n}\n",
     "errors": [
       {
-        "message": "Expected \"[\", \",\" or \")\" but found \"}\" (5:2)",
+        "message": "Expected \"[\", \",\" or \")\" but found a new line (4:9)",
         "end": {
           "row": 5,
-          "col": 3
+          "col": 0
         }
       }
     ],

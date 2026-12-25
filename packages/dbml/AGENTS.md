@@ -23,10 +23,10 @@ The layout below is where code goes; a new construct follows it.
     async driver feed it, so the two can't drift. It reads through the
     caller's host only; the package never touches a file system.
   - `lexer.ts` — the lexer, the parse-stream wrapper (comments dropped,
-    identifiers case-folded, and, for `diagnose`, line breaks restored after
-    an unterminated string inside brackets), the raw-name lookup and the note
-    dedent (`dedentNote`). Front matter at the very start of a file is one
-    `frontMatter` token.
+    identifiers case-folded, and line breaks restored inside brackets after an
+    unterminated string, for `diagnose`, and where a list was left open), the
+    raw-name lookup and the note dedent (`dedentNote`). Front matter at the
+    very start of a file is one `frontMatter` token.
   - `grammar/` — one module per construct (`table.ts`, `column.ts`, `ref.ts`,
     `enum.ts`, `project.ts`, `note.ts`, `indexes.ts`, `group.ts`,
     `partial.ts`, `injection.ts`, `records.ts`, `front-matter.ts`, `dep.ts`, `diagram-view.ts`, `metadata.ts`, `use.ts`), the shared rules in `common.ts` (names,
@@ -136,7 +136,13 @@ fixtures reach the tarball.
   with a list before its `{` also passes on `openSwallowed` (see
   `readHeaderSettings`), for a `{` an unterminated string took with it. Look ahead
   with `lookAhead` / `peekPastNewlines`, not `ctx.peekAhead`, so a lexer error
-  met in lookahead is recorded rather than losing the item. `parse` must still
+  met in lookahead is recorded rather than losing the item. A body ends, with a missing-`}` error, at a
+  line that starts an element (`startsElementInBody`: its scan stays outside brackets and stops at a `}`,
+  `Note` and `records` don't count, and a `keyed` body of `key: value` lines
+  takes only a `{` header; a stray `}` the top level meets after it is taken as
+  that body's own, one per body ended), and the parse stream ends a list left open at
+  its first line break after a value (`forParsing`). Neither may fire on a
+  valid document. `parse` must still
   throw exactly `diagnose`'s first error; the parity harness checks it.
 - **Semantic checks live in `resolve()`, never in the grammar.** It mirrors
   the checks `@dbml/core`'s validator and model make, and no more: a check core

@@ -212,14 +212,16 @@ if (table?.type === "table") stripSpans(table.items[0]);
 | Where the error is | What is dropped | Where reading resumes |
 |---|---|---|
 | A settings list `[…]`, or a records column list `(…)` | the setting | the list's next `,` or `]` |
-| A `{ … }` body: table, partial, project, enum, group, indexes, checks, records rows, Dep, a DiagramView and its blocks, Metadata, a `use` list | the line | the next line, or the body's `}` |
+| A `{ … }` body: table, partial, project, enum, group, indexes, checks, records rows, Dep, a DiagramView and its blocks, Metadata, a `use` list | the line | the next line, or the body's `}`; the body ends at a line that starts an element |
 | The top level | the element | the next element keyword that starts a line, outside braces |
 
 Junk after a complete item (`id int pk junk`) keeps the item and reports the junk once. Errors come out in source order, and an error that is a consequence of an earlier one (an unclosed list at the end of input, closers swallowed by an unterminated string) is reported once, not again for every body around it. In an architecture file (front matter with `diagram_type: arch`), `diagnose` reports one error at the first element and reads nothing after the front matter, lexer errors included. `diagnose` costs about what `parse` does.
 
 `dbml.parse` still throws at the first error, and it is always the error `diagnose` reports first.
 
-Recovery is a best effort. Some errors take more with them than you might expect: a missing `}` makes the elements after it read as lines of that body, and a list left open (`[` or `(` with no closer) runs until the next brace, because line breaks don't end a list.
+Two errors end what they leave open at the most likely place. A body whose `}` is missing ends at the next line that starts an element (such as an element keyword, its name and its `{` on that line, or `Ref:` / `Dep:` outside a Project, Metadata or Dep body; not `Note` or `records`, which bodies hold too), with `Expected "}" but found "Table"` there; the element is read as usual. A list left open (`[` or `(` with no closer) ends at its first line break after a value (`Expected "," or "]" but found a new line`), so the next line is read as the next item. `parse` reports these errors at the same places.
+
+Recovery is still a best effort. A header with a settings list (`Table b [headercolor: #fff] {`), or whose `{` is on a later line, doesn't end a body; a list left open runs to the next brace as before when a lexer error comes between it and that brace; and on a line that starts with an element keyword, a lexer error later on that line, outside brackets, is reported and an earlier grammar error on it is not. An element written inside a body whose `}` is there ends the body the same way, and its `}` (or those of the nested bodies it ends) are then taken as their own.
 
 ## Resolving
 

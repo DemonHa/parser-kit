@@ -54,7 +54,7 @@ export interface Metadata {
   span: Span;
 }
 
-const TARGETS: Readonly<Record<string, MetadataTarget>> = {
+export const TARGETS: Readonly<Record<string, MetadataTarget>> = {
   table: "table",
   column: "column",
   tablegroup: "tableGroup",
@@ -65,7 +65,7 @@ const TARGETS: Readonly<Record<string, MetadataTarget>> = {
 type KnownValue = "string" | "color" | "color or none";
 
 /** Each kind's known keys and the one type each takes; any other key is free. */
-const KNOWN_KEYS: Readonly<Record<MetadataTarget, Readonly<Record<string, KnownValue>>>> = {
+export const KNOWN_KEYS: Readonly<Record<MetadataTarget, Readonly<Record<string, KnownValue>>>> = {
   table: { note: "string", headercolor: "color" },
   column: { note: "string" },
   tableGroup: { note: "string", color: "color" },
@@ -111,6 +111,6 @@ export const metadataElement = defineElement("metadata", "Metadata", (ctx, start
   while (name.length < 3 && eatDot(ctx)) name.push(readIdent(ctx, "a name"));
   skipNewlines(ctx);
   if (!isPunc(ctx.peek(), "{")) fail(ctx, name.length < 3 ? '"." or "{"' : '"{"');
-  const items = readBody(ctx, (body) => readProperty(body, target));
+  const items = readBody(ctx, (body) => readProperty(body, target), false, true);
   return { type: "metadata", target, name, items, span: ctx.spanFrom(start) };
 });

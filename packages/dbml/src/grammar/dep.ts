@@ -200,7 +200,7 @@ export const depElement = defineElement(
       const options = [name === null && !hasSettings && "a name", settingsAllowed && '"["', '":"', '"{"'];
       fail(ctx, quoteOptions(options.filter((option): option is string => option !== false)));
     }
-    const items = readBody(ctx, readDepItem, openSwallowed);
+    const items = readBody(ctx, readDepItem, openSwallowed, true);
     return { type: "dep", name, form: "long", settings, items, span: ctx.spanFrom(start) };
   },
   { colonHeader: true, nameOptional: true },
