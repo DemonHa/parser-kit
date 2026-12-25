@@ -241,9 +241,9 @@ const groupByItem = (g: GroupByItem): Doc => {
   switch (g.kind) {
     case "rollup":
     case "cube":
-      return [kw(g.kind.toUpperCase()), " ", parenList(g.args.map(grouping))];
+      return [kw(g.kind.toUpperCase()), " ", parenList(g.args.map((arg) => grouping(arg)))];
     case "groupingSets":
-      return [kw("GROUPING SETS"), " ", parenList(g.sets.map(grouping))];
+      return [kw("GROUPING SETS"), " ", parenList(g.sets.map((set) => grouping(set, true)))];
     case "emptyGrouping":
       return "()";
     default: {
@@ -262,11 +262,17 @@ const opensCall = (doc: Doc): boolean => /^[a-z]+\(/.test(flat(group(doc)) ?? ""
 // lone expression that itself opens with `(` is parenthesised once more, or
 // its own parentheses would read as the grouping's.
 // A call the tree marks `parens` (`(rollup(a))` in GROUPING SETS) keeps them.
-const grouping = (exprs: Expr[]): Doc => {
+// So, in GROUPING SETS (`sets`), does anything else that opens with a bare
+// `rollup(` / `cube(` call (`(rollup(a) + 1)`): bare, it would open the ROLLUP
+// / CUBE construct. In ROLLUP and CUBE themselves a call is never the construct.
+const grouping = (exprs: Expr[], sets?: true): Doc => {
   if (exprs.length !== 1) return parenList(exprs.map(expr));
   const only = exprs[0]!;
   const doc = expr(only);
-  return mayOpenWithParen(doc) || (only.kind === "call" && only.parens) ? ["(", doc, ")"] : doc;
+  return mayOpenWithParen(doc) ||
+    (only.kind === "call" ? only.parens : sets && /^(?:rollup|cube)$/.test(firstText(doc)) && opensCall(doc))
+    ? ["(", doc, ")"]
+    : doc;
 };
 
 // --- the tail ---

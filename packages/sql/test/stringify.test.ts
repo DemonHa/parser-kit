@@ -499,6 +499,57 @@ describe("stringify on hand-built trees", () => {
     expect(select({})).toBe("WITH a AS (SELECT 1) SELECT 2 UNION SELECT 3;");
   });
 
+  it("parenthesises a GROUPING SETS grouping that opens with a bare rollup( or cube( call", () => {
+    const print = (sql: string) => stringify(postgres.parse(sql)[0]!);
+    // Bare, `rollup(a) + 1` would open the ROLLUP construct, which PG then rejects.
+    for (const sql of [
+      "SELECT 1 FROM t GROUP BY GROUPING SETS ((rollup(a) + 1), (cube(b)::int), (rollup(c) OVER ()), rollup(d));",
+      // In ROLLUP and CUBE a call is never the construct, so it stays bare.
+      "SELECT 1 FROM t GROUP BY ROLLUP (rollup(a) + 1), CUBE (a, cube(b)::int);",
+    ]) {
+      expect(print(sql)).toBe(sql);
+    }
+  });
+
+  it("prints names that are Object.prototype keys wherever a user names something", () => {
+    // Every printer lookup keyed by a name the user wrote goes through
+    // Object.hasOwn, a Set or a switch (`ESCAPES`, keyed by one character of a
+    // string, is reached only for control characters); this keeps them that way.
+    const templates = [
+      "SET % TO 1",
+      "SHOW %",
+      "RESET %",
+      'SET "%" = 1',
+      'RESET "%"',
+      'SHOW "%"',
+      "ALTER ROLE r SET % TO 1",
+      "ALTER ROLE r RESET %",
+      "ALTER FUNCTION f() SET % = 1",
+      "SELECT %(1)",
+      "SELECT x::%",
+      'SELECT "%"(1)',
+      "SELECT EXTRACT(% FROM x)",
+      "CREATE TABLE t (c int) WITH (% = 1)",
+      "COPY t FROM STDIN (% 1)",
+      "EXPLAIN (%) SELECT 1",
+      "VACUUM (%) t",
+      "CREATE INDEX i ON t USING % (c %)",
+      "CREATE DATABASE d % = 1",
+      "ALTER DATABASE d % = 1",
+      "CREATE AGGREGATE a (int) (sfunc = f, stype = int, % = 1)",
+      "CREATE TYPE ty AS (% int)",
+      "CREATE TEXT SEARCH DICTIONARY d (template = t, % = 1)",
+      "CREATE OPERATOR === (function = f, % = 1)",
+      "SELECT * FROM %",
+    ];
+    for (const word of ["constructor", "toString", "__proto__", "valueOf", "hasOwnProperty"]) {
+      for (const template of templates) {
+        const ast = postgres.parse(template.replaceAll("%", word));
+        expect(stripSpans(postgres.parse(stringify(ast)))).toStrictEqual(stripSpans(ast));
+      }
+    }
+  });
+
   it("writes a multi-word type name as its words, nchar varying included", () => {
     const type = (name: string, args: number[] = []) => ({ name: [name], args, array: false });
     expect(stringify(type("nchar varying", [3]))).toBe("nchar varying(3)");
