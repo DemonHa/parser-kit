@@ -163,6 +163,8 @@ const RESOLVE_WORKSPACES: {
   files: Record<string, string>;
   /** Why the entry models differ, deliberately: both accept the workspace, but name something differently. */
   differs?: string;
+  /** Why the warnings differ, deliberately (the models match). */
+  warningsDiffer?: string;
 }[] = [
   {
     name: "records warnings in the entry, an imported file and a file reused on, each reported in its own file",
@@ -173,6 +175,20 @@ const RESOLVE_WORKSPACES: {
       "/b.dbml": "reuse * from './c'\n",
       "/c.dbml": "Table c {\n  b bool\n}\nrecords c(b) {\n  'maybe'\n}\n",
     },
+  },
+  {
+    name: "records for an imported table whose enum the file doesn't import",
+    files: {
+      "/main.dbml": "use { table t } from './a'\nrecords t(x) {\n  'a'\n  'z'\n}\n",
+      "/a.dbml": "Enum e {\n  a\n}\nTable t {\n  x e\n}\n",
+    },
+    differs:
+      "The importing file doesn't see the enum, so its records value is typed by the column's type name (`e`); " +
+      "`@dbml/core` links the column through the table's own file and types it `string`.",
+    warningsDiffer:
+      "`@dbml/core` links an imported table's column to its enum through the table's own file, and checks the " +
+      "value; here the importing file doesn't see the enum, so the column isn't an enum column there (the " +
+      "model's `type.enum` is `null`), and the value isn't checked.",
   },
   {
     name: "two imported tables with the same own alias",
@@ -1016,11 +1032,12 @@ describe("resolve differential: workspaces resolve as @dbml/core's parseDbmlProj
     if (core === null) return;
     // A listed difference must still hold, so the entry can't go stale.
     if (differs) expect(canonical(projectModel(model))).not.toEqual(canonical(core));
-    else {
-      expect(canonical(projectModel(model))).toEqual(canonical(core));
-      // Each file's records warnings, as core's compiler reports them for that file.
-      expect(warningKeys(resolve(workspace).warnings)).toEqual(coreInfos(Object.fromEntries(sources)));
-    }
+    else expect(canonical(projectModel(model))).toEqual(canonical(core));
+    // Each file's records warnings, as core's compiler reports them for that file.
+    const warnings = warningKeys(resolve(workspace).warnings);
+    const infos = coreInfos(Object.fromEntries(sources));
+    if ("warningsDiffer" in sample && sample.warningsDiffer) expect(warnings).not.toEqual(infos);
+    else if (!differs) expect(warnings).toEqual(infos);
   });
 });
 

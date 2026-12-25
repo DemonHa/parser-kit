@@ -3440,6 +3440,25 @@ records t(a, b, c) {
 `,
   },
   {
+    name: "signed booleans, hour 24 with a fraction, and true as an enum member",
+    dbml: `Enum flag {
+  "true"
+  "no"
+}
+Table t {
+  b bool
+  s timestamp
+  f flag
+}
+records t(b, s, f) {
+  -0, '24:00:00.0001', true
+  +1, '2020-01-01T24:00:00.0009', false
+  0, '24:00:00.001', 'no'
+  1.0, '2020-01-01T24:00:00.0010', 'true'
+}
+`,
+  },
+  {
     name: "array and qualified types",
     dbml: `Table t {
   a int[]

@@ -523,6 +523,7 @@ describe("README warnings", () => {
     for (const value of ["'2020-01-31'", "'1/31/2020'", "'31 Jan 2020'", "'10:20:30'", "'2020-01-31T10:20Z'"])
       expect(warnings(table("  a timestamp", value))).toEqual([]);
     expect(warnings(`Enum e {\n  x\n}\n${table("  a e", "e.x")}`)).toHaveLength(1);
+    expect(warnings(`Enum e {\n  "true"\n}\n${table("  a e", "true")}`)).toEqual([]);
   });
 
   it("draws none on a row with the wrong field count, nor in a block resolve rejects", () => {

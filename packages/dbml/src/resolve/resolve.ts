@@ -1456,7 +1456,9 @@ const isDatetime = (text: string) =>
       month <= 12 &&
       day >= 1 &&
       day <= daysIn(Number(parts.y ?? 2000), month) &&
-      (hour! < 24 ? minute! < 60 && second! < 60 : hour === 24 && !minute && !second && !/[1-9]/.test(parts.f ?? ""))
+      (hour! < 24
+        ? minute! < 60 && second! < 60
+        : hour === 24 && !minute && !second && !/[1-9]/.test((parts.f ?? "").slice(0, 3)))
     );
   });
 
@@ -1535,7 +1537,8 @@ const recordValue = (
   if (isEnum) {
     const value = field.kind === "enumConstant" ? field.path[field.path.length - 1]!.value : text;
     // `@dbml/core` takes only a string as an enum column's value here; `e.a` draws a warning too.
-    if (field.kind !== "string" || !members.includes(field.value))
+    // A bare `true` / `false` counts by its name, as core reads an identifier.
+    if (!(field.kind === "string" || field.kind === "boolean") || !members.includes(String(field.value)))
       report(`${shown(field)} is not a value of enum "${column.type.enum!.name}" (${col})`);
     return { type, value };
   }
@@ -1574,6 +1577,8 @@ const recordValue = (
             : field.kind === "string" && FALSE_TEXTS.has(lower)
               ? false
               : null;
+    // `@dbml/core` reads only an unsigned 0 or 1 as a boolean (`-0` and `+1` draw a warning, kept as read here).
+    if (field.kind === "number" && /^[+-]/.test(field.raw ?? "")) report(`${Col} takes a boolean, not ${shown(field)}`);
     if (value === null) {
       report(`${Col} takes a boolean, not ${shown(field)}`);
       return asWritten;
