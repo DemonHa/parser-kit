@@ -6,7 +6,7 @@
     {
       "name": "parser-kit",
       "source": "./plugins/parser-kit",
-      "description": "Skills that teach coding agents to use @parser-kit/core (grammar toolkit), @parser-kit/sql (PostgreSQL parser, printer and formatter) and @parser-kit/dbml (DBML parser).",
+      "description": "Skills that teach coding agents to use @parser-kit/core (grammar toolkit), @parser-kit/sql (PostgreSQL parser, printer and formatter) and @parser-kit/dbml (DBML parser and printer).",
       "category": "development"
     }
   ]

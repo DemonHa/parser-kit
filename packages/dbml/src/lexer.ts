@@ -12,6 +12,7 @@ import {
   type Token,
   type TokenStream,
 } from "@parser-kit/core";
+import { isDigit, isIdPart, isIdStart } from "./text";
 
 // The DBML lexer. Its rules follow `@dbml/parse`'s hand-written lexer (the
 // compiler behind `@dbml/core`), which is the de facto spec: where the docs and
@@ -46,15 +47,7 @@ export type DbmlTokenType =
   | "frontMatter";
 
 // --- Character classes ---
-// `@dbml/parse`'s: a word starts with a Unicode letter, a combining mark or `_`
-// and continues with those or an ASCII digit. A word that starts with a digit
-// goes through the number reader, which hands back an identifier when the word
-// isn't a number (`2fa_code`). Other Unicode digits are not word characters.
-const ID_START = /[\p{L}\p{M}_]/u;
-const ID_PART = /[\p{L}\p{M}_0-9]/u;
-const isIdStart = (char: string): boolean => char !== "" && ID_START.test(char);
-const isIdPart = (char: string): boolean => char !== "" && ID_PART.test(char);
-const isDigit = (char: string): boolean => char >= "0" && char <= "9";
+// The word-character classes live in `text.ts`, shared with the printer.
 
 // Consume `seq` if it comes next, else leave the stream where it was. Uses the
 // stream's single snapshot slot, so it must not run while another snapshot is
@@ -179,29 +172,8 @@ const readQuoted = (stream: InputStream, form: QuotedForm, start: Position): str
   }
 };
 
-/**
- * Dedent a note's text the way `@dbml/core` does. It applies this to note
- * values, `'…'` and `'''…'''` alike, except an index's `note:` setting, and to
- * nothing else: a `'''` default or project property keeps its text as written,
- * so the lexer leaves string values undedented and the grammar calls this
- * where it reads such a note. It drops the lines before the first one with
- * non-whitespace content, then strips the smallest indentation of the
- * remaining non-blank lines from every remaining line. Trailing lines are kept, so a closing `'''` on its own indented line
- * leaves the value ending in `"\n"`. A text with no content keeps only its
- * last line. Line breaks are not normalised (a CRLF file keeps its `\r`s).
- * For the grammar only; not part of the package entry.
- */
-export const dedentNote = (text: string): string => {
-  const lines = text.split("\n");
-  const rest = lines.slice(lines.findIndex((line) => line.trimStart() !== ""));
-  let indent = Number.POSITIVE_INFINITY;
-  for (const line of rest) {
-    const trimmed = line.trimStart();
-    if (trimmed !== "") indent = Math.min(indent, line.length - trimmed.length);
-  }
-  if (indent === Number.POSITIVE_INFINITY) return rest.join("\n");
-  return rest.map((line) => line.slice(indent)).join("\n");
-};
+// `dedentNote` lives in `text.ts`, shared with the printer; the grammar imports it from here.
+export { dedentNote } from "./text";
 
 // `'''…'''`, decoded but not dedented (see `dedentNote`). It declines any other
 // `'`, which `stringReader` then reads.

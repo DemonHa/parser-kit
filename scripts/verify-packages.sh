@@ -73,9 +73,11 @@ verify packages/sql parser-kit-sql "" build/esm/postgres/index.js build/cjs/post
   build/esm/postgres/index.d.ts build/cjs/postgres/index.d.ts build/esm/postgres/parser.js \
   build/cjs/postgres/parser.js build/esm/postgres/parser.d.ts build/cjs/postgres/parser.d.ts
 # @parser-kit/dbml's tarball is held to an allowlist of what consumers need.
-# Its semantic pass is the opt-in ./resolve entry, in both formats.
+# Its semantic pass is the opt-in ./resolve entry and its printer the opt-in
+# ./print entry, each in both formats.
 verify packages/dbml parser-kit-dbml '^package/(build/|src/|LICENSE$|README\.md$|CHANGELOG\.md$|package\.json$)' \
-  build/esm/resolve/index.js build/cjs/resolve/index.js build/esm/resolve/index.d.ts build/cjs/resolve/index.d.ts
+  build/esm/resolve/index.js build/cjs/resolve/index.js build/esm/resolve/index.d.ts build/cjs/resolve/index.d.ts \
+  build/esm/print/index.js build/cjs/print/index.js build/esm/print/index.d.ts build/cjs/print/index.d.ts
 # @dbml/core and @dbml/parse are test and bench baselines, so they may only be
 # devDependencies, which npm never installs for a consumer: the runtime
 # dependencies are @parser-kit/core alone, and no published file imports them.
@@ -177,6 +179,7 @@ cat > dbml-esm.mjs <<'JS'
 import * as core from "@parser-kit/core";
 import * as entry from "@parser-kit/dbml";
 import * as resolveEntry from "@parser-kit/dbml/resolve";
+import * as printEntry from "@parser-kit/dbml/print";
 const { dbml, dbmlLexer } = entry;
 if (Object.keys(entry).sort().join() !== "dbml,dbmlLexer") throw new Error(`dbml: unexpected ESM exports ${Object.keys(entry)}`);
 const doc = dbml.parse("Table users {\n  id int [pk]\n}\nRef: posts.user_id > users.id\n");
@@ -199,14 +202,27 @@ const workspace = dbml.parseWorkspace("/main.dbml", { read: (path) => files[path
 if (workspace.files.map((file) => file.path).join() !== "/main.dbml,/users.dbml") throw new Error("dbml: ESM parseWorkspace failed");
 const loaded = await dbml.diagnoseWorkspaceAsync("/main.dbml", { read: async (path) => (path === "/main.dbml" ? "use * from './gone'\n" : undefined) });
 if (loaded.errors.length !== 1 || !(loaded.errors[0].error instanceof core.ParseError)) throw new Error("dbml: ESM diagnoseWorkspaceAsync failed");
-console.log("ESM ok: dbml parses, diagnoses, tokenizes and loads workspaces; /resolve resolves");
+if (Object.keys(printEntry).sort().join() !== "NotPrintableError,stringify") throw new Error(`dbml/print: unexpected ESM exports ${Object.keys(printEntry)}`);
+const source = "Table users {\n  id int [pk]\n}\n\nRef: posts.user_id > users.id\n";
+if (printEntry.stringify(dbml.parse(source)) !== source) throw new Error("dbml/print: ESM stringify failed");
+if (printEntry.stringify(dbml.parse(source), { indent: "\t" }) !== source.replace("  id", "\tid")) throw new Error("dbml/print: ESM indent failed");
+try {
+  printEntry.stringify({ type: "table", name: { schema: null, name: { value: "t" } }, alias: null, settings: [], items: [{ type: "column", name: { value: "a" }, dataType: { name: { schema: null, name: { value: "int" } }, args: null, arraySizes: [] }, settings: [{ kind: "default", value: { kind: "number", value: Number.NaN } }] }] });
+  throw new Error("dbml/print: ESM printed NaN");
+} catch (e) {
+  if (!(e instanceof printEntry.NotPrintableError) || e.reason !== "bad-number") throw e;
+}
+console.log("ESM ok: dbml parses, diagnoses, tokenizes and loads workspaces; /resolve resolves; /print prints");
 JS
 
 cat > dbml-cjs.cjs <<'JS'
 const core = require("@parser-kit/core");
 const { dbml, dbmlLexer } = require("@parser-kit/dbml");
 const { resolve } = require("@parser-kit/dbml/resolve");
+const { stringify, NotPrintableError } = require("@parser-kit/dbml/print");
 const doc = dbml.parse("Table users {\n  id int [pk]\n}\n");
+if (stringify(doc) !== "Table users {\n  id int [pk]\n}\n") throw new Error("dbml/print: CJS stringify failed");
+if (typeof NotPrintableError !== "function") throw new Error("dbml/print: CJS NotPrintableError missing");
 if (resolve(doc).model.schemas[0]?.tables[0]?.columns[0]?.pk !== true) throw new Error("dbml/resolve: CJS model failed");
 if (!(resolve(dbml.parse("Table t {\n}\n")).errors[0] instanceof core.ParseError)) throw new Error("dbml/resolve: CJS errors failed");
 if (doc.elements[0]?.type !== "table") throw new Error("dbml: CJS parse failed");
@@ -221,7 +237,7 @@ try {
 }
 const loaded = dbml.diagnoseWorkspace("/main.dbml", { read: (path) => (path === "/main.dbml" ? "use * from './gone'\n" : undefined) });
 if (loaded.workspace.files.length !== 1 || !(loaded.errors[0]?.error instanceof core.ParseError)) throw new Error("dbml: CJS diagnoseWorkspace failed");
-console.log("CJS ok: dbml parses, diagnoses and loads workspaces; /resolve resolves");
+console.log("CJS ok: dbml parses, diagnoses and loads workspaces; /resolve resolves; /print prints");
 JS
 
 node esm.mjs
@@ -288,6 +304,11 @@ import type { DbmlWorkspace, FileError, WorkspaceHost } from "@parser-kit/dbml";
 const host: WorkspaceHost = { read: (path) => (path === "/main.dbml" ? "Table t { id int }" : undefined) };
 export const workspace: DbmlWorkspace = dbml.parseWorkspace("/main.dbml", host);
 export const fileErrors: FileError[] = (await dbml.diagnoseWorkspaceAsync("/main.dbml", host)).errors;
+import { NotPrintableError, type StringifyInput, type StringifyOptions, stringify } from "@parser-kit/dbml/print";
+const options: StringifyOptions = { indent: "\t", width: 80 };
+const handBuilt: StringifyInput = { type: "partialInjection", name: { value: "base" } };
+export const printed: string = stringify(doc, options) + stringify(handBuilt);
+export const printError: string = new NotPrintableError("bad-number", "m", null).reason;
 TS
 cat > dbml-consumer.cts <<'TS'
 import pkg = require("@parser-kit/dbml");
@@ -296,19 +317,24 @@ const result: { ast: pkg.DbmlDocument; errors: unknown[] } = pkg.dbml.diagnose("
 export const tables: pkg.Table[] = result.ast.elements.filter((e): e is pkg.Table => e.type === "table");
 export const refs: resolver.ModelRef[] = resolver.resolve(result.ast).model.refs;
 export const files: pkg.DbmlFile[] = pkg.dbml.parseWorkspace("/m.dbml", { read: () => "" }).files;
+import printer = require("@parser-kit/dbml/print");
+const input: printer.StringifyInput = result.ast;
+export const printed: string = printer.stringify(input, { indent: 4 } satisfies printer.StringifyOptions);
 TS
 "$ROOT/node_modules/.bin/tsc" --noEmit --strict --module nodenext --moduleResolution nodenext \
   dbml-consumer.mts dbml-consumer.cts
-echo "TypeScript ok: @parser-kit/dbml and /resolve types resolve from ESM and CJS (nodenext)"
-# The legacy `node` resolution ignores `exports`; dbml's `typesVersions` maps /resolve for it.
+echo "TypeScript ok: @parser-kit/dbml, /resolve and /print types resolve from ESM and CJS (nodenext)"
+# The legacy `node` resolution ignores `exports`; dbml's `typesVersions` maps /resolve and /print for it.
 cat > dbml-legacy.ts <<'TS'
 import { dbml } from "@parser-kit/dbml";
+import { type StringifyOptions, stringify } from "@parser-kit/dbml/print";
 import { type DbmlModel, resolve } from "@parser-kit/dbml/resolve";
 export const model: DbmlModel = resolve(dbml.parse("Table t { id int }")).model;
+export const text: string = stringify(dbml.parse("Table t { id int }"), { width: 80 } satisfies StringifyOptions);
 TS
 "$ROOT/node_modules/.bin/tsc" --noEmit --strict --target es2022 --module commonjs --moduleResolution node --ignoreDeprecations 5.0 \
   dbml-legacy.ts
-echo "TypeScript ok: @parser-kit/dbml/resolve types resolve under moduleResolution node"
+echo "TypeScript ok: @parser-kit/dbml/resolve and /print types resolve under moduleResolution node"
 
 # core's ./print subpath: types from ESM and CJS (nodenext), and under the
 # legacy node10 resolution through core's typesVersions map.
@@ -391,3 +417,8 @@ check_size "@parser-kit/dbml" "$(size_of "@parser-kit/dbml")" 18432
 # resolved workspaces, December 2026). The main entry
 # doesn't import it, so a bundle that only parses leaves it out.
 check_size "@parser-kit/dbml/resolve" "$(size_of "@parser-kit/dbml/resolve")" 11776
+# The ./print entry on its own, @parser-kit/core/print included (6,239 bytes
+# when it was added, December 2026, without Dep, DiagramView, Metadata, use and
+# front matter). The main entry doesn't import it, so a bundle that only parses
+# leaves it out.
+check_size "@parser-kit/dbml/print" "$(size_of "@parser-kit/dbml/print")" 6656

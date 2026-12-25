@@ -1,11 +1,13 @@
 import { bench, describe } from "vitest";
 import { dbml } from "../src/index";
-import { MALFORMED as ALL_MALFORMED, CORE_CRASHES, CORPUS } from "../test/corpus";
+import { CORPUS as ALL_CORPUS, MALFORMED as ALL_MALFORMED, CORE_CRASHES } from "../test/corpus";
 import { checkFileKindStub, incumbentAccepts, incumbentFull, incumbentParse, incumbentParseErrors } from "./incumbent";
 
 // Benchmark `@parser-kit/dbml` against the incumbent, `@dbml/core` 13.1.1. The
 // corpus lives in `test/corpus.ts`, so this bench and the parity goldens in
-// `parity.test.ts` measure and pin the same documents.
+// `parity.test.ts` measure and pin the same documents, except database.io's
+// imported inputs (named `database.io: …`), which the bench leaves out so its
+// groups, their document counts and `bench-baseline.json` stay as they were.
 //
 // Each group times three things (see `incumbent.ts` for what each one does):
 //   - `@parser-kit/dbml`: `dbml.parse`, lex + parse to a span-annotated AST.
@@ -24,7 +26,11 @@ import { checkFileKindStub, incumbentAccepts, incumbentFull, incumbentParse, inc
 // Architecture files are left out: `@dbml/parse` reads them as another file
 // kind, so the file-kind stub (see `incumbent.ts`) doesn't hold for them. So are the documents `@dbml/core`
 // crashes on (`CORE_CRASHES`): its crash path isn't a rejection to time.
-const MALFORMED = ALL_MALFORMED.filter((s) => s.category !== "architecture" && !CORE_CRASHES.has(s.name));
+const imported = (s: { name: string }) => s.name.startsWith("database.io: ");
+const CORPUS = ALL_CORPUS.filter((s) => !imported(s));
+const MALFORMED = ALL_MALFORMED.filter(
+  (s) => s.category !== "architecture" && !CORE_CRASHES.has(s.name) && !imported(s),
+);
 const SHARED = CORPUS.filter((s) => incumbentAccepts(s.dbml));
 // Malformed documents split by where the incumbent catches them. Only those
 // with syntax errors in `@dbml/parse`'s parse stage make both parsers take
