@@ -4,7 +4,7 @@
 //
 // The element printers (`tableElements`, `partitionBound`) are exported for
 // CREATE FOREIGN TABLE, which takes the same elements and bounds.
-import { type Doc, group, indent, join, line } from "@parser-kit/core/print";
+import { type Doc, group, indent, line } from "@parser-kit/core/print";
 import type {
   AlterAction,
   AlterDomainAction,
@@ -26,7 +26,7 @@ import type {
   TableConstraintAttrs,
   TableItem,
 } from "../ast";
-import { clause, commaList, ident, kw, kwWords, lastText, parenList, parens, qualified } from "./context";
+import { clause, commaList, ident, kw, kwWords, lastText, parenList, parens, qualified, words } from "./context";
 import { bExpr, expr } from "./expr";
 import { printQuery } from "./query";
 import { defineFamily, statementPrinter } from "./registry";
@@ -54,13 +54,6 @@ type CreateIndex = Extract<Stmt, { kind: "createIndex" }>;
 type AlterTable = Extract<Stmt, { kind: "alterTable" }>;
 type AlterIndex = Extract<Stmt, { kind: "alterIndex" }>;
 type AlterAllInTablespace = Extract<Stmt, { kind: "alterAllInTablespace" }>;
-
-/** Words separated by single spaces, the empty ones dropped. */
-const words = (...parts: Doc[]): Doc =>
-  join(
-    " ",
-    parts.filter((p) => p !== ""),
-  );
 
 /** `lead clause …`, each clause on an indented line of its own when the whole doesn't fit. */
 const phrase = (lead: Doc, ...clauses: Doc[]): Doc => {

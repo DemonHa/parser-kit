@@ -257,6 +257,13 @@ export const mayOpenWithParen = (doc: Doc): boolean => {
   return false;
 };
 
+/** Docs joined by spaces, the empty ones (and null, false, undefined) left out. */
+export const words = (...parts: (Doc | null | false | undefined)[]): Doc =>
+  join(
+    " ",
+    parts.filter((p): p is Doc => p !== null && p !== false && p !== undefined && p !== ""),
+  );
+
 /** The last non-empty text a doc prints (" " for a line), or "". */
 export const lastText = (doc: Doc): string => {
   const todo: Doc[] = [doc];

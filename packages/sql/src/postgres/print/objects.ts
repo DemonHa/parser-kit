@@ -35,7 +35,7 @@ import type {
   Stmt,
 } from "../ast";
 import { DATABASE_ACTION_WORDS, RESERVED } from "../grammar";
-import { commaList, ident, kw, lastText, parenList, parens, qualified, quoted, str } from "./context";
+import { commaList, ident, kw, lastText, parenList, parens, qualified, quoted, str, words } from "./context";
 import { bExpr, expr } from "./expr";
 import { columnDefinition, printQuery } from "./query";
 import { defineFamily, statementPrinter } from "./registry";
@@ -80,11 +80,6 @@ const stmt = (head: Doc, ...clauses: (Doc | null | false | undefined)[]): Doc =>
   ]);
 
 /** Keywords and docs separated by spaces, empty parts left out. */
-const words = (...parts: (Doc | null | false | undefined)[]): Doc =>
-  join(
-    " ",
-    parts.filter((p): p is Doc => p !== null && p !== false && p !== undefined && p !== ""),
-  );
 
 const ifNotExists = (on: boolean | undefined): Doc => (on === true ? kw("IF NOT EXISTS") : "");
 const ifExists = (on: boolean | undefined): Doc => (on === true ? kw("IF EXISTS") : "");
