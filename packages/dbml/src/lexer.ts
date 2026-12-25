@@ -462,8 +462,10 @@ export const rawName = (token: Token<DbmlTokenType>): string => rawNames.get(tok
 // closing bracket with it: the string ends at its line's end, unclosed.
 const SWALLOWS_CLOSER = new Set(["Unterminated string", "Unterminated quoted identifier"]);
 
-// Line break tokens the parse stream makes up (see `forParsing`).
+// Line break tokens the parse stream makes up (see `forParsing`): after a
+// string left open in a list, and (`synthetic`) where a list was left open.
 const restoredBreaks = new WeakSet<Token<DbmlTokenType>>();
+const synthetic = new WeakSet<Token<DbmlTokenType>>();
 
 /** True for a line break the parse stream restored after such a lexer error. For the grammar only. */
 export const isRestoredBreak = (token: Token<DbmlTokenType> | null): boolean =>
@@ -486,8 +488,18 @@ export const isRestoredBreak = (token: Token<DbmlTokenType> | null): boolean =>
 //     later, the stream puts back a line break before each token on a later
 //     row, and the grammar sees the lines as they are written.
 //
-// (`parse` stops at the lexer error, so none of this shows there.) Bracket
-// depth is tracked the way the lexer's mode transitions do.
+// (`parse` stops at the lexer error, so none of this shows there.)
+//
+// It also ends a list left open, for `parse` and `diagnose` alike. A list that
+// goes on to a later line is read ahead once, to its closer or the first brace.
+// If the brace comes first, a line break is put back (as `synthetic`, not one
+// `isRestoredBreak` reports) before each later-row token that follows a value
+// (anything but punctuation other than `]` and `)`), at the list's depth or
+// in a list opened after it that doesn't close either, until that brace: the
+// grammar sees `Expected "," or "]" but found a new line` where the list should
+// have ended, and the next line as the next item. A valid document never has a
+// list left open, so it never sees one. Bracket depth is tracked the way the
+// lexer's mode transitions do.
 const forParsing = (tokens: TokenStream<DbmlTokenType>): TokenStream<DbmlTokenType> => {
   let current: Token<DbmlTokenType> | null = null;
   // Tokens read ahead, and a lexer error met doing so, to surface in turn.
@@ -502,6 +514,15 @@ const forParsing = (tokens: TokenStream<DbmlTokenType>): TokenStream<DbmlTokenTy
   // opened after it (deeper) lexes its own lines normally.
   let restoreAt = 0;
   let lastEnd: Position | null = null;
+  // Lists left open (see below). A list that goes on to a later line is read
+  // ahead once: `closedAt` is the depth of one that reaches its closer (lists
+  // inside it close too, by the same count), `openAt` that of one that meets a
+  // brace or the end of the input first. Read ahead that far, every opener up
+  // to the brace is matched, and the ones left open go in `unclosed`.
+  let closedAt = 0;
+  let openAt = 0;
+  const unclosed = new WeakSet<Token<DbmlTokenType>>();
+  let last: Token<DbmlTokenType> | null = null;
 
   const pull = (): Token<DbmlTokenType> | null => {
     let token = tokens.peek();
@@ -539,6 +560,43 @@ const forParsing = (tokens: TokenStream<DbmlTokenType>): TokenStream<DbmlTokenTy
     restoreAt = level;
   };
 
+  // Whether the list being read reaches its closer before a brace or the end
+  // of the input, reading ahead (from what is already read ahead on) as far
+  // as it takes. When it doesn't, the openers it passed that stay open are
+  // marked `unclosed`. A lexer error on the way stops the read and counts as
+  // closed: nothing is restored, and its own recovery applies.
+  const listCloses = (): boolean => {
+    const stack: Token<DbmlTokenType>[] = [];
+    for (let at = aheadAt; ; at++) {
+      let token: Token<DbmlTokenType> | null;
+      if (at < ahead.length) token = ahead[at]!;
+      else if (pending !== null) return true;
+      else {
+        try {
+          token = pull();
+        } catch (error) {
+          pending = error instanceof ParseError ? error : null;
+          if (pending === null) throw error;
+          return true;
+        }
+        if (token !== null) {
+          ahead.push(token);
+          tokens.next();
+        }
+      }
+      if (token === null || (token.type === "punc" && (token.value === "{" || token.value === "}"))) {
+        for (const opener of stack) unclosed.add(opener);
+        return false;
+      }
+      if (token.type !== "punc") continue;
+      if (token.value === "[" || token.value === "(") stack.push(token);
+      else if (token.value === "]" || token.value === ")") {
+        if (stack.length === 0) return true;
+        stack.pop();
+      }
+    }
+  };
+
   const peek = (): Token<DbmlTokenType> | null => {
     if (current !== null) return current;
     if (deciding > 0) {
@@ -561,6 +619,32 @@ const forParsing = (tokens: TokenStream<DbmlTokenType>): TokenStream<DbmlTokenTy
         noteError(error);
         throw error;
       }
+    }
+    // A list that goes on to a later line is read ahead once, to see whether
+    // it closes. Left open, it ends at its first line break after a value: a
+    // break is restored there, at its depth or in a list opened after it that
+    // doesn't close either, until the brace.
+    const later = token !== null && lastEnd !== null && token.position.start.row > lastEnd.row;
+    if (later && depth > 0 && closedAt === 0 && restoreAt === 0 && openAt === 0) {
+      if (listCloses()) closedAt = depth;
+      else openAt = depth;
+      token = ahead[aheadAt] ?? token;
+    }
+    if (
+      later &&
+      openAt > 0 &&
+      depth >= openAt &&
+      closedAt === 0 &&
+      (last!.type !== "punc" || last!.value === "]" || last!.value === ")")
+    ) {
+      const restored: Token<DbmlTokenType> = {
+        type: "punc",
+        value: "\n",
+        position: { start: lastEnd!, end: { row: lastEnd!.row + 1, col: 0 } },
+      };
+      synthetic.add(restored);
+      current = restored;
+      return restored;
     }
     if (
       restoreAt > 0 &&
@@ -595,7 +679,8 @@ const forParsing = (tokens: TokenStream<DbmlTokenType>): TokenStream<DbmlTokenTy
       current = null;
       if (token === null) return null;
       lastEnd = token.position.end;
-      if (restoredBreaks.has(token)) return token;
+      last = token;
+      if (restoredBreaks.has(token) || synthetic.has(token)) return token;
       if (aheadAt < ahead.length) {
         aheadAt++;
         if (aheadAt === ahead.length) {
@@ -606,9 +691,13 @@ const forParsing = (tokens: TokenStream<DbmlTokenType>): TokenStream<DbmlTokenTy
         tokens.next();
       }
       if (token.type === "punc") {
-        if (token.value === "[" || token.value === "(") depth++;
-        else if (depth > 0 && ["]", ")", "{", "}"].includes(token.value)) depth--;
+        if (token.value === "[" || token.value === "(") {
+          depth++;
+          if (openAt > 0 && closedAt === 0 && !unclosed.has(token)) closedAt = depth;
+        } else if (depth > 0 && ["]", ")", "{", "}"].includes(token.value)) depth--;
         if (depth < restoreAt) restoreAt = 0;
+        if (depth < closedAt) closedAt = 0;
+        if (depth < openAt) openAt = 0;
       }
       return token;
     },

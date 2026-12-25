@@ -356,6 +356,15 @@ describe("stringify on hand-built trees", () => {
     );
   });
 
+  it("writes a multi-word type name as its words, nchar varying included", () => {
+    const type = (name: string, args: number[] = []) => ({ name: [name], args, array: false });
+    expect(stringify(type("nchar varying", [3]))).toBe("nchar varying(3)");
+    expect(stringify(type("national char varying"))).toBe("national char varying");
+    const signature =
+      'CREATE FUNCTION f(nchar varying, "nchar" nchar varying(3)) RETURNS int LANGUAGE sql AS $$SELECT 1$$;';
+    expect(stringify(postgres.parse(signature)[0]!)).toBe(signature);
+  });
+
   it("quotes a name PostgreSQL would read as its own syntax there", () => {
     const sql = `SELECT "nullif"(1), nullif(1, 2), "operator"(1), EXTRACT('value' FROM a), EXTRACT(year FROM a), 1::"national";`;
     expect(stringify(postgres.parse(sql)[0]!)).toBe(sql);

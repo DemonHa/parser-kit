@@ -332,6 +332,11 @@ export const PG_BATTERY: BatteryRow[] = [
     ["type", "both", "SELECT x::smallint, x::bigint, x::real, x::boolean, x::bytea FROM t;"],
     ["type", "sql-lite", "SELECT int4 '42', float8 '1.5';"],
     ["type", "both", "SELECT 'abc'::\"char\", 'x'::regclass;"],
+    [
+      "type",
+      "sql-lite",
+      "CREATE FUNCTION f(nchar varying, a nchar varying(3)) RETURNS nchar varying LANGUAGE sql AS $$SELECT a$$;",
+    ],
     ["literal", "both", "SELECT 'it''s', E'tab\\there', E'quote\\'s';"],
     ["literal", "sql-lite", "SELECT $$dollar 'quoted'$$, $tag$body $$ inner$tag$;"],
     ["literal", "sql-lite", "SELECT B'1010', X'1F', U&'d\\0061t\\+000061';"],

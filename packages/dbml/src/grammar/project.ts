@@ -38,7 +38,7 @@ export interface Project {
 // Keys `@dbml/core` reads as a nested element (`table: 'x'` is a Table with a
 // simple body, which may not appear in a project): every element keyword but
 // `note`, in any case.
-const ELEMENT_KEYS = new Set([
+export const ELEMENT_KEYS = new Set([
   "table",
   "ref",
   "dep",
@@ -78,7 +78,7 @@ export const projectElement = defineElement(
     const name = isName(ctx.peek()) ? readIdent(ctx) : null;
     skipNewlines(ctx);
     if (!isPunc(ctx.peek(), "{")) fail(ctx, name === null ? 'a name or "{"' : '"{"');
-    const items = readBody(ctx, readProjectItem);
+    const items = readBody(ctx, readProjectItem, false, true);
     return { type: "project", name, items, span: ctx.spanFrom(start) };
   },
   { nameOptional: true },
