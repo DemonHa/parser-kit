@@ -128,6 +128,9 @@ export const cases = [
   // an element that starts with `(` and goes on as an expression (found by property.test.ts)
   "SELECT a FROM t GROUP BY CUBE ((a) + b, (c)), ROLLUP ((a + b) * c), GROUPING SETS ((a)::int, ((a) + b, c));",
   "SELECT a FROM t GROUP BY GROUPING SETS (aaaa + bbbb IN (1, 2), c), ROLLUP (aaaa + bbbb IS NULL), CUBE (aaaa + bbbb = ANY (ARRAY[1, 2])), GROUPING SETS (- aaaaaaaaaaaaaaaaaaaaaa AT TIME ZONE 'utc');",
+  // Quoted spellings the tree marks (README: AST conventions), each printed as written.
+  'SELECT x::"varchar", x::"numeric", x::"time", x::"timestamp", x::"json", x::varchar, x::json',
+  'SELECT 1 FROM t GROUP BY GROUPING SETS ("rollup"(a), "cube"(b), ("rollup"(c), d)), "cube"(e)',
 ];
 
 // Variants of the nested unions the printer reads (beyond expressions, FROM
