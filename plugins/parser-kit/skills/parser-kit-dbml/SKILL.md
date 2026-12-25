@@ -102,7 +102,7 @@ const reason = (() => {
 reason; // → "bad-number"
 ```
 
-What a hand-built tree must respect: a note's value must be one the parser's dedent gives back (no leading blank lines, no indentation every line shares), keys are bare words, a number's `raw` is a literal for its `value`, an expression holds no backtick, a value's kind is one its position reads, a Dep's bare-word value is words joined by single spaces (not `true`, `false` or `null` alone), and a front-matter key or value holds no line break (a value with whitespace or a quote at either end is written in `"…"`). Every element prints: `Dep`, `DiagramView`, `Metadata`, `use` / `reuse` and front matter included, and the `dep:` setting.
+What a hand-built tree must respect: a note's value must be one the parser's dedent gives back (no leading blank lines, no indentation every line shares), keys are bare words, a number's `raw` is a literal for its `value`, an expression holds no backtick, a value's kind is one its position reads, a Dep's bare-word value is words joined by single spaces (not `true`, `false` or `null` alone), and a front-matter key or value holds no newline (`\n`) (a value with whitespace or a quote at either end is written in `"…"`). Every element prints: `Dep`, `DiagramView`, `Metadata`, `use` / `reuse` and front matter included, and the `dep:` setting.
 
 ## Limits
 

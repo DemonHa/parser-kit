@@ -233,6 +233,9 @@ describe("Dep, DiagramView, Metadata, use and front matter", () => {
       '---\ntitle: My DB\nk: " padded "\nq: a\n---\n\nTable t {\n  id int\n}\n',
     );
     expect(print("---\n---\n")).toBe("---\n---\n");
+    // The reader splits lines on \n only, so a \r inside a key or value is part of it.
+    expect(print("---\nk\rx: a\rb\n---\n")).toBe("---\nk\rx: a\rb\n---\n");
+    expect(roundTrip(dbml.parse("---\nk\rx: a\rb\n---\n"), {})).toBeNull();
     expect(roundTrip(dbml.parse("---\nk: ' padded '\nq: \"a\n---\n"), { indent: "\t" })).toBeNull();
   });
 });

@@ -159,10 +159,10 @@ export const frontMatter = (f: FrontMatter): string => {
   const lines = f.entries.map((entry) => {
     const key = entry.key.value;
     const text = entry.value.value;
-    if (key === "" || key !== key.trim() || key.includes(":") || key.startsWith("---") || /[\r\n]/.test(key)) {
+    if (key === "" || key !== key.trim() || key.includes(":") || key.startsWith("---") || key.includes("\n")) {
       unprintable("bad-front-matter", `${JSON.stringify(key)} can't be a front-matter key`, entry);
     }
-    if (/[\r\n]/.test(text)) unprintable("bad-front-matter", "A front-matter value is one line", entry);
+    if (text.includes("\n")) unprintable("bad-front-matter", "A front-matter value is one line", entry);
     return `${key}: ${QUOTE_ENDS.test(text) ? `"${text}"` : text}`;
   });
   return ["---", ...lines, "---"].join("\n");
