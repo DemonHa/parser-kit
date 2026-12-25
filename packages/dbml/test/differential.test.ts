@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { dbml } from "../src/index";
+import { stringify } from "../src/print/index";
 import { resolve } from "../src/resolve/index";
 import { CORE_CRASHES, CORPUS, MALFORMED, type Sample } from "./corpus";
 import {
@@ -19,6 +20,7 @@ import {
   named,
 } from "./differential-shared";
 
+import { OPTIONS, PRINT_PENDING } from "./print-helpers";
 import { type ProjectedDocument, projectDocument } from "./projection";
 import { WORKSPACE_CORPUS, WORKSPACE_SETS } from "./workspace-corpus";
 
@@ -641,5 +643,21 @@ describe("differential: corpus mutants get the same verdict from both parsers", 
       return ok ? [] : [{ id, ours, core, source }];
     });
     expect(disagreements).toEqual([]);
+  });
+});
+
+describe("differential: @dbml/core reads the printed corpus", () => {
+  // A layout choice (a width break inside a list, the space before a line of
+  // index settings alone, the indented ''' note block, indent 0) that
+  // @dbml/core binds differently shows up here.
+  it.each(OPTIONS.map((options) => [JSON.stringify(options), options] as const))("under %s", (_label, options) => {
+    const rejected = CORPUS.filter(
+      ({ name, dbml: source }) =>
+        !PRINT_PENDING.has(name) && (coreMergesPartials || !injectsPartial(source)) && coreParses(source),
+    ).flatMap(({ name, dbml: source }) => {
+      const text = stringify(dbml.parse(source), options);
+      return coreParses(text) ? [] : [{ name, text }];
+    });
+    expect(rejected).toEqual([]);
   });
 });

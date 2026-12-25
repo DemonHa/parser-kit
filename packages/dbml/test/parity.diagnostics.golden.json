@@ -480,6 +480,194 @@
     "errors": []
   },
   {
+    "name": "database.io: table basic",
+    "errors": []
+  },
+  {
+    "name": "database.io: table with schema name",
+    "errors": []
+  },
+  {
+    "name": "database.io: table alias",
+    "errors": []
+  },
+  {
+    "name": "database.io: table quoted name",
+    "errors": []
+  },
+  {
+    "name": "database.io: table quoted schema and alias",
+    "errors": []
+  },
+  {
+    "name": "database.io: table quoted schema name",
+    "errors": []
+  },
+  {
+    "name": "database.io: table quoted row name and type",
+    "errors": []
+  },
+  {
+    "name": "database.io: props pk and not null",
+    "errors": []
+  },
+  {
+    "name": "database.io: props empty list",
+    "errors": []
+  },
+  {
+    "name": "database.io: default string",
+    "errors": []
+  },
+  {
+    "name": "database.io: default number",
+    "errors": []
+  },
+  {
+    "name": "database.io: default float",
+    "errors": []
+  },
+  {
+    "name": "database.io: default negative number",
+    "errors": []
+  },
+  {
+    "name": "database.io: default negative float",
+    "errors": []
+  },
+  {
+    "name": "database.io: default true",
+    "errors": []
+  },
+  {
+    "name": "database.io: default false",
+    "errors": []
+  },
+  {
+    "name": "database.io: default null",
+    "errors": []
+  },
+  {
+    "name": "database.io: note prop",
+    "errors": []
+  },
+  {
+    "name": "database.io: check prop expression",
+    "errors": []
+  },
+  {
+    "name": "database.io: type length",
+    "errors": []
+  },
+  {
+    "name": "database.io: type length multiple",
+    "errors": []
+  },
+  {
+    "name": "database.io: table note quote string",
+    "errors": []
+  },
+  {
+    "name": "database.io: table note string",
+    "errors": []
+  },
+  {
+    "name": "database.io: table note multiline string",
+    "errors": []
+  },
+  {
+    "name": "database.io: table settings headercolor short hex",
+    "errors": []
+  },
+  {
+    "name": "database.io: table settings headercolor long hex",
+    "errors": []
+  },
+  {
+    "name": "database.io: table settings invalid note setting",
+    "errors": []
+  },
+  {
+    "name": "database.io: enum basic",
+    "errors": []
+  },
+  {
+    "name": "database.io: enum alias",
+    "errors": []
+  },
+  {
+    "name": "database.io: enum quoted names",
+    "errors": []
+  },
+  {
+    "name": "database.io: enum props",
+    "errors": []
+  },
+  {
+    "name": "database.io: sticky note single line",
+    "errors": []
+  },
+  {
+    "name": "database.io: sticky note quoted",
+    "errors": []
+  },
+  {
+    "name": "database.io: project with database_type and note",
+    "errors": []
+  },
+  {
+    "name": "database.io: project without a name",
+    "errors": []
+  },
+  {
+    "name": "database.io: table partial definition",
+    "errors": []
+  },
+  {
+    "name": "database.io: table without injections",
+    "errors": []
+  },
+  {
+    "name": "database.io: case insensitive table",
+    "errors": []
+  },
+  {
+    "name": "database.io: case insensitive uppercase table",
+    "errors": []
+  },
+  {
+    "name": "database.io: case insensitive enum",
+    "errors": []
+  },
+  {
+    "name": "database.io: case insensitive project",
+    "errors": []
+  },
+  {
+    "name": "database.io: full example with top level comments",
+    "errors": []
+  },
+  {
+    "name": "database.io: blank lines between table rows",
+    "errors": []
+  },
+  {
+    "name": "database.io: blank lines between enum rows",
+    "errors": []
+  },
+  {
+    "name": "database.io: comment lines and trailing comments in table body",
+    "errors": []
+  },
+  {
+    "name": "database.io: blank lines and comments round-trip source",
+    "errors": []
+  },
+  {
+    "name": "database.io: diagnostics valid script",
+    "errors": []
+  },
+  {
     "name": "invalid top-level word",
     "source": "Tabel users {\n  id int\n}\n",
     "errors": [
@@ -17750,6 +17938,2851 @@
         "end": {
           "row": 7,
           "col": 18
+        }
+      }
+    }
+  },
+  {
+    "name": "database.io: invalid top-level word",
+    "source": "someone",
+    "errors": [
+      {
+        "message": "Expected \"Project\", \"Table\", \"Ref\", \"Enum\", \"TableGroup\", \"Note\", \"TablePartial\", \"records\", \"Dep\", \"DiagramView\", \"Metadata\", \"use\" or \"reuse\" but found \"someone\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 7
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 1,
+          "col": 0
+        }
+      }
+    }
+  },
+  {
+    "name": "database.io: props invalid prop",
+    "source": "Table users {\n                        name string [\"props\"]\n                    }",
+    "errors": [
+      {
+        "message": "Expected a column setting but found a quoted identifier (2:37)",
+        "end": {
+          "row": 2,
+          "col": 44
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "users",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 6
+                },
+                "end": {
+                  "row": 1,
+                  "col": 11
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "name",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 24
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 28
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "string",
+                    "span": {
+                      "start": {
+                        "row": 2,
+                        "col": 29
+                      },
+                      "end": {
+                        "row": 2,
+                        "col": 35
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 29
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 35
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 29
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 35
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 24
+                },
+                "end": {
+                  "row": 2,
+                  "col": 45
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 21
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 21
+        }
+      }
+    }
+  },
+  {
+    "name": "database.io: props end of file",
+    "source": "Table users {\n                        name string [default: \"Hello\", ",
+    "errors": [
+      {
+        "message": "Expected a column setting but found end of input (2:55)",
+        "end": {
+          "row": 2,
+          "col": 55
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "users",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 6
+                },
+                "end": {
+                  "row": 1,
+                  "col": 11
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "name",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 24
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 28
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "string",
+                    "span": {
+                      "start": {
+                        "row": 2,
+                        "col": 29
+                      },
+                      "end": {
+                        "row": 2,
+                        "col": 35
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 29
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 35
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 29
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 35
+                  }
+                }
+              },
+              "settings": [
+                {
+                  "kind": "default",
+                  "value": {
+                    "kind": "string",
+                    "value": "Hello",
+                    "doubleQuoted": true,
+                    "span": {
+                      "start": {
+                        "row": 2,
+                        "col": 46
+                      },
+                      "end": {
+                        "row": 2,
+                        "col": 53
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 37
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 53
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 24
+                },
+                "end": {
+                  "row": 2,
+                  "col": 54
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 2,
+              "col": 54
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 2,
+          "col": 54
+        }
+      }
+    }
+  },
+  {
+    "name": "database.io: default not null",
+    "source": "Table users {\n                    name string [default: not null]\n                }",
+    "errors": [
+      {
+        "message": "Expected a string, a number, an expression, \"true\", \"false\", \"null\" or an enum value but found \"not\" (2:42)",
+        "end": {
+          "row": 2,
+          "col": 45
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "users",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 6
+                },
+                "end": {
+                  "row": 1,
+                  "col": 11
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "name",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 20
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 24
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "string",
+                    "span": {
+                      "start": {
+                        "row": 2,
+                        "col": 25
+                      },
+                      "end": {
+                        "row": 2,
+                        "col": 31
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 25
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 31
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 25
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 31
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 20
+                },
+                "end": {
+                  "row": 2,
+                  "col": 51
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 17
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 17
+        }
+      }
+    }
+  },
+  {
+    "name": "database.io: default invalid type",
+    "source": "Table users {\n                    name string [default: ,]\n                }",
+    "errors": [
+      {
+        "message": "Expected a string, a number, an expression, \"true\", \"false\", \"null\" or an enum value but found \",\" (2:42)",
+        "end": {
+          "row": 2,
+          "col": 43
+        }
+      },
+      {
+        "message": "Expected a column setting but found \"]\" (2:43)",
+        "end": {
+          "row": 2,
+          "col": 44
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "users",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 6
+                },
+                "end": {
+                  "row": 1,
+                  "col": 11
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "name",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 20
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 24
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "string",
+                    "span": {
+                      "start": {
+                        "row": 2,
+                        "col": 25
+                      },
+                      "end": {
+                        "row": 2,
+                        "col": 31
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 25
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 31
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 25
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 31
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 20
+                },
+                "end": {
+                  "row": 2,
+                  "col": 44
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 17
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 17
+        }
+      }
+    }
+  },
+  {
+    "name": "database.io: default end of file",
+    "source": "Table users {\n                        name string [default:",
+    "errors": [
+      {
+        "message": "Expected a string, a number, an expression, \"true\", \"false\", \"null\" or an enum value but found end of input (2:45)",
+        "end": {
+          "row": 2,
+          "col": 45
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "users",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 6
+                },
+                "end": {
+                  "row": 1,
+                  "col": 11
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "name",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 24
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 28
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "string",
+                    "span": {
+                      "start": {
+                        "row": 2,
+                        "col": 29
+                      },
+                      "end": {
+                        "row": 2,
+                        "col": 35
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 29
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 35
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 29
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 35
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 24
+                },
+                "end": {
+                  "row": 2,
+                  "col": 45
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 2,
+              "col": 45
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 2,
+          "col": 45
+        }
+      }
+    }
+  },
+  {
+    "name": "database.io: ref prop invalid connector",
+    "source": "Table users {\n                name string [ref: . other.id]\n            }",
+    "errors": [
+      {
+        "message": "Expected a relation (<, >, -, <>) but found \".\" (2:34)",
+        "end": {
+          "row": 2,
+          "col": 35
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "users",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 6
+                },
+                "end": {
+                  "row": 1,
+                  "col": 11
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "name",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 20
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "string",
+                    "span": {
+                      "start": {
+                        "row": 2,
+                        "col": 21
+                      },
+                      "end": {
+                        "row": 2,
+                        "col": 27
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 21
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 27
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 21
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 27
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 16
+                },
+                "end": {
+                  "row": 2,
+                  "col": 45
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 13
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 13
+        }
+      }
+    }
+  },
+  {
+    "name": "database.io: ref prop invalid type",
+    "source": "Table users {\n                name string [ref: 'name' other.id]\n            }",
+    "errors": [
+      {
+        "message": "Expected a relation (<, >, -, <>) but found a string (2:34)",
+        "end": {
+          "row": 2,
+          "col": 40
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "users",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 6
+                },
+                "end": {
+                  "row": 1,
+                  "col": 11
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "name",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 20
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "string",
+                    "span": {
+                      "start": {
+                        "row": 2,
+                        "col": 21
+                      },
+                      "end": {
+                        "row": 2,
+                        "col": 27
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 21
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 27
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 21
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 27
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 16
+                },
+                "end": {
+                  "row": 2,
+                  "col": 50
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 13
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 13
+        }
+      }
+    }
+  },
+  {
+    "name": "database.io: note prop invalid type",
+    "source": "Table users {\n                name string [note: false]\n            }",
+    "errors": [
+      {
+        "message": "Expected a string but found \"false\" (2:35)",
+        "end": {
+          "row": 2,
+          "col": 40
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "users",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 6
+                },
+                "end": {
+                  "row": 1,
+                  "col": 11
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "name",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 20
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "string",
+                    "span": {
+                      "start": {
+                        "row": 2,
+                        "col": 21
+                      },
+                      "end": {
+                        "row": 2,
+                        "col": 27
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 21
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 27
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 21
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 27
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 16
+                },
+                "end": {
+                  "row": 2,
+                  "col": 41
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 13
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 13
+        }
+      }
+    }
+  },
+  {
+    "name": "database.io: note prop invalid syntax",
+    "source": "Table users {\n                        name string [note \"Someone\"]\n                    }",
+    "errors": [
+      {
+        "message": "Expected \":\" but found a quoted identifier (2:42)",
+        "end": {
+          "row": 2,
+          "col": 51
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "users",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 6
+                },
+                "end": {
+                  "row": 1,
+                  "col": 11
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "name",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 24
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 28
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "string",
+                    "span": {
+                      "start": {
+                        "row": 2,
+                        "col": 29
+                      },
+                      "end": {
+                        "row": 2,
+                        "col": 35
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 29
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 35
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 29
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 35
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 24
+                },
+                "end": {
+                  "row": 2,
+                  "col": 52
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 21
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 21
+        }
+      }
+    }
+  },
+  {
+    "name": "database.io: check prop not an expression",
+    "source": "Table users {\n  age int [check: 'age > 0']\n}",
+    "errors": [
+      {
+        "message": "Expected an expression but found a string (2:18)",
+        "end": {
+          "row": 2,
+          "col": 27
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "users",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 6
+                },
+                "end": {
+                  "row": 1,
+                  "col": 11
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "age",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 5
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "int",
+                    "span": {
+                      "start": {
+                        "row": 2,
+                        "col": 6
+                      },
+                      "end": {
+                        "row": 2,
+                        "col": 9
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 6
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 9
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 6
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 9
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 2
+                },
+                "end": {
+                  "row": 2,
+                  "col": 28
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "database.io: table settings invalid not null",
+    "source": "Table users [not null] {\n                        name varchar(256)\n                        age int\n                    }",
+    "errors": [
+      {
+        "message": "Expected \":\" but found \"]\" (1:21)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "users",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 6
+                },
+                "end": {
+                  "row": 1,
+                  "col": 11
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "name",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 24
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 28
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "varchar",
+                    "span": {
+                      "start": {
+                        "row": 2,
+                        "col": 29
+                      },
+                      "end": {
+                        "row": 2,
+                        "col": 36
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 29
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 36
+                    }
+                  }
+                },
+                "args": [
+                  {
+                    "kind": "number",
+                    "value": 256,
+                    "span": {
+                      "start": {
+                        "row": 2,
+                        "col": 37
+                      },
+                      "end": {
+                        "row": 2,
+                        "col": 40
+                      }
+                    }
+                  }
+                ],
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 29
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 41
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 24
+                },
+                "end": {
+                  "row": 2,
+                  "col": 41
+                }
+              }
+            },
+            {
+              "type": "column",
+              "name": {
+                "value": "age",
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 24
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 27
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "int",
+                    "span": {
+                      "start": {
+                        "row": 3,
+                        "col": 28
+                      },
+                      "end": {
+                        "row": 3,
+                        "col": 31
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 3,
+                      "col": 28
+                    },
+                    "end": {
+                      "row": 3,
+                      "col": 31
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 28
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 31
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 3,
+                  "col": 24
+                },
+                "end": {
+                  "row": 3,
+                  "col": 31
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 4,
+              "col": 21
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 4,
+          "col": 21
+        }
+      }
+    }
+  },
+  {
+    "name": "database.io: enum invalid comma",
+    "source": "Enum users {\n                BLOCKED,\n                DELETED\n            }",
+    "errors": [
+      {
+        "message": "Expected \"[\", a new line or \"}\" but found \",\" (2:23)",
+        "end": {
+          "row": 2,
+          "col": 24
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "enum",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "users",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 5
+                },
+                "end": {
+                  "row": 1,
+                  "col": 10
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 5
+              },
+              "end": {
+                "row": 1,
+                "col": 10
+              }
+            }
+          },
+          "alias": null,
+          "values": [
+            {
+              "name": {
+                "value": "BLOCKED",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 23
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 16
+                },
+                "end": {
+                  "row": 2,
+                  "col": 23
+                }
+              }
+            },
+            {
+              "name": {
+                "value": "DELETED",
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 23
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 3,
+                  "col": 16
+                },
+                "end": {
+                  "row": 3,
+                  "col": 23
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 4,
+              "col": 13
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 4,
+          "col": 13
+        }
+      }
+    }
+  },
+  {
+    "name": "database.io: enum invalid pk prop",
+    "source": "Enum users {\n                BLOCKED [pk]\n                DELETED\n            }",
+    "errors": [
+      {
+        "message": "Expected \"note\" but found \"pk\" (2:25)",
+        "end": {
+          "row": 2,
+          "col": 27
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "enum",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "users",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 5
+                },
+                "end": {
+                  "row": 1,
+                  "col": 10
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 5
+              },
+              "end": {
+                "row": 1,
+                "col": 10
+              }
+            }
+          },
+          "alias": null,
+          "values": [
+            {
+              "name": {
+                "value": "BLOCKED",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 23
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 16
+                },
+                "end": {
+                  "row": 2,
+                  "col": 28
+                }
+              }
+            },
+            {
+              "name": {
+                "value": "DELETED",
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 23
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 3,
+                  "col": 16
+                },
+                "end": {
+                  "row": 3,
+                  "col": 23
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 4,
+              "col": 13
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 4,
+          "col": 13
+        }
+      }
+    }
+  },
+  {
+    "name": "database.io: enum invalid increment prop",
+    "source": "Enum users {\n                BLOCKED [increment]\n                DELETED\n            }",
+    "errors": [
+      {
+        "message": "Expected \"note\" but found \"increment\" (2:25)",
+        "end": {
+          "row": 2,
+          "col": 34
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "enum",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "users",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 5
+                },
+                "end": {
+                  "row": 1,
+                  "col": 10
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 5
+              },
+              "end": {
+                "row": 1,
+                "col": 10
+              }
+            }
+          },
+          "alias": null,
+          "values": [
+            {
+              "name": {
+                "value": "BLOCKED",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 23
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 16
+                },
+                "end": {
+                  "row": 2,
+                  "col": 35
+                }
+              }
+            },
+            {
+              "name": {
+                "value": "DELETED",
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 23
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 3,
+                  "col": 16
+                },
+                "end": {
+                  "row": 3,
+                  "col": 23
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 4,
+              "col": 13
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 4,
+          "col": 13
+        }
+      }
+    }
+  },
+  {
+    "name": "database.io: sticky note invalid single-quoted name",
+    "source": "Note 'single_line_note' {\n'This is a single line note'\n}",
+    "errors": [
+      {
+        "message": "Expected a sticky note name but found a string (1:5)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 1,
+          "col": 0
+        }
+      }
+    }
+  },
+  {
+    "name": "database.io: sticky note invalid backtick body",
+    "source": "Note \"quoted_note\" {\n`This is a single line note`\n}",
+    "errors": [
+      {
+        "message": "Expected a string but found an expression (2:0)",
+        "end": {
+          "row": 2,
+          "col": 28
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 1,
+          "col": 0
+        }
+      }
+    }
+  },
+  {
+    "name": "database.io: diagnostics unterminated table",
+    "source": "Table users {\n      id\n    ",
+    "errors": [
+      {
+        "message": "Expected a column type but found a new line (2:8)",
+        "end": {
+          "row": 3,
+          "col": 0
+        }
+      },
+      {
+        "message": "Expected \"}\" but found end of input (3:4)",
+        "end": {
+          "row": 3,
+          "col": 4
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "users",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 6
+                },
+                "end": {
+                  "row": 1,
+                  "col": 11
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 0
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 0
+        }
+      }
+    }
+  },
+  {
+    "name": "database.io: diagnostics recovery across tables",
+    "source": "Table broken {\n      id\n    }\n\n    Table users {\n      id int\n    }\n\n    Table alsoBroken {\n      name\n    }",
+    "errors": [
+      {
+        "message": "Expected a column type but found a new line (2:8)",
+        "end": {
+          "row": 3,
+          "col": 0
+        }
+      },
+      {
+        "message": "Expected a column type but found a new line (10:10)",
+        "end": {
+          "row": 11,
+          "col": 0
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "broken",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 6
+                },
+                "end": {
+                  "row": 1,
+                  "col": 12
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 12
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 5
+            }
+          }
+        },
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "users",
+              "span": {
+                "start": {
+                  "row": 5,
+                  "col": 10
+                },
+                "end": {
+                  "row": 5,
+                  "col": 15
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 5,
+                "col": 10
+              },
+              "end": {
+                "row": 5,
+                "col": 15
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 6,
+                    "col": 6
+                  },
+                  "end": {
+                    "row": 6,
+                    "col": 8
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "int",
+                    "span": {
+                      "start": {
+                        "row": 6,
+                        "col": 9
+                      },
+                      "end": {
+                        "row": 6,
+                        "col": 12
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 6,
+                      "col": 9
+                    },
+                    "end": {
+                      "row": 6,
+                      "col": 12
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 6,
+                    "col": 9
+                  },
+                  "end": {
+                    "row": 6,
+                    "col": 12
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 6,
+                  "col": 6
+                },
+                "end": {
+                  "row": 6,
+                  "col": 12
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 5,
+              "col": 4
+            },
+            "end": {
+              "row": 7,
+              "col": 5
+            }
+          }
+        },
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "alsoBroken",
+              "span": {
+                "start": {
+                  "row": 9,
+                  "col": 10
+                },
+                "end": {
+                  "row": 9,
+                  "col": 20
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 9,
+                "col": 10
+              },
+              "end": {
+                "row": 9,
+                "col": 20
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [],
+          "span": {
+            "start": {
+              "row": 9,
+              "col": 4
+            },
+            "end": {
+              "row": 11,
+              "col": 5
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 11,
+          "col": 5
+        }
+      }
+    }
+  },
+  {
+    "name": "database.io: diagnostics lexer error recovery",
+    "source": "Table users {\n      id int @\n    }\n\n    Table posts {\n      id int\n    }",
+    "errors": [
+      {
+        "message": "Unexpected character \"@\" (2:13)",
+        "end": {
+          "row": 2,
+          "col": 14
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "users",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 6
+                },
+                "end": {
+                  "row": 1,
+                  "col": 11
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 6
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 8
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "int",
+                    "span": {
+                      "start": {
+                        "row": 2,
+                        "col": 9
+                      },
+                      "end": {
+                        "row": 2,
+                        "col": 12
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 9
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 12
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 9
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 12
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 6
+                },
+                "end": {
+                  "row": 2,
+                  "col": 12
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 5
+            }
+          }
+        },
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "posts",
+              "span": {
+                "start": {
+                  "row": 5,
+                  "col": 10
+                },
+                "end": {
+                  "row": 5,
+                  "col": 15
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 5,
+                "col": 10
+              },
+              "end": {
+                "row": 5,
+                "col": 15
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 6,
+                    "col": 6
+                  },
+                  "end": {
+                    "row": 6,
+                    "col": 8
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "int",
+                    "span": {
+                      "start": {
+                        "row": 6,
+                        "col": 9
+                      },
+                      "end": {
+                        "row": 6,
+                        "col": 12
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 6,
+                      "col": 9
+                    },
+                    "end": {
+                      "row": 6,
+                      "col": 12
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 6,
+                    "col": 9
+                  },
+                  "end": {
+                    "row": 6,
+                    "col": 12
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 6,
+                  "col": 6
+                },
+                "end": {
+                  "row": 6,
+                  "col": 12
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 5,
+              "col": 4
+            },
+            "end": {
+              "row": 7,
+              "col": 5
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 7,
+          "col": 5
+        }
+      }
+    }
+  },
+  {
+    "name": "database.io: diagnostics message missing type",
+    "source": "Table users {\n        id\n      }",
+    "errors": [
+      {
+        "message": "Expected a column type but found a new line (2:10)",
+        "end": {
+          "row": 3,
+          "col": 0
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "users",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 6
+                },
+                "end": {
+                  "row": 1,
+                  "col": 11
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 7
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 7
+        }
+      }
+    }
+  },
+  {
+    "name": "database.io: diagnostics message unexpected character",
+    "source": "Table users {\n        id int @\n      }",
+    "errors": [
+      {
+        "message": "Unexpected character \"@\" (2:15)",
+        "end": {
+          "row": 2,
+          "col": 16
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "elements": [
+        {
+          "type": "table",
+          "name": {
+            "schema": null,
+            "name": {
+              "value": "users",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 6
+                },
+                "end": {
+                  "row": 1,
+                  "col": 11
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "alias": null,
+          "settings": [],
+          "items": [
+            {
+              "type": "column",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 8
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 10
+                  }
+                }
+              },
+              "dataType": {
+                "name": {
+                  "schema": null,
+                  "name": {
+                    "value": "int",
+                    "span": {
+                      "start": {
+                        "row": 2,
+                        "col": 11
+                      },
+                      "end": {
+                        "row": 2,
+                        "col": 14
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 11
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 14
+                    }
+                  }
+                },
+                "args": null,
+                "arraySizes": [],
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 11
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 14
+                  }
+                }
+              },
+              "settings": [],
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 8
+                },
+                "end": {
+                  "row": 2,
+                  "col": 14
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 7
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 7
         }
       }
     }

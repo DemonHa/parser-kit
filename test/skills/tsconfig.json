@@ -11,7 +11,8 @@
       "@parser-kit/sql/postgres": ["../../packages/sql/src/postgres/index.ts"],
       "@parser-kit/sql/postgres/parser": ["../../packages/sql/src/postgres/parser.ts"],
       "@parser-kit/dbml": ["../../packages/dbml/src/index.ts"],
-      "@parser-kit/dbml/resolve": ["../../packages/dbml/src/resolve/index.ts"]
+      "@parser-kit/dbml/resolve": ["../../packages/dbml/src/resolve/index.ts"],
+      "@parser-kit/dbml/print": ["../../packages/dbml/src/print/index.ts"]
     }
   },
   // Top level only: the generated block modules in .generated/ are checked by

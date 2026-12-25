@@ -10,6 +10,8 @@ import type {
   WorkspaceHost,
 } from "../src/index";
 import * as entry from "../src/index";
+import type { StringifyInput, StringifyOptions } from "../src/print/index";
+import * as printEntry from "../src/print/index";
 import type { DbmlModel } from "../src/resolve/index";
 import * as resolveEntry from "../src/resolve/index";
 
@@ -133,12 +135,28 @@ it("exports resolve from the resolve entry", () => {
   >();
 });
 
+// The printer is its own entry too, `@parser-kit/dbml/print`, so that a bundle
+// which only parses leaves it out.
+it("exports stringify and NotPrintableError from the print entry", () => {
+  expect(Object.keys(printEntry).sort()).toEqual(["NotPrintableError", "stringify"]);
+  expectTypeOf(printEntry.stringify).parameters.toEqualTypeOf<[node: StringifyInput, options?: StringifyOptions]>();
+  expectTypeOf(printEntry.stringify).returns.toEqualTypeOf<string>();
+  expectTypeOf<StringifyOptions>().toEqualTypeOf<{ indent?: number | string; width?: number }>();
+  expect(new printEntry.NotPrintableError("bad-number", "m", null)).toBeInstanceOf(Error);
+});
+
 it("maps the entries in the package manifest, with types for the legacy node resolution", () => {
   const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-  expect(Object.keys(manifest.exports)).toEqual([".", "./resolve", "./package.json"]);
+  expect(Object.keys(manifest.exports)).toEqual([".", "./resolve", "./print", "./package.json"]);
   expect(manifest.exports["./resolve"]).toEqual({
     import: { types: "./build/esm/resolve/index.d.ts", default: "./build/esm/resolve/index.js" },
     require: { types: "./build/cjs/resolve/index.d.ts", default: "./build/cjs/resolve/index.js" },
   });
-  expect(manifest.typesVersions).toEqual({ "*": { resolve: ["./build/cjs/resolve/index.d.ts"] } });
+  expect(manifest.exports["./print"]).toEqual({
+    import: { types: "./build/esm/print/index.d.ts", default: "./build/esm/print/index.js" },
+    require: { types: "./build/cjs/print/index.d.ts", default: "./build/cjs/print/index.js" },
+  });
+  expect(manifest.typesVersions).toEqual({
+    "*": { resolve: ["./build/cjs/resolve/index.d.ts"], print: ["./build/cjs/print/index.d.ts"] },
+  });
 });
