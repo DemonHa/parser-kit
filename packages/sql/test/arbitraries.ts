@@ -160,7 +160,6 @@ const KEYWORDISH = new Set([
   "for",
   "into",
   "like",
-  "into",
   "between",
   "only",
   "over",
@@ -239,7 +238,6 @@ const KEYWORDISH = new Set([
   "none",
   "verbose",
   "analyze",
-  "only",
   "first",
   "last",
   "nulls",
@@ -468,9 +466,11 @@ const built = fc.letrec<Arbs>((tie) => {
       weight: 1,
       arbitrary: fc
         .tuple(fc.constantFrom("-", "+"), expr)
+        // No space needed: an operand bare here is an atom or a cast, and neither
+        // starts with a sign, so `--` (a comment) and `-+` can't form.
         .map(([op, e]): Piece => ({ t: `${op}${at(e, BP.sign)}`, bp: BP.sign })),
     },
-    // A space after the sign keeps `- -1` from lexing as a comment.
+    // A space after `~` keeps `~ ~a` from lexing as the one operator `~~`.
     { weight: 1, arbitrary: expr.map((e): Piece => ({ t: `~ ${at(e, BP.bitNot)}`, bp: BP.bitNot })) },
     { weight: 2, arbitrary: expr.map((e): Piece => ({ t: `not ${at(e, BP.not, true)}`, bp: BP.not })) },
     {
