@@ -219,9 +219,9 @@ Junk after a complete item (`id int pk junk`) keeps the item and reports the jun
 
 `dbml.parse` still throws at the first error, and it is always the error `diagnose` reports first.
 
-Two errors end what they leave open at the most likely place. A body whose `}` is missing ends at the next line that starts an element (an element keyword, its name and its `{` on the line, or `Ref:` / `Dep:` outside a Project, Metadata or Dep body), with `Expected "}" but found "Table"` there; the element is read as usual. A list left open (`[` or `(` with no closer) ends at its first line break after a value (`Expected "," or "]" but found a new line`), so the next line is read as the next item. `parse` reports these errors at the same places.
+Two errors end what they leave open at the most likely place. A body whose `}` is missing ends at the next line that starts an element (such as an element keyword, its name and its `{` on that line, or `Ref:` / `Dep:` outside a Project, Metadata or Dep body; not `Note` or `records`, which bodies hold too), with `Expected "}" but found "Table"` there; the element is read as usual. A list left open (`[` or `(` with no closer) ends at its first line break after a value (`Expected "," or "]" but found a new line`), so the next line is read as the next item. `parse` reports these errors at the same places.
 
-Recovery is still a best effort: on a line that holds both a lexer error and an earlier grammar error, which one is reported first can vary.
+Recovery is still a best effort. A header whose `{` or settings list continues on a later line doesn't end a body; a list left open runs to the next brace as before when a lexer error comes between it and that brace; and on a line that starts with an element keyword, a lexer error later on that line is reported and an earlier grammar error on it is not.
 
 ## Resolving
 

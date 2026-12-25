@@ -653,7 +653,7 @@ const forParsing = (tokens: TokenStream<DbmlTokenType>): TokenStream<DbmlTokenTy
     // break is restored there, at its depth or in a list opened after it that
     // doesn't close either, until the brace.
     const later = token !== null && lastEnd !== null && token.position.start.row > lastEnd.row;
-    if (later && depth > openAt && closedAt === 0 && restoreAt === 0 && openAt === 0) {
+    if (later && depth > 0 && closedAt === 0 && restoreAt === 0 && openAt === 0) {
       if (listCloses()) closedAt = depth;
       else openAt = depth;
       token = ahead[aheadAt] ?? token;

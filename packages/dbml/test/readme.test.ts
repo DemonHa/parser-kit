@@ -378,6 +378,8 @@ describe("README error recovery", () => {
     ]);
     expect(types("Table a {\n  id int\nTable b {\n  id int\n}\nRef: a.id > b.id\n")).toEqual(["table", "table", "ref"]);
     expect(types("Table a {\n  id int\nRef: a.id > b.id\n")).toEqual(["table", "ref"]);
+    // `Note` and `records` lines are body items, not elements that end a body.
+    expect(errors("Table a {\n  id int\n  Note { 'x' }\n  records (id) {\n    1\n  }\n}\n")).toEqual([]);
     // `ref:` is a key in a Metadata body.
     expect(errors("Table a {\n  id int\n}\nMetadata Table a {\n  ref: 'x'\n}\n")).toEqual([]);
   });
@@ -388,6 +390,18 @@ describe("README error recovery", () => {
     const [table] = dbml.diagnose(text).ast.elements;
     expect(table?.type === "table" && table.items.length).toBe(2);
     expect(() => dbml.parse(text)).toThrow('Expected "," or "]" but found a new line');
+  });
+
+  it("states its limits", () => {
+    // A header whose `{` is on a later line doesn't end the body.
+    expect(errors("Table a {\n  id int\nTable b\n{\n  id int\n}\n")[0]!.msg).not.toBe('Expected "}" but found "Table"');
+    expect(errors("Table a {\n  id int\nTable b [\n  note: 'x'\n] {\n  id int\n}\n")[0]!.msg).not.toBe(
+      'Expected "}" but found "Table"',
+    );
+    // A lexer error before the brace leaves a list left open running to it.
+    expect(errors("Table a {\n  id int [pk\n  name text $\n}\n")[0]!.msg).not.toContain("a new line");
+    // A lexer error later on a keyword-led line comes first.
+    expect(errors("Table t {\n  table x y [note: 'a\n}\n")[0]!.msg).toBe("Unterminated string");
   });
 });
 

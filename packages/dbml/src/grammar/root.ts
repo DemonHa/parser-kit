@@ -79,8 +79,8 @@ const before = (a: Position, b: Position): boolean => a.row < b.row || (a.row ==
 
 const BY_KEYWORD = new Map<string, (typeof ELEMENTS)[number]>(ELEMENTS.map((element) => [element.keyword, element]));
 
-// How a body asks (see `startsElementInBody`): its line ends at a `}`, which
-// closes the body (`use { table b } from './y' Table c {`); `keyed` bodies take
+// How a body asks (see `startsElementInBody`): its scan stays on the
+// keyword's line, which ends at a `}` that closes the body (`use { table b } from './y' Table c {`); `keyed` bodies take
 // `ref: 'x'` as a key, so a `:` makes no header there; `Note` and `records`,
 // which are body items too, don't count; and a lexer error met on the way
 // answers no.
@@ -137,7 +137,12 @@ const startsElement = (ctx: Ctx, token: Token<TT>, cache?: ScanCache, body?: Bod
       return at === "{" || (at === "error" && errorYes) || (at === ":" && colonHeader);
     };
     if (next instanceof ParseError) return stop("error");
-    if (next === null || isNewline(next) || (body !== undefined && isPunc(next, "}"))) return stop("end");
+    if (next === null || isNewline(next)) return stop("end");
+    // A body's scan stays on the keyword's line (a list's line breaks are no
+    // tokens), so it lexes nothing a later line holds, and ends at a `}`.
+    if (body !== undefined && (isPunc(next, "}") || next.position.start.row > token.position.start.row)) {
+      return stop("end");
+    }
     if (isPunc(next, "{")) return stop("{");
     if (isPunc(next, "[") || isPunc(next, "(")) depth++;
     else if (isPunc(next, "]") || isPunc(next, ")")) depth--;

@@ -625,7 +625,7 @@ describe("A body ends at a line that starts an element", () => {
     expect(outline(elements)).toEqual(["table a: id indexes", "table b: id"]);
   });
 
-  it("ends an enum, a group, a partial, records and a DiagramView before a table", () => {
+  it("ends an enum, a group, a partial and a DiagramView before a table", () => {
     for (const body of ["Enum e {\n  x", "TableGroup g {\n  a", "TablePartial p {\n  x int", "DiagramView v {\n  *"]) {
       const { elements, errors } = diagnose(`${body}\nTable b {\n  id int\n}\n`);
       expect(errors).toEqual([{ msg: 'Expected "}" but found "Table"', start: at(3, 0) }]);
@@ -678,6 +678,15 @@ describe("A body ends at a line that starts an element", () => {
       msg: "Unterminated string",
       start: at(2, 19),
     });
+  });
+
+  it("scans only the keyword's own line, so a later line's lexer error keeps its place", () => {
+    const text = "Table t {\n  ref int [note: 'a', x x x,\n default: 1.2.3]\n  b int\n}\n";
+    expect(diagnose(text).errors).toEqual([
+      { msg: 'Expected ":" but found ","', start: at(2, 27) },
+      { msg: "Invalid number", start: at(3, 10) },
+    ]);
+    expect(parseError(text)).toEqual({ msg: 'Expected ":" but found ","', start: at(2, 27) });
   });
 
   it("keeps the errors of a named note or records header in a body", () => {
