@@ -87,7 +87,7 @@ The methods don't use `this`, so `const { parse } = dbml` and `sources.map(dbml.
 
 ## Multi-file workspaces
 
-`use` and `reuse` name other files. `dbml.diagnoseWorkspace` loads an entry file and every file those statements reach, each once and in breadth-first order, so import cycles are fine. The package reads no files itself: you pass a host whose `read(path)` returns a file's text, or `undefined` when there is none. Anything else is a `TypeError`; a `read` that returns a promise names the `…Async` forms, which take one.
+`use` and `reuse` name other files. `dbml.diagnoseWorkspace` loads an entry file and every file those statements reach, each once and in breadth-first order, so import cycles are fine. The package reads no files itself: you pass a host whose `read(path)` returns a file's text, or `undefined` when there is none. Anything else is a `TypeError`; when a `read` returns a promise, the error names the `…Async` forms, which take one.
 
 ```ts
 import { dbml } from "@parser-kit/dbml";
