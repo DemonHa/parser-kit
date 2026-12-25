@@ -4,7 +4,7 @@ description: "Build or extend a lexer, grammar, Pratt expression parser or AST p
 license: MIT
 metadata:
   package: "@parser-kit/core"
-  package-version: "0.3.1"
+  package-version: "0.3.2"
 ---
 
 # Using @parser-kit/core
