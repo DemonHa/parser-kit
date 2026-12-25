@@ -1,5 +1,5 @@
 import type { TypeLabels } from "./describe";
-import type { InputStream } from "./input-stream";
+import { fastScan, type InputStream } from "./input-stream";
 import type { Position } from "./position";
 import { matchesToken, type Token, type TokenMatch, type TokenStream } from "./token";
 import { createTree, extractTokenByTree, type Trie } from "./trie";
@@ -11,6 +11,26 @@ export const charClassToPredicate = (charClass: CharClass): ((char: string) => b
   if (typeof charClass === "string") return (char) => char !== "" && charClass.includes(char);
   if (charClass instanceof RegExp) return (char) => char !== "" && charClass.test(char);
   return (char) => char !== "" && charClass(char);
+};
+
+// The class's answer for each ASCII code, for a string or a stateless RegExp
+// (no `g`/`y`); null for a function, which is always called, as before.
+export const asciiTable = (charClass: CharClass | undefined): Uint8Array | null => {
+  if (charClass === undefined || typeof charClass === "function" || /[gy]/.test((charClass as RegExp).flags ?? ""))
+    return null;
+  const test = charClassToPredicate(charClass);
+  const table = new Uint8Array(128);
+  for (let code = 0; code < 128; code++) table[code] = +test(String.fromCharCode(code));
+  return table;
+};
+
+// The start class of the readers made here whose `startsWith` reads only the
+// current character, by reader, with the `startsWith` they were made with: a
+// lexer skips such a reader for an ASCII character its class can't start with.
+const READER_STARTS = new WeakMap<object, [Reader["startsWith"], CharClass]>();
+const withStart = <R extends Reader<string>>(reader: R, start: CharClass): R => {
+  READER_STARTS.set(reader, [reader.startsWith, start]);
+  return reader;
 };
 
 // What a reader hands back: the token value, optionally overriding the token
@@ -142,6 +162,13 @@ interface CompiledMode<TT extends string> {
   isWhitespace: (char: string) => boolean;
   isIdStart: (char: string) => boolean;
   isIdPart: (char: string) => boolean;
+  whitespaceAscii: Uint8Array | null;
+  idStartAscii: Uint8Array | null;
+  idPartAscii: Uint8Array | null;
+  /** Punctuation of one UTF-16 unit that no longer token starts with: emitted without the trie. */
+  singles: Set<string>;
+  /** Per reader: the `startsWith` its table was made for, and the table, or null. */
+  readerStarts: ([Reader["startsWith"], Uint8Array] | null)[];
   foldIdentifier: (word: string) => string;
   caseInsensitive: boolean;
   keywordsTree: Trie | null;
@@ -157,7 +184,17 @@ export function defineLexer<const TT extends string>(def: LexerDef<TT>): Lexer<T
     }
 
     const caseInsensitive = keywords?.caseInsensitive ?? false;
+    const tokens = punctuation?.tokens ?? [];
     return {
+      whitespaceAscii: asciiTable(mode.whitespace ?? " \t"),
+      idStartAscii: asciiTable(identifier?.start),
+      idPartAscii: asciiTable(identifier?.part),
+      singles: new Set(tokens.filter((t) => t.length === 1 && !tokens.some((u) => u.length > 1 && u.startsWith(t)))),
+      readerStarts: readers.map((reader) => {
+        const known = READER_STARTS.get(reader);
+        const table = known && asciiTable(known[1]);
+        return table ? [known[0], table] : null;
+      }),
       keywords,
       punctuation,
       identifier,
@@ -221,21 +258,28 @@ export function defineLexer<const TT extends string>(def: LexerDef<TT>): Lexer<T
     const modeStack: string[] = ["default"];
     const lexCtx: LexContext<TT> = { lastToken: null, lastMode: "default", mode: "default" };
 
+    // Reads the run `test` accepts: through the stream's state while it is a
+    // createInputStream stream with its own methods, else through the methods.
+    const scan = (test: (char: string) => boolean, ascii: Uint8Array | null): string => {
+      const fast = fastScan(input);
+      return fast ? fast(ascii, test) : readWhile(input, test);
+    };
+    let wordMode: CompiledMode<TT>;
+    const readWord = () => {
+      const word = scan(wordMode.isIdPart, wordMode.idPartAscii);
+      return wordMode.caseInsensitive ? word.toLowerCase() : word;
+    };
+    const skipSpace = () => {
+      scan(wordMode.isWhitespace, wordMode.whitespaceAscii);
+    };
+    const noSkip = () => {};
+
     const readIdentifier = (mode: CompiledMode<TT>): Token<TT> => {
       const startPosition = input.position();
+      wordMode = mode;
 
       if (mode.keywordsTree) {
-        const keyword = extractTokenByTree(
-          mode.keywordsTree,
-          input.snapshot,
-          input.reload,
-          () => {
-            const word = readWhile(input, mode.isIdPart);
-            return mode.caseInsensitive ? word.toLowerCase() : word;
-          },
-          () => readWhile(input, mode.isWhitespace),
-          " ",
-        );
+        const keyword = extractTokenByTree(mode.keywordsTree, input.snapshot, input.reload, readWord, skipSpace, " ");
         if (keyword !== null) {
           return {
             type: mode.keywords!.type,
@@ -247,16 +291,16 @@ export function defineLexer<const TT extends string>(def: LexerDef<TT>): Lexer<T
 
       return {
         type: mode.identifier!.type,
-        value: mode.foldIdentifier(readWhile(input, mode.isIdPart)),
+        value: mode.foldIdentifier(scan(mode.isIdPart, mode.idPartAscii)),
         position: { start: startPosition, end: input.position() },
       };
     };
 
-    const readPunctuation = (mode: CompiledMode<TT>): Token<TT> | null => {
+    const readPunctuation = (mode: CompiledMode<TT>, char: string): Token<TT> | null => {
       const startPosition = input.position();
-      const value = extractTokenByTree(mode.punctuationTree!, input.snapshot, input.reload, input.next, () => {
-        return;
-      });
+      let value: string | null = char;
+      if (mode.singles.has(char)) input.next();
+      else value = extractTokenByTree(mode.punctuationTree!, input.snapshot, input.reload, input.next, noSkip);
       if (value === null) return null;
       return {
         type: mode.punctuation!.type,
@@ -267,13 +311,19 @@ export function defineLexer<const TT extends string>(def: LexerDef<TT>): Lexer<T
 
     const readNext = (): Token<TT> | null => {
       const mode = modes[lexCtx.mode]!;
-      readWhile(input, mode.isWhitespace);
+      scan(mode.isWhitespace, mode.whitespaceAscii);
       if (input.eof()) {
         return null;
       }
       const char = input.peek();
+      const code = char.charCodeAt(0);
 
-      for (const reader of mode.readers) {
+      for (let i = 0; i < mode.readers.length; i++) {
+        const reader = mode.readers[i]!;
+        // A reader whose start class can't begin with this ASCII character is
+        // skipped without asking it, while its `startsWith` is the one it was made with.
+        const known = mode.readerStarts[i];
+        if (known && code < 128 && !known[1][code] && reader.startsWith === known[0]) continue;
         if (!reader.startsWith(char, input, lexCtx)) continue;
         const startPosition = input.position();
         const result = reader.read(input, lexCtx);
@@ -288,12 +338,12 @@ export function defineLexer<const TT extends string>(def: LexerDef<TT>): Lexer<T
         };
       }
 
-      if (mode.identifier && mode.isIdStart(char)) {
+      if (mode.identifier && (mode.idStartAscii && code < 128 ? mode.idStartAscii[code] : mode.isIdStart(char))) {
         return readIdentifier(mode);
       }
 
       if (mode.punctuationTree) {
-        const token = readPunctuation(mode);
+        const token = readPunctuation(mode, char);
         if (token) return token;
       }
 
@@ -650,58 +700,66 @@ const string = <TT extends string>(
   };
 };
 
-const lineComment = <TT extends string>(type: TT, prefix: string, opts: { display?: string } = {}): Reader<TT> => ({
-  type,
-  display: opts.display,
-  startsWith: (char) => char === prefix[0],
-  read: (stream) => {
-    stream.snapshot();
-    for (const char of prefix) {
-      if (stream.peek() !== char) {
-        stream.reload();
-        return null;
-      }
-      stream.next();
-    }
-    return { value: readWhile(stream, (char) => char !== "\n" && char !== "\r") };
-  },
-});
+const lineComment = <TT extends string>(type: TT, prefix: string, opts: { display?: string } = {}): Reader<TT> =>
+  withStart(
+    {
+      type,
+      display: opts.display,
+      startsWith: (char) => char === prefix[0],
+      read: (stream) => {
+        stream.snapshot();
+        for (const char of prefix) {
+          if (stream.peek() !== char) {
+            stream.reload();
+            return null;
+          }
+          stream.next();
+        }
+        return { value: readWhile(stream, (char) => char !== "\n" && char !== "\r") };
+      },
+    },
+    prefix.charAt(0),
+  );
 
 const blockComment = <TT extends string>(
   type: TT,
   open: string,
   close: string,
   opts: { display?: string; nested?: boolean } = {},
-): Reader<TT> => ({
-  type,
-  display: opts.display,
-  startsWith: (char) => char === open[0],
-  read: (stream) => {
-    if (!consumeSeq(stream, open)) return null;
+): Reader<TT> =>
+  withStart(
+    {
+      type,
+      display: opts.display,
+      startsWith: (char) => char === open[0],
+      read: (stream) => {
+        if (!consumeSeq(stream, open)) return null;
 
-    // With `nested`, a depth counter lets `open`/`close` pairs balance; inner
-    // delimiters stay in the value and only the outermost `close` terminates.
-    // `close` is tested before `open` so shared-first-char delimiters are
-    // unambiguous. At-EOF stays lenient (partial value, no croak) either way.
-    let value = "";
-    let depth = 1;
-    while (!stream.eof()) {
-      if (stream.peek() === close[0] && consumeSeq(stream, close)) {
-        depth -= 1;
-        if (depth === 0) return { value };
-        value += close;
-        continue;
-      }
-      if (opts.nested && stream.peek() === open[0] && consumeSeq(stream, open)) {
-        depth += 1;
-        value += open;
-        continue;
-      }
-      value += stream.next();
-    }
-    return { value };
-  },
-});
+        // With `nested`, a depth counter lets `open`/`close` pairs balance; inner
+        // delimiters stay in the value and only the outermost `close` terminates.
+        // `close` is tested before `open` so shared-first-char delimiters are
+        // unambiguous. At-EOF stays lenient (partial value, no croak) either way.
+        let value = "";
+        let depth = 1;
+        while (!stream.eof()) {
+          if (stream.peek() === close[0] && consumeSeq(stream, close)) {
+            depth -= 1;
+            if (depth === 0) return { value };
+            value += close;
+            continue;
+          }
+          if (opts.nested && stream.peek() === open[0] && consumeSeq(stream, open)) {
+            depth += 1;
+            value += open;
+            continue;
+          }
+          value += stream.next();
+        }
+        return { value };
+      },
+    },
+    open.charAt(0),
+  );
 
 // PG dollar-quoted strings: `$tag$…$tag$` (tag optional, `$$…$$`). The tag
 // follows identifier rules (letter/`_` start), so `$1` positional params fall
@@ -780,40 +838,43 @@ const operator = <TT extends string>(
   const noTrailing = opts.noTrailing ?? { chars: "+-", unless: "~!@#%^&|`?" };
   const isOpChar = (char: string) => char !== "" && chars.includes(char);
 
-  return {
-    type,
-    display: opts.display,
-    startsWith: (char) => isOpChar(char),
-    read: (stream) => {
-      // Scan every operator char, then restore — the final length (after cutting
-      // at a comment start and trimming) is re-consumed for real, so a single
-      // snapshot/reload keeps the span exact without per-char bookkeeping.
-      stream.snapshot();
-      let raw = "";
-      while (isOpChar(stream.peek())) raw += stream.next();
-      stream.reload();
+  return withStart(
+    {
+      type,
+      display: opts.display,
+      startsWith: (char) => isOpChar(char),
+      read: (stream) => {
+        // Scan every operator char, then restore — the final length (after cutting
+        // at a comment start and trimming) is re-consumed for real, so a single
+        // snapshot/reload keeps the span exact without per-char bookkeeping.
+        stream.snapshot();
+        let raw = "";
+        while (isOpChar(stream.peek())) raw += stream.next();
+        stream.reload();
 
-      // Cut before the earliest comment start so `@--x` → `@` and `@/*` → `@`.
-      let cut = raw.length;
-      for (const seq of stopAt) {
-        const idx = raw.indexOf(seq);
-        if (idx !== -1 && idx < cut) cut = idx;
-      }
-      let value = raw.slice(0, cut);
-
-      // Trim trailing `+`/`-` (PG lets `a=-1` lex as `=` then `-1`), unless the
-      // operator contains a char that makes a trailing sign significant (`@-`).
-      if (![...value].some((char) => noTrailing.unless.includes(char))) {
-        while (value.length > 1 && noTrailing.chars.includes(value[value.length - 1]!)) {
-          value = value.slice(0, -1);
+        // Cut before the earliest comment start so `@--x` → `@` and `@/*` → `@`.
+        let cut = raw.length;
+        for (const seq of stopAt) {
+          const idx = raw.indexOf(seq);
+          if (idx !== -1 && idx < cut) cut = idx;
         }
-      }
+        let value = raw.slice(0, cut);
 
-      if (value.length === 0) return null; // e.g. a bare comment start — fall through
-      for (const _ of value) stream.next();
-      return { value };
+        // Trim trailing `+`/`-` (PG lets `a=-1` lex as `=` then `-1`), unless the
+        // operator contains a char that makes a trailing sign significant (`@-`).
+        if (![...value].some((char) => noTrailing.unless.includes(char))) {
+          while (value.length > 1 && noTrailing.chars.includes(value[value.length - 1]!)) {
+            value = value.slice(0, -1);
+          }
+        }
+
+        if (value.length === 0) return null; // e.g. a bare comment start — fall through
+        for (const _ of value) stream.next();
+        return { value };
+      },
     },
-  };
+    chars,
+  );
 };
 
 // True when `seq` appears next, without consuming it. Uses the single snapshot
@@ -958,16 +1019,19 @@ const custom = <TT extends string>(
   },
 ): Reader<TT> => {
   const starts = charClassToPredicate(opts.startsWith);
-  return {
-    type,
-    display: opts.display,
-    startsWith: (char) => starts(char),
-    read: (stream, ctx) => {
-      const result = opts.read(stream, ctx);
-      if (result === null) return null;
-      return typeof result === "string" ? { value: result } : result;
+  return withStart(
+    {
+      type,
+      display: opts.display,
+      startsWith: (char) => starts(char),
+      read: (stream, ctx) => {
+        const result = opts.read(stream, ctx);
+        if (result === null) return null;
+        return typeof result === "string" ? { value: result } : result;
+      },
     },
-  };
+    opts.startsWith,
+  );
 };
 
 export const readers = {

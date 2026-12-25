@@ -58,13 +58,48 @@ export function createInputStream(input: string): InputStream {
     snapshots = [pos, line, col];
   };
 
-  return {
-    next,
-    peek,
-    eof,
-    croak,
-    position,
-    snapshot,
-    reload,
-  };
+  const stream = { next, peek, eof, croak, position, snapshot, reload };
+  // The lexer's fast path: reads the run `test` accepts (`ascii` answers codes
+  // below 128) as a loop of peek()/next() would, moving rows and columns alike.
+  SCANS.set(stream, [
+    { ...stream },
+    (ascii, test) => {
+      const start = pos;
+      for (let code: number; pos < input.length; pos++) {
+        code = input.charCodeAt(pos);
+        if (!(ascii && code < 128 ? ascii[code] : test(input.charAt(pos)))) break;
+        if (code === 10) {
+          line++;
+          col = 0;
+        } else col++;
+      }
+      return input.slice(start, pos);
+    },
+  ]);
+  return stream;
 }
+
+/** Reads the run of characters `test` accepts; `ascii`, when given, answers for codes below 128. */
+export type Scan = (ascii: Uint8Array | null, test: (char: string) => boolean) => string;
+
+// Internal, not exported from the package: each createInputStream stream's own
+// methods and its scan.
+const SCANS = new WeakMap<object, [InputStream, Scan]>();
+
+/**
+ * The scan of a stream createInputStream made, while the methods the lexer
+ * calls are still the ones it was made with; otherwise undefined, and the
+ * caller goes through the stream's methods.
+ */
+export const fastScan = (stream: InputStream): Scan | undefined => {
+  const [own, scan] = SCANS.get(stream) ?? [];
+  return own &&
+    stream.next === own.next &&
+    stream.peek === own.peek &&
+    stream.eof === own.eof &&
+    stream.position === own.position &&
+    stream.snapshot === own.snapshot &&
+    stream.reload === own.reload
+    ? scan
+    : undefined;
+};

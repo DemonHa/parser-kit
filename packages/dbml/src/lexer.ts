@@ -52,7 +52,6 @@ export type DbmlTokenType =
 // isn't a number (`2fa_code`). Other Unicode digits are not word characters.
 const ID_START = /[\p{L}\p{M}_]/u;
 const ID_PART = /[\p{L}\p{M}_0-9]/u;
-const isIdStart = (char: string): boolean => char !== "" && ID_START.test(char);
 const isIdPart = (char: string): boolean => char !== "" && ID_PART.test(char);
 const isDigit = (char: string): boolean => char >= "0" && char <= "9";
 
@@ -437,7 +436,8 @@ const SHARED_MODE = {
     commentReader,
     numberReader,
   ],
-  identifier: { type: "ident", start: isIdStart, part: isIdPart, display: "an identifier" },
+  // The classes as RegExps, so the core lexer answers ASCII characters from a table.
+  identifier: { type: "ident", start: ID_START, part: ID_PART, display: "an identifier" },
   punctuation: { type: "punc", tokens: PUNCTUATION, display: "punctuation" },
 } satisfies ModeDef<DbmlTokenType>;
 
@@ -459,7 +459,8 @@ const TRANSITIONS: readonly ModeTransition<DbmlTokenType>[] = [
   { on: { type: "punc", value: "}" }, inMode: "inline", action: "pop" },
 ];
 
-const DBML_LEXER = {
+// Exported for the lexer differential test only; not re-exported by an entry.
+export const DBML_LEXER = {
   ...SHARED_MODE,
   readers: [frontMatterReader, ...SHARED_MODE.readers],
   whitespace: " \t\r",

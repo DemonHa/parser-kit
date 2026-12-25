@@ -49,6 +49,14 @@ mid-migration onto the rest.
 - `token.ts` (`Token`, `TokenMatch`, `matchesToken`), `describe.ts` (error
   labels), `error.ts` (`ParseError`).
 - `lexer.ts` — `defineLexer` + the whole `readers` library and mode engine.
+  Its hot paths have fast versions that must lex exactly as the general ones:
+  a stream from `createInputStream` whose methods are its own is scanned
+  through that stream's internal `scan` (`input-stream.ts`, not exported from
+  the package); string and stateless-RegExp character classes, and the start
+  classes of readers made by `readers.custom` and the comment and operator
+  readers, get 128-entry ASCII tables; one-unit punctuation skips the trie.
+  Function classes, custom `InputStream`s (copies and streams with replaced
+  methods included) and non-ASCII characters take the general path.
 - `combinators.ts` — the `Rule` combinators and `bindTokens`.
 - `pratt.ts` — precedence climbing, built on `ParseContext`.
 - `rule.ts` — `makeRule`, `createParseContext`, `Infer`, first-set machinery.
@@ -128,6 +136,17 @@ feature:
   without running anything) is a claim that observable output moved on purpose,
   and needs the same scrutiny and its own changeset line. Biome is configured
   not to format them, so `pnpm lint:fix` can't quietly rewrite the baseline.
+- **The lexer differentials.** `test-support/lexer-compare.ts` (test-only, not
+  built or published) lexes a text with two lexers, each on its own core's
+  stream, and reports the first difference. `src/lexer.fastpath.test.ts` uses
+  it for a seeded fuzz against `@parser-kit/core-0.3.1` (the published 0.3.1,
+  an npm alias in the catalog) plus checks of the primitives database.io
+  imports; `packages/sql`, `packages/dbml` and `examples/js-lite` each run
+  their lexer definitions through both cores in `lexer-reference.test.ts`. A
+  guard test fails if the alias stops resolving to the registry copy. When a
+  lexer change is meant to change output, call the difference out as for a
+  golden; once a release ships the current lexer, bump the alias to it (the
+  catalog entry, the guard's path and the lockfile).
 - The `build` (`tsconfig.build.json`) compiles `src/` only; tests are excluded
   from it but are type-checked by `types:check`, as are the grammars in `../sql`
   and `examples/`. The published tarball ships `build/` plus `src/` (minus tests) so the emitted

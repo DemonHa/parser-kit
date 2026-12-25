@@ -41,8 +41,8 @@ verify() {
     build/esm/index.d.ts build/cjs/index.d.ts build/esm/package.json build/cjs/package.json "${@:4}"; do
     grep -qx "package/$required" "$WORK/entries.txt" || { echo "::error::$dir: missing $required"; exit 1; }
   done
-  # Tests, benches, goldens and corpus fixtures stay in the repo.
-  local leaked='\.(test|bench)\.ts$|\.golden\.json$|/fixtures/|^package/(test|bench)/'
+  # Tests, benches, test helpers, goldens and corpus fixtures stay in the repo.
+  local leaked='\.(test|bench)\.ts$|\.golden\.json$|/fixtures/|^package/(test|bench|test-support)/'
   if grep -qE "$leaked" "$WORK/entries.txt"; then
     echo "::error::$dir: test, bench or fixture files leaked into the tarball"
     grep -E "$leaked" "$WORK/entries.txt"
