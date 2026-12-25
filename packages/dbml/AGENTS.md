@@ -62,7 +62,8 @@ The layout below is where code goes; a new construct follows it.
     state and helpers), `values.ts` (names, strings, numbers, values, and the
     checks on fields printed verbatim), `settings.ts` (each settings list's
     context, mirroring the grammar's `SettingsSpec`s), `table.ts` (table-body
-    items) and `elements.ts` (elements and the document). It imports the
+    items), `lineage.ts` (Dep, DiagramView, Metadata, `use` / `reuse` and
+    front matter) and `elements.ts` (elements and the document). It imports the
     AST's types, `../text` and `@parser-kit/core/print` only, never the lexer
     or the grammar (`test/print-grammar.test.ts` checks).
 - `test/` — vitest, one file per area (`table.test.ts`, `ref.test.ts`, …) so
@@ -203,10 +204,7 @@ fixtures reach the tarball.
   `definePrinter` tables fail the build until it does), its context in
   `print/settings.ts` (checked against the `SettingsSpec`s by
   `test/print-grammar.test.ts`) and round-trip coverage; `print.golden.json`
-  pins the printed corpus. Dep, DiagramView, Metadata, `use` / `reuse`, front
-  matter and the `dep:` setting throw `not-yet-printable` until their printers
-  land; `PRINT_PENDING` (`test/print-helpers.ts`) names the documents that
-  use them.
+  pins the printed corpus.
 - **`@dbml/core` is only ever a test and bench dependency**, pinned to an exact
   version in the workspace catalog, and so is `@dbml/parse` (bench only), kept
   at the version `@dbml/core` depends on. Upgrading them is its own change that

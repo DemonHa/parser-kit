@@ -480,6 +480,71 @@
     "tab": "Table t {\n\tid int [pk]\n\tname text\n}\n"
   },
   {
+    "name": "front matter before a schema",
+    "default": "---\ntitle: E-commerce database\nowner: data-team\nupdated: 2026-10-12\n---\n\nTable orders {\n  id int [pk]\n  status varchar\n}\n",
+    "tab": "---\ntitle: E-commerce database\nowner: data-team\nupdated: 2026-10-12\n---\n\nTable orders {\n\tid int [pk]\n\tstatus varchar\n}\n"
+  },
+  {
+    "name": "front matter with odd lines",
+    "default": "---\n# not YAML: a line with no key is skipped\nurl: https://example.com:8080/docs\nlast-updated: 2026-12-22\ntitle: Unclosed quote\ndiagram_type: erd\n---\n\nTable t {\n  id int\n}\n",
+    "tab": "---\n# not YAML: a line with no key is skipped\nurl: https://example.com:8080/docs\nlast-updated: 2026-12-22\ntitle: Unclosed quote\ndiagram_type: erd\n---\n\nTable t {\n\tid int\n}\n"
+  },
+  {
+    "name": "front matter only",
+    "default": "---\nk: v\n---\n",
+    "tab": "---\nk: v\n---\n"
+  },
+  {
+    "name": "empty front matter",
+    "default": "---\n---\n\nTable t {\n  id int\n}\n",
+    "tab": "---\n---\n\nTable t {\n\tid int\n}\n"
+  },
+  {
+    "name": "front matter with CRLF",
+    "default": "---\ntitle: x\n---\n\nTable t {\n  id int\n}\n",
+    "tab": "---\ntitle: x\n---\n\nTable t {\n\tid int\n}\n"
+  },
+  {
+    "name": "dep short forms",
+    "default": "Table raw_orders {\n  id int\n  amount decimal\n}\n\nTable raw_events {\n  id int\n  payload json\n}\n\nTable stg_orders {\n  id int\n  revenue decimal\n}\n\nTable stg_events {\n  id int\n}\n\nDep: raw_orders -> stg_orders\n\nDep: stg_events <- raw_events [note: 'Daily load of raw events']\n\nDep order_revenue: raw_orders.amount -> stg_orders.revenue\n\nDep: raw_events.payload -> stg_events.id [owner: \"data-team\", lag_hours: 24]\n\nDep: raw_events.id -> stg_orders.id\n",
+    "tab": "Table raw_orders {\n\tid int\n\tamount decimal\n}\n\nTable raw_events {\n\tid int\n\tpayload json\n}\n\nTable stg_orders {\n\tid int\n\trevenue decimal\n}\n\nTable stg_events {\n\tid int\n}\n\nDep: raw_orders -> stg_orders\n\nDep: stg_events <- raw_events [note: 'Daily load of raw events']\n\nDep order_revenue: raw_orders.amount -> stg_orders.revenue\n\nDep: raw_events.payload -> stg_events.id [owner: \"data-team\", lag_hours: 24]\n\nDep: raw_events.id -> stg_orders.id\n"
+  },
+  {
+    "name": "dep block",
+    "default": "Table raw_orders {\n  id int\n  amount decimal\n}\n\nTable raw_payments {\n  id int\n}\n\nTable stg_orders {\n  id int\n  revenue decimal\n}\n\nDep order_staging [color: #79AD51] {\n  raw_orders -> stg_orders\n  raw_payments -> stg_orders [lag_hours: 2]\n  Note: 'Join orders with payments, compute revenue'\n  materialized: 'table'\n  query: '''\n    select o.id, sum(p.amount) as revenue\n    from raw_orders o join raw_payments p on p.order_id = o.id\n  '''\n  owner: data_team\n  refreshed: true\n}\n\nDep {\n  raw_payments.id -> stg_orders.id\n}\n\nDep empty {}\n",
+    "tab": "Table raw_orders {\n\tid int\n\tamount decimal\n}\n\nTable raw_payments {\n\tid int\n}\n\nTable stg_orders {\n\tid int\n\trevenue decimal\n}\n\nDep order_staging [color: #79AD51] {\n\traw_orders -> stg_orders\n\traw_payments -> stg_orders [lag_hours: 2]\n\tNote: 'Join orders with payments, compute revenue'\n\tmaterialized: 'table'\n\tquery: '''\n    select o.id, sum(p.amount) as revenue\n    from raw_orders o join raw_payments p on p.order_id = o.id\n  '''\n\towner: data_team\n\trefreshed: true\n}\n\nDep {\n\traw_payments.id -> stg_orders.id\n}\n\nDep empty {}\n"
+  },
+  {
+    "name": "dep inline settings",
+    "default": "Table stg_orders {\n  id int\n  revenue decimal\n}\n\nTable report_revenue {\n  total decimal\n}\n\nTable fct_orders [dep: <- stg_orders, note: 'facts'] {\n  id int\n  revenue decimal [dep: -> report_revenue.total, dep: <- stg_orders.revenue]\n}\n",
+    "tab": "Table stg_orders {\n\tid int\n\trevenue decimal\n}\n\nTable report_revenue {\n\ttotal decimal\n}\n\nTable fct_orders [dep: <- stg_orders, note: 'facts'] {\n\tid int\n\trevenue decimal [dep: -> report_revenue.total, dep: <- stg_orders.revenue]\n}\n"
+  },
+  {
+    "name": "dep across schemas",
+    "default": "Table raw.orders {\n  id int\n}\n\nTable mart.orders {\n  id int\n}\n\nDep: raw.orders -> mart.orders\n\nDep: raw.orders.id -> mart.orders.id\n",
+    "tab": "Table raw.orders {\n\tid int\n}\n\nTable mart.orders {\n\tid int\n}\n\nDep: raw.orders -> mart.orders\n\nDep: raw.orders.id -> mart.orders.id\n"
+  },
+  {
+    "name": "diagram views",
+    "default": "Table users {\n  id int\n}\n\nTable sales.orders {\n  id int\n}\n\nTable products {\n  id int\n}\n\nNote reminder_note {\n  'Check the order totals'\n}\n\nTableGroup group_2 {\n  users\n}\n\nDiagramView full_view {\n  Tables {\n    *\n  }\n  Notes {\n    *\n  }\n  TableGroups {\n    *\n  }\n  Schemas {\n    *\n  }\n}\n\nDiagramView empty_view {}\n\nDiagramView sales_view {\n  Tables {\n    users\n    sales.orders\n    products\n  }\n}\n\nDiagramView mixed_view {\n  Tables {\n    *\n  }\n  Notes {\n    reminder_note\n  }\n  TableGroups {\n    group_2\n  }\n  Schemas {\n    sales\n  }\n}\n",
+    "tab": "Table users {\n\tid int\n}\n\nTable sales.orders {\n\tid int\n}\n\nTable products {\n\tid int\n}\n\nNote reminder_note {\n\t'Check the order totals'\n}\n\nTableGroup group_2 {\n\tusers\n}\n\nDiagramView full_view {\n\tTables {\n\t\t*\n\t}\n\tNotes {\n\t\t*\n\t}\n\tTableGroups {\n\t\t*\n\t}\n\tSchemas {\n\t\t*\n\t}\n}\n\nDiagramView empty_view {}\n\nDiagramView sales_view {\n\tTables {\n\t\tusers\n\t\tsales.orders\n\t\tproducts\n\t}\n}\n\nDiagramView mixed_view {\n\tTables {\n\t\t*\n\t}\n\tNotes {\n\t\treminder_note\n\t}\n\tTableGroups {\n\t\tgroup_2\n\t}\n\tSchemas {\n\t\tsales\n\t}\n}\n"
+  },
+  {
+    "name": "diagram view layout",
+    "default": "Table a {\n  id int\n}\n\nDiagramView \"lower case\" {\n  Tables {}\n  Notes {}\n}\n\nDiagramView upper_case {\n  Tables {\n    a\n  }\n}\n",
+    "tab": "Table a {\n\tid int\n}\n\nDiagramView \"lower case\" {\n\tTables {}\n\tNotes {}\n}\n\nDiagramView upper_case {\n\tTables {\n\t\ta\n\t}\n}\n"
+  },
+  {
+    "name": "metadata blocks",
+    "default": "Table users {\n  id int [pk]\n  email varchar\n}\n\nTable posts {\n  id int\n  user_id int\n}\n\nTableGroup g1 {\n  users\n}\n\nNote reminder {\n  'Check the owners'\n}\n\nRef user_posts: posts.user_id > users.id\n\nDep posts_staging {\n  users -> posts\n}\n\nMetadata Table users {\n  owner: 'scott'\n  note: 'scott is the owner'\n}\n\nMetadata Column users.id {\n  pii: true\n  masking: 'partial'\n}\n\nMetadata TableGroup g1 {\n  team: 'growth'\n  color: #3498DB\n}\n\nMetadata Note reminder {\n  author: \"docs\"\n}\n\nMetadata Ref user_posts {\n  owner: 'reporting'\n  critical: true\n}\n\nMetadata Dep posts_staging {\n  owner: 'analytics'\n  lag_hours: 24\n  ratio: -0.5\n  hidden: none\n}\n",
+    "tab": "Table users {\n\tid int [pk]\n\temail varchar\n}\n\nTable posts {\n\tid int\n\tuser_id int\n}\n\nTableGroup g1 {\n\tusers\n}\n\nNote reminder {\n\t'Check the owners'\n}\n\nRef user_posts: posts.user_id > users.id\n\nDep posts_staging {\n\tusers -> posts\n}\n\nMetadata Table users {\n\towner: 'scott'\n\tnote: 'scott is the owner'\n}\n\nMetadata Column users.id {\n\tpii: true\n\tmasking: 'partial'\n}\n\nMetadata TableGroup g1 {\n\tteam: 'growth'\n\tcolor: #3498DB\n}\n\nMetadata Note reminder {\n\tauthor: \"docs\"\n}\n\nMetadata Ref user_posts {\n\towner: 'reporting'\n\tcritical: true\n}\n\nMetadata Dep posts_staging {\n\towner: 'analytics'\n\tlag_hours: 24\n\tratio: -0.5\n\thidden: none\n}\n"
+  },
+  {
+    "name": "metadata layout",
+    "default": "Table s.orders {\n  id int\n}\n\nMetadata Table s.orders {\n  owner: 'x'\n}\n\nMetadata Column s.orders.id {\n  pii: false\n  tag: 'id'\n}\n\nMetadata Table s.orders {}\n",
+    "tab": "Table s.orders {\n\tid int\n}\n\nMetadata Table s.orders {\n\towner: 'x'\n}\n\nMetadata Column s.orders.id {\n\tpii: false\n\ttag: 'id'\n}\n\nMetadata Table s.orders {}\n"
+  },
+  {
     "name": "keywords and settings in any case",
     "default": "Project p {\n  Note: 'upper-case project note'\n}\n\nTable orders [headercolor: #fff] {\n  \"order id\" int [pk]\n  Status varchar [not null, default: 'new']\n  indexes {\n    \"order id\" [name: 'i', type: hash, unique]\n    (\"order id\", `1`)\n  }\n  checks {\n    `\"order id\" > 0`\n  }\n}\n\nTable items {\n  order_id int\n}\n\nRef: items.order_id > orders.\"order id\" [delete: cascade, update: no action]\n\nTableGroup g {\n  orders\n}\n\nEnum e {\n  a\n}\n\nTablePartial p {\n  x int\n}\n\nNote sticky {\n  'shouting'\n}\n\nrecords items(order_id) {\n  1\n}\n",
     "tab": "Project p {\n\tNote: 'upper-case project note'\n}\n\nTable orders [headercolor: #fff] {\n\t\"order id\" int [pk]\n\tStatus varchar [not null, default: 'new']\n\tindexes {\n\t\t\"order id\" [name: 'i', type: hash, unique]\n\t\t(\"order id\", `1`)\n\t}\n\tchecks {\n\t\t`\"order id\" > 0`\n\t}\n}\n\nTable items {\n\torder_id int\n}\n\nRef: items.order_id > orders.\"order id\" [delete: cascade, update: no action]\n\nTableGroup g {\n\torders\n}\n\nEnum e {\n\ta\n}\n\nTablePartial p {\n\tx int\n}\n\nNote sticky {\n\t'shouting'\n}\n\nrecords items(order_id) {\n\t1\n}\n"
@@ -768,5 +833,20 @@
     "name": "database.io: diagnostics valid script",
     "default": "Table users {\n  id int\n}\n",
     "tab": "Table users {\n\tid int\n}\n"
+  },
+  {
+    "name": "use everything",
+    "default": "use * from './base'\n\nreuse * from './shared.dbml'\n\nTable orders {\n  id int [pk]\n  user_id int [ref: > users.id]\n}\n",
+    "tab": "use * from './base'\n\nreuse * from './shared.dbml'\n\nTable orders {\n\tid int [pk]\n\tuser_id int [ref: > users.id]\n}\n"
+  },
+  {
+    "name": "use a list",
+    "default": "use {\n  table users\n  table auth.roles as r\n  enum status as st\n  tablepartial base_template\n  note reminder\n  schema billing\n  tablegroup core\n} from './base'\n\nTable orders {\n  id int [pk]\n  state st\n  ~base_template\n}\n",
+    "tab": "use {\n\ttable users\n\ttable auth.roles as r\n\tenum status as st\n\ttablepartial base_template\n\tnote reminder\n\tschema billing\n\ttablegroup core\n} from './base'\n\nTable orders {\n\tid int [pk]\n\tstate st\n\t~base_template\n}\n"
+  },
+  {
+    "name": "use layout",
+    "default": "use * from '''./a'''\n\nreuse {\n  table users\n} from './b'\n\nuse {} from './c'\n\nuse {\n  table \"Users\" as \"U\"\n  tablegroup g\n} from './d'\n\nTable t {\n  id int\n}\n",
+    "tab": "use * from '''./a'''\n\nreuse {\n\ttable users\n} from './b'\n\nuse {} from './c'\n\nuse {\n\ttable \"Users\" as \"U\"\n\ttablegroup g\n} from './d'\n\nTable t {\n\tid int\n}\n"
   }
 ]

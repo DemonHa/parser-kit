@@ -1,7 +1,8 @@
 // The top-level elements and the document.
 import { type Doc, definePrinter, hardline } from "@parser-kit/core/print";
 import type { DbmlDocument, Element, Ident, ProjectProperty } from "../ast";
-import { body, notYet, unprintable } from "./context";
+import { body, unprintable } from "./context";
+import { dep, diagramView, frontMatter, isArchitecture, metadata, use } from "./lineage";
 import { CONTEXTS, endpoint, relation, settings } from "./settings";
 import { noteItem, records, tableItem } from "./table";
 import { bareKey, name, qualified, string } from "./values";
@@ -81,10 +82,10 @@ const printElement = definePrinter<Element>()("type", {
       p.items.map((item) => tableItem(item, "partial")),
     ),
   records: (r) => records(r, true),
-  dep: (d) => notYet("A Dep", d),
-  diagramView: (v) => notYet("A DiagramView", v),
-  metadata: (m) => notYet("A Metadata block", m),
-  use: (u) => notYet(u.reexport ? "A reuse statement" : "A use statement", u),
+  dep,
+  diagramView,
+  metadata,
+  use,
 });
 
 /** One element. */
@@ -92,8 +93,19 @@ export const element = (e: Element): Doc => printElement(e);
 
 /** A document: its elements, a blank line between each; the text ends in a line break. */
 export const documentDoc = (d: DbmlDocument): Doc => {
-  if (d.frontMatter !== undefined) notYet("Front matter", d.frontMatter);
   const docs: Doc[] = [];
+  if (d.frontMatter !== undefined) {
+    // The parser reads an architecture file's front matter and no elements.
+    if (isArchitecture(d.frontMatter) && d.elements.length > 0) {
+      unprintable(
+        "bad-front-matter",
+        "An architecture file (diagram_type: arch) holds no DBML elements",
+        d.frontMatter,
+      );
+    }
+    // Written as one text: the block must start the file, and its lines aren't indented.
+    docs.push(frontMatter(d.frontMatter));
+  }
   for (const e of d.elements) {
     if (docs.length > 0) docs.push(hardline, hardline);
     docs.push(element(e));
