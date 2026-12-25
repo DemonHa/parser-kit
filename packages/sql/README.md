@@ -150,7 +150,7 @@ psql counts every bare `begin` in a `CREATE FUNCTION` / `CREATE PROCEDURE` as op
 
 For every tree `postgres.parse` or `postgres.parseScript` returns, printing it and parsing the result gives the same tree back, spans aside, at any width and with any options (with `semicolons: "never"`, one statement at a time). Printing is also stable: printing the reparsed tree gives the same text. The tests check both over every statement the package's test corpora hold, about 2,300 of them including two pg_dump files, at widths `Infinity`, 80, 40 and 1 and with every non-default option.
 
-The same tree is not the same meaning if both spellings parse to one tree, so the output is also checked against PostgreSQL 17's own parser ([libpg_query](https://github.com/pganalyze/libpg_query)): for those statements, PostgreSQL reads the printed SQL to the same parse tree as the original, apart from a few listed differences where both trees mean the same (see the limits below).
+The same tree is not the same meaning if both spellings parse to one tree, so the output is also checked against PostgreSQL 17's own parser ([libpg_query](https://github.com/pganalyze/libpg_query)): for those statements, PostgreSQL reads the printed SQL to the same parse tree as the original, apart from a few listed differences where both trees mean the same, or PostgreSQL rejects both (see the limits below).
 
 ### Known limits
 
