@@ -7,7 +7,8 @@ A typed DBML parser built on `@parser-kit/core`. The incumbent, and the de facto
 spec, is [`@dbml/core`](https://www.npmjs.com/package/@dbml/core) 13.x (its
 `dbmlv2` parser). The package entry is a `dbml` object with `parse` and
 `diagnose`, plus the lexer (`dbmlLexer`, `DbmlTokenType`) for highlighters. The
-semantic pass, `resolve`, is a second entry, `@parser-kit/dbml/resolve`. It
+semantic pass, `resolve`, is a second entry, `@parser-kit/dbml/resolve`, and
+the printer, `stringify`, a third, `@parser-kit/dbml/print`. It
 is published to npm as `@parser-kit/dbml` (first release 0.1.0). See
 `../core/AGENTS.md` for the kit's internals and grammar-authoring gotchas, and
 `../sql` for the package this one mirrors.
@@ -22,11 +23,15 @@ The layout below is where code goes; a new construct follows it.
     its siblings: one generator yields each path to read, and a sync and an
     async driver feed it, so the two can't drift. It reads through the
     caller's host only; the package never touches a file system.
+  - `text.ts` — the lexical rules the lexer and the printer share: the
+    word-character classes, `isBareWord` (whether a name may be written
+    bare) and the note dedent (`dedentNote`, which `lexer.ts` re-exports for
+    the grammar). Its own module so the printer doesn't load the lexer.
   - `lexer.ts` — the lexer, the parse-stream wrapper (comments dropped,
     identifiers case-folded, and line breaks restored inside brackets after an
-    unterminated string, for `diagnose`, and where a list was left open), the
-    raw-name lookup and the note dedent (`dedentNote`). Front matter at the
-    very start of a file is one `frontMatter` token.
+    unterminated string, for `diagnose`, and where a list was left open) and
+    the raw-name lookup. Front matter at the very start of a file is one
+    `frontMatter` token.
   - `grammar/` — one module per construct (`table.ts`, `column.ts`, `ref.ts`,
     `enum.ts`, `project.ts`, `note.ts`, `indexes.ts`, `group.ts`,
     `partial.ts`, `injection.ts`, `records.ts`, `front-matter.ts`, `dep.ts`, `diagram-view.ts`, `metadata.ts`, `use.ts`), the shared rules in `common.ts` (names,
@@ -52,6 +57,14 @@ The layout below is where code goes; a new construct follows it.
     (`model.ts`). It imports the AST's types and `ParseError`, never the
     grammar, so that a bundle that only parses leaves it out, and the
     grammar never imports it.
+  - `print/` — the `@parser-kit/dbml/print` entry (`index.ts`: `stringify`,
+    `NotPrintableError`, the options): `context.ts` (the error, the layout
+    state and helpers), `values.ts` (names, strings, numbers, values, and the
+    checks on fields printed verbatim), `settings.ts` (each settings list's
+    context, mirroring the grammar's `SettingsSpec`s), `table.ts` (table-body
+    items) and `elements.ts` (elements and the document). It imports the
+    AST's types, `../text` and `@parser-kit/core/print` only, never the lexer
+    or the grammar (`test/print-grammar.test.ts` checks).
 - `test/` — vitest, one file per area (`table.test.ts`, `ref.test.ts`, …) so
   parallel changes add files instead of editing a shared one. `entry.test.ts`
   pins the public surface, and `readme.test.ts` runs the README's examples. The corpus (`corpus.ts`; documents that import other files are in `workspace-corpus.ts`, outside `CORPUS`, with their own golden, along with `WORKSPACE_SETS`, whole workspaces the differential loads with `@dbml/core`'s `parseDbmlProject` through `coreWorkspace` in `differential-shared.ts`), the parity harness and its
@@ -74,8 +87,8 @@ fixtures reach the tarball.
 
 ## Rules
 
-- **The public API is `src/index.ts` and `src/resolve/index.ts`** (the
-  `./resolve` subpath). `test/entry.test.ts` pins their exported values, the
+- **The public API is `src/index.ts`, `src/resolve/index.ts` and
+  `src/print/index.ts`** (the `./resolve` and `./print` subpaths). `test/entry.test.ts` pins their exported values, the
   parameters and return types of the `dbml` methods and `resolve`,
   and the package's `exports` map; any change to the exports updates it. Don't
   export grammar internals (rules, the raw-name lookup). A new subpath also
@@ -124,8 +137,8 @@ fixtures reach the tarball.
   `raw`; `1.50`, `1e5`, `-0.0` and `007` do. This matches `@parser-kit/sql`.
 - **Strings are decoded.** `'…'` is single-line and processes escapes;
   `'''…'''` may span lines, processes escapes and carries `multiline: true`.
-  Only note values are dedented, `'…'` and `'''…'''` alike, with the lexer's
-  `dedentNote` (as `@dbml/core` does); an index's `note:` setting is the
+  Only note values are dedented, `'…'` and `'''…'''` alike, with
+  `dedentNote` (`src/text.ts`) (as `@dbml/core` does); an index's `note:` setting is the
   exception, and other strings, such as a `'''` default, keep their text as
   written. Double-quoted text where a string is expected (a note, a default, a
   property value) is a string too, as in `@dbml/core`, flagged
@@ -175,6 +188,25 @@ fixtures reach the tarball.
   output is meant to move, regenerate with `pnpm test -- -u` from the repo root
   (a bare `-u` is swallowed by pnpm), rebase on the latest `main` first, and call
   the diff out in the PR. Biome ignores `*.golden.json`.
+- **The printer** (`src/print/`). Every parsed tree, `diagnose`'s recovered
+  trees included, prints to text that parses back to the same tree (spans
+  aside), and printing that again gives the same text, under every option;
+  `test/print-roundtrip.test.ts` holds it over the corpora and the mutants.
+  The tree's flags decide every spelling (`quoted`, `multiline`,
+  `doubleQuoted`, `raw`, a Ref's or Note's `form`, a `pk`'s spelling, a
+  column's bare flags); the options (`indent`, `width`) change only layout. A
+  field written verbatim is checked first, and a hand-built value no DBML
+  text gives throws `NotPrintableError` with a stable `reason`; a name that
+  can't stand bare is quoted instead (`isBareWord`, which is also
+  `@dbml/core`'s rule). A note value prints only when `dedentNote` gives it
+  back. A new construct, setting or value kind adds its printer case (the
+  `definePrinter` tables fail the build until it does), its context in
+  `print/settings.ts` (checked against the `SettingsSpec`s by
+  `test/print-grammar.test.ts`) and round-trip coverage; `print.golden.json`
+  pins the printed corpus. Dep, DiagramView, Metadata, `use` / `reuse`, front
+  matter and the `dep:` setting throw `not-yet-printable` until their printers
+  land; `PRINT_PENDING` (`test/print-helpers.ts`) names the documents that
+  use them.
 - **`@dbml/core` is only ever a test and bench dependency**, pinned to an exact
   version in the workspace catalog, and so is `@dbml/parse` (bench only), kept
   at the version `@dbml/core` depends on. Upgrading them is its own change that

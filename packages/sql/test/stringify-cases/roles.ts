@@ -265,6 +265,12 @@ export const cases: string[] = [
   "DROP FOREIGN TABLE ft",
   "DROP FOREIGN DATA WRAPPER w",
   "DROP SERVER s",
+  // Quoted spellings the tree marks (README: AST conventions), each printed as written.
+  'GRANT SELECT ON t TO "current_user", current_user, "session_user" GRANTED BY "current_role"',
+  'GRANT r TO "current_role" GRANTED BY "current_user"',
+  'REASSIGN OWNED BY "current_user" TO "session_user"',
+  'DROP OWNED BY "current_role"',
+  'ALTER DATABASE d RESET "all"',
 ];
 
 // Variants of the nested unions the family's printer reads, so P4 reports one

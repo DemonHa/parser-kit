@@ -331,7 +331,7 @@ const bareForm = (name: string, c: Call): boolean => {
 // `operator(` opens PG's OPERATOR(op) spelling, so a function of that name is quoted too.
 const callName = (c: Call): string => {
   const name = c.name[0]!;
-  return c.name.length === 1 && ((isColNameKeyword(name) && !bareForm(name, c)) || name === "operator")
+  return c.name.length === 1 && (c.quoted || (isColNameKeyword(name) && !bareForm(name, c)) || name === "operator")
     ? quoted(name)
     : functionQualified(c.name);
 };
@@ -576,9 +576,9 @@ export const printExpr: NodePrinter<Expr, "kind"> = definePrinter<Expr>()("kind"
   bool: (e) => kw(e.value ? "TRUE" : "FALSE"),
   null: () => kw("NULL"),
   // `current_schema`, `current_catalog` and `system_user` bare are PG's
-  // functions; quoted, columns. The tree can't tell them apart, so a lone one
-  // in an expression keeps the common meaning and prints bare.
-  name: (e) => (e.parts.length === 1 && BARE_FUNCTIONS.has(e.parts[0]!) ? e.parts[0]! : qualified(e.parts)),
+  // functions; quoted (`quoted` in the tree), columns.
+  name: (e) =>
+    e.parts.length === 1 && BARE_FUNCTIONS.has(e.parts[0]!) && !e.quoted ? e.parts[0]! : qualified(e.parts),
   param: (e) => `$${e.name}`,
   star: (e) => (e.table === null ? "*" : [qualified(e.table), ".*"]),
   bitString: (e) => `${kw(e.hex ? "X" : "B")}'${e.value}'`,

@@ -14,6 +14,7 @@ import type {
   PartitionKey,
   RelationOption,
   RelationOptionValue,
+  RoleName,
   SequenceOption,
 } from "../ast";
 import { RESERVED } from "../grammar";
@@ -183,12 +184,24 @@ export const optionLabel = (name: string): string =>
   BARE_WORD.test(name) && bareAllowed(name) && ident("a") === "a" ? name : quoted(name);
 
 // The CURRENT_ / SESSION_ pseudo-roles, which are keywords where a role is
-// specified. A role really named one of them has the same tree, so it prints
-// as the keyword too.
+// specified. A role really named one of them is a QuotedRole in the tree.
 const ROLE_KEYWORDS: ReadonlySet<string> = new Set(["current_user", "current_role", "session_user"]);
 
-/** A role where PG takes a role spec: a name, or one of the pseudo-role keywords. */
-export const roleSpec = (role: string): string => (ROLE_KEYWORDS.has(role) ? kw(role.toUpperCase()) : ident(role));
+/** A role's name as a plain name: a QuotedRole's own name. */
+export const roleNameText = (role: RoleName): string => (typeof role === "string" ? role : role.name);
+
+/**
+ * A role where PG takes a role spec: a name, one of the pseudo-role keywords,
+ * or a QuotedRole, quoted.
+ */
+export const roleSpec = (role: RoleName): string =>
+  typeof role !== "string"
+    ? role.quoted
+      ? quoted(role.name)
+      : ident(role.name)
+    : ROLE_KEYWORDS.has(role)
+      ? kw(role.toUpperCase())
+      : ident(role);
 
 /** `[schema.]op`: an operator's dotted name, its last part the symbol. */
 export const operatorName = (parts: readonly string[]): string =>
@@ -288,12 +301,12 @@ export const routineWithArgs = (name: readonly string[], sig: DropSignature): Do
 /**
  * A type or domain named as DROP, COMMENT ON and SECURITY LABEL name one: PG's
  * Typename, written as a type name is: `int` bare (int4), a col_name keyword
- * that names no type (`"between"`) quoted. The tree doesn't record quoting, so
- * a source `"int"` prints as `int` too. A name holding a space came from a
- * quoted name, which stays quoted.
+ * that names no type (`"between"`) quoted, and a name the tree marks `quoted`
+ * (`"int"`) quoted. A name holding a space came from a quoted name, which stays
+ * quoted.
  */
-export const typeObjectName = (name: readonly string[]): Doc =>
-  name.length === 1 && /\s/.test(name[0]!)
+export const typeObjectName = (name: readonly string[], marked?: true | null): Doc =>
+  name.length === 1 && (marked || /\s/.test(name[0]!))
     ? quoted(name[0]!)
     : typeName({ name: [...name], args: [], array: false } as unknown as ColType);
 
@@ -329,7 +342,7 @@ export const objectRefName = (ref: ObjectRef): Doc => {
         ref.signature !== undefined
           ? routineWithArgs(ref.name, ref.signature)
           : ref.objectType === "type" || ref.objectType === "domain"
-            ? typeObjectName(ref.name)
+            ? typeObjectName(ref.name, ref.quoted)
             : qualified(ref.name),
       );
     }
@@ -351,7 +364,7 @@ export const objectRef = (ref: ObjectRef): Doc => [kw(ref.objectType.toUpperCase
 
 /** RENAME TO, OWNER TO and SET SCHEMA, the actions most ALTER targets share. */
 export const commonAlterAction = (
-  a: { kind: "rename"; to: string } | { kind: "ownerTo"; owner: string } | { kind: "setSchema"; schema: string },
+  a: { kind: "rename"; to: string } | { kind: "ownerTo"; owner: RoleName } | { kind: "setSchema"; schema: string },
 ): Doc =>
   a.kind === "rename"
     ? [kw("RENAME TO"), " ", ident(a.to)]
@@ -412,8 +425,9 @@ const parameterValue = (v: Expr): Doc =>
  * as a routine, a role or a database sets it (after the SET keyword), or one
  * of PG's own forms (`TIME ZONE 'UTC'`, `SCHEMA 'x'`).
  */
-export const parameterSet = (name: readonly string[], values: Values): Doc => {
-  const form = name.length === 1 && Object.hasOwn(SET_FORMS, name[0]!) ? SET_FORMS[name[0]!]!(values) : null;
+export const parameterSet = (name: readonly string[], values: Values, generic?: true): Doc => {
+  const form =
+    name.length === 1 && !generic && Object.hasOwn(SET_FORMS, name[0]!) ? SET_FORMS[name[0]!]!(values) : null;
   if (form !== null) return [kw(name[0]!.toUpperCase()), " ", form];
   if (values === "fromCurrent") return [qualified(name), " ", kw("FROM CURRENT")];
   const value = values === "default" ? kw("DEFAULT") : commaList(values.map(parameterValue));
@@ -423,11 +437,11 @@ export const parameterSet = (name: readonly string[], values: Values): Doc => {
 /** `SET name …` or `RESET name`: the SET / RESET of a role's or database's parameter default. */
 export const alterConfig = (a: AlterConfigAction): Doc =>
   a.kind === "set"
-    ? [kw("SET"), " ", parameterSet(a.name, a.values)]
+    ? [kw("SET"), " ", parameterSet(a.name, a.values, a.generic)]
     : [
         kw("RESET"),
         " ",
-        a.name.length === 1 && (a.name[0] === "all" || RESET_FORMS.has(a.name[0]!))
+        a.name.length === 1 && !a.generic && (a.name[0] === "all" || RESET_FORMS.has(a.name[0]!))
           ? kw(a.name[0]!.toUpperCase())
           : qualified(a.name),
       ];

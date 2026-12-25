@@ -85,9 +85,11 @@ import { copyDataError, routineDepth, type SqlTokenType, sqlParseLexer, sqlScrip
 // isQuotedKeywordType): `char` is bpchar and `int` is int4, while `"char"` is
 // the one-byte internal type and `"int"` is looked up as written; likewise
 // `double precision` is float8, while `"double precision"` is one name looked
-// up as written, so only the flag tells their `["double precision"]` apart. Any other
-// name means the same quoted or not, as does every qualified one
-// (`pg_catalog.char` is `"char"`), so it carries no flag.
+// up as written, so only the flag tells their `["double precision"]` apart; and
+// `varchar`, `numeric`, `time`, `timestamp`, `interval` and `json` are
+// pg_catalog's own, while quoted each is found on the search path (see
+// KEYWORD_TYPE_NAMES). Any other name means the same quoted or not, as does every qualified
+// one (`pg_catalog.char` is `"char"`), so it carries no flag.
 export type ColType = {
   name: string[];
   args: number[];
@@ -126,13 +128,17 @@ export type Expr =
   | { kind: "string"; value: string; span: Span }
   | { kind: "bool"; value: boolean; span: Span }
   | { kind: "null"; span: Span }
-  | { kind: "name"; parts: string[]; span: Span }
+  // `quoted` marks a one-part quoted `"system_user"`, `"current_catalog"` or
+  // `"current_schema"`: a column, where PG reads the bare word as its function.
+  | { kind: "name"; parts: string[]; quoted?: true; span: Span }
   // `distinct`, `all` and `orderBy` are the aggregate modifiers that live inside
   // the argument list (`count(DISTINCT x)`, `count(ALL x)`, `array_agg(a ORDER
   // BY b)`); ALL is the default, so `all` only records that it was written.
   // `variadic` marks a last argument written after VARIADIC (`f(a, VARIADIC
   // arr)`), which passes an array to a variadic parameter as a whole. Each key
-  // is omitted entirely on a call that has none of these.
+  // is omitted entirely on a call that has none of these. `quoted` marks a
+  // one-part quoted `"rollup"` / `"cube"`, a user function where the bare word
+  // would open ROLLUP / CUBE inside GROUPING SETS.
   | {
       kind: "call";
       name: string[];
@@ -141,6 +147,7 @@ export type Expr =
       all?: true;
       variadic?: true;
       orderBy?: OrderItem[];
+      quoted?: true;
       span: Span;
     }
   // `name => value` or `name := value` in argument position — PG's named
@@ -744,7 +751,7 @@ export type AlterAction =
   | { kind: "renameColumn"; from: string; to: string }
   | { kind: "renameConstraint"; from: string; to: string }
   | { kind: "renameTable"; to: string }
-  | { kind: "ownerTo"; owner: string }
+  | { kind: "ownerTo"; owner: RoleName }
   | { kind: "replicaIdentity"; mode: "default" | "full" | "nothing" | "usingIndex"; index: string | null }
   | AlterDropConstraint
   | AlterValidateConstraint
@@ -992,7 +999,7 @@ export type CreateSchema = {
   kind: "createSchema";
   ifNotExists: boolean;
   name: string | null;
-  authorization: string | null;
+  authorization: RoleName | null;
   elements: Stmt[];
   span: Span;
 };
@@ -1017,7 +1024,7 @@ export type CreateExtension = {
 export type CreateTablespace = {
   kind: "createTablespace";
   name: string;
-  owner: string | null;
+  owner: RoleName | null;
   location: string;
   options: RelationOption[];
   span: Span;
@@ -1035,7 +1042,7 @@ export type RoleOption =
   | { kind: "connectionLimit"; limit: number }
   | { kind: "password"; encrypted: boolean; password: string | null }
   | { kind: "validUntil"; timestamp: string }
-  | { kind: "inRole" | "role" | "admin"; roles: string[] };
+  | { kind: "inRole" | "role" | "admin"; roles: RoleName[] };
 
 // `CREATE {ROLE|USER|GROUP} name [[WITH] option …]`. `user` marks the USER
 // spelling, which PG reads as ROLE with LOGIN defaulted on; `group` marks the
@@ -1053,7 +1060,7 @@ export type CreateRole = {
 // them: `TO role, …`, `USING (expr)` and `WITH CHECK (expr)`, each omitted when
 // absent. Absent roles are PUBLIC on CREATE POLICY, and left as they were on
 // ALTER POLICY.
-export type PolicyClauses = { roles?: string[]; using?: Expr; withCheck?: Expr };
+export type PolicyClauses = { roles?: RoleName[]; using?: Expr; withCheck?: Expr };
 
 // `CREATE POLICY name ON table [AS {PERMISSIVE | RESTRICTIVE}] [FOR command]
 // [TO role, …] [USING (expr)] [WITH CHECK (expr)]`. `as` and `command` are
@@ -1181,19 +1188,25 @@ export type AlterServer = {
 export type CreateUserMapping = {
   kind: "createUserMapping";
   ifNotExists?: true;
-  user: string;
+  user: RoleName;
   server: string;
   options?: GenericOption[];
   span: Span;
 };
 export type AlterUserMapping = {
   kind: "alterUserMapping";
-  user: string;
+  user: RoleName;
   server: string;
   options: AlterGenericOption[];
   span: Span;
 };
-export type DropUserMapping = { kind: "dropUserMapping"; ifExists: boolean; user: string; server: string; span: Span };
+export type DropUserMapping = {
+  kind: "dropUserMapping";
+  ifExists: boolean;
+  user: RoleName;
+  server: string;
+  span: Span;
+};
 
 // `CREATE FOREIGN TABLE [IF NOT EXISTS] name ({column | constraint}, …)
 // [INHERITS (parent, …)] SERVER server [OPTIONS (…)]`, or with `PARTITION OF
@@ -1286,7 +1299,9 @@ export type DropSignature = { star: boolean; args: FunctionArg[] };
 // - `using`: an OPERATOR CLASS's or FAMILY's index access method;
 // - `source` and `target`: a CAST's two types;
 // - `type` and `language`: a TRANSFORM's;
-// - `oid`: a LARGE OBJECT's number.
+// - `oid`: a LARGE OBJECT's number;
+// - `quoted`: a TYPE's or DOMAIN's quoted name that would be a keyword type
+//   unquoted (`"int"`, see ColType's `quoted`).
 export type ObjectRef = {
   objectType: string;
   name?: string[];
@@ -1300,7 +1315,15 @@ export type ObjectRef = {
   type?: ColType;
   language?: string;
   oid?: number;
+  quoted?: true;
 };
+
+// A role as PG's RoleSpec reads it: a role name, or one of the pseudo-roles
+// `current_user`, `current_role` and `session_user` (CURRENT_USER, …), as a
+// string either way. A role whose name is one of those three, written quoted,
+// is a QuotedRole: to PG a role of that name, not the pseudo-role.
+export type QuotedRole = { name: "current_user" | "current_role" | "session_user"; quoted: true };
+export type RoleName = string | QuotedRole;
 
 // ALTER EXTENSION's actions. `add` and `drop` move a member object in or out;
 // `version` is omitted from an UPDATE with no `TO`.
@@ -1312,9 +1335,10 @@ export type AlterExtensionAction =
 // The SET / RESET of a role's or database's parameter defaults: SET as the SET
 // statement's `name` and `values`, RESET as the RESET statement's `name`
 // (`["all"]` for RESET ALL).
+// `generic` marks a special form's name written as a parameter (see ConfigSet).
 export type AlterConfigAction =
-  | { kind: "set"; name: string[]; values: Expr[] | "default" | "fromCurrent" }
-  | { kind: "reset"; name: string[] };
+  | { kind: "set"; name: string[]; values: Expr[] | "default" | "fromCurrent"; generic?: true }
+  | { kind: "reset"; name: string[]; generic?: true };
 // ALTER ROLE's `options` are CREATE ROLE's, bar the membership ones (IN ROLE,
 // ROLE, ADMIN, and the undocumented USER that PG keeps for ALTER GROUP), which
 // are not taken; PG lets the run be empty.
@@ -1350,7 +1374,8 @@ export type FunctionOption =
   | { kind: "cost"; value: Expr }
   | { kind: "rows"; value: Expr }
   | { kind: "window" }
-  | { kind: "set"; parameter: string[]; value: FunctionSetValue };
+  // `generic`: as ConfigSet's (a special form's name written as a parameter).
+  | { kind: "set"; parameter: string[]; value: FunctionSetValue; generic?: true };
 
 // `RETURN expr`: a SQL-standard routine body of its own, or one statement of
 // a `BEGIN ATOMIC` body.
@@ -1610,10 +1635,10 @@ export type Grant = {
   privileges: Privilege[] | "all";
   allColumns?: string[];
   on: GrantObject | null;
-  grantees: string[];
+  grantees: RoleName[];
   withGrantOption: boolean;
   options?: RoleGrantOption[];
-  grantedBy?: string;
+  grantedBy?: RoleName;
   span: Span;
 };
 
@@ -1628,8 +1653,8 @@ export type Revoke = {
   privileges: Privilege[] | "all";
   allColumns?: string[];
   on: GrantObject | null;
-  grantees: string[];
-  grantedBy?: string;
+  grantees: RoleName[];
+  grantedBy?: RoleName;
   behavior: "cascade" | "restrict" | null;
   span: Span;
 };
@@ -1637,7 +1662,7 @@ export type Revoke = {
 // One `FOR {ROLE | USER} role[, …]` or `IN SCHEMA schema[, …]` clause of ALTER
 // DEFAULT PRIVILEGES, in the order written (PG lets each appear more than once
 // and only refuses that at execution).
-export type DefaultPrivilegesOption = { kind: "forRole"; roles: string[] } | { kind: "inSchema"; schemas: string[] };
+export type DefaultPrivilegesOption = { kind: "forRole"; roles: RoleName[] } | { kind: "inSchema"; schemas: string[] };
 
 // The GRANT or REVOKE an ALTER DEFAULT PRIVILEGES applies: a `grant` / `revoke`
 // node's fields bar GRANTED BY, which PG takes none of here, and a role grant's
@@ -1657,8 +1682,8 @@ export type AlterDefaultPrivileges = {
 
 // `DROP OWNED BY role[, …] [CASCADE | RESTRICT]` and `REASSIGN OWNED BY role[,
 // …] TO role`.
-export type DropOwned = { kind: "dropOwned"; roles: string[]; behavior: "cascade" | "restrict" | null; span: Span };
-export type ReassignOwned = { kind: "reassignOwned"; roles: string[]; newRole: string; span: Span };
+export type DropOwned = { kind: "dropOwned"; roles: RoleName[]; behavior: "cascade" | "restrict" | null; span: Span };
+export type ReassignOwned = { kind: "reassignOwned"; roles: RoleName[]; newRole: RoleName; span: Span };
 
 export type TransactionMode =
   | { kind: "isolation"; level: "serializable" | "repeatableRead" | "readCommitted" | "readUncommitted" }
@@ -1685,11 +1710,15 @@ export type Transaction =
 // authorization"]`, …); `values` is the value list, "default" for the
 // DEFAULT keyword (and for `TIME ZONE LOCAL` or a bare `NAMES`, which PG treats
 // the same way), or "fromCurrent".
+// `generic` marks a special form's name written as an ordinary parameter
+// (`SET "time zone" = 'UTC'`, `SET schema = 'x'`), which PG reads as that
+// literal parameter; omitted otherwise.
 export type SetStmt = {
   kind: "set";
   scope: "session" | "local" | null;
   name: string[];
   values: Expr[] | "default" | "fromCurrent";
+  generic?: true;
   span: Span;
 };
 
@@ -1716,9 +1745,11 @@ export type SetConstraints = {
 // AUTHORIZATION} — `name` is the parameter's dotted parts as SET's is,
 // `["all"]` for SHOW ALL, and a multi-word form's words joined by spaces as
 // one element (`["time zone"]`, …).
-export type Show = { kind: "show"; name: string[]; span: Span };
-// RESET, with the same targets as SHOW.
-export type Reset = { kind: "reset"; name: string[]; span: Span };
+// `generic` marks a form's name written as a parameter (`SHOW "time zone"`),
+// as SetStmt's does; `SHOW "all"` is SHOW ALL to PG, so it carries none.
+export type Show = { kind: "show"; name: string[]; generic?: true; span: Span };
+// RESET, with the same targets as SHOW (`RESET "all"` is `generic`).
+export type Reset = { kind: "reset"; name: string[]; generic?: true; span: Span };
 
 // DO [LANGUAGE lang] 'body' — the body is one (dollar-quoted) string, kept opaque
 // like a function body; LANGUAGE may precede or follow the code.
@@ -2013,7 +2044,7 @@ export type Stmt =
       kind: "alterAllInTablespace";
       objectType: "table" | "index" | "materialized view";
       tablespace: string;
-      ownedBy?: string[];
+      ownedBy?: RoleName[];
       newTablespace: string;
       nowait?: true;
       span: Span;
@@ -2046,7 +2077,7 @@ export type Stmt =
   | {
       kind: "alterRole";
       user: boolean;
-      name: string | null;
+      name: RoleName | null;
       database?: string;
       action: AlterRoleAction;
       span: Span;
@@ -2086,7 +2117,10 @@ export type Stmt =
   // - `operands` (OPERATOR): one `(left, right)` pair per name, null where NONE
   //   stands;
   // - `using` (OPERATOR CLASS / FAMILY): the index access method;
-  // - `source` and `target` (CAST): its two types, with `names` empty.
+  // - `source` and `target` (CAST): its two types, with `names` empty;
+  // - `quoted` (TYPE / DOMAIN): one entry per name, true where a quoted name
+  //   would be a keyword type unquoted (`"int"`, see ColType's `quoted`), null
+  //   elsewhere; present only when some name is.
   | {
       kind: "drop";
       objectType: string;
@@ -2101,6 +2135,7 @@ export type Stmt =
       using?: string;
       source?: ColType;
       target?: ColType;
+      quoted?: (true | null)[];
       span: Span;
     }
   // `TRUNCATE [TABLE] {[ONLY] name [*] | ONLY (name)}[, …]
@@ -2727,6 +2762,18 @@ const identName = identifierLike("ident", { exclude: RESERVED, display: "a name"
 const qidentName = token("qident").map((node) => node.value);
 const nameWord = oneOf(identName, qidentName).describe("a name");
 const qualName = sepBy(nameWord, P(".")); // schema.table.column → string[]
+
+// A TYPE's or DOMAIN's name as DROP, COMMENT ON, SECURITY LABEL and ALTER
+// EXTENSION read it: PG's Typename, where a quoted keyword type (`"int"`) names
+// another type than the bare word, so it is marked (see ColType's `quoted`).
+const typeObjectName = custom<{ name: string[]; quoted?: true }, SqlTokenType>(
+  (ctx) => {
+    const bare = ctx.peek()?.type === "ident";
+    const name = ctx.parse(qualName);
+    return isQuotedKeywordType(bare, name) ? { name, quoted: true } : { name };
+  },
+  { expected: "a name", first: [{ type: "ident" }, { type: "qident" }] },
+);
 
 // Zero-or-more of a rule with no recovery: dispatch on its first set and stop
 // the moment it no longer matches. Unlike repeat(), a failure inside propagates
@@ -4104,6 +4151,11 @@ function applyFilterAndOver(ctx: ParseContext<SqlTokenType>, fn: Expr, start: Po
   return result;
 }
 
+// The one-part names whose quoted spelling a name or call node marks `quoted`:
+// bare, PG reads each as something else (a SQL function, a grouping construct).
+const QUOTED_NAMES: ReadonlySet<string> = new Set(["system_user", "current_catalog", "current_schema"]);
+const QUOTED_CALLS: ReadonlySet<string> = new Set(["rollup", "cube"]);
+
 // A dotted name, optionally a trailing `.*` (→ star) or a `(args)` call. One
 // custom rule (no attempt): walk the `name (. name)*` chain, then dispatch on
 // whether `.*` / `(` follows. Subsumes the old nameOrCall — `s.t.c`, `foo(a,b)`,
@@ -4214,6 +4266,7 @@ const columnRef = custom<Expr, SqlTokenType>(
         ...(quantifier === "all" && { all: true }),
         ...(variadic && { variadic: true }),
         ...(orderBy.length > 0 && { orderBy }),
+        ...(!bareLead && parts.length === 1 && QUOTED_CALLS.has(parts[0]!) && { quoted: true }),
         span: ctx.spanFrom(start),
       };
       // Trailing WITHIN GROUP / IGNORE|RESPECT NULLS / FILTER / OVER modifiers.
@@ -4221,7 +4274,12 @@ const columnRef = custom<Expr, SqlTokenType>(
     }
     const literal = typeNameLiteral(ctx, start, lead, parts, null);
     if (literal !== null) return literal;
-    const name: Expr = { kind: "name", parts, span: ctx.spanFrom(start) };
+    const name: Expr = {
+      kind: "name",
+      parts,
+      ...(!bareLead && parts.length === 1 && QUOTED_NAMES.has(parts[0]!) && { quoted: true }),
+      span: ctx.spanFrom(start),
+    };
     // A subscript may lead a field selection here (`a[1].f`), so the name's
     // indirection is read in full rather than left to the subscript postfix.
     return ctx.is("punc", "[") ? parseIndirection(ctx, name, start) : name;
@@ -4761,11 +4819,11 @@ function eatTypeTail(ctx: ParseContext<SqlTokenType>, lead: string): readonly st
 
 // The keyword type spellings whose quoted form means something else: PG reads
 // each bare word as a built-in of another name (`int` is int4, `boolean` is
-// bool, `char` is bpchar) or with a default length (`bit` is bit(1)), while the
-// quoted word is looked up as written. `numeric`, `varchar`, `time`,
-// `timestamp` and `interval` are not among them — each names its own type, so
-// quoting changes nothing — and neither are `double` and `national`, which are
-// no type without their tail.
+// bool, `char` is bpchar), with a default length (`bit` is bit(1)), or as
+// pg_catalog's own (`varchar`, `numeric`, `time`, `timestamp`, `interval` and
+// `json` are pg_catalog.varchar and so on), while the quoted word is looked up
+// as written, on the search path. `double` and `national` are not among them:
+// they are no type without their tail.
 const KEYWORD_TYPE_NAMES: ReadonlySet<string> = new Set([
   "int",
   "integer",
@@ -4780,6 +4838,12 @@ const KEYWORD_TYPE_NAMES: ReadonlySet<string> = new Set([
   "character",
   "char",
   "nchar",
+  "numeric",
+  "varchar",
+  "time",
+  "timestamp",
+  "interval",
+  "json",
 ]);
 
 // Whether a type name read as `parts` is one quoted part that, unquoted, would
@@ -7231,15 +7295,17 @@ function parseIfNotExists(ctx: ParseContext<SqlTokenType>): boolean {
 
 // A role: a name, or one of the CURRENT_ / SESSION_ pseudo-roles, which are
 // reserved and so matched by value ahead of `nameWord`. OWNER TO and GRANT's
-// grantees take it too.
+// grantees take it too. A pseudo-role's name written quoted is a role of that
+// name to PG, so it comes back as a QuotedRole (see RoleName).
 const ROLE_KEYWORDS: ReadonlySet<string> = new Set(["current_user", "current_role", "session_user"]);
-function parseRoleSpec(ctx: ParseContext<SqlTokenType>): string {
+function parseRoleSpec(ctx: ParseContext<SqlTokenType>): RoleName {
   const tok = ctx.peek();
   if (tok !== null && tok.type === "ident" && ROLE_KEYWORDS.has(tok.value)) {
     ctx.next();
     return tok.value;
   }
-  return ctx.parse(nameWord);
+  const name = ctx.parse(nameWord);
+  return tok?.type === "qident" && ROLE_KEYWORDS.has(name) ? { name: name as QuotedRole["name"], quoted: true } : name;
 }
 
 // One CREATE DATABASE option: the entry `relationOption` parses inside a
@@ -7360,7 +7426,7 @@ function createSchemaRest(ctx: ParseContext<SqlTokenType>): Stmt {
   // `authorization` is reserved in PG and leads the role-only form there; this
   // parser keeps it a name everywhere else and reads it as the clause only here.
   const name = ctx.is("ident", "authorization") ? null : ctx.parse(nameWord);
-  let authorization: string | null = null;
+  let authorization: RoleName | null = null;
   if (name === null || ctx.is("ident", "authorization")) {
     ctx.parse(kw("authorization"));
     authorization = parseRoleSpec(ctx);
@@ -7745,7 +7811,8 @@ function configWordOrString(ctx: ParseContext<SqlTokenType>, mode: "word" | "val
         (booleans && tok.value === "on")));
   if (!word) return null;
   ctx.next();
-  return { kind: "name", parts: [tok.value], span: ctx.spanFrom(start) };
+  const quoted = tok.type === "qident" && QUOTED_NAMES.has(tok.value);
+  return { kind: "name", parts: [tok.value], ...(quoted && { quoted: true }), span: ctx.spanFrom(start) };
 }
 
 // PG's NumericOnly: a number, a leading sign included (kept as a `unary` node,
@@ -7815,7 +7882,33 @@ const isGenericSet = (ctx: ParseContext<SqlTokenType>, at = 0): boolean => {
   );
 };
 
-type ConfigSet = { name: string[]; values: Expr[] | "default" | "fromCurrent" };
+// `generic` marks a parameter written as an ordinary name (quoted, or bare in
+// the `name {= | TO} value` form) whose text is a special form's name: PG reads
+// `SET "time zone" = 'UTC'` and `SET schema = 'x'` as parameters of those
+// literal names, not as SET TIME ZONE (`timezone`) or SET SCHEMA
+// (`search_path`). Omitted when absent.
+type ConfigSet = { name: string[]; values: Expr[] | "default" | "fromCurrent"; generic?: true };
+
+// The special forms' names that a generic SET can spell. ROLE is not among
+// them: PG's SET ROLE sets the parameter `role`, as `SET role = …` does.
+const SET_FORM_NAMES: ReadonlySet<string> = new Set([
+  "time zone",
+  "schema",
+  "names",
+  "session authorization",
+  "xml option",
+  "transaction snapshot",
+]);
+// The same for SHOW and RESET's targets, ALL included (SHOW drops it: PG reads
+// `SHOW "all"` as SHOW ALL).
+const CONFIG_TARGET_NAMES: ReadonlySet<string> = new Set([
+  "all",
+  "time zone",
+  "transaction isolation level",
+  "session authorization",
+]);
+const genericName = (name: string[], forms: ReadonlySet<string>): { generic?: true } =>
+  name.length === 1 && forms.has(name[0]!) ? { generic: true } : {};
 
 // PG's set_rest_more, shared by the SET statement and a routine's SET option:
 // `name {= | TO} {value[, …] | DEFAULT}`, `name FROM CURRENT`, or one of the
@@ -7866,36 +7959,40 @@ function parseConfigSet(ctx: ParseContext<SqlTokenType>): ConfigSet {
     }
   }
   const name = ctx.parse(configName);
+  const marker = genericName(name, SET_FORM_NAMES);
   if (ctx.eat("ident", "from") !== null) {
     ctx.parse(kw("current"));
-    return { name, values: "fromCurrent" };
+    return { name, values: "fromCurrent", ...marker };
   }
   if (ctx.eat("op", "=") === null && ctx.eat("ident", "to") === null) {
     ctx.croak(`Expected "to" or "=" but found ${describeFound(ctx.peek())}`);
   }
-  if (ctx.eat("ident", "default") !== null) return { name, values: "default" };
-  return { name, values: commaList(ctx, varValue) };
+  if (ctx.eat("ident", "default") !== null) return { name, values: "default", ...marker };
+  return { name, values: commaList(ctx, varValue), ...marker };
 }
 
 // The target of SHOW and RESET: ALL, one of the multi-word forms (TIME ZONE,
 // TRANSACTION ISOLATION LEVEL, SESSION AUTHORIZATION, joined by spaces), or a
 // parameter name. Each form's lead word is also a parameter name, so the form
 // is taken only when its second word follows.
-function parseConfigTarget(ctx: ParseContext<SqlTokenType>): string[] {
-  if (ctx.eat("ident", "all") !== null) return ["all"];
+// A parameter name that spells one of these is marked `generic` (see
+// ConfigSet), bar `all` when `show` is set.
+function parseConfigTarget(ctx: ParseContext<SqlTokenType>, show = false): { name: string[]; generic?: true } {
+  if (ctx.eat("ident", "all") !== null) return { name: ["all"] };
   if (ctx.is("ident", "time") && isWordAhead(ctx, 1, "zone")) {
     ctx.parse(kwseq("time", "zone"));
-    return ["time zone"];
+    return { name: ["time zone"] };
   }
   if (ctx.is("ident", "transaction") && isWordAhead(ctx, 1, "isolation")) {
     ctx.parse(kwseq("transaction", "isolation", "level"));
-    return ["transaction isolation level"];
+    return { name: ["transaction isolation level"] };
   }
   if (ctx.is("ident", "session") && isWordAhead(ctx, 1, "authorization")) {
     ctx.parse(kwseq("session", "authorization"));
-    return ["session authorization"];
+    return { name: ["session authorization"] };
   }
-  return ctx.parse(configName);
+  const name = ctx.parse(configName);
+  return { name, ...(!(show && name.length === 1 && name[0] === "all") && genericName(name, CONFIG_TARGET_NAMES)) };
 }
 
 // The order-free characteristic loop of CREATE FUNCTION. Stops at the first token
@@ -7985,10 +8082,10 @@ function parseFunctionOptions(ctx: ParseContext<SqlTokenType>, only?: ReadonlySe
         break;
       case "set": {
         ctx.next();
-        const { name, values } = parseConfigSet(ctx);
+        const { name, values, generic } = parseConfigSet(ctx);
         const value: FunctionSetValue =
           values === "default" || values === "fromCurrent" ? { kind: values } : { kind: "list", values };
-        options.push({ kind: "set", parameter: name, value });
+        options.push({ kind: "set", parameter: name, value, ...(generic && { generic }) });
         break;
       }
       default:
@@ -9126,7 +9223,7 @@ function alterAllInTablespaceRest(
 ): Stmt {
   ctx.parse(kwseq("all", "in", "tablespace"));
   const tablespace = ctx.parse(nameWord);
-  let ownedBy: string[] | null = null;
+  let ownedBy: RoleName[] | null = null;
   if (ctx.is("ident", "owned")) {
     ctx.parse(kwseq("owned", "by"));
     ownedBy = [];
@@ -9649,8 +9746,8 @@ const OBJECT_KINDS: readonly ObjectKind[] = [
   { objectType: "subscription", shape: "name", label: true, member: true },
   { objectType: "tablespace", shape: "name", label: true, member: true },
   // The kinds with a reference shape of their own.
-  { objectType: "type", shape: "qualName", label: true, member: true },
-  { objectType: "domain", shape: "qualName", label: true, member: true },
+  { objectType: "type", shape: "typeName", label: true, member: true },
+  { objectType: "domain", shape: "typeName", label: true, member: true },
   { objectType: "aggregate", shape: "aggregate", label: true, member: true },
   { objectType: "function", shape: "routine", label: true, member: true },
   { objectType: "operator", shape: "operator", member: true, alter: ["owner", "set"] },
@@ -9787,12 +9884,14 @@ function parseOnTableRef(
 }
 
 // How a kind's reference reads once its keyword(s) are consumed, keyed by the
-// kind's `shape`: `name` is PG's `name`, `qualName` its `any_name` (and, here,
-// TYPE's and DOMAIN's `Typename`); the rest are as ObjectRef describes them.
+// kind's `shape`: `name` is PG's `name`, `qualName` its `any_name`, `typeName`
+// TYPE's and DOMAIN's `Typename` (a qualName that marks a quoted keyword type);
+// the rest are as ObjectRef describes them.
 type ObjectRefShape = keyof typeof OBJECT_REF_SHAPES;
 const OBJECT_REF_SHAPES = {
   name: (ctx) => ({ name: [ctx.parse(nameWord)] }),
   qualName: (ctx) => ({ name: ctx.parse(qualName) }),
+  typeName: (ctx) => ctx.parse(typeObjectName),
   routine: (ctx) => {
     const { name, signature } = ctx.parse(routineRef);
     return signature === null ? { name } : { name, signature };
@@ -9882,7 +9981,7 @@ const EXTENSION_ACTION_EXPECTED = keyList(EXTENSION_ACTIONS);
 // TRANSACTION or SESSION CHARACTERISTICS.
 function parseAlterConfig(ctx: ParseContext<SqlTokenType>): AlterConfigAction | null {
   if (ctx.eat("ident", "set") !== null) return { kind: "set", ...parseConfigSet(ctx) };
-  if (ctx.eat("ident", "reset") !== null) return { kind: "reset", name: parseConfigTarget(ctx) };
+  if (ctx.eat("ident", "reset") !== null) return { kind: "reset", ...parseConfigTarget(ctx) };
   return null;
 }
 
@@ -9895,7 +9994,7 @@ function alterRoleRest(ctx: ParseContext<SqlTokenType>, start: Position, lead: "
   const user = lead === "user";
   const roleStart = ctx.position();
   const tok = ctx.peek();
-  const name = ctx.eat("ident", "all") !== null ? null : parseRoleSpec(ctx);
+  let name = ctx.eat("ident", "all") !== null ? null : parseRoleSpec(ctx);
   const node = (action: AlterRoleAction, database?: string): Stmt => ({
     kind: "alterRole",
     user,
@@ -9927,6 +10026,8 @@ function alterRoleRest(ctx: ParseContext<SqlTokenType>, start: Position, lead: "
     const toTok = ctx.peek();
     const to = ctx.parse(nameWord);
     checkRoleName(ctx, toTok, toStart);
+    // RENAME's role is a plain name, so a quoted pseudo-role's word is just that.
+    if (typeof name === "object") name = name.name;
     return node({ kind: "rename", to });
   }
   // `with` is reserved, so it can only open the list.
@@ -10040,7 +10141,7 @@ function parsePolicyHead(ctx: ParseContext<SqlTokenType>): { name: string; table
 function parsePolicyClauses(ctx: ParseContext<SqlTokenType>): PolicyClauses {
   const clauses: PolicyClauses = {};
   if (ctx.eat("ident", "to") !== null) {
-    const roles: string[] = [];
+    const roles: RoleName[] = [];
     do {
       roles.push(parseRoleSpec(ctx));
     } while (ctx.eat("punc", ",") !== null);
@@ -10888,7 +10989,7 @@ function alterServerRest(ctx: ParseContext<SqlTokenType>, start: Position): Stmt
 // The `FOR role SERVER name` every USER MAPPING statement names its mapping
 // by. The role is PG's auth_ident: a role spec, or USER, which is reserved and
 // so matched by value, and which PG reads as CURRENT_USER.
-function parseUserMappingTarget(ctx: ParseContext<SqlTokenType>): { user: string; server: string } {
+function parseUserMappingTarget(ctx: ParseContext<SqlTokenType>): { user: RoleName; server: string } {
   ctx.parse(kw("for"));
   const user = ctx.eat("ident", "user") !== null ? "current_user" : parseRoleSpec(ctx);
   ctx.parse(kw("server"));
@@ -11187,7 +11288,7 @@ const dropNode = (
   start: Position,
   objectType: string,
   fields: Pick<DropStmt, "concurrently" | "ifExists" | "names" | "behavior">,
-  extra: Pick<DropStmt, "signatures" | "table" | "force" | "operands" | "using" | "source" | "target"> = {},
+  extra: Pick<DropStmt, "signatures" | "table" | "force" | "operands" | "using" | "source" | "target" | "quoted"> = {},
 ): Stmt => ({ kind: "drop", objectType, ...fields, ...extra, span: ctx.spanFrom(start) });
 
 const unqualName = nameWord.map((n) => [n]);
@@ -11207,6 +11308,21 @@ const listDrop = (
     const { ifExists, items: names } = parseDropNames(ctx, name);
     const behavior = opts.behavior === false ? null : ctx.parse(dropBehavior);
     return dropNode(ctx, start, objectType, { concurrently, ifExists, names, behavior });
+  },
+});
+
+// `DROP {TYPE|DOMAIN} [IF EXISTS] name[, …] [CASCADE|RESTRICT]`: PG reads each
+// name as a Typename, so a quoted keyword type (`"int"`) is marked in
+// `quoted`. TYPE keeps the CONCURRENTLY the original kinds accept.
+const typeDrop = (objectType: string): DropEntry => ({
+  parse: (ctx, start) => {
+    ctx.next(); // the object keyword
+    const concurrently = objectType === "type" && ctx.eat("ident", "concurrently") !== null;
+    const { ifExists, items } = parseDropNames(ctx, typeObjectName);
+    const behavior = ctx.parse(dropBehavior);
+    const names = items.map((i) => i.name);
+    const quoted = items.some((i) => i.quoted) ? items.map((i) => i.quoted ?? null) : undefined;
+    return dropNode(ctx, start, objectType, { concurrently, ifExists, names, behavior }, quoted && { quoted });
   },
 });
 
@@ -11252,7 +11368,7 @@ const DROP_TARGETS: DispatchMap<Stmt, [Position]> = {
   table: listDrop("table", qualName, { concurrently: true }),
   view: listDrop("view", qualName, { concurrently: true }),
   index: listDrop("index", qualName, { concurrently: true }),
-  type: listDrop("type", qualName, { concurrently: true }),
+  type: typeDrop("type"),
   sequence: listDrop("sequence", qualName, { concurrently: true }),
   schema: listDrop("schema", qualName, { concurrently: true }),
   materialized: listDrop("materialized view", qualName, { lead: kwseq("materialized", "view") }),
@@ -11261,7 +11377,7 @@ const DROP_TARGETS: DispatchMap<Stmt, [Position]> = {
   aggregate: routineDrop("aggregate", aggregateRef),
   routine: routineDrop("routine", routineRef),
   trigger: onTableDrop("trigger"),
-  domain: listDrop("domain", qualName),
+  domain: typeDrop("domain"),
   extension: listDrop("extension", unqualName),
   // `DROP DATABASE [IF EXISTS] name [[WITH] (FORCE[, …])]` — one database, and
   // no CASCADE / RESTRICT. FORCE is PG's only option, so the list holds just it.
@@ -11628,7 +11744,7 @@ function parseGrantObject(ctx: ParseContext<SqlTokenType>): GrantObject {
 }
 
 // A single grantee: `[GROUP] role`, PUBLIC, or a role spec (see parseRoleSpec).
-function parseGrantee(ctx: ParseContext<SqlTokenType>): string {
+function parseGrantee(ctx: ParseContext<SqlTokenType>): RoleName {
   ctx.eat("ident", "group"); // optional GROUP noise word
   if (ctx.eat("ident", "public") !== null) return "public";
   return parseRoleSpec(ctx);
@@ -11644,7 +11760,7 @@ function parseGrantBody(
   ctx: ParseContext<SqlTokenType>,
   granteeKw: string,
   on: "optional" | "required" | "refused",
-): { privileges: Privilege[] | "all"; allColumns?: string[]; on: GrantObject | null; grantees: string[] } {
+): { privileges: Privilege[] | "all"; allColumns?: string[]; on: GrantObject | null; grantees: RoleName[] } {
   const privileges = parsePrivileges(ctx, on !== "refused");
   let object: GrantObject | null = null;
   if (on === "required" || privileges.privileges === "all") {
@@ -11659,7 +11775,7 @@ function parseGrantBody(
 }
 
 // `GRANTED BY role`, or undefined when absent.
-function parseGrantedBy(ctx: ParseContext<SqlTokenType>): string | undefined {
+function parseGrantedBy(ctx: ParseContext<SqlTokenType>): RoleName | undefined {
   if (!ctx.is("ident", "granted")) return undefined;
   ctx.parse(kwseq("granted", "by"));
   return parseRoleSpec(ctx);
@@ -12004,10 +12120,10 @@ const sessionStmt = custom<Stmt, SqlTokenType>(
   (ctx) => {
     const start = ctx.position();
     if (ctx.eat("ident", "show") !== null) {
-      return { kind: "show", name: parseConfigTarget(ctx), span: ctx.spanFrom(start) };
+      return { kind: "show", ...parseConfigTarget(ctx, true), span: ctx.spanFrom(start) };
     }
     if (ctx.eat("ident", "reset") !== null) {
-      return { kind: "reset", name: parseConfigTarget(ctx), span: ctx.spanFrom(start) };
+      return { kind: "reset", ...parseConfigTarget(ctx), span: ctx.spanFrom(start) };
     }
     ctx.parse(kw("set"));
     // A form or scope word right after SET is a parameter name when isGenericSet
@@ -12031,7 +12147,8 @@ const sessionStmt = custom<Stmt, SqlTokenType>(
       const { characteristics, modes } = rest;
       return { kind: "setTransaction", scope, characteristics, modes, span: ctx.spanFrom(start) };
     }
-    return { kind: "set", scope, name: rest.name, values: rest.values, span: ctx.spanFrom(start) };
+    const { name, values, generic } = rest;
+    return { kind: "set", scope, name, values, ...(generic && { generic }), span: ctx.spanFrom(start) };
   },
   {
     expected: "a SET / SHOW / RESET statement",

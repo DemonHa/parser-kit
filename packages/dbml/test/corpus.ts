@@ -1843,6 +1843,233 @@ Note retention [color: #e67e22] {
 }
 `,
   },
+  // --- database.io ---
+  // database.io's corpus (its old parser's golden inputs, relayed 2026-12-25),
+  // the entries this corpus didn't already have; parser-kit's goldens pin them
+  // for database.io now. The bench leaves them out (see bench/dbml.bench.ts).
+  {
+    category: "database.io",
+    name: "database.io: table basic",
+    dbml: "Table users {\n                    name string\n                    age int\n                }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: table with schema name",
+    dbml: "Table ecommerce.users {\n                    name string\n                    age int\n                }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: table alias",
+    dbml: "Table ecommerce.users as p {\n                    name string\n                    age int\n                }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: table quoted name",
+    dbml: 'Table "users" {\n                    name string\n                    age int\n                }',
+  },
+  {
+    category: "database.io",
+    name: "database.io: table quoted schema and alias",
+    dbml: 'Table "ecom"."users" as "A" {\n                    name string\n                    age int\n                }',
+  },
+  {
+    category: "database.io",
+    name: "database.io: table quoted schema name",
+    dbml: 'Table "ecom"."users" {\n                    name string\n                    age int\n                }',
+  },
+  {
+    category: "database.io",
+    name: "database.io: table quoted row name and type",
+    dbml: 'Table "ecom"."users" {\n                    "name" "string"\n                    age "int"\n                }',
+  },
+  {
+    category: "database.io",
+    name: "database.io: props pk and not null",
+    dbml: "Table users {\n                        name string [pk, not null]\n                        age int\n                    }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: props empty list",
+    dbml: "Table users {\n                        name string []\n                    }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: default string",
+    dbml: "Table users {\n                    name string [default: 'Hello']\n                }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: default number",
+    dbml: "Table users {\n                    name string [default: 100]\n                }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: default float",
+    dbml: "Table users {\n                    name string [default: 1.5]\n                }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: default negative number",
+    dbml: "Table users {\n                    name string [default: -3]\n                }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: default negative float",
+    dbml: "Table users {\n                    name string [default: -2.75]\n                }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: default true",
+    dbml: "Table users {\n                    name string [default: true]\n                }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: default false",
+    dbml: "Table users {\n                    name string [default: false]\n                }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: default null",
+    dbml: "Table users {\n                    name string [default: null]\n                }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: note prop",
+    dbml: "Table users {\n                name string [note: 'Note']\n            }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: check prop expression",
+    dbml: "Table users {\n  age int [check: `age > 0`]\n}",
+  },
+  {
+    category: "database.io",
+    name: "database.io: type length",
+    dbml: "Table users {\n                    name varchar(256)\n                    age int\n                }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: type length multiple",
+    dbml: "Table users {\n                    name varchar(10, 256)\n                    age int\n                }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: table note quote string",
+    dbml: 'Table users {\n                    name varchar(256)\n                    age int\n                    Note: "Hello World"\n                }',
+  },
+  {
+    category: "database.io",
+    name: "database.io: table note string",
+    dbml: "Table users {\n                    name varchar(256)\n                    age int\n                    Note: 'Hi'\n                }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: table note multiline string",
+    dbml: "Table users {\n                    name varchar(256)\n                    age int\n                    Note: '''\n      line one\n      line two\n      '''\n                }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: table settings headercolor short hex",
+    dbml: "Table users [headercolor: #FF3] {\n                    name varchar(256)\n                    age int\n                }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: table settings headercolor long hex",
+    dbml: "Table users [headercolor: #000fff] {\n                    name varchar(256)\n                    age int\n                }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: table settings invalid note setting",
+    dbml: "Table users [note: 'Hello'] {\n                        name varchar(256)\n                        age int\n                    }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: enum basic",
+    dbml: "Enum users {\n                BLOCKED\n                DELETED\n            }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: enum alias",
+    dbml: "Enum users as t {\n                BLOCKED\n                DELETED\n            }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: enum quoted names",
+    dbml: 'Enum "ecom"."users" as "t" {\n                BLOCKED\n                DELETED\n            }',
+  },
+  {
+    category: "database.io",
+    name: "database.io: enum props",
+    dbml: 'Enum "ecom"."users" as "t" {\n                BLOCKED [note: "Hello World"]\n                DELETED\n            }',
+  },
+  {
+    category: "database.io",
+    name: "database.io: sticky note single line",
+    dbml: "Note single_line_note {\n'This is a single line note'\n}",
+  },
+  {
+    category: "database.io",
+    name: "database.io: sticky note quoted",
+    dbml: 'Note "quoted_note" {\n"This is a single line note"\n}',
+  },
+  {
+    category: "database.io",
+    name: "database.io: project with database_type and note",
+    dbml: "Project my_project {\n  database_type: 'PostgreSQL'\n  Note: 'a description'\n}",
+  },
+  {
+    category: "database.io",
+    name: "database.io: project without a name",
+    dbml: "Project {\n  database_type: 'MySQL'\n}",
+  },
+  {
+    category: "database.io",
+    name: "database.io: table partial definition",
+    dbml: "TablePartial base {\n  id int [pk]\n}",
+  },
+  { category: "database.io", name: "database.io: table without injections", dbml: "Table users {\n  name varchar\n}" },
+  { category: "database.io", name: "database.io: case insensitive table", dbml: "table users {\n  id int [pk]\n}" },
+  {
+    category: "database.io",
+    name: "database.io: case insensitive uppercase table",
+    dbml: "TABLE users {\n  id INT [PK]\n}",
+  },
+  { category: "database.io", name: "database.io: case insensitive enum", dbml: "Enum e {\n  A\n}" },
+  {
+    category: "database.io",
+    name: "database.io: case insensitive project",
+    dbml: "project p {\n  database_type: 'PG'\n}",
+  },
+  {
+    category: "database.io",
+    name: "database.io: full example with top level comments",
+    dbml: "// Use DBML to define your database structure\n            // Docs: https://dbml.dbdiagram.io/docs\n\n            Table follows {\n              following_user_id integer\n              followed_user_id integer\n              created_at timestamp\n            }\n\n            Table users {\n              id integer [primary key]\n              username varchar\n              role varchar\n              created_at timestamp\n            }\n\n            Table posts {\n              id integer [primary key]\n              title varchar\n              body text [note: 'Content of the post']\n              user_id integer\n              status varchar\n              created_at timestamp\n            }\n\n            Ref: posts.user_id > users.id // many-to-one\n\n            Ref: users.id < follows.following_user_id\n\n            Ref: users.id < follows.followed_user_id",
+  },
+  {
+    category: "database.io",
+    name: "database.io: blank lines between table rows",
+    dbml: "Table users {\n\n                    name string\n\n                    age int\n\n                }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: blank lines between enum rows",
+    dbml: "Enum status {\n                    draft\n\n                    published\n                }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: comment lines and trailing comments in table body",
+    dbml: "Table users { // trailing comment\n                    // comment line\n                    name string // trailing comment\n                    /* multiline\n                       comment */\n                    age int\n                    // comment before closing brace\n                }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: blank lines and comments round-trip source",
+    dbml: "Table users {\n                    id int [pk]\n\n                    // the user's handle\n                    name string\n                }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: diagnostics valid script",
+    dbml: "Table users {\n      id int\n    }",
+  },
 ];
 
 /**
@@ -2248,6 +2475,114 @@ export const MALFORMED: Sample[] = [
     category: "recovery",
     name: "lexer errors in several places",
     dbml: "Table a {\n  id int $\n  name text\n}\n@\nTable b {\n  id int [default: `now()]\n  x int\n}\n",
+  },
+  // --- database.io ---
+  // database.io's malformed inputs (see the database.io entries in CORPUS).
+  { category: "database.io", name: "database.io: invalid top-level word", dbml: "someone" },
+  {
+    category: "database.io",
+    name: "database.io: props invalid prop",
+    dbml: 'Table users {\n                        name string ["props"]\n                    }',
+  },
+  {
+    category: "database.io",
+    name: "database.io: props end of file",
+    dbml: 'Table users {\n                        name string [default: "Hello", ',
+  },
+  {
+    category: "database.io",
+    name: "database.io: default not null",
+    dbml: "Table users {\n                    name string [default: not null]\n                }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: default invalid type",
+    dbml: "Table users {\n                    name string [default: ,]\n                }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: default end of file",
+    dbml: "Table users {\n                        name string [default:",
+  },
+  {
+    category: "database.io",
+    name: "database.io: ref prop invalid connector",
+    dbml: "Table users {\n                name string [ref: . other.id]\n            }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: ref prop invalid type",
+    dbml: "Table users {\n                name string [ref: 'name' other.id]\n            }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: note prop invalid type",
+    dbml: "Table users {\n                name string [note: false]\n            }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: note prop invalid syntax",
+    dbml: 'Table users {\n                        name string [note "Someone"]\n                    }',
+  },
+  {
+    category: "database.io",
+    name: "database.io: check prop not an expression",
+    dbml: "Table users {\n  age int [check: 'age > 0']\n}",
+  },
+  {
+    category: "database.io",
+    name: "database.io: table settings invalid not null",
+    dbml: "Table users [not null] {\n                        name varchar(256)\n                        age int\n                    }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: enum invalid comma",
+    dbml: "Enum users {\n                BLOCKED,\n                DELETED\n            }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: enum invalid pk prop",
+    dbml: "Enum users {\n                BLOCKED [pk]\n                DELETED\n            }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: enum invalid increment prop",
+    dbml: "Enum users {\n                BLOCKED [increment]\n                DELETED\n            }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: sticky note invalid single-quoted name",
+    dbml: "Note 'single_line_note' {\n'This is a single line note'\n}",
+  },
+  {
+    category: "database.io",
+    name: "database.io: sticky note invalid backtick body",
+    dbml: 'Note "quoted_note" {\n`This is a single line note`\n}',
+  },
+  {
+    category: "database.io",
+    name: "database.io: diagnostics unterminated table",
+    dbml: "Table users {\n      id\n    ",
+  },
+  {
+    category: "database.io",
+    name: "database.io: diagnostics recovery across tables",
+    dbml: "Table broken {\n      id\n    }\n\n    Table users {\n      id int\n    }\n\n    Table alsoBroken {\n      name\n    }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: diagnostics lexer error recovery",
+    dbml: "Table users {\n      id int @\n    }\n\n    Table posts {\n      id int\n    }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: diagnostics message missing type",
+    dbml: "Table users {\n        id\n      }",
+  },
+  {
+    category: "database.io",
+    name: "database.io: diagnostics message unexpected character",
+    dbml: "Table users {\n        id int @\n      }",
   },
 ];
 

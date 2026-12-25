@@ -2,7 +2,15 @@
 // ALTER ROLE / USER, GRANT / REVOKE on objects and roles, ALTER DEFAULT PRIVILEGES, DROP
 // OWNED / REASSIGN OWNED, COMMENT ON, SECURITY LABEL and DROP.
 import { type Doc, group, indent, join, line } from "@parser-kit/core/print";
-import type { DefaultPrivilegesAction, GrantObject, Privilege, RoleGrantOption, RoleOption, Stmt } from "../ast";
+import type {
+  DefaultPrivilegesAction,
+  GrantObject,
+  Privilege,
+  RoleGrantOption,
+  RoleName,
+  RoleOption,
+  Stmt,
+} from "../ast";
 import { clause, commaList, ident, kw, minimalIdent, parenList, qualified, quoted, str } from "./context";
 import { defineFamily } from "./registry";
 import {
@@ -12,6 +20,7 @@ import {
   objectRef,
   operandTypes,
   operatorName,
+  roleNameText,
   roleSpec,
   routineWithArgs,
   typeObjectName,
@@ -29,7 +38,7 @@ const stmt = (head: readonly Doc[], rest: readonly Doc[]): Doc =>
 
 const behavior = (b: "cascade" | "restrict" | null): Doc[] => (b === null ? [] : [kw(b.toUpperCase())]);
 
-const roleList = (roles: readonly string[]): Doc => commaList(roles.map(roleSpec));
+const roleList = (roles: readonly RoleName[]): Doc => commaList(roles.map(roleSpec));
 
 // --- roles ---
 
@@ -120,8 +129,8 @@ const grantObject = (o: GrantObject): Doc => {
 };
 
 // PUBLIC, or a role spec.
-const grantee = (name: string): string => (name === "public" ? kw("PUBLIC") : roleSpec(name));
-const grantees = (names: readonly string[]): Doc => commaList(names.map(grantee));
+const grantee = (name: RoleName): string => (name === "public" ? kw("PUBLIC") : roleSpec(name));
+const grantees = (names: readonly RoleName[]): Doc => commaList(names.map(grantee));
 
 const roleGrantOption = (o: RoleGrantOption): string =>
   `${kw(o.name.toUpperCase())} ${o.value ? kw("OPTION") : kw("FALSE")}`;
@@ -157,7 +166,7 @@ const dropItem = (d: Drop, name: string[], i: number): Doc => {
   // This grammar reads a bare `concurrently` after DROP TYPE as its option (PG
   // takes CONCURRENTLY only on DROP INDEX); quoted, it is a name to both.
   if (name[0] === "concurrently") return [quoted(name[0]), ...name.slice(1).map((p) => `.${minimalIdent(p)}`)];
-  return typeObjectName(name);
+  return typeObjectName(name, d.quoted?.[i]);
 };
 
 const dropStmt = (d: Drop): Doc => {
@@ -185,7 +194,8 @@ export const rolesFamily = defineFamily(
       ),
     alterRole: (n) => {
       // RENAME takes a plain role name, never a pseudo-role.
-      const role = n.name === null ? kw("ALL") : n.action.kind === "rename" ? ident(n.name) : roleSpec(n.name);
+      const role =
+        n.name === null ? kw("ALL") : n.action.kind === "rename" ? ident(roleNameText(n.name)) : roleSpec(n.name);
       const head: Doc[] = [kw(n.user ? "ALTER USER" : "ALTER ROLE"), role];
       if (n.database !== undefined) head.push(kw("IN DATABASE"), ident(n.database));
       const a = n.action;

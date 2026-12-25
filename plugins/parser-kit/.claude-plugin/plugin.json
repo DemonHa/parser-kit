@@ -1,6 +1,6 @@
 {
   "name": "parser-kit",
-  "description": "Skills that teach coding agents to use @parser-kit/core (grammar toolkit), @parser-kit/sql (PostgreSQL parser, printer and formatter) and @parser-kit/dbml (DBML parser) in their own projects.",
+  "description": "Skills that teach coding agents to use @parser-kit/core (grammar toolkit), @parser-kit/sql (PostgreSQL parser, printer and formatter) and @parser-kit/dbml (DBML parser and printer) in their own projects.",
   "author": { "name": "DemonHa", "url": "https://github.com/DemonHa" },
   "homepage": "https://github.com/DemonHa/parser-kit/tree/main/plugins/parser-kit",
   "repository": "https://github.com/DemonHa/parser-kit",
