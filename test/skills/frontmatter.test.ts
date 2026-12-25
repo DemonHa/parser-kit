@@ -125,8 +125,9 @@ describe.each(skills().map((skill) => [skill.name, skill] as const))("skill %s",
 
   it(`writes "unreleased" only as a marker the release sync dates`, () => {
     for (const file of skill.files) {
-      const stray = file.text.split("\n").filter((line) => /unreleased/i.test(line) && !UNRELEASED_MARKER.test(line));
-      expect(stray, `${file.rel}: write the marker as "${UNRELEASED}" or "(unreleased; …)"`).toEqual([]);
+      const words = file.text.match(/unreleased/gi)?.length ?? 0;
+      const markers = file.text.match(new RegExp(UNRELEASED_MARKER.source, "gi"))?.length ?? 0;
+      expect(markers, `${file.rel}: write the marker as "${UNRELEASED}" or "(unreleased; …)"`).toBe(words);
     }
   });
 });
@@ -212,6 +213,20 @@ describe("sync-skill-versions.mjs", () => {
     [...packageVersions(ROOT)].map(([name, version]) => [name.replace("@parser-kit/", ""), version]),
   );
   const read = (root: string, path: string) => readFileSync(join(root, SKILLS_DIR, path), "utf8");
+
+  it("refuses to release a skill that says unreleased in a form it can't date", () => {
+    for (const stray of [
+      "(unreleased API)",
+      "(Unreleased in 0.3)",
+      "(unreleased-ish)",
+      "not yet released, unreleased",
+    ]) {
+      const root = fixture({ ...current, sql: "9.0.1" });
+      const sqlSkill = "parser-kit-sql/SKILL.md";
+      writeFileSync(join(root, SKILLS_DIR, sqlSkill), `${read(root, sqlSkill)}\nA new method ${stray}.\n`);
+      expect(() => syncSkillVersions(root), stray).toThrow("can't date");
+    }
+  });
 
   it("changes nothing when the versions already match", () => {
     const root = fixture(current);
