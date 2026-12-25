@@ -504,6 +504,8 @@ describe("stringify on hand-built trees", () => {
     // Bare, `rollup(a) + 1` would open the ROLLUP construct, which PG then rejects.
     for (const sql of [
       "SELECT 1 FROM t GROUP BY GROUPING SETS ((rollup(a) + 1), (cube(b)::int), (rollup(c) OVER ()), rollup(d));",
+      // In ROLLUP and CUBE a call is never the construct, so it stays bare.
+      "SELECT 1 FROM t GROUP BY ROLLUP (rollup(a) + 1), CUBE (a, cube(b)::int);",
     ]) {
       expect(print(sql)).toBe(sql);
     }
