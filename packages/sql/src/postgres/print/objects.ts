@@ -34,8 +34,8 @@ import type {
   RoutineBody,
   Stmt,
 } from "../ast";
-import { RESERVED } from "../grammar";
-import { commaList, ident, kw, lastText, parenList, parens, qualified, quoted, str } from "./context";
+import { DATABASE_ACTION_WORDS, RESERVED } from "../grammar";
+import { commaList, ident, kw, lastText, parenList, parens, qualified, quoted, str, words } from "./context";
 import { bExpr, expr } from "./expr";
 import { columnDefinition, printQuery } from "./query";
 import { defineFamily, statementPrinter } from "./registry";
@@ -46,7 +46,6 @@ import {
   commonAlterAction,
   functionArg,
   genericOptions,
-  type OptionStyle,
   objectRef,
   objectRefName,
   operandTypes,
@@ -56,16 +55,12 @@ import {
   parameterSet,
   relationOptions,
   roleSpec,
+  STORAGE_PARAMETERS,
   sequenceOption,
   signature,
 } from "./shared";
-import { partitionBound, tableElements } from "./tables";
+import { alterAction, partitionBound, tableElements } from "./tables";
 import { typeName } from "./types";
-
-// The option lists the family prints (WITH / SET / RESET of storage
-// parameters, publication and subscription options) take PG's def_elem: a
-// reserved word may stand bare as a name or a word value, and `=` is written.
-const STORAGE: OptionStyle = { eq: true, keywords: false, reservedNames: true, reservedValues: true };
 
 // --- layout ---
 
@@ -80,20 +75,13 @@ const stmt = (head: Doc, ...clauses: (Doc | null | false | undefined)[]): Doc =>
     ),
   ]);
 
-/** Keywords and docs separated by spaces, empty parts left out. */
-const words = (...parts: (Doc | null | false | undefined)[]): Doc =>
-  join(
-    " ",
-    parts.filter((p): p is Doc => p !== null && p !== false && p !== undefined && p !== ""),
-  );
-
 const ifNotExists = (on: boolean | undefined): Doc => (on === true ? kw("IF NOT EXISTS") : "");
 const ifExists = (on: boolean | undefined): Doc => (on === true ? kw("IF EXISTS") : "");
 
 const names = (list: readonly string[]): Doc => commaList(list.map(ident));
 
 const withOptions = (options: readonly RelationOption[] | undefined): Doc =>
-  options === undefined ? "" : [kw("WITH"), " ", relationOptions(options, STORAGE)];
+  options === undefined ? "" : [kw("WITH"), " ", relationOptions(options, STORAGE_PARAMETERS)];
 
 // A name read as a plain name (no reserved word bare): an aggregate's or a
 // range type's option. Upper case when it can be bare.
@@ -161,30 +149,17 @@ const domainConstraint = (c: DomainConstraint): Doc => {
   }
 };
 
-const dropBehavior = (b: "cascade" | "restrict" | null): Doc => (b === null ? "" : kw(b.toUpperCase()));
-
 const alterDomainAction = (a: AlterDomainAction): Doc => {
   switch (a.kind) {
     case "rename":
     case "ownerTo":
     case "setSchema":
       return commonAlterAction(a);
-    case "setDefault":
-      return [kw("SET DEFAULT"), " ", expr(a.expr)];
-    case "dropDefault":
-      return kw("DROP DEFAULT");
-    case "setNotNull":
-      return kw("SET NOT NULL");
-    case "dropNotNull":
-      return kw("DROP NOT NULL");
     case "addConstraint":
       return words(kw("ADD"), [domainConstraint(a.constraint)], a.notValid && kw("NOT VALID"));
-    case "dropConstraint":
-      return words(kw("DROP CONSTRAINT"), ifExists(a.ifExists), ident(a.name), dropBehavior(a.behavior));
-    case "renameConstraint":
-      return [kw("RENAME CONSTRAINT"), " ", ident(a.from), " ", kw("TO"), " ", ident(a.to)];
-    case "validateConstraint":
-      return [kw("VALIDATE CONSTRAINT"), " ", ident(a.name)];
+    default:
+      // The column-less ALTER TABLE actions: DEFAULT, NOT NULL and constraints.
+      return alterAction(a);
   }
 };
 
@@ -210,50 +185,7 @@ const alterTypeAction = (a: AlterTypeAction): Doc => {
 
 // --- views ---
 
-const alterColumn = (column: string, rest: Doc): Doc => [kw("ALTER COLUMN"), " ", ident(column), " ", rest];
-
-const alterViewAction = (a: AlterViewAction): Doc => {
-  switch (a.kind) {
-    case "rename":
-    case "ownerTo":
-    case "setSchema":
-      return commonAlterAction(a);
-    case "renameColumn":
-      return [kw("RENAME COLUMN"), " ", ident(a.from), " ", kw("TO"), " ", ident(a.to)];
-    case "setDefault":
-      return alterColumn(a.column, [kw("SET DEFAULT"), " ", expr(a.expr)]);
-    case "dropDefault":
-      return alterColumn(a.column, kw("DROP DEFAULT"));
-    case "setStatistics":
-      return alterColumn(a.column, [kw("SET STATISTICS"), " ", a.value === null ? kw("DEFAULT") : String(a.value)]);
-    case "setStorage":
-      return alterColumn(a.column, [kw("SET STORAGE"), " ", kw((a.storage ?? "default").toUpperCase())]);
-    case "setCompression":
-      return alterColumn(a.column, [kw("SET COMPRESSION"), " ", a.method === null ? kw("DEFAULT") : ident(a.method)]);
-    case "setColumnOptions":
-      return alterColumn(a.column, [kw("SET"), " ", relationOptions(a.options, STORAGE)]);
-    case "resetColumnOptions":
-      return alterColumn(a.column, [kw("RESET"), " ", relationOptions(a.options, STORAGE)]);
-    case "clusterOn":
-      return [kw("CLUSTER ON"), " ", ident(a.index)];
-    case "setWithoutCluster":
-      return kw("SET WITHOUT CLUSTER");
-    case "setAccessMethod":
-      return [kw("SET ACCESS METHOD"), " ", a.method === null ? kw("DEFAULT") : ident(a.method)];
-    case "replicaIdentity":
-      return [
-        kw("REPLICA IDENTITY"),
-        " ",
-        a.mode === "usingIndex" ? [kw("USING INDEX"), " ", ident(a.index!)] : kw(a.mode.toUpperCase()),
-      ];
-    case "setOptions":
-      return [kw("SET"), " ", relationOptions(a.options, STORAGE)];
-    case "resetOptions":
-      return [kw("RESET"), " ", relationOptions(a.options, STORAGE)];
-    case "setTablespace":
-      return [kw("SET TABLESPACE"), " ", ident(a.tablespace)];
-  }
-};
+const alterViewAction = (a: AlterViewAction): Doc => (a.kind === "rename" ? commonAlterAction(a) : alterAction(a));
 
 // --- routines ---
 
@@ -354,7 +286,7 @@ const publicationObjects = (objects: readonly PublicationObject[]): Doc => comma
 
 const alterPublicationAction = (a: AlterPublicationAction): Doc =>
   a.kind === "setOptions"
-    ? [kw("SET"), " ", relationOptions(a.options, STORAGE)]
+    ? [kw("SET"), " ", relationOptions(a.options, STORAGE_PARAMETERS)]
     : [kw(a.kind.toUpperCase()), " ", publicationObjects(a.objects)];
 
 const alterSubscriptionAction = (a: AlterSubscriptionAction): Doc => {
@@ -375,9 +307,9 @@ const alterSubscriptionAction = (a: AlterSubscriptionAction): Doc => {
     case "disable":
       return kw(a.kind.toUpperCase());
     case "setOptions":
-      return [kw("SET"), " ", relationOptions(a.options, STORAGE)];
+      return [kw("SET"), " ", relationOptions(a.options, STORAGE_PARAMETERS)];
     case "skip":
-      return [kw("SKIP"), " ", relationOptions(a.options, STORAGE)];
+      return [kw("SKIP"), " ", relationOptions(a.options, STORAGE_PARAMETERS)];
   }
 };
 
@@ -684,7 +616,11 @@ export const objectsFamily = defineFamily(
     alterTablespace: (n) =>
       stmt(
         [kw("ALTER TABLESPACE"), " ", ident(n.name)],
-        [kw(n.action.kind === "setOptions" ? "SET" : "RESET"), " ", relationOptions(n.action.options, STORAGE)],
+        [
+          kw(n.action.kind === "setOptions" ? "SET" : "RESET"),
+          " ",
+          relationOptions(n.action.options, STORAGE_PARAMETERS),
+        ],
       ),
     createForeignDataWrapper: (n) =>
       stmt(
@@ -853,16 +789,16 @@ export const objectsFamily = defineFamily(
 
 // CREATE / ALTER DATABASE's options: a space-separated `name = value` run,
 // whose entries lead with an unreserved or quoted word, never one that leads
-// another ALTER DATABASE action. PG's two-word CONNECTION LIMIT is one name.
-const DATABASE_ACTION_WORDS: ReadonlySet<string> = new Set(["rename", "set", "reset", "refresh"]);
+// another ALTER DATABASE action (DATABASE_ACTION_WORDS). PG's two-word
+// CONNECTION LIMIT is one name.
 function databaseOption(o: RelationOption): Doc {
   if (o.name === "connection limit" && o.namespace === undefined && o.value !== null) {
-    return [kw("CONNECTION LIMIT"), " = ", optionValue(o.value, STORAGE)];
+    return [kw("CONNECTION LIMIT"), " = ", optionValue(o.value, STORAGE_PARAMETERS)];
   }
   const name = (w: string): string => (DATABASE_ACTION_WORDS.has(w) ? quoted(w) : ident(w));
   return [
     o.namespace !== undefined ? `${name(o.namespace)}.` : "",
     name(o.name),
-    o.value !== null ? [" = ", optionValue(o.value, STORAGE)] : "",
+    o.value !== null ? [" = ", optionValue(o.value, STORAGE_PARAMETERS)] : "",
   ];
 }

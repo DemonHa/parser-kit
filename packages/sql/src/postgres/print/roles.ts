@@ -11,6 +11,7 @@ import type {
   RoleOption,
   Stmt,
 } from "../ast";
+import { PRIVILEGE_WORDS } from "../grammar";
 import { clause, commaList, ident, kw, minimalIdent, parenList, qualified, quoted, str } from "./context";
 import { defineFamily } from "./registry";
 import {
@@ -66,27 +67,6 @@ const withRoleOptions = (head: Doc[], options: readonly RoleOption[]): Doc =>
 
 // --- privileges ---
 
-// The privilege keywords the grammar matches by value (some are reserved), and
-// written as keywords: a role named one in a role grant reads back the same.
-// Any other privilege or role is a name.
-const PRIVILEGE_WORDS: ReadonlySet<string> = new Set([
-  "select",
-  "insert",
-  "update",
-  "delete",
-  "truncate",
-  "references",
-  "trigger",
-  "usage",
-  "create",
-  "connect",
-  "temporary",
-  "temp",
-  "execute",
-  "maintain",
-  "set",
-]);
-
 const privilege = (p: Privilege): Doc => [
   p.name === "alter system"
     ? kw("ALTER SYSTEM")
@@ -101,21 +81,9 @@ const privileges = (privs: Privilege[] | "all", allColumns: string[] | undefined
     ? [kw("ALL PRIVILEGES"), allColumns !== undefined ? [" ", parenList(allColumns.map(ident))] : ""]
     : commaList(privs.map(privilege));
 
-// The plural of `ALL {TABLES | …} IN SCHEMA` and of ALTER DEFAULT PRIVILEGES'
-// `ON {TABLES | …}`, by the kind's singular.
-const PLURALS: Record<string, string> = {
-  table: "TABLES",
-  sequence: "SEQUENCES",
-  function: "FUNCTIONS",
-  procedure: "PROCEDURES",
-  routine: "ROUTINES",
-  type: "TYPES",
-  schema: "SCHEMAS",
-};
-
 const grantObject = (o: GrantObject): Doc => {
   if (o.inSchema !== null) {
-    return clause(kw(`ALL ${PLURALS[o.objectType]!} IN SCHEMA`), commaList(o.inSchema.map(qualified)));
+    return clause(kw(`ALL ${o.objectType.toUpperCase()}S IN SCHEMA`), commaList(o.inSchema.map(qualified)));
   }
   const items: Doc[] =
     o.oids !== undefined
@@ -136,7 +104,7 @@ const roleGrantOption = (o: RoleGrantOption): string =>
   `${kw(o.name.toUpperCase())} ${o.value ? kw("OPTION") : kw("FALSE")}`;
 
 const defaultPrivilegesAction = (a: DefaultPrivilegesAction): Doc => {
-  const on = clause(kw("ON"), kw(PLURALS[a.objectType]!));
+  const on = clause(kw("ON"), kw(`${a.objectType.toUpperCase()}S`));
   if (a.kind === "grant") {
     return join(line, [
       clause(kw("GRANT"), privileges(a.privileges, a.allColumns)),

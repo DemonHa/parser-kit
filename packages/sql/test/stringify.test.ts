@@ -377,6 +377,51 @@ describe("stringify on hand-built trees", () => {
     expect(print('ALTER ROLE "current_user" RENAME TO x;')).toBe('ALTER ROLE "current_user" RENAME TO x;');
   });
 
+  it("prints a SET, SHOW or RESET of a parameter named like an Object.prototype key", () => {
+    const print = (sql: string) => stringify(postgres.parse(sql)[0]!);
+    for (const sql of ["SET constructor TO 1;", "SHOW constructor;", "RESET constructor;", 'RESET "toString";']) {
+      expect(print(sql)).toBe(sql);
+    }
+  });
+
+  it("keeps a view column's SET STATISTICS -0, as ALTER TABLE does", () => {
+    const print = (sql: string) => stringify(postgres.parse(sql)[0]!);
+    for (const sql of [
+      "ALTER MATERIALIZED VIEW m ALTER COLUMN c SET STATISTICS -0;",
+      "ALTER TABLE t ALTER COLUMN c SET STATISTICS -0;",
+    ]) {
+      expect(print(sql)).toBe(sql);
+    }
+  });
+
+  it("prints SET's forms so they read back, in every SET", () => {
+    const print = (sql: string) => stringify(postgres.parse(sql)[0]!);
+    // A quoted `"on"` is a name, not ON, which this grammar doesn't take there.
+    expect(print('ALTER ROLE r SET SESSION AUTHORIZATION "on";')).toBe('ALTER ROLE r SET SESSION AUTHORIZATION "on";');
+    expect(print('ALTER FUNCTION f() SET SESSION AUTHORIZATION "on";')).toBe(
+      'ALTER FUNCTION f() SET SESSION AUTHORIZATION "on";',
+    );
+    // Hand-built: a dotted value keeps every part, and the forms take only what
+    // they can read back (PG's zone_value and XML OPTION take one word).
+    const set = (name: string, value: unknown) =>
+      stringify({ kind: "set", scope: null, name: [name], values: [value] } as unknown as Stmt);
+    const dotted = { kind: "name", parts: ["a", "b"] };
+    expect(set("x", dotted)).toBe("SET x TO a.b;");
+    expect(set("time zone", dotted)).toBe('SET "time zone" TO a.b;');
+    expect(set("xml option", { kind: "name", parts: ["document", "x"] })).toBe('SET "xml option" TO document.x;');
+    const roleSet = (name: string, value: unknown) =>
+      stringify({
+        kind: "alterRole",
+        user: false,
+        name: "r",
+        action: { kind: "set", name: [name], values: [value] },
+      } as unknown as Stmt);
+    expect(roleSet("time zone", dotted)).toBe('ALTER ROLE r SET "time zone" TO a.b;');
+    expect(roleSet("xml option", { kind: "name", parts: ["document", "x"] })).toBe(
+      'ALTER ROLE r SET "xml option" TO document.x;',
+    );
+  });
+
   it("prints a hand-built quoted role, and a marker on a name that needs none, quoted", () => {
     const grant = (grantees: unknown[]) =>
       stringify({

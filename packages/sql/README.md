@@ -165,7 +165,7 @@ The same tree is not the same meaning if both spellings parse to one tree, so th
 
 ### Bundles that only parse
 
-The `postgres` object's methods can't be tree-shaken apart, so importing it brings the printer and the formatter along (about 27 KB minified and gzipped, on top of the parser's 57 KB). Code that only parses can import `@parser-kit/sql/postgres/parser` instead: the same object without `stringify`, `stringifyScript` and `format` (its type is `PostgresParser`), with the same AST types, and without the printer.
+The `postgres` object's methods can't be tree-shaken apart, so importing it brings the printer and the formatter along (about 26 KB minified and gzipped, on top of the parser's 58 KB). Code that only parses can import `@parser-kit/sql/postgres/parser` instead: the same object without `stringify`, `stringifyScript` and `format` (its type is `PostgresParser`), with the same AST types, and without the printer.
 
 ```ts
 import { postgres, type Stmt } from "@parser-kit/sql/postgres/parser";
