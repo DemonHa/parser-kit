@@ -387,7 +387,7 @@ Measured with vitest bench against `@dbml/core` 13.1.1 and `@dbml/parse` 13.1.1,
 
 - **Like for like** is the `@dbml/parse` column: its compiler's lex and parse stage, which builds a syntax tree and collects syntax errors but doesn't validate or bind. The bench skips that stage's front-matter re-lex, which a real `@dbml/core` call pays, so the ratio there is conservative.
 - **`Parser.parse`** is what a `@dbml/core` user calls. It also validates, binds and builds its model, so it is not like for like; it is shown for scale.
-- **Cost per KB** is about 230–330 µs in the runs above, flat from 23 KB to 463 KB. A single long string or backtick expression (about 500 KB each in the bench) lexes in linear time, about even with `@dbml/parse`.
+- **Cost per KB** is about 230–330 µs in the runs above, flat from 23 KB to 463 KB. On a single long string or backtick expression (about 500 KB each in the bench), the two parsers are about even.
 - **`diagnose`** costs what `parse` costs on valid input, and is about 1.6–2.4× faster than `@dbml/parse`'s recovering parse stage on input with syntax errors.
 
 From a clone of the repository root: `pnpm vitest bench --run packages/dbml/bench`.

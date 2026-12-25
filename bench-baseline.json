@@ -3034,7 +3034,7 @@
           ]
         },
         {
-          "fullName": "packages/dbml/bench/dbml.large.bench.ts > one 508 KB note string",
+          "fullName": "packages/dbml/bench/dbml.large.bench.ts > one long note string",
           "benchmarks": [
             {
               "id": "-1773707822_5_0",
@@ -3089,7 +3089,7 @@
           ]
         },
         {
-          "fullName": "packages/dbml/bench/dbml.large.bench.ts > one 498 KB backtick expression",
+          "fullName": "packages/dbml/bench/dbml.large.bench.ts > one long backtick expression",
           "benchmarks": [
             {
               "id": "-1773707822_6_0",

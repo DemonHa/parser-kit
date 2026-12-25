@@ -81,7 +81,7 @@ SCHEMAS.forEach((schema, i) => {
 }
 
 // --- long tokens ---
-describe(`one ${kb(LONG_NOTE).toFixed(0)} KB note string`, () => {
+describe("one long note string", () => {
   bench("@parser-kit/dbml", () => {
     dbml.parse(LONG_NOTE);
   });
@@ -89,7 +89,7 @@ describe(`one ${kb(LONG_NOTE).toFixed(0)} KB note string`, () => {
     incumbentParse(LONG_NOTE);
   });
 });
-describe(`one ${kb(LONG_EXPRESSION).toFixed(0)} KB backtick expression`, () => {
+describe("one long backtick expression", () => {
   bench("@parser-kit/dbml", () => {
     dbml.parse(LONG_EXPRESSION);
   });
