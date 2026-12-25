@@ -2,6 +2,7 @@ import { stripSpans } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
 import { dbml } from "../src/index";
 import { type DbmlModel, resolve } from "../src/resolve/index";
+import { type FileScope, resolveWith } from "../src/resolve/resolve";
 import { at, span } from "./helpers";
 
 // `resolve()` on single documents: the model it builds and the errors it
@@ -1445,6 +1446,33 @@ describe("resolve: records values @dbml/core keeps no value for", () => {
   });
 });
 
+describe("resolve: one resolution's state", () => {
+  it("keeps each source's path when another resolve() runs while it resolves", () => {
+    const doc = dbml.parse("Table a {\n  id int\n}\nTable b {\n  id int [note: 'n']\n}\nRef: a.id > b.id\n");
+    let inner = false;
+    const scope: FileScope = {
+      pathOf: () => "/a.dbml",
+      imported: () => false,
+      rename: () => {
+        // A callback that resolves another document while this one resolves.
+        if (!inner) {
+          inner = true;
+          resolve(dbml.parse("Table x {\n  id int\n}\n"));
+        }
+        return undefined;
+      },
+    };
+    const model = resolveWith(doc, () => {}, scope);
+    expect(inner).toBe(true);
+    const tables = model.schemas.flatMap((schema) => schema.tables);
+    const paths = [
+      ...tables.flatMap((table) => [table.source.path, ...table.columns.map((column) => column.source.path)]),
+      ...model.refs.map((ref) => ref.source.path),
+    ];
+    expect(paths).toEqual(Array(paths.length).fill("/a.dbml"));
+  });
+});
+
 describe("resolve: workspaces", () => {
   /** `files` loaded from the first, then resolved. */
   const workspace = (files: Record<string, string>) => {
@@ -1468,6 +1496,26 @@ describe("resolve: workspaces", () => {
     expect(doc.refs.map((ref) => [ref.endpoints.map((end) => end.table), ref.source.path])).toEqual([
       [["posts", "u"], "/main.dbml"],
     ]);
+  });
+
+  it("keeps the declaration an earlier pass found when a list import's alias fallback is later matched by name, as @dbml/core does", () => {
+    // `a` re-exports `T` from `b`, where `T` is first `Table x as T` and later also a `reuse` of `c`'s `T`.
+    const { model, errors } = workspace({
+      "/e.dbml": "use { table T } from './a'\nRef: T.id > T.id2\n",
+      "/a.dbml": "reuse { table T } from './b'\n",
+      "/b.dbml": "Table x as T {\n  id int\n  bx int\n}\nreuse { table T } from './c'\n",
+      "/c.dbml": "Table T {\n  id int\n  id2 int\n}\n",
+    });
+    // As in `@dbml/core` 13.1.1: the entry sees `b`'s `x` (so `T.id2` doesn't exist), and `b` has a conflict.
+    // This is the alias corner D2 keeps pinned: a `@dbml/core` upgrade that reads it differently shows here.
+    expect(
+      model.schemas.flatMap((schema) =>
+        schema.tables.map((table) => [table.source.path, table.columns.map((c) => c.name)]),
+      ),
+    ).toEqual([["/b.dbml", ["id", "bx"]]]);
+    const found = errors.map(({ path, error }) => [path, error.msg]);
+    expect(found).toContainEqual(["/e.dbml", 'Column "id2" does not exist in table "T"']);
+    expect(found).toContainEqual(["/b.dbml", 'Table alias "T" is already a name in use']);
   });
 
   it("sees what use imports, but passes on only what reuse imports", () => {

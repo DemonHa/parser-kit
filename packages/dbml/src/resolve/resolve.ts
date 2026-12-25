@@ -99,19 +99,10 @@ export interface FileScope {
 }
 
 /** Resolves `doc`, reporting through `report`; with a `scope`, as one file of a workspace. */
-export const resolveWith = (doc: DbmlDocument, report: Report, scope?: FileScope): DbmlModel => {
-  pathOf = scope ? (position) => scope.pathOf(position) : () => null;
-  try {
-    return new Resolver(doc, report, scope).run();
-  } finally {
-    pathOf = () => null;
-  }
-};
+export const resolveWith = (doc: DbmlDocument, report: Report, scope?: FileScope): DbmlModel =>
+  new Resolver(doc, report, scope).run();
 
 export type Report = (msg: string, span: Span) => void;
-
-/** The file a position is in, while a workspace file resolves; `null` for a single document. */
-let pathOf: (position: Position) => string | null = () => null;
 
 /**
  * A copy of an AST value or span, so the model shares no object with the tree:
@@ -119,7 +110,8 @@ let pathOf: (position: Position) => string | null = () => null;
  */
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
-const source = (span: Span): ModelSource => ({ path: pathOf(span.start), span: copy(span) });
+/** An entity's source: the span copied, and the file it is in (`null` for a single document). */
+type Source = (span: Span) => ModelSource;
 
 const key = (schema: string, name: string) => `${schema}\0${name}`;
 
@@ -173,6 +165,9 @@ class Resolver {
     private readonly report: Report,
     private readonly scope?: FileScope,
   ) {}
+
+  /** The source of an entity at `span`, in this resolution's file. */
+  private readonly source: Source = (span) => ({ path: this.scope?.pathOf(span.start) ?? null, span: copy(span) });
 
   /** How a name written at `at` reads in this file (see `FileScope.rename`); unchanged in a single document. */
   private seen(kind: DeclarationKind, schema: string | null, name: string, at: Position) {
@@ -349,7 +344,7 @@ class Resolver {
         );
         continue;
       }
-      values.push({ name: value.name.value, note: noteOf(value.settings), source: source(value.span) });
+      values.push({ name: value.name.value, note: noteOf(value.settings), source: this.source(value.span) });
     }
     if (element.values.length === 0) this.report(`Enum ${display(schema, name)} has no values`, element.name.span);
     const entry: ModelEnum = {
@@ -357,7 +352,7 @@ class Resolver {
       name,
       alias: element.alias?.value ?? null,
       values,
-      source: source(element.span),
+      source: this.source(element.span),
     };
 
     if (this.enums.has(key(schema, name)) || (schema === PUBLIC && this.enumAliases.has(name))) {
@@ -410,9 +405,9 @@ class Resolver {
         checks: [],
         note: null,
         headerColor: null,
-        properties: customProperties(table.settings, ["headercolor"]),
+        properties: customProperties(this.source, table.settings, ["headercolor"]),
         records: null,
-        source: source(table.span),
+        source: this.source(table.span),
       },
     };
     this.tables.set(key(schema, name), entry);
@@ -557,7 +552,7 @@ class Resolver {
     // lose their own flag. A column the table shadows still counts for its
     // partial's index, as `@dbml/core` builds it.
     const bodyIndexes = (items: readonly TableItem[], partial: string | null, span: Span): ModelIndex[] => {
-      const result = indexes(items);
+      const result = indexes(items, this.source);
       const pk = items.filter((item): item is Column => item.type === "column" && isPk(item));
       const names = [...new Set(pk.map((column) => column.name.value))];
       if (names.length < 2) return result;
@@ -568,7 +563,7 @@ class Resolver {
         unique: false,
         pk: true,
         note: null,
-        source: source(span),
+        source: this.source(span),
       });
       for (const column of table.columns)
         if (column.partial === partial && names.includes(column.name)) column.pk = false;
@@ -580,12 +575,12 @@ class Resolver {
     ];
     table.checks = [
       ...partialBodies.flatMap((partial) =>
-        checks(partial.items).map((check) => ({
+        checks(partial.items, this.source).map((check) => ({
           ...check,
           name: check.name === null ? null : `${table.name}.${check.name}`,
         })),
       ),
-      ...checks(ast.items),
+      ...checks(ast.items, this.source),
     ];
     const fromPartials = <T>(pick: (partial: TablePartial) => T | null): T | null =>
       partialBodies.map(pick).find((value) => value !== null) ?? null;
@@ -624,11 +619,11 @@ class Resolver {
       note: noteOf(settings),
       checks: settingsOf(settings, "check").map((check) => ({
         expression: check.expression.value,
-        source: source(check.span),
+        source: this.source(check.span),
       })),
-      properties: customProperties(settings, []),
+      properties: customProperties(this.source, settings, []),
       partial,
-      source: source(column.span),
+      source: this.source(column.span),
     };
   }
 
@@ -705,9 +700,9 @@ class Resolver {
         rows: records.rows.map((row) => ({
           fields: copy(row.fields),
           values: row.fields.map((field, index) => recordValue(field, byName.get(columns[index] ?? ""))),
-          source: source(row.span),
+          source: this.source(row.span),
         })),
-        source: source(records.span),
+        source: this.source(records.span),
       };
       table.records = block;
     }
@@ -780,8 +775,8 @@ class Resolver {
             color: this.color(settings, "color"),
             inactive: settings.some((setting) => setting.kind === "inactive"),
             note: noteOf(settings),
-            properties: customProperties(settings, ["color"]),
-            source: source(element.span),
+            properties: customProperties(this.source, settings, ["color"]),
+            source: this.source(element.span),
           },
           element.span,
           false,
@@ -808,7 +803,7 @@ class Resolver {
             inactive: false,
             note: null,
             properties: [],
-            source: source(setting.span),
+            source: this.source(setting.span),
           };
           if (partial) injected.push([ref, setting.span]);
           else add(ref, setting.span);
@@ -905,7 +900,7 @@ class Resolver {
       dep.edges = ends.map(([up, down, span]) => ({
         upstream: modelDepEnd(up),
         downstream: modelDepEnd(down),
-        source: source(span),
+        source: this.source(span),
       }));
       deps.push(dep);
       if (element) this.depOf.set(element, dep);
@@ -945,7 +940,7 @@ class Resolver {
         note: null,
         color: null,
         properties: [],
-        source: source(setting.span),
+        source: this.source(setting.span),
       };
       add(dep, [[up, down, setting.span]], null, false);
     };
@@ -996,7 +991,7 @@ class Resolver {
       note: null,
       color: null,
       properties: [],
-      source: source(element.span),
+      source: this.source(element.span),
     };
     const seen = new Set<string>();
     const once = (name: string, span: Span) => {
@@ -1012,7 +1007,7 @@ class Resolver {
         return;
       }
       if (name === "color" && value.kind === "color") dep.color = value.value;
-      else dep.properties.push({ name, value: copy(value), origin: "setting", source: source(span) });
+      else dep.properties.push({ name, value: copy(value), origin: "setting", source: this.source(span) });
     };
     const settings = (list: readonly Setting[]) => {
       for (const setting of list) {
@@ -1049,7 +1044,7 @@ class Resolver {
         stickyNotes: null,
         tableGroups: null,
         schemas: null,
-        source: source(view.span),
+        source: this.source(view.span),
       };
       // A `*` line shows everything only as the body's one line, as `@dbml/core` reads it.
       entry.all = view.blocks.length === 1 && view.blocks[0]!.type === "all";
@@ -1165,7 +1160,7 @@ class Resolver {
         name: item.key.value,
         value: copy(value),
         origin: "metadata",
-        source: source(item.span),
+        source: this.source(item.span),
       };
       const index = target.properties.findIndex((other) => other.name.toLowerCase() === name);
       if (index >= 0) target.properties[index] = property;
@@ -1286,7 +1281,7 @@ class Resolver {
     const properties: ModelProject["properties"] = [];
     for (const item of project.items) {
       if (item.type === "note") note = item.value.value;
-      else properties.push({ name: item.key.value, value: item.value.value, source: source(item.span) });
+      else properties.push({ name: item.key.value, value: item.value.value, source: this.source(item.span) });
     }
     return {
       name: project.name?.value ?? null,
@@ -1294,7 +1289,7 @@ class Resolver {
         last(properties.filter((property) => property.name.toLowerCase() === "database_type"))?.value ?? null,
       note,
       properties,
-      source: source(project.span),
+      source: this.source(project.span),
     };
   }
 
@@ -1336,9 +1331,9 @@ class Resolver {
         name,
         note: bodyNote(group.items, group.settings),
         color: this.color(group.settings, "color"),
-        properties: customProperties(group.settings, ["color"]),
+        properties: customProperties(this.source, group.settings, ["color"]),
         tables,
-        source: source(group.span),
+        source: this.source(group.span),
       };
       result.push(entry);
       this.groups.set(name, entry);
@@ -1359,8 +1354,8 @@ class Resolver {
         name,
         content: note.value.value,
         color,
-        properties: customProperties(note.settings, ["color"]),
-        source: source(note.span),
+        properties: customProperties(this.source, note.settings, ["color"]),
+        source: this.source(note.span),
       };
       result.push(entry);
       const schema = note.name.schema?.value ?? null;
@@ -1551,7 +1546,7 @@ const settingText = (settings: readonly Setting[], name: string, valid: (text: s
 };
 
 /** The custom properties among `settings`, named in lowercase; `known` lists the keys that aren't custom. */
-const customProperties = (settings: readonly Setting[], known: readonly string[]): ModelProperty[] => {
+const customProperties = (source: Source, settings: readonly Setting[], known: readonly string[]): ModelProperty[] => {
   const result: ModelProperty[] = [];
   for (const setting of settingsOf(settings, "property"))
     if (!known.includes(setting.key.value))
@@ -1591,7 +1586,7 @@ const partialColumns = (partial: TablePartial): Column[] => {
 const indexColumns = (entry: IndexEntry) =>
   entry.fields.flatMap((field) => (field.kind === "composite" ? field.columns : [field]));
 
-const indexes = (items: readonly TableItem[]): ModelIndex[] =>
+const indexes = (items: readonly TableItem[], source: Source): ModelIndex[] =>
   items.flatMap((item) =>
     item.type === "indexes"
       ? item.entries.map((entry) => ({
@@ -1610,7 +1605,7 @@ const indexes = (items: readonly TableItem[]): ModelIndex[] =>
       : [],
   );
 
-const checks = (items: readonly TableItem[]): ModelCheck[] =>
+const checks = (items: readonly TableItem[], source: Source): ModelCheck[] =>
   items.flatMap((item) =>
     item.type === "checks"
       ? item.entries.map((entry) => ({
