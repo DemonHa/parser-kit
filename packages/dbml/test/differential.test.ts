@@ -532,12 +532,28 @@ const SEMANTIC_ONLY: { code: number; dbml: string }[] = [
   { code: 4000, dbml: "Table a {\n  id int\n}\nMetadata Column a {\n  k: 1\n}\n" },
   { code: 3097, dbml: "Table a {\n  id int\n}\nDiagramView v {\n  Tables {\n    a\n    a\n  }\n}\n" },
   { code: 3003, dbml: "DiagramView v {}\nDiagramView v {}\n" },
+  // A colour token whose digits aren't 3 or 6 hex: `resolve()` checks it.
+  { code: 3076, dbml: "Table t [headercolor: #3a5x] {\n  id int\n}\n" },
+  { code: 3076, dbml: "Table t [headercolor: #11223344] {\n  id int\n}\n" },
+  { code: 3037, dbml: "Table a {\n  id int\n}\nTable b {\n  id int\n}\nRef: a.id > b.id [color: #12]\n" },
+  { code: 5011, dbml: "Table a {\n  id int\n}\nMetadata Table a {\n  headercolor: #ffff\n}\n" },
 ];
 
 describe("differential: semantic-only errors are accepted here", () => {
   it.each(SEMANTIC_ONLY.map((sample) => [sample.code, sample.dbml] as const))("%i: %j", (_, source) => {
     expect(accepts(source)).toBe(true);
     expect(coreVerdict(source)).toBe("invalid");
+  });
+
+  it("still counts a value that isn't a colour at all as a syntax error, rejected by both", () => {
+    for (const source of [
+      "Table t [headercolor: red] {\n  id int\n}\n",
+      "Table t [headercolor: 1] {\n  id int\n}\n",
+      "Table a {\n  id int\n}\nTable b {\n  id int\n}\nRef: a.id > b.id [color: red]\n",
+    ]) {
+      expect(accepts(source)).toBe(false);
+      expect(coreVerdict(source)).toBe("rejects");
+    }
   });
 });
 
