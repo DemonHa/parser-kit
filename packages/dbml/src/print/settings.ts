@@ -3,8 +3,19 @@
 // and how each setting is written.
 import { type Doc, definePrinter } from "@parser-kit/core/print";
 import type { Endpoint, Relation, Setting } from "../ast";
-import { notYet, parenList, settingsList, unprintable } from "./context";
-import { bareKey, expression, name, POSITIONS, qualified, string, type ValuePosition, value } from "./values";
+import { parenList, settingsList, unprintable } from "./context";
+import {
+  arrow,
+  bareKey,
+  dottedPath,
+  expression,
+  name,
+  POSITIONS,
+  qualified,
+  string,
+  type ValuePosition,
+  value,
+} from "./values";
 
 type Kind = Setting["kind"];
 
@@ -21,6 +32,8 @@ export interface SettingsContext {
   kinds: readonly Kind[];
   /** Known keys stored as a `property` with the key lowercased, and what their value is. */
   known?: Readonly<Record<string, ValuePosition>>;
+  /** What a custom property's value may be, when not `POSITIONS.custom` (a Dep's). */
+  customValue?: ValuePosition;
   /** Whether a `note:` value is dedented (every context but an index). */
   noteDedented: boolean;
   /** A column: `pk` and `unique` may stand bare after the type. */
@@ -119,6 +132,16 @@ export const CONTEXTS = {
     known: { name: POSITIONS.string },
     noteDedented: true,
   }),
+  dep: ctx({
+    display: "a Dep",
+    flags: [],
+    values: ["note", "color"],
+    custom: true,
+    kinds: ["note", "property"],
+    known: { color: POSITIONS.color },
+    customValue: POSITIONS.depValue,
+    noteDedented: true,
+  }),
   records: ctx({
     display: "a records block",
     flags: ["example"],
@@ -177,7 +200,7 @@ const property = (s: Extract<Setting, { kind: "property" }>): Doc => {
     );
   }
   if (!context.custom) unprintable("bad-setting", `${context.display} takes no custom properties`, s);
-  return [key, ": ", value(s.value, POSITIONS.custom)];
+  return [key, ": ", value(s.value, context.customValue ?? POSITIONS.custom)];
 };
 
 const printSetting = definePrinter<Setting>()("kind", {
@@ -195,7 +218,7 @@ const printSetting = definePrinter<Setting>()("kind", {
   default: (s) => ["default: ", value(s.value, POSITIONS.default)],
   note: (s) => ["note: ", string(s.value, { note: context.noteDedented })],
   ref: (s) => ["ref: ", relation(s.relation), " ", endpoint(s.target, false)],
-  dep: (s) => notYet("The dep setting", s),
+  dep: (s) => ["dep: ", arrow(s.arrow, s), " ", dottedPath(s.target.path, s.target, "A Dep endpoint")],
   action: (s) => {
     if (s.on !== "delete" && s.on !== "update")
       unprintable("bad-setting", "A referential action is on delete or update", s);

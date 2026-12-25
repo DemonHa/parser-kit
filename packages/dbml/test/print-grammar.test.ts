@@ -5,21 +5,27 @@ import { describe, expect, it } from "vitest";
 import type { DbmlDocument, Setting, Value } from "../src/ast";
 import { COLUMN_SETTINGS, PARTIAL_COLUMN_SETTINGS } from "../src/grammar/column";
 import type { SettingsSpec } from "../src/grammar/common";
+import { DEP_SETTINGS } from "../src/grammar/dep";
+import { CATEGORIES } from "../src/grammar/diagram-view";
 import { ENUM_VALUE_SETTINGS } from "../src/grammar/enum";
 import { TABLE_GROUP_SETTINGS } from "../src/grammar/group";
 import { CHECK_SETTINGS, INDEX_SETTINGS } from "../src/grammar/indexes";
+import { KNOWN_KEYS, TARGETS } from "../src/grammar/metadata";
 import { STICKY_NOTE_SETTINGS } from "../src/grammar/note";
 import { TABLE_PARTIAL_SETTINGS } from "../src/grammar/partial";
 import { ELEMENT_KEYS } from "../src/grammar/project";
 import { RECORDS_SETTINGS } from "../src/grammar/records";
 import { REF_SETTINGS } from "../src/grammar/ref";
 import { TABLE_SETTINGS } from "../src/grammar/table";
+import { KINDS } from "../src/grammar/use";
 import { dbml, dbmlLexer } from "../src/index";
 import { PROJECT_RESERVED_KEYS } from "../src/print/elements";
 import { stringify } from "../src/print/index";
+import { CATEGORY, KIND, METADATA_KEYS, TARGET } from "../src/print/lineage";
 import { CONTEXTS, type SettingsContext } from "../src/print/settings";
+import { POSITIONS as PRINT_POSITIONS } from "../src/print/values";
 import { isBareWord } from "../src/text";
-import { NAMES, reasonOf, roundTrip } from "./print-helpers";
+import { NAMES, reasonOf, roundTrip, shape } from "./print-helpers";
 
 // Keeps the printer in step with the grammar it reads only from tests: its
 // settings contexts against the grammar's `SettingsSpec`s, which settings and
@@ -41,6 +47,7 @@ const SPECS: [keyof typeof CONTEXTS, SettingsSpec][] = [
   ["index", INDEX_SETTINGS],
   ["check", CHECK_SETTINGS],
   ["records", RECORDS_SETTINGS],
+  ["dep", DEP_SETTINGS],
 ];
 
 describe("settings contexts", () => {
@@ -65,6 +72,7 @@ const TEMPLATES: Record<keyof typeof CONTEXTS, [string, (tree: Any) => Setting[]
   index: ["Table t {\n id int\n indexes {\n  id S\n }\n}", (t) => t.elements[0].items[1].entries[0].settings],
   check: ["Table t {\n id int\n checks {\n  `x` S\n }\n}", (t) => t.elements[0].items[1].entries[0].settings],
   records: ["records t(a) S {\n 1\n}", (t) => t.elements[0].settings],
+  dep: ["Dep d S: a.b -> c.d", (t) => t.elements[0].settings],
 };
 
 const SAMPLES = [
@@ -119,7 +127,7 @@ describe("settings each context takes", () => {
       const tree = parses(template.replace("S", `[${sample}]`));
       if (tree === null) continue;
       const reason = reasonOf(() => stringify(tree));
-      if (reason !== null && reason !== "not-yet-printable") problems.push(`${sample}: parses, but throws ${reason}`);
+      if (reason !== null) problems.push(`${sample}: parses, but throws ${reason}`);
     }
     for (const node of nodes) {
       const tree = dbml.parse(template.replace("S", "")) as Any;
@@ -154,6 +162,9 @@ describe("values each position takes", () => {
       (t) => t.elements[0].items[1].entries[0].settings[0],
     ],
     typeArg: ["Table t {\n id varchar(V)\n}", (t) => ({ value: t.elements[0].items[0].dataType.args[0] })],
+    depSetting: ["Dep d [k: V]: a -> b", (t) => t.elements[0].settings[0]],
+    depBody: ["Dep d {\n a -> b\n k: V\n}", (t) => t.elements[0].items[1]],
+    metadataCustom: ["Metadata Table t {\n k: V\n}", (t) => t.elements[0].items[0]],
   };
   const VALUES = [
     "'s'",
@@ -170,6 +181,8 @@ describe("values each position takes", () => {
     "word",
     "e.v",
     "s.e.v",
+    "two words",
+    "true x",
   ];
 
   const nodes: Value[] = [];
@@ -199,8 +212,21 @@ describe("values each position takes", () => {
       if (name === "typeArg") tree.elements[0].items[0].dataType.args[0] = node;
       else at(tree).value = node;
       if (reasonOf(() => stringify(tree)) !== null) continue;
-      const problem = roundTrip(tree, {});
-      if (problem !== null) problems.push(`${JSON.stringify(node)}: prints but ${problem}`);
+      // A name that can't stand bare where a single name goes is quoted (the
+      // documented normalisation), so it reads back with `quoted: true`.
+      const words = name === "depSetting" || name === "depBody";
+      const quotes =
+        !words && node.kind === "identifier" && node.value.quoted !== true && !isBareWord(node.value.value);
+      const expected = structuredClone(tree) as Any;
+      if (quotes) {
+        const ident = name === "typeArg" ? expected.elements[0].items[0].dataType.args[0] : at(expected).value;
+        ident.value.quoted = true;
+      }
+      const text = stringify(tree);
+      const back = parses(text);
+      if (back === null || shape(back) !== shape(expected) || stringify(back) !== text) {
+        problems.push(`${JSON.stringify(node)}: prints but doesn't read back the same:\n${text}`);
+      }
     }
     expect(problems).toEqual([]);
   });
@@ -246,4 +272,37 @@ it("imports nothing from the lexer or the grammar at run time in src/print", () 
     }
   }
   expect(bad).toEqual([]);
+});
+
+describe("Dep, DiagramView, Metadata and use keywords", () => {
+  it("writes each DiagramView category as a keyword the grammar reads back as it", () => {
+    for (const [category, keyword] of Object.entries(CATEGORY))
+      expect(CATEGORIES[keyword.toLowerCase()]).toBe(category);
+    expect(Object.keys(CATEGORY).sort()).toEqual([...new Set(Object.values(CATEGORIES))].sort());
+  });
+
+  it("writes each Metadata target as a keyword the grammar reads back as it", () => {
+    for (const [target, keyword] of Object.entries(TARGET)) expect(TARGETS[keyword.toLowerCase()]).toBe(target);
+    expect(Object.keys(TARGET).sort()).toEqual([...new Set(Object.values(TARGETS))].sort());
+  });
+
+  it("writes each import kind as a word the grammar reads back as it", () => {
+    for (const [kind, word] of Object.entries(KIND)) expect(KINDS[word.toLowerCase()]).toBe(kind);
+    expect(Object.keys(KIND).sort()).toEqual([...new Set(Object.values(KINDS))].sort());
+  });
+
+  it("knows each Metadata target's known keys and what their values are", () => {
+    const POSITION = {
+      string: PRINT_POSITIONS.string,
+      color: PRINT_POSITIONS.color,
+      "color or none": PRINT_POSITIONS.colorOrNone,
+    };
+    const expected = Object.fromEntries(
+      Object.entries(KNOWN_KEYS).map(([target, keys]) => [
+        target,
+        Object.fromEntries(Object.entries(keys).map(([key, type]) => [key, POSITION[type]])),
+      ]),
+    );
+    expect(METADATA_KEYS).toEqual(expected);
+  });
 });

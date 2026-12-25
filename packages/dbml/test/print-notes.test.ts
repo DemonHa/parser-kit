@@ -24,8 +24,14 @@ const DEDENTED = [
   "TablePartial p [note: 'NOTE'] {\n id int\n}",
   "Project {\n Note: 'NOTE'\n}",
   "Note n {\n 'NOTE'\n}",
+  "Dep d [note: 'NOTE']: a -> b [note: 'NOTE']",
+  "Dep d {\n a -> b [note: 'NOTE']\n Note: 'NOTE'\n Note {\n  'NOTE'\n }\n}",
 ];
-const KEPT = ["Table t {\n id int\n indexes {\n  id [note: 'NOTE']\n }\n}", "Note n [note: 'NOTE'] {\n 'x'\n}"];
+const KEPT = [
+  "Table t {\n id int\n indexes {\n  id [note: 'NOTE']\n }\n}",
+  "Note n [note: 'NOTE'] {\n 'x'\n}",
+  "Metadata Table t {\n note: 'NOTE'\n}",
+];
 
 const FIXED = ["  x", "\nx", "x\n", "  ", "\n  ", "", "a\n\n  b\n", "x", "  a\n b", "\ta\n\tb", "'''", "a'", "\\", "`"];
 

@@ -5,10 +5,9 @@ import { type Doc, hardline, indent, join, list } from "@parser-kit/core/print";
 
 /**
  * Thrown for a tree the printer can't write so that it reads back the same: a
- * shape the parser can't produce (a hand-built value that no DBML text gives),
- * or, until the printer covers it, a kind it doesn't print yet. `node` is the
- * offending node; `reason` is a short, stable code (`bad-number`,
- * `note-dedent`, `bad-setting`, `not-yet-printable`, …) to match on.
+ * shape the parser can't produce (a hand-built value that no DBML text gives).
+ * `node` is the offending node; `reason` is a short, stable code
+ * (`bad-number`, `note-dedent`, `bad-setting`, …) to match on.
  */
 export class NotPrintableError extends Error {
   readonly node: unknown;
@@ -24,11 +23,6 @@ export class NotPrintableError extends Error {
 /** Throw `NotPrintableError`. */
 export function unprintable(reason: string, message: string, node: unknown): never {
   throw new NotPrintableError(reason, message, node);
-}
-
-/** Throw `NotPrintableError` for a kind the printer doesn't print yet. */
-export function notYet(what: string, node: unknown): never {
-  return unprintable("not-yet-printable", `${what} is not yet printable`, node);
 }
 
 interface State {

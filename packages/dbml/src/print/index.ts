@@ -75,7 +75,7 @@ export const stringify = (node: StringifyInput, options?: StringifyOptions): str
     let end = "";
     if (n.type === "document") {
       doc = documentDoc(n);
-      end = n.elements.length > 0 ? "\n" : "";
+      end = n.elements.length > 0 || n.frontMatter !== undefined ? "\n" : "";
     } else if (TABLE_ITEMS.has(n.type) || (n.type === "records" && n.table === null)) {
       doc = tableItem(n as TableItem, "any");
     } else {

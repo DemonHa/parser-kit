@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { dbml } from "../src/index";
 import { stringify } from "../src/print/index";
 import { CORPUS } from "./corpus";
-import { PRINT_PENDING, roundTrip } from "./print-helpers";
+import { roundTrip } from "./print-helpers";
 import { WORKSPACE_CORPUS } from "./workspace-corpus";
 
 // Exact output, construct by construct. The round trip over the corpora is in
@@ -191,14 +191,58 @@ describe("constructs", () => {
   });
 });
 
+describe("Dep, DiagramView, Metadata, use and front matter", () => {
+  it("prints Deps in their form, with settings, notes and properties", () => {
+    expect(print("Dep d [color: #fff, owner: data team]: s.t.c -> u [lag: 2]")).toBe(
+      "Dep d [color: #fff, owner: data team]: s.t.c -> u [lag: 2]\n",
+    );
+    expect(print("Dep: a <- b")).toBe("Dep: a <- b\n");
+    expect(
+      print("Dep {\n a -> b [note: 'x']\n Note: 'n'\n color: #abc\n tier: gold silver\n ok: true\n gone: null\n}"),
+    ).toBe(
+      "Dep {\n  a -> b [note: 'x']\n  Note: 'n'\n  color: #abc\n  tier: gold silver\n  ok: true\n  gone: null\n}\n",
+    );
+  });
+
+  it("prints the dep setting on tables and columns", () => {
+    expect(print("Table t [dep: <- s.raw] {\n a int [dep: -> u.b]\n}")).toBe(
+      "Table t [dep: <- s.raw] {\n  a int [dep: -> u.b]\n}\n",
+    );
+  });
+
+  it("prints DiagramViews with their blocks, * lines and empty blocks", () => {
+    expect(print("DiagramView v {\n *\n Tables {\n  s.t\n  *\n }\n Schemas {}\n}")).toBe(
+      "DiagramView v {\n  *\n  Tables {\n    s.t\n    *\n  }\n  Schemas {}\n}\n",
+    );
+  });
+
+  it("prints Metadata with its target keyword and known keys", () => {
+    expect(print("metadata column s.t.c {\n NOTE: 'x'\n pii: true\n}\nMetadata note n {\n color: none\n}")).toBe(
+      "Metadata Column s.t.c {\n  note: 'x'\n  pii: true\n}\n\nMetadata Note n {\n  color: none\n}\n",
+    );
+  });
+
+  it("prints use and reuse, everything or a list", () => {
+    expect(
+      print("use * from './a'\nreuse {\n TablePartial p as q\n schema s\n} from '''./b'''\nuse {} from './c'"),
+    ).toBe("use * from './a'\n\nreuse {\n  tablepartial p as q\n  schema s\n} from '''./b'''\n\nuse {} from './c'\n");
+  });
+
+  it("prints front matter first, quoting a value its reader would trim", () => {
+    expect(print("---\ntitle:   My DB  \nk: ' padded '\nq: \"a\n---\nTable t {\n id int\n}")).toBe(
+      '---\ntitle: My DB\nk: " padded "\nq: a\n---\n\nTable t {\n  id int\n}\n',
+    );
+    expect(print("---\n---\n")).toBe("---\n---\n");
+    expect(roundTrip(dbml.parse("---\nk: ' padded '\nq: \"a\n---\n"), { indent: "\t" })).toBeNull();
+  });
+});
+
 describe("golden", () => {
   it("prints the corpus to byte-identical text", async () => {
-    const entries = [...CORPUS, ...WORKSPACE_CORPUS]
-      .filter(({ name }) => !PRINT_PENDING.has(name))
-      .map(({ name, dbml: source }) => {
-        const tree = dbml.parse(source);
-        return { name, default: stringify(tree), tab: stringify(tree, { indent: "\t" }) };
-      });
+    const entries = [...CORPUS, ...WORKSPACE_CORPUS].map(({ name, dbml: source }) => {
+      const tree = dbml.parse(source);
+      return { name, default: stringify(tree), tab: stringify(tree, { indent: "\t" }) };
+    });
     await expect(`${JSON.stringify(entries, null, 2)}\n`).toMatchFileSnapshot("./print.golden.json");
   });
 });
