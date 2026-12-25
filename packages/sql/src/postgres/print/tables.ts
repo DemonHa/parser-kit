@@ -3,7 +3,8 @@
 // action, ALTER … ALL IN TABLESPACE, and CREATE / ALTER INDEX.
 //
 // The element printers (`tableElements`, `partitionBound`) are exported for
-// CREATE FOREIGN TABLE, which takes the same elements and bounds.
+// CREATE FOREIGN TABLE, which takes the same elements and bounds, and
+// `alterAction` for ALTER VIEW and ALTER DOMAIN, which share its actions.
 import { type Doc, group, indent, line } from "@parser-kit/core/print";
 import type {
   AlterAction,

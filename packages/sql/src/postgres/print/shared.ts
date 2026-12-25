@@ -36,7 +36,6 @@ import { typeName } from "./types";
 // --- RelationOption ---
 
 const BARE_WORD = /^[a-z_][a-z0-9_$]*$/;
-// PG's reserved words: RESERVED less those, and the two it reads as functions bare.
 // PG's reserved words: RESERVED less the words PG doesn't reserve (its
 // type_func_name keywords, and SET), which its NonReservedWord admits bare, and
 // the two it reads as functions bare. VALUES, which PG doesn't reserve either,

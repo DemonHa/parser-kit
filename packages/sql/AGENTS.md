@@ -46,8 +46,8 @@ internals and grammar-authoring gotchas.
   (`print/shared.ts`) for the others to import, rather than in its own. SET,
   SHOW and RESET of every kind print through `shared.ts`'s `parameterSet` and
   `configTarget`, and ALTER VIEW and ALTER DOMAIN through `tables.ts`'s
-  `alterAction`; `context.ts` also holds the layout helpers every family uses
-  (`words`, `kwWords`). A keyword list the grammar already holds is imported
+  `alterAction`; `context.ts` also holds `words` (docs joined by spaces) and
+  `kwWords` (the keywords a camelCase tree value spells). A keyword list the grammar already holds is imported
   from `grammar.ts`, not copied: the parser bundle carries it anyway, so it
   costs the printer nothing.
   `format.ts` is `postgres.format`: it parses a script with

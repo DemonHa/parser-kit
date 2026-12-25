@@ -62,10 +62,6 @@ import {
 import { alterAction, partitionBound, tableElements } from "./tables";
 import { typeName } from "./types";
 
-// The option lists the family prints (WITH / SET / RESET of storage
-// parameters, publication and subscription options) take PG's def_elem: a
-// reserved word may stand bare as a name or a word value, and `=` is written.
-
 // --- layout ---
 
 /** `head clause clause …`: the clauses move to indented lines of their own when it doesn't fit. */
@@ -78,8 +74,6 @@ const stmt = (head: Doc, ...clauses: (Doc | null | false | undefined)[]): Doc =>
         .map((c) => [line, group(indent(c))]),
     ),
   ]);
-
-/** Keywords and docs separated by spaces, empty parts left out. */
 
 const ifNotExists = (on: boolean | undefined): Doc => (on === true ? kw("IF NOT EXISTS") : "");
 const ifExists = (on: boolean | undefined): Doc => (on === true ? kw("IF EXISTS") : "");
