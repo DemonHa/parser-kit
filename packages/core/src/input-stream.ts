@@ -87,19 +87,13 @@ export type Scan = (ascii: Uint8Array | null, test: (char: string) => boolean) =
 const SCANS = new WeakMap<object, [InputStream, Scan]>();
 
 /**
- * The scan of a stream createInputStream made, while the methods the lexer
- * calls are still the ones it was made with; otherwise undefined, and the
+ * The scan of a stream createInputStream made, while its `eof`, `peek` and
+ * `next` are still the ones it was made with; otherwise undefined, and the
  * caller goes through the stream's methods.
  */
 export const fastScan = (stream: InputStream): Scan | undefined => {
   const [own, scan] = SCANS.get(stream) ?? [];
-  return own &&
-    stream.next === own.next &&
-    stream.peek === own.peek &&
-    stream.eof === own.eof &&
-    stream.position === own.position &&
-    stream.snapshot === own.snapshot &&
-    stream.reload === own.reload
-    ? scan
-    : undefined;
+  // The scan stands in for a loop of eof()/peek()/next(), so those three must
+  // be the stream's own; the lexer still calls the others itself.
+  return own && stream.next === own.next && stream.peek === own.peek && stream.eof === own.eof ? scan : undefined;
 };

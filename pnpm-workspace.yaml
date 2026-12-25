@@ -39,6 +39,7 @@ catalog:
   fast-check: "^4.11.1"
 
   # The core lexer as published, which A1's differential tests compare the
-  # current lexer against (packages/core/test-support/lexer-compare.ts). Bump
-  # it to the release that ships the lexer the tests should match.
+  # current lexer against (packages/core/test-support/lexer-compare.ts). To move
+  # it to a later release, rename the alias everywhere it is used (see
+  # packages/core/AGENTS.md, "The lexer differentials").
   "@parser-kit/core-0.3.1": "npm:@parser-kit/core@0.3.1"

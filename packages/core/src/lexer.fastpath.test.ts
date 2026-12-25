@@ -10,7 +10,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { type LexSide, lexDifference } from "../test-support/lexer-compare";
 import * as ours from "./index";
-import { asciiTable } from "./lexer";
+import { asciiTable, readerStart, singlePunctuation } from "./lexer";
 
 type Kit = Pick<typeof ours, "defineLexer" | "readers">;
 
@@ -22,7 +22,7 @@ const makeLexer = ({ defineLexer, readers }: Kit) =>
   defineLexer({
     keywords: { type: "kw", words: ["select", "from", ["not", "null"], ["order", "by"]], caseInsensitive: true },
     identifier: { type: "id", start: /[\p{L}_]/u, part: /[\p{L}\p{M}_0-9]/u },
-    punctuation: { type: "punc", tokens: ["(", ")", ",", ";", ".", "::", ":", "<", "<=", "\u{1F600}", "\n"] },
+    punctuation: { type: "punc", tokens: ["(", ")", "{", ",", ";", ".", "::", ":", "<", "<=", "\u{1F600}", "\n"] },
     whitespace: " \t\r",
     readers: [
       readers.number("num", { signs: ["-"], exponent: true }),
@@ -53,19 +53,53 @@ const referenceSide: LexSide = {
   createInputStream: reference.createInputStream,
 };
 
-// Characters the lexer above treats differently, plus ones that only a
-// predicate or a case fold can tell apart (the Kelvin sign lowercases to `k`).
-const ALPHABET = [
-  ..."abcSELECTfromNOTnullOrderBy_09 \t\r\n()[],;.:<=+-*/!|&'$@#{}%^~\\\"`?",
-  "é",
-  "\u0301",
-  "\u212A",
-  "ß",
-  "\u{1F600}",
-  "\u{1D400}",
-  "\u00A0",
+// Text built from what the lexer above reads: keywords in any case and split
+// across whitespace, names with non-ASCII letters and marks (the Kelvin sign
+// lowercases to `k`), numbers, strings, comments, every punctuation and
+// operator, the readers' starts, `{ … }` for the inner mode, all the line
+// ends, and now and then a character nothing starts with.
+const PIECES = [
+  ..."select SELECT Select from FROM not NULL order BY".split(" "),
+  "not \t null",
+  "NOT\r\nNULL",
+  "order\tby",
+  "a",
+  "b_1",
+  "café",
+  "e\u0301",
+  "\u212Aelvin",
+  "12",
+  "-3.5e2",
+  "'it''s'",
+  "-- note",
+  "/* a /* b */ */",
+  "$v",
+  "@",
+  "#",
+  "+=",
+  "!|&",
+  "{ab, cd}",
+  "{x\n}",
+  ..."(){,;.:<",
+  "::",
+  "<=",
 ];
-const text = fc.array(fc.constantFrom(...ALPHABET), { maxLength: 60 }).map((cs) => cs.join(""));
+const SPACE = [" ", "", "\t", "\n", "\r\n", "\r", "  "];
+// An astral punctuation token or letter is read one UTF-16 unit at a time, so
+// it never matches and stops the text, the same on both sides: kept rare.
+const RARE = ["\u{1F600}", "x\u{1D400}", "%", "^", "~", "\\", '"', "`", "?", "[", "\u00A0", "\u0301"];
+const text = fc
+  .array(
+    fc.tuple(
+      fc.oneof(
+        { weight: 100, arbitrary: fc.constantFrom(...PIECES) },
+        { weight: 1, arbitrary: fc.constantFrom(...RARE) },
+      ),
+      fc.constantFrom(...SPACE),
+    ),
+    { maxLength: 25 },
+  )
+  .map((parts) => parts.map(([piece, space]) => piece + space).join(""));
 const RUNS = { seed: 20261225, numRuns: 1500 };
 
 describe("the lexer as 0.3.1 lexes", () => {
@@ -116,21 +150,39 @@ describe("the fast paths step aside", () => {
     expect(calls).toBeGreaterThan(sample.length / 2);
   });
 
-  for (const method of ["next", "peek", "eof", "position", "snapshot", "reload"] as const) {
+  // The scan stands in for a loop of eof()/peek()/next(). Each replacement
+  // changes what the stream says, and both lexers read the same replaced
+  // stream, so a fast path that skipped the replacement would lex differently.
+  const REPLACEMENTS = {
+    next: (f: () => string) => () => {
+      const c = f();
+      return c === "a" ? "b" : c;
+    },
+    // `#` can't continue a name, so the general path stops where a scan that
+    // bypassed peek() wouldn't.
+    peek: (f: () => string) => () => {
+      const c = f();
+      return c === "a" ? "#" : c;
+    },
+    // Ends the input in the middle of a name.
+    eof: (f: () => boolean, s: { peek(): string }) => () => f() || s.peek() === "b",
+    // Not bypassed by the scan, but still the stream's to answer.
+    position: (f: () => { row: number; col: number }) => () => ({ ...f(), col: f().col + 100 }),
+  } as const;
+  for (const [method, replace] of Object.entries(REPLACEMENTS)) {
     it(`for a stream whose \`${method}\` was replaced in place`, () => {
-      let calls = 0;
-      const replaced = (t: string) => {
-        const s = ours.createInputStream(t);
-        const original = s[method] as (...args: unknown[]) => unknown;
-        (s as unknown as Record<string, unknown>)[method] = (...args: unknown[]) => {
-          calls++;
-          return original(...args);
+      const replaced =
+        (create: (t: string) => unknown) =>
+        (t: string): unknown => {
+          const s = create(t) as Record<string, (...args: unknown[]) => unknown> & { peek(): string };
+          s[method] = (replace as (f: unknown, s: unknown) => (...args: unknown[]) => unknown)(s[method]!, s);
+          return s;
         };
-        return s;
-      };
-      const side = { lexer: oursSide.lexer, createInputStream: replaced };
-      expect(lexDifference(sample, side, referenceSide)).toBeUndefined();
-      expect(calls).toBeGreaterThan(0);
+      for (const t of ["a ab, cab", "select a -- c\n b", "a{aa}, b", "not null a"]) {
+        const ourSide = { lexer: oursSide.lexer, createInputStream: replaced(ours.createInputStream) };
+        const theirSide = { lexer: referenceSide.lexer, createInputStream: replaced(reference.createInputStream) };
+        expect(lexDifference(t, ourSide, theirSide), `${method}: ${t}`).toBeUndefined();
+      }
     });
   }
 
@@ -167,6 +219,41 @@ describe("asciiTable", () => {
     expect(asciiTable(/a/g)).toBeNull();
     expect(asciiTable(/a/y)).toBeNull();
     expect(asciiTable(undefined)).toBeNull();
+  });
+});
+
+describe("the define-time tables", () => {
+  it("registers start classes that accept every character the reader's startsWith accepts", () => {
+    const made = [
+      ours.readers.lineComment("c", "--"),
+      ours.readers.lineComment("c", "#"),
+      ours.readers.blockComment("c", "/*", "*/"),
+      ours.readers.blockComment("c", "(*", "*)"),
+      ours.readers.operator("op"),
+      ours.readers.operator("op", { chars: "+-" }),
+      ours.readers.custom("v", { startsWith: "$:", read: () => null }),
+      ours.readers.custom("v", { startsWith: /[@\u212A]/i, read: () => null }),
+    ];
+    const chars = [...Array.from({ length: 128 }, (_, i) => String.fromCharCode(i)), "é", "\u212A", "\u{1F600}", ""];
+    const stream = ours.createInputStream("");
+    const ctx = { lastToken: null, lastMode: "default", mode: "default" };
+    for (const reader of made) {
+      const [startsWith, start] = readerStart(reader)!;
+      expect(startsWith).toBe(reader.startsWith);
+      const inClass = ours.charClassToPredicate(start);
+      for (const c of chars) if (reader.startsWith(c, stream, ctx)) expect(inClass(c), JSON.stringify(c)).toBe(true);
+    }
+  });
+
+  it("registers nothing for readers whose start depends on more than the character", () => {
+    expect(readerStart(ours.readers.number("n", { leadingDot: true }))).toBeUndefined();
+    expect(readerStart(ours.readers.string("s", { quote: "'" }))).toBeUndefined();
+  });
+
+  it("emits a punctuation token without the trie only when it is one UTF-16 unit and starts no longer one", () => {
+    expect([...singlePunctuation(["(", "<", "<=", ":", "::", "\u{1F600}", "a", "ab", "\n"])].sort()).toEqual(
+      ["(", "\n"].sort(),
+    );
   });
 });
 

@@ -28,6 +28,12 @@ export const asciiTable = (charClass: CharClass | undefined): Uint8Array | null 
 // current character, by reader, with the `startsWith` they were made with: a
 // lexer skips such a reader for an ASCII character its class can't start with.
 const READER_STARTS = new WeakMap<object, [Reader["startsWith"], CharClass]>();
+/** The start class registered for a reader, and the `startsWith` it was registered with (internal; for tests). */
+export const readerStart = (reader: Reader<string>) => READER_STARTS.get(reader);
+
+/** The punctuation of one UTF-16 unit that no longer token starts with: emitted without the trie. */
+export const singlePunctuation = (tokens: readonly string[]): Set<string> =>
+  new Set(tokens.filter((t) => t.length === 1 && !tokens.some((u) => u.length > 1 && u.startsWith(t))));
 const withStart = <R extends Reader<string>>(reader: R, start: CharClass): R => {
   READER_STARTS.set(reader, [reader.startsWith, start]);
   return reader;
@@ -184,12 +190,11 @@ export function defineLexer<const TT extends string>(def: LexerDef<TT>): Lexer<T
     }
 
     const caseInsensitive = keywords?.caseInsensitive ?? false;
-    const tokens = punctuation?.tokens ?? [];
     return {
       whitespaceAscii: asciiTable(mode.whitespace ?? " \t"),
       idStartAscii: asciiTable(identifier?.start),
       idPartAscii: asciiTable(identifier?.part),
-      singles: new Set(tokens.filter((t) => t.length === 1 && !tokens.some((u) => u.length > 1 && u.startsWith(t)))),
+      singles: singlePunctuation(punctuation?.tokens ?? []),
       readerStarts: readers.map((reader) => {
         const known = READER_STARTS.get(reader);
         const table = known && asciiTable(known[1]);

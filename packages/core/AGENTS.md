@@ -50,7 +50,7 @@ mid-migration onto the rest.
   labels), `error.ts` (`ParseError`).
 - `lexer.ts` — `defineLexer` + the whole `readers` library and mode engine.
   Its hot paths have fast versions that must lex exactly as the general ones:
-  a stream from `createInputStream` whose methods are its own is scanned
+  a stream from `createInputStream` whose `eof`/`peek`/`next` are its own is scanned
   through that stream's internal `scan` (`input-stream.ts`, not exported from
   the package); string and stateless-RegExp character classes, and the start
   classes of readers made by `readers.custom` and the comment and operator
@@ -145,8 +145,10 @@ feature:
   their lexer definitions through both cores in `lexer-reference.test.ts`. A
   guard test fails if the alias stops resolving to the registry copy. When a
   lexer change is meant to change output, call the difference out as for a
-  golden; once a release ships the current lexer, bump the alias to it (the
-  catalog entry, the guard's path and the lockfile).
+  golden; once a release ships the current lexer, move the reference to it:
+  rename the alias (`@parser-kit/core-<version>`) in the catalog, the four
+  `package.json` files and the four test imports, and update the guard's path
+  and the lockfile, so its name keeps saying which release it is.
 - The `build` (`tsconfig.build.json`) compiles `src/` only; tests are excluded
   from it but are type-checked by `types:check`, as are the grammars in `../sql`
   and `examples/`. The published tarball ships `build/` plus `src/` (minus tests) so the emitted
