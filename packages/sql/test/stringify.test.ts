@@ -384,6 +384,16 @@ describe("stringify on hand-built trees", () => {
     }
   });
 
+  it("keeps a view column's SET STATISTICS -0, as ALTER TABLE does", () => {
+    const print = (sql: string) => stringify(postgres.parse(sql)[0]!);
+    for (const sql of [
+      "ALTER MATERIALIZED VIEW m ALTER COLUMN c SET STATISTICS -0;",
+      "ALTER TABLE t ALTER COLUMN c SET STATISTICS -0;",
+    ]) {
+      expect(print(sql)).toBe(sql);
+    }
+  });
+
   it("prints SET's forms so they read back, in every SET", () => {
     const print = (sql: string) => stringify(postgres.parse(sql)[0]!);
     // A quoted `"on"` is a name, not ON, which this grammar doesn't take there.

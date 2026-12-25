@@ -7,6 +7,7 @@
 import { type Doc, group, indent, join, line } from "@parser-kit/core/print";
 import type {
   AlterAction,
+  AlterDomainAction,
   AlterIndexAction,
   ColConstraint,
   ColumnDef,
@@ -379,14 +380,21 @@ const createIndex = (i: CreateIndex): Doc => {
 
 // --- ALTER TABLE ---
 
-const alterColumn = (column: string, rest: Doc): Doc => [kw("ALTER COLUMN"), " ", ident(column), " ", rest];
+// A column's action, or a domain's own (no column: ALTER DOMAIN d SET DEFAULT …).
+const alterColumn = (column: string | undefined, rest: Doc): Doc =>
+  column === undefined ? rest : [kw("ALTER COLUMN"), " ", ident(column), " ", rest];
+
+// The actions ALTER DOMAIN shares with ALTER TABLE, which name no column.
+type DomainAction = Exclude<AlterDomainAction, { kind: "rename" | "ownerTo" | "setSchema" | "addConstraint" }>;
+const columnOf = (a: object): string | undefined => (a as { column?: string }).column;
 
 const statistics = (value: number | null): string =>
   value === null ? kw("DEFAULT") : (signedZero(value) ?? `${value}`);
 
 const optionalIfExists = (ifExists: boolean | undefined): string => (ifExists ? ` ${kw("IF EXISTS")}` : "");
 
-const alterAction = (a: AlterAction): Doc => {
+/** One ALTER TABLE action; ALTER [MATERIALIZED] VIEW and ALTER DOMAIN print theirs here too. */
+export const alterAction = (a: AlterAction | DomainAction): Doc => {
   switch (a.kind) {
     case "addColumn":
       // COLUMN is always written: without it, a column named like a constraint
@@ -402,13 +410,13 @@ const alterAction = (a: AlterAction): Doc => {
     case "addConstraint":
       return [kw("ADD"), " ", tableConstraint(a.constraint, a.name ?? a.constraint.name)];
     case "setDefault":
-      return alterColumn(a.column, [kw("SET DEFAULT"), " ", expr(a.expr)]);
+      return alterColumn(columnOf(a), [kw("SET DEFAULT"), " ", expr(a.expr)]);
     case "dropDefault":
-      return alterColumn(a.column, kw("DROP DEFAULT"));
+      return alterColumn(columnOf(a), kw("DROP DEFAULT"));
     case "setNotNull":
-      return alterColumn(a.column, kw("SET NOT NULL"));
+      return alterColumn(columnOf(a), kw("SET NOT NULL"));
     case "dropNotNull":
-      return alterColumn(a.column, kw("DROP NOT NULL"));
+      return alterColumn(columnOf(a), kw("DROP NOT NULL"));
     case "setDataType":
       return alterColumn(
         a.column,
