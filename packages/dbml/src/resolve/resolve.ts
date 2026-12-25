@@ -1694,9 +1694,11 @@ const checkKeys = (
     tuple(columns.map((column) => display(table.schema, `${table.name}.${column.name}`)));
   const shownKey = (table: ModelTable, row: KeyRow, columns: readonly ModelColumn[]) =>
     tuple(values(table, row, columns).map((value) => JSON.stringify(value ?? null)));
-  const duplicates = (table: ModelTable, key: ModelColumn[], rows: KeyRow[], what: string) => {
+  /** Rows whose `key` repeats another's, `null` or missing in `required` aside. */
+  const duplicates = (table: ModelTable, key: ModelColumn[], required: ModelColumn[], rows: KeyRow[], what: string) => {
     const groups = new Map<string, KeyRow[]>();
     for (const row of rows) {
+      if (empty(table, row, required)) continue;
       const id = shownKey(table, row, key);
       groups.set(id, [...(groups.get(id) ?? []), row]);
     }
@@ -1733,24 +1735,13 @@ const checkKeys = (
         if (empty(table, row, required))
           for (const field of at(table, row, required))
             warn(`Primary key ${names(table, required)} can't be null`, field.span);
-      if (!key.some((column) => column.increment))
-        duplicates(
-          table,
-          key,
-          rows.filter((row) => !empty(table, row, required)),
-          "Primary key",
-        );
+      if (!key.some((column) => column.increment)) duplicates(table, key, required, rows, "Primary key");
     }
     for (const key of [
       ...table.columns.filter((column) => column.unique).map((column) => [column]),
       ...indexed("unique"),
     ])
-      duplicates(
-        table,
-        key,
-        rows.filter((row) => !empty(table, row, key)),
-        "Unique",
-      );
+      duplicates(table, key, key, rows, "Unique");
   }
   /** One side's rows against the other's, by core's rules for a ref's side `own` against `theirs`. */
   const check = (
@@ -1784,7 +1775,7 @@ const checkKeys = (
     const [first, second] = ref.inline ? [ref.endpoints[1], ref.endpoints[0]] : ref.endpoints;
     const a = byKey.get(key(first.schema, first.table));
     const b = byKey.get(key(second.schema, second.table));
-    if (!a || !b || rowsOf(a).length + rowsOf(b).length === 0) continue;
+    if (!a || !b) continue;
     const aColumns = first.columns.flatMap((name) => a.columns.find((column) => column.name === name) ?? []);
     const bColumns = second.columns.flatMap((name) => b.columns.find((column) => column.name === name) ?? []);
     const [x, y] = [BOUNDS[first.relation], BOUNDS[second.relation]];
