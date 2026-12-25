@@ -3772,6 +3772,19 @@ describe("PostgreSQL GROUP BY ROLLUP / CUBE / GROUPING SETS", () => {
     ]);
   });
 
+  it("reads an element that starts with a parenthesis and goes on as an expression", () => {
+    // `(a) + b` is one expression, not the column group `(a)`: PostgreSQL reads
+    // an element as a group only when its `)` ends the element.
+    const plus = { kind: "binary", op: "+", left: name("a"), right: name("b") };
+    expect(groupBy("CUBE ((a) + b)")).toEqual([{ kind: "cube", args: [[plus]] }]);
+    expect(groupBy("ROLLUP ((a) + b, c)")).toEqual([{ kind: "rollup", args: [[plus], [name("c")]] }]);
+    expect(groupBy("GROUPING SETS ((a) + b, (c))")).toEqual([{ kind: "groupingSets", sets: [[plus], [name("c")]] }]);
+    // A group stays a group, the empty one included.
+    expect(groupBy("CUBE ((a, b), (c), ())")).toEqual([
+      { kind: "cube", args: [[name("a"), name("b")], [name("c")], []] },
+    ]);
+  });
+
   it("keeps rollup/cube/grouping unreserved as names and functions", () => {
     // `cube` with no following `(` is an ordinary column; `grouping(a)` is a call.
     expect(groupBy("cube")).toEqual([name("cube")]);
@@ -5877,7 +5890,16 @@ describe("PostgreSQL SET special forms", () => {
   it("reads a form word followed by = or TO as a parameter name", () => {
     const words = ["role", "schema", "names", "constraints", "transaction", "session", "local", "time"];
     for (const word of words) {
-      expect(firstStmt(`SET ${word} TO 1;`)).toEqual({ kind: "set", scope: null, name: [word], values: [num(1)] });
+      // SCHEMA's and NAMES's own words are marked `generic`: PG reads them as
+      // parameters of those names, not as search_path and client_encoding.
+      const generic = word === "schema" || word === "names" ? { generic: true } : {};
+      expect(firstStmt(`SET ${word} TO 1;`)).toEqual({
+        kind: "set",
+        scope: null,
+        name: [word],
+        values: [num(1)],
+        ...generic,
+      });
       expect(firstStmt(`SET ${word}.x = 1;`)).toMatchObject({ scope: null, name: [word, "x"] });
     }
     expect(firstStmt("SET session FROM CURRENT;")).toMatchObject({ scope: null, name: ["session"] });
@@ -7303,7 +7325,7 @@ describe("PostgreSQL typed literals, ARRAY type spelling and interval precision"
     expect(colExpr("interval.x 'y'")).toEqual(typed(ct(["interval", "x"]), "y"));
     // A quoted or qualified `interval` is an ordinary type name with a typmod,
     // not the INTERVAL precision form.
-    expect(colExpr(`"interval"(3) '1'`)).toEqual(typed(ct(["interval"], { args: [3] }), "1"));
+    expect(colExpr(`"interval"(3) '1'`)).toEqual(typed(ct(["interval"], { args: [3], quoted: true }), "1"));
     expect(colExpr("pg_catalog.interval(3) '1'")).toEqual(typed(ct(["pg_catalog", "interval"], { args: [3] }), "1"));
   });
 
@@ -7443,12 +7465,14 @@ describe("PostgreSQL typed literals, ARRAY type spelling and interval precision"
     expect(castType(`1::"char"`)).toEqual(ct(["char"], { quoted: true }));
     expect(castType("1::char")).toEqual(ct(["char"]));
     expect(castType(`1::"int"`)).toEqual(ct(["int"], { quoted: true }));
+    // So is one PG reads bare as pg_catalog's own (`varchar` is
+    // pg_catalog.varchar), where quoted it is looked up on the search path.
+    expect(castType(`1::"numeric"`)).toEqual(ct(["numeric"], { quoted: true }));
+    expect(castType(`1::"timestamp"`)).toEqual(ct(["timestamp"], { quoted: true }));
     // Quoting that changes nothing carries no flag: an ordinary name, or a
     // qualified one, which PG never reads as a keyword spelling.
     expect(castType(`1::"MyType"`)).toEqual(ct(["MyType"]));
     expect(castType(`1::"double"`)).toEqual(ct(["double"]));
-    expect(castType(`1::"numeric"`)).toEqual(ct(["numeric"]));
-    expect(castType(`1::"timestamp"`)).toEqual(ct(["timestamp"]));
     expect(castType(`1::pg_catalog."char"`)).toEqual(ct(["pg_catalog", "char"]));
   });
 
@@ -17190,5 +17214,116 @@ describe("PostgreSQL SQL/JSON functions", () => {
       { kind: "value", name: "ordinality", type: ct(["text"]) },
       { kind: "value", name: "path", type: ct(["int"]), path: "$" },
     ]);
+  });
+});
+
+// --- name quotedness ---
+
+// A quoted spelling that PostgreSQL reads differently from the bare one carries
+// a marker; any other quoting leaves no trace, so ordinary trees are unchanged.
+describe("PostgreSQL name quotedness markers", () => {
+  const stmt = (sql: string) => firstStmt(sql) as any;
+
+  it("marks a quoted pseudo-role name, and leaves the keyword and every other role a string", () => {
+    expect(stmt('GRANT SELECT ON t TO "current_user", current_user, "public", u').grantees).toEqual([
+      { name: "current_user", quoted: true },
+      "current_user",
+      "public",
+      "u",
+    ]);
+    expect(stmt('ALTER TABLE t OWNER TO "session_user"').actions[0].owner).toEqual({
+      name: "session_user",
+      quoted: true,
+    });
+    expect(stmt('CREATE SCHEMA s AUTHORIZATION "current_role"').authorization).toEqual({
+      name: "current_role",
+      quoted: true,
+    });
+    expect(stmt('ALTER ROLE "current_user" WITH LOGIN').name).toEqual({ name: "current_user", quoted: true });
+    expect(stmt('REASSIGN OWNED BY "current_user" TO "session_user"')).toMatchObject({
+      roles: [{ name: "current_user", quoted: true }],
+      newRole: { name: "session_user", quoted: true },
+    });
+    // RENAME takes a plain role name, where the quoted word is just a name.
+    expect(stmt('ALTER ROLE "current_user" RENAME TO x').name).toBe("current_user");
+    expect(stmt('GRANT SELECT ON t TO "MyRole"').grantees).toEqual(["MyRole"]);
+  });
+
+  it("marks a quoted keyword type name in DROP, COMMENT ON, SECURITY LABEL and ALTER EXTENSION", () => {
+    expect(stmt('DROP TYPE "int", int, "MyType"')).toMatchObject({
+      names: [["int"], ["int"], ["MyType"]],
+      quoted: [true, null, null],
+    });
+    expect(stmt("DROP TYPE int, s.ty")).not.toHaveProperty("quoted");
+    expect(stmt('DROP DOMAIN "char"')).toMatchObject({ names: [["char"]], quoted: [true] });
+    expect(stmt(`COMMENT ON TYPE "int" IS 'x'`)).toMatchObject({ objectType: "type", name: ["int"], quoted: true });
+    expect(stmt(`COMMENT ON TYPE int IS 'x'`)).not.toHaveProperty("quoted");
+    expect(stmt(`SECURITY LABEL ON DOMAIN "char" IS 'x'`)).toMatchObject({
+      objectType: "domain",
+      name: ["char"],
+      quoted: true,
+    });
+    // ALTER TYPE reads PG's any_name, where quoting changes nothing.
+    expect(stmt('ALTER TYPE "int" RENAME TO x')).not.toHaveProperty("quoted");
+    expect(stmt('ALTER EXTENSION e ADD TYPE "int"').action.object).toEqual({
+      objectType: "type",
+      name: ["int"],
+      quoted: true,
+    });
+  });
+
+  it("marks a quoted type name that a bare keyword spelling would read as pg_catalog's", () => {
+    const cast = (sql: string) => stmt(`SELECT ${sql}`).columns[0].expr.type;
+    for (const word of ["varchar", "numeric", "time", "timestamp", "interval", "json"]) {
+      expect(cast(`x::"${word}"`)).toEqual({ name: [word], args: [], array: false, quoted: true });
+      expect(cast(`x::${word}`)).toEqual({ name: [word], args: [], array: false });
+    }
+  });
+
+  it("marks a special SET, SHOW or RESET name written as an ordinary parameter", () => {
+    expect(stmt(`SET "time zone" = 'UTC'`)).toMatchObject({ name: ["time zone"], generic: true });
+    expect(stmt(`SET TIME ZONE 'UTC'`)).not.toHaveProperty("generic");
+    expect(stmt(`SET schema = 'x'`)).toMatchObject({ name: ["schema"], generic: true });
+    expect(stmt(`SET "schema" = 'x'`)).toMatchObject({ name: ["schema"], generic: true });
+    expect(stmt(`SET SCHEMA 'x'`)).not.toHaveProperty("generic");
+    expect(stmt("SET names TO DEFAULT")).toMatchObject({ name: ["names"], generic: true });
+    expect(stmt(`SET "session authorization" = 'u'`)).toMatchObject({ generic: true });
+    expect(stmt(`SET "xml option" = document`)).toMatchObject({ generic: true });
+    expect(stmt(`SET "transaction snapshot" = 'x'`)).toMatchObject({ generic: true });
+    // PostgreSQL reads these the same as the special form, so they carry nothing.
+    expect(stmt("SET role = 'x'")).not.toHaveProperty("generic");
+    expect(stmt('SHOW "all"')).not.toHaveProperty("generic");
+    expect(stmt("SET search_path = 'x'")).not.toHaveProperty("generic");
+    expect(stmt('RESET "all"')).toMatchObject({ name: ["all"], generic: true });
+    expect(stmt("RESET ALL")).not.toHaveProperty("generic");
+    expect(stmt('RESET "time zone"')).toMatchObject({ generic: true });
+    expect(stmt('SHOW "transaction isolation level"')).toMatchObject({ generic: true });
+    expect(stmt('ALTER DATABASE d RESET "all"').action).toEqual({ kind: "reset", name: ["all"], generic: true });
+    expect(stmt(`ALTER ROLE r SET "time zone" TO 'UTC'`).action).toMatchObject({ generic: true });
+    expect(stmt(`ALTER FUNCTION f() SET schema = 'x'`).action.options[0]).toMatchObject({ kind: "set", generic: true });
+  });
+
+  it("marks a quoted system_user, current_catalog or current_schema used as a name", () => {
+    const columns = stmt('SELECT "system_user", system_user, "current_catalog", "current_schema"[1], "users"').columns;
+    expect(columns.map((c: any) => c.expr)).toMatchObject([
+      { kind: "name", parts: ["system_user"], quoted: true },
+      { kind: "name", parts: ["system_user"] },
+      { kind: "name", parts: ["current_catalog"], quoted: true },
+      { kind: "subscript", base: { kind: "name", parts: ["current_schema"], quoted: true } },
+      { kind: "name", parts: ["users"] },
+    ]);
+    expect(columns[1].expr).not.toHaveProperty("quoted");
+    expect(columns[4].expr).not.toHaveProperty("quoted");
+    const field = stmt('SELECT ("current_catalog").f').columns[0].expr;
+    expect(JSON.stringify(field)).toContain('"parts":["current_catalog"],"quoted":true');
+    expect(stmt('SET x TO "system_user"').values[0]).toEqual({ kind: "name", parts: ["system_user"], quoted: true });
+  });
+
+  it("marks a quoted call named rollup or cube", () => {
+    const sets = stmt('SELECT 1 FROM t GROUP BY GROUPING SETS ("rollup"(a), rollup(b))').groupBy[0].sets;
+    expect(sets[0][0]).toMatchObject({ kind: "call", name: ["rollup"], quoted: true });
+    expect(sets[1][0]).not.toHaveProperty("quoted");
+    expect(stmt('SELECT "cube"(a)').columns[0].expr).toMatchObject({ kind: "call", name: ["cube"], quoted: true });
+    expect(stmt('SELECT "MyFn"(a)').columns[0].expr).not.toHaveProperty("quoted");
   });
 });

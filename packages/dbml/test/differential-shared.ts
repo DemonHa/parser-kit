@@ -61,14 +61,35 @@ export const SEMANTIC_CODES = new Set([
   5012, // DUPLICATE_METADATA_FIELD
 ]);
 
+type CoreLocation = { start?: { line: number; column: number }; end?: { line: number; column: number } };
+
+/**
+ * Whether a `@dbml/core` location (1-based lines and columns, on one line)
+ * spans a colour token: the value itself (`#3a5x`), or a setting whose value
+ * it is (`color: #12`).
+ */
+const spansColour = (source: string, location: CoreLocation | undefined): boolean => {
+  const { start, end } = location ?? {};
+  if (start === undefined || end === undefined || start.line !== end.line) return false;
+  const text = source.split("\n")[start.line - 1]?.slice(start.column - 1, end.column - 1) ?? "";
+  return /^(?:[^:]*:)?\s*#/.test(text);
+};
+
 /**
  * Whether a `@dbml/core` error is semantic. Code 3085 (INVALID_RECORDS_FIELD)
  * covers both a row with the wrong number of fields, which is semantic
  * ("Expected 2 values but got 1"), and a malformed row, which isn't ("Invalid
- * record row structure").
+ * record row structure"). "… must be a color literal" (3076 for
+ * `headercolor`, 3037 for a Ref's `color`, …) covers both a colour token whose
+ * digits aren't 3 or 6 hex (`#3a5x`), which here is a semantic check that
+ * `resolve()` makes, and a value that isn't a colour at all (`1`, `red`),
+ * which the parser rejects: what the error's location spans tells them apart,
+ * when `source` is given.
  */
-export const isSemantic = (code: number, message: string) =>
-  SEMANTIC_CODES.has(code) || (code === 3085 && message.startsWith("Expected "));
+export const isSemantic = (code: number, message: string, source?: string, location?: CoreLocation) =>
+  SEMANTIC_CODES.has(code) ||
+  (code === 3085 && message.startsWith("Expected ")) ||
+  (message.endsWith("must be a color literal") && source !== undefined && spansColour(source, location));
 
 /**
  * What `@dbml/core` makes of `source`: `accepts`; `invalid` when its parser
@@ -86,8 +107,8 @@ export const coreVerdict = (source: string): "accepts" | "invalid" | "rejects" =
     const diags = (error as { diags?: unknown[] }).diags;
     if (!diags) throw error;
     let semantic = true;
-    for (const diag of diags as { code?: unknown; message?: string }[]) {
-      if (typeof diag.code === "number") semantic &&= isSemantic(diag.code, diag.message ?? "");
+    for (const diag of diags as { code?: unknown; message?: string; location?: CoreLocation }[]) {
+      if (typeof diag.code === "number") semantic &&= isSemantic(diag.code, diag.message ?? "", source, diag.location);
       else if (!(diag instanceof Error && (diag as { error?: unknown }).error === "error"))
         throw new Error(`@dbml/core crashed: ${diag.message}`, { cause: diag });
     }
@@ -230,13 +251,11 @@ export const KNOWN_DIFFERENCES: KnownDifference[] = [
   },
   {
     reason:
-      "A Metadata color that isn't 3 or 6 hex digits (`#zz`, `#ffff`): `@dbml/core` rejects it as a Metadata " +
-      "value; here a color's digits are a semantic check, which `resolve()` makes.",
+      "A colour that isn't 3 or 6 hex digits as a Metadata custom value (`c: #zz`): `@dbml/core` rejects it as a " +
+      "Metadata value (5011); here a colour's digits are a semantic check, which `resolve()` makes. (Under a " +
+      "known key, `headercolor: #ffff`, core's error is the colour one, which counts as semantic.)",
     ours: "accepts",
-    documents: [
-      "Table a {\n  id int\n}\nMetadata Table a {\n  c: #zz\n}\n",
-      "Table a {\n  id int\n}\nMetadata Table a {\n  headercolor: #ffff\n}\n",
-    ],
+    documents: ["Table a {\n  id int\n}\nMetadata Table a {\n  c: #zz\n}\n"],
   },
   {
     reason:
@@ -420,13 +439,6 @@ export const KNOWN_DIFFERENCES: KnownDifference[] = [
       "Table t {\n  v int/* c */\n  [1]\n}\n",
     ],
   },
-  {
-    reason:
-      "Colour literals aren't validated: `#` followed by letters and digits is a colour (`#3a5x`, `#11223344`), " +
-      "as `@dbml/core`'s lexer reads it, but its validator takes only 3- or 6-digit hex.",
-    ours: "accepts",
-    documents: ["Table t [headercolor: #3a5x] {\n  id int\n}\n", "Table t [headercolor: #11223344] {\n  id int\n}\n"],
-  },
 ];
 
 /**
@@ -591,14 +603,21 @@ export const coreWorkspace = (sample: WorkspaceSample): { missing: string[]; bro
     parser.parseDbmlProject(Object.keys(sample.files)[0]!);
     return { missing: [], broken: [] };
   } catch (error) {
-    const diags = (error as { diags?: { code?: unknown; message?: string; filepath?: string }[] }).diags;
+    const diags = (
+      error as { diags?: { code?: unknown; message?: string; filepath?: string; location?: CoreLocation }[] }
+    ).diags;
     if (!diags) throw error;
     const missing: string[] = [];
     const broken = new Set<string>();
     for (const diag of diags) {
       if (typeof diag.code !== "number") throw new Error(`@dbml/core crashed: ${diag.message}`, { cause: diag });
       if (diag.code === 4001) missing.push(`${diag.filepath}: ${diag.message}`);
-      else if (diag.code !== 5013 && !isSemantic(diag.code, diag.message ?? "")) broken.add(diag.filepath!);
+      else if (
+        diag.code !== 5013 &&
+        !isSemantic(diag.code, diag.message ?? "", sample.files[diag.filepath!], diag.location)
+      ) {
+        broken.add(diag.filepath!);
+      }
     }
     return { missing, broken: [...broken].sort() };
   }

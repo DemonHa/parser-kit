@@ -201,30 +201,6 @@ const DO_ORDER =
   "Our tree keeps DO's language and body, not their order, and the printer writes `DO LANGUAGE l 'body'`. PostgreSQL's tree lists them in source order; the order means nothing.";
 
 const PRINTER_DIFFERENCES: PrinterDifference[] = [
-  // The roles family: spellings our tree doesn't tell apart, printed as the keyword form.
-  {
-    sql: 'ALTER ROLE "current_user" WITH LOGIN',
-    paths: ["$.0.AlterRoleStmt.role.roletype", "$.0.AlterRoleStmt.role.rolename"],
-    reason:
-      'A quoted `"current_user"` gives the same tree as the CURRENT_USER pseudo-role (parseRoleSpec), and the printer writes the keyword. To PostgreSQL the quoted one is a role of that name.',
-  },
-  {
-    sql: 'ALTER ROLE r SET "time zone" TO "local"',
-    paths: ["$.0.AlterRoleSetStmt.setstmt.name"],
-    reason:
-      'A parameter quoted as `"time zone"` gives the same tree as SET TIME ZONE, and the printer writes the special form, which PostgreSQL reads as `timezone`.',
-  },
-  {
-    sql: 'DROP TYPE "between", int, "int", "double precision", s.ty',
-    paths: ["$.0.DropStmt.objects.2.TypeName.names"],
-    reason:
-      "A quoted `\"int\"` gives the same tree as `int` (the name's quoting isn't kept), and the printer writes the keyword type, which PostgreSQL reads as `pg_catalog.int4`.",
-  },
-  {
-    sql: 'DROP DOMAIN "int", integer, "setof"',
-    paths: ["$.0.DropStmt.objects.0.TypeName.names"],
-    reason: 'A quoted `"int"`, as in the row above.',
-  },
   {
     sql: "COMMENT ON LARGE OBJECT 1e400 IS 'x'",
     paths: ["$.0.CommentStmt.object.Float.fval"],
@@ -252,12 +228,6 @@ const PRINTER_DIFFERENCES: PrinterDifference[] = [
     sql: "SELECT 'it''s', E'a\\nb', 'tab\there', '', N'x', B'101', X'ff', 1.50, 5., 1e2, 0x1F, .5;",
     paths: [`${TARGETS}.4.ResTarget.val.TypeCast.typeName.names`],
     reason: "`N'x'`, as in the row above.",
-  },
-  {
-    sql: `SELECT "interval" '1', a::"interval", a::"between", "row" 'x';`,
-    paths: [`${TARGETS}.1.ResTarget.val.TypeCast.typeName.names`],
-    reason:
-      "A cast to `\"interval\"` gives the same tree as one to `interval` (the grammar's KEYWORD_TYPE_NAMES leaves it out, since both name one type), and the printer writes the keyword. PostgreSQL's tree has a bare `interval` for the source and `pg_catalog.interval` for the print, which the search path resolves to the same type.",
   },
   {
     sql: "SELECT * FROM t LIMIT ALL;",
@@ -327,25 +297,10 @@ const PRINTER_DIFFERENCES: PrinterDifference[] = [
       'An index element `(c COLLATE "C")` gives the same tree as `c COLLATE "C"`, and the printer writes the second: the column with its own collation, where PostgreSQL indexes the first as an expression.',
   },
   {
-    sql: "ALTER FUNCTION f(int) SET schema = 'x'",
-    paths: ["$.0.AlterFunctionStmt.actions.0.DefElem.arg.VariableSetStmt.name"],
-    reason:
-      "A generic SET of a parameter named `schema` gives the same tree as the SCHEMA form (`search_path`), which the printer writes: the form is the one that sets a real parameter, while PostgreSQL rejects `schema` as an unrecognised parameter when the statement runs.",
-  },
-  {
     sql: "(WITH a AS (SELECT 1) SELECT 2 ORDER BY 1) UNION SELECT 3;",
     paths: ["$.0.SelectStmt.larg.withClause", "$.0.SelectStmt.withClause"],
     reason:
       "Our tree gives `(WITH a … SELECT …) UNION …` and `WITH a … SELECT … UNION …` the same shape, and the printer writes the second, which scopes the CTE over every arm.",
-  },
-  {
-    sql: 'SELECT "system_user", "current_catalog", "current_schema", "collation", "isnull" FROM "similar" AS "full";',
-    paths: [0, 1, 2].flatMap((i) => [
-      `${TARGETS}.${i}.ResTarget.val.ColumnRef`,
-      `${TARGETS}.${i}.ResTarget.val.${["FuncCall", "SQLValueFunction", "SQLValueFunction"][i]}`,
-    ]),
-    reason:
-      "A lone quoted `system_user` / `current_catalog` / `current_schema` column gives the same tree as the bare SQL function, which the printer writes.",
   },
 ];
 

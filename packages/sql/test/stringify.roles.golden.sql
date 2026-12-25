@@ -1,3 +1,12 @@
+-- COMMENT ON TYPE "int" IS 'x'
+COMMENT ON TYPE "int" IS 'x';
+
+-- COMMENT ON DOMAIN "char" IS 'x'
+COMMENT ON DOMAIN "char" IS 'x';
+
+-- SECURITY LABEL ON DOMAIN "char" IS 'x'
+SECURITY LABEL ON DOMAIN "char" IS 'x';
+
 -- CREATE ROLE r
 CREATE ROLE r;
 
@@ -68,7 +77,7 @@ ALTER ROLE r;
 ALTER USER CURRENT_USER WITH PASSWORD 'pw';
 
 -- ALTER ROLE "current_user" WITH LOGIN
-ALTER ROLE CURRENT_USER WITH LOGIN;
+ALTER ROLE "current_user" WITH LOGIN;
 
 -- ALTER ROLE "all" WITH LOGIN
 ALTER ROLE "all" WITH LOGIN;
@@ -176,7 +185,7 @@ ALTER ROLE r SET names TO utf8;
 ALTER ROLE r SET TIME ZONE "local";
 
 -- ALTER ROLE r SET "time zone" TO "local"
-ALTER ROLE r SET TIME ZONE "local";
+ALTER ROLE r SET "time zone" TO local;
 
 -- ALTER ROLE r SET TIME ZONE "zone"
 ALTER ROLE r SET TIME ZONE "zone";
@@ -603,7 +612,7 @@ DROP AGGREGATE "nullif"(*);
 GRANT EXECUTE ON FUNCTION "between"(int) TO u;
 
 -- DROP TYPE "between", int, "int", "double precision", s.ty
-DROP TYPE "between", int, int, "double precision", s.ty;
+DROP TYPE "between", int, "int", "double precision", s.ty;
 
 -- COMMENT ON TYPE "position" IS 'x'
 COMMENT ON TYPE "position" IS 'x';
@@ -618,7 +627,7 @@ SECURITY LABEL ON TYPE "row" IS 'x';
 SECURITY LABEL ON DOMAIN bigint IS 'x';
 
 -- DROP DOMAIN "int", integer, "setof"
-DROP DOMAIN int, integer, "setof";
+DROP DOMAIN "int", integer, "setof";
 
 -- DROP TYPE "concurrently"
 DROP TYPE "concurrently";
@@ -806,6 +815,21 @@ DROP FOREIGN DATA WRAPPER w;
 
 -- DROP SERVER s
 DROP SERVER s;
+
+-- GRANT SELECT ON t TO "current_user", current_user, "session_user" GRANTED BY "current_role"
+GRANT SELECT
+ON TABLE t
+TO "current_user", CURRENT_USER, "session_user"
+GRANTED BY "current_role";
+
+-- GRANT r TO "current_role" GRANTED BY "current_user"
+GRANT r TO "current_role" GRANTED BY "current_user";
+
+-- REASSIGN OWNED BY "current_user" TO "session_user"
+REASSIGN OWNED BY "current_user" TO "session_user";
+
+-- DROP OWNED BY "current_role"
+DROP OWNED BY "current_role";
 
 -- DROP TABLE IF EXISTS a, public.b;
 DROP TABLE IF EXISTS a, public.b;

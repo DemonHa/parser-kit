@@ -25,7 +25,7 @@ A fast, typed DBML parser built on `@parser-kit/core`. It reads the DBML languag
 | `dbml.diagnose(text)` | `{ ast: DbmlDocument, errors: ParseError[] }`; recovers and never throws |
 | `dbml.parseWorkspace(entry, host)` (since 0.2.0) | Loads `entry` and every file its `use` / `reuse` reach through `host.read(path)` (the package reads no files itself): a `DbmlWorkspace` of `files` (`{ path, document, imports }`), or throws the first `ParseError` |
 | `dbml.diagnoseWorkspace(entry, host)` (since 0.2.0) | `{ workspace: DbmlWorkspace, errors: FileError[] }`, each error with the `path` of its file; a missing import is reported at its `use` |
-| `dbml.parseWorkspaceAsync` / `dbml.diagnoseWorkspaceAsync` (since 0.2.0) | The same, with a `read` that may return a promise (`AsyncWorkspaceHost`) |
+| `dbml.parseWorkspaceAsync` / `dbml.diagnoseWorkspaceAsync` (since 0.2.0) | The same, with a `read` that may return a promise (`AsyncWorkspaceHost`). A sync `read` that returns a promise, or any `read` that returns something other than a string or `undefined`, throws a `TypeError` (unreleased; older versions fail inside the lexer) |
 | `dbmlLexer` | The lexer, comments included, for highlighters; tokens are typed `DbmlTokenType` |
 | AST types | `DbmlDocument`, `Element`, `Table`, `Column`, `Ref`, `Endpoint`, `Setting`, `Value`, `QualifiedName`, `Ident`, … (type-only) |
 | Workspace types (since 0.2.0) | `WorkspaceHost`, `AsyncWorkspaceHost`, `DbmlWorkspace`, `DbmlFile`, `FileImport`, `FileError` (type-only) |

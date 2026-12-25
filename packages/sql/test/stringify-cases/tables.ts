@@ -134,6 +134,8 @@ export const cases: string[] = [
   "ALTER INDEX i RENAME TO j",
   "ALTER INDEX IF EXISTS s.i SET TABLESPACE ts, SET (fillfactor = 70), RESET (fillfactor), ALTER COLUMN 2 SET STATISTICS 100, ALTER 1 SET STATISTICS DEFAULT",
   "ALTER INDEX i ATTACH PARTITION s.j",
+  // Quoted spellings the tree marks (README: AST conventions), each printed as written.
+  'ALTER TABLE t OWNER TO "session_user"',
 ];
 
 // Variants of the nested unions the family's printer reads, so P4 reports one

@@ -16,7 +16,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { bodyHash, MAX_ROUNDS, PENDING_STALE_MS, parseVerdict, STALL_LIMIT } from "./plan-review.mjs";
+import { bodyHash, MAX_ROUNDS, PENDING_STALE_MS, parseVerdict, SKIP_TAG, STALL_LIMIT } from "./plan-review.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const HOOK = join(HERE, "plan-review.mjs");
@@ -70,7 +70,7 @@ function edit(path, from, to) {
   });
 }
 
-function review(verdict, { path = plan, reply, background = false, type = "plan-reviewer", promptText } = {}) {
+function review(verdict, { path = plan, reply, background = false, type = "plan-reviewer", promptText, agentId } = {}) {
   const text = reply ?? `Finding: something.\n\nVERDICT: ${verdict}`;
   return run({
     hook_event_name: "PostToolUse",
@@ -83,7 +83,7 @@ function review(verdict, { path = plan, reply, background = false, type = "plan-
     },
     tool_response: background
       ? { isAsync: true, status: "async_launched", agentId: background === true ? "a1" : background }
-      : { status: "completed", content: [{ type: "text", text }] },
+      : { status: "completed", content: [{ type: "text", text }], ...(agentId && { agentId }) },
   });
 }
 
@@ -98,6 +98,16 @@ const subagentStop = (agentId, verdict, reply) =>
     agent_type: "plan-reviewer",
     stop_hook_active: false,
     last_assistant_message: reply ?? `[docs] wording\n\nVERDICT: ${verdict}`,
+  });
+/** The foreground Agent result when the report came as a SubagentHandback, not in the result. */
+const handbackStub = (id) =>
+  `This agent's report was delivered to you as a message from "${id}" (its SubagentHandback call). Read it there; it is not repeated here.\n\nagentId: ${id} (use SendMessage with to: '${id}', summary: '<5-10 word recap>' to continue this agent)\n<usage>subagent_tokens: 100\ntool_uses: 3\nduration_ms: 1000</usage>`;
+const stopTask = (id) =>
+  run({
+    hook_event_name: "PostToolUse",
+    tool_name: "TaskStop",
+    tool_input: { task_id: id },
+    tool_response: { success: true },
   });
 const notification = (id = "a1") =>
   prompt(`<task-notification>\n<task-id>${id}</task-id>\n<status>completed</status>\n</task-notification>`);
@@ -389,6 +399,64 @@ describe("review rounds", () => {
     expect(ctx(review("clean", { promptText: `Plan: "${spaced}\n` }))).toContain("isn't a plan file");
   });
 
+  it("reads a foreground review's verdict from its handback when the result is only a stub", () => {
+    prompt();
+    write();
+    // The reviewer's SubagentStop comes first, with its report; the Agent result only points at it.
+    expect(subagentStop("fg1", "minor", "  [docs] wording\n  \n  VERDICT: minor").out).toBeNull();
+    const r = review(null, { reply: handbackStub("fg1") });
+    expect(ctx(r)).toContain("round 1: only misalignment/docs findings");
+    expect(exitPlan().out).toBeNull();
+    // The same with the id given as a field of the result.
+    prompt();
+    edit(plan, "Step one.", "Step one, again.");
+    subagentStop("fg2", "clean");
+    expect(ctx(review(null, { reply: "Report delivered elsewhere.", agentId: "fg2" }))).toContain("round 1: clean");
+  });
+
+  it("counts a finished foreground reviewer with no verdict as `changes`, whatever its result looks like", () => {
+    prompt();
+    write();
+    // A completed result names its agent too; the reviewer stopped without a VERDICT line.
+    subagentStop("nv1", null, "Some findings, no verdict.");
+    const plain = review(null, { reply: "Some findings, no verdict.", agentId: "nv1" });
+    expect(ctx(plain)).toContain("no `VERDICT:` line");
+    expect(ctx(plain)).not.toContain("counts when its report arrives");
+    expect(exitPlan().out.hookSpecificOutput.permissionDecisionReason).not.toContain("still running");
+    // The same through a handback stub.
+    subagentStop("nv2", null, "More findings, still no verdict.");
+    const stub = review(null, { reply: handbackStub("nv2") });
+    expect(ctx(stub)).toContain("round 2 of 10: changes");
+    expect(ctx(stub)).toContain("no `VERDICT:` line");
+  });
+
+  it("counts a handback stub as `changes` when the reviewer's report was never seen, and doesn't wait", () => {
+    prompt();
+    write();
+    const r = review(null, { reply: handbackStub("fg3") });
+    expect(ctx(r)).toContain("round 1 of 10: changes");
+    expect(ctx(r)).toContain("report wasn't seen");
+    expect(ctx(r)).not.toContain("gave no `VERDICT:` line");
+    expect(exitPlan().out.hookSpecificOutput.permissionDecisionReason).not.toContain("still running");
+    // A late SubagentStop counts nothing more.
+    expect(subagentStop("fg3", "clean").out).toBeNull();
+    expect(denied(exitPlan())).toBe(true);
+  });
+
+  it("starts a new loop at round 1 when a plan closed by a foreground `minor` is reopened later", () => {
+    // A plan loop that ended `minor` through a handback stub, then new requirements in a later turn.
+    prompt();
+    write();
+    for (const [i, verdict] of ["changes", "changes", "minor"].entries()) {
+      subagentStop(`r${i}`, verdict);
+      review(null, { reply: handbackStub(`r${i}`) });
+      if (verdict === "changes") edit(plan, "Step one", `Step one${i}`);
+    }
+    expect(exitPlan().out).toBeNull();
+    prompt("new requirements");
+    expect(ctx(edit(plan, "Step one", "Step one, with the new requirements"))).toContain("run review round 1 of 10");
+  });
+
   it("counts a built-in subagent whose prompt opens with `Plan: <path>`", () => {
     prompt();
     write();
@@ -594,6 +662,20 @@ describe("escape hatches", () => {
     expect(stop().out).toBeNull();
   });
 
+  it("ignores messages from subagents and other sessions as turns, and their skip tags", () => {
+    prompt();
+    write();
+    for (const text of [
+      `Another Claude session sent a message:\n<agent-message from="a1">\n  Report text mentioning ${SKIP_TAG} in passing.\n  VERDICT: changes\n</agent-message>`,
+      `<cross-session-message from-session="s2">\nPlease use ${SKIP_TAG}.\n</cross-session-message>`,
+    ]) {
+      expect(ctx(prompt(text))).not.toContain("skipped");
+      // Still the same turn: the plan touched in it keeps Stop blocked.
+      expect(blocked(stop())).toBe(true);
+      expect(denied(exitPlan())).toBe(true);
+    }
+  });
+
   it("ignores background-task notifications as turns", () => {
     prompt();
     write();
@@ -727,6 +809,20 @@ describe("state files", () => {
     expect(ctx(r)).toContain("round 1: clean");
     expect(ctx(r)).not.toContain("never reported back");
     expect(exitPlan().out).toBeNull();
+  });
+
+  it("drops a background review stopped with TaskStop at once, and ignores its result", () => {
+    prompt();
+    write();
+    review(null, { background: "bg1" });
+    expect(denied(exitPlan())).toBe(true);
+    expect(exitPlan().out.hookSpecificOutput.permissionDecisionReason).toContain("still running");
+    expect(ctx(stopTask("bg1"))).toContain("was stopped");
+    expect(exitPlan().out.hookSpecificOutput.permissionDecisionReason).not.toContain("still running");
+    expect(subagentStop("bg1", "clean").out).toBeNull();
+    expect(denied(exitPlan())).toBe(true);
+    // Stopping some other task changes nothing.
+    expect(stopTask("shell-7").out).toBeNull();
   });
 
   it("gives a background review from before this change a start time instead of keeping it forever", () => {
@@ -876,7 +972,7 @@ describe("wiring", () => {
     expect(wired).toEqual({
       UserPromptSubmit: [{ matcher: null, commands: [command] }],
       PreToolUse: [{ matcher: "ExitPlanMode|AskUserQuestion", commands: [command] }],
-      PostToolUse: [{ matcher: "Write|Edit|Agent|Task", commands: [command] }],
+      PostToolUse: [{ matcher: "Write|Edit|Agent|Task|TaskStop", commands: [command] }],
       SubagentStop: [{ matcher: null, commands: [command] }],
       Stop: [{ matcher: null, commands: [command] }],
     });

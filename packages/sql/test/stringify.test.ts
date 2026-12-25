@@ -24,6 +24,7 @@ import * as objects from "./stringify-cases/objects";
 import * as query from "./stringify-cases/query";
 import * as roles from "./stringify-cases/roles";
 import * as tables from "./stringify-cases/tables";
+import { STRINGIFY_OPTIONS, WIDTHS } from "./stringify-options";
 
 // The printer's round-trip harness, over the benchmark corpus, the parity
 // lists, the accepted PostgreSQL coverage battery rows, the statements of the
@@ -81,8 +82,6 @@ const SOURCES = [
   ]),
 ];
 
-const WIDTHS = [Number.POSITIVE_INFINITY, 80, 40, 1];
-
 // Each statement kind's family, and the kinds the families print.
 const FAMILY_OF = new Map<string, string>();
 const PRINTED_KINDS = new Set<string>();
@@ -137,14 +136,7 @@ describe("stringify round trips", () => {
     expect([...skipped.keys()].filter((kind) => PRINTED_KINDS.has(kind) || !FAMILY_OF.has(kind))).toEqual([]);
   });
 
-  const options: StringifyOptions[] = [
-    ...WIDTHS.map((width) => ({ width })),
-    { keywordCase: "lower", identifierQuote: "always", strings: "escape" },
-    { width: 40, keywordCase: "lower", identifierQuote: "always", strings: "escape", indent: "\t" },
-    { semicolons: "never" },
-    { semicolons: "between", width: 40, indent: 4 },
-  ];
-  for (const o of options) {
+  for (const o of STRINGIFY_OPTIONS) {
     it(`P1: parses back to the same tree with ${JSON.stringify({ ...o, width: String(o.width) })}`, () => {
       const failures: string[] = [];
       for (const { source, stmt } of printable) {
@@ -344,16 +336,60 @@ describe("stringify on hand-built trees", () => {
     // A reserved-to-PG or function-only word is quoted as a column or table name.
     const names = 'SELECT "collation" FROM "similar";';
     expect(print(names)).toBe(names);
-    // …except the three PG reads as functions bare, which the tree can't tell from columns.
-    expect(print('SELECT "system_user", current_schema FROM "current_catalog";')).toBe(
-      'SELECT system_user, current_schema FROM "current_catalog";',
-    );
-    // Before a subscript or field step it prints as a column: the tree can't
-    // tell `(current_schema)[1]` from `"current_schema"[1]`, and bare
-    // `current_schema[1]` is a syntax error to PG.
+    // The three PG reads as functions bare print bare only when they were
+    // written bare; the tree marks a quoted one, a column.
+    const valueFunctions = 'SELECT "system_user", current_schema FROM "current_catalog";';
+    expect(print(valueFunctions)).toBe(valueFunctions);
+    // Before a subscript or field step it prints as a column, marked or not:
+    // bare `current_schema[1]` is a syntax error to PG.
     expect(print('SELECT "current_schema"[1], "system_user"[1:2], ("current_catalog").f FROM t;')).toBe(
       'SELECT "current_schema"[1], "system_user"[1:2], ("current_catalog").f FROM t;',
     );
+  });
+
+  it("writes a quoted spelling the tree marks as written", () => {
+    const print = (sql: string) => stringify(postgres.parse(sql)[0]!);
+    for (const sql of [
+      'GRANT SELECT ON TABLE t TO "current_user", CURRENT_USER, PUBLIC;',
+      'ALTER TABLE t OWNER TO "session_user";',
+      'DROP TYPE "int", int, "varchar";',
+      "COMMENT ON TYPE \"int\" IS 'x';",
+      'SELECT x::"varchar", x::"json", x::varchar;',
+      'SELECT "system_user", system_user;',
+      'SELECT 1 FROM t GROUP BY GROUPING SETS ("rollup"(a), "cube"(b));',
+      'RESET "all";',
+      'SHOW "time zone";',
+    ]) {
+      expect(print(sql)).toBe(sql);
+    }
+    // A special parameter written as a name prints in the generic form, with TO.
+    expect(print(`SET "time zone" = 'UTC';`)).toBe(`SET "time zone" TO 'UTC';`);
+    expect(print(`SET schema = 'x';`)).toBe(`SET schema TO 'x';`);
+    expect(print("SET names TO DEFAULT;")).toBe("SET names TO DEFAULT;");
+    expect(print(`ALTER ROLE r SET "time zone" TO 'UTC';`)).toBe(`ALTER ROLE r SET "time zone" TO 'UTC';`);
+    expect(print(`ALTER DATABASE d RESET "all";`)).toBe(`ALTER DATABASE d RESET "all";`);
+    // The special forms themselves are unchanged.
+    expect(print(`SET TIME ZONE 'UTC';`)).toBe(`SET TIME ZONE 'UTC';`);
+    expect(print("RESET ALL;")).toBe("RESET ALL;");
+    // At the top of GROUP BY a marked call needs no parentheses.
+    expect(print('SELECT 1 FROM t GROUP BY "rollup"(a);')).toBe('SELECT 1 FROM t GROUP BY "rollup"(a);');
+    // RENAME's role is a plain name either way.
+    expect(print('ALTER ROLE "current_user" RENAME TO x;')).toBe('ALTER ROLE "current_user" RENAME TO x;');
+  });
+
+  it("prints a hand-built quoted role, and a marker on a name that needs none, quoted", () => {
+    const grant = (grantees: unknown[]) =>
+      stringify({
+        kind: "grant",
+        privileges: [{ name: "select", columns: null }],
+        on: { objectType: "table", names: [["t"]], inSchema: null },
+        grantees,
+        withGrantOption: false,
+      } as unknown as Stmt);
+    expect(grant([{ name: "current_role", quoted: true }, "current_role"])).toBe(
+      'GRANT SELECT ON TABLE t TO "current_role", CURRENT_ROLE;',
+    );
+    expect(stringify({ kind: "call", name: ["max"], args: [], quoted: true } as unknown as Expr)).toBe('"max"()');
   });
 
   it("writes a multi-word type name as its words, nchar varying included", () => {

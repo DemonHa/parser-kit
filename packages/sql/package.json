@@ -94,6 +94,7 @@
     "@parser-kit/core": "workspace:^"
   },
   "devDependencies": {
+    "fast-check": "catalog:",
     "libpg-query": "catalog:",
     "node-sql-parser": "catalog:",
     "tsc-alias": "catalog:",

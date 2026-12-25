@@ -144,6 +144,17 @@ export const WORKSPACE_SETS: WorkspaceSample[] = [
     loads: ["/a/main.dbml", "/a/x.dbml"],
   },
   {
+    name: "paths with spaces, a percent sign and a percent escape, taken as written",
+    files: {
+      "/my db/main.dbml":
+        "use * from './shared types'\nuse * from '../100% done/x'\nuse * from './a%20b'\n\nTable m {\n  id int\n}\n",
+      "/my db/shared types.dbml": "Table s {\n  id int\n}\n",
+      "/100% done/x.dbml": "Table x {\n  id int\n}\n",
+      "/my db/a%20b.dbml": "Table ab {\n  id int\n}\n",
+    },
+    loads: ["/my db/main.dbml", "/my db/shared types.dbml", "/100% done/x.dbml", "/my db/a%20b.dbml"],
+  },
+  {
     name: "an import cycle",
     files: {
       "/a.dbml": "use * from './b'\n\nTable a {\n  id int\n}\n",

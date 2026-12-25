@@ -24,7 +24,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "Write|Edit|Agent|Task",
+        "matcher": "Write|Edit|Agent|Task|TaskStop",
         "hooks": [
           { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/plan-review.mjs\"", "timeout": 10 }
         ]
