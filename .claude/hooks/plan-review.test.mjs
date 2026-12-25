@@ -430,15 +430,16 @@ describe("review rounds", () => {
     expect(ctx(stub)).toContain("no `VERDICT:` line");
   });
 
-  it("waits for a foreground review's handback when the stub comes before it", () => {
+  it("counts a handback stub as `changes` when the reviewer's report was never seen, and doesn't wait", () => {
     prompt();
     write();
     const r = review(null, { reply: handbackStub("fg3") });
-    expect(ctx(r)).toContain("counts when its report arrives");
-    expect(ctx(r)).not.toContain("counts as `changes`");
-    subagentStop("fg3", "clean");
-    expect(ctx(notification("fg3"))).toContain("round 1: clean");
-    expect(exitPlan().out).toBeNull();
+    expect(ctx(r)).toContain("round 1 of 10: changes");
+    expect(ctx(r)).toContain("report wasn't seen");
+    expect(exitPlan().out.hookSpecificOutput.permissionDecisionReason).not.toContain("still running");
+    // A late SubagentStop counts nothing more.
+    expect(subagentStop("fg3", "clean").out).toBeNull();
+    expect(denied(exitPlan())).toBe(true);
   });
 
   it("starts a new loop at round 1 when a plan closed by a foreground `minor` is reopened later", () => {

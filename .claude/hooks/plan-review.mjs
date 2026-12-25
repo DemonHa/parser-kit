@@ -383,6 +383,7 @@ class PlanReview {
     const response = this.input.tool_response;
     const async = response?.isAsync === true || response?.status === "async_launched";
     let reply = textOf(response);
+    let unseen = false;
     if (!async && parseVerdict(reply) === null) {
       // A foreground reviewer whose report came as a SubagentHandback: the result
       // only points at it. Its SubagentStop, which usually comes first, recorded
@@ -392,14 +393,10 @@ class PlanReview {
       if (stopped) {
         delete this.state.reports[id];
         if (stopped.verdict) reply = `VERDICT: ${stopped.verdict}`;
-      } else if (id !== null && isHandbackStub(reply)) {
-        this.state.pending ??= {};
-        this.state.pending[id] = { path, turn: this.state.turn, hash: this.hashOf(path), startedAt: Date.now() };
-        this.plan(path).touchedTurn = this.state.turn;
-        return context(
-          "PostToolUse",
-          "The reviewer's report was handed back separately; the round counts when its report arrives. Wait for it before the next round or ExitPlanMode.",
-        );
+      } else if (isHandbackStub(reply)) {
+        // Its SubagentStop was lost (it comes before this result): the verdict
+        // is unknown, so the round counts as `changes`, as any missing verdict does.
+        unseen = true;
       }
     }
     if (async) {
@@ -415,7 +412,11 @@ class PlanReview {
         "The plan review runs in the background; its round counts when it finishes. Wait for it before the next round or ExitPlanMode.",
       );
     }
-    return context("PostToolUse", this.countRound(path, reply));
+    const counted = this.countRound(path, reply);
+    return context(
+      "PostToolUse",
+      unseen ? `${counted} The reviewer's report wasn't seen (the result only points at a hand-back).` : counted,
+    );
   }
 
   onSubagentStop() {
