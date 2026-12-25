@@ -400,8 +400,7 @@ check_size() {
   echo "Size ok: $name is $size bytes min+gz (budget $budget)"
 }
 # The parse-only and combined lines were raised by 256 and 576 bytes for the
-# core lexer's fast paths (17-37% faster parsing in sql and dbml), on the
-# coordinator's decision for the user while they were away.
+# core lexer's fast paths (17-37% faster parsing in sql and dbml).
 PARSER_SIZE=$(size_of "@parser-kit/sql/postgres/parser")
 POSTGRES_SIZE=$(size_of "@parser-kit/sql/postgres")
 ROOT_SIZE=$(size_of "@parser-kit/sql")
