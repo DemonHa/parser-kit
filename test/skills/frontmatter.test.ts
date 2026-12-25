@@ -14,7 +14,13 @@ import {
   setMapEntry,
   splitFrontmatter,
 } from "../../scripts/skill-frontmatter.mjs";
-import { packageVersions, SKILLS_DIR, syncSkillVersions, UNRELEASED } from "../../scripts/sync-skill-versions.mjs";
+import {
+  packageVersions,
+  SKILLS_DIR,
+  syncSkillVersions,
+  UNRELEASED,
+  UNRELEASED_MARKER,
+} from "../../scripts/sync-skill-versions.mjs";
 import { ROOT, skills } from "./markdown";
 
 const readJson = (path: string) => JSON.parse(readFileSync(join(ROOT, path), "utf8"));
@@ -106,7 +112,8 @@ describe.each(skills().map((skill) => [skill.name, skill] as const))("skill %s",
   });
 
   it(`marks unreleased API "${UNRELEASED}" only while a changeset for its package is pending`, () => {
-    const marked = skill.files.filter((file) => file.text.includes(UNRELEASED)).map((file) => file.rel);
+    // Every form the release sync dates: `(unreleased)` and `(unreleased; details)`.
+    const marked = skill.files.filter((file) => UNRELEASED_MARKER.test(file.text)).map((file) => file.rel);
     if (marked.length === 0) return;
     const pkg = (data.metadata as Record<string, string>).package!;
     const changesets = readdirSync(join(ROOT, ".changeset"))
@@ -114,6 +121,14 @@ describe.each(skills().map((skill) => [skill.name, skill] as const))("skill %s",
       .map((file) => readFileSync(join(ROOT, ".changeset", file), "utf8"));
     const pending = releases(pkg, changesets);
     expect(pending, `${marked.join(", ")} mark ${UNRELEASED} API, but no pending changeset names ${pkg}`).toBe(true);
+  });
+
+  it(`writes "unreleased" only as a marker the release sync dates`, () => {
+    for (const file of skill.files) {
+      const words = file.text.match(/unreleased/gi)?.length ?? 0;
+      const markers = file.text.match(new RegExp(UNRELEASED_MARKER.source, "gi"))?.length ?? 0;
+      expect(markers, `${file.rel}: write the marker as "${UNRELEASED}" or "(unreleased; …)"`).toBe(words);
+    }
   });
 });
 
@@ -199,6 +214,20 @@ describe("sync-skill-versions.mjs", () => {
   );
   const read = (root: string, path: string) => readFileSync(join(root, SKILLS_DIR, path), "utf8");
 
+  it("refuses to release a skill that says unreleased in a form it can't date", () => {
+    for (const stray of [
+      "(unreleased API)",
+      "(Unreleased in 0.3)",
+      "(unreleased-ish)",
+      "not yet released, unreleased",
+    ]) {
+      const root = fixture({ ...current, sql: "9.0.1" });
+      const sqlSkill = "parser-kit-sql/SKILL.md";
+      writeFileSync(join(root, SKILLS_DIR, sqlSkill), `${read(root, sqlSkill)}\nA new method ${stray}.\n`);
+      expect(() => syncSkillVersions(root), stray).toThrow("can't date");
+    }
+  });
+
   it("changes nothing when the versions already match", () => {
     const root = fixture(current);
     expect(syncSkillVersions(root)).toEqual([]);
@@ -218,12 +247,15 @@ describe("sync-skill-versions.mjs", () => {
       join(root, SKILLS_DIR, coreRecipes),
       `${read(root, coreRecipes)}\n- \`newThing\` ${UNRELEASED}\n- \`other\` ${UNRELEASED}\n`,
     );
-    writeFileSync(join(root, SKILLS_DIR, sqlSkill), `${read(root, sqlSkill)}\nA new method ${UNRELEASED}.\n`);
+    writeFileSync(
+      join(root, SKILLS_DIR, sqlSkill),
+      `${read(root, sqlSkill)}\nA new method ${UNRELEASED}.\n\`"kind"\` (unreleased; \`a\` or \`b\`)\n`,
+    );
     const dbmlBefore = read(root, dbmlSkill);
 
     expect(syncSkillVersions(root)).toEqual([
       { skill: "parser-kit-core", from: current.core, to: "9.1.0", markers: 2 },
-      { skill: "parser-kit-sql", from: current.sql, to: "9.0.1", markers: 1 },
+      { skill: "parser-kit-sql", from: current.sql, to: "9.0.1", markers: 2 },
     ]);
     expect(read(root, coreRecipes)).toContain("- `newThing` (since 9.1.0)\n- `other` (since 9.1.0)\n");
     expect(read(root, coreRecipes)).not.toContain(UNRELEASED);
@@ -231,7 +263,8 @@ describe("sync-skill-versions.mjs", () => {
       package: "@parser-kit/core",
       "package-version": "9.1.0",
     });
-    expect(read(root, sqlSkill)).toContain("A new method (since 9.0.1).");
+    expect(read(root, sqlSkill)).toContain('A new method (since 9.0.1).\n`"kind"` (since 9.0.1; `a` or `b`)\n');
+    expect(read(root, sqlSkill)).not.toMatch(UNRELEASED_MARKER);
     expect((readFrontmatter(read(root, sqlSkill)).metadata as Record<string, string>)["package-version"]).toBe("9.0.1");
     expect(read(root, dbmlSkill)).toBe(dbmlBefore);
     // Run again: already in step.
