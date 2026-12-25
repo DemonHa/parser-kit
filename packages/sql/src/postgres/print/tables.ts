@@ -26,7 +26,7 @@ import type {
   TableConstraintAttrs,
   TableItem,
 } from "../ast";
-import { clause, commaList, ident, kw, lastText, parenList, parens, qualified } from "./context";
+import { clause, commaList, ident, kw, kwWords, lastText, parenList, parens, qualified } from "./context";
 import { bExpr, expr } from "./expr";
 import { printQuery } from "./query";
 import { defineFamily, statementPrinter } from "./registry";
@@ -295,14 +295,12 @@ const createHead = (modifiers: readonly string[] | undefined, ifNotExists: boole
 
 type StorageClauses = Pick<CreateTable, "accessMethod" | "withoutOids" | "options" | "onCommit" | "tablespace">;
 
-const ON_COMMIT = { preserveRows: "PRESERVE ROWS", deleteRows: "DELETE ROWS", drop: "DROP" } as const;
-
 /** `[USING m] [WITH (…) | WITHOUT OIDS] [ON COMMIT …] [TABLESPACE t]`, in PG's fixed order. */
 const storageClauses = (s: StorageClauses): Doc[] => [
   ...(s.accessMethod !== undefined ? [`${kw("USING")} ${ident(s.accessMethod)}`] : []),
   ...(s.options !== undefined ? [[kw("WITH"), " ", relationOptions(s.options, STORAGE_PARAMETERS)]] : []),
   ...(s.withoutOids ? [kw("WITHOUT OIDS")] : []),
-  ...(s.onCommit !== undefined ? [kw(`ON COMMIT ${ON_COMMIT[s.onCommit]}`)] : []),
+  ...(s.onCommit !== undefined ? [`${kw("ON COMMIT")} ${kwWords(s.onCommit)}`] : []),
   ...(s.tablespace !== undefined ? [`${kw("TABLESPACE")} ${ident(s.tablespace)}`] : []),
 ];
 
@@ -534,7 +532,7 @@ export const alterAction = (a: AlterAction | DomainAction): Doc => {
     case "disableRule":
       return `${kw("DISABLE RULE")} ${ident(a.rule)}`;
     case "rowSecurity":
-      return kw(`${ROW_SECURITY[a.action]} ROW LEVEL SECURITY`);
+      return `${kwWords(a.action)} ${kw("ROW LEVEL SECURITY")}`;
     case "inherit":
       return `${kw("INHERIT")} ${qualified(a.parent)}`;
     case "noInherit":
@@ -545,8 +543,6 @@ export const alterAction = (a: AlterAction | DomainAction): Doc => {
       return kw("NOT OF");
   }
 };
-
-const ROW_SECURITY = { enable: "ENABLE", disable: "DISABLE", force: "FORCE", noForce: "NO FORCE" } as const;
 
 /** `head action, action, …`, the actions on the next lines when they don't fit. */
 const actionList = (head: Doc, actions: readonly Doc[]): Doc => group([head, indent([line, commaList(actions)])]);

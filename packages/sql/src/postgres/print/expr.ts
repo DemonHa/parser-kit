@@ -51,6 +51,7 @@ import {
   ident,
   isColNameKeyword,
   kw,
+  kwWords,
   lastText,
   minimalIdent,
   OPERATOR_CHARS,
@@ -435,15 +436,13 @@ const frameOffset = (e: Expr): Doc => {
   return /^(?:unbounded|current|between)(?![a-z0-9_$])/.test(firstText(doc)) ? ["(", doc, ")"] : doc;
 };
 
-const EXCLUSIONS = { currentRow: "CURRENT ROW", group: "GROUP", ties: "TIES", noOthers: "NO OTHERS" } as const;
-
 const frame = (f: WindowFrame): Doc => [
   kw(f.mode.toUpperCase()),
   " ",
   f.end === null
     ? frameBound(f.start)
     : [kw("BETWEEN"), " ", frameBound(f.start), " ", kw("AND"), " ", frameBound(f.end)],
-  f.exclude !== undefined ? [" ", kw("EXCLUDE"), " ", kw(EXCLUSIONS[f.exclude])] : "",
+  f.exclude !== undefined ? [" ", kw("EXCLUDE"), " ", kwWords(f.exclude)] : "",
 ];
 
 /** A window specification in parentheses: `(w PARTITION BY a ORDER BY b ROWS …)`. */
@@ -489,19 +488,10 @@ export const jsonPassing = (p: JsonPassingArg[] | undefined): Doc[] =>
           indent([line, commaList(p.map((a) => [jsonValue(a.value), " ", kw("AS"), " ", ident(a.name)]))]),
         ]),
       ];
-const BEHAVIORS = {
-  error: "ERROR",
-  null: "NULL",
-  true: "TRUE",
-  false: "FALSE",
-  unknown: "UNKNOWN",
-  emptyArray: "EMPTY ARRAY",
-  emptyObject: "EMPTY OBJECT",
-} as const;
 export const jsonBehavior = (b: JsonBehavior | undefined, on: "EMPTY" | "ERROR"): Doc[] =>
   b === undefined
     ? []
-    : [[b.kind === "default" ? [kw("DEFAULT"), " ", expr(b.expr)] : kw(BEHAVIORS[b.kind]), " ", kw(`ON ${on}`)]];
+    : [[b.kind === "default" ? [kw("DEFAULT"), " ", expr(b.expr)] : kwWords(b.kind), " ", kw(`ON ${on}`)]];
 export const jsonWrapper = (w: "without" | "conditional" | "unconditional" | undefined): Doc[] =>
   w === undefined
     ? []

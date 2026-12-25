@@ -82,6 +82,8 @@ export const bareAllowed = (word: string): boolean => !(state.routine && word ==
 
 /** A keyword, or a run of keywords, written upper-case in the source. */
 export const kw = (text: string): string => (state.lower ? text.toLowerCase() : text);
+/** The keywords a camelCase tree value spells: `noKeyUpdate` is NO KEY UPDATE. */
+export const kwWords = (value: string): string => kw(value.replace(/[A-Z]/g, " $&").toUpperCase());
 
 // PG's type_func_name_keyword list: a function or type may be named one, but
 // not a column, table or alias, so those are quoted. `exists` is a

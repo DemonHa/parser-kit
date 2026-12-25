@@ -11,7 +11,6 @@ import type {
   Expr,
   Indirection,
   Insert,
-  LockMode,
   MaintenanceTarget,
   MergeAction,
   MergeWhen,
@@ -30,6 +29,7 @@ import {
   ident,
   isColNameKeyword,
   kw,
+  kwWords,
   parenList,
   parens,
   qualified,
@@ -119,8 +119,6 @@ const setClause = (set: Assignment[]): Doc => clause(kw("SET"), commaList(set.ma
 
 // --- INSERT ---
 
-const OVERRIDING = { system: "OVERRIDING SYSTEM VALUE", user: "OVERRIDING USER VALUE" } as const;
-
 const valuesRows = (rows: (Expr | DefaultValue)[][]): Doc =>
   clause(kw("VALUES"), commaList(rows.map((row) => parenList(row.map(item)))));
 
@@ -156,12 +154,6 @@ const onConflict = (c: OnConflict): Doc => {
 
 // --- MERGE ---
 
-const MATCH = {
-  matched: "WHEN MATCHED",
-  notMatched: "WHEN NOT MATCHED",
-  notMatchedBySource: "WHEN NOT MATCHED BY SOURCE",
-} as const;
-
 const mergeAction = (a: MergeAction): Doc => {
   switch (a.kind) {
     case "update":
@@ -174,7 +166,7 @@ const mergeAction = (a: MergeAction): Doc => {
       return statement([
         kw("INSERT"),
         a.columns !== null ? targetList(a.columns, a.indirection) : "",
-        a.overriding !== undefined ? kw(OVERRIDING[a.overriding]) : "",
+        a.overriding !== undefined ? kw(`OVERRIDING ${a.overriding.toUpperCase()} VALUE`) : "",
         a.source.kind === "values" ? valuesRows(a.source.rows) : kw("DEFAULT VALUES"),
       ]);
   }
@@ -182,7 +174,7 @@ const mergeAction = (a: MergeAction): Doc => {
 
 const mergeWhen = (w: MergeWhen): Doc =>
   group([
-    kw(MATCH[w.match]),
+    `${kw("WHEN")} ${kwWords(w.match)}`,
     w.condition !== null ? [" ", kw("AND"), " ", expr(w.condition)] : "",
     " ",
     kw("THEN"),
@@ -291,17 +283,10 @@ const copy = (c: Copy): Doc => {
 
 // --- transactions and session ---
 
-const ISOLATION = {
-  serializable: "SERIALIZABLE",
-  repeatableRead: "REPEATABLE READ",
-  readCommitted: "READ COMMITTED",
-  readUncommitted: "READ UNCOMMITTED",
-} as const;
-
 const transactionMode = (m: TransactionMode): string => {
   switch (m.kind) {
     case "isolation":
-      return kw(`ISOLATION LEVEL ${ISOLATION[m.level]}`);
+      return `${kw("ISOLATION LEVEL")} ${kwWords(m.level)}`;
     case "readWrite":
       return kw(m.value ? "READ WRITE" : "READ ONLY");
     case "deferrable":
@@ -370,25 +355,11 @@ const targets = (tables: MaintenanceTarget[]): Doc =>
       )
     : "";
 
-const LOCK_MODES: Record<LockMode, string> = {
-  accessShare: "ACCESS SHARE",
-  rowShare: "ROW SHARE",
-  rowExclusive: "ROW EXCLUSIVE",
-  shareUpdateExclusive: "SHARE UPDATE EXCLUSIVE",
-  share: "SHARE",
-  shareRowExclusive: "SHARE ROW EXCLUSIVE",
-  exclusive: "EXCLUSIVE",
-  accessExclusive: "ACCESS EXCLUSIVE",
-};
-
 const isVerboseFlag = (options: readonly RelationOption[]): boolean =>
   options.length === 1 &&
   options[0]!.name === "verbose" &&
   options[0]!.value === null &&
   options[0]!.namespace === undefined;
-
-const DISCARD = { all: "ALL", plans: "PLANS", sequences: "SEQUENCES", temp: "TEMP" } as const;
-const REINDEX = { index: "INDEX", table: "TABLE", schema: "SCHEMA", database: "DATABASE", system: "SYSTEM" } as const;
 
 export const dmlFamily = defineFamily(
   "dml",
@@ -403,7 +374,7 @@ export const dmlFamily = defineFamily(
           s.alias !== undefined ? [" ", kw("AS"), " ", ident(s.alias)] : "",
           s.columns !== null ? [" ", targetList(s.columns, s.indirection)] : "",
         ],
-        s.overriding !== undefined ? kw(OVERRIDING[s.overriding]) : "",
+        s.overriding !== undefined ? kw(`OVERRIDING ${s.overriding.toUpperCase()} VALUE`) : "",
         insertSource(s.source),
         s.onConflict !== null ? onConflict(s.onConflict) : "",
         returning(s.returning),
@@ -495,20 +466,20 @@ export const dmlFamily = defineFamily(
       kw("REINDEX"),
       utilityOptions(s.options),
       " ",
-      kw(REINDEX[s.target]),
+      kw(s.target.toUpperCase()),
       s.concurrently ? ` ${kw("CONCURRENTLY")}` : "",
       s.name !== undefined ? [" ", qualified(s.name)] : "",
     ],
     checkpoint: () => kw("CHECKPOINT"),
     load: (s) => [kw("LOAD"), " ", str(s.file)],
-    discard: (s) => [kw("DISCARD"), " ", kw(DISCARD[s.target])],
+    discard: (s) => [kw("DISCARD"), " ", kw(s.target.toUpperCase())],
     listen: (s) => [kw("LISTEN"), " ", ident(s.channel)],
     notify: (s) => [kw("NOTIFY"), " ", ident(s.channel), s.payload !== undefined ? [", ", str(s.payload)] : ""],
     unlisten: (s) => [kw("UNLISTEN"), " ", s.channel !== null ? ident(s.channel) : "*"],
     lock: (s) =>
       statement([
         clause(kw("LOCK TABLE"), commaList(s.tables.map((t) => relation(t.name, t.only)))),
-        s.mode !== null ? [kw("IN"), " ", kw(LOCK_MODES[s.mode]), " ", kw("MODE")] : "",
+        s.mode !== null ? [kw("IN"), " ", kwWords(s.mode), " ", kw("MODE")] : "",
         s.nowait ? kw("NOWAIT") : "",
       ]),
     // PG's func_name: a one-part name is no col_name keyword (`CALL "coalesce"()`).
