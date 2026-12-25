@@ -77,10 +77,25 @@ interface ScanCache {
 
 const before = (a: Position, b: Position): boolean => a.row < b.row || (a.row === b.row && a.col < b.col);
 
-const startsElement = (ctx: Ctx, token: Token<TT>, cache?: ScanCache): boolean => {
-  const element = ELEMENTS.find((candidate) => isWord(token, candidate.keyword));
-  if (element === undefined) return false;
-  const colonHeader = element.colonHeader === true;
+const BY_KEYWORD = new Map<string, (typeof ELEMENTS)[number]>(ELEMENTS.map((element) => [element.keyword, element]));
+
+// How a body asks (see `startsElementInBody`): its line ends at a `}`, which
+// closes the body (`use { table b } from './y' Table c {`); `keyed` bodies take
+// `ref: 'x'` as a key, so a `:` makes no header there; `Note` and `records`,
+// which are body items too, don't count; and a lexer error met on the way
+// answers no.
+interface BodyCheck {
+  keyed: boolean;
+}
+const BODY_ITEMS = new Set(["note", "records"]);
+
+const startsElement = (ctx: Ctx, token: Token<TT>, cache?: ScanCache, body?: BodyCheck): boolean => {
+  const element = token.type === "ident" ? BY_KEYWORD.get(token.value) : undefined;
+  if (element === undefined || (body !== undefined && BODY_ITEMS.has(element.keyword))) return false;
+  const colonHeader = element.colonHeader === true && body?.keyed !== true;
+  // A lexer error met reading ahead is recorded there; at the top level the
+  // element then reports what follows, but a body keeps reading its own items.
+  const errorYes = body === undefined;
   // A lookahead that runs into a lexer error records it and gives up there,
   // answering yes (the element then reports what follows). The cache keeps
   // that answer too, for later keywords before the error: inside an open `[`
@@ -95,15 +110,15 @@ const startsElement = (ctx: Ctx, token: Token<TT>, cache?: ScanCache): boolean =
   };
   if (element.importHeader === true) {
     const next = peekAt(1);
-    return next instanceof ParseError || isPunc(next, "*") || isPunc(next, "{");
+    return next instanceof ParseError ? errorYes : isPunc(next, "*") || isPunc(next, "{");
   }
   if (element.nameOptional !== true) {
     const name = peekAt(1);
-    if (name instanceof ParseError) return true;
+    if (name instanceof ParseError) return errorYes;
     if (!isName(name)) return false;
   }
   if (cache?.until != null && before(token.position.start, cache.until)) {
-    return cache.stop === "{" || cache.stop === "error" || (cache.stop === ":" && colonHeader);
+    return cache.stop === "{" || (cache.stop === "error" && errorYes) || (cache.stop === ":" && colonHeader);
   }
   // A `:` inside a settings list (`Table t [note: 'x'] {`) doesn't count.
   let depth = 0;
@@ -119,10 +134,10 @@ const startsElement = (ctx: Ctx, token: Token<TT>, cache?: ScanCache): boolean =
               : next.position.start;
         cache.stop = at;
       }
-      return at === "{" || at === "error" || (at === ":" && colonHeader);
+      return at === "{" || (at === "error" && errorYes) || (at === ":" && colonHeader);
     };
     if (next instanceof ParseError) return stop("error");
-    if (next === null || isNewline(next)) return stop("end");
+    if (next === null || isNewline(next) || (body !== undefined && isPunc(next, "}"))) return stop("end");
     if (isPunc(next, "{")) return stop("{");
     if (isPunc(next, "[") || isPunc(next, "(")) depth++;
     else if (isPunc(next, "]") || isPunc(next, ")")) depth--;
@@ -130,7 +145,19 @@ const startsElement = (ctx: Ctx, token: Token<TT>, cache?: ScanCache): boolean =
   }
 };
 
-registerElementStart(startsElement);
+// The bodies' checks (`keyed` given) share one scan cache per parse, as the
+// top level's loop does: the cursor only moves forward. The other callers
+// (recovery after a swallowed `}`) scan as before, uncached.
+const bodyCaches = new WeakMap<Ctx, ScanCache>();
+registerElementStart((ctx, token, keyed) => {
+  if (keyed === undefined) return startsElement(ctx, token);
+  let cache = bodyCaches.get(ctx);
+  if (cache === undefined) {
+    cache = { until: null, stop: "end" };
+    bodyCaches.set(ctx, cache);
+  }
+  return startsElement(ctx, token, cache, { keyed });
+});
 
 // An architecture file (front matter with `diagram_type: arch`) is another
 // language: its first token fails, and under `diagnose` that one error is

@@ -71,7 +71,7 @@ On a package version without `resolve`, do what your tool needs on top of the tr
 
 - **No printer.** There is no AST → DBML output yet. Generate DBML text yourself, or keep using `@dbml/core`'s exporters for that.
 - **Not yet supported** (parse errors today): architecture files. `use` / `reuse` statements parse (since 0.2.0), and `dbml.diagnoseWorkspace` loads the files they name (since 0.2.0); `resolve(workspace)` (since 0.2.0) follows the imports as `@dbml/core`'s `parseDbmlProject` does (`use` not transitive, `reuse` re-exports, aliases rename); where own aliases, schema-qualified names, `schema` imports, re-exported table groups and import aliases combine, its verdict can differ from core's (`use { table s.a }` from a file without schema `s` is an error here, and imports nothing silently in core; see the README's differences), while `resolve(doc)` on one document reports each `use` as not loaded. Front matter is read (since 0.2.0); older versions reject any front matter.
-- **Recovery is best effort.** A missing `}` makes the following elements read as lines of that body. A `[` or `(` left open runs until the next brace, because line breaks don't end a list.
+- **Recovery is best effort.** A body whose `}` is missing ends at the next line that starts an element (unreleased; older versions read the following elements as lines of that body). A `[` or `(` left open ends at its first line break after a value (unreleased; older versions run it until the next brace).
 - **Small syntactic differences from `@dbml/core`** are listed in the README's "Differences from @dbml/core". Check them before migrating a corpus that relies on edge cases.
 
 Report bugs at <https://github.com/DemonHa/parser-kit/issues>.

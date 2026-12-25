@@ -108,11 +108,22 @@ const isPunc = (token: Token<TT>, value: string): boolean => token.type === "pun
 
 // Whether a token starts an element's header line; `root.ts` registers it, as
 // the element registry imports the modules that import this one.
-type ElementStart = (ctx: Ctx, token: Token<TT>) => boolean;
+// With `keyed` given, it answers for a body line (see `startsElementInBody`).
+type ElementStart = (ctx: Ctx, token: Token<TT>, keyed?: boolean) => boolean;
 let startsElement: ElementStart = () => false;
 export const registerElementStart = (test: ElementStart): void => {
   startsElement = test;
 };
+
+/**
+ * True when a body line starting at `token` starts an element instead (an
+ * element keyword other than `Note` or `records` whose line holds a header's
+ * `{` before any `}`, or, unless the body is `keyed`, a short form's `:`): the
+ * body's `}` is missing. No valid body line passes, so this changes only what
+ * is an error already.
+ */
+export const startsElementInBody = (ctx: Ctx, token: Token<TT>, keyed: boolean): boolean =>
+  startsElement(ctx, token, keyed);
 
 // Where a lexer error that swallowed the rest of its line (an unterminated
 // string or the like) starts, if one was recorded since `open` (a construct's

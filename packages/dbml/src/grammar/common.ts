@@ -10,7 +10,7 @@ import {
 } from "@parser-kit/core";
 import { type DbmlTokenType, dedentNote, isRestoredBreak, rawName } from "../lexer";
 import type { DepEndpoint } from "./dep";
-import { bodyCutShort, report, skipLine, skipSetting, wasReported } from "./recovery";
+import { bodyCutShort, report, skipLine, skipSetting, startsElementInBody, wasReported } from "./recovery";
 import type { Endpoint, Relation } from "./ref";
 
 // The rules every construct shares: names, values, the settings framework and
@@ -577,6 +577,18 @@ export const readHeaderSettings = (
   return { settings, hasSettings, settingsAllowed, openSwallowed };
 };
 
+/**
+ * The cursor is at the start of a line (past a line break an inner body
+ * skipped) that starts an element.
+ */
+const endedAtElement = (ctx: Ctx, keyed: boolean): boolean => {
+  const token = ctx.peek();
+  const end = ctx.lastEnd();
+  return (
+    token !== null && (end.col === 0 || token.position.start.row > end.row) && startsElementInBody(ctx, token, keyed)
+  );
+};
+
 // --- Bodies ---
 
 /**
@@ -587,8 +599,11 @@ export const readHeaderSettings = (
  * line's end. Under `diagnose`, a bad line is dropped and the body resumes on
  * the next one, and a body still open at the end of the input ends there;
  * with `openSwallowed` (see `readHeaderSettings`) there is no `{` to read.
+ * A line that starts an element ends the body with a missing-`}` error (see
+ * `startsElementInBody`); `keyed` is for bodies of `key: value` lines, where
+ * only a `{` header counts.
  */
-export const readBody = <T>(ctx: Ctx, item: (ctx: Ctx) => T, openSwallowed = false): T[] => {
+export const readBody = <T>(ctx: Ctx, item: (ctx: Ctx) => T, openSwallowed = false, keyed = false): T[] => {
   const open = ctx.position();
   if (!openSwallowed) expectPunc(ctx, "{");
   const items: T[] = [];
@@ -603,9 +618,21 @@ export const readBody = <T>(ctx: Ctx, item: (ctx: Ctx) => T, openSwallowed = fal
       }
       if (ctx.eof()) fail(ctx, '"}"');
       if (bodyCutShort(ctx, open, itemStart, openSwallowed)) return items;
+      // A line that starts an element: the body's `}` is missing, and it ends
+      // here, before that element, which the top level then reads.
+      if (startsElementInBody(ctx, ctx.peek()!, keyed)) {
+        try {
+          fail(ctx, '"}"');
+        } catch (error) {
+          if (!report(ctx, error)) throw error;
+        }
+        return items;
+      }
       itemStart = ctx.position();
       items.push(item(ctx));
-      if (!atLineEnd(ctx)) fail(ctx, 'a new line or "}"');
+      // An inner body that ended before an element's line leaves the cursor
+      // there: the next turn ends this body too.
+      if (!atLineEnd(ctx) && !endedAtElement(ctx, keyed)) fail(ctx, 'a new line or "}"');
     } catch (error) {
       // An item that resynchronised past its own `}` leaves only what follows
       // that `}` on its line, which is junk like any after a complete item.

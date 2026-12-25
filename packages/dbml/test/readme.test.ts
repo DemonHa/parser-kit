@@ -368,6 +368,29 @@ records users(id, name) [example] {
   });
 });
 
+describe("README error recovery", () => {
+  const errors = (text: string) => dbml.diagnose(text).errors.map(({ msg, start }) => ({ msg, start }));
+  const types = (text: string) => dbml.diagnose(text).ast.elements.map((element) => element.type);
+
+  it("ends a body whose } is missing at a line that starts an element", () => {
+    expect(errors("Table a {\n  id int\nTable b {\n  id int\n}\nRef: a.id > b.id\n")).toEqual([
+      { msg: 'Expected "}" but found "Table"', start: { row: 3, col: 0 } },
+    ]);
+    expect(types("Table a {\n  id int\nTable b {\n  id int\n}\nRef: a.id > b.id\n")).toEqual(["table", "table", "ref"]);
+    expect(types("Table a {\n  id int\nRef: a.id > b.id\n")).toEqual(["table", "ref"]);
+    // `ref:` is a key in a Metadata body.
+    expect(errors("Table a {\n  id int\n}\nMetadata Table a {\n  ref: 'x'\n}\n")).toEqual([]);
+  });
+
+  it("ends a list left open at its first line break after a value", () => {
+    const text = "Table a {\n  id int [pk\n  name text\n}\n";
+    expect(errors(text)).toEqual([{ msg: 'Expected "," or "]" but found a new line', start: { row: 2, col: 12 } }]);
+    const [table] = dbml.diagnose(text).ast.elements;
+    expect(table?.type === "table" && table.items.length).toBe(2);
+    expect(() => dbml.parse(text)).toThrow('Expected "," or "]" but found a new line');
+  });
+});
+
 describe("README AST conventions", () => {
   it("spans: 1-based rows, 0-based columns, quotes included", () => {
     const [table] = dbml.parse('Table "users" {\n  id int\n}').elements;

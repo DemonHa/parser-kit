@@ -111,6 +111,6 @@ export const metadataElement = defineElement("metadata", "Metadata", (ctx, start
   while (name.length < 3 && eatDot(ctx)) name.push(readIdent(ctx, "a name"));
   skipNewlines(ctx);
   if (!isPunc(ctx.peek(), "{")) fail(ctx, name.length < 3 ? '"." or "{"' : '"{"');
-  const items = readBody(ctx, (body) => readProperty(body, target));
+  const items = readBody(ctx, (body) => readProperty(body, target), false, true);
   return { type: "metadata", target, name, items, span: ctx.spanFrom(start) };
 });
