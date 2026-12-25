@@ -20,7 +20,8 @@
 //
 // The project is CLAUDE_PROJECT_DIR. In a git worktree that variable can name
 // the main checkout, so the `.plans/` of the repository holding the payload's
-// cwd counts as a plan directory too; state stays under CLAUDE_PROJECT_DIR.
+// cwd (and that repository's `plansDirectory` setting) count as plan
+// directories too; state stays under CLAUDE_PROJECT_DIR.
 //
 // Node >= 18, built-ins only.
 
