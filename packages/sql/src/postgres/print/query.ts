@@ -131,12 +131,14 @@ const hasTail = (q: Query): boolean => q.orderBy != null || q.limit != null || q
 // The grammar puts a WITH written over a set operation on its leftmost arm
 // (see attachWith), reaching through any parenthesised arm on the way. So a
 // leftmost arm's WITH is written at the front of the whole query, where it
-// came from, unless some set operation on the way down has a WITH of its own.
+// came from, unless some set operation on the way down has a WITH of its own,
+// or an operand on the way down is marked `parens` (its WITH is its own).
 const hoistedWith = (q: Query): Query | null => {
   let node = q;
   while (node.kind === "setOp") {
     if (hasWith(node)) return null;
     node = node.left;
+    if (node.parens) return null;
   }
   return node !== q && hasWith(node) ? node : null;
 };
@@ -195,13 +197,14 @@ const body = (q: Query, hoisted: Query | null, parts: Doc[]): void => {
 };
 
 // A set-operation arm, parenthesised when it has a WITH or a tail of its own
-// (which would otherwise belong to the whole query) or binds looser than the
-// set operation it is in.
+// (which would otherwise belong to the whole query), is marked `parens` (its
+// WITH, on a leaf below, is its own) or binds looser than the set operation it
+// is in.
 const needsParens = (a: Query, hoisted: Query | null, looser: boolean): boolean =>
-  hasTail(a) || (hasWith(a) && a !== hoisted) || looser;
+  a.parens === true || hasTail(a) || (hasWith(a) && a !== hoisted) || looser;
 const arm = (a: Query, hoisted: Query | null, looser: (a: Query) => boolean, parts: Doc[]): void => {
   if (needsParens(a, hoisted, looser(a))) {
-    parts.push(parens(printQuery(a, hoisted)));
+    parts.push(parens(printQuery(a, a.parens ? null : hoisted)));
   } else {
     body(a, hoisted, parts);
   }
@@ -258,10 +261,12 @@ const opensCall = (doc: Doc): boolean => /^[a-z]+\(/.test(flat(group(doc)) ?? ""
 // One grouping inside ROLLUP / CUBE / GROUPING SETS: `a`, `(a, b)` or `()`. A
 // lone expression that itself opens with `(` is parenthesised once more, or
 // its own parentheses would read as the grouping's.
+// A call the tree marks `parens` (`(rollup(a))` in GROUPING SETS) keeps them.
 const grouping = (exprs: Expr[]): Doc => {
   if (exprs.length !== 1) return parenList(exprs.map(expr));
-  const doc = expr(exprs[0]!);
-  return mayOpenWithParen(doc) ? ["(", doc, ")"] : doc;
+  const only = exprs[0]!;
+  const doc = expr(only);
+  return mayOpenWithParen(doc) || (only.kind === "call" && only.parens) ? ["(", doc, ")"] : doc;
 };
 
 // --- the tail ---

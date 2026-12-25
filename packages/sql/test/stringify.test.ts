@@ -340,8 +340,9 @@ describe("stringify on hand-built trees", () => {
     // written bare; the tree marks a quoted one, a column.
     const valueFunctions = 'SELECT "system_user", current_schema FROM "current_catalog";';
     expect(print(valueFunctions)).toBe(valueFunctions);
-    // Before a subscript or field step it prints as a column, marked or not:
-    // bare `current_schema[1]` is a syntax error to PG.
+    // Quoted (marked) before a subscript or field step it prints as the column;
+    // bare, PG's function, it is parenthesised, as bare `current_schema[1]` is
+    // a syntax error to PG.
     expect(print('SELECT "current_schema"[1], "system_user"[1:2], ("current_catalog").f FROM t;')).toBe(
       'SELECT "current_schema"[1], "system_user"[1:2], ("current_catalog").f FROM t;',
     );
@@ -435,6 +436,22 @@ describe("stringify on hand-built trees", () => {
       'GRANT SELECT ON TABLE t TO "current_role", CURRENT_ROLE;',
     );
     expect(stringify({ kind: "call", name: ["max"], args: [], quoted: true } as unknown as Expr)).toBe('"max"()');
+  });
+
+  it("keeps the parentheses that change how PostgreSQL reads a statement", () => {
+    const print = (sql: string) => stringify(postgres.parse(sql)[0]!);
+    for (const sql of [
+      "(WITH a AS (SELECT 1) SELECT 2 ORDER BY 1) UNION SELECT 3;",
+      "(WITH a AS (SELECT 1) SELECT 1 INTERSECT SELECT 2) UNION SELECT 3;",
+      "SELECT 0 UNION (WITH b AS (SELECT 1) SELECT 1 INTERSECT SELECT 2);",
+      'CREATE INDEX i ON t ((c COLLATE "C"), (t.c COLLATE "C") DESC, (f(c) COLLATE "C"), (x) "asc");',
+      'CREATE TABLE t (c text, EXCLUDE USING gist ((c COLLATE "C") WITH =));',
+      "CREATE STATISTICS ON (a::int), (b) FROM t;",
+      "SELECT 1 FROM t GROUP BY GROUPING SETS ((rollup(a)), rollup(b));",
+      'SELECT (current_schema)[1], (current_catalog).f, "current_schema"[1];',
+    ]) {
+      expect(print(sql)).toBe(sql);
+    }
   });
 
   it("writes a multi-word type name as its words, nchar varying included", () => {

@@ -361,7 +361,10 @@ const opClassItem = (i: OpClassItem): Doc => {
 // A statistics item is a column, a function call or a parenthesised
 // expression: anything but a one-part name is parenthesised, which keeps the
 // tree.
-const statisticsItem = (e: Expr): Doc => (e.kind === "name" && e.parts.length === 1 ? expr(e) : ["(", expr(e), ")"]);
+// A one-part name is bare, unless the tree marks it `parens` (an expression
+// element to PG); anything else is parenthesised.
+const statisticsItem = (e: Expr, parens?: true | null): Doc =>
+  e.kind === "name" && e.parts.length === 1 && !parens ? expr(e) : ["(", expr(e), ")"];
 
 // --- views ---
 
@@ -705,7 +708,7 @@ export const objectsFamily = defineFamily(
           n.name !== undefined && qualified(n.name),
           n.kinds !== undefined && parenList(n.kinds.map(ident)),
         ),
-        [kw("ON"), " ", commaList(n.on.map(statisticsItem))],
+        [kw("ON"), " ", commaList(n.on.map((e, i) => statisticsItem(e, n.parens?.[i])))],
         [kw("FROM"), " ", commaList(n.from.map(qualified))],
       ),
     createEventTrigger: (n) =>
