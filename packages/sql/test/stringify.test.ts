@@ -340,8 +340,9 @@ describe("stringify on hand-built trees", () => {
     // written bare; the tree marks a quoted one, a column.
     const valueFunctions = 'SELECT "system_user", current_schema FROM "current_catalog";';
     expect(print(valueFunctions)).toBe(valueFunctions);
-    // Before a subscript or field step it prints as a column, marked or not:
-    // bare `current_schema[1]` is a syntax error to PG.
+    // Quoted (marked) before a subscript or field step it prints as the column;
+    // bare, PG's function, it is parenthesised, as bare `current_schema[1]` is
+    // a syntax error to PG.
     expect(print('SELECT "current_schema"[1], "system_user"[1:2], ("current_catalog").f FROM t;')).toBe(
       'SELECT "current_schema"[1], "system_user"[1:2], ("current_catalog").f FROM t;',
     );
@@ -377,6 +378,51 @@ describe("stringify on hand-built trees", () => {
     expect(print('ALTER ROLE "current_user" RENAME TO x;')).toBe('ALTER ROLE "current_user" RENAME TO x;');
   });
 
+  it("prints a SET, SHOW or RESET of a parameter named like an Object.prototype key", () => {
+    const print = (sql: string) => stringify(postgres.parse(sql)[0]!);
+    for (const sql of ["SET constructor TO 1;", "SHOW constructor;", "RESET constructor;", 'RESET "toString";']) {
+      expect(print(sql)).toBe(sql);
+    }
+  });
+
+  it("keeps a view column's SET STATISTICS -0, as ALTER TABLE does", () => {
+    const print = (sql: string) => stringify(postgres.parse(sql)[0]!);
+    for (const sql of [
+      "ALTER MATERIALIZED VIEW m ALTER COLUMN c SET STATISTICS -0;",
+      "ALTER TABLE t ALTER COLUMN c SET STATISTICS -0;",
+    ]) {
+      expect(print(sql)).toBe(sql);
+    }
+  });
+
+  it("prints SET's forms so they read back, in every SET", () => {
+    const print = (sql: string) => stringify(postgres.parse(sql)[0]!);
+    // A quoted `"on"` is a name, not ON, which this grammar doesn't take there.
+    expect(print('ALTER ROLE r SET SESSION AUTHORIZATION "on";')).toBe('ALTER ROLE r SET SESSION AUTHORIZATION "on";');
+    expect(print('ALTER FUNCTION f() SET SESSION AUTHORIZATION "on";')).toBe(
+      'ALTER FUNCTION f() SET SESSION AUTHORIZATION "on";',
+    );
+    // Hand-built: a dotted value keeps every part, and the forms take only what
+    // they can read back (PG's zone_value and XML OPTION take one word).
+    const set = (name: string, value: unknown) =>
+      stringify({ kind: "set", scope: null, name: [name], values: [value] } as unknown as Stmt);
+    const dotted = { kind: "name", parts: ["a", "b"] };
+    expect(set("x", dotted)).toBe("SET x TO a.b;");
+    expect(set("time zone", dotted)).toBe('SET "time zone" TO a.b;');
+    expect(set("xml option", { kind: "name", parts: ["document", "x"] })).toBe('SET "xml option" TO document.x;');
+    const roleSet = (name: string, value: unknown) =>
+      stringify({
+        kind: "alterRole",
+        user: false,
+        name: "r",
+        action: { kind: "set", name: [name], values: [value] },
+      } as unknown as Stmt);
+    expect(roleSet("time zone", dotted)).toBe('ALTER ROLE r SET "time zone" TO a.b;');
+    expect(roleSet("xml option", { kind: "name", parts: ["document", "x"] })).toBe(
+      'ALTER ROLE r SET "xml option" TO document.x;',
+    );
+  });
+
   it("prints a hand-built quoted role, and a marker on a name that needs none, quoted", () => {
     const grant = (grantees: unknown[]) =>
       stringify({
@@ -390,6 +436,67 @@ describe("stringify on hand-built trees", () => {
       'GRANT SELECT ON TABLE t TO "current_role", CURRENT_ROLE;',
     );
     expect(stringify({ kind: "call", name: ["max"], args: [], quoted: true } as unknown as Expr)).toBe('"max"()');
+  });
+
+  it("keeps the parentheses that change how PostgreSQL reads a statement", () => {
+    const print = (sql: string) => stringify(postgres.parse(sql)[0]!);
+    for (const sql of [
+      "(WITH a AS (SELECT 1) SELECT 2 ORDER BY 1) UNION SELECT 3;",
+      "(WITH a AS (SELECT 1) SELECT 1 INTERSECT SELECT 2) UNION SELECT 3;",
+      "SELECT 0 UNION (WITH b AS (SELECT 1) SELECT 1 INTERSECT SELECT 2);",
+      'CREATE INDEX i ON t ((c COLLATE "C"), (t.c COLLATE "C") DESC, (f(c) COLLATE "C"), (x) "asc");',
+      'CREATE TABLE t (c text, EXCLUDE USING gist ((c COLLATE "C") WITH =));',
+      "CREATE STATISTICS ON (a::int), (b) FROM t;",
+      "SELECT 1 FROM t GROUP BY GROUPING SETS ((rollup(a)), rollup(b));",
+      'SELECT (current_schema)[1], (current_catalog).f, "current_schema"[1];',
+    ]) {
+      expect(print(sql)).toBe(sql);
+    }
+  });
+
+  it("prints a hand-built tree's parens markers, and nothing without them", () => {
+    const x = { kind: "name", parts: ["x"] };
+    const index = (column: Record<string, unknown>) =>
+      stringify({
+        kind: "createIndex",
+        unique: false,
+        concurrently: false,
+        ifNotExists: false,
+        name: "i",
+        table: ["t"],
+        using: null,
+        columns: [column],
+        include: null,
+        where: null,
+      } as unknown as Stmt);
+    expect(index({ expr: x, parens: true })).toBe("CREATE INDEX i ON t ((x));");
+    expect(index({ expr: x })).toBe("CREATE INDEX i ON t (x);");
+    const stats = (parens?: (true | null)[]) =>
+      stringify({
+        kind: "createStatistics",
+        ifNotExists: false,
+        on: [x],
+        from: [["t"]],
+        ...(parens && { parens }),
+      } as unknown as Stmt);
+    expect(stats([true])).toBe("CREATE STATISTICS ON (x) FROM t;");
+    expect(stats()).toBe("CREATE STATISTICS ON x FROM t;");
+    const sets = (call: Record<string, unknown>) =>
+      stringify({
+        ...(postgres.parse("SELECT 1 FROM t GROUP BY GROUPING SETS ((rollup(a)))")[0] as object),
+        groupBy: [{ kind: "groupingSets", sets: [[{ kind: "call", name: ["rollup"], args: [x], ...call }]] }],
+      } as unknown as Stmt);
+    expect(sets({ parens: true })).toBe("SELECT 1 FROM t GROUP BY GROUPING SETS ((rollup(x)));");
+    expect(sets({})).toBe("SELECT 1 FROM t GROUP BY GROUPING SETS (rollup(x));");
+    const select = (left: Record<string, unknown>) =>
+      stringify({
+        kind: "setOp",
+        op: "union",
+        left: { ...(postgres.parse("WITH a AS (SELECT 1) SELECT 2")[0] as object), ...left },
+        right: postgres.parse("SELECT 3")[0],
+      } as unknown as Stmt);
+    expect(select({ parens: true })).toBe("(WITH a AS (SELECT 1) SELECT 2) UNION SELECT 3;");
+    expect(select({})).toBe("WITH a AS (SELECT 1) SELECT 2 UNION SELECT 3;");
   });
 
   it("writes a multi-word type name as its words, nchar varying included", () => {

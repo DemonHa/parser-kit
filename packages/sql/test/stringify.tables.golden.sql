@@ -351,13 +351,13 @@ WHERE a > 0 AND b IS NOT NULL;
 CREATE INDEX i ON t USING gist (
   a gist_trgm_ops (siglen = 32),
   (a + b),
-  c COLLATE "C",
+  (c COLLATE "C"),
   (d::text) DESC,
   (e IS NULL)
 );
 
 -- CREATE INDEX i ON t (nulls NULLS FIRST, a nulls, (x) "asc")
-CREATE INDEX i ON t ("nulls" NULLS FIRST, a nulls, x "asc");
+CREATE INDEX i ON t ("nulls" NULLS FIRST, a nulls, (x) "asc");
 
 -- CREATE INDEX "concurrently" ON t (a)
 CREATE INDEX "concurrently" ON t (a);
@@ -615,6 +615,15 @@ ALTER INDEX i ATTACH PARTITION s.j;
 
 -- ALTER TABLE t OWNER TO "session_user"
 ALTER TABLE t OWNER TO "session_user";
+
+-- CREATE INDEX i ON t ((t.c COLLATE "C"), (f(c) COLLATE "C") DESC, (x))
+CREATE INDEX i ON t ((t.c COLLATE "C"), (f(c) COLLATE "C") DESC, (x));
+
+-- CREATE TABLE t (c text, EXCLUDE USING gist ((c COLLATE "C") WITH =, (d) WITH &&))
+CREATE TABLE t (
+  c text,
+  EXCLUDE USING gist ((c COLLATE "C") WITH =, (d) WITH &&)
+);
 
 -- CREATE TABLE t (id int, name text);
 CREATE TABLE t (id int, name text);

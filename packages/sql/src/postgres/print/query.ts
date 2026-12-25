@@ -31,6 +31,7 @@ import {
   functionWord,
   ident,
   kw,
+  kwWords,
   mayOpenWithParen,
   parenList,
   parens,
@@ -130,32 +131,20 @@ const hasTail = (q: Query): boolean => q.orderBy != null || q.limit != null || q
 // The grammar puts a WITH written over a set operation on its leftmost arm
 // (see attachWith), reaching through any parenthesised arm on the way. So a
 // leftmost arm's WITH is written at the front of the whole query, where it
-// came from, unless some set operation on the way down has a WITH of its own.
+// came from, unless some set operation on the way down has a WITH of its own,
+// or an operand on the way down is marked `parens` (its WITH is its own).
 const hoistedWith = (q: Query): Query | null => {
   let node = q;
   while (node.kind === "setOp") {
     if (hasWith(node)) return null;
     node = node.left;
+    if (node.parens) return null;
   }
   return node !== q && hasWith(node) ? node : null;
 };
 
-const LEVEL: Record<SetOpKind, number> = {
-  union: 1,
-  unionAll: 1,
-  except: 1,
-  exceptAll: 1,
-  intersect: 2,
-  intersectAll: 2,
-};
-const SET_OPS: Record<SetOpKind, string> = {
-  union: "UNION",
-  unionAll: "UNION ALL",
-  except: "EXCEPT",
-  exceptAll: "EXCEPT ALL",
-  intersect: "INTERSECT",
-  intersectAll: "INTERSECT ALL",
-};
+// INTERSECT binds tighter than UNION and EXCEPT.
+const level = (op: SetOpKind): number => (op.startsWith("intersect") ? 2 : 1);
 
 /**
  * A query, WITH and tail included. `hoisted` is a leftmost arm whose WITH an
@@ -192,15 +181,15 @@ const body = (q: Query, hoisted: Query | null, parts: Doc[]): void => {
       // generated bulk SQL runs to thousands) is walked in a loop.
       const spine: SetOperation[] = [q];
       let node = q;
-      while (node.left.kind === "setOp" && !needsParens(node.left, hoisted, LEVEL[node.left.op] < LEVEL[node.op])) {
+      while (node.left.kind === "setOp" && !needsParens(node.left, hoisted, level(node.left.op) < level(node.op))) {
         node = node.left;
         spine.push(node);
       }
-      arm(node.left, hoisted, (a) => a.kind === "setOp" && LEVEL[a.op] < LEVEL[node.op], parts);
+      arm(node.left, hoisted, (a) => a.kind === "setOp" && level(a.op) < level(node.op), parts);
       for (let i = spine.length - 1; i >= 0; i--) {
         const n = spine[i]!;
-        parts.push(kw(SET_OPS[n.op]));
-        arm(n.right, null, (a) => a.kind === "setOp" && LEVEL[a.op] <= LEVEL[n.op], parts);
+        parts.push(kwWords(n.op));
+        arm(n.right, null, (a) => a.kind === "setOp" && level(a.op) <= level(n.op), parts);
       }
       return;
     }
@@ -208,10 +197,11 @@ const body = (q: Query, hoisted: Query | null, parts: Doc[]): void => {
 };
 
 // A set-operation arm, parenthesised when it has a WITH or a tail of its own
-// (which would otherwise belong to the whole query) or binds looser than the
-// set operation it is in.
+// (which would otherwise belong to the whole query), is marked `parens` (its
+// WITH, on a leaf below, is its own) or binds looser than the set operation it
+// is in.
 const needsParens = (a: Query, hoisted: Query | null, looser: boolean): boolean =>
-  hasTail(a) || (hasWith(a) && a !== hoisted) || looser;
+  a.parens === true || hasTail(a) || (hasWith(a) && a !== hoisted) || looser;
 const arm = (a: Query, hoisted: Query | null, looser: (a: Query) => boolean, parts: Doc[]): void => {
   if (needsParens(a, hoisted, looser(a))) {
     parts.push(parens(printQuery(a, hoisted)));
@@ -247,13 +237,11 @@ const selectBody = (q: SelectStmt, parts: Doc[]): void => {
   }
 };
 
-const GROUPINGS = { rollup: "ROLLUP", cube: "CUBE" } as const;
-
 const groupByItem = (g: GroupByItem): Doc => {
   switch (g.kind) {
     case "rollup":
     case "cube":
-      return [kw(GROUPINGS[g.kind]), " ", parenList(g.args.map(grouping))];
+      return [kw(g.kind.toUpperCase()), " ", parenList(g.args.map(grouping))];
     case "groupingSets":
       return [kw("GROUPING SETS"), " ", parenList(g.sets.map(grouping))];
     case "emptyGrouping":
@@ -273,25 +261,20 @@ const opensCall = (doc: Doc): boolean => /^[a-z]+\(/.test(flat(group(doc)) ?? ""
 // One grouping inside ROLLUP / CUBE / GROUPING SETS: `a`, `(a, b)` or `()`. A
 // lone expression that itself opens with `(` is parenthesised once more, or
 // its own parentheses would read as the grouping's.
+// A call the tree marks `parens` (`(rollup(a))` in GROUPING SETS) keeps them.
 const grouping = (exprs: Expr[]): Doc => {
   if (exprs.length !== 1) return parenList(exprs.map(expr));
-  const doc = expr(exprs[0]!);
-  return mayOpenWithParen(doc) ? ["(", doc, ")"] : doc;
+  const only = exprs[0]!;
+  const doc = expr(only);
+  return mayOpenWithParen(doc) || (only.kind === "call" && only.parens) ? ["(", doc, ")"] : doc;
 };
 
 // --- the tail ---
 
-const STRENGTHS = {
-  update: "FOR UPDATE",
-  noKeyUpdate: "FOR NO KEY UPDATE",
-  share: "FOR SHARE",
-  keyShare: "FOR KEY SHARE",
-} as const;
-
 const locking = (l: LockingClause): Doc => [
   l.of.length > 0
-    ? clause(`${kw(STRENGTHS[l.strength])} ${kw("OF")}`, commaList(l.of.map(qualified)))
-    : kw(STRENGTHS[l.strength]),
+    ? clause(`${kw("FOR")} ${kwWords(l.strength)} ${kw("OF")}`, commaList(l.of.map(qualified)))
+    : `${kw("FOR")} ${kwWords(l.strength)}`,
   l.wait === "nowait" ? ` ${kw("NOWAIT")}` : l.wait === "skipLocked" ? ` ${kw("SKIP LOCKED")}` : "",
 ];
 
@@ -363,14 +346,6 @@ const tablesample = (t: TableSample | undefined): Doc =>
         t.repeatable !== null ? [" ", kw("REPEATABLE"), " ", parens(expr(t.repeatable))] : "",
       ];
 
-const JOINS = {
-  inner: "JOIN",
-  left: "LEFT JOIN",
-  right: "RIGHT JOIN",
-  full: "FULL JOIN",
-  cross: "CROSS JOIN",
-} as const;
-
 type Join = Extract<FromItem, { kind: "join" }>;
 
 // A join without its alias clause. Joins nest to the left, so the left item is
@@ -394,7 +369,7 @@ const joinBody = (j: Join): Doc => {
 const joinStep = (j: Join): Doc => [
   line,
   j.natural ? `${kw("NATURAL")} ` : "",
-  kw(JOINS[j.joinType]),
+  j.joinType === "inner" ? kw("JOIN") : `${kwWords(j.joinType)} ${kw("JOIN")}`,
   " ",
   j.right.kind === "join" && j.right.alias === undefined ? parens(joinBody(j.right)) : printFrom(j.right),
   j.on !== null ? [" ", kw("ON"), " ", expr(j.on)] : "",

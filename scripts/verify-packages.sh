@@ -400,14 +400,16 @@ check_size() {
   echo "Size ok: $name is $size bytes min+gz (budget $budget)"
 }
 # The parse-only and combined lines were raised by 256 and 576 bytes for the
-# core lexer's fast paths (17-37% faster parsing in sql and dbml).
+# core lexer's fast paths (17-37% faster parsing in sql and dbml), and the
+# parse-only line by 512 more for the parentheses the AST marks where they
+# change how PostgreSQL reads a statement.
 PARSER_SIZE=$(size_of "@parser-kit/sql/postgres/parser")
 POSTGRES_SIZE=$(size_of "@parser-kit/sql/postgres")
 ROOT_SIZE=$(size_of "@parser-kit/sql")
-check_size "@parser-kit/sql/postgres/parser" "$PARSER_SIZE" 58624
-check_size "@parser-kit/sql/postgres" "$POSTGRES_SIZE" 86592
-check_size "@parser-kit/sql" "$ROOT_SIZE" 86592
-check_size "the PostgreSQL printer and formatter (/postgres less /postgres/parser)" $((POSTGRES_SIZE - PARSER_SIZE)) 28672
+check_size "@parser-kit/sql/postgres/parser" "$PARSER_SIZE" 59136
+check_size "@parser-kit/sql/postgres" "$POSTGRES_SIZE" 85504
+check_size "@parser-kit/sql" "$ROOT_SIZE" 85504
+check_size "the PostgreSQL printer and formatter (/postgres less /postgres/parser)" $((POSTGRES_SIZE - PARSER_SIZE)) 27136
 # @parser-kit/dbml's whole entry, @parser-kit/core included: about 13.3 KB at
 # its first release, 15,690 bytes with the DBML 13 syntax, and 16,538 bytes
 # (December 2026) with the workspace loader, which took it over the earlier
