@@ -187,6 +187,13 @@ const RESOLVE_WORKSPACES: {
     },
   },
   {
+    name: "a primary key left out of the records, in the entry and in an imported file",
+    files: {
+      "/main.dbml": "use * from './a'\nTable m {\n  id int [pk]\n  v int\n}\nrecords m(v) {\n  1\n}\n",
+      "/a.dbml": "Table a {\n  id int [pk]\n  v int\n}\nrecords a(v) {\n  1\n}\n",
+    },
+  },
+  {
     name: "a ref and records in an imported file, records in the entry",
     files: {
       "/main.dbml": "use * from './a'\nrecords t(id, a_id) {\n  1, 9\n}\n",

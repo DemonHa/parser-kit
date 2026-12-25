@@ -183,7 +183,7 @@ class Resolver {
    */
   private readonly stickies = new Map<string, { note: ModelStickyNote; schema: string }>();
   /** Each table's records rows that take part in key and FK checks (no field-count error), with their values. */
-  private readonly keyRows = new Map<ModelTable, { fields: RecordField[]; values: ModelRecordValue[] }[]>();
+  private readonly keyRows = new Map<ModelTable, KeyRow[]>();
   /** Primary key indexes made from two or more `pk` columns, and the columns that lost their `pk` flag to one. */
   private readonly madePk = new WeakSet<object>();
   /** Every schema a table, an enum or a sticky note was written in, and `public`. */
@@ -767,7 +767,7 @@ class Resolver {
           // A row with an error anywhere, like one with the wrong field count, takes no part in key and ref checks.
           quiet.has(row) || row.fields.some((field) => quiet.has(field))
             ? []
-            : [{ fields: row.fields, values: block.rows[index]!.values }],
+            : [{ fields: row.fields, values: block.rows[index]!.values, block: records.span }],
         ),
       );
     }
@@ -1649,7 +1649,8 @@ const recordValue = (
 
 // --- Keys in records ---
 
-type KeyRow = { fields: RecordField[]; values: ModelRecordValue[] };
+/** A records row that takes part in key checks; `block` is its records block's span (the AST's, which a workspace can place). */
+type KeyRow = { fields: RecordField[]; values: ModelRecordValue[]; block: Span };
 
 /** A ref side's bounds as `@dbml/core` reads its cardinality: `*` is one or more. */
 const bounds = (cardinality: Cardinality): [number, number | "*"] => [
@@ -1726,10 +1727,7 @@ const checkKeys = (
         (column) => !table.records!.columns.includes(column.name) && !column.increment && !column.default,
       );
       if (left.length > 0) {
-        warn(
-          `Primary key ${names(table, left)} is left out of the records, with no default`,
-          table.records!.source.span,
-        );
+        warn(`Primary key ${names(table, left)} is left out of the records, with no default`, rows[0]!.block);
         continue;
       }
       const required = key.filter((column) => !column.increment && !column.default);

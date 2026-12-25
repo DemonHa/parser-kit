@@ -417,7 +417,7 @@ check_size "@parser-kit/dbml" "$(size_of "@parser-kit/dbml")" 18432
 # @parser-kit/core included (5,113 bytes when it was added; 7,916 once it
 # resolved Deps, DiagramViews and Metadata; 8,726 with records typing; 11,414 once it
 # resolved workspaces, December 2026; 11,428 with resolver-scoped state; 12,709 with records
-# values warnings; 13,813 with key and ref warnings). The main entry
+# values warnings; 13,821 with key and ref warnings). The main entry
 # doesn't import it, so a bundle that only parses leaves it out.
 check_size "@parser-kit/dbml/resolve" "$(size_of "@parser-kit/dbml/resolve")" 14336
 # The ./print entry on its own, @parser-kit/core/print included (6,239 bytes
