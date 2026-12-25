@@ -1475,7 +1475,7 @@ describe("resolve: warnings", () => {
   it("keeps the values core accepts silent", () => {
     const text = table(
       "  a varchar\n  b bool\n  c bool\n  d date\n  e int [not null, default: 0]\n  f int [increment, not null]\n  g serial [not null]\n  h int [pk]\n  i decimal\n  j int\n  k varchar(max)",
-      "1, 1, 'yes', '1/2/2020', null, null, null, null, 1.23456, -3, 'abcdef'",
+      "1, 1, 'yes', '1/2/2020', null, null, null, 8, 1.23456, -3, 'abcdef'",
       "a, b, c, d, e, f, g, h, i, j, k",
     );
     expect(resolve(dbml.parse(text))).toMatchObject({ errors: [], warnings: [] });
@@ -1538,6 +1538,131 @@ describe("resolve: warnings", () => {
       const { errors, warnings } = resolve(dbml.parse(text));
       expect([errors.length > 0, warnings]).toEqual([true, []]);
     }
+  });
+});
+
+describe("resolve: key and ref warnings", () => {
+  const warned = (text: string) =>
+    resolve(dbml.parse(text)).warnings.map(({ msg, start }) => [msg, start.row, start.col]);
+
+  it("reports a key value in more than one row at every row's key fields", () => {
+    expect(warned("Table t {\n  id int [pk]\n  u int [unique]\n}\nrecords t(id, u) {\n  1, 5\n  1, 5\n}\n")).toEqual([
+      ['Primary key "t.id" is 1 in more than one row', 6, 2],
+      ['Unique "t.u" is 5 in more than one row', 6, 5],
+      ['Primary key "t.id" is 1 in more than one row', 7, 2],
+      ['Unique "t.u" is 5 in more than one row', 7, 5],
+    ]);
+  });
+
+  it("reports a composite key's duplicates and nulls at each of its fields", () => {
+    const text =
+      "Table t {\n  x int\n  y int\n  indexes {\n    (x, y) [pk]\n  }\n}\nrecords t(x, y) {\n  1, 2\n  1, 2\n  null, 3\n}\n";
+    expect(warned(text)).toEqual([
+      ['Primary key ("t.x", "t.y") is (1, 2) in more than one row', 9, 2],
+      ['Primary key ("t.x", "t.y") is (1, 2) in more than one row', 9, 5],
+      ['Primary key ("t.x", "t.y") is (1, 2) in more than one row', 10, 2],
+      ['Primary key ("t.x", "t.y") is (1, 2) in more than one row', 10, 5],
+      ['Primary key ("t.x", "t.y") can\'t be null', 11, 2],
+      ['Primary key ("t.x", "t.y") can\'t be null', 11, 8],
+    ]);
+  });
+
+  it("checks each pk column on its own, not as the composite key the model makes of them", () => {
+    expect(warned("Table t {\n  x int [pk]\n  y int [pk]\n}\nrecords t(x, y) {\n  1, 1\n  1, 2\n}\n")).toEqual([
+      ['Primary key "t.x" is 1 in more than one row', 6, 2],
+      ['Primary key "t.x" is 1 in more than one row', 7, 2],
+    ]);
+  });
+
+  it("reports primary key columns the records leave out, once per block, and skips the key", () => {
+    const text =
+      "Table t {\n  k int [pk]\n  j int\n  v int\n  indexes {\n    (k, j) [pk]\n  }\n}\nrecords t(v) {\n  1\n  1\n}\n";
+    expect(warned(text)).toEqual([
+      ['Primary key "t.k" is left out of the records, with no default', 9, 0],
+      ['Primary key ("t.k", "t.j") is left out of the records, with no default', 9, 0],
+    ]);
+    // No rows, nothing to report.
+    expect(warned("Table t {\n  k int [pk]\n  v int\n}\nrecords t(v) {\n}\n")).toEqual([]);
+  });
+
+  it("skips duplicates with increment, and fills a null or a missing column with its default", () => {
+    expect(warned("Table t {\n  k int [pk, increment]\n}\nrecords t(k) {\n  1\n  1\n}\n")).toEqual([]);
+    expect(warned("Table t {\n  k int [pk, default: 1]\n}\nrecords t(k) {\n  null\n  1\n}\n")).toEqual([
+      ['Primary key "t.k" is 1 in more than one row', 5, 2],
+      ['Primary key "t.k" is 1 in more than one row', 6, 2],
+    ]);
+  });
+
+  it("checks a ref's values both ways, as core's cardinalities say, at the field", () => {
+    const text =
+      "Table a {\n  id int [pk]\n}\nrecords a(id) {\n  1\n}\nTable b {\n  id int [pk]\n  a_id int [ref: > a.id]\n}\nrecords b(id, a_id) {\n  1, 9\n  2, null\n}\n";
+    expect(warned(text)).toEqual([
+      ['Ref: "a.id" is 1, which "b.a_id" doesn\'t have', 5, 2],
+      ['Ref: "b.a_id" is 9, which "a.id" doesn\'t have', 12, 5],
+      ['Ref: "b.a_id" can\'t be null (it refers to "a.id")', 13, 5],
+    ]);
+    // An optional ref takes a null; `a`'s values are still checked against `b`'s.
+    expect(warned(text.replace("[ref: > a.id]", "").replace("records b", "Ref: b.a_id >? a.id\nrecords b"))).toEqual([
+      ['Ref: "a.id" is 1, which "b.a_id" doesn\'t have', 5, 2],
+      ['Ref: "b.a_id" is 9, which "a.id" doesn\'t have', 13, 5],
+    ]);
+  });
+
+  it("checks a ref to a table without records, but not one outside public, as core does", () => {
+    const ref = (schema: string) =>
+      `Table ${schema}a {\n  id int [pk]\n}\nTable b {\n  id int [pk]\n  a_id int [ref: > ${schema}a.id]\n}\nrecords b(id, a_id) {\n  1, 9\n}\n`;
+    expect(warned(ref(""))).toEqual([['Ref: "b.a_id" is 9, which "a.id" doesn\'t have', 9, 5]]);
+    expect(warned(ref("s."))).toEqual([]);
+  });
+
+  it("warns beside errors, leaving out rows with the wrong field count and refs that don't resolve", () => {
+    const text = "Table a {\n  id int [pk]\n}\nrecords a(id) {\n  1\n  1, 2\n  1\n}\nRef: a.id > nope.id\n";
+    const { errors, warnings } = resolve(dbml.parse(text));
+    expect(errors.map((error) => error.msg)).toEqual([
+      "This row has 2 values for 1 column",
+      'Table "nope" does not exist',
+    ]);
+    expect(warnings.map(({ msg, start }) => [msg, start.row])).toEqual([
+      ['Primary key "a.id" is 1 in more than one row', 5],
+      ['Primary key "a.id" is 1 in more than one row', 7],
+    ]);
+  });
+
+  it("leaves a row with a field in error out of the key and ref checks, like one with the wrong field count", () => {
+    const text =
+      "Enum e {\n  a\n}\nTable p {\n  id int [pk]\n}\nTable t {\n  k e [pk]\n  p_id int [ref: > p.id]\n}\nrecords p(id) {\n  1\n}\nrecords t(k, p_id) {\n  e.x, 1\n}\n";
+    const { errors, warnings } = resolve(dbml.parse(text));
+    expect(errors.map((error) => error.msg)).toEqual(['Enum "e" has no value "x"']);
+    // Nothing at the bad row; `p`'s side of the ref no longer finds its `1`.
+    expect(warnings.map((warning) => [warning.msg, warning.start.row])).toEqual([
+      ['Ref: "p.id" is 1, which "t.p_id" doesn\'t have', 12],
+    ]);
+  });
+
+  it("reports a warning that two keys find at one field once", () => {
+    const text = "Table t {\n  id int [pk]\n  indexes {\n    id [pk]\n  }\n}\nrecords t(id) {\n  1\n  1\n}\n";
+    expect(warned(text)).toEqual([
+      ['Primary key "t.id" is 1 in more than one row', 8, 2],
+      ['Primary key "t.id" is 1 in more than one row', 9, 2],
+    ]);
+  });
+
+  it("reports a ref warning that two files' passes find once, in the file of its field", () => {
+    const files: Record<string, string> = {
+      "/main.dbml": "use * from './a'\nrecords t(id, a_id) {\n  1, 9\n}\n",
+      "/a.dbml":
+        "Table a {\n  id int [pk]\n}\nTable t {\n  id int [pk]\n  a_id int [ref: > a.id]\n}\nrecords a(id) {\n  1\n  1\n}\n",
+    };
+    const loaded = dbml.diagnoseWorkspace("/main.dbml", { read: (path) => files[path] });
+    expect(
+      resolve(loaded.workspace).warnings.map(({ path, error }) => [path, error.msg, error.start.row, error.start.col]),
+    ).toEqual([
+      ["/main.dbml", 'Ref: "t.a_id" is 9, which "a.id" doesn\'t have', 3, 5],
+      ["/a.dbml", 'Ref: "a.id" is 1, which "t.a_id" doesn\'t have', 9, 2],
+      ["/a.dbml", 'Primary key "a.id" is 1 in more than one row', 9, 2],
+      ["/a.dbml", 'Ref: "a.id" is 1, which "t.a_id" doesn\'t have', 10, 2],
+      ["/a.dbml", 'Primary key "a.id" is 1 in more than one row', 10, 2],
+    ]);
   });
 });
 

@@ -628,9 +628,8 @@ export const coreWorkspace = (sample: WorkspaceSample): { missing: string[]; bro
 /**
  * The kinds of records warning, by the start of `@dbml/core`'s info message
  * (its compiler reports them as infos, code 3085) and by this package's
- * wording. Duplicate keys and FK violations come later; `coreInfos` leaves
- * them out by name, and throws on any other message, so a kind this list
- * misses fails loudly.
+ * wording: values, keys and foreign keys. `coreInfos` throws on any other
+ * message, so a kind this list misses fails loudly.
  */
 const WARNING_KINDS: { kind: string; core: RegExp; ours: RegExp }[] = [
   { kind: "notNull", core: /^NULL not allowed for NOT NULL column/, ours: /is not null and has no default/ },
@@ -643,9 +642,17 @@ const WARNING_KINDS: { kind: string; core: RegExp; ours: RegExp }[] = [
   { kind: "datetime", core: /^Invalid datetime value/, ours: /takes a date or time, not/ },
   { kind: "string", core: /^Invalid string value/, ours: /takes a string, not/ },
   { kind: "length", core: /^String value for column .* exceeds maximum length/, ours: / bytes; column / },
+  {
+    kind: "missing",
+    core: /^(Composite )?PK: Columns? .* missing from record/,
+    ours: /^Primary key .* is left out of the records/,
+  },
+  { kind: "pkNull", core: /^NULL in (Composite )?PK: /, ours: /^Primary key .* can't be null$/ },
+  { kind: "duplicatePk", core: /^Duplicate (Composite )?PK: /, ours: /^Primary key .* in more than one row$/ },
+  { kind: "duplicateUnique", core: /^Duplicate (Composite )?UNIQUE: /, ours: /^Unique .* in more than one row$/ },
+  { kind: "fkNull", core: /^FK violation: .* must not be NULL$/, ours: /^Ref: .* can't be null \(it refers to / },
+  { kind: "fkMissing", core: /^FK violation: .* does not exist in /, ours: /^Ref: .* doesn't have$/ },
 ];
-/** `@dbml/core`'s infos this package doesn't produce yet: duplicate keys and FK violations. */
-const LATER_INFOS = /^(Duplicate |FK violation|NULL in |.*: Column `)/;
 
 const kindOf = (message: string, side: "core" | "ours"): string => {
   const found = WARNING_KINDS.find((entry) => entry[side].test(message));
@@ -679,7 +686,6 @@ export const coreInfos = (files: Record<string, string>): Set<string> => {
     // 3038: a ref whose operator doesn't fit its columns (a nullable column under `>`), which isn't a records warning.
     if (info.code === 3038) continue;
     if (info.code !== 3085) throw new Error(`unexpected @dbml/core info ${info.code}: ${info.diagnostic}`);
-    if (LATER_INFOS.test(info.diagnostic) && !WARNING_KINDS.some((entry) => entry.core.test(info.diagnostic))) continue;
     const { line, column } = info.nodeOrToken.startPos;
     keys.add(`${info.filepath.absolute}|${kindOf(info.diagnostic, "core")}|${line + 1}|${column + 1}`);
   }
@@ -714,6 +720,22 @@ export const RECORDS_WARNING_DIFFERENCES: { document: string; reason: string; ou
       "parse stream folds it to `true` / `false`, so here it matches a member `true` and not `False`.",
     ours: ["/main.dbml|enum|12|9"],
     core: ["/main.dbml|enum|12|3"],
+  },
+  {
+    document: "primary keys",
+    reason:
+      "A leading empty field (`, 4`) in a primary key column: the warning is the same, but here it is at the " +
+      "field, at the row's start; `@dbml/core` puts it at the end of the row before.",
+    ours: ["/main.dbml|pkNull|9|3"],
+    core: ["/main.dbml|pkNull|8|10"],
+  },
+  {
+    document: "keys on dates, enums and defaults",
+    reason:
+      "A date or timestamp in a key: `@dbml/core` keys it by its ISO form, so `'2020-01-01'` and `'1/1/2020'` " +
+      "(or two spellings of one timestamp) are one value there; the model keeps the text, so here they are two.",
+    ours: [],
+    core: ["/main.dbml|duplicatePk|11|3", "/main.dbml|duplicatePk|12|3"],
   },
   {
     document: "dates ISO and core read differently",

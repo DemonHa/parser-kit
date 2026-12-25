@@ -12,7 +12,8 @@ export type * from "./model";
 
 /**
  * Resolves a parsed document: its model, its semantic errors and its warnings
- * (records values that don't fit their column), each in source order. Its
+ * (records values that don't fit their column, repeated or missing keys,
+ * refs to values that aren't there), each in source order. Its
  * imports aren't loaded.
  */
 export function resolve(doc: DbmlDocument): { model: DbmlModel; errors: ParseError[]; warnings: ParseError[] };
