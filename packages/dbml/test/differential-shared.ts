@@ -732,8 +732,8 @@ export const RECORDS_WARNING_DIFFERENCES: { document: string; reason: string; ou
   {
     document: "keys on dates, enums and defaults",
     reason:
-      "A date in a key: `@dbml/core` keys a date by its ISO form, so `'2020-01-01'` and `'1/1/2020'` are one " +
-      "value there; the model keeps a date's text, so here they are two.",
+      "A date or timestamp in a key: `@dbml/core` keys it by its ISO form, so `'2020-01-01'` and `'1/1/2020'` " +
+      "(or two spellings of one timestamp) are one value there; the model keeps the text, so here they are two.",
     ours: [],
     core: ["/main.dbml|duplicatePk|11|3", "/main.dbml|duplicatePk|12|3"],
   },
