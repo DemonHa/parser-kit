@@ -21,7 +21,7 @@ interface TableItemEntry {
   tableOnly?: true;
 }
 
-const TABLE_ITEMS = [
+export const TABLE_ITEMS = [
   { display: "a note", matches: isNoteItem, rule: noteItem },
   { display: "a partial injection", matches: isPartialInjection, rule: partialInjection, tableOnly: true },
   { display: "records", matches: isRecordsItem, rule: recordsItem, tableOnly: true },

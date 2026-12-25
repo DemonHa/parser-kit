@@ -506,11 +506,7 @@ describe("Cascading errors", () => {
       ["id int [note: 'x]", { msg: "Unterminated string", start: at(2, 16) }],
     ] as const) {
       const { errors } = diagnose(`Table a {\n  ${line}\n  name text\nTable b {\n  x int\n}\n`);
-      expect(errors).toEqual([
-        error,
-        { msg: 'Expected "pk", "unique", "[", a new line or "}" but found "{"', start: at(4, 8) },
-        { msg: 'Expected "}" but found end of input', start: at(7, 0) },
-      ]);
+      expect(errors).toEqual([error, { msg: 'Expected "}" but found "Table"', start: at(4, 0) }]);
     }
     const ref = diagnose("Ref r {\n  a.b > c.d [note: 'x]\n  e.f > g.h\n}\n");
     expect(ref.errors).toEqual([
@@ -597,12 +593,218 @@ describe("Cascading errors", () => {
   });
 });
 
+describe("A body ends at a line that starts an element", () => {
+  it("keeps the elements after a missing }", () => {
+    const { elements, errors } = diagnose("Table a {\n  id int\n\nTable b {\n  id int\n}\nRef: a.id > b.id\n");
+    expect(errors).toEqual([{ msg: 'Expected "}" but found "Table"', start: at(4, 0) }]);
+    expect(outline(elements)).toEqual(["table a: id", "table b: id", "ref a > b"]);
+  });
+
+  it.each([
+    ["Enum e {\n  x\n}", "Enum", ["table a: id", "enum e: x"]],
+    ["TableGroup g {\n  a\n}", "TableGroup", ["table a: id", "tableGroup"]],
+    ["TablePartial p {\n  x int\n}", "TablePartial", ["table a: id", "tablePartial"]],
+    ["Project p {\n  a: 'b'\n}", "Project", ["table a: id", "project"]],
+    ["DiagramView v {\n  *\n}", "DiagramView", ["table a: id", "diagramView"]],
+    ["Metadata Table a {\n  k: 1\n}", "Metadata", ["table a: id", "metadata"]],
+    ["Dep d {\n  a -> b\n}", "Dep", ["table a: id", "dep"]],
+    ["Dep: a -> b", "Dep", ["table a: id", "dep"]],
+    ["Ref r {\n  a.id > b.id\n}", "Ref", ["table a: id", "ref a > b"]],
+    ["Ref: a.id > b.id", "Ref", ["table a: id", "ref a > b"]],
+    ["use * from './x'", "use", ["table a: id", "use"]],
+  ])("ends a table before %j", (element, keyword, expected) => {
+    const { elements, errors } = diagnose(`Table a {\n  id int\n${element}\n`);
+    expect(errors).toEqual([{ msg: `Expected "}" but found "${keyword}"`, start: at(3, 0) }]);
+    expect(outline(elements)).toEqual(expected);
+  });
+
+  it("ends a nested body and the body around it, with one error", () => {
+    const text = "Table a {\n  id int\n  indexes {\n    id\nTable b {\n  id int\n}\n";
+    const { elements, errors } = diagnose(text);
+    expect(errors).toEqual([{ msg: 'Expected "}" but found "Table"', start: at(5, 0) }]);
+    expect(outline(elements)).toEqual(["table a: id indexes", "table b: id"]);
+  });
+
+  it("ends an enum, a group, a partial and a DiagramView before a table", () => {
+    for (const body of ["Enum e {\n  x", "TableGroup g {\n  a", "TablePartial p {\n  x int", "DiagramView v {\n  *"]) {
+      const { elements, errors } = diagnose(`${body}\nTable b {\n  id int\n}\n`);
+      expect(errors).toEqual([{ msg: 'Expected "}" but found "Table"', start: at(3, 0) }]);
+      expect(outline(elements).at(-1)).toBe("table b: id");
+    }
+  });
+
+  it("takes only a { as a header in a body of key: value lines", () => {
+    const text = "Table a {\n  id int\n}\nMetadata Table a {\n  ref: 'x'\n  dep: 'y'\n  table: 'z'\n}\n";
+    expect(diagnose(text).errors).toEqual([]);
+    expect(diagnose("Project p {\n  a: 'b'\nTable t {\n  id int\n}\n").errors).toEqual([
+      { msg: 'Expected "}" but found "Table"', start: at(3, 0) },
+    ]);
+  });
+
+  it("doesn't end a body at a line that only looks like an element", () => {
+    const text = [
+      "Table t {",
+      "  table table [note: 'a: b']",
+      "  ref int [ref: > t.table]",
+      "  enum e",
+      "  Note: 'x'",
+      "  Note { 'y' }",
+      "  records (table) {",
+      "    1",
+      "  }",
+      "}",
+      "TableGroup g {",
+      "  table",
+      "  Note: 'x'",
+      "}",
+      "use { table b } from './y' Table c {",
+      "  id int",
+      "}",
+      "",
+    ].join("\n");
+    expect(diagnose(text).errors).toEqual([]);
+  });
+
+  it("doesn't end a body at an element after a } on the same line", () => {
+    expect(diagnose("Table a { table varchar } Table b { id int }\n").errors).toEqual([]);
+    expect(diagnose("Enum e { ref } Ref: a.x > b.y\n").errors).toEqual([]);
+  });
+
+  it("keeps the body going when a keyword-led line holds a lexer error", () => {
+    const { elements, errors } = diagnose("Table t {\n  table x y [note: 'a\n  b int\n  c int\n}\n");
+    expect(errors).toEqual([
+      { msg: 'Expected "pk", "unique", "[", a new line or "}" but found "y"', start: at(2, 10) },
+      { msg: "Unterminated string", start: at(2, 19) },
+    ]);
+    expect(outline(elements)).toEqual(["table t: table b c"]);
+    // Outside brackets the scan does meet a lexer error on its line first.
+    expect(diagnose("Table t {\n  table x y $\n  b int\n}\n").errors).toEqual([
+      { msg: 'Unexpected character "$"', start: at(2, 12) },
+    ]);
+  });
+
+  it("doesn't end a body at a header with a settings list", () => {
+    expect(diagnose("Table a {\n  id int\nTable b [headercolor: #fff] {\n  id int\n}\n").errors[0]).toEqual({
+      msg: 'Expected a new line or "}" but found "{"',
+      start: at(3, 28),
+    });
+  });
+
+  it("scans only the keyword's own line, so a later line's lexer error keeps its place", () => {
+    const text = "Table t {\n  ref int [note: 'a', x x x,\n default: 1.2.3]\n  b int\n}\n";
+    expect(diagnose(text).errors).toEqual([
+      { msg: 'Expected ":" but found ","', start: at(2, 27) },
+      { msg: "Invalid number", start: at(3, 10) },
+    ]);
+    expect(parseError(text)).toEqual({ msg: 'Expected ":" but found ","', start: at(2, 27) });
+  });
+
+  it("never lexes past the keyword's line, even inside a list", () => {
+    for (const next of [" 'b", " $"]) {
+      const text = `Table t {\n  table x y [note: 'a',\n${next}\n  c int\n}\n`;
+      const first = { msg: 'Expected "pk", "unique", "[", a new line or "}" but found "y"', start: at(2, 10) };
+      expect(diagnose(text).errors[0]).toEqual(first);
+      expect(parseError(text)).toEqual(first);
+    }
+  });
+
+  it("takes the } after an element written inside a body as that body's", () => {
+    for (const [text, keyword, row] of [
+      ["Table a {\n  id int\n  Ref: a.id > b.id\n}\n", "Ref", 3],
+      ["TableGroup g {\n  a\n  Ref: a.id > b.id\n}\n", "Ref", 3],
+      ["Project {\n  Table t { id int }\n}\n", "Table", 2],
+      ["Table a {\n  id int\n  indexes {\n    id\n  Ref: a.id > b.id\n  }\n}\n", "Ref", 5],
+      ["DiagramView v {\n  Tables {\n    a\n  Table t { id int }\n  }\n}\n", "Table", 4],
+    ] as const) {
+      expect(diagnose(text).errors).toEqual([{ msg: `Expected "}" but found "${keyword}"`, start: at(row, 2) }]);
+    }
+  });
+
+  it("keeps the errors of a named note or records header in a body", () => {
+    expect(diagnose("TableGroup g {\n  t\n  Note n { 'x' }\n}\n").errors).toEqual([
+      { msg: 'Expected a new line or "}" but found "n"', start: at(3, 7) },
+    ]);
+    expect(diagnose("Table t {\n  records t(a) { 1 }\n}\n").errors[0]!.msg).toBe(
+      'Expected "pk", "unique", "[", a new line or "}" but found "{"',
+    );
+  });
+});
+
+describe("A list left open ends at its first line break after a value", () => {
+  it("keeps the columns after a settings list left open", () => {
+    const { elements, errors } = diagnose("Table a {\n  id int [pk\n  name text\n}\nTable b {\n  id int\n}\n");
+    expect(errors).toEqual([{ msg: 'Expected "," or "]" but found a new line', start: at(2, 12) }]);
+    expect(outline(elements)).toEqual(["table a: id name", "table b: id"]);
+    expect(columnOf(elements, "id").settings).toEqual([{ kind: "pk", spelling: "pk" }]);
+  });
+
+  it("ends a multi-line list left open after its last value, not inside it", () => {
+    const text = "Table a {\n  id int [\n    ref: > b.id,\n    note:\n      'x'\n  name text\n}\n";
+    const { elements, errors } = diagnose(text);
+    expect(errors).toEqual([{ msg: 'Expected "," or "]" but found a new line', start: at(5, 9) }]);
+    expect(outline(elements)).toEqual(["table a: id name"]);
+    expect(columnOf(elements, "id").settings.map((setting) => setting.kind)).toEqual(["ref", "note"]);
+  });
+
+  it("ends each of several lists left open on consecutive lines", () => {
+    const { elements, errors } = diagnose("Table a {\n  id int [pk\n  name text [unique\n  email text\n}\n");
+    expect(errors).toEqual([
+      { msg: 'Expected "," or "]" but found a new line', start: at(2, 12) },
+      { msg: 'Expected "," or "]" but found a new line', start: at(3, 19) },
+    ]);
+    expect(outline(elements)).toEqual(["table a: id name email"]);
+  });
+
+  it("ends a type's argument list and an index composite left open", () => {
+    expect(diagnose("Table a {\n  c varchar(255\n  d int\n}\n")).toEqual({
+      elements: diagnose("Table a {\n  d int\n}\n").elements,
+      errors: [{ msg: 'Expected "," or ")" but found a new line', start: at(2, 15) }],
+    });
+    const indexes = diagnose("Table a {\n  id int\n  indexes {\n    (id, name\n    id\n  }\n}\n");
+    expect(indexes.errors).toEqual([{ msg: 'Expected "[", "," or ")" but found a new line', start: at(4, 13) }]);
+    expect(outline(indexes.elements)).toEqual(["table a: id indexes"]);
+  });
+
+  it("leaves a closed multi-line list as it is", () => {
+    const text =
+      "Table t {\n  id int [owner\n team: 'x']\n  b int [\n pk,\n unique\n]\n  c decimal(10,\n 2) [note: 'a',\n pk]\n}\n";
+    expect(diagnose(text).errors).toEqual([]);
+    expect(columnOf(diagnose(text).elements, "id").settings).toEqual([
+      { kind: "property", key: { value: "owner team" }, value: { kind: "string", value: "x" } },
+    ]);
+  });
+
+  it("restores nothing for a closed list that holds a lexer error", () => {
+    const { elements, errors } = diagnose("Table a {\n  id int [owner\n team: 'x', default: 1.2.3]\n  b int\n}\n");
+    expect(errors).toEqual([{ msg: "Invalid number", start: at(3, 21) }]);
+    expect(outline(elements)).toEqual(["table a: id b"]);
+  });
+
+  it("reads a header's list left open before its line break", () => {
+    const { elements, errors } = diagnose("Table a [note: 'x'\n  id int\n}\nTable b {\n  id int\n}\n");
+    expect(errors).toEqual([
+      { msg: 'Expected "," or "]" but found a new line', start: at(1, 18) },
+      { msg: 'Expected "{" but found "id"', start: at(2, 2) },
+    ]);
+    expect(outline(elements)).toEqual(["table b: id"]);
+  });
+
+  it("parse throws the same error", () => {
+    expect(parseError("Table a {\n  id int [pk\n  name text\n}\n")).toEqual({
+      msg: 'Expected "," or "]" but found a new line',
+      start: at(2, 12),
+    });
+  });
+});
+
 describe("parse and diagnose agree", () => {
   const documents = [
     "Table {\n}\nTable a { 42 }\n",
     "Table t {\n  id int [default: , note: 42]\n  x\n}\n",
     "Ref {\n  a.x > b.y\n  c.x > d.y\n}\nTable t {\n",
     "Table a {\n  id int [note: 'oops]\n}\n@\n",
+    "Table a {\n  id int\nTable b {\n  id int\n}\nEnum e {\n",
+    "Table a {\n  id int [pk\n  name text [unique\n}\nTable b {\n",
   ];
 
   it.each(documents)("parse throws diagnose's first error: %j", (text) => {
@@ -626,6 +828,20 @@ describe("Recovery cost", () => {
     expect(errors).toHaveLength(20_000);
     expect(ast.elements.map((element) => element.type)).toEqual(["table", "table"]);
     expect((ast.elements[0] as Table).items).toHaveLength(10_000);
+  });
+
+  it("checks 20,000 body lines that start with an element keyword in linear time", () => {
+    const lines = Array.from({ length: 20_000 }, (_, n) => `  Table x${n} [note: 'a: b']`);
+    const { ast, errors } = dbml.diagnose(`Table t {\n${lines.join("\n")}\n}\n`);
+    expect(errors).toEqual([]);
+    expect((ast.elements[0] as Table).items).toHaveLength(20_000);
+  });
+
+  it("reads 20,000 lists left open on consecutive lines once", () => {
+    const { ast, errors } = dbml.diagnose(`Table t {\n${"  x int [pk\n".repeat(20_000)}}\nTable ok { id int }\n`);
+    expect(errors).toHaveLength(20_000);
+    expect((ast.elements[0] as Table).items).toHaveLength(20_000);
+    expect(ast.elements).toHaveLength(2);
   });
 
   it("doesn't rescan a long line of keywords that ends in a { or a :", () => {

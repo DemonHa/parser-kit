@@ -495,7 +495,7 @@ describe("Table errors", () => {
     ["Table t {\n  id int(1)pk\n}", 'Expected a space but found "pk"', 2, 11],
     ["Table t {\n  id int pk[note: 'x']\n}", 'Expected a space but found "["', 2, 11],
     ["Table t {\n  Note{ 'x' }\n}", 'Expected a space but found "{"', 2, 6],
-    ["Table t {\n  id int [note: 'x'\n}", 'Expected "," or "]" but found "}"', 3, 0],
+    ["Table t {\n  id int [note: 'x'\n}", 'Expected "," or "]" but found a new line', 2, 19],
   ];
 
   for (const [text, msg, row, col] of cases) {

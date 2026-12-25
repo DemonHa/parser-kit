@@ -45,7 +45,7 @@ export interface DiagramView {
   span: Span;
 }
 
-const CATEGORIES: Readonly<Record<string, DiagramViewCategory>> = {
+export const CATEGORIES: Readonly<Record<string, DiagramViewCategory>> = {
   tables: "tables",
   notes: "notes",
   tablegroups: "tableGroups",
