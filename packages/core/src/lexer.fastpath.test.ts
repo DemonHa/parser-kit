@@ -32,6 +32,9 @@ const makeLexer = ({ defineLexer, readers }: Kit) =>
       readers.custom("var", { startsWith: "$", read: (s) => s.next() + s.next() }),
       readers.custom("at", { startsWith: /@/, read: (s) => s.next() }),
       readers.custom("hash", { startsWith: (c) => c === "#", read: (s) => s.next() }),
+      // Starts that accept non-ASCII characters: the reader tables only answer for ASCII.
+      readers.custom("kelvin", { startsWith: /[k]/iu, read: (s) => s.next() }),
+      readers.custom("e-acute", { startsWith: "é", read: (s) => s.next() }),
       readers.operator("op", { chars: "+*/=!|&" }),
     ],
     modes: {
@@ -154,9 +157,10 @@ describe("the fast paths step aside", () => {
   // changes what the stream says, and both lexers read the same replaced
   // stream, so a fast path that skipped the replacement would lex differently.
   const REPLACEMENTS = {
+    // `,` read as `;`: the punctuation must come from next(), as the trie walk takes it.
     next: (f: () => string) => () => {
       const c = f();
-      return c === "a" ? "b" : c;
+      return c === "a" ? "b" : c === "," ? ";" : c;
     },
     // `#` can't continue a name, so the general path stops where a scan that
     // bypassed peek() wouldn't.

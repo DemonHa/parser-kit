@@ -54,9 +54,12 @@ mid-migration onto the rest.
   through that stream's internal `scan` (`input-stream.ts`, not exported from
   the package); string and stateless-RegExp character classes, and the start
   classes of readers made by `readers.custom` and the comment and operator
-  readers, get 128-entry ASCII tables; one-unit punctuation skips the trie.
-  Function classes, custom `InputStream`s (copies and streams with replaced
-  methods included) and non-ASCII characters take the general path.
+  readers, get 128-entry ASCII tables; one-unit punctuation that no longer token starts with skips the trie on a
+  `createInputStream` stream with its own `eof`/`peek`/`next`. The scan and
+  that shortcut step aside for any other stream (a copy, or one whose `eof`,
+  `peek` or `next` was replaced); the class and reader tables apply to every
+  stream but answer only for ASCII, so function classes and non-ASCII
+  characters go through the predicates as before.
 - `combinators.ts` — the `Rule` combinators and `bindTokens`.
 - `pratt.ts` — precedence climbing, built on `ParseContext`.
 - `rule.ts` — `makeRule`, `createParseContext`, `Infer`, first-set machinery.

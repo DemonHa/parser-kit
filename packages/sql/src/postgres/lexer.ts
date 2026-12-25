@@ -1072,6 +1072,8 @@ const psqlMetaReader: Reader<SqlTokenType> = {
 
 // `sqlLexer` plus meta-command lines. COPY rows are read only by
 // `sqlScriptParseLexer`, which wraps this one; tokenized here, they lex as SQL.
+// The script lexer's definition: exported for the lexer differential test only;
+// not re-exported by an entry.
 export const SQL_SCRIPT_LEXER = {
   ...SQL_LEXER,
   readers: [...SQL_LEXER.readers, psqlMetaReader],

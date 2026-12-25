@@ -304,7 +304,9 @@ export function defineLexer<const TT extends string>(def: LexerDef<TT>): Lexer<T
     const readPunctuation = (mode: CompiledMode<TT>, char: string): Token<TT> | null => {
       const startPosition = input.position();
       let value: string | null = char;
-      if (mode.singles.has(char)) input.next();
+      // Only on a createInputStream stream with its own methods: any other
+      // stream's next() answers for the token, as the trie walk lets it.
+      if (mode.singles.has(char) && fastScan(input)) input.next();
       else value = extractTokenByTree(mode.punctuationTree!, input.snapshot, input.reload, input.next, noSkip);
       if (value === null) return null;
       return {
