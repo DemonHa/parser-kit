@@ -651,12 +651,13 @@ describe("differential: @dbml/core reads the printed corpus", () => {
   // index settings alone, the indented ''' note block, indent 0) that
   // @dbml/core binds differently shows up here.
   it.each(OPTIONS.map((options) => [JSON.stringify(options), options] as const))("under %s", (_label, options) => {
-    const rejected = CORPUS.filter(({ name, dbml: source }) => !PRINT_PENDING.has(name) && coreParses(source)).flatMap(
-      ({ name, dbml: source }) => {
-        const text = stringify(dbml.parse(source), options);
-        return coreParses(text) ? [] : [{ name, text }];
-      },
-    );
+    const rejected = CORPUS.filter(
+      ({ name, dbml: source }) =>
+        !PRINT_PENDING.has(name) && (coreMergesPartials || !injectsPartial(source)) && coreParses(source),
+    ).flatMap(({ name, dbml: source }) => {
+      const text = stringify(dbml.parse(source), options);
+      return coreParses(text) ? [] : [{ name, text }];
+    });
     expect(rejected).toEqual([]);
   });
 });
