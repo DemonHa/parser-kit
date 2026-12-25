@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { stripSpans } from "@parser-kit/core";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import * as entry from "../src/index";
@@ -114,6 +115,18 @@ describe("postgres.format", () => {
     });
   }
 
+  it("formats a script with bare-CR line endings as it formats the same script with LFs", () => {
+    // Only where every LF can become a CR without changing the script: not in a
+    // literal, a psql meta-command or COPY rows, which read to the LF.
+    const pairs = COMMENTED.flatMap(({ text }) => {
+      const cr = text.replace(/\r?\n/g, "\r");
+      return text.includes("\n") && parses(cr) && isDeepStrictEqual(tree(cr), tree(text)) ? [{ cr, text }] : [];
+    });
+    expect(pairs.length).toBeGreaterThan(500);
+    const failures = pairs.filter(({ cr, text }) => postgres.format(cr) !== postgres.format(text));
+    expect(failures.map(({ text }) => text)).toEqual([]);
+  });
+
   it("puts leading comments on their own lines, trailing ones after the ;, and keeps one blank line", () => {
     expect(postgres.format("-- leading\nselect 1; -- trailing\n\n\n/* next */ select 2 /* x */;\n-- end")).toBe(
       "-- leading\nSELECT 1; -- trailing\n\n/* next */\nSELECT 2; /* x */\n-- end\n",
@@ -153,10 +166,22 @@ describe("postgres.format", () => {
     expect(commentTexts("select '--', E'/*', $$ -- $$, \"--x\"")).toEqual([]);
   });
 
-  it("treats a run of CRs before an LF in a block comment as one line break, so formatting twice changes nothing", () => {
+  it("writes each line break in a block comment as an LF, a bare CR included, so formatting twice changes nothing", () => {
     const once = postgres.format("/* a\r\r\nb\rc */ select 1");
-    expect(once).toBe("/* a\nb\rc */\nSELECT 1;\n");
+    expect(once).toBe("/* a\n\nb\nc */\nSELECT 1;\n");
     expect(postgres.format(once)).toBe(once);
+  });
+
+  it("counts a bare CR as a line break when placing comments and keeping blank lines", () => {
+    // An old-Mac script places as its LF twin does.
+    expect(postgres.format("SELECT 1;\r-- a\rSELECT 2; /* b */\r\rSELECT 3;")).toBe(
+      "SELECT 1;\n-- a\nSELECT 2; /* b */\n\nSELECT 3;\n",
+    );
+    expect(postgres.format("SELECT 1;\r-- a\rSELECT 2; /* b */\r\rSELECT 3;")).toBe(
+      postgres.format("SELECT 1;\n-- a\nSELECT 2; /* b */\n\nSELECT 3;"),
+    );
+    // CRLF is one line break, and a CR before it another.
+    expect(postgres.format("SELECT 1;\r\r\nSELECT 2;\r\nSELECT 3;")).toBe("SELECT 1;\n\nSELECT 2;\nSELECT 3;\n");
   });
 
   it("drops every CR ending the -- comment after a COPY's ;, so formatting twice changes nothing", () => {

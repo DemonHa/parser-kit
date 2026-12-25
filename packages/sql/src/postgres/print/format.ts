@@ -16,11 +16,11 @@
 //   source, which psql reads to the LF (past a bare CR), or else the last
 //   trailing one.
 //
-// Comments are copied verbatim (in a block comment, CRs before an LF are
-// dropped), so no comment is lost or changed. Every comment ends up outside
-// any statement and is followed by a line break, so it can't run into the SQL
-// around it. One blank line is kept where the source had at least one between
-// two of these units.
+// A line break is an LF, a CRLF or a bare CR. Comments are copied verbatim
+// (each line break in a block comment written as an LF), so no comment is
+// lost or changed. Every comment ends up outside any statement and is
+// followed by a line break, so it can't run into the SQL around it. One blank
+// line is kept where the source had at least one between two of these units.
 import type { Position, Span } from "@parser-kit/core";
 import type { ScriptItem, Stmt } from "../ast";
 import { postgresScriptGrammar } from "../grammar";
@@ -56,35 +56,42 @@ interface Unit {
  */
 export const format = (text: string, options?: FormatOptions): string => {
   const { result: items, comments: spans, semicolons } = collectComments(() => postgresScriptGrammar.parse(text));
+  // Spans count rows by LF, as psql reads lines. Placement counts a line break
+  // as an LF, a CRLF or a bare CR, as an editor shows them.
   const lineStarts = [0];
-  for (let i = text.indexOf("\n"); i !== -1; i = text.indexOf("\n", i + 1)) lineStarts.push(i + 1);
+  const rowStarts = [0];
+  for (const { index, 0: newline } of text.matchAll(/\r\n?|\n/g)) {
+    rowStarts.push(index + newline.length);
+    if (newline !== "\r") lineStarts.push(index + newline.length);
+  }
   const offset = (position: Position) => lineStarts[position.row - 1]! + position.col;
 
-  // A comment can be reported twice if a lexer re-reads it; keep each once.
-  const byStart = new Map<number, Comment>();
-  for (const { start, end } of spans) {
-    const from = offset(start);
-    const raw = text.slice(from, offset(end));
-    byStart.set(from, {
-      start: from,
-      end: offset(end),
-      row: start.row,
-      endRow: end.row,
-      text: raw.startsWith("--") ? raw.replace(/\r+$/, "") : raw.replace(/\r+\n/g, "\n"),
-    });
-  }
-  const comments = [...byStart.values()].sort((a, b) => a.start - b.start);
-
-  // The 1-based row of an offset: the number of line starts at or before it.
-  const rowOf = (at: number) => {
-    let [low, high] = [1, lineStarts.length];
+  // The 1-based row of an offset: the number of row (or, given lineStarts,
+  // line) starts at or before it.
+  const rowOf = (at: number, starts = rowStarts) => {
+    let [low, high] = [1, starts.length];
     while (low < high) {
       const mid = (low + high + 1) >> 1;
-      if (lineStarts[mid - 1]! <= at) low = mid;
+      if (starts[mid - 1]! <= at) low = mid;
       else high = mid - 1;
     }
     return low;
   };
+  // A comment can be reported twice if a lexer re-reads it; keep each once.
+  const byStart = new Map<number, Comment>();
+  for (const { start, end } of spans) {
+    const from = offset(start);
+    const to = offset(end);
+    const raw = text.slice(from, to);
+    byStart.set(from, {
+      start: from,
+      end: to,
+      row: rowOf(from),
+      endRow: rowOf(to),
+      text: raw.startsWith("--") ? raw.replace(/\r+$/, "") : raw.replace(/\r\n?/g, "\n"),
+    });
+  }
+  const comments = [...byStart.values()].sort((a, b) => a.start - b.start);
   const commentAt = new Map(comments.map((c) => [c.start, c]));
   // Where an item really starts: a statement's span can begin after its first
   // words (`CREATE`, `WITH …`, `(`), so scan from the end of the item before,
@@ -103,7 +110,14 @@ export const format = (text: string, options?: FormatOptions): string => {
   let next = 0;
   // The item before, whose trailing comments are being collected.
   let previous:
-    | { item: ScriptItem; endRow: number; trailing: Comment[]; copyAt?: number; copyRow?: number; copyAfter: Comment[] }
+    | {
+        item: ScriptItem;
+        endRow: number;
+        trailing: Comment[];
+        copyAt?: number;
+        copyLine?: number;
+        copyAfter: Comment[];
+      }
     | undefined;
 
   const take = (before: number) => {
@@ -115,19 +129,21 @@ export const format = (text: string, options?: FormatOptions): string => {
     for (const c of take(before)) {
       // The comment after a `COPY … FROM STDIN;` (before its rows) is read to
       // the LF, past any bare CR, so only that place can hold it.
-      if (previous?.copyAt !== undefined && c.start >= previous.copyAt && c.row === previous.copyRow) {
+      if (
+        previous?.copyAt !== undefined &&
+        c.start >= previous.copyAt &&
+        rowOf(c.start, lineStarts) === previous.copyLine
+      ) {
         previous.copyAfter.push(c);
         continue;
       }
-      // Nothing may follow a `--` comment on its line. A bare CR ends one
-      // without starting a new row, so check the comment before, not the row.
-      const last = previous?.trailing.at(-1);
+      // A `--` comment ends its row, so nothing follows one on it. A COPY's
+      // trailing comments, all moved before it but one, go by psql's lines, so
+      // none lands past its rows.
       if (
         previous !== undefined &&
         previous.item.kind !== "psqlMeta" &&
-        c.row === previous.endRow &&
-        // A COPY's are all moved before it but one, so they don't land past its rows.
-        (previous.copyAt !== undefined || !last?.text.startsWith("--"))
+        (previous.copyAt !== undefined ? rowOf(c.start, lineStarts) : c.row) === previous.endRow
       ) {
         previous.trailing.push(c);
       } else {
@@ -147,7 +163,7 @@ export const format = (text: string, options?: FormatOptions): string => {
   // Where a COPY's rows end in the source: just past the first line after its
   // `;` that is exactly `\.`.
   const rowsEnd = (from: number) => {
-    for (let row = rowOf(from) + 1; row <= lineStarts.length; row++) {
+    for (let row = rowOf(from, lineStarts) + 1; row <= lineStarts.length; row++) {
       const lineEnd = row < lineStarts.length ? lineStarts[row]! - 1 : text.length;
       const line = text.slice(lineStarts[row - 1], lineEnd);
       if (line === "\\." || line === "\\.\r") return lineEnd;
@@ -168,10 +184,10 @@ export const format = (text: string, options?: FormatOptions): string => {
       trailing: [] as Comment[],
       copyAfter: [] as Comment[],
       unit: { text: "", row: rowOf(start), endRow: 0 },
-      endRow: span.end.row,
+      endRow: rowOf(end),
     };
     // Trailing comments go by the row the statement ends on.
-    previous = { item, endRow: span.end.row, trailing: entry.trailing, copyAfter: entry.copyAfter };
+    previous = { item, endRow: entry.endRow, trailing: entry.trailing, copyAfter: entry.copyAfter };
     pending.push(entry);
     units.push(entry.unit);
     // The item ends at its `;`, if one comes before the next item.
@@ -183,7 +199,8 @@ export const format = (text: string, options?: FormatOptions): string => {
     if (item.kind === "copy" && item.data !== undefined) {
       if (semicolon !== undefined) {
         previous.copyAt = semicolon;
-        previous.copyRow = rowOf(semicolon);
+        previous.copyLine = rowOf(semicolon, lineStarts);
+        previous.endRow = rowOf(end, lineStarts);
       }
       boundary = rowsEnd(boundary);
       entry.endRow = rowOf(boundary);
