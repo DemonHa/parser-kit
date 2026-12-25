@@ -18,10 +18,15 @@
 // non-blocking. Escape hatches: `#skip-plan-review` in a prompt (skips for the
 // rest of that turn), PLAN_REVIEW=off, or `disableAllHooks: true`.
 //
+// The project is CLAUDE_PROJECT_DIR. In a git worktree that variable can name
+// the main checkout, so the `.plans/` of the repository holding the payload's
+// cwd counts as a plan directory too; state stays under CLAUDE_PROJECT_DIR.
+//
 // Node >= 18, built-ins only.
 
 import { createHash } from "node:crypto";
 import {
+  existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -40,20 +45,30 @@ export const STALL_LIMIT = 3;
 export const SKIP_TAG = "#skip-plan-review";
 export const REVIEWER = "plan-reviewer";
 const VERDICT_LINE = /^VERDICT: (clean|minor|changes)$/;
-const PLAN_LINE = /^Plan:\s*(\S.*?)\s*$/m;
+const PLAN_LINE = /^Plan:\s*(\S.*?)\s*$/;
+const QUOTED = /^([`'"])(.*)\1$/;
 const LOG_HEADING = /^##\s+Review log\s*$/i;
+const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 const PRUNE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
+/** A background review that hasn't reported back after this long is taken as lost. */
+export const PENDING_STALE_MS = 60 * 60 * 1000;
 const LOCK_WAIT_MS = 2000;
 const LOCK_STALE_MS = 5000;
 
 // ---------------------------------------------------------------- helpers
 
-/** The plan's text without its `## Review log` section, hashed. */
+/** The plan's text without its `## Review log` section, hashed. Headings inside fenced blocks don't count. */
 export function bodyHash(text) {
   const out = [];
   let inLog = false;
+  let fence = null;
   for (const line of text.replace(/\r\n?/g, "\n").split("\n")) {
-    if (LOG_HEADING.test(line)) inLog = true;
+    const f = FENCE.exec(line)?.[1];
+    if (fence) {
+      // A closing fence: the same character, at least as long, nothing after it.
+      if (f && f[0] === fence[0] && f.length >= fence.length && !line.trim().slice(f.length)) fence = null;
+    } else if (f) fence = f;
+    else if (LOG_HEADING.test(line)) inLog = true;
     else if (inLog && /^#{1,2}\s/.test(line)) inLog = false;
     if (!inLog) out.push(line.trimEnd());
   }
@@ -80,6 +95,14 @@ function normalize(path, base) {
     } catch {
       return abs;
     }
+  }
+}
+
+/** The nearest directory at or above `dir` that holds a `.git` (a worktree's is a file), or null. */
+function repoRoot(dir) {
+  for (let d = dir; ; d = dirname(d)) {
+    if (existsSync(join(d, ".git"))) return d;
+    if (dirname(d) === d) return null;
   }
 }
 
@@ -149,11 +172,17 @@ class PlanReview {
     const sessionId = String(input.session_id || "unknown").replace(/[^A-Za-z0-9_-]/g, "_");
     this.sessionFile = join(this.stateDir, `${sessionId}.json`);
     this.reviewedFile = join(this.stateDir, "reviewed.json");
-    this.planDirs = [join(this.root, ".plans"), join(homedir(), ".claude", "plans")];
-    for (const name of ["settings.json", "settings.local.json"]) {
-      const dir = readJson(join(this.root, ".claude", name), {})?.plansDirectory;
-      if (typeof dir === "string" && dir)
-        this.planDirs.push(resolve(this.root, dir.replace(/^~(?=$|[/\\])/, homedir())));
+    this.planDirs = [join(homedir(), ".claude", "plans")];
+    const roots = [this.root];
+    // In a git worktree CLAUDE_PROJECT_DIR may name the main checkout: the cwd's repository has plans too.
+    const tree = repoRoot(normalize(this.cwd, process.cwd()));
+    if (tree && tree !== this.root) roots.push(tree);
+    for (const root of roots) {
+      this.planDirs.push(join(root, ".plans"));
+      for (const name of ["settings.json", "settings.local.json"]) {
+        const dir = readJson(join(root, ".claude", name), {})?.plansDirectory;
+        if (typeof dir === "string" && dir) this.planDirs.push(resolve(root, dir.replace(/^~(?=$|[/\\])/, homedir())));
+      }
     }
     this.planDirs = this.planDirs.map((d) => normalize(d, this.root));
   }
@@ -163,7 +192,10 @@ class PlanReview {
     return withLock(this.stateDir, () => {
       this.state = readJson(this.sessionFile, null) ?? { turn: 0, skipTurn: -1, plans: {} };
       this.reviewed = readJson(this.reviewedFile, {});
+      this.dropLostReviews();
       const out = this.withNotes(this.dispatch());
+      // Reviewed hashes of plans that are gone can't close anything again.
+      for (const path of Object.keys(this.reviewed)) if (!existsSync(path)) delete this.reviewed[path];
       writeJsonAtomic(this.sessionFile, this.state);
       writeJsonAtomic(this.reviewedFile, this.reviewed);
       this.prune();
@@ -321,9 +353,10 @@ class PlanReview {
     const prompt = String(ti.prompt ?? "");
     const firstLine = prompt.trimStart().split(/\r?\n/, 1)[0] ?? "";
     // A `plan-reviewer`, or any subagent whose prompt opens with `Plan: <path>`.
-    if (ti.subagent_type !== REVIEWER && !PLAN_LINE.test(firstLine)) return null;
-    const named = PLAN_LINE.exec(prompt);
-    let path = named ? normalize(named[1].replace(/^[`'"]|[`'"]$/g, ""), this.cwd) : null;
+    // Only the first line names the plan: later lines may quote the user's request.
+    const named = PLAN_LINE.exec(firstLine);
+    if (ti.subagent_type !== REVIEWER && !named) return null;
+    let path = named ? normalize(named[1].replace(QUOTED, "$2"), this.cwd) : null;
     if (path && !(path in this.state.plans || this.isPlanFile(path)))
       return context(
         "PostToolUse",
@@ -345,7 +378,7 @@ class PlanReview {
       if (typeof id !== "string" || !id)
         return context("PostToolUse", "This background review can't be tracked; run the reviewer in the foreground.");
       this.state.pending ??= {};
-      this.state.pending[id] = { path, turn: this.state.turn, hash: this.hashOf(path) };
+      this.state.pending[id] = { path, turn: this.state.turn, hash: this.hashOf(path), startedAt: Date.now() };
       this.plan(path).touchedTurn = this.state.turn;
       return context(
         "PostToolUse",
@@ -451,6 +484,22 @@ class PlanReview {
         systemMessage: `Plan review loop not finished for ${release.join(", ")}: no new review round after ${STALL_LIMIT} reminders, so the turn was allowed to end.`,
       };
     return null;
+  }
+
+  /** Forgets background reviews that never reported back (the agent died, or its SubagentStop was lost). */
+  dropLostReviews() {
+    const now = Date.now();
+    for (const [id, q] of Object.entries(this.state.pending ?? {})) {
+      // Entries written before start times were recorded get one now.
+      if (typeof q.startedAt !== "number") q.startedAt = now;
+      else if (now - q.startedAt > PENDING_STALE_MS) {
+        delete this.state.pending[id];
+        this.state.notes ??= [];
+        this.state.notes.push(
+          `A background review of ${q.path} never reported back, so it no longer counts as running; run that round again.`,
+        );
+      }
+    }
   }
 
   prune() {

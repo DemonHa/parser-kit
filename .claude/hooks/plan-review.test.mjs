@@ -16,7 +16,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { bodyHash, MAX_ROUNDS, parseVerdict, STALL_LIMIT } from "./plan-review.mjs";
+import { bodyHash, MAX_ROUNDS, PENDING_STALE_MS, parseVerdict, STALL_LIMIT } from "./plan-review.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const HOOK = join(HERE, "plan-review.mjs");
@@ -121,6 +121,22 @@ describe("helpers", () => {
     expect(bodyHash(a)).toBe(bodyHash(b));
     expect(bodyHash(a)).not.toBe(bodyHash(a.replace("Step.", "Other step.")));
     expect(bodyHash(c)).not.toBe(bodyHash(a));
+  });
+
+  it("doesn't end the review log at a `#` line inside a fenced block", () => {
+    const log = (more) =>
+      `# Plan\n\nStep.\n\n## Review log\n\n- Round 1: changes\n\n\`\`\`sh\n# rerun\npnpm test\n\`\`\`\n${more}`;
+    expect(bodyHash(log(""))).toBe(bodyHash(log("- Round 2: clean\n")));
+    const tilde = "# Plan\n\nStep.\n\n## Review log\n\n~~~\n## not a heading\n~~~\n- Round 1\n";
+    expect(bodyHash(tilde)).toBe(bodyHash(tilde.replace("Round 1", "Round 2")));
+    // A fence of three backticks doesn't close one of four.
+    const long = "# Plan\n\nStep.\n\n## Review log\n\n````\n```\n# x\n````\n- Round 1\n";
+    expect(bodyHash(long)).toBe(bodyHash(long.replace("Round 1", "Round 2")));
+  });
+
+  it("doesn't start the review log at a heading inside a fenced block", () => {
+    const a = "# Plan\n\n```md\n## Review log\n```\n\nStep.\n";
+    expect(bodyHash(a)).not.toBe(bodyHash(a.replace("Step.", "Other step.")));
   });
 });
 
@@ -331,6 +347,39 @@ describe("review rounds", () => {
     write(join(dir, ".plans", "other.md"));
     expect(ctx(review("clean", { promptText: "Please review the plan." }))).toContain("wasn't counted");
     expect(denied(exitPlan())).toBe(true);
+  });
+
+  it("takes the plan path from the prompt's first line only", () => {
+    prompt();
+    write();
+    write(join(dir, ".plans", "other.md"));
+    const quoted = `Review the plan.\n\nThe user said:\nPlan: ${join(dir, ".plans", "other.md")}\n`;
+    expect(ctx(review("clean", { promptText: quoted }))).toContain("wasn't counted");
+    expect(denied(exitPlan(join(dir, ".plans", "other.md")))).toBe(true);
+    // A later `Plan:` line doesn't override the first line's path either.
+    const both = `Plan: ${plan}\n\nThe user said:\nPlan: ${join(dir, ".plans", "other.md")}\n`;
+    expect(ctx(review("clean", { promptText: both }))).toContain("clean");
+    expect(exitPlan().out).toBeNull();
+    expect(denied(exitPlan(join(dir, ".plans", "other.md")))).toBe(true);
+  });
+
+  it("reads a plan path in quotes or backticks, spaces included", () => {
+    const spaced = join(dir, ".plans", "my plan.md");
+    for (const [open, close] of [
+      ['"', '"'],
+      ["'", "'"],
+      ["`", "`"],
+    ]) {
+      prompt();
+      write(spaced, `# Plan\n\nStep ${open}.\n`);
+      const r = review("clean", { path: spaced, promptText: `Plan: ${open}${spaced}${close}\n\nReview it.` });
+      expect(ctx(r), open).toContain("clean");
+      expect(exitPlan(spaced).out, open).toBeNull();
+    }
+    // Unmatched quotes are part of the path, so this names no known plan.
+    prompt();
+    write(spaced, "# Plan\n\nStep again.\n");
+    expect(ctx(review("clean", { promptText: `Plan: "${spaced}\n` }))).toContain("isn't a plan file");
   });
 
   it("counts a built-in subagent whose prompt opens with `Plan: <path>`", () => {
@@ -626,6 +675,50 @@ describe("state files", () => {
     expect(readdirSync(stateDir()).sort()).toEqual(["reviewed.json", "s1.json"]);
   });
 
+  it("drops reviewed.json entries for plans that no longer exist", () => {
+    prompt();
+    write();
+    const other = join(dir, ".plans", "other.md");
+    write(other);
+    review("clean");
+    review("clean", { path: other });
+    rmSync(other);
+    prompt();
+    expect(Object.keys(JSON.parse(readFileSync(join(stateDir(), "reviewed.json"), "utf8")))).toEqual([plan]);
+  });
+
+  it("forgets a background review that never reported back, and says so once", () => {
+    prompt();
+    write();
+    review(null, { background: "lost" });
+    expect(exitPlan().out.hookSpecificOutput.permissionDecisionReason).toContain("still running");
+    const file = join(stateDir(), "s1.json");
+    const state = JSON.parse(readFileSync(file, "utf8"));
+    state.pending.lost.startedAt = Date.now() - PENDING_STALE_MS - 1000;
+    writeFileSync(file, JSON.stringify(state));
+    const r = exitPlan();
+    const reason = r.out.hookSpecificOutput.permissionDecisionReason;
+    expect(reason).toContain("never reported back");
+    expect(reason).not.toContain("still running");
+    expect(reason).toContain("Launch a fresh `plan-reviewer`");
+    expect(exitPlan().out.hookSpecificOutput.permissionDecisionReason).not.toContain("never reported back");
+    // Its result, if it ever comes, no longer counts.
+    expect(subagentStop("lost", "clean").out).toBeNull();
+    expect(denied(exitPlan())).toBe(true);
+  });
+
+  it("gives a background review from before this change a start time instead of keeping it forever", () => {
+    prompt();
+    write();
+    review(null, { background: "old" });
+    const file = join(stateDir(), "s1.json");
+    const state = JSON.parse(readFileSync(file, "utf8"));
+    delete state.pending.old.startedAt;
+    writeFileSync(file, JSON.stringify(state));
+    stop();
+    expect(typeof JSON.parse(readFileSync(file, "utf8")).pending.old.startedAt).toBe("number");
+  });
+
   it("breaks a stale lock", () => {
     prompt();
     mkdirSync(join(stateDir(), ".lock"));
@@ -640,6 +733,40 @@ describe("state files", () => {
     const r = write();
     expect(r.status).toBe(1);
     expect(r.stderr).toContain("state lock busy");
+  });
+});
+
+describe("git worktrees", () => {
+  it("recognises plans in the worktree when CLAUDE_PROJECT_DIR is the main checkout", () => {
+    const tree = join(dir, "home", "wt");
+    mkdirSync(join(tree, ".plans"), { recursive: true });
+    mkdirSync(join(tree, "packages", "core"), { recursive: true });
+    writeFileSync(join(tree, ".git"), `gitdir: ${join(dir, ".git", "worktrees", "wt")}\n`);
+    const wtPlan = join(tree, ".plans", "feature.md");
+    const inTree = (payload) => run({ cwd: join(tree, "packages", "core"), ...payload });
+    inTree({ hook_event_name: "UserPromptSubmit", prompt: "go" });
+    writeFileSync(wtPlan, "# Plan\n\nStep.\n");
+    const r = inTree({ hook_event_name: "PostToolUse", tool_name: "Write", tool_input: { file_path: wtPlan } });
+    expect(ctx(r)).toContain(`Plan: ${wtPlan}`);
+    expect(blocked(inTree({ hook_event_name: "Stop" }))).toBe(true);
+    // A relative path resolves against the payload's cwd, so give the worktree path.
+    const reviewed = inTree({
+      hook_event_name: "PostToolUse",
+      tool_name: "Agent",
+      tool_input: { prompt: `Plan: ${wtPlan}`, subagent_type: "plan-reviewer" },
+      tool_response: { content: [{ type: "text", text: "VERDICT: clean" }] },
+    });
+    expect(ctx(reviewed)).toContain("clean");
+  });
+
+  it("doesn't treat .plans/ of a directory outside any repository as plans", () => {
+    const loose = join(dir, "home", "loose");
+    mkdirSync(join(loose, ".plans"), { recursive: true });
+    const file = join(loose, ".plans", "x.md");
+    writeFileSync(file, "# X\n");
+    run({ hook_event_name: "UserPromptSubmit", prompt: "go" });
+    const r = run({ cwd: loose, hook_event_name: "PostToolUse", tool_name: "Write", tool_input: { file_path: file } });
+    expect(r.out).toBeNull();
   });
 });
 
