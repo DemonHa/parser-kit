@@ -106,13 +106,16 @@ describe("resolve differential: records warnings are @dbml/core's infos", () => 
     const warnings = resolved(sample).warnings;
     expect(new Set(warnings.map(({ start, msg }) => `${start.row}:${start.col}:${msg}`)).size).toBe(warnings.length);
     const pinned = RECORDS_WARNING_DIFFERENCES.filter((difference) => difference.document === name);
-    for (const difference of pinned) {
-      // A listed difference must still hold, so the entry can't go stale.
-      for (const key of difference.ours) expect([ours.includes(key), core.includes(key)]).toEqual([true, false]);
-      for (const key of difference.core) expect([ours.includes(key), core.includes(key)]).toEqual([false, true]);
-    }
-    const left = (keys: string[], side: "ours" | "core") =>
-      keys.filter((key) => !pinned.some((difference) => difference[side].includes(key)));
+    // Each pinned key takes one copy off its side, which must have it, so an entry can't go stale; what's
+    // left must then agree copy for copy (a pinned key the other side also has stays, and fails there).
+    const left = (keys: string[], side: "ours" | "core") => {
+      const rest = [...keys];
+      for (const key of pinned.flatMap((difference) => difference[side])) {
+        expect(rest, `${side} has pinned ${key}`).toContain(key);
+        rest.splice(rest.indexOf(key), 1);
+      }
+      return rest;
+    };
     expect(left(ours, "ours")).toEqual(left(core, "core"));
   });
 

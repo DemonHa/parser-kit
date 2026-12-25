@@ -3730,13 +3730,17 @@ records k(id, n_id) {
 `,
   },
   {
-    name: "a trailing empty field in a ref column",
+    name: "trailing empty fields in ref and primary key columns",
     dbml: `Table a {
   id int [pk]
 }
 Table b {
   id int [pk]
-  a_id int [not null, ref: > a.id]
+  a_id int [ref: > a.id]
+}
+Table c {
+  x int
+  id int [pk]
 }
 records a(id) {
   1
@@ -3744,6 +3748,12 @@ records a(id) {
 records b(id, a_id) {
   1, 1
   2,
+  3,
+}
+records c(x, id) {
+  1, 1
+  2,
+  3,
 }
 `,
   },

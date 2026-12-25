@@ -544,13 +544,20 @@ describe("README warnings", () => {
     }
   });
 
-  it("puts a trailing empty field's ref warning at the field, where core puts it at the block's {", () => {
-    const trailing =
-      "Table a {\n  id int [pk]\n}\nTable b {\n  id int\n  a_id int [ref: > a.id]\n}\nrecords a(id) {\n  1\n}\nrecords b(id, a_id) {\n  1, 1\n  2,\n}\n";
-    expect(resolve(dbml.parse(trailing)).warnings.map((warning) => [warning.start.row, warning.start.col])).toEqual([
+  it("puts trailing empty fields' warnings at each field, where core puts one at the block's {", () => {
+    const text =
+      "Table a {\n  id int [pk]\n}\nTable b {\n  id int [pk]\n  a_id int [ref: > a.id]\n}\nrecords a(id) {\n  1\n}\nrecords b(id, a_id) {\n  1, 1\n  2,\n  3,\n}\n";
+    expect(resolve(dbml.parse(text)).warnings.map((warning) => [warning.start.row, warning.start.col])).toEqual([
       [13, 4],
+      [14, 4],
     ]);
-    expect(coreInfos({ "/main.dbml": trailing })).toEqual(["/main.dbml|fkNull|11|21"]);
+    expect(coreInfos({ "/main.dbml": text })).toEqual(["/main.dbml|fkNull|11|21"]);
+    const pk = "Table c {\n  x int\n  id int [pk]\n}\nrecords c(x, id) {\n  1, 1\n  2,\n  3,\n}\n";
+    expect(resolve(dbml.parse(pk)).warnings.map((warning) => [warning.start.row, warning.start.col])).toEqual([
+      [7, 4],
+      [8, 4],
+    ]);
+    expect(coreInfos({ "/main.dbml": pk })).toEqual(["/main.dbml|pkNull|5|18"]);
   });
 
   it("still warns beside other errors, where core reports no infos", () => {

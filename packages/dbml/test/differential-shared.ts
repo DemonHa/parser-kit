@@ -707,8 +707,9 @@ export const warningKeys = (warnings: readonly { path: string; error: ParseError
 /**
  * Where `resolve()`'s warnings and `@dbml/core`'s infos differ on purpose, by
  * `RECORDS_WARNINGS` document: keys (`coreInfos`' form, path `/main.dbml`)
- * only this package has (`ours`), and only core has (`core`). The
- * differential checks each still holds, so an entry can't go stale.
+ * only this package has (`ours`), and only core has (`core`), one per
+ * warning, so a key that comes twice is listed twice. The differential
+ * checks each still holds, copy for copy, so an entry can't go stale.
  */
 export const RECORDS_WARNING_DIFFERENCES: { document: string; reason: string; ours: string[]; core: string[] }[] = [
   {
@@ -736,13 +737,13 @@ export const RECORDS_WARNING_DIFFERENCES: { document: string; reason: string; ou
     core: ["/main.dbml|pkNull|8|10"],
   },
   {
-    document: "a trailing empty field in a ref column",
+    document: "trailing empty fields in ref and primary key columns",
     reason:
-      "A trailing empty field (`2,`) in a ref column: the ref warning is the same, but here it is at the field; " +
-      "`@dbml/core` has no node for the field and puts it at the records block's body. Its not-null warning is " +
-      "at the field in both.",
-    ours: ["/main.dbml|fkNull|13|5"],
-    core: ["/main.dbml|fkNull|11|21"],
+      "A trailing empty field (`2,`) in a ref or primary key column: here each draws its warning at the field; " +
+      "`@dbml/core` has no node for the field and puts the warning at the records block's `{`, where the " +
+      "warnings of all such rows in the block, the same message, come once.",
+    ours: ["/main.dbml|fkNull|17|5", "/main.dbml|fkNull|18|5", "/main.dbml|pkNull|22|5", "/main.dbml|pkNull|23|5"],
+    core: ["/main.dbml|fkNull|15|21", "/main.dbml|pkNull|20|18"],
   },
   {
     document: "keys on dates, enums and defaults",
