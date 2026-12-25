@@ -158,7 +158,7 @@ const swallow = (parse: (sql: string) => unknown, sql: string) => {
   }
 };
 
-describe(`workload: OLTP mix (${OLTP.length} statements)`, () => {
+describe("workload: OLTP mix", () => {
   bench("@parser-kit/sql", () => {
     for (const sql of OLTP) postgres.parse(sql);
   });
@@ -176,7 +176,7 @@ describe("workload: analytics report (CTEs, windows, joins)", () => {
   });
 });
 
-describe(`workload: migration script (${MIGRATION_STATEMENTS.length} statements, one file)`, () => {
+describe("workload: migration script (one file)", () => {
   bench("@parser-kit/sql", () => {
     postgres.parse(MIGRATION);
   });
@@ -203,7 +203,7 @@ describe(`workload: wide SELECT (${WIDE_COLUMNS} columns)`, () => {
   });
 });
 
-describe(`workload: malformed input (${INVALID.length} statements, each throws)`, () => {
+describe("workload: malformed input (each throws)", () => {
   bench("@parser-kit/sql", () => {
     for (const sql of INVALID) swallow((s) => postgres.parse(s), sql);
   });

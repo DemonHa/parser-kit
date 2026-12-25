@@ -74,7 +74,7 @@ for (const sql of QUERIES) {
 // The count is in the group name, as in `postgres.bench.ts`: the set grows as
 // statement families get printers, and a grown set is a new group to
 // `pnpm bench:compare` rather than a false delta.
-describe(`stringify vs sqlify (${ours.length} statements)`, () => {
+describe("stringify vs sqlify", () => {
   bench("@parser-kit/sql stringify (compact)", () => {
     for (const stmt of ours) stringify(stmt);
   });

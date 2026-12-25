@@ -77,12 +77,12 @@ function contenders(docs: { dbml: string }[]) {
 }
 
 // --- the whole corpus ---
-describe(`whole corpus (${SHARED.length} documents)`, () => {
+describe("whole corpus", () => {
   contenders(SHARED);
 });
 
 // --- the large realistic schemas, together and one by one ---
-describe(`realistic schemas (${REALISTIC.length} documents)`, () => {
+describe("realistic schemas", () => {
   contenders(REALISTIC);
 });
 for (const doc of REALISTIC) {
@@ -95,13 +95,13 @@ for (const doc of REALISTIC) {
 for (const category of CATEGORIES) {
   if (category === "realistic") continue;
   const docs = SHARED.filter((s) => s.category === category);
-  describe(`${category} (${docs.length} documents)`, () => {
+  describe(category, () => {
     contenders(docs);
   });
 }
 
 // --- diagnose: on valid input it should cost what parse costs ---
-describe(`diagnose, valid input: whole corpus (${SHARED.length} documents)`, () => {
+describe("diagnose, valid input: whole corpus", () => {
   bench("@parser-kit/dbml diagnose", () => {
     for (const { dbml: source } of SHARED) dbml.diagnose(source);
   });
@@ -116,7 +116,7 @@ describe(`diagnose, valid input: whole corpus (${SHARED.length} documents)`, () 
 // --- diagnose on malformed input: error recovery against the incumbent's ---
 // Like for like: the documents `@dbml/parse`'s parse stage also finds syntax
 // errors in. It recovers and collects them, as `dbml.diagnose` does.
-describe(`diagnose, malformed input with syntax errors for both (${MALFORMED_SYNTAX.length} documents)`, () => {
+describe("diagnose, malformed input with syntax errors for both", () => {
   bench("@parser-kit/dbml diagnose", () => {
     for (const { dbml: source } of MALFORMED_SYNTAX) dbml.diagnose(source);
   });
@@ -127,7 +127,7 @@ describe(`diagnose, malformed input with syntax errors for both (${MALFORMED_SYN
 // Every malformed document `@dbml/core` rejects. `Parser.parse` collects
 // errors by running its whole pipeline (lex, parse, validate, bind, interpret)
 // and then throws, so its cost includes those stages and building the error.
-describe(`diagnose, malformed input rejected by @dbml/core (${MALFORMED_REJECTED.length} documents)`, () => {
+describe("diagnose, malformed input rejected by @dbml/core", () => {
   bench("@parser-kit/dbml diagnose", () => {
     for (const { dbml: source } of MALFORMED_REJECTED) dbml.diagnose(source);
   });

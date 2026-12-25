@@ -39,7 +39,7 @@ const parseWithNode = (sql: string) => nodeParser.astify(sql, { database: "Postg
 }
 
 // --- head-to-head over the full shared corpus ---
-describe(`whole shared corpus (${SHARED.length} statements)`, () => {
+describe("whole shared corpus", () => {
   bench("@parser-kit/sql", () => {
     for (const { sql } of SHARED) postgres.parse(sql);
   });
@@ -52,7 +52,7 @@ describe(`whole shared corpus (${SHARED.length} statements)`, () => {
 for (const category of CATEGORIES) {
   const samples = SHARED.filter((s) => s.category === category);
   if (samples.length === 0) continue;
-  describe(`${category} (${samples.length} statements)`, () => {
+  describe(category, () => {
     bench("@parser-kit/sql", () => {
       for (const { sql } of samples) postgres.parse(sql);
     });
