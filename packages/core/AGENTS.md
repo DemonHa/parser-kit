@@ -49,6 +49,18 @@ mid-migration onto the rest.
 - `token.ts` (`Token`, `TokenMatch`, `matchesToken`), `describe.ts` (error
   labels), `error.ts` (`ParseError`).
 - `lexer.ts` — `defineLexer` + the whole `readers` library and mode engine.
+  Its hot paths have fast versions that must lex exactly as the general ones:
+  a stream from `createInputStream` whose `eof`/`peek`/`next` are its own is scanned
+  through that stream's internal `scan` (`input-stream.ts`, not exported from
+  the package); string and stateless-RegExp character classes, and the start
+  classes of readers made by `readers.custom` and the comment and operator
+  readers, get 128-entry ASCII tables; one-unit punctuation that no longer token starts with skips the trie on a
+  `createInputStream` stream with its own `eof`/`peek`/`next`. The scan and
+  that shortcut step aside for any other stream (a copy, or one whose `eof`,
+  `peek` or `next` was replaced); the class and reader tables apply to every
+  stream but answer only for ASCII, so function classes and non-ASCII
+  characters go through the predicates as before. A reader whose `startsWith`
+  was replaced after the lexer was defined is always asked.
 - `combinators.ts` — the `Rule` combinators and `bindTokens`.
 - `pratt.ts` — precedence climbing, built on `ParseContext`.
 - `rule.ts` — `makeRule`, `createParseContext`, `Infer`, first-set machinery.
@@ -128,6 +140,19 @@ feature:
   without running anything) is a claim that observable output moved on purpose,
   and needs the same scrutiny and its own changeset line. Biome is configured
   not to format them, so `pnpm lint:fix` can't quietly rewrite the baseline.
+- **The lexer differentials.** `test-support/lexer-compare.ts` (test-only, not
+  built or published) lexes a text with two lexers, each on its own core's
+  stream, and reports the first difference. `src/lexer.fastpath.test.ts` uses
+  it for a seeded fuzz against `@parser-kit/core-0.3.1` (the published 0.3.1,
+  an npm alias in the catalog) plus checks of the primitives database.io
+  imports; `packages/sql`, `packages/dbml` and `examples/js-lite` each run
+  their lexer definitions through both cores in `lexer-reference.test.ts`. A
+  guard test fails if the alias stops resolving to the registry copy. When a
+  lexer change is meant to change output, call the difference out as for a
+  golden; once a release ships the current lexer, move the reference to it:
+  rename the alias (`@parser-kit/core-<version>`) in the catalog, the four
+  `package.json` files and the four test imports, and update the guard's path
+  and the lockfile, so its name keeps saying which release it is.
 - The `build` (`tsconfig.build.json`) compiles `src/` only; tests are excluded
   from it but are type-checked by `types:check`, as are the grammars in `../sql`
   and `examples/`. The published tarball ships `build/` plus `src/` (minus tests) so the emitted
