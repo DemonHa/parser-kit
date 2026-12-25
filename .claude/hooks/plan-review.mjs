@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 // Plan review loop guard for Claude Code. Wired in .claude/settings.json for
 // UserPromptSubmit, PreToolUse (ExitPlanMode, AskUserQuestion), PostToolUse
-// (Write, Edit, Agent, Task), SubagentStop and Stop; one script, dispatched on
+// (Write, Edit, Agent, Task, TaskStop), SubagentStop and Stop; one script, dispatched on
 // the payload's hook_event_name. See the "Plan review loop" section of AGENTS.md.
 //
 // It counts review rounds from real `plan-reviewer` subagent calls (a
 // foreground one at its PostToolUse, a background one at its SubagentStop),
+// reading a foreground reviewer's report from its SubagentStop when the Agent
+// result only says the report was handed back separately,
 // reads each reviewer's final `VERDICT: clean|minor|changes` line, and:
 //   - denies ExitPlanMode while the plan's loop is open;
 //   - blocks Stop while a plan touched this turn is open and no review of it is
@@ -212,6 +214,7 @@ class PlanReview {
     if (event === "PreToolUse" && tool === "AskUserQuestion") return this.bumpTurn(true);
     if (event === "PostToolUse" && (tool === "Write" || tool === "Edit")) return this.onEdit();
     if (event === "PostToolUse" && (tool === "Agent" || tool === "Task")) return this.onAgent();
+    if (event === "PostToolUse" && tool === "TaskStop") return this.onTaskStop();
     if (event === "SubagentStop") return this.onSubagentStop();
     if (event === "Stop") return this.onStop();
     return null;
@@ -374,7 +377,29 @@ class PlanReview {
       path = open[0][0];
     }
     const response = this.input.tool_response;
-    if (response?.isAsync === true || response?.status === "async_launched") {
+    const async = response?.isAsync === true || response?.status === "async_launched";
+    let reply = textOf(response);
+    if (!async && parseVerdict(reply) === null) {
+      // A foreground reviewer whose report came as a SubagentHandback: the result
+      // only points at it. Its SubagentStop, which usually comes first, kept the report.
+      const id = handbackId(response, reply);
+      if (id !== null) {
+        const report = this.state.reports?.[id];
+        if (report) {
+          delete this.state.reports[id];
+          reply = report.text;
+        } else {
+          this.state.pending ??= {};
+          this.state.pending[id] = { path, turn: this.state.turn, hash: this.hashOf(path), startedAt: Date.now() };
+          this.plan(path).touchedTurn = this.state.turn;
+          return context(
+            "PostToolUse",
+            "The reviewer's report was handed back separately; the round counts when its report arrives. Wait for it before the next round or ExitPlanMode.",
+          );
+        }
+      }
+    }
+    if (async) {
       // A background reviewer: the round counts at its SubagentStop.
       const id = response.agentId;
       if (typeof id !== "string" || !id)
@@ -387,13 +412,22 @@ class PlanReview {
         "The plan review runs in the background; its round counts when it finishes. Wait for it before the next round or ExitPlanMode.",
       );
     }
-    return context("PostToolUse", this.countRound(path, textOf(response)));
+    return context("PostToolUse", this.countRound(path, reply));
   }
 
   onSubagentStop() {
     const id = this.input.agent_id;
     const pending = this.state.pending?.[id];
-    if (!pending) return null;
+    if (!pending) {
+      // Maybe a foreground reviewer whose Agent result will only point at this
+      // report: keep a report that has a verdict until that result arrives.
+      const text = String(this.input.last_assistant_message ?? "");
+      if (typeof id === "string" && id && parseVerdict(text) !== null) {
+        this.state.reports ??= {};
+        this.state.reports[id] = { text, at: Date.now() };
+      }
+      return null;
+    }
     delete this.state.pending[id];
     this.state.notes ??= [];
     this.state.notes.push(this.countRound(pending.path, String(this.input.last_assistant_message ?? ""), pending.hash));
@@ -488,9 +522,24 @@ class PlanReview {
     return null;
   }
 
+  /** A background review stopped with TaskStop never reports back: stop waiting for it. */
+  onTaskStop() {
+    const id = this.input.tool_input?.task_id ?? this.input.tool_input?.shell_id;
+    const pending = this.state.pending?.[id];
+    if (!pending) return null;
+    delete this.state.pending[id];
+    return context(
+      "PostToolUse",
+      `The review of ${pending.path} was stopped, so its round won't count; run that round again on the current text.`,
+    );
+  }
+
   /** Forgets background reviews that never reported back (the agent died, or its SubagentStop was lost). */
   dropLostReviews() {
     const now = Date.now();
+    // Reports kept for a foreground result that never came are dropped as well.
+    for (const [id, r] of Object.entries(this.state.reports ?? {}))
+      if (typeof r?.at !== "number" || now - r.at > PENDING_STALE_MS) delete this.state.reports[id];
     // A review reporting back right now is counted by its SubagentStop, however long it took.
     const reporting = this.input.hook_event_name === "SubagentStop" ? this.input.agent_id : undefined;
     for (const [id, q] of Object.entries(this.state.pending ?? {})) {
@@ -517,6 +566,16 @@ class PlanReview {
       } catch {}
     }
   }
+}
+
+/**
+ * The agent id a foreground Agent result names when the report was handed back
+ * separately (a SubagentHandback), or null when the result is no such stub.
+ */
+function handbackId(response, text) {
+  if (typeof response?.agentId === "string" && response.agentId) return response.agentId;
+  if (!/SubagentHandback|report was delivered/i.test(text)) return null;
+  return /\bagentId:\s*([\w-]+)/.exec(text)?.[1] ?? /message from "([\w-]+)"/.exec(text)?.[1] ?? null;
 }
 
 function context(hookEventName, additionalContext) {
