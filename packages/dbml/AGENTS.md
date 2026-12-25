@@ -97,6 +97,9 @@ fixtures reach the tarball.
   `table`, `enum`, `project`, `pk`, `null`, `default` or `as`. Every keyword gets
   a "keeps *word* usable as a name" test. Decide between a keyword and a name
   with token lookahead in a `custom()` rule, not with `attempt()`.
+  The one exception follows `@dbml/core`, which reads `keyword: value` in a
+  Project body as a nested element: a Project property key may not be an
+  element keyword other than `note` (`ELEMENT_KEYS` in `grammar/project.ts`).
 - **Newlines are tokens.** DBML is line-oriented, but newlines inside `[ … ]`
   and `( … )` are whitespace. Treat `\r` as whitespace so CRLF files parse.
 - **AST shape.** Elements and items are discriminated by `type`, values and

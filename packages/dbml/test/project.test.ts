@@ -1,5 +1,6 @@
+import { stripSpans } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
-import type { Project } from "../src/index";
+import { dbml, type Project } from "../src/index";
 import { id, only, parse, parseError, span } from "./helpers";
 
 const project = (text: string): Project => only(text, "project");
@@ -63,11 +64,20 @@ describe("Project", () => {
     "records",
   ]) {
     it(`keeps ${word} usable as a name`, () => {
-      expect(project(`Project ${word} {\n  ${word}: 'x'\n}`)).toEqual({
+      expect(project(`Project ${word} {\n  a: 'x'\n}`)).toEqual({
         type: "project",
         name: id(word),
-        items: [{ type: "property", key: id(word), value: { kind: "string", value: "x" } }],
+        items: [{ type: "property", key: id("a"), value: { kind: "string", value: "x" } }],
       });
+    });
+  }
+
+  // `@dbml/core` reads an element keyword before a `:` as a nested element; it takes these words as keys.
+  for (const word of ["as", "default", "pk", "null", "use", "reuse", "tables", "notes", "tablegroups", "schemas"]) {
+    it(`keeps ${word} usable as a property key`, () => {
+      expect(project(`Project p {\n  ${word}: 'x'\n}`).items).toEqual([
+        { type: "property", key: id(word), value: { kind: "string", value: "x" } },
+      ]);
     });
   }
 
@@ -99,4 +109,50 @@ describe("Project errors", () => {
       expect(parseError(text)).toEqual({ msg, start: { row, col } });
     });
   }
+
+  // `@dbml/core` reads these as a nested element, which a project can't hold.
+  for (const key of [
+    "table",
+    "ref",
+    "dep",
+    "project",
+    "enum",
+    "tablegroup",
+    "tablepartial",
+    "records",
+    "diagramview",
+    "metadata",
+    "checks",
+    "indexes",
+    "TABLE",
+    "Project",
+    "TableGroup",
+  ]) {
+    it(`rejects the element keyword ${key} as a property key`, () => {
+      expect(parseError(`Project p {\n  ${key}: 'x'\n}`)).toEqual({
+        msg: `Expected a property or a note but found the element keyword "${key}"`,
+        start: { row: 2, col: 2 },
+      });
+    });
+  }
+
+  it("rejects an element keyword key before a line break, a ''' value or a double-quoted value", () => {
+    const msg = 'Expected a property or a note but found the element keyword "dep"';
+    const texts = ["Project p {\n  dep\n  : 'x'\n}", "Project p {\n  dep: '''a\nb'''\n}", 'Project p {\n  dep: "x"\n}'];
+    for (const text of texts) expect(parseError(text)).toEqual({ msg, start: { row: 2, col: 2 } });
+  });
+
+  it("diagnose keeps the items and elements after an element keyword key", () => {
+    const { ast, errors } = dbml.diagnose("Project p {\n  ref: 'x'\n  a: 'y'\n}\nTable t {\n  id int\n}");
+    expect(errors.map((error) => [error.msg, error.start])).toEqual([
+      ['Expected a property or a note but found the element keyword "ref"', { row: 2, col: 2 }],
+    ]);
+    const [p, table] = stripSpans(ast).elements;
+    expect(p).toEqual({
+      type: "project",
+      name: id("p"),
+      items: [{ type: "property", key: id("a"), value: { kind: "string", value: "y" } }],
+    });
+    expect(table?.type).toBe("table");
+  });
 });

@@ -133,9 +133,9 @@ const workspace = dbml.parseWorkspace("/main.dbml", host);
 
 ## Supported syntax
 
-Everything below parses to its own node. Keywords are case-insensitive (`Table`, `table`, `TABLE`) and contextual, never reserved: a table, column, enum value or alias may be called `note`, `ref`, `table`, `indexes`, `records`, `pk`, `null` and so on.
+Everything below parses to its own node. Keywords are case-insensitive (`Table`, `table`, `TABLE`) and contextual, never reserved: a table, column, enum value or alias may be called `note`, `ref`, `table`, `indexes`, `records`, `pk`, `null` and so on. The one exception follows `@dbml/core`: a Project property key may not be an element keyword (see Project below).
 
-- **Project:** `Project name { … }`, name optional, with one `key: 'string'` property (`database_type: 'PostgreSQL'`) or note per line, in both note forms.
+- **Project:** `Project name { … }`, name optional, with one `key: 'string'` property (`database_type: 'PostgreSQL'`) or note per line, in both note forms. A key may be any word but an element keyword other than `Note` (`table`, `ref`, `dep`, `Project`, `indexes`, …), which `@dbml/core` reads as an element that can't appear there.
 - **Table:** a schema-qualified or quoted name (`Table s."order items"`), an alias (`as U`), settings (`[headercolor: #3498DB, note: '…']` plus custom properties, multi-word keys included), and a single-line body (`Table a { id int }`).
   - **Columns:** types with arguments (`varchar(255)`, `decimal(10, 2)`, `varchar(MAX)`), array suffixes (`int[]`, `int[3]`), quoted (`"double precision"`) and schema-qualified (`s.status`) types.
   - **Column settings:** `pk` / `primary key`, `null` / `not null`, `unique`, `increment`, `default:` (number, signed or with an exponent, string, backtick expression, `true` / `false` / `null`, enum value), `note:`, inline `ref:` (repeatable), `check:` (repeatable) and custom properties. A bare `pk` or `unique` may follow the type (`id int pk`). A settings list may span lines.
@@ -297,7 +297,6 @@ for (const error of errors) console.log(error.message);
 
 - A comment as the only separator between glued tokens (`id/**/int`, `(id)/* c */[unique]`, `Tables/* c */{ a }`), and a `\r` before a header's settings list (`Table a\r\n[note: 'x']`). This package drops comments and `\r` before parsing.
 - `(id)// c⏎[unique]`: a later-line `[` after a glued line comment starts a new index entry.
-- An element keyword as a Project property key (`table: 'x'`).
 - A Metadata color that isn't 3 or 6 hex digits (`c: #zz`, `headercolor: #ffff`), which core rejects as a Metadata value. Here colors are a semantic check, which `resolve()` makes.
 
 **Read differently:** `text/* c */[]` is the type `text` and an empty settings list here, and the array type `text[]` in core.

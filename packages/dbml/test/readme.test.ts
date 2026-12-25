@@ -107,6 +107,13 @@ describe("README examples", () => {
 });
 
 describe("README supported syntax", () => {
+  it("takes any word as a Project key but an element keyword other than Note", () => {
+    expect(accepts("Project p {\n  owner: 'me'\n  use: 'x'\n  Note: 'n'\n}")).toBe(true);
+    for (const key of ["table", "ref", "dep", "Project", "indexes"]) {
+      expect(accepts(`Project p {\n  ${key}: 'x'\n}`)).toBe(false);
+    }
+  });
+
   it("parses a document using every listed construct", () => {
     const doc = dbml.parse(`
 Project shop {
@@ -611,7 +618,6 @@ describe("README differences from @dbml/core", () => {
     "Table t {\n  id/**/int\n}",
     "Table a\r\n[note: 'x'] {\n  id int\n}",
     "Table t {\n  id int\n  indexes {\n    (id)// c\n[unique]\n  }\n}",
-    "Project p {\n  table: 'x'\n}",
     "Table a {\n  id int\n}\nMetadata Table a {\n  c: #zz\n}",
     "Table a {\n  id int\n}\nMetadata Table a {\n  headercolor: #ffff\n}",
     "DiagramView v {\n  Tables/* c */{ a }\n}",
