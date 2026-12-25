@@ -787,6 +787,10 @@ export const objectsFamily = defineFamily(
   [],
 );
 
+// CREATE / ALTER DATABASE's options: a space-separated `name = value` run,
+// whose entries lead with an unreserved or quoted word, never one that leads
+// another ALTER DATABASE action (DATABASE_ACTION_WORDS). PG's two-word
+// CONNECTION LIMIT is one name.
 function databaseOption(o: RelationOption): Doc {
   if (o.name === "connection limit" && o.namespace === undefined && o.value !== null) {
     return [kw("CONNECTION LIMIT"), " = ", optionValue(o.value, STORAGE_PARAMETERS)];

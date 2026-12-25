@@ -103,7 +103,11 @@ export const relationOption = (o: RelationOption, style: OptionStyle): Doc => {
   return o.value === null ? name : [name, style.eq ? " = " : " ", optionValue(o.value, style)];
 };
 
-/** Storage parameters, `WITH (fillfactor = 70)`: PG's reloptions and def_arg values. */
+/**
+ * Storage parameters, `WITH (fillfactor = 70)`, and the other lists PG reads
+ * as def_elem (publication, subscription, tablespace and database options): a
+ * reserved word may stand bare as a name or a word value, and `=` is written.
+ */
 export const STORAGE_PARAMETERS: OptionStyle = { eq: true, keywords: false, reservedNames: true, reservedValues: true };
 
 /** `(option, …)`. */
@@ -214,11 +218,11 @@ export const alterGenericOptions = (options: readonly AlterGenericOption[]): Doc
 
 // --- routine arguments ---
 
-/** A routine argument's or RETURNS TABLE column's name, PG's param_name. */
 // Beyond PG's col_name keywords (which its param_name excludes), and the mode
 // words IN and VARIADIC (reserved, so `ident` quotes them), `double` is quoted:
 // with the type after it, it would read as one type (`double precision`). The
 // other mode words and multi-word leads are col_name keywords.
+/** A routine argument's or RETURNS TABLE column's name, PG's param_name. */
 export const argName = (name: string): string =>
   name === "double" || isColNameKeyword(name) ? quoted(name) : ident(name);
 
