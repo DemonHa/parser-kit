@@ -2,6 +2,7 @@ import type { Span } from "@parser-kit/core";
 import {
   type Ctx,
   defineElement,
+  describeToken,
   expectPunc,
   fail,
   type Ident,
@@ -34,11 +35,33 @@ export interface Project {
   span: Span;
 }
 
+// Keys `@dbml/core` reads as a nested element (`table: 'x'` is a Table with a
+// simple body, which may not appear in a project): every element keyword but
+// `note`, in any case.
+const ELEMENT_KEYS = new Set([
+  "table",
+  "ref",
+  "dep",
+  "project",
+  "enum",
+  "tablegroup",
+  "tablepartial",
+  "records",
+  "diagramview",
+  "metadata",
+  "checks",
+  "indexes",
+]);
+
 const readProjectItem = (ctx: Ctx): ProjectProperty | Note => {
   if (isNoteItem(ctx)) return ctx.parse(noteItem);
   const start = ctx.position();
   // The key is a bare word; a line break may come before the `:`.
-  if (ctx.peek()?.type !== "ident") fail(ctx, "a property or a note");
+  const token = ctx.peek();
+  if (token?.type !== "ident") fail(ctx, "a property or a note");
+  if (ELEMENT_KEYS.has(token.value)) {
+    ctx.croak(`Expected a property or a note but found the element keyword ${describeToken(token)}`);
+  }
   const key = identFrom(ctx.next()!);
   skipNewlines(ctx);
   expectPunc(ctx, ":");
