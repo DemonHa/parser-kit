@@ -33,3 +33,7 @@ catalog:
   # Differential-test oracle: PostgreSQL 17's own parser as WASM. 17.7.4 bundles
   # libpg_query 17-6.1.0 (the upstream release, not the 17.8 line's fork).
   libpg-query: "17.7.4"
+
+  # Property-based tests (packages/sql/test/property.test.ts). 4.x supports
+  # Node >= 12.17; 5.x needs Node >= 22.12, which CI's Node 18 and 20 jobs lack.
+  fast-check: "^4.11.1"

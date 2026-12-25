@@ -717,6 +717,14 @@ WHERE
     ARRAY[cccccccccccccccccccc, dddddddddddddddddddddd]
   );
 
+-- SELECT a FROM t GROUP BY CUBE ((a) + b, (c)), ROLLUP ((a + b) * c), GROUPING SETS ((a)::int, ((a) + b, c));
+SELECT a
+FROM t
+GROUP BY
+  CUBE (a + b, c),
+  ROLLUP (((a + b) * c)),
+  GROUPING SETS (a::int, (a + b, c));
+
 -- SELECT a FROM t GROUP BY GROUPING SETS (aaaa + bbbb IN (1, 2), c), ROLLUP (aaaa + bbbb IS NULL), CUBE (aaaa + bbbb = ANY (ARRAY[1, 2])), GROUPING SETS (- aaaaaaaaaaaaaaaaaaaaaa AT TIME ZONE 'utc');
 SELECT a
 FROM t
