@@ -245,6 +245,34 @@ describe("the typed error, one rule at a time, next to a valid neighbour", () =>
       "bad-setting",
     ],
     [
+      "a Ref form neither short nor long",
+      () => edit("Ref: a.b > c.d", (t) => (t.elements[0].form = "medium")),
+      "bad-ref",
+    ],
+    ["a long-form Ref", () => edit("Ref {\n a.b > c.d\n}", () => {}), null],
+    [
+      "a note form neither inline nor block",
+      () => edit("Table t {\n id int\n Note: 'x'\n}", (t) => (col(t, 1).form = "boxed")),
+      "bad-note",
+    ],
+    ["a block note", () => edit("Table t {\n id int\n Note {\n  'x'\n }\n}", () => {}), null],
+    [
+      "a sort order neither asc nor desc",
+      () =>
+        edit(
+          "Table t {\n id int\n indexes {\n  id[desc]\n }\n}",
+          (t) => (col(t, 1).entries[0].fields[0].order = "down"),
+        ),
+      "bad-index",
+    ],
+    ["a sort order in parentheses", () => edit("Table t {\n id int\n indexes {\n  (id [asc])\n }\n}", () => {}), null],
+    [
+      "an action on neither delete nor update",
+      () => edit("Ref: a.b > c.d [delete: cascade]", (t) => (t.elements[0].settings[0].on = "insert")),
+      "bad-setting",
+    ],
+    ["an update action", () => edit("Ref: a.b > c.d [update: set default]", () => {}), null],
+    [
       "an unknown referential action",
       () => edit("Ref: a.b > c.d [delete: cascade]", (t) => (t.elements[0].settings[0].action = "foo")),
       "bad-setting",
