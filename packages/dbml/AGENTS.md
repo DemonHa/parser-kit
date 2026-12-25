@@ -173,8 +173,8 @@ fixtures reach the tarball.
   warning adds a `RECORDS_WARNINGS` case (`corpus.ts`) rather than a
   `SEMANTIC` entry, and the differential compares them with core's
   (`coreInfos`), apart from the pinned `RECORDS_WARNING_DIFFERENCES`. A bad
-  item is reported and left out of the model, and resolution goes on. The model holds no AST references: each entity
-  has `source: { path, span }`.
+  item is reported and left out of the model, and resolution goes on. The
+  model holds no AST references: each entity has `source: { path, span }`.
 - **Error messages.** Parse errors use the core style, `Expected X but found Y`,
   with readable displays (`"Table"`, `a column type`, …). Semantic errors
   from `resolve()` state the problem plainly instead (`Table "users" is defined
