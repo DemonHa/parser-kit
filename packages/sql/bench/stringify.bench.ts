@@ -15,9 +15,6 @@ const { stringify } = postgres;
 // `sqlify` writes one line with every name quoted, so it is closest to
 // compact mode (`width: Infinity`, the default). Pretty mode (`width: 80`)
 // measures the layout's fits() scans on top of that.
-//
-// The groups were added after `bench-baseline.json` was last saved, so until
-// the next `pnpm bench:save` `pnpm bench:compare` shows them without a delta.
 
 const nodeParser = new Parser();
 const opt = { database: "PostgreSQL" };

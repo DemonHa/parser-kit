@@ -7,7 +7,7 @@ import { checkFileKindStub, incumbentAccepts, incumbentFull, incumbentParse, inc
 // corpus lives in `test/corpus.ts`, so this bench and the parity goldens in
 // `parity.test.ts` measure and pin the same documents, except database.io's
 // imported inputs (named `database.io: …`), which the bench leaves out so its
-// groups, their document counts and `bench-baseline.json` stay as they were.
+// groups measure what `bench-baseline.json` recorded.
 //
 // Each group times three things (see `incumbent.ts` for what each one does):
 //   - `@parser-kit/dbml`: `dbml.parse`, lex + parse to a span-annotated AST.

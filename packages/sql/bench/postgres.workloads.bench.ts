@@ -17,9 +17,6 @@ import { postgres } from "../src/postgres/index";
 // parser rejects fails the run instead of quietly benchmarking an early throw.
 // The PG syntax node-sql-parser rejects (DELETE ... RETURNING, FOR UPDATE SKIP
 // LOCKED, ALTER TABLE ... RENAME COLUMN, ...) is deliberately left out.
-//
-// These groups were added after `bench-baseline.json` was last saved, so until
-// the next `pnpm bench:save` `pnpm bench:compare` shows them without a delta.
 
 const nodeParser = new Parser();
 const parseWithNode = (sql: string) => nodeParser.astify(sql, { database: "PostgreSQL" });
