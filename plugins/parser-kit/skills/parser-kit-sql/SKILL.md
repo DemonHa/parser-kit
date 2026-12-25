@@ -61,13 +61,13 @@ The full list is the README's [AST conventions](https://github.com/DemonHa/parse
 - **Strings are decoded**: `E'\x41'` and `'A'` both give `value: "A"`.
 - **Comments are not in the AST.** `postgres.format` keeps them; `stringify` can't.
 - **A set operation's tail sits on the `setOp` node.** In `SELECT … UNION SELECT … ORDER BY x LIMIT 5`, `orderBy` and `limit` are on the `setOp` node, not on the right arm. On a `setOp` they're optional fields; on a `select` they're `null` when absent.
-- **Where a `WITH` lands.** A `WITH` usually lands on the leftmost `SELECT` arm (`with_`), and on the `setOp` node only when that arm has its own.
+- **Where a `WITH` lands.** A `WITH` usually lands on the leftmost `SELECT` arm (`with_`), and on the `setOp` node only when that arm has its own. (unreleased) A set-operation operand written in parentheses with its own `WITH` carries `parens: true`, and its leaf's `with_` covers that operand only; index and `EXCLUDE` elements and a `GROUPING SETS` call carry `parens` where the parentheses change the reading too, and `CREATE STATISTICS` a `parens` list (one `true` or `null` per `on` item).
 - **A list still open at end of input is an error.** `INSERT INTO t VALUES (1` fails rather than closing the list.
 
 ## Printing and formatting
 
 - `stringify` output is **canonical**: keyword case, quoting, spacing and spellings come from the options and the tree, never from the original text (`cast(a as int)` prints `a::int`). Options (`StringifyOptions`): `width` (default `Infinity`, one line per statement), `indent`, `keywordCase`, `identifierQuote`, `semicolons`, `strings`.
-- **The guarantee is at tree level.** Printing a parsed tree and parsing the result gives the same tree back, spans aside. A few spellings that share a tree print in a form that can change meaning; they're listed under "Known limits" in the README.
+- **The guarantee is at tree level.** Printing a parsed tree and parsing the result gives the same tree back, spans aside. Spellings that share a tree mean the same to PostgreSQL; where quoting or parentheses change the meaning, the tree marks them (`quoted`, `generic`, `parens`) and they print as written. The README's "Known limits" lists the rest.
 - **Hand-built trees are printed as they are, not validated.** A shape the parser never produces may print SQL that doesn't parse. A number node with no `raw` and a non-finite value (`NaN`, `Infinity`) throws a `TypeError`, and `stringifyScript` throws one for COPY rows or a meta-command it can't write. `NotPrintableError` is thrown for a statement kind the printer can't print. None exist today, but catch it if you print arbitrary trees.
 - `format` places comments at statement level (a comment inside a statement moves to just before it). It **throws the first `ParseError`** on text that doesn't parse, so it can't format a broken buffer in an editor.
 

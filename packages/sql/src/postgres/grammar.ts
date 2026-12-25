@@ -148,6 +148,10 @@ export type Expr =
       variadic?: true;
       orderBy?: OrderItem[];
       quoted?: true;
+      // A bare `rollup(a)` / `cube(a)` written alone in its own parentheses as a
+      // GROUPING SETS grouping (`GROUPING SETS ((rollup(a)))`): a call to PG,
+      // where the unparenthesised one is the construct. Present only then.
+      parens?: true;
       span: Span;
     }
   // `name => value` or `name := value` in argument position — PG's named
@@ -627,7 +631,11 @@ export type TableConstraint =
 
 // One `element WITH operator` pair of an EXCLUDE constraint. `operator` is the
 // operator's text (`=`, `&&`).
-export type ExclusionElement = { expr: Expr; operator: string; span: Span };
+// `parens` marks an element written wholly in parentheses whose expression
+// would read differently if written bare: `(x)` (an expression element, where `x` is the
+// column) and `(c COLLATE "C")` (an expression, where `c COLLATE "C"` gives the
+// element its own collation). Omitted otherwise.
+export type ExclusionElement = { expr: Expr; operator: string; parens?: true; span: Span };
 
 // `EXCLUDE [USING method] (element WITH operator, …) [INCLUDE (cols)] [WITH
 // (params)] [USING INDEX TABLESPACE name] [WHERE (pred)]`. `using` is null when
@@ -715,12 +723,15 @@ export type RelationOption = { namespace?: string; name: string; value: Relation
 // followed by `[opclass [(parameter, …)]] [ASC | DESC] [NULLS {FIRST | LAST}]`.
 // A COLLATE clause stays on `expr`, as it does everywhere else. Every key but
 // `expr` is present only when its clause is written.
+// `parens` marks an element written wholly in parentheses whose expression
+// would read differently if written bare (see ExclusionElement); omitted otherwise.
 export type IndexColumn = {
   expr: Expr;
   opclass?: string[];
   opclassOptions?: RelationOption[];
   dir?: "asc" | "desc";
   nulls?: "first" | "last";
+  parens?: true;
 };
 
 // `ifExists` and `behavior` on dropColumn, and `collate` and `using` on
@@ -1509,6 +1520,10 @@ export type CreateStatistics = {
   kinds?: string[];
   on: Expr[];
   from: string[][];
+  // One entry per `on` item, true where a one-part name was written in
+  // parentheses (an expression element to PG, the bare name a column one),
+  // null elsewhere; present only when some item is.
+  parens?: (true | null)[];
   span: Span;
 };
 
@@ -2217,6 +2232,10 @@ export type ValuesQuery = {
   withTies?: true;
   offset: Expr | null;
   locking?: LockingClause[];
+  // A set-operation operand written in parentheses with a WITH of its own
+  // (`(WITH a … SELECT …) UNION …`): that WITH, on its leftmost leaf, is
+  // scoped to this operand. Present only then.
+  parens?: true;
   span: Span;
 };
 
@@ -2240,6 +2259,10 @@ export type SetOperation = {
   withTies?: true;
   offset?: Expr;
   locking?: LockingClause[];
+  // A set-operation operand written in parentheses with a WITH of its own
+  // (`(WITH a … SELECT …) UNION …`): that WITH, on its leftmost leaf, is
+  // scoped to this operand. Present only then.
+  parens?: true;
   span: Span;
 };
 
@@ -2261,6 +2284,10 @@ export type TableQuery = {
   withTies?: true;
   offset?: Expr;
   locking?: LockingClause[];
+  // A set-operation operand written in parentheses with a WITH of its own
+  // (`(WITH a … SELECT …) UNION …`): that WITH, on its leftmost leaf, is
+  // scoped to this operand. Present only then.
+  parens?: true;
   span: Span;
 };
 
@@ -2315,6 +2342,10 @@ export type SelectStmt = {
   // when absent, and for `FOR READ ONLY`, which PG's grammar also reduces to no
   // clause at all.
   locking: LockingClause[] | null;
+  // A set-operation operand written in parentheses with a WITH of its own
+  // (`(WITH a … SELECT …) UNION …`): that WITH, on its leftmost leaf, is
+  // scoped to this operand. Present only then.
+  parens?: true;
   span: Span;
 };
 
@@ -6263,13 +6294,20 @@ const tableConstraintBody = custom<TableConstraint, SqlTokenType>(
 // never consumes the WITH. Per-element opclass / ASC / NULLS options and
 // `WITH OPERATOR(…)` are not parsed yet.
 const exclusionElement = seq(
-  field("expr", expression),
+  field("element", custom(parseElementExpr, { expected: expression.expected(), first: expression.first() })),
   skip(kw("with")),
   field(
     "operator",
     token("op").map((node) => node.value),
   ),
-).map(({ expr, operator }, span): ExclusionElement => ({ expr, operator, span }));
+).map(
+  ({ element: { expr, wholly }, operator }, span): ExclusionElement => ({
+    expr,
+    operator,
+    ...(wholly && parensMatter(expr) && { parens: true }),
+    span,
+  }),
+);
 
 // At least one entry, as in PG: an empty `EXCLUDE ()` is a syntax error.
 const exclusionElements = sepBy(exclusionElement, P(","));
@@ -6993,6 +7031,32 @@ function isNullsOrder(ctx: ParseContext<SqlTokenType>): boolean {
 
 const nullsPosition = oneOf(kw("first"), kw("last")).map((n) => n.value as "first" | "last");
 
+// An index or EXCLUDE element's expression, and whether it was written wholly
+// in parentheses: it opens with `(` and ends at the `)` that matches it, which
+// lookahead finds before the expression is read. `(c COLLATE "C")` is, and
+// `(c) COLLATE "C"` is not.
+function parseElementExpr(ctx: ParseContext<SqlTokenType>): { expr: Expr; wholly: boolean } {
+  let close: Position | null = null;
+  if (ctx.is("punc", "(")) {
+    for (let i = 0, depth = 0; ; i++) {
+      const t = ctx.peekAhead(i);
+      if (t === null) break;
+      if (t.type === "punc" && t.value === "(") depth++;
+      else if (t.type === "punc" && t.value === ")" && --depth === 0) {
+        close = t.position.end;
+        break;
+      }
+    }
+  }
+  const expr = ctx.parse(expression);
+  const end = ctx.lastEnd();
+  return { expr, wholly: close !== null && end.row === close.row && end.col === close.col };
+}
+
+// Whether a wholly parenthesised element would read differently if written bare: a one-part
+// name is a column element there, and a COLLATE the element's own collation.
+const parensMatter = (e: Expr): boolean => (e.kind === "name" && e.parts.length === 1) || e.kind === "collate";
+
 // One index column (see IndexColumn). A local rule rather than an edit to
 // exprList, which other statements share. The operator class is any unreserved
 // or quoted name after the expression: `asc` and `desc` are reserved, so they
@@ -7000,7 +7064,7 @@ const nullsPosition = oneOf(kw("first"), kw("last")).map((n) => n.value as "firs
 // follows it (see isNullsOrder).
 const indexColumn = custom<IndexColumn, SqlTokenType>(
   (ctx) => {
-    const expr = ctx.parse(expression);
+    const { expr, wholly } = parseElementExpr(ctx);
     const tok = ctx.peek();
     const hasOpclass =
       tok !== null &&
@@ -7018,6 +7082,7 @@ const indexColumn = custom<IndexColumn, SqlTokenType>(
       ...(opclassOptions !== null && { opclassOptions }),
       ...(dir !== null && { dir }),
       ...(nulls !== null && { nulls }),
+      ...(wholly && parensMatter(expr) && { parens: true }),
     };
   },
   { expected: expression.expected(), first: expression.first() },
@@ -10580,16 +10645,18 @@ function createConversionRest(ctx: ParseContext<SqlTokenType>): Stmt {
 // One item after CREATE STATISTICS … ON: a column, a function call, or a
 // parenthesised expression, as PG's stats_param admits; any other expression
 // must be parenthesised.
-function parseStatsParam(ctx: ParseContext<SqlTokenType>): Expr {
+function parseStatsParam(ctx: ParseContext<SqlTokenType>): { expr: Expr; parens?: true } {
   if (ctx.eat("punc", "(") !== null) {
     const expr = ctx.parse(expression);
     expectClose(ctx);
-    return expr;
+    // A parenthesised column is an expression element to PG, where the bare
+    // name is a column one.
+    return expr.kind === "name" && expr.parts.length === 1 ? { expr, parens: true } : { expr };
   }
   const start = ctx.position();
   const castCall = ctx.is("ident", "cast");
   const expr = ctx.parse(expression);
-  if (isBareFuncExpr(expr, castCall)) return expr;
+  if (isBareFuncExpr(expr, castCall)) return { expr };
   const message = "A statistics expression other than a column or a function call must be parenthesised";
   return ctx.croak(message, start, ctx.lastEnd());
 }
@@ -10607,7 +10674,9 @@ function createStatisticsRest(ctx: ParseContext<SqlTokenType>): Stmt {
     expectClose(ctx);
   }
   ctx.parse(kw("on"));
-  const on = commaList(ctx, parseStatsParam);
+  const params = commaList(ctx, parseStatsParam);
+  const on = params.map((p) => p.expr);
+  const marked = params.some((p) => p.parens);
   ctx.parse(kw("from"));
   const from = commaList(ctx, (c) => c.parse(qualName));
   return {
@@ -10617,6 +10686,7 @@ function createStatisticsRest(ctx: ParseContext<SqlTokenType>): Stmt {
     ...(kinds !== undefined && { kinds }),
     on,
     from,
+    ...(marked && { parens: params.map((p) => p.parens ?? null) }),
     span: ctx.spanFrom(start),
   };
 }
@@ -12457,7 +12527,9 @@ function whereFields(clause: WhereOrCurrent | null): { where: Expr | null; curre
 // group `( a, b )` (possibly the empty `()`) or a bare expression (→ `[expr]`).
 // A `(` starts a group only when its `)` ends the element: `(a) + b` is one
 // expression, as in PostgreSQL.
-function parseGroupingElement(ctx: ParseContext<SqlTokenType>): Expr[] {
+// `sets` is set inside GROUPING SETS, where a bare `rollup(a)` / `cube(a)` is
+// the construct to PG but `(rollup(a))` is a call: that call is marked.
+function parseGroupingElement(ctx: ParseContext<SqlTokenType>, sets: boolean): Expr[] {
   if (ctx.is("punc", "(") && parenEndsElement(ctx)) {
     ctx.next(); // "("
     const exprs: Expr[] = [];
@@ -12466,6 +12538,10 @@ function parseGroupingElement(ctx: ParseContext<SqlTokenType>): Expr[] {
       while (ctx.eat("punc", ",") !== null) exprs.push(ctx.parse(expression));
     }
     expectClose(ctx);
+    const only = exprs[0];
+    if (sets && exprs.length === 1 && only?.kind === "call" && !only.quoted && QUOTED_CALLS.has(only.name.join("."))) {
+      only.parens = true;
+    }
     return exprs;
   }
   return [ctx.parse(expression)];
@@ -12490,11 +12566,11 @@ function parenEndsElement(ctx: ParseContext<SqlTokenType>): boolean {
 
 // The parenthesised element list shared by ROLLUP / CUBE / GROUPING SETS:
 // `( element, … )`. Entered positioned on the opening `(`.
-function parseGroupingList(ctx: ParseContext<SqlTokenType>): Expr[][] {
+function parseGroupingList(ctx: ParseContext<SqlTokenType>, sets = false): Expr[][] {
   if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
   ctx.next(); // "("
-  const elements: Expr[][] = [parseGroupingElement(ctx)];
-  while (ctx.eat("punc", ",") !== null) elements.push(parseGroupingElement(ctx));
+  const elements: Expr[][] = [parseGroupingElement(ctx, sets)];
+  while (ctx.eat("punc", ",") !== null) elements.push(parseGroupingElement(ctx, sets));
   expectClose(ctx);
   return elements;
 }
@@ -12529,7 +12605,7 @@ const groupByItem = custom<GroupByItem, SqlTokenType>(
     }
     if (head?.type === "ident" && head.value === "grouping" && ctx.peekAhead(1)?.value === "sets") {
       ctx.parse(kwseq("grouping", "sets"));
-      return { kind: "groupingSets", sets: parseGroupingList(ctx), span: ctx.spanFrom(start) };
+      return { kind: "groupingSets", sets: parseGroupingList(ctx, true), span: ctx.spanFrom(start) };
     }
     return ctx.parse(expression);
   },
@@ -13625,6 +13701,9 @@ function parseSetOpLevel(
   let left = operand(ctx);
   for (let op = eatSetOp(ctx, words); op !== null; op = eatSetOp(ctx, words)) {
     const right = operand(ctx);
+    // An operand that was written in parentheses with its own WITH keeps that
+    // WITH to itself: marked, so it isn't read as the whole query's.
+    for (const arm of [left, right]) if (withOwners.has(arm)) arm.parens = true;
     left = { kind: "setOp", op, left, right, span: { start: left.span.start, end: ctx.lastEnd() } };
   }
   return left;

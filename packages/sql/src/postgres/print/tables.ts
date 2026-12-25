@@ -68,12 +68,17 @@ const names = (list: readonly string[]): Doc => parenList(list.map(ident));
 
 // An index or exclusion element: as `element`, but a COLLATE around it is
 // written outside the parentheses, where PG reads it as the element's own
-// collation (`a COLLATE "C"`). Inside them, it would make the element an
-// expression (`(a COLLATE "C")`), which PG indexes differently; this grammar
-// reads both spellings as the same tree. (A partition key keeps its own
-// collation apart, so its COLLATE nodes are the parenthesised kind.)
-const indexElement = (e: Expr): Doc =>
-  e.kind === "collate" ? [keyElement(e.expr), " ", kw("COLLATE"), " ", collationName(e.collation)] : keyElement(e);
+// collation (`a COLLATE "C"`). Inside them, it makes the element an expression
+// (`(a COLLATE "C")`), which PG indexes differently: the tree marks that one
+// `parens`, as it does a parenthesised column `(a)`, and both are written
+// wholly in parentheses. (A partition key keeps its own collation apart, so
+// its COLLATE nodes are the parenthesised kind.)
+const indexElement = (e: Expr, parens?: true): Doc =>
+  parens
+    ? ["(", expr(e), ")"]
+    : e.kind === "collate"
+      ? [keyElement(e.expr), " ", kw("COLLATE"), " ", collationName(e.collation)]
+      : keyElement(e);
 
 // --- constraints ---
 
@@ -189,7 +194,7 @@ const tableConstraint = (c: TableConstraint, name: string | null = c.name): Doc 
         words(
           kw("EXCLUDE"),
           c.using !== null ? `${kw("USING")} ${ident(c.using)}` : "",
-          parenList(c.elements.map((el) => [indexElement(el.expr), " ", kw("WITH"), " ", el.operator])),
+          parenList(c.elements.map((el) => [indexElement(el.expr, el.parens), " ", kw("WITH"), " ", el.operator])),
         ),
         ...indexParams(c),
         c.where !== undefined ? [kw("WHERE"), " ", parens(expr(c.where))] : "",
@@ -336,7 +341,7 @@ const createTableAs = (t: CreateTableAs): Doc => {
 
 const indexColumn = (c: IndexColumn): Doc =>
   words(
-    indexElement(c.expr),
+    indexElement(c.expr, c.parens),
     c.opclass !== undefined
       ? [
           opclassName(c.opclass),

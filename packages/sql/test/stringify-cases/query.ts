@@ -131,6 +131,12 @@ export const cases = [
   // Quoted spellings the tree marks (README: AST conventions), each printed as written.
   'SELECT x::"varchar", x::"numeric", x::"time", x::"timestamp", x::"json", x::varchar, x::json',
   'SELECT 1 FROM t GROUP BY GROUPING SETS ("rollup"(a), "cube"(b), ("rollup"(c), d)), "cube"(e)',
+  // Parentheses the tree marks (README: AST conventions), each printed as written.
+  "(WITH a AS (SELECT 1) SELECT 1 INTERSECT SELECT 2) UNION SELECT 3",
+  "SELECT 0 UNION (WITH b AS (SELECT 1) SELECT 1 INTERSECT SELECT 2)",
+  "((WITH a AS (SELECT 1) SELECT 1) UNION SELECT 2) UNION SELECT 3",
+  "SELECT a FROM t GROUP BY GROUPING SETS ((rollup(a)), (cube(b)), rollup(c))",
+  "SELECT (current_schema)[1], (current_catalog).f, (system_user)[1:2]",
 ];
 
 // Variants of the nested unions the printer reads (beyond expressions, FROM
