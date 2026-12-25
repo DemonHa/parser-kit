@@ -4,7 +4,8 @@
 //
 // - each skill's `metadata.package-version` becomes its package's version;
 // - when that version moved, every "(unreleased)" marker in the skill's
-//   Markdown becomes "(since X.Y.Z)", so readers on an older release can still
+//   Markdown becomes "(since X.Y.Z)" ("(unreleased; details)" keeps its
+//   details: "(since X.Y.Z; details)"), so readers on an older release can still
 //   tell what is new.
 //
 // It reads only the final package.json versions (the changeset files are
@@ -18,6 +19,8 @@ import { readFrontmatter, setMapEntry } from "./skill-frontmatter.mjs";
 
 export const SKILLS_DIR = "plugins/parser-kit/skills";
 export const UNRELEASED = "(unreleased)";
+/** Every marker form: `(unreleased)`, or `(unreleased; details)` that keeps its details. Not global: safe for `test`. */
+export const UNRELEASED_MARKER = /\(unreleased\b/i;
 
 /**
  * The workspace's publishable packages by name, with their versions.
@@ -77,10 +80,12 @@ export function syncSkillVersions(root) {
     let markers = 0;
     for (const file of skillFiles(skillDir)) {
       const before = readFileSync(file, "utf8");
-      const count = before.split(UNRELEASED).length - 1;
+      const every = new RegExp(UNRELEASED_MARKER.source, "gi");
+      const count = before.match(every)?.length ?? 0;
       if (count === 0) continue;
       markers += count;
-      writeFileSync(file, before.replaceAll(UNRELEASED, `(since ${to})`));
+      // `(unreleased)` becomes `(since X.Y.Z)`, `(unreleased; details)` `(since X.Y.Z; details)`.
+      writeFileSync(file, before.replace(every, `(since ${to}`));
     }
     changes.push({ skill: entry.name, from, to, markers });
   }
@@ -92,6 +97,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const changes = syncSkillVersions(root);
   if (changes.length === 0) console.log("skills: package versions already in step");
   for (const { skill, from, to, markers } of changes) {
-    console.log(`skills: ${skill} ${from} -> ${to}, ${markers} "${UNRELEASED}" marker(s) dated`);
+    console.log(`skills: ${skill} ${from} -> ${to}, ${markers} unreleased marker(s) dated`);
   }
 }
