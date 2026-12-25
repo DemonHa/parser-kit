@@ -675,7 +675,8 @@ class Resolver {
     }
 
     for (const { records, entry } of blocks) {
-      // Fields and rows with an error of their own draw no warnings, as in `@dbml/core`.
+      // A field or row with an error of its own draws no warnings. (`@dbml/core` reports no infos at all once
+      // most errors are found; here only the field or row at fault is quiet.)
       const quiet = new Set<object>();
       for (const row of records.rows)
         for (const field of row.fields)

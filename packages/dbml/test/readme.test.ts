@@ -543,6 +543,13 @@ describe("README warnings", () => {
     }
   });
 
+  it("still warns beside other errors, where core reports no infos", () => {
+    const text = `${table("  a int", "'x'")}Table t {\n  b int\n}\n`;
+    expect(resolve(dbml.parse(text)).errors.length).toBeGreaterThan(0);
+    expect(warnings(text)).toHaveLength(1);
+    expect(coreInfos({ "/main.dbml": text }).size).toBe(0);
+  });
+
   it("doesn't yet warn on a repeated primary key, which core reports", () => {
     const text = table("  a int [pk]", "1\n  1");
     expect(warnings(text)).toEqual([]);
