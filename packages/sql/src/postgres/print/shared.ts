@@ -378,73 +378,89 @@ export const commonAlterAction = (
 // The tree holds a form's name as one part (`["time zone"]`), as it does a
 // quoted generic name of the same text (`SET "time zone" TO …`), so a form is
 // written only where the value is one the form reads; anything else is written
-// as the generic, quoted name, which reads back the same.
+// as the generic, quoted name, which reads back the same. ROLE is a form of
+// the SET statement only (`statement`); a routine's or role's `SET role TO x`
+// is the generic parameter.
 type Values = readonly Expr[] | "default" | "fromCurrent";
 const one = (values: Values): Expr | null => (Array.isArray(values) && values.length === 1 ? values[0]! : null);
-const ZONE_VALUES: ReadonlySet<string> = new Set(["string", "number", "unary", "name", "interval"]);
-const SET_FORMS: Record<string, (values: Values) => Doc | null> = {
+const isWord = (v: Expr | null): boolean =>
+  v !== null && (v.kind === "string" || (v.kind === "name" && v.parts.length === 1));
+// A word or string value, a word written as a name: `ident` keeps a quoted
+// `"on"` quoted, where ON would not read back.
+const word = (values: Values): Doc | null => {
+  const v = one(values);
+  return v !== null && isWord(v) ? (v.kind === "name" ? ident(v.parts[0]!) : expr(v)) : null;
+};
+const string = (values: Values): Doc | null => (one(values)?.kind === "string" ? expr(one(values)!) : null);
+const ZONE_VALUES: ReadonlySet<string> = new Set(["number", "unary", "interval"]);
+const SET_FORMS: Record<string, (values: Values, statement?: true) => Doc | null> = {
   // PG's zone_value takes a name only as a plain identifier, no keyword of any
   // kind (and a bare LOCAL reads as DEFAULT), so a zone name is always quoted.
   "time zone": (values) => {
     if (values === "default") return kw("DEFAULT");
     const v = one(values);
-    if (v === null || !ZONE_VALUES.has(v.kind)) return null;
-    return v.kind === "name" && v.parts.length === 1 ? quoted(v.parts[0]!) : expr(v);
+    if (v === null || !(isWord(v) || ZONE_VALUES.has(v.kind))) return null;
+    return v.kind === "name" ? quoted(v.parts[0]!) : expr(v);
   },
-  "session authorization": (values) => {
-    if (values === "default") return kw("DEFAULT");
-    const v = one(values);
-    return v !== null && (v.kind === "string" || (v.kind === "name" && v.parts.length === 1))
-      ? parameterValue(v)
-      : null;
-  },
+  "session authorization": (values) => (values === "default" ? kw("DEFAULT") : word(values)),
+  role: (values, statement) => (statement ? word(values) : null),
   "xml option": (values) => {
     const v = one(values);
-    return v?.kind === "name" && (v.parts[0] === "document" || v.parts[0] === "content")
+    return v?.kind === "name" && v.parts.length === 1 && (v.parts[0] === "document" || v.parts[0] === "content")
       ? kw(v.parts[0].toUpperCase())
       : null;
   },
-  "transaction snapshot": (values) => (one(values)?.kind === "string" ? expr(one(values)!) : null),
+  "transaction snapshot": string,
   // SCHEMA and NAMES are PG's search_path and client_encoding: a parameter
   // written `schema` or `names` would be another one.
-  schema: (values) => (one(values)?.kind === "string" ? expr(one(values)!) : null),
-  names: (values) =>
-    values === "default" ? kw("DEFAULT") : one(values)?.kind === "string" ? expr(one(values)!) : null,
+  schema: string,
+  names: (values) => (values === "default" ? kw("DEFAULT") : string(values)),
 };
-// The forms RESET takes.
+// The forms SHOW and RESET take.
 const RESET_FORMS: ReadonlySet<string> = new Set(["time zone", "transaction isolation level", "session authorization"]);
 
-// ON is reserved but a SET value all the same, as OFF is. Any other word is a
-// name, quoted when it must be: `expr` would write the words PG reads as
-// functions (`system_user`) bare, which no value may be.
-const parameterValue = (v: Expr): Doc =>
-  v.kind !== "name" || v.parts.length !== 1 ? expr(v) : v.parts[0] === "on" ? kw("ON") : ident(v.parts[0]!);
+// ON is reserved but a SET value all the same, as OFF is; the SET statement
+// writes it as it always has, `on`. Any other word is a name, quoted when it
+// must be: `expr` would write the words PG reads as functions (`system_user`)
+// bare, which no value may be.
+const parameterValue = (v: Expr, statement?: true): Doc =>
+  v.kind !== "name" || v.parts.length !== 1
+    ? expr(v)
+    : v.parts[0] === "on"
+      ? statement
+        ? "on"
+        : kw("ON")
+      : ident(v.parts[0]!);
 
 /**
  * `name {TO value[, …] | TO DEFAULT | FROM CURRENT}`, the SET of a parameter
- * as a routine, a role or a database sets it (after the SET keyword), or one
- * of PG's own forms (`TIME ZONE 'UTC'`, `SCHEMA 'x'`).
+ * (after the SET keyword), or one of PG's own forms (`TIME ZONE 'UTC'`,
+ * `SCHEMA 'x'`). `statement` is the SET statement's own spelling: its ROLE
+ * form, `on` as written, and a TO DEFAULT that never breaks.
  */
-export const parameterSet = (name: readonly string[], values: Values, generic?: true): Doc => {
+export const parameterSet = (name: readonly string[], values: Values, generic?: true, statement?: true): Doc => {
   const form =
-    name.length === 1 && !generic && Object.hasOwn(SET_FORMS, name[0]!) ? SET_FORMS[name[0]!]!(values) : null;
+    name.length === 1 && !generic && Object.hasOwn(SET_FORMS, name[0]!)
+      ? SET_FORMS[name[0]!]!(values, statement)
+      : null;
   if (form !== null) return [kw(name[0]!.toUpperCase()), " ", form];
   if (values === "fromCurrent") return [qualified(name), " ", kw("FROM CURRENT")];
-  const value = values === "default" ? kw("DEFAULT") : commaList(values.map(parameterValue));
+  if (values === "default" && statement) return [qualified(name), " ", kw("TO DEFAULT")];
+  const value = values === "default" ? kw("DEFAULT") : commaList(values.map((v) => parameterValue(v, statement)));
   return group([qualified(name), " ", kw("TO"), indent([line, value])]);
 };
+
+/** SHOW's and RESET's target: ALL, a form, or a parameter's (generic) name. */
+export const configTarget = (name: readonly string[], generic?: true): Doc =>
+  name.length === 1 && !generic && (name[0] === "all" || RESET_FORMS.has(name[0]!))
+    ? kw(name[0]!.toUpperCase())
+    : qualified(name);
 
 /** `SET name …` or `RESET name`: the SET / RESET of a role's or database's parameter default. */
 export const alterConfig = (a: AlterConfigAction): Doc =>
   a.kind === "set"
     ? [kw("SET"), " ", parameterSet(a.name, a.values, a.generic)]
-    : [
-        kw("RESET"),
-        " ",
-        a.name.length === 1 && !a.generic && (a.name[0] === "all" || RESET_FORMS.has(a.name[0]!))
-          ? kw(a.name[0]!.toUpperCase())
-          : qualified(a.name),
-      ];
+    : [kw("RESET"), " ", configTarget(a.name, a.generic)];
 
 // --- sequence options ---
 
