@@ -76,6 +76,8 @@ pnpm bench:compare   # diff against the committed baseline
 pnpm bench:save      # refresh it after an intentional change
 ```
 
+Keep bench group names free of counts and measured sizes (`whole corpus`, not `whole corpus (120 documents)`; a generated input by its target size): `bench:compare` matches rows by name, so a name that changes with the corpus loses its baseline row.
+
 Absolute numbers drift with machine load — trust the ratios against the incumbents (node-sql-parser, @dbml/core) and the compare deltas over raw `hz`. Benchmarks don't run in CI.
 
 ## Releases
