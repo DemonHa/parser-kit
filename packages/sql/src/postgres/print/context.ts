@@ -5,7 +5,7 @@
 // (set and restored by `withOptions`), so the printers stay plain functions of
 // a node and need no options argument threaded through every handler.
 import { type Doc, group, indent, join, line, quoting, softline } from "@parser-kit/core/print";
-import { RESERVED } from "../grammar";
+import { CONFIG_RESERVED_WORDS, KEYWORD_TYPE_NAMES, NON_TYPE_NAME_KEYWORDS, RESERVED } from "../grammar";
 
 export interface StringifyOptions {
   /**
@@ -83,9 +83,6 @@ export const bareAllowed = (word: string): boolean => !(state.routine && word ==
 /** A keyword, or a run of keywords, written upper-case in the source. */
 export const kw = (text: string): string => (state.lower ? text.toLowerCase() : text);
 
-// PG's reserved words beyond the grammar's RESERVED: two it reads as functions
-// when bare (the grammar reads them as names, so it doesn't reserve them).
-const ALSO_RESERVED: ReadonlySet<string> = new Set(["current_catalog", "system_user"]);
 // PG's type_func_name_keyword list: a function or type may be named one, but
 // not a column, table or alias, so those are quoted. `exists` is a
 // col_name_keyword, fine as a column name to PG, but the grammar here reads it
@@ -116,7 +113,9 @@ const NOT_COLUMN_NAMES: ReadonlySet<string> = new Set([
   "verbose",
   "exists",
 ]);
-const reservedRoutine = (w: string): boolean => RESERVED.has(w) || ALSO_RESERVED.has(w);
+// PG's reserved words: RESERVED, and the two it reads as functions when bare
+// (the grammar reads them as names, so it doesn't reserve them).
+const reservedRoutine = (w: string): boolean => RESERVED.has(w) || CONFIG_RESERVED_WORDS.has(w);
 const reservedName = (w: string): boolean => reservedRoutine(w) || NOT_COLUMN_NAMES.has(w);
 
 // PG's bare identifier, as the grammar reads one: a lower-case word that is
@@ -163,82 +162,19 @@ export const functionQualified = (parts: readonly string[]): string =>
  * reserved or col_name keyword, the rest any word.
  */
 export const typeQualified = (parts: readonly string[]): string =>
-  parts.map((p, i) => (i === 0 && parts.length > 1 && COL_NAME_KEYWORDS.has(p) ? quoted(p) : minimal(p))).join(".");
+  parts.map((p, i) => (i === 0 && parts.length > 1 && isColNameKeyword(p) ? quoted(p) : minimal(p))).join(".");
 
-// PG's col_name_keyword list (gram.y): words a column may be named, but not
-// a one-part function, a named argument or a TABLESAMPLE method, so those are
-// quoted. (Most are type names or keyword forms this grammar reads by value.)
-const COL_NAME_KEYWORDS: ReadonlySet<string> = new Set([
-  "between",
-  "bigint",
-  "bit",
-  "boolean",
-  "char",
-  "character",
-  "coalesce",
-  "dec",
-  "decimal",
-  "exists",
-  "extract",
-  "float",
-  "greatest",
-  "grouping",
-  "inout",
-  "int",
-  "integer",
-  "interval",
-  "json",
-  "json_array",
-  "json_arrayagg",
-  "json_exists",
-  "json_object",
-  "json_objectagg",
-  "json_query",
-  "json_scalar",
-  "json_serialize",
-  "json_table",
-  "json_value",
-  "least",
-  "merge_action",
-  "national",
-  "nchar",
-  "none",
-  "normalize",
-  "nullif",
-  "numeric",
-  "out",
-  "overlay",
-  "position",
-  "precision",
-  "real",
-  "row",
-  "setof",
-  "smallint",
-  "substring",
-  "time",
-  "timestamp",
-  "treat",
-  "trim",
-  "values",
-  "varchar",
-  "xmlattributes",
-  "xmlconcat",
-  "xmlelement",
-  "xmlexists",
-  "xmlforest",
-  "xmlnamespaces",
-  "xmlparse",
-  "xmlpi",
-  "xmlroot",
-  "xmlserialize",
-  "xmltable",
-]);
-
-/** Whether a one-part function name is one of PG's col_name keywords. */
-export const isColNameKeyword = (name: string): boolean => COL_NAME_KEYWORDS.has(name);
+/**
+ * Whether a one-part function name is one of PG's col_name keywords: words a
+ * column may be named, but not a one-part function, a named argument or a
+ * TABLESAMPLE method, so those are quoted. The grammar holds them as the type
+ * keywords and the rest.
+ */
+export const isColNameKeyword = (name: string): boolean =>
+  NON_TYPE_NAME_KEYWORDS.has(name) || KEYWORD_TYPE_NAMES.has(name);
 
 /** A named argument's name or a TABLESAMPLE method: PG's type_function_name. */
-export const functionWord = (name: string): string => (COL_NAME_KEYWORDS.has(name) ? quoted(name) : minimal(name));
+export const functionWord = (name: string): string => (isColNameKeyword(name) ? quoted(name) : minimal(name));
 
 // What `E'…'` writes with a backslash: control characters and the backslash
 // itself (the quote is doubled, as in `'…'`).

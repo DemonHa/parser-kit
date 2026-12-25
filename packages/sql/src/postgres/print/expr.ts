@@ -41,7 +41,7 @@ import type {
   XmlNamedValue,
   XmlPassing,
 } from "../ast";
-import { bExprTable, expressionTable } from "../grammar";
+import { bExprTable, expressionTable, QUOTED_NAMES, WINDOW_CLAUSE_LEADS } from "../grammar";
 import {
   commaList,
   firstChar,
@@ -227,8 +227,6 @@ const right = (parent: Expr, child: Expr): Doc =>
   exprKey(child) === null ? printExpr(child) : prec.child(parent, child, "right");
 
 // --- names and calls ---
-
-const BARE_FUNCTIONS = new Set(["current_schema", "current_catalog", "system_user"]);
 
 type Call = Extract<Expr, { kind: "call" }>;
 type Binary = Extract<Expr, { kind: "binary" }>;
@@ -448,13 +446,11 @@ const frame = (f: WindowFrame): Doc => [
   f.exclude !== undefined ? [" ", kw("EXCLUDE"), " ", kw(EXCLUSIONS[f.exclude])] : "",
 ];
 
-const WINDOW_CLAUSE_WORDS = new Set(["partition", "order", "rows", "range", "groups"]);
-
 /** A window specification in parentheses: `(w PARTITION BY a ORDER BY b ROWS …)`. */
 export const windowSpec = (s: WindowSpec): Doc => {
   const parts: Doc[] = [];
   // A base window named like a clause word would read as that clause.
-  if (s.name !== null) parts.push(WINDOW_CLAUSE_WORDS.has(s.name) ? quoted(s.name) : ident(s.name));
+  if (s.name !== null) parts.push(WINDOW_CLAUSE_LEADS.has(s.name) ? quoted(s.name) : ident(s.name));
   if (s.partitionBy !== null) {
     parts.push(group([kw("PARTITION BY"), indent([line, commaList(s.partitionBy.map(expr))])]));
   }
@@ -577,8 +573,7 @@ export const printExpr: NodePrinter<Expr, "kind"> = definePrinter<Expr>()("kind"
   null: () => kw("NULL"),
   // `current_schema`, `current_catalog` and `system_user` bare are PG's
   // functions; quoted (`quoted` in the tree), columns.
-  name: (e) =>
-    e.parts.length === 1 && BARE_FUNCTIONS.has(e.parts[0]!) && !e.quoted ? e.parts[0]! : qualified(e.parts),
+  name: (e) => (e.parts.length === 1 && QUOTED_NAMES.has(e.parts[0]!) && !e.quoted ? e.parts[0]! : qualified(e.parts)),
   param: (e) => `$${e.name}`,
   star: (e) => (e.table === null ? "*" : [qualified(e.table), ".*"]),
   bitString: (e) => `${kw(e.hex ? "X" : "B")}'${e.value}'`,

@@ -11,6 +11,7 @@ import type {
   RoleOption,
   Stmt,
 } from "../ast";
+import { PRIVILEGE_WORDS } from "../grammar";
 import { clause, commaList, ident, kw, minimalIdent, parenList, qualified, quoted, str } from "./context";
 import { defineFamily } from "./registry";
 import {
@@ -65,27 +66,6 @@ const withRoleOptions = (head: Doc[], options: readonly RoleOption[]): Doc =>
   options.length === 0 ? join(" ", head) : stmt([...head, kw("WITH")], options.map(roleOption));
 
 // --- privileges ---
-
-// The privilege keywords the grammar matches by value (some are reserved), and
-// written as keywords: a role named one in a role grant reads back the same.
-// Any other privilege or role is a name.
-const PRIVILEGE_WORDS: ReadonlySet<string> = new Set([
-  "select",
-  "insert",
-  "update",
-  "delete",
-  "truncate",
-  "references",
-  "trigger",
-  "usage",
-  "create",
-  "connect",
-  "temporary",
-  "temp",
-  "execute",
-  "maintain",
-  "set",
-]);
 
 const privilege = (p: Privilege): Doc => [
   p.name === "alter system"

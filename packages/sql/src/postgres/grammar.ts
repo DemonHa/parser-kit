@@ -4012,7 +4012,7 @@ const BARE_ONLY_CALLS: ReadonlySet<string> = new Set(["normalize", ...Object.key
 
 // The words that lead a window clause inside `OVER (…)`; a leading token that is
 // none of them (and not `)`) is the referenced base-window name.
-const WINDOW_CLAUSE_LEADS: ReadonlySet<string> = new Set(["partition", "order", "rows", "range", "groups"]);
+export const WINDOW_CLAUSE_LEADS: ReadonlySet<string> = new Set(["partition", "order", "rows", "range", "groups"]);
 
 // One frame bound: UNBOUNDED PRECEDING/FOLLOWING, CURRENT ROW, or `offset
 // PRECEDING/FOLLOWING`. The offset is a full expression; `preceding`/`following`
@@ -4153,7 +4153,7 @@ function applyFilterAndOver(ctx: ParseContext<SqlTokenType>, fn: Expr, start: Po
 
 // The one-part names whose quoted spelling a name or call node marks `quoted`:
 // bare, PG reads each as something else (a SQL function, a grouping construct).
-const QUOTED_NAMES: ReadonlySet<string> = new Set(["system_user", "current_catalog", "current_schema"]);
+export const QUOTED_NAMES: ReadonlySet<string> = new Set(["system_user", "current_catalog", "current_schema"]);
 const QUOTED_CALLS: ReadonlySet<string> = new Set(["rollup", "cube"]);
 
 // A dotted name, optionally a trailing `.*` (→ star) or a `(args)` call. One
@@ -4522,7 +4522,7 @@ const INTERVAL_FIELD_SPECS: ReadonlySet<string> = new Set(INTERVAL_TAILS.map((ta
 // A Map, not an object literal: identifiers fold to lowercase, so a column of
 // type `constructor` or `__proto__` would otherwise find a tail list on
 // Object.prototype — and `?? []` does not fire for a non-nullish inherited value.
-const MULTI_WORD_TYPES: ReadonlyMap<string, readonly (readonly string[])[]> = new Map([
+export const MULTI_WORD_TYPES: ReadonlyMap<string, readonly (readonly string[])[]> = new Map([
   ["double", [["precision"]]],
   ["character", [["varying"]]],
   ["char", [["varying"]]],
@@ -4561,7 +4561,7 @@ const MULTI_WORD_TYPE_NAMES: ReadonlySet<string> = new Set(
 // Rejecting it is a property of the *tail* rather than the lead — `varying` and
 // `second` take a precision where `precision` and `with time zone` do not — and
 // no other type in this grammar has its arity checked.
-const ARGS_BEFORE_TAIL: ReadonlySet<string> = new Set(["timestamp", "time"]);
+export const ARGS_BEFORE_TAIL: ReadonlySet<string> = new Set(["timestamp", "time"]);
 
 // A peek `index` tokens past the cursor that treats input which does not lex
 // as no token at all. Lexing is lazy, so a peek past the cursor can raise the
@@ -4678,7 +4678,7 @@ function startsMultiWordTypedLiteral(ctx: ParseContext<SqlTokenType>): boolean {
 // undotted one of these is no `func_name`, so it cannot lead `name 'string'`
 // (`coalesce 'x'`, `setof 'x'`); `national` and `precision` still can as part
 // of a multi-word spelling, and any of them can as part of a dotted name.
-const NON_TYPE_NAME_KEYWORDS: ReadonlySet<string> = new Set([
+export const NON_TYPE_NAME_KEYWORDS: ReadonlySet<string> = new Set([
   "between",
   "coalesce",
   "exists",
@@ -4824,7 +4824,7 @@ function eatTypeTail(ctx: ParseContext<SqlTokenType>, lead: string): readonly st
 // `json` are pg_catalog.varchar and so on), while the quoted word is looked up
 // as written, on the search path. `double` and `national` are not among them:
 // they are no type without their tail.
-const KEYWORD_TYPE_NAMES: ReadonlySet<string> = new Set([
+export const KEYWORD_TYPE_NAMES: ReadonlySet<string> = new Set([
   "int",
   "integer",
   "smallint",
@@ -7297,7 +7297,7 @@ function parseIfNotExists(ctx: ParseContext<SqlTokenType>): boolean {
 // reserved and so matched by value ahead of `nameWord`. OWNER TO and GRANT's
 // grantees take it too. A pseudo-role's name written quoted is a role of that
 // name to PG, so it comes back as a QuotedRole (see RoleName).
-const ROLE_KEYWORDS: ReadonlySet<string> = new Set(["current_user", "current_role", "session_user"]);
+export const ROLE_KEYWORDS: ReadonlySet<string> = new Set(["current_user", "current_role", "session_user"]);
 function parseRoleSpec(ctx: ParseContext<SqlTokenType>): RoleName {
   const tok = ctx.peek();
   if (tok !== null && tok.type === "ident" && ROLE_KEYWORDS.has(tok.value)) {
@@ -7319,7 +7319,7 @@ function parseRoleSpec(ctx: ParseContext<SqlTokenType>): RoleName {
 // few — and bar the words that lead ALTER DATABASE's other actions, which are
 // keywords to PG and never an option's name. OWNER is an option name, but never
 // before TO, which is reserved and so no value.
-const DATABASE_ACTION_WORDS: ReadonlySet<string> = new Set(["rename", "set", "reset", "refresh"]);
+export const DATABASE_ACTION_WORDS: ReadonlySet<string> = new Set(["rename", "set", "reset", "refresh"]);
 function isDatabaseOptionStart(ctx: ParseContext<SqlTokenType>): boolean {
   const tok = ctx.peek();
   if (tok?.type === "qident") return true;
@@ -7772,7 +7772,7 @@ const isWordAhead = (ctx: ParseContext<SqlTokenType>, n: number, value: string):
 // The words RESERVED holds that PG does not reserve (its type_func_name
 // keywords, plus SET and VALUES), so PG's NonReservedWord still admits them as
 // a SET value.
-const CONFIG_VALUE_WORDS: ReadonlySet<string> = new Set([
+export const CONFIG_VALUE_WORDS: ReadonlySet<string> = new Set([
   "cross",
   "full",
   "inner",
@@ -7788,7 +7788,7 @@ const CONFIG_VALUE_WORDS: ReadonlySet<string> = new Set([
 ]);
 
 // PG reserved words RESERVED lacks, kept out of a SET value.
-const CONFIG_RESERVED_WORDS: ReadonlySet<string> = new Set(["current_catalog", "system_user"]);
+export const CONFIG_RESERVED_WORDS: ReadonlySet<string> = new Set(["current_catalog", "system_user"]);
 
 // A string, or a word (→ a name) of the kind `mode` allows:
 // - "word": PG's NonReservedWord_or_Sconst, a non-reserved or quoted word;
@@ -11613,7 +11613,7 @@ function commaList<T>(ctx: ParseContext<SqlTokenType>, parseItem: (c: ParseConte
 
 // The privilege keywords a GRANT/REVOKE may name (folded, so all lowercase). A
 // word outside this set is read as a role name instead (role grants).
-const PRIVILEGE_WORDS: ReadonlySet<string> = new Set([
+export const PRIVILEGE_WORDS: ReadonlySet<string> = new Set([
   "select",
   "insert",
   "update",

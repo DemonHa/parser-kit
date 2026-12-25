@@ -34,7 +34,7 @@ import type {
   RoutineBody,
   Stmt,
 } from "../ast";
-import { RESERVED } from "../grammar";
+import { DATABASE_ACTION_WORDS, RESERVED } from "../grammar";
 import { commaList, ident, kw, lastText, parenList, parens, qualified, quoted, str } from "./context";
 import { bExpr, expr } from "./expr";
 import { columnDefinition, printQuery } from "./query";
@@ -798,10 +798,6 @@ export const objectsFamily = defineFamily(
   [],
 );
 
-// CREATE / ALTER DATABASE's options: a space-separated `name = value` run,
-// whose entries lead with an unreserved or quoted word, never one that leads
-// another ALTER DATABASE action. PG's two-word CONNECTION LIMIT is one name.
-const DATABASE_ACTION_WORDS: ReadonlySet<string> = new Set(["rename", "set", "reset", "refresh"]);
 function databaseOption(o: RelationOption): Doc {
   if (o.name === "connection limit" && o.namespace === undefined && o.value !== null) {
     return [kw("CONNECTION LIMIT"), " = ", optionValue(o.value, STORAGE_PARAMETERS)];

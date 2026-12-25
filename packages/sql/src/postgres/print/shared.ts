@@ -17,7 +17,7 @@ import type {
   RoleName,
   SequenceOption,
 } from "../ast";
-import { RESERVED } from "../grammar";
+import { CONFIG_RESERVED_WORDS, CONFIG_VALUE_WORDS, RESERVED, ROLE_KEYWORDS } from "../grammar";
 import {
   bareAllowed,
   commaList,
@@ -36,25 +36,13 @@ import { typeName } from "./types";
 // --- RelationOption ---
 
 const BARE_WORD = /^[a-z_][a-z0-9_$]*$/;
-// The words RESERVED holds that PG doesn't reserve (its type_func_name
-// keywords, and SET), which its NonReservedWord admits bare. VALUES, which PG
-// doesn't reserve either, stays quoted: `EXPLAIN (VALUES …` would open a query.
-const NOT_RESERVED: ReadonlySet<string> = new Set([
-  "cross",
-  "full",
-  "inner",
-  "is",
-  "join",
-  "left",
-  "like",
-  "natural",
-  "right",
-  "set",
-  "tablesample",
-]);
 // PG's reserved words: RESERVED less those, and the two it reads as functions bare.
+// PG's reserved words: RESERVED less the words PG doesn't reserve (its
+// type_func_name keywords, and SET), which its NonReservedWord admits bare, and
+// the two it reads as functions bare. VALUES, which PG doesn't reserve either,
+// stays quoted: `EXPLAIN (VALUES …` would open a query.
 const reserved = (w: string): boolean =>
-  (RESERVED.has(w) && !NOT_RESERVED.has(w)) || w === "current_catalog" || w === "system_user";
+  (RESERVED.has(w) && (!CONFIG_VALUE_WORDS.has(w) || w === "values")) || CONFIG_RESERVED_WORDS.has(w);
 
 /**
  * How an option list is spelt.
@@ -183,10 +171,6 @@ export const partitionKey = (k: PartitionKey): Doc => [
 export const optionLabel = (name: string): string =>
   BARE_WORD.test(name) && bareAllowed(name) && ident("a") === "a" ? name : quoted(name);
 
-// The CURRENT_ / SESSION_ pseudo-roles, which are keywords where a role is
-// specified. A role really named one of them is a QuotedRole in the tree.
-const ROLE_KEYWORDS: ReadonlySet<string> = new Set(["current_user", "current_role", "session_user"]);
-
 /** A role's name as a plain name: a QuotedRole's own name. */
 export const roleNameText = (role: RoleName): string => (typeof role === "string" ? role : role.name);
 
@@ -231,29 +215,13 @@ export const alterGenericOptions = (options: readonly AlterGenericOption[]): Doc
 
 // --- routine arguments ---
 
-// Words a routine argument's name can't be bare as, beyond PG's col_name
-// keywords (which its param_name excludes): a mode word would read as the
-// mode, and the lead word of a multi-word type name would read, with the type
-// after it, as one type (`double precision`).
-const ARG_NAME_QUOTED: ReadonlySet<string> = new Set([
-  "in",
-  "out",
-  "inout",
-  "variadic",
-  "setof",
-  "double",
-  "character",
-  "char",
-  "national",
-  "bit",
-  "timestamp",
-  "time",
-  "interval",
-]);
-
 /** A routine argument's or RETURNS TABLE column's name, PG's param_name. */
+// Beyond PG's col_name keywords (which its param_name excludes), and the mode
+// words IN and VARIADIC (reserved, so `ident` quotes them), `double` is quoted:
+// with the type after it, it would read as one type (`double precision`). The
+// other mode words and multi-word leads are col_name keywords.
 export const argName = (name: string): string =>
-  ARG_NAME_QUOTED.has(name) || isColNameKeyword(name) ? quoted(name) : ident(name);
+  name === "double" || isColNameKeyword(name) ? quoted(name) : ident(name);
 
 /** `[mode] [name] type [DEFAULT expr]`: one argument of a routine's or aggregate's signature. */
 export const functionArg = (a: FunctionArg): Doc => [
