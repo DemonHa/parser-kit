@@ -261,12 +261,17 @@ const opensCall = (doc: Doc): boolean => /^[a-z]+\(/.test(flat(group(doc)) ?? ""
 // One grouping inside ROLLUP / CUBE / GROUPING SETS: `a`, `(a, b)` or `()`. A
 // lone expression that itself opens with `(` is parenthesised once more, or
 // its own parentheses would read as the grouping's.
-// A call the tree marks `parens` (`(rollup(a))` in GROUPING SETS) keeps them.
+// A call the tree marks `parens` (`(rollup(a))` in GROUPING SETS) keeps them,
+// and so does anything else that opens with a bare `rollup(` / `cube(` call
+// (`(rollup(a) + 1)`), which bare would open the ROLLUP / CUBE construct.
 const grouping = (exprs: Expr[]): Doc => {
   if (exprs.length !== 1) return parenList(exprs.map(expr));
   const only = exprs[0]!;
   const doc = expr(only);
-  return mayOpenWithParen(doc) || (only.kind === "call" && only.parens) ? ["(", doc, ")"] : doc;
+  return mayOpenWithParen(doc) ||
+    (only.kind === "call" ? only.parens : /^(?:rollup|cube)$/.test(firstText(doc)) && opensCall(doc))
+    ? ["(", doc, ")"]
+    : doc;
 };
 
 // --- the tail ---
