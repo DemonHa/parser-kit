@@ -18443,6 +18443,14 @@ describe("PostgreSQL long-tail ALTER actions on the generic ALTER", () => {
       ],
     });
     expect(plain("ALTER OPERATOR s.+ (NONE, int) SET (commutator = OPERATOR(s.-))").action.kind).toBe("setDefinition");
+    expect(plain("ALTER OPERATOR + (int, int) SET (restrict = r)")).toEqual({
+      kind: "alterObject",
+      object: { objectType: "operator", name: ["+"], operands: [int, int] },
+      action: {
+        kind: "setDefinition",
+        definition: [{ name: "restrict", value: { kind: "type", type: { name: ["r"], args: [], array: false } } }],
+      },
+    });
     expect(bad("ALTER OPERATOR + (int, int) SET ();")).toThrow(/but found "\)"/);
     expect(bad("ALTER OPERATOR + (int, int) SET frob;")).toThrow(/Expected "\(" or "schema" but found "frob"/);
     // The lead words don't change.
@@ -18492,6 +18500,15 @@ describe("PostgreSQL long-tail ALTER actions on the generic ALTER", () => {
     expect(bad("ALTER OPERATOR FAMILY f USING btree DROP OPERATOR 1 < (int, int);")).toThrow(
       /Expected "\(" but found "<"/,
     );
+    expect(bad("ALTER OPERATOR FAMILY f USING btree frob;")).toThrow(
+      /Expected "rename", "owner", "set", "add" or "drop" but found "frob"/,
+    );
+    // The README example, as a whole node.
+    expect(plain("ALTER OPERATOR FAMILY f USING btree ADD OPERATOR 1 < (int, int)")).toEqual({
+      kind: "alterObject",
+      object: { objectType: "operator family", name: ["f"], using: "btree" },
+      action: { kind: "addItems", items: [{ kind: "operator", strategy: 1, operator: ["<"], operands: [int, int] }] },
+    });
     expect(bad("ALTER OPERATOR FAMILY f USING btree DROP STORAGE int;")).toThrow(
       /Expected "operator" or "function" but found "storage"/,
     );
@@ -18529,6 +18546,12 @@ describe("PostgreSQL long-tail ALTER actions on the generic ALTER", () => {
     expect(bad("ALTER TEXT SEARCH CONFIGURATION c frob;")).toThrow(
       /Expected "rename", "owner", "set", "add", "alter" or "drop" but found "frob"/,
     );
+    expect(bad("ALTER TEXT SEARCH CONFIGURATION c ALTER MAPPING FOR a frob;")).toThrow(
+      /Expected "with" or "replace" but found "frob"/,
+    );
+    expect(plain("ALTER TEXT SEARCH CONFIGURATION c ADD MAPPING FOR word WITH simple")).toEqual(
+      obj("text search configuration", ["c"], { kind: "addMapping", tokens: ["word"], dictionaries: [["simple"]] }),
+    );
     expect(bad("ALTER TEXT SEARCH CONFIGURATION c ALTER MAPPING frob;")).toThrow(
       /Expected "for" or "replace" but found "frob"/,
     );
@@ -18550,6 +18573,11 @@ describe("PostgreSQL long-tail ALTER actions on the generic ALTER", () => {
         definition: [{ name: "stopwords", value: { kind: "string", value: "english" } }, { name: "x" }],
       }),
     );
+    // A bare word value reads as a type name, as in any definition list.
+    expect(plain("ALTER TEXT SEARCH DICTIONARY d (stopwords = english)").action).toEqual({
+      kind: "definition",
+      definition: [{ name: "stopwords", value: { kind: "type", type: { name: ["english"], args: [], array: false } } }],
+    });
     expect(bad("ALTER TEXT SEARCH DICTIONARY d ();")).toThrow(/but found "\)"/);
     expect(bad("ALTER TEXT SEARCH DICTIONARY d frob;")).toThrow(
       /Expected "\(", "rename", "owner" or "set" but found "frob"/,

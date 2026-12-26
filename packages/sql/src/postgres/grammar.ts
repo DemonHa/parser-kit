@@ -2281,13 +2281,14 @@ export type Stmt =
   | ({ kind: "alterPolicy"; name: string; table: string[]; span: Span } & PolicyClauses)
   | { kind: "alterPublication"; name: string; action: AlterPublicationAction; span: Span }
   | { kind: "alterSubscription"; name: string; action: AlterSubscriptionAction; span: Span }
-  // `ALTER kind object {RENAME TO | OWNER TO | SET SCHEMA | [NO] DEPENDS ON
-  // EXTENSION} …` for the object kinds with no ALTER target of their own (and
-  // PROCEDURE / ROUTINE's non-attribute actions); which of these a kind takes
-  // follows PG (OBJECT_KINDS). The ALTER targets of POLICY, PUBLICATION and
-  // SUBSCRIPTION build it for RENAME TO, and PUBLICATION's and SUBSCRIPTION's
-  // for OWNER TO too. `ifExists` is
-  // ALTER POLICY IF EXISTS … RENAME's, and omitted elsewhere.
+  // `ALTER kind object action` for the object kinds with no ALTER target of
+  // their own (and PROCEDURE / ROUTINE's non-attribute actions): RENAME TO,
+  // OWNER TO, SET SCHEMA, [NO] DEPENDS ON EXTENSION, or a long-tail kind's own
+  // action (see AlterObjectAction); which a kind takes follows PG
+  // (OBJECT_KINDS). The ALTER targets of POLICY, PUBLICATION and SUBSCRIPTION
+  // build it for RENAME TO, and PUBLICATION's and SUBSCRIPTION's for OWNER TO
+  // too. `ifExists` is ALTER POLICY IF EXISTS … RENAME's and ALTER STATISTICS
+  // IF EXISTS … SET STATISTICS's, and omitted elsewhere.
   | {
       kind: "alterObject";
       ifExists?: true;
