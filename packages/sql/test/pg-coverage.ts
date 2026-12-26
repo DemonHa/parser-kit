@@ -794,7 +794,7 @@ export const PG_BATTERY: BatteryRow[] = [
     ],
     ["alter-table", "sql-lite", "ALTER TABLE orders VALIDATE CONSTRAINT orders_user_fk;"],
     ["alter-table", "sql-lite", "ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_user_fk RESTRICT;"],
-    ["alter-table", "neither", "ALTER TABLE users ADD CONSTRAINT users_email_key UNIQUE USING INDEX users_email_idx;"],
+    ["alter-table", "sql-lite", "ALTER TABLE users ADD CONSTRAINT users_email_key UNIQUE USING INDEX users_email_idx;"],
     ["alter-table", "sql-lite", "ALTER TABLE users RENAME COLUMN email TO email_address;"],
     ["alter-table", "sql-lite", "ALTER TABLE IF EXISTS users RENAME TO app_users;"],
     ["alter-table", "sql-lite", "ALTER TABLE users RENAME CONSTRAINT users_pkey TO app_users_pkey;"],

@@ -13150,35 +13150,37 @@
         "name": [
           "s"
         ],
-        "action": {
-          "kind": "options",
-          "options": [
-            {
-              "kind": "restart",
-              "value": {
-                "kind": "number",
-                "value": 5,
-                "span": {
-                  "start": {
-                    "row": 1,
-                    "col": 40
-                  },
-                  "end": {
-                    "row": 1,
-                    "col": 41
+        "actions": [
+          {
+            "kind": "options",
+            "options": [
+              {
+                "kind": "restart",
+                "value": {
+                  "kind": "number",
+                  "value": 5,
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 40
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 41
+                    }
                   }
                 }
+              },
+              {
+                "kind": "ownedBy",
+                "owner": [
+                  "t",
+                  "id"
+                ]
               }
-            },
-            {
-              "kind": "ownedBy",
-              "owner": [
-                "t",
-                "id"
-              ]
-            }
-          ]
-        },
+            ]
+          }
+        ],
         "span": {
           "start": {
             "row": 1,
@@ -13201,10 +13203,12 @@
         "name": [
           "s"
         ],
-        "action": {
-          "kind": "setSchema",
-          "schema": "archive"
-        },
+        "actions": [
+          {
+            "kind": "setSchema",
+            "schema": "archive"
+          }
+        ],
         "span": {
           "start": {
             "row": 1,
@@ -25896,6 +25900,237 @@
           "end": {
             "row": 1,
             "col": 35
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER TABLE t ADD CONSTRAINT c PRIMARY KEY USING INDEX i DEFERRABLE INITIALLY DEFERRED, ADD UNIQUE USING INDEX j;",
+    "ast": [
+      {
+        "kind": "alterTable",
+        "ifExists": false,
+        "name": [
+          "t"
+        ],
+        "actions": [
+          {
+            "kind": "addConstraint",
+            "name": "c",
+            "constraint": {
+              "kind": "indexConstraint",
+              "name": null,
+              "constraint": "primaryKey",
+              "index": "i",
+              "deferrable": true,
+              "initially": "deferred",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 31
+                },
+                "end": {
+                  "row": 1,
+                  "col": 86
+                }
+              }
+            }
+          },
+          {
+            "kind": "addConstraint",
+            "name": null,
+            "constraint": {
+              "kind": "indexConstraint",
+              "name": null,
+              "constraint": "unique",
+              "index": "j",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 92
+                },
+                "end": {
+                  "row": 1,
+                  "col": 112
+                }
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 112
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER SEQUENCE s OWNER TO r, SET UNLOGGED, OPTIONS (ADD a 'b');",
+    "ast": [
+      {
+        "kind": "alterSequence",
+        "ifExists": false,
+        "name": [
+          "s"
+        ],
+        "actions": [
+          {
+            "kind": "ownerTo",
+            "owner": "r"
+          },
+          {
+            "kind": "setUnlogged"
+          },
+          {
+            "kind": "genericOptions",
+            "options": [
+              {
+                "action": "add",
+                "name": "a",
+                "value": "b"
+              }
+            ]
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 62
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER FUNCTION f() NO DEPENDS ON EXTENSION e;",
+    "ast": [
+      {
+        "kind": "alterFunction",
+        "name": [
+          "f"
+        ],
+        "args": [],
+        "action": {
+          "kind": "dependsOnExtension",
+          "extension": "e",
+          "no": true
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 44
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER TRIGGER tg ON t DEPENDS ON EXTENSION e;",
+    "ast": [
+      {
+        "kind": "alterObject",
+        "object": {
+          "objectType": "trigger",
+          "name": [
+            "tg"
+          ],
+          "table": [
+            "t"
+          ]
+        },
+        "action": {
+          "kind": "dependsOnExtension",
+          "extension": "e"
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 44
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER INDEX i DEPENDS ON EXTENSION e;",
+    "ast": [
+      {
+        "kind": "alterIndex",
+        "ifExists": false,
+        "name": [
+          "i"
+        ],
+        "actions": [
+          {
+            "kind": "dependsOnExtension",
+            "extension": "e"
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 36
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER MATERIALIZED VIEW m OPTIONS (DROP a), SET TABLESPACE x;",
+    "ast": [
+      {
+        "kind": "alterView",
+        "materialized": true,
+        "ifExists": false,
+        "name": [
+          "m"
+        ],
+        "actions": [
+          {
+            "kind": "genericOptions",
+            "options": [
+              {
+                "action": "drop",
+                "name": "a"
+              }
+            ]
+          },
+          {
+            "kind": "setTablespace",
+            "tablespace": "x"
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 60
           }
         }
       }

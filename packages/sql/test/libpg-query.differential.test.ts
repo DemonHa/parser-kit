@@ -132,6 +132,12 @@ const PARSER_DIFFERENCES: ParserDifference[] = [
       "PostgreSQL's raw grammar takes DEFAULT in VALUES rows a tail goes on from, and rejects it in analysis; here they are a VALUES query, whose rows hold no DEFAULT (a MALFORMED row).",
   },
   {
+    sql: "CREATE TABLE t (a int, UNIQUE USING INDEX i);\nSELECT 18;",
+    acceptedBy: "postgres",
+    reason:
+      "PostgreSQL's raw grammar takes an existing index in any table constraint, and its analysis rejects it in CREATE TABLE; here only ALTER TABLE ADD takes one (a MALFORMED row).",
+  },
+  {
     sql: `ALTER VIEW v SET (x = (1, 'b', on, true, -2), y = *, toast.z = "Off")`,
     acceptedBy: "ours",
     reason: RELOPTIONS,
@@ -159,11 +165,6 @@ const PARSER_DIFFERENCES: ParserDifference[] = [
     reason: "`COPY binary FROM stdin` copies a table named `binary`; BINARY is a type_func_name keyword in PostgreSQL.",
   },
   // Battery rows recorded as rejected here: statements not supported yet.
-  {
-    sql: "ALTER TABLE users ADD CONSTRAINT users_email_key UNIQUE USING INDEX users_email_idx;",
-    acceptedBy: "postgres",
-    reason: NOT_YET_SUPPORTED,
-  },
   {
     sql: "CREATE RULE no_delete AS ON DELETE TO users DO INSTEAD NOTHING;",
     acceptedBy: "postgres",

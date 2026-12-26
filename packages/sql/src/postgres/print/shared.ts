@@ -340,15 +340,25 @@ export const objectRef = (ref: ObjectRef): Doc => [kw(ref.objectType.toUpperCase
 
 // --- actions ---
 
-/** RENAME TO, OWNER TO and SET SCHEMA, the actions most ALTER targets share. */
+/** RENAME TO, OWNER TO and SET SCHEMA, the actions most ALTER targets share, and [NO] DEPENDS ON EXTENSION. */
 export const commonAlterAction = (
-  a: { kind: "rename"; to: string } | { kind: "ownerTo"; owner: RoleName } | { kind: "setSchema"; schema: string },
-): Doc =>
-  a.kind === "rename"
-    ? [kw("RENAME TO"), " ", ident(a.to)]
-    : a.kind === "ownerTo"
-      ? [kw("OWNER TO"), " ", roleSpec(a.owner)]
-      : [kw("SET SCHEMA"), " ", ident(a.schema)];
+  a:
+    | { kind: "rename"; to: string }
+    | { kind: "ownerTo"; owner: RoleName }
+    | { kind: "setSchema"; schema: string }
+    | { kind: "dependsOnExtension"; extension: string; no?: true },
+): Doc => {
+  switch (a.kind) {
+    case "rename":
+      return [kw("RENAME TO"), " ", ident(a.to)];
+    case "ownerTo":
+      return [kw("OWNER TO"), " ", roleSpec(a.owner)];
+    case "setSchema":
+      return [kw("SET SCHEMA"), " ", ident(a.schema)];
+    case "dependsOnExtension":
+      return [kw(a.no ? "NO DEPENDS ON EXTENSION" : "DEPENDS ON EXTENSION"), " ", ident(a.extension)];
+  }
+};
 
 // --- parameter defaults ---
 
