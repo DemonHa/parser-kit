@@ -663,7 +663,15 @@ const built = fc.letrec<Arbs>((tie) => {
     {
       weight: 1,
       arbitrary: list(
-        exprs(0, 2).map((a) => `(${a})`),
+        fc.oneof(
+          { weight: 3, arbitrary: exprs(0, 2).map((a) => `(${a})`) },
+          // ROLLUP, CUBE and GROUPING SETS nested in GROUPING SETS, as PostgreSQL's group_by_item allows.
+          {
+            weight: 1,
+            arbitrary: fc.tuple(fc.constantFrom("rollup", "cube"), exprs(1, 2)).map(([f, a]) => `${f} (${a})`),
+          },
+          { weight: 1, arbitrary: exprs(1, 2).map((a) => `grouping sets (${a})`) },
+        ),
         1,
         2,
       ).map((sets) => `grouping sets (${sets.join(", ")})`),
