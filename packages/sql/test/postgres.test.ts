@@ -17620,11 +17620,27 @@ describe("PostgreSQL ALTER SYSTEM, routine RESET and SET's other homes", () => {
   });
 
   it("refuses ALTER SYSTEM's special forms and FROM CURRENT, as PostgreSQL does", () => {
-    for (const form of ["SET TIME ZONE 'UTC'", "SET ROLE x", "SET NAMES 'x'", "SET SCHEMA 'x'", "RESET TIME ZONE"]) {
+    for (const form of [
+      "SET TIME ZONE 'UTC'",
+      "SET ROLE x",
+      "SET NAMES 'x'",
+      "SET SCHEMA 'x'",
+      "SET XML OPTION DOCUMENT",
+      "SET TRANSACTION SNAPSHOT 'x'",
+      "SET SESSION AUTHORIZATION x",
+      "RESET TIME ZONE",
+      "RESET TRANSACTION ISOLATION LEVEL",
+      "RESET SESSION AUTHORIZATION",
+    ]) {
       expect(bad(`ALTER SYSTEM ${form};`)).toThrow(/ALTER SYSTEM takes only a parameter name/);
     }
     expect(bad("ALTER SYSTEM SET work_mem FROM CURRENT;")).toThrow(/ALTER SYSTEM cannot SET a parameter FROM CURRENT/);
     expect(bad("ALTER SYSTEM SET work_mem 5;")).toThrow(/Expected "to" or "=" but found "5"/);
+    // Both SET and RESET are open after SYSTEM.
+    expect(bad("ALTER SYSTEM foo;")).toThrow(/Expected "set" or "reset" but found "foo"/);
+    expect(bad("ALTER SYSTEM;")).toThrow(/Expected "set" or "reset" but found ";"/);
+    // The refusal spans the form, RESET's as SET's.
+    expect(postgres.diagnose("ALTER SYSTEM RESET TIME ZONE").errors[0]).toMatchObject({ end: { row: 1, col: 28 } });
     // `system` stays a name elsewhere.
     expect(stmt("SELECT system FROM system").columns[0].expr).toEqual(name("system"));
     expect(stmt("CREATE TABLE system (system int)")).toMatchObject({ name: ["system"] });

@@ -11,4 +11,4 @@ Parse the remaining PostgreSQL SET forms, and ALTER SYSTEM:
 - `SET TRANSACTION …` and `SET SESSION CHARACTERISTICS AS TRANSACTION …` in `ALTER ROLE` / `ALTER DATABASE`, as a new `setTransaction` member of `AlterConfigAction`.
 - A trailing `RESTRICT` after an `ALTER FUNCTION` / `PROCEDURE` / `ROUTINE` attribute list, which PostgreSQL ignores. It is dropped.
 
-New statement kinds and union members can break an exhaustive `switch` at compile time. No existing tree changes.
+A new statement kind and new union members can break an exhaustive `switch` at compile time. No existing tree changes.

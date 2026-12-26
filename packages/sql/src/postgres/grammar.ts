@@ -7936,10 +7936,10 @@ const configString = (ctx: ParseContext<SqlTokenType>): Expr => {
 };
 
 // The value of `SET TIME ZONE`, PG's zone_value: LOCAL and DEFAULT (both mean
-// the default, so both → "default"), `INTERVAL 'value' [HOUR [TO MINUTE]]`, or
-// a number, string or word. (The `INTERVAL(p) 'value'` spelling is not parsed.)
-// The interval goes through columnRef's INTERVAL-literal branch, which an
-// `interval` followed by a string always takes.
+// the default, so both → "default"), `INTERVAL 'value' [HOUR [TO MINUTE]]`,
+// `INTERVAL(p) 'value'` (no fields after it, as in PG), or a number, string or
+// word. The interval goes through columnRef's INTERVAL-literal branch, which an
+// `interval` followed by a string, or by `(p)` and a string, always takes.
 function zoneValue(ctx: ParseContext<SqlTokenType>): Expr[] | "default" {
   if (ctx.eat("ident", "local") !== null || ctx.eat("ident", "default") !== null) return "default";
   // `INTERVAL 'value' [fields]` or `INTERVAL(p) 'value'`, PG's zone_value.
@@ -10125,12 +10125,15 @@ function alterSystemRest(ctx: ParseContext<SqlTokenType>, start: Position): Stmt
   if (ctx.eat("ident", "reset") !== null) {
     if (ctx.eat("ident", "all") !== null)
       return { kind: "alterSystem", action: { kind: "reset", name: ["all"] }, span: ctx.spanFrom(start) };
-    if (isSpecialResetForm(ctx)) refuse();
+    if (isSpecialResetForm(ctx)) {
+      parseConfigTarget(ctx); // read the form, so the error spans it
+      refuse();
+    }
     const name = ctx.parse(configName);
     const action = { kind: "reset" as const, name, ...genericName(name, CONFIG_TARGET_NAMES) };
     return { kind: "alterSystem", action, span: ctx.spanFrom(start) };
   }
-  ctx.parse(kw("set"));
+  if (ctx.eat("ident", "set") === null) ctx.croak(`Expected "set" or "reset" but found ${describeFound(ctx.peek())}`);
   const lead = ctx.peek();
   if (lead?.type === "ident" && SET_FORM_LEADS.has(lead.value) && !isGenericSet(ctx)) {
     parseConfigSet(ctx); // read the form, so the error spans it
