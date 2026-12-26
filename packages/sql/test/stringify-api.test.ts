@@ -27,6 +27,18 @@ describe("postgres.stringify", () => {
     expect(FAMILIES.flatMap((family) => [...family.pending])).toEqual([]);
   });
 
+  it("names each statement kind in exactly one family, printed or pending", () => {
+    const owner = new Map<string, string>();
+    const twice: string[] = [];
+    for (const family of FAMILIES) {
+      for (const kind of [...Object.keys(family.statements), ...family.pending]) {
+        if (owner.has(kind)) twice.push(`${kind}: ${owner.get(kind)} and ${family.name}`);
+        owner.set(kind, family.name);
+      }
+    }
+    expect(twice).toEqual([]);
+  });
+
   it("parses back to the same statements, one at a time and as a list, at the default and pretty widths", () => {
     const sources = [...CORPUS.map((sample) => sample.sql), ...SUPPLEMENTAL];
     for (const width of WIDTHS) {

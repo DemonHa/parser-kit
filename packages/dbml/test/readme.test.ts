@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { dbml, dbmlLexer } from "../src/index";
 import { NotPrintableError, type StringifyInput, stringify } from "../src/print/index";
 import { resolve } from "../src/resolve/index";
+import { coreInfos } from "./differential-shared";
 import { parseError } from "./helpers";
 
 // Keeps README.md honest. The code examples are read out of the README itself
@@ -501,8 +502,119 @@ describe("README AST conventions", () => {
   });
 });
 
+describe("README warnings", () => {
+  const warnings = (text: string) => resolve(dbml.parse(text)).warnings.map((warning) => warning.msg);
+  const table = (columns: string, row: string, names = "a") =>
+    `Table t {\n${columns}\n}\nrecords t(${names}) {\n  ${row}\n}\n`;
+
+  it("the warnings example prints what its comments say", () => {
+    const code = block("for (const warning of warnings)");
+    const printed = resolve(dbml.parse(template(code))).warnings.map((warning) => warning.message);
+    expect(printed).toEqual(commentAfter(code, "for (const warning of warnings)"));
+  });
+
+  it("core reports these as infos (3085), which its Parser drops", () => {
+    const text = table("  a int", "'x'");
+    expect(coreInfos({ "/main.dbml": text }).length).toBe(1);
+    expect(() => Parser.parse(text, "dbmlv2")).not.toThrow();
+    expect(warnings(text)).toHaveLength(1);
+  });
+
+  it("takes the date and time forms the README names, and an enum value only quoted", () => {
+    for (const value of ["'2020-01-31'", "'1/31/2020'", "'31 Jan 2020'", "'10:20:30'", "'2020-01-31T10:20Z'"])
+      expect(warnings(table("  a timestamp", value))).toEqual([]);
+    expect(warnings(`Enum e {\n  x\n}\n${table("  a e", "e.x")}`)).toHaveLength(1);
+    expect(warnings(`Enum e {\n  "true"\n}\n${table("  a e", "true")}`)).toEqual([]);
+    // Compared as `true` here; core compares `True` as written and finds no member.
+    expect(warnings(`Enum e {\n  "true"\n}\n${table("  a e", "True")}`)).toEqual([]);
+  });
+
+  it("draws none on a row with the wrong field count, nor in a block resolve rejects", () => {
+    expect(warnings(table("  a int", "'x', 1"))).toEqual([]);
+    expect(warnings(table("  a int", "'x', 1", "a, a"))).toEqual([]);
+  });
+
+  it("differs from core on a leading empty field's position and the rarer ISO forms", () => {
+    const leading = table("  a int\n  b int [not null]", "1, 2\n  , 3", "b, a");
+    expect(resolve(dbml.parse(leading)).warnings.map((warning) => warning.start)).toEqual([{ row: 7, col: 2 }]);
+    expect(coreInfos({ "/main.dbml": leading })).toEqual(["/main.dbml|notNull|6|7"]);
+    for (const value of ["'20200101T1000'", "'2020-W01-1'", "'2020-123'", "'+002020-01-01'"]) {
+      const text = table("  a timestamp", value);
+      expect([warnings(text).length, coreInfos({ "/main.dbml": text }).length]).toEqual([1, 0]);
+    }
+  });
+
+  it("puts trailing empty fields' warnings at each field, where core puts one at the block's {", () => {
+    const text =
+      "Table a {\n  id int [pk]\n}\nTable b {\n  id int [pk]\n  a_id int [ref: > a.id]\n}\nrecords a(id) {\n  1\n}\nrecords b(id, a_id) {\n  1, 1\n  2,\n  3,\n}\n";
+    expect(resolve(dbml.parse(text)).warnings.map((warning) => [warning.start.row, warning.start.col])).toEqual([
+      [13, 4],
+      [14, 4],
+    ]);
+    expect(coreInfos({ "/main.dbml": text })).toEqual(["/main.dbml|fkNull|11|21"]);
+    const pk = "Table c {\n  x int\n  id int [pk]\n}\nrecords c(x, id) {\n  1, 1\n  2,\n  3,\n}\n";
+    expect(resolve(dbml.parse(pk)).warnings.map((warning) => [warning.start.row, warning.start.col])).toEqual([
+      [7, 4],
+      [8, 4],
+    ]);
+    expect(coreInfos({ "/main.dbml": pk })).toEqual(["/main.dbml|pkNull|5|18"]);
+  });
+
+  it("still warns beside other errors, where core reports no infos", () => {
+    const text = `${table("  a int", "'x'")}Table t {\n  b int\n}\n`;
+    expect(resolve(dbml.parse(text)).errors.length).toBeGreaterThan(0);
+    expect(warnings(text)).toHaveLength(1);
+    expect(coreInfos({ "/main.dbml": text }).length).toBe(0);
+  });
+
+  it("warns on a repeated primary key, as core reports it", () => {
+    const text = table("  a int [pk]", "1\n  1");
+    expect(warnings(text)).toEqual([
+      'Primary key "t.a" is 1 in more than one row',
+      'Primary key "t.a" is 1 in more than one row',
+    ]);
+    expect(coreInfos({ "/main.dbml": text }).map((key) => key.split("|")[1])).toEqual(["duplicatePk", "duplicatePk"]);
+  });
+  it("warns on keys and refs as the README lists them", () => {
+    const text = (records: string) =>
+      `Table a {\n  id int [pk]\n  u int [unique]\n  n int\n}\nTable b {\n  a_id int [ref: > a.id]\n}\n${records}`;
+    const kinds = (doc: string) =>
+      coreInfos({ "/main.dbml": doc })
+        .map((key) => key.split("|")[1])
+        .sort();
+    const missing = text("records a(n) {\n  1\n}\n");
+    // The skipped key is still null to the ref, which core reports too.
+    expect(warnings(missing)).toEqual([
+      'Primary key "a.id" is left out of the records, with no default',
+      'Ref: "a.id" can\'t be null (it refers to "b.a_id")',
+    ]);
+    expect(kinds(missing)).toEqual(["fkNull", "missing"]);
+    const repeated = text("records a(id, u) {\n  1, 5\n  2, 5\n}\nrecords b(a_id) {\n  1\n  2\n  3\n}\n");
+    // Core checks a `>` both ways: every `a.id` must also be in `b`.
+    expect(warnings(repeated)).toEqual([
+      'Unique "a.u" is 5 in more than one row',
+      'Unique "a.u" is 5 in more than one row',
+      'Ref: "b.a_id" is 3, which "a.id" doesn\'t have',
+    ]);
+    expect(kinds(repeated)).toEqual(["duplicateUnique", "duplicateUnique", "fkMissing"]);
+  });
+
+  it("leaves a ref into a table outside public with no records unchecked, as core does", () => {
+    const text = "Table s.a {\n  id int [pk]\n}\nTable b {\n  a_id int [ref: > s.a.id]\n}\nrecords b(a_id) {\n  3\n}\n";
+    expect(warnings(text)).toEqual([]);
+    expect(coreInfos({ "/main.dbml": text }).length).toBe(0);
+    expect(warnings(text.replace("Table s.a", "Table a").replace("s.a.id", "a.id"))).toHaveLength(1);
+  });
+
+  it("keys a date by its text, where core keys it by its ISO form", () => {
+    const text = table("  a date [pk]", "'2020-01-01'\n  '1/1/2020'");
+    expect(warnings(text)).toEqual([]);
+    expect(coreInfos({ "/main.dbml": text }).length).toBe(2);
+  });
+});
+
 describe("README resolving", () => {
-  const code = () => block('from "@parser-kit/dbml/resolve"');
+  const code = () => block("for (const table of model.schemas[0]!.tables)");
   const run = () => resolve(dbml.parse(template(code())));
 
   it("lists each table's columns, partials merged", () => {

@@ -4424,6 +4424,8 @@ describe("PostgreSQL WITH … VALUES", () => {
         offset: null,
         with_: [cteOf("b", 2)],
         recursive: false,
+        // The arm's own WITH is scoped to it (see the parentheses markers).
+        parens: true,
       },
       right: sel({ columns: [col(num(4))] }),
       limit: num(1),
@@ -17325,5 +17327,60 @@ describe("PostgreSQL name quotedness markers", () => {
     expect(sets[1][0]).not.toHaveProperty("quoted");
     expect(stmt('SELECT "cube"(a)').columns[0].expr).toMatchObject({ kind: "call", name: ["cube"], quoted: true });
     expect(stmt('SELECT "MyFn"(a)').columns[0].expr).not.toHaveProperty("quoted");
+  });
+});
+
+// --- meaningful parentheses ---
+
+// Parentheses that change how PostgreSQL reads a statement carry a `parens`
+// marker; any other parentheses leave no trace.
+describe("PostgreSQL meaningful-parentheses markers", () => {
+  const stmt = (sql: string) => firstStmt(sql) as any;
+
+  it("marks a set-operation operand written in parentheses with its own WITH, on either side", () => {
+    expect(stmt("(WITH a AS (SELECT 1) SELECT 2 ORDER BY 1) UNION SELECT 3").left).toMatchObject({
+      kind: "select",
+      with_: [{ name: "a" }],
+      parens: true,
+    });
+    expect(stmt("(WITH a AS (SELECT 1) SELECT 1 INTERSECT SELECT 2) UNION SELECT 3").left).toMatchObject({
+      kind: "setOp",
+      op: "intersect",
+      parens: true,
+    });
+    expect(stmt("SELECT 0 UNION (WITH b AS (SELECT 1) SELECT 1 INTERSECT SELECT 2)").right).toMatchObject({
+      kind: "setOp",
+      parens: true,
+    });
+    expect(stmt("((WITH a AS (SELECT 1) SELECT 1) UNION SELECT 2) UNION SELECT 3").left.left).toMatchObject({
+      parens: true,
+    });
+    // No marker without a set operation, without a WITH of its own, or where the WITH is written outside.
+    expect(stmt("(WITH a AS (SELECT 1) SELECT 2) LIMIT 1")).not.toHaveProperty("parens");
+    expect(stmt("(SELECT 2 ORDER BY 1) UNION SELECT 3").left).not.toHaveProperty("parens");
+    expect(stmt("WITH a AS (SELECT 1) (SELECT 2 ORDER BY 1) UNION SELECT 3").left).not.toHaveProperty("parens");
+  });
+
+  it("marks an index or EXCLUDE element written wholly in parentheses that would read as a column bare", () => {
+    const cols = stmt('CREATE INDEX i ON t ((c COLLATE "C"), (t.c COLLATE "C") DESC, (x) "asc", ((a + b)), c)').columns;
+    expect(cols.map((c: any) => c.parens)).toEqual([true, true, true, undefined, undefined]);
+    // The parenthesised column with an element collation is that column to PostgreSQL.
+    expect(stmt('CREATE INDEX i ON t ((c) COLLATE "C")').columns[0]).not.toHaveProperty("parens");
+    const excl = stmt('CREATE TABLE t (c text, EXCLUDE USING gist ((c COLLATE "C") WITH =, c WITH <>))').items[1];
+    expect(JSON.stringify(excl)).toContain('"parens":true');
+    expect(JSON.stringify(excl).match(/"parens"/g)).toHaveLength(1);
+  });
+
+  it("marks a parenthesised one-part name among CREATE STATISTICS's elements", () => {
+    expect(stmt("CREATE STATISTICS ON (a::int), (b), c FROM t")).toMatchObject({ parens: [null, true, null] });
+    expect(stmt('CREATE STATISTICS ON (c COLLATE "C"), d FROM t')).not.toHaveProperty("parens");
+  });
+
+  it("marks a parenthesised rollup or cube call in GROUPING SETS, nowhere else", () => {
+    const sets = stmt("SELECT 1 FROM t GROUP BY GROUPING SETS ((rollup(a)), rollup(b), (a))").groupBy[0].sets;
+    expect(sets[0][0]).toMatchObject({ kind: "call", name: ["rollup"], parens: true });
+    expect(sets[1][0]).not.toHaveProperty("parens");
+    expect(sets[2][0]).not.toHaveProperty("parens");
+    expect(JSON.stringify(stmt("SELECT 1 FROM t GROUP BY ROLLUP ((rollup(a)))"))).not.toContain("parens");
   });
 });

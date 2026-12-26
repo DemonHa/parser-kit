@@ -3273,3 +3273,512 @@ export const SEMANTIC: SemanticSample[] = [
     dbml: "Table t {\n  a int\n}\n\nrecords t(a, a) {\n  1, 1\n}\n",
   },
 ];
+
+/**
+ * Records whose values draw warnings from `resolve()` (what `@dbml/core`'s
+ * compiler reports as infos), and values just inside each rule, which draw
+ * none. Outside `CORPUS`, so the AST golden doesn't move; each document
+ * resolves with no errors. `resolve.differential.test.ts` holds the warnings
+ * to `@dbml/core`'s infos, apart from `RECORDS_WARNING_DIFFERENCES`.
+ */
+export const RECORDS_WARNINGS: { name: string; dbml: string }[] = [
+  {
+    name: "not null without a default",
+    dbml: `Table t {
+  a int [not null]
+  b int [not null, default: 0]
+  c int [not null, increment]
+  d serial [not null]
+  e int [not null, default: null]
+  f varchar [not null, default: 'null']
+  g int [pk]
+  h varchar [not null]
+}
+records t(a, b, c, d, e, f, g, h) {
+  null, null, null, null, null, null, null, null
+  1, , 3, 4, 5, 'x', 7, ''
+  , 2, 3, 4, 5, 'x', 7, 'y'
+  1, 2, 3, 4, 5, 'x', 7,
+}
+`,
+  },
+  {
+    name: "numbers in integer and real columns",
+    dbml: `Table t {
+  i int
+  b bigint
+  r real
+  d decimal(4,2)
+  e decimal(3)
+  n numeric(10)
+  f float(53)
+  m money
+}
+records t(i, b, r, d, e, n, f, m) {
+  1, -2, 1.5, 12.34, 123, 1, 1, 1.5
+  1.5, 'x', 'y', 123.456, 1.5, 1.5, 1.5, true
+  -1.5, 1e3, -0.5, 1.50, -12, 12345678901, 0.5, 0.5
+  0.5, 7, 1, 99.999, 999, -1.5, 1e21, 1e-7
+  1, 2, 3, 0.5, 1234, 1, 2, 3
+}
+`,
+  },
+  {
+    name: "booleans",
+    dbml: `Table t {
+  a bool
+  b boolean
+  c bit
+}
+records t(a, b, c) {
+  true, false, 1
+  0, 'yes', 'N'
+  'maybe', 2, 'TRUE'
+  'x', -1, 1.0
+}
+`,
+  },
+  {
+    name: "dates and times in core's formats and ISO's",
+    dbml: `Table t {
+  d date
+  t time
+  s timestamp
+}
+records t(d, t, s) {
+  '2020-01-31', '10:20:30', '2020-01-31 10:20:30'
+  '1/2/2020', '10:20:30.123', '2020-01-31 10:20:30.123+05:00'
+  '2 Jan 2020', '10:20:30Z', '2020-01-31T10:20'
+  'Jan 2, 2020', '24:00:00', '2020-01-31T24:00'
+  'jan 2, 2020', '10:20:30+05', '2020-01-31T10'
+  '2020-02-30', '25:00:00', '2020'
+  '2020-02-29', '10:61:00', '2020-01'
+  '2021-02-29', 'T10', '2020-01-31T10:20:30.123456789'
+  'soon', '10', '2020-01-31T10:20:30.1234567890123456789012345678901'
+  1, true, '2020-01-31 10:20:30+5:30'
+  '2020-13-01', '24:00:01', '2020-01-31T10:20:30Z'
+}
+`,
+  },
+  {
+    name: "offsets, which Luxon reads by form, and year 0",
+    dbml: `Table t {
+  s timestamp
+  d date
+}
+records t(s, d) {
+  '2020-01-31 10:20:30Z', '0000-02-29'
+  '2020-01-31 10:20:30z', '2/29/0000'
+  '2020-01-31 10:20:30.123Z', '1900-02-29'
+  '2020-01-31 10:20:30+0530', '2000-02-29'
+  '2020-01-31 10:20:30+5', '2020-04-31'
+  '2020-01-31 10:20:30+5:30', '2020-12-31'
+  '2020-01-31T10:20:30+5', '2020-06-30'
+  '2020-01-31T10:20:30+5:30', '2020-11-31'
+  '2020-01-31T10:20:30+0530', '2020-01-01'
+  '2020-01-31T10:20Z', '2020-01-01'
+  '10:20:30+0530', '2020-01-01'
+  '10:20:30+5', '2020-01-01'
+  '10:20+5', '2020-01-01'
+  '10:20+0530', '2020-01-01'
+}
+`,
+  },
+  {
+    name: "dates ISO and core read differently",
+    dbml: `Table t {
+  s timestamp
+}
+records t(s) {
+  '20200101T1000'
+  '2020-W01-1'
+  '2020-123'
+  '2020-01-31T10:20:30,5'
+  '+002020-01-01'
+  '2020-01-31T10:20[Europe/Paris]'
+}
+`,
+  },
+  {
+    name: "strings and their lengths",
+    dbml: `Table t {
+  a varchar(3)
+  b char(2)
+  c text(3)
+  d varchar(max)
+  e varchar(0)
+  f varchar
+  g varchar(3)[]
+  h nvarchar(2)
+}
+records t(a, b, c, d, e, f, g, h) {
+  'abc', 'ab', 'abc', 'abcdef', 'abcdef', 'abcdef', 'abcdef', 'ab'
+  'abcd', 'abc', 'abcd', 'x', 'x', 1, 'x', 'éé'
+  12345, true, 1.50, 'x', 'x', true, 'x', 'é'
+  1e21, 123, 'ééé', 'x', 'x', 1.5, 'x', 'abc'
+}
+`,
+  },
+  {
+    name: "enums",
+    dbml: `Enum status {
+  active
+  "gone away"
+}
+Table t {
+  a status
+  b status [not null]
+  c int
+}
+records t(a, b, c) {
+  'active', status.active, 1
+  'nope', 'gone away', 2
+  status.active, null, 3
+  1, '', 4
+  true, 'active', 5
+}
+`,
+  },
+  {
+    name: "signed booleans, hour 24 with a fraction, and true as an enum member",
+    dbml: `Enum flag {
+  "true"
+  "no"
+}
+Table t {
+  b bool
+  s timestamp
+  f flag
+}
+records t(b, s, f) {
+  -0, '24:00:00.0001', true
+  +1, '2020-01-01T24:00:00.0009', false
+  0, '24:00:00.001', 'no'
+  1.0, '2020-01-01T24:00:00.0010', 'true'
+  +2, '2020-01-01', 'no'
+}
+`,
+  },
+  {
+    name: "enum arrays",
+    dbml: `Enum e {
+  a
+}
+Table t {
+  x e[]
+  y e[2]
+}
+records t(x, y) {
+  e.a, 'zz'
+  1, 'a'
+}
+`,
+  },
+  {
+    name: "a capitalized true or false as an enum member",
+    dbml: `Enum f {
+  true
+}
+Enum g {
+  False
+}
+Table t {
+  x f
+  y g
+}
+records t(x, y) {
+  True, False
+}
+`,
+  },
+  {
+    name: "array and qualified types",
+    dbml: `Table t {
+  a int[]
+  b varchar(3)[]
+  c decimal(4,2)[]
+  d s.int
+  e "int"
+}
+records t(a, b, c, d, e) {
+  'x', 'abcd', 123.456, 'x', 'x'
+  1.5, 'ab', 1.5, 1.5, 1.5
+}
+`,
+  },
+  {
+    name: "a qualified enum type",
+    dbml: `Enum s.e {
+  a
+}
+Table t {
+  x s.e
+}
+records t(x) {
+  'nope'
+  1
+  s.e.a
+}
+`,
+  },
+  {
+    name: "a string in a date column next to an expression",
+    dbml: `Table t {
+  a date
+  b int [not null]
+}
+records t(a, b) {
+  \`now()\`, \`1 + 1\`
+}
+`,
+  },
+  {
+    name: "primary keys",
+    dbml: `Table a {
+  id int [pk]
+  v int
+}
+records a(id, v) {
+  1, 1
+  1, 2
+  null, 3
+  , 4
+}
+Table b {
+  x int [pk]
+  y int [pk]
+}
+records b(x, y) {
+  1, 1
+  1, 2
+}
+Table c {
+  x int
+  y int [default: 0]
+  z int
+  indexes {
+    (x, y) [pk]
+  }
+}
+records c(x, z) {
+  1, 1
+  1, 2
+  null, 3
+}
+Table d {
+  k int [pk, increment]
+  v int
+}
+records d(k, v) {
+  1, 1
+  1, 2
+}
+Table e {
+  k int [pk]
+  j int [pk]
+  v int
+}
+records e(v) {
+  1
+  2
+}
+Table f {
+  k int [pk]
+  v int
+}
+records f(v) {
+}
+`,
+  },
+  {
+    name: "unique keys",
+    dbml: `Table a {
+  u int [unique]
+  w int [unique, default: 7]
+  x int
+  y int
+  e varchar
+  indexes {
+    (x, y) [unique]
+    (x, \`lower(e)\`) [unique]
+    \`lower(e)\` [unique]
+  }
+}
+records a(u, x, y, e) {
+  1, 1, 1, 'a'
+  1, 1, 1, 'b'
+  null, 2, 2, 'c'
+  null, 3, null, 'd'
+}
+Table b {
+  u varchar [unique]
+  i int [unique]
+  t bool [unique]
+}
+records b(u, i, t) {
+  '1', 1, true
+  1, '1', 1
+  'a', 1.50, 'yes'
+  'b', 1.5, 'y'
+}
+`,
+  },
+  {
+    name: "foreign keys by operator",
+    dbml: `Table a {
+  id int [pk]
+}
+records a(id) {
+  1
+  2
+}
+Table b {
+  id int [pk]
+  one int [ref: - a.id]
+  many int [ref: > a.id]
+  few int [ref: < a.id]
+  both int [ref: <> a.id]
+}
+records b(id, one, many, few, both) {
+  1, 1, 1, 1, 1
+  2, 9, 9, 9, 9
+  3, null, null, null, null
+}
+Table c {
+  id int [pk]
+  a_id int
+  x int
+  y int
+}
+Ref: c.a_id - a.id
+Ref: a.id < c.x
+Ref: c.y <> a.id
+records c(id, a_id, x, y) {
+  1, 1, 1, 1
+  2, 9, 9, 9
+  3, null, null, null
+}
+`,
+  },
+  {
+    name: "foreign keys that are optional",
+    dbml: `Table a {
+  id int [pk]
+}
+records a(id) {
+  1
+}
+Table b {
+  id int [pk]
+  p int
+  q int
+  r int
+}
+Ref: b.p >? a.id
+Ref: b.q ?> a.id
+Ref: b.r ?<>? a.id
+records b(id, p, q, r) {
+  1, 9, 9, 9
+  2, null, null, null
+}
+`,
+  },
+  {
+    name: "foreign keys: composite, defaults, a partial, no records",
+    dbml: `TablePartial owned {
+  owner int [ref: > a.id]
+}
+Table a {
+  id int [pk]
+  x int
+  y int
+}
+records a(id, x, y) {
+  1, 1, 1
+}
+Table b {
+  id int [pk]
+  x int
+  y int [default: 1]
+  ~owned
+}
+Ref: b.(x, y) > a.(x, y)
+records b(id, x, y) {
+  1, 1, null
+  2, 2, 1
+}
+Table n {
+  id int [pk]
+}
+Table m {
+  id int [pk]
+  n_id int [ref: > n.id]
+}
+records m(id, n_id) {
+  1, 5
+}
+Table s.n {
+  id int [pk]
+}
+Table k {
+  id int [pk]
+  n_id int [ref: > s.n.id]
+}
+records k(id, n_id) {
+  1, 5
+}
+`,
+  },
+  {
+    name: "trailing empty fields in ref and primary key columns",
+    dbml: `Table a {
+  id int [pk]
+}
+Table b {
+  id int [pk]
+  a_id int [ref: > a.id]
+}
+Table c {
+  x int
+  id int [pk]
+}
+records a(id) {
+  1
+}
+records b(id, a_id) {
+  1, 1
+  2,
+  3,
+}
+records c(x, id) {
+  1, 1
+  2,
+  3,
+}
+`,
+  },
+  {
+    name: "keys on dates, enums and defaults",
+    dbml: `Enum e {
+  a
+}
+Table t {
+  d date [pk]
+  v e [unique]
+  w varchar [unique, default: 1]
+  x int [unique]
+}
+records t(d, v, x) {
+  '2020-01-01', 'a', 1
+  '1/1/2020', 'a', 2
+}
+Table u {
+  k e [pk]
+}
+records u(k) {
+  e.a
+  e.a
+}
+`,
+  },
+];

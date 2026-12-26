@@ -12,11 +12,10 @@
 // Keeping one array means the parity goldens always cover what the benchmark
 // measures. The statements themselves are lifted from `postgres.test.ts`.
 //
-// **Adding a `pg: true` row here is not free.** The bench builds its group names
-// from the shared-row counts (`select (5 statements)`, …) and
-// `bench-baseline.json` keys on those names, so a new shared row renames the
-// groups and `pnpm bench:compare` quietly stops matching them instead of
-// reporting a regression. Widen parity coverage in `parity-corpus.ts`'s lists,
+// **Adding a `pg: true` row here is not free.** The bench times these rows, so a
+// new shared row changes what its groups measure, and `pnpm bench:compare`
+// reports that as a delta against `bench-baseline.json` until the baseline is
+// refreshed. Widen parity coverage in `parity-corpus.ts`'s lists,
 // and change this array only when you mean to change what the benchmark
 // measures — then refresh the baseline.
 

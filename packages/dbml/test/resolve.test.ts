@@ -1446,6 +1446,226 @@ describe("resolve: records values @dbml/core keeps no value for", () => {
   });
 });
 
+describe("resolve: warnings", () => {
+  const warned = (text: string) =>
+    resolve(dbml.parse(text)).warnings.map(({ msg, start }) => ({ msg, start: [start.row, start.col] }));
+  const table = (columns: string, row: string, names = "a") =>
+    `Table t {\n${columns}\n}\nrecords t(${names}) {\n  ${row}\n}\n`;
+
+  it("reports each kind of value that doesn't fit its column, at the field", () => {
+    const text = `Enum e {\n  x\n}\n${table(
+      "  a int [not null]\n  b e\n  c int\n  d int\n  e decimal(4,2)\n  f decimal(4,2)\n  g bool\n  h date\n  i varchar\n  j varchar(3)",
+      "null, 'y', 'z', 1.5, 123.456, 1.234, 'maybe', 'soon', e.x, 'abcd'",
+      "a, b, c, d, e, f, g, h, i, j",
+    )}`;
+    expect(warned(text)).toEqual([
+      { msg: 'Column "a" is not null and has no default, so it can\'t be null here', start: [17, 2] },
+      { msg: '\'y\' is not a value of enum "e" (column "b")', start: [17, 8] },
+      { msg: "Column \"c\" takes a number, not 'z'", start: [17, 13] },
+      { msg: 'Column "d" takes an integer, not 1.5', start: [17, 18] },
+      { msg: '123.456 has 6 digits; column "e" (decimal(4,2)) takes at most 4', start: [17, 23] },
+      { msg: '1.234 has 3 decimal places; column "f" (decimal(4,2)) takes at most 2', start: [17, 32] },
+      { msg: "Column \"g\" takes a boolean, not 'maybe'", start: [17, 39] },
+      { msg: "Column \"h\" takes a date or time, not 'soon'", start: [17, 48] },
+      { msg: 'Column "i" takes a string, not e.x', start: [17, 56] },
+      { msg: "'abcd' is 4 bytes; column \"j\" (varchar(3)) takes at most 3", start: [17, 61] },
+    ]);
+  });
+
+  it("keeps the values core accepts silent", () => {
+    const text = table(
+      "  a varchar\n  b bool\n  c bool\n  d date\n  e int [not null, default: 0]\n  f int [increment, not null]\n  g serial [not null]\n  h int [pk]\n  i decimal\n  j int\n  k varchar(max)",
+      "1, 1, 'yes', '1/2/2020', null, null, null, 8, 1.23456, -3, 'abcdef'",
+      "a, b, c, d, e, f, g, h, i, j, k",
+    );
+    expect(resolve(dbml.parse(text))).toMatchObject({ errors: [], warnings: [] });
+    expect(warned(table("  a date [not null]", "`now()`"))).toEqual([]);
+  });
+
+  it("shows a value as written, cut to 40 characters", () => {
+    const long = "x".repeat(50);
+    expect(warned(table("  a int", `'${long}'`))).toEqual([
+      { msg: `Column "a" takes a number, not '${"x".repeat(39)}…`, start: [5, 2] },
+    ]);
+    // Digits are counted as core counts them, on the number: 1.50 is 1.5.
+    expect(warned(table("  a decimal(2,1)", "1.50"))).toEqual([]);
+    expect(warned(table("  a decimal(2,0)", "1.50"))[0]!.msg).toBe(
+      '1.5 has 1 decimal place; column "a" (decimal(2,0)) takes at most 0',
+    );
+  });
+
+  it("checks a 100 KB value in linear time", () => {
+    const long = "1".repeat(100_000);
+    const started = performance.now();
+    const found = warned(table("  a timestamp\n  b varchar(3)", `'${long}:', '${long}'`, "a, b"));
+    expect(found.map(({ msg }) => msg.slice(0, 25))).toEqual([
+      'Column "a" takes a date o',
+      `'${"1".repeat(39)}…`.slice(0, 25),
+    ]);
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+
+  it("shows a value first in a message as written, not capitalized", () => {
+    const enumTable = `Enum e {\n  x\n}\n${table("  a e", "e.x\n  true", "a")}`;
+    expect(warned(enumTable).map(({ msg }) => msg)).toEqual([
+      'e.x is not a value of enum "e" (column "a")',
+      'true is not a value of enum "e" (column "a")',
+    ]);
+    expect(warned(table("  a varchar(3)", "true")).map(({ msg }) => msg)).toEqual([
+      'true is 4 bytes; column "a" (varchar(3)) takes at most 3',
+    ]);
+  });
+
+  it("is empty on a clean document", () => {
+    expect(resolve(dbml.parse("Table t {\n  id int\n}\n")).warnings).toEqual([]);
+  });
+
+  it("warnings beside errors: none on a row with the wrong field count or a field with an error, nor in a block with one", () => {
+    // Another row still draws its warnings.
+    expect(warned(table("  a int\n  b int", "'x', 'y', 3\n  'z', 1", "a, b"))).toEqual([
+      { msg: "Column \"a\" takes a number, not 'z'", start: [7, 2] },
+    ]);
+    expect(warned(`Enum e {\n  x\n}\n${table("  a e", "e.zz")}`)).toEqual([]);
+    // A second records block draws none; the first still does.
+    expect(warned(`${table("  a int", "'x'")}records t(a) {\n  'y'\n}\n`)).toEqual([
+      { msg: "Column \"a\" takes a number, not 'x'", start: [5, 2] },
+    ]);
+    for (const text of [
+      "records nope(a) {\n  'x'\n}\n",
+      table("  a int", "'x', 1", "a, zz"),
+      table("  a int", "'x', 'y'", "a, a"),
+    ]) {
+      const { errors, warnings } = resolve(dbml.parse(text));
+      expect([errors.length > 0, warnings]).toEqual([true, []]);
+    }
+  });
+});
+
+describe("resolve: key and ref warnings", () => {
+  const warned = (text: string) =>
+    resolve(dbml.parse(text)).warnings.map(({ msg, start }) => [msg, start.row, start.col]);
+
+  it("reports a key value in more than one row at every row's key fields", () => {
+    expect(warned("Table t {\n  id int [pk]\n  u int [unique]\n}\nrecords t(id, u) {\n  1, 5\n  1, 5\n}\n")).toEqual([
+      ['Primary key "t.id" is 1 in more than one row', 6, 2],
+      ['Unique "t.u" is 5 in more than one row', 6, 5],
+      ['Primary key "t.id" is 1 in more than one row', 7, 2],
+      ['Unique "t.u" is 5 in more than one row', 7, 5],
+    ]);
+  });
+
+  it("reports a composite key's duplicates and nulls at each of its fields", () => {
+    const text =
+      "Table t {\n  x int\n  y int\n  indexes {\n    (x, y) [pk]\n  }\n}\nrecords t(x, y) {\n  1, 2\n  1, 2\n  null, 3\n}\n";
+    expect(warned(text)).toEqual([
+      ['Primary key ("t.x", "t.y") is (1, 2) in more than one row', 9, 2],
+      ['Primary key ("t.x", "t.y") is (1, 2) in more than one row', 9, 5],
+      ['Primary key ("t.x", "t.y") is (1, 2) in more than one row', 10, 2],
+      ['Primary key ("t.x", "t.y") is (1, 2) in more than one row', 10, 5],
+      ['Primary key ("t.x", "t.y") can\'t be null', 11, 2],
+      ['Primary key ("t.x", "t.y") can\'t be null', 11, 8],
+    ]);
+  });
+
+  it("checks each pk column on its own, not as the composite key the model makes of them", () => {
+    expect(warned("Table t {\n  x int [pk]\n  y int [pk]\n}\nrecords t(x, y) {\n  1, 1\n  1, 2\n}\n")).toEqual([
+      ['Primary key "t.x" is 1 in more than one row', 6, 2],
+      ['Primary key "t.x" is 1 in more than one row', 7, 2],
+    ]);
+  });
+
+  it("reports primary key columns the records leave out, once per block, and skips the key", () => {
+    const text =
+      "Table t {\n  k int [pk]\n  j int\n  v int\n  indexes {\n    (k, j) [pk]\n  }\n}\nrecords t(v) {\n  1\n  1\n}\n";
+    expect(warned(text)).toEqual([
+      ['Primary key "t.k" is left out of the records, with no default', 9, 0],
+      ['Primary key ("t.k", "t.j") is left out of the records, with no default', 9, 0],
+    ]);
+    // No rows, nothing to report.
+    expect(warned("Table t {\n  k int [pk]\n  v int\n}\nrecords t(v) {\n}\n")).toEqual([]);
+  });
+
+  it("skips duplicates with increment, and fills a null or a missing column with its default", () => {
+    expect(warned("Table t {\n  k int [pk, increment]\n}\nrecords t(k) {\n  1\n  1\n}\n")).toEqual([]);
+    expect(warned("Table t {\n  k int [pk, default: 1]\n}\nrecords t(k) {\n  null\n  1\n}\n")).toEqual([
+      ['Primary key "t.k" is 1 in more than one row', 5, 2],
+      ['Primary key "t.k" is 1 in more than one row', 6, 2],
+    ]);
+  });
+
+  it("checks a ref's values both ways, as core's cardinalities say, at the field", () => {
+    const text =
+      "Table a {\n  id int [pk]\n}\nrecords a(id) {\n  1\n}\nTable b {\n  id int [pk]\n  a_id int [ref: > a.id]\n}\nrecords b(id, a_id) {\n  1, 9\n  2, null\n}\n";
+    expect(warned(text)).toEqual([
+      ['Ref: "a.id" is 1, which "b.a_id" doesn\'t have', 5, 2],
+      ['Ref: "b.a_id" is 9, which "a.id" doesn\'t have', 12, 5],
+      ['Ref: "b.a_id" can\'t be null (it refers to "a.id")', 13, 5],
+    ]);
+    // An optional ref takes a null; `a`'s values are still checked against `b`'s.
+    expect(warned(text.replace("[ref: > a.id]", "").replace("records b", "Ref: b.a_id >? a.id\nrecords b"))).toEqual([
+      ['Ref: "a.id" is 1, which "b.a_id" doesn\'t have', 5, 2],
+      ['Ref: "b.a_id" is 9, which "a.id" doesn\'t have', 13, 5],
+    ]);
+  });
+
+  it("checks a ref to a table without records, but not one outside public, as core does", () => {
+    const ref = (schema: string) =>
+      `Table ${schema}a {\n  id int [pk]\n}\nTable b {\n  id int [pk]\n  a_id int [ref: > ${schema}a.id]\n}\nrecords b(id, a_id) {\n  1, 9\n}\n`;
+    expect(warned(ref(""))).toEqual([['Ref: "b.a_id" is 9, which "a.id" doesn\'t have', 9, 5]]);
+    expect(warned(ref("s."))).toEqual([]);
+  });
+
+  it("warns beside errors, leaving out rows with the wrong field count and refs that don't resolve", () => {
+    const text = "Table a {\n  id int [pk]\n}\nrecords a(id) {\n  1\n  1, 2\n  1\n}\nRef: a.id > nope.id\n";
+    const { errors, warnings } = resolve(dbml.parse(text));
+    expect(errors.map((error) => error.msg)).toEqual([
+      "This row has 2 values for 1 column",
+      'Table "nope" does not exist',
+    ]);
+    expect(warnings.map(({ msg, start }) => [msg, start.row])).toEqual([
+      ['Primary key "a.id" is 1 in more than one row', 5],
+      ['Primary key "a.id" is 1 in more than one row', 7],
+    ]);
+  });
+
+  it("leaves a row with a field in error out of the key and ref checks, like one with the wrong field count", () => {
+    const text =
+      "Enum e {\n  a\n}\nTable p {\n  id int [pk]\n}\nTable t {\n  k e [pk]\n  p_id int [ref: > p.id]\n}\nrecords p(id) {\n  1\n}\nrecords t(k, p_id) {\n  e.x, 1\n}\n";
+    const { errors, warnings } = resolve(dbml.parse(text));
+    expect(errors.map((error) => error.msg)).toEqual(['Enum "e" has no value "x"']);
+    // Nothing at the bad row; `p`'s side of the ref no longer finds its `1`.
+    expect(warnings.map((warning) => [warning.msg, warning.start.row])).toEqual([
+      ['Ref: "p.id" is 1, which "t.p_id" doesn\'t have', 12],
+    ]);
+  });
+
+  it("reports a warning that two keys find at one field once", () => {
+    const text = "Table t {\n  id int [pk]\n  indexes {\n    id [pk]\n  }\n}\nrecords t(id) {\n  1\n  1\n}\n";
+    expect(warned(text)).toEqual([
+      ['Primary key "t.id" is 1 in more than one row', 8, 2],
+      ['Primary key "t.id" is 1 in more than one row', 9, 2],
+    ]);
+  });
+
+  it("reports a ref warning that two files' passes find once, in the file of its field", () => {
+    const files: Record<string, string> = {
+      "/main.dbml": "use * from './a'\nrecords t(id, a_id) {\n  1, 9\n}\n",
+      "/a.dbml":
+        "Table a {\n  id int [pk]\n}\nTable t {\n  id int [pk]\n  a_id int [ref: > a.id]\n}\nrecords a(id) {\n  1\n  1\n}\n",
+    };
+    const loaded = dbml.diagnoseWorkspace("/main.dbml", { read: (path) => files[path] });
+    expect(
+      resolve(loaded.workspace).warnings.map(({ path, error }) => [path, error.msg, error.start.row, error.start.col]),
+    ).toEqual([
+      ["/main.dbml", 'Ref: "t.a_id" is 9, which "a.id" doesn\'t have', 3, 5],
+      ["/a.dbml", 'Ref: "a.id" is 1, which "t.a_id" doesn\'t have', 9, 2],
+      ["/a.dbml", 'Primary key "a.id" is 1 in more than one row', 9, 2],
+      ["/a.dbml", 'Ref: "a.id" is 1, which "t.a_id" doesn\'t have', 10, 2],
+      ["/a.dbml", 'Primary key "a.id" is 1 in more than one row', 10, 2],
+    ]);
+  });
+});
+
 describe("resolve: one resolution's state", () => {
   it("keeps each source's path when another resolve() runs while it resolves", () => {
     const doc = dbml.parse("Table a {\n  id int\n}\nTable b {\n  id int [note: 'n']\n}\nRef: a.id > b.id\n");
@@ -1622,6 +1842,17 @@ describe("resolve: workspaces", () => {
     ).toEqual([]);
   });
 
+  it("reports each file's records warnings in that file, once", () => {
+    const { warnings } = workspace({
+      "/main.dbml": "use * from './a'\nTable m {\n  id int\n}\nrecords m(id) {\n  'x'\n}\n",
+      "/a.dbml": "Table a {\n  b bool\n}\nrecords a(b) {\n  'maybe'\n}\n",
+    });
+    expect(warnings.map(({ path, error }) => [path, error.msg, error.start.row])).toEqual([
+      ["/main.dbml", "Column \"id\" takes a number, not 'x'", 6],
+      ["/a.dbml", "Column \"b\" takes a boolean, not 'maybe'", 5],
+    ]);
+  });
+
   it("resolves an empty workspace, whose entry wasn't found, to an empty model", () => {
     const loaded = dbml.diagnoseWorkspace("/nope.dbml", { read: () => undefined });
     expect(resolve(loaded.workspace)).toEqual({
@@ -1636,6 +1867,7 @@ describe("resolve: workspaces", () => {
         diagramViews: [],
       },
       errors: [],
+      warnings: [],
     });
   });
 });

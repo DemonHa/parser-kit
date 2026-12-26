@@ -41,7 +41,7 @@ import type {
   XmlNamedValue,
   XmlPassing,
 } from "../ast";
-import { bExprTable, expressionTable } from "../grammar";
+import { bExprTable, expressionTable, QUOTED_NAMES, WINDOW_CLAUSE_LEADS } from "../grammar";
 import {
   commaList,
   firstChar,
@@ -51,6 +51,7 @@ import {
   ident,
   isColNameKeyword,
   kw,
+  kwWords,
   lastText,
   minimalIdent,
   OPERATOR_CHARS,
@@ -228,8 +229,6 @@ const right = (parent: Expr, child: Expr): Doc =>
 
 // --- names and calls ---
 
-const BARE_FUNCTIONS = new Set(["current_schema", "current_catalog", "system_user"]);
-
 type Call = Extract<Expr, { kind: "call" }>;
 type Binary = Extract<Expr, { kind: "binary" }>;
 const binaryBp = (b: Binary): number | undefined => NAMED_INFIX.get(binaryKey(b.op, b.opSchema));
@@ -380,12 +379,15 @@ const chain = (e: Expr): Doc => {
     (root.kind === "param" && !fields) ||
     root.kind === "subquery";
   // A name root is a column reference, whether bare or parenthesised (before a
-  // field step), never one of the functions a lone name prints as.
+  // field step), unless it is one of the functions a lone unquoted name reads
+  // as (`current_schema`): parenthesised, it stays the function.
   const head =
     root.kind === "name"
-      ? bare
-        ? qualified(root.parts)
-        : ["(", qualified(root.parts), ")"]
+      ? root.parts.length === 1 && QUOTED_NAMES.has(root.parts[0]!) && !root.quoted
+        ? ["(", root.parts[0]!, ")"]
+        : bare
+          ? qualified(root.parts)
+          : ["(", qualified(root.parts), ")"]
       : bare
         ? printExpr(root)
         : ["(", expr(root), ")"];
@@ -437,24 +439,20 @@ const frameOffset = (e: Expr): Doc => {
   return /^(?:unbounded|current|between)(?![a-z0-9_$])/.test(firstText(doc)) ? ["(", doc, ")"] : doc;
 };
 
-const EXCLUSIONS = { currentRow: "CURRENT ROW", group: "GROUP", ties: "TIES", noOthers: "NO OTHERS" } as const;
-
 const frame = (f: WindowFrame): Doc => [
   kw(f.mode.toUpperCase()),
   " ",
   f.end === null
     ? frameBound(f.start)
     : [kw("BETWEEN"), " ", frameBound(f.start), " ", kw("AND"), " ", frameBound(f.end)],
-  f.exclude !== undefined ? [" ", kw("EXCLUDE"), " ", kw(EXCLUSIONS[f.exclude])] : "",
+  f.exclude !== undefined ? [" ", kw("EXCLUDE"), " ", kwWords(f.exclude)] : "",
 ];
-
-const WINDOW_CLAUSE_WORDS = new Set(["partition", "order", "rows", "range", "groups"]);
 
 /** A window specification in parentheses: `(w PARTITION BY a ORDER BY b ROWS …)`. */
 export const windowSpec = (s: WindowSpec): Doc => {
   const parts: Doc[] = [];
   // A base window named like a clause word would read as that clause.
-  if (s.name !== null) parts.push(WINDOW_CLAUSE_WORDS.has(s.name) ? quoted(s.name) : ident(s.name));
+  if (s.name !== null) parts.push(WINDOW_CLAUSE_LEADS.has(s.name) ? quoted(s.name) : ident(s.name));
   if (s.partitionBy !== null) {
     parts.push(group([kw("PARTITION BY"), indent([line, commaList(s.partitionBy.map(expr))])]));
   }
@@ -493,19 +491,10 @@ export const jsonPassing = (p: JsonPassingArg[] | undefined): Doc[] =>
           indent([line, commaList(p.map((a) => [jsonValue(a.value), " ", kw("AS"), " ", ident(a.name)]))]),
         ]),
       ];
-const BEHAVIORS = {
-  error: "ERROR",
-  null: "NULL",
-  true: "TRUE",
-  false: "FALSE",
-  unknown: "UNKNOWN",
-  emptyArray: "EMPTY ARRAY",
-  emptyObject: "EMPTY OBJECT",
-} as const;
 export const jsonBehavior = (b: JsonBehavior | undefined, on: "EMPTY" | "ERROR"): Doc[] =>
   b === undefined
     ? []
-    : [[b.kind === "default" ? [kw("DEFAULT"), " ", expr(b.expr)] : kw(BEHAVIORS[b.kind]), " ", kw(`ON ${on}`)]];
+    : [[b.kind === "default" ? [kw("DEFAULT"), " ", expr(b.expr)] : kwWords(b.kind), " ", kw(`ON ${on}`)]];
 export const jsonWrapper = (w: "without" | "conditional" | "unconditional" | undefined): Doc[] =>
   w === undefined
     ? []
@@ -577,8 +566,7 @@ export const printExpr: NodePrinter<Expr, "kind"> = definePrinter<Expr>()("kind"
   null: () => kw("NULL"),
   // `current_schema`, `current_catalog` and `system_user` bare are PG's
   // functions; quoted (`quoted` in the tree), columns.
-  name: (e) =>
-    e.parts.length === 1 && BARE_FUNCTIONS.has(e.parts[0]!) && !e.quoted ? e.parts[0]! : qualified(e.parts),
+  name: (e) => (e.parts.length === 1 && QUOTED_NAMES.has(e.parts[0]!) && !e.quoted ? e.parts[0]! : qualified(e.parts)),
   param: (e) => `$${e.name}`,
   star: (e) => (e.table === null ? "*" : [qualified(e.table), ".*"]),
   bitString: (e) => `${kw(e.hex ? "X" : "B")}'${e.value}'`,

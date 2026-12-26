@@ -4,7 +4,7 @@ description: "Parse, analyse, rewrite, print or format PostgreSQL in JavaScript/
 license: MIT
 metadata:
   package: "@parser-kit/sql"
-  package-version: "0.1.1"
+  package-version: "0.2.0"
 ---
 
 # Using @parser-kit/sql
@@ -23,7 +23,7 @@ A typed SQL parser built on `@parser-kit/core`. Its only dialect so far is **Pos
 |---|---|
 | `@parser-kit/sql/postgres` | `postgres` (parse, print, format) and every AST type unqualified (`Stmt`, `Query`, `Expr`, `ScriptItem`, …), plus `StringifyOptions`, `StringifyScriptOptions`, `StringifyInput`, `StringifyScriptInput`, `FormatOptions`, `PostgresDialect`, `PostgresParser`, `PostgresTokenType`, `Diagnosis` and `NotPrintableError`. The usual choice. |
 | `@parser-kit/sql` | The same `postgres` object, `NotPrintableError`, `PostgresDialect`, `PostgresParser`, `PostgresTokenType` and `Diagnosis`, with the AST types under the `Postgres` namespace (`Postgres.Stmt`), since each future dialect has its own `Stmt`. The printer's option and input types (`StringifyOptions`, `FormatOptions`, …) are exported from `@parser-kit/sql/postgres` only. |
-| `@parser-kit/sql/postgres/parser` | A parse-only `postgres` (a `PostgresParser`, no `stringify` / `stringifyScript` / `format`), the AST types, `Diagnosis`, `PostgresParser` and `PostgresTokenType`, but none of the printer's types, `PostgresDialect` or `NotPrintableError`. Use it in bundles that only parse: the printer and formatter add about 27 KB min+gz to the parser's 57 KB. |
+| `@parser-kit/sql/postgres/parser` | A parse-only `postgres` (a `PostgresParser`, no `stringify` / `stringifyScript` / `format`), the AST types, `Diagnosis`, `PostgresParser` and `PostgresTokenType`, but none of the printer's types, `PostgresDialect` or `NotPrintableError`. Use it in bundles that only parse: the printer and formatter add about 26 KB min+gz to the parser's 58 KB. |
 
 `ParseError` and `stripSpans` come from `@parser-kit/core`. If you import them, add `@parser-kit/core` to your own dependencies in a range that matches the one `@parser-kit/sql` declares, so both resolve to one copy; otherwise `instanceof ParseError` can fail.
 
@@ -54,20 +54,20 @@ The methods don't use `this`, so `const { parse } = postgres` and `sources.map(p
 
 The full list is the README's [AST conventions](https://github.com/DemonHa/parser-kit/blob/main/packages/sql/README.md#ast-conventions) section.
 
-- **Names are `string[]`**, one element per dotted part, folded to lower case unless quoted: `MyTable` gives `["mytable"]`, `"MyTable"` gives `["MyTable"]`, `s.t` gives `["s", "t"]`. Compare against folded names. (unreleased) Where a quoted word means something else to PostgreSQL, the tree marks it: a role field is a `RoleName`, a string or `{ name, quoted: true }` for a quoted `"current_user"` / `"current_role"` / `"session_user"` (a real role, not the pseudo-role), so narrow with `typeof role === "string"`; SET / SHOW / RESET carry `generic: true` for a special form's name written as a parameter (`SET "time zone" = …`); see the README's AST conventions.
+- **Names are `string[]`**, one element per dotted part, folded to lower case unless quoted: `MyTable` gives `["mytable"]`, `"MyTable"` gives `["MyTable"]`, `s.t` gives `["s", "t"]`. Compare against folded names. (since 0.2.0) Where a quoted word means something else to PostgreSQL, the tree marks it: a role field is a `RoleName`, a string or `{ name, quoted: true }` for a quoted `"current_user"` / `"current_role"` / `"session_user"` (a real role, not the pseudo-role), so narrow with `typeof role === "string"`; SET / SHOW / RESET carry `generic: true` for a special form's name written as a parameter (`SET "time zone" = …`); see the README's AST conventions.
 - **Absent fields differ by age.** The original fields are always present, with `null` or `false` when the clause isn't written (`where: null`, `ifExists: false`). Fields added later are **left out** when absent, never `null`, and flags typed `?: true` are `true` or missing. Test them with `"field" in node` or `=== true`, not `!== null`.
 - **Only some nodes have spans:** statements, expressions, column definitions and constraints. Select items, FROM items, CTE entries and ORDER BY items don't.
 - **Numbers** are `{ kind: "number", value }`, plus `raw` (the literal's text) when `value` alone loses something: `1.50`, `1e2`, `007`, or values beyond 2^53. Use `raw` when it's there.
 - **Strings are decoded**: `E'\x41'` and `'A'` both give `value: "A"`.
 - **Comments are not in the AST.** `postgres.format` keeps them; `stringify` can't.
 - **A set operation's tail sits on the `setOp` node.** In `SELECT … UNION SELECT … ORDER BY x LIMIT 5`, `orderBy` and `limit` are on the `setOp` node, not on the right arm. On a `setOp` they're optional fields; on a `select` they're `null` when absent.
-- **Where a `WITH` lands.** A `WITH` usually lands on the leftmost `SELECT` arm (`with_`), and on the `setOp` node only when that arm has its own.
+- **Where a `WITH` lands.** A `WITH` usually lands on the leftmost `SELECT` arm (`with_`), and on the `setOp` node only when that arm has its own. (since 0.2.0) A set-operation operand written in parentheses with its own `WITH` carries `parens: true`, and its leaf's `with_` covers that operand only; index and `EXCLUDE` elements and a `GROUPING SETS` call carry `parens` where the parentheses change the reading too, and `CREATE STATISTICS` a `parens` list (one `true` or `null` per `on` item).
 - **A list still open at end of input is an error.** `INSERT INTO t VALUES (1` fails rather than closing the list.
 
 ## Printing and formatting
 
 - `stringify` output is **canonical**: keyword case, quoting, spacing and spellings come from the options and the tree, never from the original text (`cast(a as int)` prints `a::int`). Options (`StringifyOptions`): `width` (default `Infinity`, one line per statement), `indent`, `keywordCase`, `identifierQuote`, `semicolons`, `strings`.
-- **The guarantee is at tree level.** Printing a parsed tree and parsing the result gives the same tree back, spans aside. A few spellings that share a tree print in a form that can change meaning; they're listed under "Known limits" in the README.
+- **The guarantee is at tree level.** Printing a parsed tree and parsing the result gives the same tree back, spans aside. Spellings that share a tree mean the same to PostgreSQL; where quoting or parentheses change the meaning, the tree marks them (`quoted`, `generic`, `parens`) and they print as written. The README's "Known limits" lists the rest.
 - **Hand-built trees are printed as they are, not validated.** A shape the parser never produces may print SQL that doesn't parse. A number node with no `raw` and a non-finite value (`NaN`, `Infinity`) throws a `TypeError`, and `stringifyScript` throws one for COPY rows or a meta-command it can't write. `NotPrintableError` is thrown for a statement kind the printer can't print. None exist today, but catch it if you print arbitrary trees.
 - `format` places comments at statement level (a comment inside a statement moves to just before it). It **throws the first `ParseError`** on text that doesn't parse, so it can't format a broken buffer in an editor.
 

@@ -59,24 +59,13 @@ export const FAMILIES = [queryFamily, dmlFamily, tablesFamily, objectsFamily, ro
 
 // Every kind belongs to exactly one family. Named by two (printed or pending
 // in each), the later spread below would silently win: a compile error here,
-// naming the kinds, and a load-time error for anything the types can't see.
+// naming the kinds (stringify-api.test.ts checks the same at run time).
 type KindsOf<F> = F extends Family<infer K, infer P> ? K | P[number] : never;
 type Shared<T extends readonly unknown[], Seen = never> = T extends readonly [infer H, ...infer R]
   ? (KindsOf<H> & Seen) | Shared<R, Seen | KindsOf<H>>
   : never;
 const exclusive: [Shared<typeof FAMILIES>] extends [never] ? true : Shared<typeof FAMILIES> = true;
 void exclusive;
-{
-  const owner = new Map<string, string>();
-  for (const family of FAMILIES) {
-    for (const kind of [...Object.keys(family.statements), ...family.pending]) {
-      const seen = owner.get(kind);
-      if (seen !== undefined)
-        throw new Error(`Statement kind "${kind}" is in both the ${seen} and ${family.name} families`);
-      owner.set(kind, family.name);
-    }
-  }
-}
 
 // `stringify` tells a statement from an expression by its kind, so no
 // expression kind may also be a statement kind.

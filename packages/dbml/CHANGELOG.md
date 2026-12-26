@@ -1,5 +1,31 @@
 # @parser-kit/dbml
 
+## 0.3.0
+
+### Minor Changes
+
+- [#131](https://github.com/DemonHa/parser-kit/pull/131) [`88fc0a8`](https://github.com/DemonHa/parser-kit/commit/88fc0a812c571862c60dd23a8910268c297de20d) Thanks [@DemonHa](https://github.com/DemonHa)! - Print a DBML syntax tree back to DBML text with `stringify` from the new `@parser-kit/dbml/print` entry. Every construct prints, the `Dep`, `DiagramView`, `Metadata` and `use` / `reuse` elements, front matter and the `dep:` setting included. The output parses back to the same tree (spans aside), and the tree's own flags decide every spelling but keywords' case: a name's quotes, a string's form, a number's raw text, a Ref's, Dep's or Note's form. A Dep's bare-word values (`owner: data team`) are written as is, Metadata's known keys in lowercase, and a front-matter value with whitespace or a quote at either end in `"…"`, so every one reads back the same. The options, `indent` (default 2 spaces) and `width` (default: never break), change only layout. A hand-built tree no DBML text could produce throws `NotPrintableError`; a name that can't be written bare is quoted. Comments aren't kept. The README has a new "Printing DBML" section.
+
+- [#121](https://github.com/DemonHa/parser-kit/pull/121) [`c702d1a`](https://github.com/DemonHa/parser-kit/commit/c702d1a343597d7adc10f663d3d957ac5b2d8da5) Thanks [@DemonHa](https://github.com/DemonHa)! - A Project property key that is an element keyword other than `Note` (`table:`, `ref:`, `dep:`, `Project:`, `indexes:`, …) is now a parse error, as in `@dbml/core`, which reads it as an element that can't appear in a project. These keys parsed as custom properties before.
+
+- [#138](https://github.com/DemonHa/parser-kit/pull/138) [`9c02b44`](https://github.com/DemonHa/parser-kit/commit/9c02b4406a8eb8ed9616077d8271501cec210318) Thanks [@DemonHa](https://github.com/DemonHa)! - `resolve()`'s `warnings` now also cover records keys and refs, as `@dbml/core`'s compiler reports them as infos: a primary key column left out of the records with no default or increment, a `null` primary key, a primary key or unique value repeated across rows, and a ref whose value is `null` or that the records at its other end don't have (core checks the referenced side too under `>`, `<` and `<>`). In a workspace, each warning is in the file of the field or records block it points at, and a ref warning can come from another file's ref.
+
+- [#135](https://github.com/DemonHa/parser-kit/pull/135) [`e6d8c12`](https://github.com/DemonHa/parser-kit/commit/e6d8c12300d814382c80cdb16aaedd42413db7f4) Thanks [@DemonHa](https://github.com/DemonHa)! - `resolve()` returns `warnings` beside `errors`: records values that don't fit their column, at the field. They cover a value of the wrong type, more digits than a real type's precision or scale, a string longer than its type's length, a value outside an enum, and `null` in a `not null` column with no default. `@dbml/core`'s compiler reports the same as infos. `warnings` is always present (`ParseError[]` for a document, `FileError[]` for a workspace), so code that spreads or compares the whole result sees a new key; no existing field changes.
+
+### Patch Changes
+
+- [#140](https://github.com/DemonHa/parser-kit/pull/140) [`7da796a`](https://github.com/DemonHa/parser-kit/commit/7da796a861f9322a97b5760773f7513bd22f771a) Thanks [@DemonHa](https://github.com/DemonHa)! - The README's benchmarks are re-measured against `@dbml/core` and `@dbml/parse` 13.1.1 (they named 12.1.0), as ranges over three runs.
+
+- [#133](https://github.com/DemonHa/parser-kit/pull/133) [`c49fb34`](https://github.com/DemonHa/parser-kit/commit/c49fb3417a2c6238993abff30ec7613e57539b66) Thanks [@DemonHa](https://github.com/DemonHa)! - Parsing is faster: the lexer's identifier classes now take core's ASCII fast path. Output is unchanged.
+
+- [#125](https://github.com/DemonHa/parser-kit/pull/125) [`182c531`](https://github.com/DemonHa/parser-kit/commit/182c53179158b509e0f9fb22b80241db93fb658e) Thanks [@DemonHa](https://github.com/DemonHa)! - `diagnose` recovers better from a missing `}`: the body now ends at the next line that starts an element (`Expected "}" but found "Table"`), instead of reading the elements after it as its own lines. A `[` or `(` left open now ends at its first line break after a value (`Expected "," or "]" but found a new line`), instead of running to the next brace. `parse` reports these errors at the same places as `diagnose`.
+
+- [#141](https://github.com/DemonHa/parser-kit/pull/141) [`9dc2699`](https://github.com/DemonHa/parser-kit/commit/9dc26999589252c28d561701ce4fac0f681126e7) Thanks [@DemonHa](https://github.com/DemonHa)! - The README's known differences now note that a trailing empty field in a ref or primary key column draws its warning at the field, one per row, where `@dbml/core` puts it at the records block's `{`, once for all such rows in the block.
+
+- [#126](https://github.com/DemonHa/parser-kit/pull/126) [`5ba61d4`](https://github.com/DemonHa/parser-kit/commit/5ba61d4957cd755cbbce3aa7dc1807d74f1a09f8) Thanks [@DemonHa](https://github.com/DemonHa)! - A workspace host's `read` that returns something other than a string or `undefined` now throws a clear `TypeError` instead of failing inside the lexer (`input.charAt is not a function`). A sync `read` that returns a promise names `dbml.parseWorkspaceAsync` and `dbml.diagnoseWorkspaceAsync`, which take one. The README also says how a relative entry reads a `use` path such as `///.x`.
+- Updated dependencies [[`c49fb34`](https://github.com/DemonHa/parser-kit/commit/c49fb3417a2c6238993abff30ec7613e57539b66)]:
+  - @parser-kit/core@0.3.2
+
 ## 0.2.0
 
 ### Minor Changes

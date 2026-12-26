@@ -205,13 +205,13 @@ columnsOf("blog.posts")[2]?.dataType.name.name.value; // → "timestamptz"
 
 ## Resolve to the model, with validation errors
 
-`resolve` (since 0.2.0) comes from its own entry, `@parser-kit/dbml/resolve`. It merges partials, resolves aliases and refs, defaults schemas to `public`, and reports what `@dbml/core`'s validator would, without throwing.
+`resolve` (since 0.2.0) comes from its own entry, `@parser-kit/dbml/resolve`. It merges partials, resolves aliases and refs, defaults schemas to `public`, and reports what `@dbml/core`'s validator would, without throwing. Its `warnings` (since 0.3.0) are records values that don't fit their column, repeated or missing keys, and ref values the records at the other end don't have (on both sides under `>`, `<` and `<>`), which core's compiler reports as infos.
 
 ```ts
 import { dbml } from "@parser-kit/dbml";
 import { resolve } from "@parser-kit/dbml/resolve";
 
-const { model, errors } = resolve(
+const { model, errors, warnings } = resolve(
   dbml.parse(`
 TablePartial timestamps {
   created_at timestamp
@@ -246,6 +246,8 @@ ref?.foreignKey; // → 0
 // The unknown table is reported and its ref left out; everything else resolves.
 model.refs.length; // → 1
 errors.map((error) => error.message); // → ['Table "users" does not exist (18:24)']
+// No records here, so no records values to warn about.
+warnings.length; // → 0
 ```
 
 Lineage and Metadata come resolved too: each Dep edge has an `upstream` and a `downstream` end, whichever way its arrow points, and a Metadata block is merged into its target.

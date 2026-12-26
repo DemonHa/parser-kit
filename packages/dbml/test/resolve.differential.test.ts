@@ -3,19 +3,22 @@ import { describe, expect, it } from "vitest";
 import { dbml } from "../src/index";
 import { resolve } from "../src/resolve/index";
 import { type CoreModel, projectCoreModel } from "./core-projection";
-import { CORPUS, type Sample, SEMANTIC } from "./corpus";
+import { CORPUS, RECORDS_WARNINGS, type Sample, SEMANTIC } from "./corpus";
 import {
   accepts,
   canonical,
   coreCodes,
   coreDiagnostics,
+  coreInfos,
   coreMergesPartials,
   injectsPartial,
   KNOWN_DIFFERENCES,
   mutants,
   named,
+  RECORDS_WARNING_DIFFERENCES,
   RESOLVE_WORKSPACE_DIFFERENCES,
   tokenize,
+  warningKeys,
 } from "./differential-shared";
 import { projectModel } from "./projection";
 import { WORKSPACE_SETS } from "./workspace-corpus";
@@ -80,6 +83,70 @@ describe("resolve differential: corpus mutants get the same verdict from parse +
   });
 });
 
+// --- Records warnings ---
+//
+// `resolve()`'s warnings are what `@dbml/core`'s compiler reports as infos
+// about records values: the same kinds at the same positions, wherever both
+// find no errors (`coreInfos`), apart from `RECORDS_WARNING_DIFFERENCES`.
+
+/** `resolve()`'s warnings on one document, as `coreInfos` keys. */
+const ourWarnings = (source: string) =>
+  warningKeys(resolve(dbml.parse(source)).warnings.map((error) => ({ path: "/main.dbml", error })));
+
+/** Core's `MMM` formats follow the machine's locale; this package reads English month names. */
+const englishLocale = new Intl.DateTimeFormat().resolvedOptions().locale.startsWith("en");
+
+describe("resolve differential: records warnings are @dbml/core's infos", () => {
+  it.for(RECORDS_WARNINGS.map((sample) => [sample.name, sample] as const))("%s", ([name, sample], { skip }) => {
+    expect(resolved(sample).errors.map((error) => error.message)).toEqual([]);
+    if (!englishLocale && /\b(jan|feb)\b/i.test(sample.dbml)) skip("core reads month names in this machine's locale");
+    const ours = ourWarnings(sample.dbml);
+    const core = coreInfos({ "/main.dbml": sample.dbml });
+    // No warning comes twice: no two share a position and a message.
+    const warnings = resolved(sample).warnings;
+    expect(new Set(warnings.map(({ start, msg }) => `${start.row}:${start.col}:${msg}`)).size).toBe(warnings.length);
+    const pinned = RECORDS_WARNING_DIFFERENCES.filter((difference) => difference.document === name);
+    // Each pinned key takes one copy off its side, which must have it, so an entry can't go stale; what's
+    // left must then agree copy for copy (a pinned key the other side also has stays, and fails there).
+    const left = (keys: string[], side: "ours" | "core") => {
+      const rest = [...keys];
+      for (const key of pinned.flatMap((difference) => difference[side])) {
+        expect(rest, `${side} has pinned ${key}`).toContain(key);
+        rest.splice(rest.indexOf(key), 1);
+      }
+      return rest;
+    };
+    expect(left(ours, "ours")).toEqual(left(core, "core"));
+  });
+
+  it("lists differences only for documents in RECORDS_WARNINGS", () => {
+    const names = new Set(RECORDS_WARNINGS.map((sample) => sample.name));
+    expect(RECORDS_WARNING_DIFFERENCES.filter((difference) => !names.has(difference.document))).toEqual([]);
+  });
+
+  it.for(named(CORPUS).filter(([, sample]) => sample.dbml.includes("records")))(
+    "CORPUS: %s",
+    ([, sample], { skip }) => {
+      if (!coreMergesPartials && injectsPartial(sample.dbml))
+        skip("@dbml/core 13.1.1 needs Node 20+ to merge partials");
+      expect(ourWarnings(sample.dbml)).toEqual(coreInfos({ "/main.dbml": sample.dbml }));
+    },
+  );
+
+  it("agrees on every corpus mutant with records that both accept", () => {
+    const parseDifferences = new Set(KNOWN_DIFFERENCES.flatMap((difference) => difference.mutants ?? []));
+    const disagreements = mutants({ withPartials: coreMergesPartials }).flatMap(({ id, source }) => {
+      // Only a document with records has warnings on either side.
+      if (!source.includes("records") || parseDifferences.has(id) || !accepts(source)) return [];
+      if (resolve(dbml.parse(source)).errors.length > 0 || coreDiagnostics(source).length > 0) return [];
+      const ours = ourWarnings(source);
+      const core = coreInfos({ "/main.dbml": source });
+      return JSON.stringify(ours) === JSON.stringify(core) ? [] : [{ id, ours, core, source }];
+    });
+    expect(disagreements).toEqual([]);
+  });
+});
+
 // --- Workspaces ---
 
 /** Why the model differs for a table or enum with an own alias that an import makes visible by one name. */
@@ -101,7 +168,72 @@ const RESOLVE_WORKSPACES: {
   files: Record<string, string>;
   /** Why the entry models differ, deliberately: both accept the workspace, but name something differently. */
   differs?: string;
+  /** Why the warnings differ, deliberately (the models match). */
+  warningsDiffer?: string;
 }[] = [
+  {
+    name: "records warnings in the entry, an imported file and a file reused on, each reported in its own file",
+    files: {
+      "/main.dbml":
+        "use * from './a'\nuse * from './b'\nTable m {\n  id int [not null]\n}\nrecords m(id) {\n  null\n  'x'\n}\n",
+      "/a.dbml": "Table a {\n  n varchar(3)\n  d date\n}\nrecords a(n, d) {\n  'abcd', 'soon'\n}\n",
+      "/b.dbml": "reuse * from './c'\n",
+      "/c.dbml": "Table c {\n  b bool\n}\nrecords c(b) {\n  'maybe'\n}\n",
+    },
+  },
+  {
+    name: "a ref in the entry, records in both files: each FK warning in the file of its field",
+    files: {
+      "/main.dbml":
+        "use * from './a'\nTable m {\n  id int [pk]\n  a_id int\n}\nRef: m.a_id > a.id\nrecords m(id, a_id) {\n  1, 9\n}\n",
+      "/a.dbml": "Table a {\n  id int [pk]\n}\nrecords a(id) {\n  1\n}\n",
+    },
+  },
+  {
+    name: "a primary key left out of the records, in the entry and in an imported file",
+    files: {
+      "/main.dbml": "use * from './a'\nTable m {\n  id int [pk]\n  v int\n}\nrecords m(v) {\n  1\n}\n",
+      "/a.dbml": "Table a {\n  id int [pk]\n  v int\n}\nrecords a(v) {\n  1\n}\n",
+    },
+  },
+  {
+    name: "a ref and records in an imported file, records in the entry",
+    files: {
+      "/main.dbml": "use * from './a'\nrecords t(id, a_id) {\n  1, 9\n}\n",
+      "/a.dbml":
+        "Table a {\n  id int [pk]\n}\nTable t {\n  id int [pk]\n  a_id int [ref: > a.id]\n}\nrecords a(id) {\n  1\n  1\n}\n",
+    },
+  },
+  {
+    name: "records for an imported table in the entry, its ref's other side in the imported file",
+    files: {
+      "/main.dbml": "use * from './a'\nrecords a(id) {\n  1\n}\n",
+      "/a.dbml":
+        "Table a {\n  id int [pk]\n}\nTable b {\n  id int [pk]\n  a_id int\n}\nRef: b.a_id > a.id\nrecords b(id, a_id) {\n  1, 1\n  2, 2\n}\n",
+    },
+  },
+  {
+    name: "an aliased import with records and a ref",
+    files: {
+      "/main.dbml":
+        "use { table a as x } from './a'\nTable m {\n  id int [pk]\n  x_id int [ref: > x.id]\n}\nrecords m(id, x_id) {\n  1, 9\n}\n",
+      "/a.dbml": "Table a {\n  id int [pk]\n}\nrecords a(id) {\n  1\n  1\n}\n",
+    },
+  },
+  {
+    name: "records for an imported table whose enum the file doesn't import",
+    files: {
+      "/main.dbml": "use { table t } from './a'\nrecords t(x) {\n  'a'\n  'z'\n}\n",
+      "/a.dbml": "Enum e {\n  a\n}\nTable t {\n  x e\n}\n",
+    },
+    differs:
+      "The importing file doesn't see the enum, so its records value is typed by the column's type name (`e`); " +
+      "`@dbml/core` links the column through the table's own file and types it `string`.",
+    warningsDiffer:
+      "`@dbml/core` links an imported table's column to its enum through the table's own file, and checks the " +
+      "value; here the importing file doesn't see the enum, so the column isn't an enum column there (the " +
+      "model's `type.enum` is `null`), and the value isn't checked.",
+  },
   {
     name: "two imported tables with the same own alias",
     files: {
@@ -945,6 +1077,11 @@ describe("resolve differential: workspaces resolve as @dbml/core's parseDbmlProj
     // A listed difference must still hold, so the entry can't go stale.
     if (differs) expect(canonical(projectModel(model))).not.toEqual(canonical(core));
     else expect(canonical(projectModel(model))).toEqual(canonical(core));
+    // Each file's records warnings, as core's compiler reports them for that file.
+    const warnings = warningKeys(resolve(workspace).warnings);
+    const infos = coreInfos(Object.fromEntries(sources));
+    if ("warningsDiffer" in sample && sample.warningsDiffer) expect(warnings).not.toEqual(infos);
+    else if (!differs) expect(warnings).toEqual(infos);
   });
 });
 

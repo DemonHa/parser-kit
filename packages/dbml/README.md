@@ -5,7 +5,7 @@
 A fast, typed [DBML](https://dbml.dbdiagram.io/docs/) parser for JavaScript and TypeScript, built with [`@parser-kit/core`](https://www.npmjs.com/package/@parser-kit/core). It turns DBML into a span-annotated AST with exported TypeScript types, and can recover from errors for editor tooling.
 
 - **The DBML language as [`@dbml/core`](https://www.npmjs.com/package/@dbml/core) 13 reads it:** `Project`, `Table`, `Ref`, `Enum`, indexes and checks, `TableGroup`, sticky notes, `TablePartial`, `records`, `Dep` (data lineage), `DiagramView`, `Metadata` and `use` / `reuse` imports. A differential test holds it to `@dbml/core` 13.1.1, and the few deliberate [differences](#differences-from-dbmlcore) are listed below.
-- **Fast.** About 2× faster than `@dbml/parse`'s lex and parse stage, and 10–22× faster than `@dbml/core`'s `Parser.parse`, which also validates and builds a model. See [Benchmarks](#benchmarks).
+- **Fast.** About 1.8–2.3× faster than `@dbml/parse`'s lex and parse stage, and 8–21× faster than `@dbml/core`'s `Parser.parse`, which also validates and builds a model. See [Benchmarks](#benchmarks).
 - **Recovers from errors.** `dbml.diagnose` reports every error it finds and keeps the rest of the document: a bad setting, line or element is dropped, not the whole file.
 - **Resolves, when you ask.** `resolve()`, on its own `@parser-kit/dbml/resolve` entry, turns a document into `@dbml/core`'s model (partials merged, aliases and refs resolved, schemas defaulted) and reports what `@dbml/core`'s validator would. See [Resolving](#resolving).
 - **Prints, too.** `stringify()`, on its own `@parser-kit/dbml/print` entry, prints a tree back to DBML text that parses back to the same tree. See [Printing DBML](#printing-dbml).
@@ -260,6 +260,29 @@ for (const error of errors) console.log(error.message);
 // Table "editors" does not exist (14:28)
 ```
 
+```ts
+import { dbml } from "@parser-kit/dbml";
+import { resolve } from "@parser-kit/dbml/resolve";
+
+const { warnings } = resolve(
+  dbml.parse(`
+Table users {
+  id int [pk]
+  name varchar(5) [not null]
+  active bool
+}
+records users(id, name, active) {
+  1, 'Alexandra', true
+  2, null, 'maybe'
+}
+`),
+);
+for (const warning of warnings) console.log(warning.message);
+// 'Alexandra' is 9 bytes; column "name" (varchar(5)) takes at most 5 (8:5)
+// Column "name" is not null and has no default, so it can't be null here (9:5)
+// Column "active" takes a boolean, not 'maybe' (9:11)
+```
+
 - **The model** (`DbmlModel`) has `schemas`, each with its `tables` and `enums` (an unqualified name is in `public`, and an alias can also be written `public.alias`, except as a table group member), `refs`, `deps`, `tableGroups`, `stickyNotes`, `diagramViews`, `project`, and `frontMatter` (each key's last value, as `@dbml/core` keeps it, or `null`). Names are plain strings. A custom property's name is lowercased, as `@dbml/core` keys it, and its value stays the AST `Value`; `origin` says whether a settings list or a `Metadata` block set it.
 - **Tables** have their partials merged as `@dbml/core` merges them: a partial's columns take the place of its injection, a column the table defines wins over a partial's, and among partials the last injected wins (`column.partial` says where a column came from). When two or more of one body's columns (the table's own, or one partial's) are `pk`, they become a primary key index. A ref a partial injects is dropped, without an error, when another ref has the same endpoints. A table's records, from its body or the top level, are on `table.records`: each row's `fields` as written, and its `values` read against their columns' types as `@dbml/core` reads them (`{ type: "integer", value: 1 }`; a number in an integer column rounded down, a boolean column's `'Y'` / `'n'` / `1` / `0` booleans, any value in a string column its text, a value that doesn't fit kept as written). Unlike core, a date or time keeps its text rather than being rewritten to ISO form, and in an enum-typed column an enum value keeps its member's name and a number its text, where core keeps no value. A column type naming an enum, or its alias, links to it (`type.enum`).
 - **Refs** are `Ref` elements and inline refs alike (`inline` tells them apart). Their endpoints are resolved through aliases to a schema, a table and columns, with a cardinality per side (`1`, `*`, `0..1`, `0..*`), and `foreignKey` is the endpoint that holds the foreign key: the many side, the second endpoint of a one-to-one `Ref`, or the column of a one-to-one inline ref.
@@ -267,12 +290,14 @@ for (const error of errors) console.log(error.message);
 - **DiagramViews** keep what each view shows, read as `@dbml/core` reads its lines: `all` when a `*` is the body's one line, and per category (`tables`, `stickyNotes`, `tableGroups`, `schemas`) either `null` (no block, or only empty ones), `{ all: true }` for a `*`, or the names it lists, resolved (a table alias names its table) and listed once. A later non-empty block replaces an earlier one, except that a `*` in Tables or Schemas holds. `@dbml/core` then derives one category's visibility from another (a `*` in Tables shows every group and schema); the model leaves that out.
 - **Metadata** is applied to its target in source order, so a later block wins over an earlier one, and both over the target's own settings. `note` and the target's colour key (`headercolor` for a table, `color` for a group, sticky note, ref or Dep) set those fields; any other key is a custom property, merged with the target's own by name in any case, the block's spelling and value winning. A Ref or Dep target must be named, and named once. A Metadata block for a column a partial injects changes nothing, as in `@dbml/core`.
 - **No references into the AST.** Every entity has `source: { path, span }` instead, `path` being `null` for a single document, so the model is plain data that survives `JSON.stringify`. The AST values it keeps (defaults, custom property values, records fields) are copies, so changing the model never changes the tree.
-- **Errors** are `ParseError`s in source order. Their messages state the problem (`Table "users" is defined twice`), and each points at the name at fault, or at the ref, setting or value when there is no name. `resolve` makes the checks `@dbml/core`'s validator makes: names defined twice; names that don't resolve (ref endpoints, inline refs, index columns, partials, group members, records targets and columns, enum defaults); refs whose endpoints differ in column count, refs from an endpoint to itself, and two refs between the same endpoints; empty tables and enums; repeated settings and notes; `null` with `not null`; a table in two groups; a descending column in a primary key index; colours that aren't 3 or 6 hex digits; Dep endpoints that don't resolve, a column depending on itself, an edge given twice, a Dep block with more than one downstream table or mixing table and column edges, and a Dep key given twice; DiagramView names that don't resolve or are listed twice, and a view defined twice; Metadata targets that don't resolve, and a Metadata key given twice; and each `use` or `reuse` import, which a single document can't load (the rest resolves as if it imported nothing). Records: a row whose field count differs from its column list, and an enum value (`e.x`) that doesn't exist. A value that doesn't fit its column's type (`'abc'` in an `int` column), and a `null` in a `not null` column, are accepted, as `@dbml/core` accepts them (it reports them only as warnings, which `resolve` doesn't produce).
+- **Errors** are `ParseError`s in source order. Their messages state the problem (`Table "users" is defined twice`), and each points at the name at fault, or at the ref, setting or value when there is no name. `resolve` makes the checks `@dbml/core`'s validator makes: names defined twice; names that don't resolve (ref endpoints, inline refs, index columns, partials, group members, records targets and columns, enum defaults); refs whose endpoints differ in column count, refs from an endpoint to itself, and two refs between the same endpoints; empty tables and enums; repeated settings and notes; `null` with `not null`; a table in two groups; a descending column in a primary key index; colours that aren't 3 or 6 hex digits; Dep endpoints that don't resolve, a column depending on itself, an edge given twice, a Dep block with more than one downstream table or mixing table and column edges, and a Dep key given twice; DiagramView names that don't resolve or are listed twice, and a view defined twice; Metadata targets that don't resolve, and a Metadata key given twice; and each `use` or `reuse` import, which a single document can't load (the rest resolves as if it imported nothing). Records: a row whose field count differs from its column list, and an enum value (`e.x`) that doesn't exist. A value that doesn't fit its column's type (`'abc'` in an `int` column), and a `null` in a `not null` column, are accepted, as `@dbml/core` accepts them, and reported as warnings (below).
+- **Warnings** (`warnings`, always present, `ParseError`s in source order) are what `@dbml/core`'s compiler reports about records: values that don't fit their column, keys and refs. Values, at the field: a `null` or empty field in a `not null` column with no default, no `increment` and no serial type; a value outside an enum column's values (core takes a quoted value there, or a bare `true` / `false` that names a member, so `e.x` counts too); a value that isn't a number in an integer or real column, or a decimal in an integer one; more digits than a real type's precision, or decimal places than its scale (`decimal(4,2)`, counted on the number, so `1.50` is `1.5`); a boolean column's value other than `true`/`false`, `0`/`1` or core's yes/no words; a date, time or timestamp column's text in none of core's formats or ISO 8601's extended forms (`'2020-01-31'`, `'1/31/2020'`, `'31 Jan 2020'`, `'10:20:30'`, `'2020-01-31T10:20Z'`, …); an enum value in a string column; and a string column's text longer, in UTF-8 bytes, than its type's length (`varchar(3)`). Keys and refs: a primary key column the records leave out, with no default or `increment` (at the records block); `null` in a primary key; a primary key or unique value, a column's or an index's, in more than one row (unchecked for a primary key with `increment`; an empty field takes the default); and a ref's value that is `null`, or that the other table's records don't have, on the sides core checks for the ref's operator (a ref is checked once either table has records, but not when one of its tables is outside `public` and has no records block, which core doesn't find). `@dbml/core`'s compiler reports these as *infos* (code 3085); its `Parser.parse` drops them, so they show in editors such as dbdiagram, not in its model. A row whose field count is wrong, a field with an error, and a records block `resolve` rejects (an unknown table or column, a column listed twice, a second block for a table) draw none; a row with a wrong field count or a field in error also takes no part in the key and ref checks (so a ref to it can find its value missing).
 - **Workspaces.** `resolve(workspace)` takes what `dbml.diagnoseWorkspace` loaded and resolves each file as `@dbml/core`'s `parseDbmlProject` does:
   - A file sees its own declarations and what its imports bring. `use` makes them visible in the file; `reuse` also passes them on to the files that import it, so `use` isn't transitive and `reuse` is.
   - A list imports the declarations it names (`table`, `enum`, `tablepartial`, `note`), everything in a `schema`, or a `tablegroup` with its tables; `*` imports everything the file passes on. An alias renames what it imports and hides the name it had. A table's or enum's own alias (`Table users as U`) is visible beside its name through `*` alone; a list or a table group makes it visible by the name it is listed by. A `schema` import brings what the file shows in that schema, each by its declaration's own alias or else its own name, whatever name the file itself imported it by; `public` is always there, and holds the file's table groups, which bring their tables.
   - Refs, records, Deps and Metadata come along from the files a file reaches, when every name they use is visible in it (an imported table brings its records and its refs to other imported tables). Metadata applies in import order, a later import's winning, and the file's own last.
   - The model is the entry file's: imported declarations under the names it sees them by, and every entity's `source.path` the file it is written in.
+  - Warnings are `{ path, error }` too, file by file, each in the file of the field or records block it points at, once. A ref warning can come from another file's ref, and then names tables as that file sees them (`x.id` for a table imported as `x`), as in `@dbml/core`.
   - Errors are `{ path, error }`, file by file. A name a list imports that the file doesn't have, a declaration imported twice under one name, an imported table whose partial isn't imported too, and a conflict between refs, records or Deps that two imported files bring are reported at the import; a table group may list only its own file's tables. So is an import of a file in which `resolve` finds errors, or that imports one (`The import "./users" has errors`), as in `@dbml/core`. A file's load and syntax errors are `dbml.diagnoseWorkspace`'s to report, and don't make its importers' imports errors here.
 - **It recovers.** A bad item is reported and left out of the model, and the rest still resolves. `resolve` also takes the tree `dbml.diagnose` recovered, so an editor can show syntax and semantic errors together.
 
@@ -307,7 +332,7 @@ const text = stringify(doc, { indent: "\t" });
 
 ## Differences from @dbml/core
 
-`@parser-kit/dbml` follows `@dbml/core` 13.1.1's `dbmlv2` parser, not its docs, where the two disagree. Its differential test runs the whole corpus, the malformed inputs and over 800 generated mutants through both parsers. These are the deliberate differences, all syntactic edge cases:
+`@parser-kit/dbml` follows `@dbml/core` 13.1.1's `dbmlv2` parser, not its docs, where the two disagree. Its differential test runs the whole corpus, the malformed inputs and over 800 generated mutants through both parsers. These are the deliberate differences, mostly syntactic edge cases:
 
 **Semantic checks are left to `resolve()`.** `@dbml/core` validates as part of parsing; `dbml.parse` and `dbml.diagnose` don't, so they accept documents core rejects for duplicate names or settings (`[unique, unique]`), unknown tables or columns in refs, empty tables, records whose field count differs from the column list, colors that aren't 3- or 6-digit hex (`#3a5x`), and so on. [`resolve()`](#resolving) reports those.
 
@@ -340,28 +365,30 @@ const text = stringify(doc, { indent: "\t" });
 
 **Model details:** an empty note is `""` here (core: `null`), and index fields keep their source order.
 
+**Records warnings:** a date or timestamp in a key is keyed by its text here; core keys it by its ISO form, so `'2020-01-01'` and `'1/1/2020'`, or `'2020-01-01 10:00:00'` and `'2020-01-01T10:00:00'`, repeat a key there but not here. A leading empty field (`, 2, 3`) draws its warning at the field here, at the row's start; core puts it at the end of the row before. A trailing empty field (`2,`) in a ref or primary key column draws its warning at the field here, one per row; core puts it at the records block's `{`, once for all such rows in the block. Date and time texts in rarer ISO 8601 forms that core takes, through Luxon, draw a warning here: basic format (`20200101T1000`), week and ordinal dates (`2020-W01-1`, `2020-123`), a comma fraction (`10:20:30,5`), an extended year (`+002020-01-01`) and a bracketed zone (`…[Europe/Paris]`). Core reports no infos at all once it finds most errors in a document (an unknown name, a duplicate, conflicting settings); `resolve` still returns the warnings of every field and row that isn't at fault. A bare `True` or `False` in an enum column is compared with the members as `true` / `false` here (the parser folds it); core compares it as written. In a workspace, records for an imported table whose enum the file doesn't import draw no enum warning here (the file doesn't see the enum); core links the column through the table's own file and checks the value. And core still checks the values of some records blocks it, like `resolve`, rejects; `resolve` draws no warnings there.
+
 ## Not yet supported
 
 - Architecture files (front matter with `diagram_type: arch`): the front matter is read, the elements are an error.
-- `@dbml/core`'s warnings, such as a records value that doesn't fit its column's type, a `null` in a `not null` column, or a repeated primary key value.
+- Warnings for a ref whose operator doesn't fit its columns (a nullable column under `>`, a unique one under `<`), which `@dbml/core`'s compiler also reports as infos.
 - Keeping comments in the AST.
 
 ## Benchmarks
 
-Measured with vitest bench against `@dbml/core` 12.1.0 and `@dbml/parse` 12.1.0, on Node 22 in a shared cloud container; each range is three runs (the generated schemas' times are the fastest run and the committed baseline). Absolute numbers moved by up to a third between runs (the committed `bench-baseline.json` is one of the slower ones), so trust the ratios.
+Measured with vitest bench against `@dbml/core` 13.1.1 and `@dbml/parse` 13.1.1, on Node 22.24 in a shared cloud container (4 vCPUs, Intel Xeon @ 2.10 GHz). Each range covers three runs, and the committed `bench-baseline.json` is the second. Absolute numbers move between runs and machines, so trust the ratios.
 
 | Input | `@parser-kit/dbml` | vs `@dbml/parse` (lex + parse) | vs `@dbml/core` `Parser.parse` (full) |
 |---|---|---|---|
-| Whole corpus (107 documents, 23.1 KB) | 163–205 ops/s | 1.9–2.1× faster | 18–22× faster |
-| Six realistic schemas (10.7 KB) | 442–482 ops/s | 1.8–2.4× faster | 14–16× faster |
-| Generated, 1,035 lines (23 KB) | 5.6 ms | 2.0–2.5× faster | 10–13× faster |
-| Generated, 5,052 lines (115 KB) | 24.9–33.9 ms | 2.0–2.1× faster | 12–14× faster |
-| Generated, 20,090 lines (463 KB) | 104–135 ms | 1.9–2.2× faster | 15–17× faster |
+| Whole corpus (120 documents, 26.2 KB) | 135–145 ops/s | 1.8–1.9× faster | 19–21× faster |
+| Six realistic schemas (10.7 KB) | 409–460 ops/s | 1.9–2.0× faster | 16–18× faster |
+| Generated, 1,035 lines (23 KB) | 5.4–7.7 ms | 1.9–2.2× faster | 8.5–13× faster |
+| Generated, 5,052 lines (115 KB) | 26.9–31.0 ms | 1.9–2.1× faster | 13–15× faster |
+| Generated, 20,090 lines (463 KB) | 109–122 ms | 1.9–2.3× faster | 16–17× faster |
 
-- **Like for like** is the `@dbml/parse` column: its compiler's lex and parse stage, which builds a syntax tree and collects syntax errors but doesn't validate or bind. The bench skips that stage's front-matter re-lex, which a real `@dbml/core` call pays, so the ratio there is conservative (about 1.3–1.6× larger without the skip).
+- **Like for like** is the `@dbml/parse` column: its compiler's lex and parse stage, which builds a syntax tree and collects syntax errors but doesn't validate or bind. The bench skips that stage's front-matter re-lex, which a real `@dbml/core` call pays, so the ratio there is conservative.
 - **`Parser.parse`** is what a `@dbml/core` user calls. It also validates, binds and builds its model, so it is not like for like; it is shown for scale.
-- **Cost per KB** is about 195–295 µs in the runs above, flat from 23 KB to 463 KB. A separate run that kept doubling the generated schema found it flat up to 1.86 MB, and a single string or backtick expression linear up to 2 MB (the committed bench stops at 463 KB and 500 KB).
-- **`diagnose`** costs what `parse` costs on valid input, and is about 2× faster than `@dbml/parse`'s recovering parse stage on input with errors.
+- **Cost per KB** is about 230–330 µs in the runs above, flat from 23 KB to 463 KB. On a single long string or backtick expression (about 500 KB each in the bench), the two parsers are about even.
+- **`diagnose`** costs what `parse` costs on valid input, and is about 1.6–2.4× faster than `@dbml/parse`'s recovering parse stage on input with syntax errors.
 
 From a clone of the repository root: `pnpm vitest bench --run packages/dbml/bench`.
 

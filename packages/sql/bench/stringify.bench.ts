@@ -15,9 +15,6 @@ const { stringify } = postgres;
 // `sqlify` writes one line with every name quoted, so it is closest to
 // compact mode (`width: Infinity`, the default). Pretty mode (`width: 80`)
 // measures the layout's fits() scans on top of that.
-//
-// The groups were added after `bench-baseline.json` was last saved, so until
-// the next `pnpm bench:save` `pnpm bench:compare` shows them without a delta.
 
 const nodeParser = new Parser();
 const opt = { database: "PostgreSQL" };
@@ -71,10 +68,10 @@ for (const sql of QUERIES) {
   }
 }
 
-// The count is in the group name, as in `postgres.bench.ts`: the set grows as
-// statement families get printers, and a grown set is a new group to
-// `pnpm bench:compare` rather than a false delta.
-describe(`stringify vs sqlify (${ours.length} statements)`, () => {
+// The group name carries no count (see CONTRIBUTING.md): the set grows as
+// statement families get printers, and `pnpm bench:compare` then shows the
+// grown set as a delta on the same row until the baseline is refreshed.
+describe("stringify vs sqlify", () => {
   bench("@parser-kit/sql stringify (compact)", () => {
     for (const stmt of ours) stringify(stmt);
   });

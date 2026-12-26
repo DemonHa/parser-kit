@@ -73,7 +73,9 @@ The layout below is where code goes; a new construct follows it.
   `@dbml/core` live here too: `differential.test.ts` (the parser's verdicts,
   and the models on a common shape: `projection.ts` maps `resolve()`'s model,
   `core-projection.ts` core's) and `resolve.differential.test.ts` (`resolve()`
-  against core's validator), which share `differential-shared.ts`.
+  against core's validator, and its warnings against core's infos through
+  `coreInfos`, on `RECORDS_WARNINGS` and the corpus), which share
+  `differential-shared.ts`.
 - `bench/` — comparisons against `@dbml/core` (its full `Parser.parse`) and
   `@dbml/parse` (its lex + parse stage alone); `incumbent.ts` says what each
   one measures, `generate.ts` builds the large schemas. `bench-baseline.json`
@@ -158,17 +160,21 @@ fixtures reach the tarball.
   its first line break after a value (`forParsing`). Neither may fire on a
   valid document. `parse` must still
   throw exactly `diagnose`'s first error; the parity harness checks it.
-- **Semantic checks live in `resolve()`, never in the grammar.** It mirrors
-  the checks `@dbml/core`'s validator and model make, and no more: a check core
+- **Semantic checks live in `resolve()`, never in the grammar.** It mirrors the
+  checks `@dbml/core`'s validator and model make, and no more: a check core
   doesn't make is out of scope. The differential tests hold it to core: every
   `CORPUS` document resolves with no errors to core's model; every `SEMANTIC`
   document (`corpus.ts`: valid syntax, one validator error, tagged with core's
   code) is rejected by both; and every corpus mutant this package parses gets
-  the same verdict from `resolve()` as from core, apart from the mutants
-  listed under a parse-level known difference. A new check adds a `SEMANTIC`
-  entry and a test in `resolve.test.ts`. A bad item is reported and left out of
-  the model, and resolution goes on. The model holds no AST references: each
-  entity has `source: { path, span }`.
+  the same verdict from `resolve()` as from core, apart from the mutants listed
+  under a parse-level known difference. A new check adds a `SEMANTIC` entry and
+  a test in `resolve.test.ts`. `resolve()` also mirrors the infos `@dbml/core`'s
+  compiler reports about records values, keys and refs, as `warnings`; a new
+  warning adds a `RECORDS_WARNINGS` case (`corpus.ts`) rather than a
+  `SEMANTIC` entry, and the differential compares them with core's
+  (`coreInfos`), apart from the pinned `RECORDS_WARNING_DIFFERENCES`. A bad
+  item is reported and left out of the model, and resolution goes on. The
+  model holds no AST references: each entity has `source: { path, span }`.
 - **Error messages.** Parse errors use the core style, `Expected X but found Y`,
   with readable displays (`"Table"`, `a column type`, …). Semantic errors
   from `resolve()` state the problem plainly instead (`Table "users" is defined

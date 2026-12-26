@@ -2,7 +2,7 @@ import { ParseError, type Position, type Span } from "@parser-kit/core";
 import type { DbmlDocument, Element, Ident, QualifiedName, Use } from "../ast";
 import type { DbmlFile, DbmlWorkspace, FileError } from "../workspace";
 import type { DbmlModel } from "./model";
-import { type DeclarationKind, type FileScope, resolveWith } from "./resolve";
+import { type DeclarationKind, type FileScope, once, resolveWith } from "./resolve";
 
 // Resolving a workspace, as `@dbml/core`'s `parseDbmlProject` does. Each file
 // sees its own declarations and what its `use` / `reuse` statements import:
@@ -86,7 +86,11 @@ const ownAlias = (element: Declaration): Ident | null =>
 const display = (schema: string, name: string) => `"${schema === PUBLIC ? "" : `${schema}.`}${name}"`;
 
 /** Resolves a loaded workspace: the entry file's model, and the semantic errors of every file. */
-export function resolveWorkspace(workspace: DbmlWorkspace): { model: DbmlModel; errors: FileError[] } {
+export function resolveWorkspace(workspace: DbmlWorkspace): {
+  model: DbmlModel;
+  errors: FileError[];
+  warnings: FileError[];
+} {
   const files = new Map(workspace.files.map((file) => [file.path, file]));
   const errors: FileError[] = [];
   const fail = (path: string, msg: string, span: Span) =>
@@ -268,6 +272,9 @@ export function resolveWorkspace(workspace: DbmlWorkspace): { model: DbmlModel; 
   }
 
   const results = new Map<string, { model: DbmlModel; errors: FileError[] }>();
+  // Each file's warnings, filled by every file's pass (see `warn`), then
+  // deduplicated and sorted once all have run.
+  const warningsOf = new Map(workspace.files.map((file) => [file.path, [] as FileError[]]));
   const conflicts: { file: DbmlFile; origin: string; msg: string; start: Position }[] = [];
   for (const file of workspace.files) {
     const own: FileError[] = [];
@@ -310,7 +317,16 @@ export function resolveWorkspace(workspace: DbmlWorkspace): { model: DbmlModel; 
         return entry && scope.some((candidate) => candidate.element === entry.element) ? primary(entry.element) : null;
       },
     };
-    const model = resolveWith(merged(file, scope, own), report, fileScope);
+    // A file's records are checked in every file that brings them: the file
+    // they are written in reports their values and keys. A foreign key
+    // warning comes from whichever file sees the ref, and goes to the file of
+    // the field it points at, as in `@dbml/core`.
+    const warn = (msg: string, span: Span, fk?: boolean) => {
+      const path = pathOf(span.start);
+      if (path !== null && (path === file.path || fk))
+        warningsOf.get(path)?.push({ path, error: new ParseError(msg, span.start, span.end) });
+    };
+    const model = resolveWith(merged(file, scope, own), report, fileScope, warn);
     results.set(file.path, { model, errors: own });
   }
 
@@ -364,6 +380,11 @@ export function resolveWorkspace(workspace: DbmlWorkspace): { model: DbmlModel; 
   return {
     model: entry ? results.get(entry.path)!.model : emptyModel(),
     errors: workspace.files.flatMap((file) => results.get(file.path)!.errors),
+    warnings: workspace.files.flatMap((file) =>
+      once(warningsOf.get(file.path)!.map(({ error }) => error))
+        .sort((a, b) => a.start.row - b.start.row || a.start.col - b.start.col)
+        .map((error) => ({ path: file.path, error })),
+    ),
   };
 
   /**

@@ -63,12 +63,31 @@ import type {
 
 const PUBLIC = "public";
 
-/** Resolves a parsed document: its model, and the semantic errors in source order. */
-export function resolveDocument(doc: DbmlDocument): { model: DbmlModel; errors: ParseError[] } {
+/**
+ * `warnings` with a repeat (the same message at the same place: a column that
+ * is `pk` and in a `pk` index, or a workspace file's passes) left out.
+ */
+export const once = <T extends { start: Position; msg: string }>(warnings: T[]): T[] => {
+  const seen = new Set<string>();
+  return warnings.filter(({ start, msg }) => {
+    const id = `${start.row}:${start.col}:${msg}`;
+    return !seen.has(id) && Boolean(seen.add(id));
+  });
+};
+
+/** Resolves a parsed document: its model, and the semantic errors and the warnings, each in source order. */
+export function resolveDocument(doc: DbmlDocument): {
+  model: DbmlModel;
+  errors: ParseError[];
+  warnings: ParseError[];
+} {
   const errors: ParseError[] = [];
-  const model = resolveWith(doc, (msg, span) => errors.push(new ParseError(msg, span.start, span.end)));
-  errors.sort((a, b) => a.start.row - b.start.row || a.start.col - b.start.col);
-  return { model, errors };
+  const warnings: ParseError[] = [];
+  const into = (list: ParseError[]) => (msg: string, span: Span) =>
+    list.push(new ParseError(msg, span.start, span.end));
+  const model = resolveWith(doc, into(errors), undefined, into(warnings));
+  for (const list of [errors, warnings]) list.sort((a, b) => a.start.row - b.start.row || a.start.col - b.start.col);
+  return { model, errors, warnings: once(warnings) };
 }
 
 /** Kinds of declaration a name may refer to across files. */
@@ -98,11 +117,17 @@ export interface FileScope {
   ): { schema: string | null; name: string } | null | undefined;
 }
 
-/** Resolves `doc`, reporting through `report`; with a `scope`, as one file of a workspace. */
-export const resolveWith = (doc: DbmlDocument, report: Report, scope?: FileScope): DbmlModel =>
-  new Resolver(doc, report, scope).run();
+/**
+ * Resolves `doc`, reporting errors through `report` and warnings (what
+ * `@dbml/core`'s compiler reports as infos: records values that don't fit
+ * their column, repeated or missing keys, refs to values that aren't there)
+ * through `warn`, flagging ref warnings, which a workspace takes from any
+ * file; with a `scope`, as one file of a workspace.
+ */
+export const resolveWith = (doc: DbmlDocument, report: Report, scope?: FileScope, warn: Report = () => {}): DbmlModel =>
+  new Resolver(doc, report, scope, warn).run();
 
-export type Report = (msg: string, span: Span) => void;
+export type Report = (msg: string, span: Span, fk?: boolean) => void;
 
 /**
  * A copy of an AST value or span, so the model shares no object with the tree:
@@ -157,6 +182,10 @@ class Resolver {
    * Metadata only by the same schema.
    */
   private readonly stickies = new Map<string, { note: ModelStickyNote; schema: string }>();
+  /** Each table's records rows that take part in key and FK checks (none with an error), with their values. */
+  private readonly keyRows = new Map<ModelTable, KeyRow[]>();
+  /** Primary key indexes made from two or more `pk` columns, and the columns that lost their `pk` flag to one. */
+  private readonly madePk = new WeakSet<object>();
   /** Every schema a table, an enum or a sticky note was written in, and `public`. */
   private readonly schemaNames = new Set<string>([PUBLIC]);
 
@@ -164,6 +193,7 @@ class Resolver {
     private readonly doc: DbmlDocument,
     private readonly report: Report,
     private readonly scope?: FileScope,
+    private readonly warn: Report = () => {},
   ) {}
 
   /** The source of an entity at `span`, in this resolution's file. */
@@ -221,6 +251,13 @@ class Resolver {
       stickyNotes: this.stickyNotes(of("stickyNote")),
       diagramViews: this.diagramViews(of("diagramView")),
     };
+    checkKeys(
+      built.map((entry) => entry.table),
+      model.refs,
+      (table) => this.keyRows.get(table) ?? [],
+      this.madePk,
+      this.warn,
+    );
     for (const metadata of of("metadata")) this.applyMetadata(metadata);
     // A single document's imports aren't loaded: each is reported, and the
     // rest resolves as if it imported nothing.
@@ -450,8 +487,11 @@ class Resolver {
     if (setting?.value.kind === "enumConstant") this.checkEnumValue(setting.value.path);
   }
 
-  /** An enum value (`e.a`, `s.e.a`), in a default or a records field, must name a declared enum and one of its values. */
-  private checkEnumValue(path: readonly Ident[]) {
+  /**
+   * An enum value (`e.a`, `s.e.a`), in a default or a records field, must name
+   * a declared enum and one of its values. True when it reported an error.
+   */
+  private checkEnumValue(path: readonly Ident[]): boolean {
     const member = path[path.length - 1]!;
     const enumName = path[path.length - 2]!;
     const schema = path.length === 3 ? path[0]!.value : null;
@@ -459,6 +499,8 @@ class Resolver {
     if (!found) this.report(`Enum ${display(schema, enumName.value)} does not exist`, enumName.span);
     else if (!found.values.some((value) => value.name === member.value))
       this.report(`Enum ${display(found.schema, found.name)} has no value "${member.value}"`, member.span);
+    else return false;
+    return true;
   }
 
   /** Repeated `Note` items in a body: one is allowed. */
@@ -556,7 +598,7 @@ class Resolver {
       const pk = items.filter((item): item is Column => item.type === "column" && isPk(item));
       const names = [...new Set(pk.map((column) => column.name.value))];
       if (names.length < 2) return result;
-      result.push({
+      const made: ModelIndex = {
         columns: names.map((name) => ({ kind: "column", value: name, order: null })),
         name: null,
         type: null,
@@ -564,9 +606,14 @@ class Resolver {
         pk: true,
         note: null,
         source: this.source(span),
-      });
+      };
+      result.push(made);
+      this.madePk.add(made);
       for (const column of table.columns)
-        if (column.partial === partial && names.includes(column.name)) column.pk = false;
+        if (column.partial === partial && names.includes(column.name)) {
+          column.pk = false;
+          this.madePk.add(column);
+        }
       return result;
     };
     table.indexes = [
@@ -658,8 +705,12 @@ class Resolver {
     }
 
     for (const { records, entry } of blocks) {
+      // A field or row with an error of its own draws no warnings. (`@dbml/core` reports no infos at all once
+      // most errors are found; here only the field or row at fault is quiet.)
+      const quiet = new Set<object>();
       for (const row of records.rows)
-        for (const field of row.fields) if (field.kind === "enumConstant") this.checkEnumValue(field.path);
+        for (const field of row.fields)
+          if (field.kind === "enumConstant" && this.checkEnumValue(field.path)) quiet.add(field);
       if (!entry) continue;
       const { table } = entry;
       if (table.records) {
@@ -690,7 +741,7 @@ class Resolver {
       const byName = new Map(table.columns.map((column) => [column.name, column]));
       // A block that lists no columns is left out by `@dbml/core`, its rows unchecked.
       for (const row of records.rows)
-        if (columns.length > 0 && row.fields.length !== columns.length)
+        if (columns.length > 0 && row.fields.length !== columns.length && quiet.add(row))
           this.report(
             `This row has ${row.fields.length} ${row.fields.length === 1 ? "value" : "values"} for ${columns.length} ${columns.length === 1 ? "column" : "columns"}`,
             row.span,
@@ -699,12 +750,26 @@ class Resolver {
         columns,
         rows: records.rows.map((row) => ({
           fields: copy(row.fields),
-          values: row.fields.map((field, index) => recordValue(field, byName.get(columns[index] ?? ""))),
+          values: row.fields.map((field, index) => {
+            const column = byName.get(columns[index] ?? "");
+            const members = column?.type.enum && this.enums.get(key(column.type.enum.schema, column.type.enum.name));
+            const warn = quiet.has(row) || quiet.has(field) ? undefined : (msg: string) => this.warn(msg, field.span);
+            return recordValue(field, column, warn, members ? members.values.map((value) => value.name) : []);
+          }),
           source: this.source(row.span),
         })),
         source: this.source(records.span),
       };
       table.records = block;
+      this.keyRows.set(
+        table,
+        records.rows.flatMap((row, index) =>
+          // A row with an error anywhere, like one with the wrong field count, takes no part in key and ref checks.
+          quiet.has(row) || row.fields.some((field) => quiet.has(field))
+            ? []
+            : [{ fields: row.fields, values: block.rows[index]!.values, block: records.span }],
+        ),
+      );
     }
   }
 
@@ -1387,8 +1452,83 @@ const TIME_TYPES = words("time,timetz,time with time zone,time without time zone
 const TRUE_TEXTS = words("true,yes,y,t,1");
 const FALSE_TEXTS = words("false,no,n,f,0");
 
-/** A records field read against its column, as `@dbml/core` reads it (see `ModelRecordValue`). */
-const recordValue = (field: RecordField, column: ModelColumn | undefined): ModelRecordValue => {
+const SERIAL_TYPES = words("serial,smallserial,bigserial");
+
+// The texts `@dbml/core` (through Luxon) takes as a date or time: its own
+// formats, then ISO 8601's extended forms. Basic format, week and ordinal
+// dates, comma fractions, extended years and bracketed zones are left out (see
+// the README).
+const MONTHS = "jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec";
+// Luxon's format offset (`ZZ`: `+5`, `+05:30`, no `Z`) and ISO's (`Z`, `+05`, `+0530`).
+const CLOCK = "(?<h>\\d\\d):(?<mi>\\d\\d):(?<s>\\d\\d)(?:\\.(?<f>\\d{3}))?(?:[+-]\\d\\d?(?::\\d\\d)?)?";
+const ISO_CLOCK =
+  "(?<h>\\d\\d)(?::(?<mi>\\d\\d)(?::(?<s>\\d\\d)(?:\\.(?<f>\\d{1,30}))?)?)?(?:z|[+-]\\d\\d(?::?\\d\\d)?)?";
+const DATE = "(?<y>\\d{4})-(?<m>\\d\\d)-(?<d>\\d\\d)";
+const DATETIME_FORMS = [
+  CLOCK,
+  DATE,
+  "(?<m>\\d\\d?)/(?<d>\\d\\d?)/(?<y>\\d{4})",
+  `(?<d>\\d\\d?) (?<mon>${MONTHS}) (?<y>\\d{4})`,
+  `(?<mon>${MONTHS}) (?<d>\\d\\d?), (?<y>\\d{4})`,
+  `${DATE} ${CLOCK}`,
+  `(?<y>\\d{4})(?:-(?<m>\\d\\d)(?:-(?<d>\\d\\d))?)?(?:T${ISO_CLOCK})?`,
+  ISO_CLOCK,
+].map((form) => new RegExp(`^${form}$`, "i"));
+
+/** The days in `month` of `year`, on the proleptic Gregorian calendar (year 0 is a leap year), as Luxon counts them. */
+const daysIn = (year: number, month: number) =>
+  month === 2
+    ? year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
+      ? 29
+      : 28
+    : 30 + ((month + (month >> 3)) & 1);
+
+/** Whether `@dbml/core` reads `text` as a date or time: a known form, with a real date and a clock time (24:00 allowed). */
+const isDatetime = (text: string) =>
+  DATETIME_FORMS.some((form) => {
+    const parts = form.exec(text)?.groups;
+    if (!parts) return false;
+    const month = parts.mon ? MONTHS.split("|").indexOf(parts.mon.toLowerCase()) + 1 : Number(parts.m ?? 1);
+    const day = Number(parts.d ?? 1);
+    const [hour, minute, second] = [parts.h, parts.mi, parts.s].map((part) => Number(part ?? 0));
+    return (
+      month >= 1 &&
+      month <= 12 &&
+      day >= 1 &&
+      day <= daysIn(Number(parts.y ?? 2000), month) &&
+      (hour! < 24
+        ? minute! < 60 && second! < 60
+        : hour === 24 && !minute && !second && !/[1-9]/.test((parts.f ?? "").slice(0, 3)))
+    );
+  });
+
+const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
+
+/** A records field as a warning shows it: as written, cut to 40 characters. */
+const shown = (field: RecordField): string => {
+  const text =
+    field.kind === "string"
+      ? `'${field.value}'`
+      : field.kind === "number"
+        ? (field.raw ?? String(field.value))
+        : field.kind === "enumConstant"
+          ? field.path.map((part) => part.value).join(".")
+          : String("value" in field ? field.value : "");
+  return text.length > 40 ? `${text.slice(0, 40)}…` : text;
+};
+
+/**
+ * A records field read against its column, as `@dbml/core` reads it (see
+ * `ModelRecordValue`). With `warn`, it also reports what `@dbml/core`'s
+ * compiler reports as an info about the value, in the same order; `members`
+ * are an enum column's values.
+ */
+const recordValue = (
+  field: RecordField,
+  column: ModelColumn | undefined,
+  warn?: (msg: string) => void,
+  members: readonly string[] = [],
+): ModelRecordValue => {
   const name = column?.type.name ?? "";
   const key = name.toLowerCase().trim().replace(/\s+/g, " ");
   // `@dbml/core` links a column to its enum here only when the type is written unqualified (`e` or an alias).
@@ -1410,29 +1550,238 @@ const recordValue = (field: RecordField, column: ModelColumn | undefined): Model
                 : DATETIME_TYPES.has(key)
                   ? "datetime"
                   : name;
+  const col = `column "${column?.name}"`;
+  // A type's arguments, which `@dbml/core` doesn't see on an array type.
+  const args = column && column.type.arraySizes.length === 0 ? column.type.args : null;
+  const typeText = `${name}(${args?.join(",")})`;
+  const report = (msg: string) => warn?.(msg);
+  const Col = `Column "${column?.name}"`;
   if (field.kind === "expression") return { type: "expression", value: field.value };
   if (
     field.kind === "null" ||
     field.kind === "empty" ||
     (field.kind === "string" && field.value === "" && !STRING_TYPES.has(key))
-  )
+  ) {
+    const fallback = column?.default;
+    const noDefault =
+      !fallback ||
+      fallback.kind === "null" ||
+      String("value" in fallback ? fallback.value : "").toLowerCase() === "null";
+    if (column?.notNull && noDefault && !column.increment && !SERIAL_TYPES.has(key))
+      report(`${Col} is not null and has no default, so it can't be null here`);
     return { type, value: null };
+  }
   // The field's text: a literal's, or none for an enum value.
   const text = field.kind === "enumConstant" ? null : String(field.value);
   const asWritten: ModelRecordValue = text === null ? { type: "expression", value: "" } : { type, value: text };
-  if (isEnum) return { type, value: field.kind === "enumConstant" ? field.path[field.path.length - 1]!.value : text };
+  if (isEnum) {
+    const value = field.kind === "enumConstant" ? field.path[field.path.length - 1]!.value : text;
+    // `@dbml/core` takes only a string as an enum column's value here; `e.a` draws a warning too.
+    // A bare `true` / `false` counts by its name, as core reads an identifier.
+    // `@dbml/core` doesn't check an enum array's values (`e[]`).
+    if (
+      column.type.arraySizes.length === 0 &&
+      (!(field.kind === "string" || field.kind === "boolean") || !members.includes(String(field.value)))
+    )
+      report(`${shown(field)} is not a value of enum "${column.type.enum!.name}" (${col})`);
+    return { type, value };
+  }
   if (INTEGER_TYPES.has(key) || REAL_TYPES.has(key)) {
-    if (field.kind !== "number") return asWritten;
-    return { type, value: type === "integer" ? Math.floor(field.value) : field.value };
+    if (field.kind !== "number") {
+      report(`${Col} takes a number, not ${shown(field)}`);
+      return asWritten;
+    }
+    const number = field.value;
+    if (type === "integer" && !Number.isInteger(number)) report(`${Col} takes an integer, not ${shown(field)}`);
+    else if (type === "real" && args?.length) {
+      const [whole, fraction = ""] = String(number).replace(/^-/, "").split(".");
+      const precision = Number(args[0]);
+      const scale = args.length > 1 ? Number(args[1]) : 0;
+      const digits = whole!.length + fraction.length;
+      if (digits > precision)
+        report(`${number} has ${plural(digits, "digit")}; ${col} (${typeText}) takes at most ${precision}`);
+      else if (fraction.length > scale)
+        report(
+          `${number} has ${plural(fraction.length, "decimal place")}; ${col} (${typeText}) takes at most ${scale}`,
+        );
+    }
+    return { type, value: type === "integer" ? Math.floor(number) : number };
   }
   if (BOOL_TYPES.has(key)) {
-    if (field.kind === "boolean") return { type, value: field.value };
-    if (field.kind === "number")
-      return field.value === 0 || field.value === 1 ? { type, value: field.value === 1 } : asWritten;
     const lower = text?.toLowerCase() ?? "";
-    return TRUE_TEXTS.has(lower) ? { type, value: true } : FALSE_TEXTS.has(lower) ? { type, value: false } : asWritten;
+    const value =
+      field.kind === "boolean"
+        ? field.value
+        : field.kind === "number"
+          ? field.value === 0 || field.value === 1
+            ? field.value === 1
+            : null
+          : field.kind === "string" && TRUE_TEXTS.has(lower)
+            ? true
+            : field.kind === "string" && FALSE_TEXTS.has(lower)
+              ? false
+              : null;
+    // `@dbml/core` reads only an unsigned 0 or 1 as a boolean: `-0` and `+1` draw a warning, kept as read here.
+    if (value === null || (field.kind === "number" && /^[+-]/.test(field.raw ?? "")))
+      report(`${Col} takes a boolean, not ${shown(field)}`);
+    if (value === null) {
+      return asWritten;
+    }
+    return { type, value };
+  }
+  if (DATETIME_TYPES.has(key)) {
+    if (field.kind !== "string" || !isDatetime(field.value)) report(`${Col} takes a date or time, not ${shown(field)}`);
+    return asWritten;
+  }
+  if (STRING_TYPES.has(key)) {
+    if (text === null) report(`${Col} takes a string, not ${shown(field)}`);
+    else {
+      const max = Number(args?.[0]);
+      const bytes = new TextEncoder().encode(text).length;
+      if (max && bytes > max) {
+        const value = field.kind === "string" ? shown(field) : text;
+        report(`${value} is ${bytes} bytes; ${col} (${typeText}) takes at most ${max}`);
+      }
+    }
   }
   return asWritten;
+};
+
+// --- Keys in records ---
+
+/** A records row that takes part in key checks; `block` is its records block's span (the AST's, which a workspace can place). */
+type KeyRow = { fields: RecordField[]; values: ModelRecordValue[]; block: Span };
+
+/** A ref side's bounds as `@dbml/core` reads its cardinality: `*` is one or more. */
+const bounds = (cardinality: Cardinality): [number, number | "*"] => [
+  cardinality[0] === "0" ? 0 : 1,
+  cardinality.endsWith("*") ? "*" : 1,
+];
+
+/**
+ * What `@dbml/core`'s compiler reports as infos about records against keys
+ * and refs, as warnings: primary key columns left out, `null` in a primary
+ * key, a key value in more than one row, and ref values that are `null` or
+ * that the other side's records don't have. It follows core's rules (its
+ * `validateRecords`), quirks included: see the README. `rowsOf` gives a
+ * table's rows that take part (none with an error), and `madePk`
+ * the primary key indexes the model made of two or more `pk` columns, with
+ * the columns that lost their flag to them.
+ */
+const checkKeys = (
+  tables: readonly ModelTable[],
+  refs: readonly ModelRef[],
+  rowsOf: (table: ModelTable) => KeyRow[],
+  madePk: WeakSet<object>,
+  warn: Report,
+) => {
+  /** Each column's value in a row, as core keys it: missing or `null` takes the default, and `e.a` keeps none. */
+  const values = (table: ModelTable, row: KeyRow, columns: readonly ModelColumn[]) =>
+    columns.map((column) => {
+      const index = table.records!.columns.indexOf(column.name);
+      const value =
+        index < 0 ? undefined : row.fields[index]!.kind === "enumConstant" ? null : row.values[index]!.value;
+      return value == null && column.default ? ("value" in column.default ? column.default.value : null) : value;
+    });
+  /** Whether one of `columns` is `null` or missing in a row, with no default. */
+  const empty = (table: ModelTable, row: KeyRow, columns: readonly ModelColumn[]) =>
+    values(table, row, columns).some((value, index) => value == null && !columns[index]!.default);
+  /** The fields a warning is at: the columns' own in the row, or else every field. */
+  const at = (table: ModelTable, row: KeyRow, columns: readonly ModelColumn[]) => {
+    const own = columns.flatMap((column) => row.fields[table.records!.columns.indexOf(column.name)] ?? []);
+    return own.length > 0 ? own : row.fields;
+  };
+  /** One item as it is, or more in parentheses. */
+  const tuple = (list: string[]) => (list.length === 1 ? list[0]! : `(${list.join(", ")})`);
+  const names = (table: ModelTable, columns: readonly ModelColumn[]) =>
+    tuple(columns.map((column) => display(table.schema, `${table.name}.${column.name}`)));
+  const shownKey = (table: ModelTable, row: KeyRow, columns: readonly ModelColumn[]) =>
+    tuple(values(table, row, columns).map((value) => JSON.stringify(value ?? null)));
+  /** Rows whose `key` repeats another's, `null` or missing in `required` aside. */
+  const duplicates = (table: ModelTable, key: ModelColumn[], required: ModelColumn[], rows: KeyRow[], what: string) => {
+    const groups = new Map<string, KeyRow[]>();
+    for (const row of rows) {
+      if (empty(table, row, required)) continue;
+      const id = shownKey(table, row, key);
+      groups.set(id, [...(groups.get(id) ?? []), row]);
+    }
+    for (const group of groups.values())
+      if (group.length > 1)
+        for (const row of group)
+          for (const field of at(table, row, key))
+            warn(`${what} ${names(table, key)} is ${shownKey(table, row, key)} in more than one row`, field.span);
+  };
+  for (const table of tables) {
+    const rows = rowsOf(table);
+    if (rows.length === 0) continue;
+    const byName = new Map(table.columns.map((column) => [column.name, column]));
+    const indexed = (pick: "pk" | "unique") =>
+      table.indexes
+        .filter((index) => index[pick] && !madePk.has(index))
+        .map((index) => index.columns.flatMap((column) => byName.get(column.value) ?? []));
+    for (const key of [
+      ...table.columns.filter((column) => column.pk || madePk.has(column)).map((column) => [column]),
+      ...indexed("pk"),
+    ]) {
+      const left = key.filter(
+        (column) => !table.records!.columns.includes(column.name) && !column.increment && !column.default,
+      );
+      if (left.length > 0) {
+        warn(`Primary key ${names(table, left)} is left out of the records, with no default`, rows[0]!.block);
+        continue;
+      }
+      const required = key.filter((column) => !column.increment && !column.default);
+      for (const row of rows)
+        if (empty(table, row, required))
+          for (const field of at(table, row, required))
+            warn(`Primary key ${names(table, required)} can't be null`, field.span);
+      if (!key.some((column) => column.increment)) duplicates(table, key, required, rows, "Primary key");
+    }
+    for (const key of [
+      ...table.columns.filter((column) => column.unique).map((column) => [column]),
+      ...indexed("unique"),
+    ])
+      duplicates(table, key, key, rows, "Unique");
+  }
+  /** One side's rows against the other's, by core's rules for a ref's side `own` against `theirs`. */
+  const check = (
+    table: ModelTable,
+    columns: ModelColumn[],
+    other: ModelTable,
+    otherColumns: ModelColumn[],
+    own: [number, number | "*"],
+    theirs: [number, number | "*"],
+  ) => {
+    const present = new Set(rowsOf(other).map((row) => shownKey(other, row, otherColumns)));
+    for (const row of rowsOf(table)) {
+      const msg = empty(table, row, columns)
+        ? theirs[0] === 0
+          ? null
+          : `Ref: ${names(table, columns)} can't be null (it refers to ${names(other, otherColumns)})`
+        : (theirs[1] === "*" && own[0] === 0 && own[1] === "*") || present.has(shownKey(table, row, columns))
+          ? null
+          : `Ref: ${names(table, columns)} is ${shownKey(table, row, columns)}, which ${names(other, otherColumns)} doesn't have`;
+      if (msg !== null) for (const field of at(table, row, columns)) warn(msg, field.span, true);
+    }
+  };
+  // `@dbml/core` doesn't find a table outside `public` that has no records block: such a ref goes unchecked.
+  const byKey = new Map(
+    tables
+      .filter((table) => table.records || table.schema === PUBLIC)
+      .map((table) => [key(table.schema, table.name), table]),
+  );
+  for (const ref of refs) {
+    // Core orders an inline ref's ends as (referenced, own column).
+    const [first, second] = ref.inline ? [ref.endpoints[1], ref.endpoints[0]] : ref.endpoints;
+    const a = byKey.get(key(first.schema, first.table));
+    const b = byKey.get(key(second.schema, second.table));
+    if (!a || !b) continue;
+    const aColumns = first.columns.flatMap((name) => a.columns.find((column) => column.name === name) ?? []);
+    const bColumns = second.columns.flatMap((name) => b.columns.find((column) => column.name === name) ?? []);
+    const [x, y] = [bounds(first.relation), bounds(second.relation)];
+    if (!((x[1] === 1 && y[0] === 0) || (x[1] !== "*" && y[1] !== "*"))) check(a, aColumns, b, bColumns, x, y);
+    if (!(y[1] === 1 && x[0] === 0)) check(b, bColumns, a, aColumns, y, x);
+  }
 };
 
 // --- Helpers ---

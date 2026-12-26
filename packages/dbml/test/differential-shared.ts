@@ -622,3 +622,144 @@ export const coreWorkspace = (sample: WorkspaceSample): { missing: string[]; bro
     return { missing, broken: [...broken].sort() };
   }
 };
+
+// --- Records warnings ---
+
+/**
+ * The kinds of records warning, by the start of `@dbml/core`'s info message
+ * (its compiler reports them as infos, code 3085) and by this package's
+ * wording: values, keys and foreign keys. `coreInfos` throws on any other
+ * message, so a kind this list misses fails loudly.
+ */
+const WARNING_KINDS: { kind: string; core: RegExp; ours: RegExp }[] = [
+  { kind: "notNull", core: /^NULL not allowed for NOT NULL column/, ours: /is not null and has no default/ },
+  { kind: "enum", core: /^Invalid enum value/, ours: /is not a value of enum/ },
+  { kind: "numeric", core: /^Invalid numeric value/, ours: /takes a number, not/ },
+  { kind: "integer", core: /^Invalid integer value/, ours: /takes an integer, not/ },
+  { kind: "precision", core: /^Numeric value .* exceeds precision/, ours: / digits?; column / },
+  { kind: "scale", core: /^Numeric value .* exceeds scale/, ours: / decimal places?; column / },
+  { kind: "boolean", core: /^Invalid boolean value/, ours: /takes a boolean, not/ },
+  { kind: "datetime", core: /^Invalid datetime value/, ours: /takes a date or time, not/ },
+  { kind: "string", core: /^Invalid string value/, ours: /takes a string, not/ },
+  { kind: "length", core: /^String value for column .* exceeds maximum length/, ours: / bytes; column / },
+  {
+    kind: "missing",
+    core: /^(Composite )?PK: Columns? .* missing from record/,
+    ours: /^Primary key .* is left out of the records/,
+  },
+  { kind: "pkNull", core: /^NULL in (Composite )?PK: /, ours: /^Primary key .* can't be null$/ },
+  { kind: "duplicatePk", core: /^Duplicate (Composite )?PK: /, ours: /^Primary key .* in more than one row$/ },
+  { kind: "duplicateUnique", core: /^Duplicate (Composite )?UNIQUE: /, ours: /^Unique .* in more than one row$/ },
+  { kind: "fkNull", core: /^FK violation: .* must not be NULL$/, ours: /^Ref: .* can't be null \(it refers to / },
+  { kind: "fkMissing", core: /^FK violation: .* does not exist in /, ours: /^Ref: .* doesn't have$/ },
+];
+
+const kindOf = (message: string, side: "core" | "ours"): string => {
+  const found = WARNING_KINDS.find((entry) => entry[side].test(message));
+  if (!found) throw new Error(`no warning kind for ${side} message ${JSON.stringify(message)}`);
+  return found.kind;
+};
+
+/**
+ * `@dbml/core`'s records infos for `files` (the first is the entry), read
+ * through its own compiler (`Parser#DBMLCompiler`), as sorted
+ * `path|kind|line|column` keys (1-based), one per info: a multiset, so a
+ * warning that comes twice, or one that two merge into, shows. The compiler
+ * interprets every file, so an imported file's records may come more than
+ * once: an info at the same place with the same message counts once, as
+ * `resolve()` reports one.
+ */
+export const coreInfos = (files: Record<string, string>): string[] => {
+  const parser = new Parser() as Parser & {
+    DBMLCompiler: {
+      interpretProject(): {
+        getInfos(): {
+          code: number;
+          diagnostic: string;
+          filepath: { absolute: string };
+          nodeOrToken: { startPos: { line: number; column: number } };
+        }[];
+      };
+    };
+  };
+  for (const [path, text] of Object.entries(files)) parser.setDbmlSource(path, text);
+  const seen = new Set<string>();
+  const keys: string[] = [];
+  for (const info of parser.DBMLCompiler.interpretProject().getInfos()) {
+    // 3038: a ref whose operator doesn't fit its columns (a nullable column under `>`), which isn't a records warning.
+    if (info.code === 3038) continue;
+    if (info.code !== 3085) throw new Error(`unexpected @dbml/core info ${info.code}: ${info.diagnostic}`);
+    const { line, column } = info.nodeOrToken.startPos;
+    const key = `${info.filepath.absolute}|${kindOf(info.diagnostic, "core")}|${line + 1}|${column + 1}`;
+    if (seen.has(`${key}|${info.diagnostic}`)) continue;
+    seen.add(`${key}|${info.diagnostic}`);
+    keys.push(key);
+  }
+  return keys.sort();
+};
+
+/** This package's warnings as `coreInfos` keys, sorted, one per warning. */
+export const warningKeys = (warnings: readonly { path: string; error: ParseError }[]): string[] =>
+  warnings
+    .map(({ path, error }) => `${path}|${kindOf(error.msg, "ours")}|${error.start.row}|${error.start.col + 1}`)
+    .sort();
+
+/**
+ * Where `resolve()`'s warnings and `@dbml/core`'s infos differ on purpose, by
+ * `RECORDS_WARNINGS` document: keys (`coreInfos`' form, path `/main.dbml`)
+ * only this package has (`ours`), and only core has (`core`), one per
+ * warning, so a key that comes twice is listed twice. The differential
+ * checks each still holds, copy for copy, so an entry can't go stale.
+ */
+export const RECORDS_WARNING_DIFFERENCES: { document: string; reason: string; ours: string[]; core: string[] }[] = [
+  {
+    document: "not null without a default",
+    reason:
+      "A leading empty field (`, 2, 3`): the warning is the same, but here it is at the field, at the row's " +
+      "start; `@dbml/core` puts it at the end of the row before.",
+    ours: ["/main.dbml|notNull|14|3"],
+    core: ["/main.dbml|notNull|13|27"],
+  },
+  {
+    document: "a capitalized true or false as an enum member",
+    reason:
+      "A bare `True` / `False` in an enum column: `@dbml/core` compares the word as written with the members; the " +
+      "parse stream folds it to `true` / `false`, so here it matches a member `true` and not `False`.",
+    ours: ["/main.dbml|enum|12|9"],
+    core: ["/main.dbml|enum|12|3"],
+  },
+  {
+    document: "primary keys",
+    reason:
+      "A leading empty field (`, 4`) in a primary key column: the warning is the same, but here it is at the " +
+      "field, at the row's start; `@dbml/core` puts it at the end of the row before.",
+    ours: ["/main.dbml|pkNull|9|3"],
+    core: ["/main.dbml|pkNull|8|10"],
+  },
+  {
+    document: "trailing empty fields in ref and primary key columns",
+    reason:
+      "A trailing empty field (`2,`) in a ref or primary key column: here each draws its warning at the field; " +
+      "`@dbml/core` has no node for the field and puts the warning at the records block's `{`, where the " +
+      "warnings of all such rows in the block, the same message, come once.",
+    ours: ["/main.dbml|fkNull|17|5", "/main.dbml|fkNull|18|5", "/main.dbml|pkNull|22|5", "/main.dbml|pkNull|23|5"],
+    core: ["/main.dbml|fkNull|15|21", "/main.dbml|pkNull|20|18"],
+  },
+  {
+    document: "keys on dates, enums and defaults",
+    reason:
+      "A date or timestamp in a key: `@dbml/core` keys it by its ISO form, so `'2020-01-01'` and `'1/1/2020'` " +
+      "(or two spellings of one timestamp) are one value there; the model keeps the text, so here they are two.",
+    ours: [],
+    core: ["/main.dbml|duplicatePk|11|3", "/main.dbml|duplicatePk|12|3"],
+  },
+  {
+    document: "dates ISO and core read differently",
+    reason:
+      "ISO 8601 forms `@dbml/core` (through Luxon's `fromISO`) takes as a date or time and this package " +
+      "doesn't check for: basic format, week and ordinal dates, a comma fraction, an extended year and a " +
+      "bracketed zone. Here they draw a warning.",
+    ours: [5, 6, 7, 8, 9, 10].map((line) => `/main.dbml|datetime|${line}|3`),
+    core: [],
+  },
+];

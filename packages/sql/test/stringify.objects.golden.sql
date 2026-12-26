@@ -1051,7 +1051,7 @@ CREATE STATISTICS IF NOT EXISTS st ON (lower(a)), (a + b), b FROM s.t;
 CREATE STATISTICS ON a, b FROM t;
 
 -- CREATE STATISTICS (mcv) ON (a::int), (b) FROM t
-CREATE STATISTICS (mcv) ON (a::int), b FROM t;
+CREATE STATISTICS (mcv) ON (a::int), (b) FROM t;
 
 -- CREATE EVENT TRIGGER et ON ddl_command_start WHEN tag IN ('CREATE TABLE', 'DROP TABLE') AND x IN ('y') EXECUTE FUNCTION f()
 CREATE EVENT TRIGGER et ON ddl_command_start
