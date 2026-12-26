@@ -64,22 +64,8 @@ export const README_NOT_YET_SUPPORTED = [
   // COMMENT ON TYPE with a full type spelling.
   "COMMENT ON TYPE int[] IS 'x'",
   "COMMENT ON TYPE double precision IS 'x'",
-  // A parenthesised set operation as JSON_ARRAY's query.
-  "SELECT JSON_ARRAY((SELECT 1) UNION (SELECT 2))",
-  // INSERT … VALUES (…) followed by a set operation or a query tail.
-  "INSERT INTO t VALUES (1) UNION SELECT 2",
-  "INSERT INTO t VALUES (1) LIMIT 1",
-  // OPERATOR(…) in ORDER BY … USING and in an exclusion constraint's WITH.
-  "SELECT 1 FROM t ORDER BY a USING OPERATOR(pg_catalog.<)",
-  "CREATE TABLE t (c int, EXCLUDE USING gist (c WITH OPERATOR(pg_catalog.=)))",
-  // Field selection straight after a parameter.
-  "SELECT $1.f, $1.*",
-  // An unquoted reserved word as a field step in an assignment target.
-  "UPDATE t SET c.from = 1",
-  // SET col = (DEFAULT).
-  "UPDATE t SET c = (DEFAULT)",
-  // Operator-class options in an ON CONFLICT element.
-  "INSERT INTO t VALUES (1) ON CONFLICT ((a) ops (k = v)) DO NOTHING",
+  // A reserved word after the dot in an expression's dotted name or field selection.
+  "SELECT a.from, (b).select FROM t",
   // SET TIME ZONE INTERVAL(p) '…'.
   "SET TIME ZONE INTERVAL(2) '1 hour'",
   // A routine name @parser-kit/sql reserves after ON FUNCTION / COMMENT ON FUNCTION.

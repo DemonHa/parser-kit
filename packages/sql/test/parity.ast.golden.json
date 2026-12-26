@@ -24956,6 +24956,542 @@
     ]
   },
   {
+    "source": "INSERT INTO t VALUES (1), (2) INTERSECT VALUES (3) UNION SELECT 4 LIMIT 1;",
+    "ast": [
+      {
+        "kind": "insert",
+        "table": [
+          "t"
+        ],
+        "columns": null,
+        "source": {
+          "kind": "select",
+          "query": {
+            "kind": "setOp",
+            "op": "union",
+            "left": {
+              "kind": "setOp",
+              "op": "intersect",
+              "left": {
+                "kind": "values",
+                "rows": [
+                  [
+                    {
+                      "kind": "number",
+                      "value": 1,
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 22
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 23
+                        }
+                      }
+                    }
+                  ],
+                  [
+                    {
+                      "kind": "number",
+                      "value": 2,
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 27
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 28
+                        }
+                      }
+                    }
+                  ]
+                ],
+                "orderBy": null,
+                "limit": null,
+                "offset": null,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 14
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 29
+                  }
+                }
+              },
+              "right": {
+                "kind": "values",
+                "rows": [
+                  [
+                    {
+                      "kind": "number",
+                      "value": 3,
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 48
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 49
+                        }
+                      }
+                    }
+                  ]
+                ],
+                "orderBy": null,
+                "limit": null,
+                "offset": null,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 40
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 50
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 50
+                }
+              }
+            },
+            "right": {
+              "kind": "select",
+              "with_": null,
+              "recursive": false,
+              "distinct": false,
+              "columns": [
+                {
+                  "expr": {
+                    "kind": "number",
+                    "value": 4,
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 64
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 65
+                      }
+                    }
+                  },
+                  "alias": null
+                }
+              ],
+              "from": null,
+              "where": null,
+              "groupBy": null,
+              "having": null,
+              "window": null,
+              "orderBy": null,
+              "limit": null,
+              "offset": null,
+              "locking": null,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 57
+                },
+                "end": {
+                  "row": 1,
+                  "col": 65
+                }
+              }
+            },
+            "limit": {
+              "kind": "number",
+              "value": 1,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 72
+                },
+                "end": {
+                  "row": 1,
+                  "col": 73
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 73
+              }
+            }
+          }
+        },
+        "onConflict": null,
+        "returning": null,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 73
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT a FROM t ORDER BY a USING OPERATOR(pg_catalog.<) NULLS LAST;",
+    "ast": [
+      {
+        "kind": "select",
+        "with_": null,
+        "recursive": false,
+        "distinct": false,
+        "columns": [
+          {
+            "expr": {
+              "kind": "name",
+              "parts": [
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            },
+            "alias": null
+          }
+        ],
+        "from": [
+          {
+            "kind": "table",
+            "name": [
+              "t"
+            ],
+            "alias": null
+          }
+        ],
+        "where": null,
+        "groupBy": null,
+        "having": null,
+        "window": null,
+        "orderBy": [
+          {
+            "expr": {
+              "kind": "name",
+              "parts": [
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 25
+                },
+                "end": {
+                  "row": 1,
+                  "col": 26
+                }
+              }
+            },
+            "dir": null,
+            "using": "<",
+            "opSchema": [
+              "pg_catalog"
+            ],
+            "nulls": "last"
+          }
+        ],
+        "limit": null,
+        "offset": null,
+        "locking": null,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 66
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (c int, EXCLUDE USING gist (c gist_int4_ops (siglen = 8) DESC NULLS FIRST WITH OPERATOR(pg_catalog.=)));",
+    "ast": [
+      {
+        "kind": "createTable",
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "c",
+            "dataType": {
+              "name": [
+                "int"
+              ],
+              "args": [],
+              "array": false,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "constraints": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          },
+          {
+            "kind": "exclude",
+            "name": null,
+            "using": "gist",
+            "elements": [
+              {
+                "expr": {
+                  "kind": "name",
+                  "parts": [
+                    "c"
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 43
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 44
+                    }
+                  }
+                },
+                "opclass": [
+                  "gist_int4_ops"
+                ],
+                "opclassOptions": [
+                  {
+                    "name": "siglen",
+                    "value": {
+                      "kind": "number",
+                      "value": 8,
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 69
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 70
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 60
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 70
+                      }
+                    }
+                  }
+                ],
+                "dir": "desc",
+                "nulls": "first",
+                "operator": "=",
+                "opSchema": [
+                  "pg_catalog"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 43
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 116
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 23
+              },
+              "end": {
+                "row": 1,
+                "col": 117
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 7
+          },
+          "end": {
+            "row": 1,
+            "col": 118
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "INSERT INTO t VALUES (1) ON CONFLICT (a ops (k = v)) DO NOTHING;",
+    "ast": [
+      {
+        "kind": "insert",
+        "table": [
+          "t"
+        ],
+        "columns": null,
+        "source": {
+          "kind": "values",
+          "rows": [
+            [
+              {
+                "kind": "number",
+                "value": 1,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 22
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 23
+                  }
+                }
+              }
+            ]
+          ]
+        },
+        "onConflict": {
+          "target": null,
+          "inference": {
+            "elements": [
+              {
+                "expr": {
+                  "kind": "name",
+                  "parts": [
+                    "a"
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 38
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 39
+                    }
+                  }
+                },
+                "opclass": [
+                  "ops"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 38
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 51
+                  }
+                },
+                "opclassOptions": [
+                  {
+                    "name": "k",
+                    "value": {
+                      "kind": "name",
+                      "parts": [
+                        "v"
+                      ],
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 49
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 50
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 45
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 50
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "action": {
+            "kind": "nothing"
+          }
+        },
+        "returning": null,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 63
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "CREATE OR REPLACE FUNCTION add(a integer, b integer)\nRETURNS integer\nLANGUAGE sql AS $$\n  SELECT a + b;\n$$;\nSELECT 1;",
     "ast": [
       {

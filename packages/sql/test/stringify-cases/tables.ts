@@ -28,6 +28,8 @@ export const cases: string[] = [
   "CREATE TABLE t (a int, CONSTRAINT fk FOREIGN KEY (a, b) REFERENCES u (x, y) MATCH SIMPLE ON DELETE CASCADE NOT VALID, FOREIGN KEY (a) REFERENCES u)",
   "CREATE TABLE t (r tsrange, x int, EXCLUDE USING gist (r WITH &&, x WITH =) INCLUDE (a) WITH (fillfactor = 50) USING INDEX TABLESPACE ts WHERE (x > 0) DEFERRABLE)",
   "CREATE TABLE t (c circle, CONSTRAINT ex EXCLUDE (lower(c) WITH =, (c::text) WITH <>, (a || b) WITH =))",
+  // An exclusion element's operator class, options, ordering and OPERATOR(…).
+  'CREATE TABLE t (c int, r tsrange, EXCLUDE USING gist (c gist_int4_ops (siglen = 8) DESC NULLS LAST WITH OPERATOR(pg_catalog.=), (r) ASC WITH &&, lower(r) COLLATE "C" text_ops WITH OPERATOR(<>)))',
   // Columns named like the words that lead other elements.
   'CREATE TABLE t (exclude int, "like" int, "primary" int, "constraint" text, "check" int, "foreign" int, "unique" int)',
   'CREATE TABLE t (exclude "using", "exclude" int)',

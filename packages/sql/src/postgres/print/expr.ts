@@ -413,7 +413,7 @@ export const orderBy = (items: readonly OrderItem[]): Doc =>
 const orderItem = (o: OrderItem): Doc => [
   expr(o.expr),
   o.dir === "asc" ? ` ${kw("ASC")}` : o.dir === "desc" ? ` ${kw("DESC")}` : "",
-  o.using !== undefined ? [` ${kw("USING")} `, o.using] : "",
+  o.using !== undefined ? [` ${kw("USING")} `, o.opSchema !== undefined ? operator(o.using, o.opSchema) : o.using] : "",
   o.nulls === "first" ? ` ${kw("NULLS FIRST")}` : o.nulls === "last" ? ` ${kw("NULLS LAST")}` : "",
 ];
 
@@ -545,7 +545,7 @@ const isTail = (e: Extract<Expr, { kind: `is${string}` }>, rest: Doc): Doc =>
 
 // The operator of a binary or quantified node: a keyword, a symbol, or the
 // explicit `OPERATOR(schema.op)` spelling.
-const operator = (op: string, opSchema: string[] | undefined): string =>
+export const operator = (op: string, opSchema: string[] | undefined): string =>
   opSchema !== undefined
     ? `${kw("OPERATOR")}(${[...opSchema.map(ident), op].join(".")})`
     : isWordOp(op)

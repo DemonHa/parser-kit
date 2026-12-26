@@ -126,6 +126,12 @@ const PARSER_DIFFERENCES: ParserDifference[] = [
       "PostgreSQL's lexer takes any characters in B'…' and checks the digits only when the value is read; this lexer rejects a digit other than 0 or 1 while lexing (a MALFORMED row).",
   },
   {
+    sql: "INSERT INTO t VALUES (DEFAULT) LIMIT 1;\nSELECT 17;",
+    acceptedBy: "postgres",
+    reason:
+      "PostgreSQL's raw grammar takes DEFAULT in VALUES rows a tail goes on from, and rejects it in analysis; here they are a VALUES query, whose rows hold no DEFAULT (a MALFORMED row).",
+  },
+  {
     sql: `ALTER VIEW v SET (x = (1, 'b', on, true, -2), y = *, toast.z = "Off")`,
     acceptedBy: "ours",
     reason: RELOPTIONS,
