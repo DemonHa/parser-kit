@@ -854,6 +854,39 @@ type AlterSetSchema = { kind: "setSchema"; schema: string };
 // procedure, routine, trigger, index or materialized view marked as depending
 // on an extension, or with NO, no longer. `no` is present only when written.
 export type AlterDependsOnExtension = { kind: "dependsOnExtension"; extension: string; no?: true };
+// The generic ALTER's actions (see alterObject): RENAME TO, OWNER TO and SET
+// SCHEMA for the kinds OBJECT_KINDS gives them; DEPENDS ON EXTENSION for a
+// TRIGGER, PROCEDURE or ROUTINE; and each long-tail kind's own:
+// - EVENT TRIGGER: `enable` (`mode` null for plain ENABLE) and `disable`;
+// - STATISTICS: `setStatistics` (`value` null for DEFAULT);
+// - COLLATION: `refreshVersion`;
+// - OPERATOR: `setDefinition`, its `SET (…)`;
+// - OPERATOR FAMILY: `addItems` (opclass items) and `dropItems`;
+// - TEXT SEARCH CONFIGURATION: the MAPPING forms, `tokens` and `ifExists`
+//   present only when written;
+// - TEXT SEARCH DICTIONARY: `definition`, its `(…)`.
+export type AlterObjectAction =
+  | AlterRenameTo
+  | AlterOwnerTo
+  | AlterSetSchema
+  | AlterDependsOnExtension
+  | { kind: "enable"; mode: "replica" | "always" | null }
+  | { kind: "disable" }
+  | { kind: "setStatistics"; value: number | null }
+  | { kind: "refreshVersion" }
+  | { kind: "setDefinition"; definition: DefinitionElem[] }
+  | { kind: "addItems"; items: OpClassItem[] }
+  | { kind: "dropItems"; items: OpFamilyDropItem[] }
+  | { kind: "addMapping" | "alterMapping"; tokens: string[]; dictionaries: string[][] }
+  | { kind: "replaceMapping"; tokens?: string[]; from: string[]; to: string[] }
+  | { kind: "dropMapping"; ifExists?: true; tokens: string[] }
+  | { kind: "definition"; definition: DefinitionElem[] };
+// One item of ALTER OPERATOR FAMILY … DROP: a strategy's operator or a support
+// function, by its operand types (any count, as PG's grammar reads them).
+export type OpFamilyDropItem =
+  | { kind: "operator"; strategy: number; types: ColType[] }
+  | { kind: "function"; support: number; types: ColType[] };
+
 // `OPTIONS (ADD | SET | DROP …)` on a relation: ALTER [FOREIGN] TABLE's, and
 // INDEX's, [MATERIALIZED] VIEW's and SEQUENCE's, where PG's grammar takes it too.
 type AlterGenericOptionsAction = { kind: "genericOptions"; options: AlterGenericOption[] };
@@ -2259,8 +2292,7 @@ export type Stmt =
       kind: "alterObject";
       ifExists?: true;
       object: ObjectRef;
-      // DEPENDS ON EXTENSION is a TRIGGER's, PROCEDURE's or ROUTINE's.
-      action: AlterRenameTo | AlterOwnerTo | AlterSetSchema | AlterDependsOnExtension;
+      action: AlterObjectAction;
       span: Span;
     }
   // Generalized DROP: `DROP <object> [CONCURRENTLY] [IF EXISTS] name[, …]
@@ -10186,8 +10218,9 @@ function alterViewRest(ctx: ParseContext<SqlTokenType>, start: Position, materia
 // stops being usable as a name; `table`, `column`, `constraint`, `foreign` and
 // `cast` are reserved and match here all the same.
 
-// The generic ALTER's actions, keyed by lead word: RENAME TO, OWNER TO, SET
-// SCHEMA and [NO] DEPENDS ON EXTENSION.
+// The generic ALTER's shared actions, keyed by lead word: RENAME TO, OWNER
+// TO, SET SCHEMA and [NO] DEPENDS ON EXTENSION. A long-tail kind adds its own
+// through ObjectKind's `actions`.
 type AlterObjectVerb = "rename" | "owner" | "set" | "depends" | "no";
 
 type ObjectKind = {
@@ -10199,10 +10232,120 @@ type ObjectKind = {
   label?: true;
   // ALTER EXTENSION ADD / DROP takes the kind.
   member?: true;
-  // The generic ALTER's actions on the kind, for a kind with no ALTER target of
-  // its own; absent where PG has none, a dedicated target owns the ALTER (as
-  // for TABLE, FOREIGN TABLE, POLICY or PUBLICATION).
+  // The generic ALTER's shared actions on the kind, for a kind with no ALTER
+  // target of its own; absent where PG has none, a dedicated target owns the
+  // ALTER (as for TABLE, FOREIGN TABLE, POLICY or PUBLICATION). `actions` adds
+  // the kind's own (ENABLE, SET STATISTICS, ADD MAPPING, …).
   alter?: readonly AlterObjectVerb[];
+  // The kind's own actions beyond the shared verbs, merged over them.
+  actions?: DispatchMap<AlterObjectAction>;
+};
+
+// The long-tail kinds' own ALTER actions (see AlterObjectAction).
+const EVENT_TRIGGER_ACTIONS: DispatchMap<AlterObjectAction> = {
+  enable: {
+    parse: (ctx) => {
+      ctx.next(); // ENABLE
+      const mode =
+        ctx.eat("ident", "replica") !== null ? "replica" : ctx.eat("ident", "always") !== null ? "always" : null;
+      return { kind: "enable", mode };
+    },
+  },
+  disable: {
+    parse: (ctx) => {
+      ctx.next(); // DISABLE
+      return { kind: "disable" };
+    },
+  },
+};
+const STATISTICS_ACTIONS: DispatchMap<AlterObjectAction> = {
+  set: {
+    parse: (ctx) => {
+      ctx.next(); // SET
+      if (ctx.eat("ident", "statistics") !== null) {
+        return { kind: "setStatistics", value: ctx.eat("ident", "default") !== null ? null : parseSignedInt(ctx) };
+      }
+      if (!ctx.is("ident", "schema")) croakExpected(ctx, '"statistics" or "schema"');
+      return parseSetSchema(ctx);
+    },
+  },
+};
+const COLLATION_ACTIONS: DispatchMap<AlterObjectAction> = {
+  refresh: {
+    parse: (ctx) => {
+      ctx.parse(kwseq("refresh", "version"));
+      return { kind: "refreshVersion" };
+    },
+  },
+};
+const OPERATOR_ACTIONS: DispatchMap<AlterObjectAction> = {
+  set: {
+    parse: (ctx) => {
+      ctx.next(); // SET
+      if (ctx.is("punc", "(")) return { kind: "setDefinition", definition: parseDefinition(ctx) };
+      if (!ctx.is("ident", "schema")) croakExpected(ctx, '"(" or "schema"');
+      return parseSetSchema(ctx);
+    },
+  },
+};
+const OPERATOR_FAMILY_ACTIONS: DispatchMap<AlterObjectAction> = {
+  add: {
+    parse: (ctx) => {
+      ctx.next(); // ADD
+      return { kind: "addItems", items: commaList(ctx, parseOpClassItem) };
+    },
+  },
+  drop: {
+    parse: (ctx) => {
+      ctx.next(); // DROP
+      return { kind: "dropItems", items: commaList(ctx, parseOpFamilyDropItem) };
+    },
+  },
+};
+// `{OPERATOR | FUNCTION} n (type, …)`, an ALTER OPERATOR FAMILY … DROP item.
+function parseOpFamilyDropItem(ctx: ParseContext<SqlTokenType>): OpFamilyDropItem {
+  const operator = ctx.eat("ident", "operator") !== null;
+  if (!operator && ctx.eat("ident", "function") === null) croakExpected(ctx, '"operator" or "function"');
+  const number = integerConst(ctx);
+  if (!ctx.is("punc", "(")) croakExpected(ctx, '"("');
+  ctx.next(); // "("
+  const types = commaList(ctx, (c) => c.parse(typeRef));
+  expectClose(ctx);
+  return operator ? { kind: "operator", strategy: number, types } : { kind: "function", support: number, types };
+}
+const TEXT_SEARCH_CONFIGURATION_ACTIONS: DispatchMap<AlterObjectAction> = {
+  add: {
+    parse: (ctx) => {
+      ctx.parse(kwseq("add", "mapping", "for"));
+      const tokens = commaList(ctx, (c) => c.parse(nameWord));
+      ctx.parse(kw("with"));
+      return { kind: "addMapping", tokens, dictionaries: commaList(ctx, (c) => c.parse(qualName)) };
+    },
+  },
+  alter: {
+    parse: (ctx) => {
+      ctx.parse(kwseq("alter", "mapping"));
+      const tokens = ctx.eat("ident", "for") !== null ? commaList(ctx, (c) => c.parse(nameWord)) : undefined;
+      if (ctx.eat("ident", "replace") !== null) {
+        const from = ctx.parse(qualName);
+        ctx.parse(kw("with"));
+        return { kind: "replaceMapping", ...(tokens !== undefined && { tokens }), from, to: ctx.parse(qualName) };
+      }
+      if (tokens === undefined) croakExpected(ctx, '"for" or "replace"');
+      if (ctx.eat("ident", "with") === null) croakExpected(ctx, '"with" or "replace"');
+      return { kind: "alterMapping", tokens, dictionaries: commaList(ctx, (c) => c.parse(qualName)) };
+    },
+  },
+  drop: {
+    parse: (ctx) => {
+      ctx.parse(kwseq("drop", "mapping"));
+      const ifExists = ctx.is("ident", "if") && isWordAhead(ctx, 1, "exists");
+      if (ifExists) ctx.parse(kwseq("if", "exists"));
+      ctx.parse(kw("for"));
+      const tokens = commaList(ctx, (c) => c.parse(nameWord));
+      return { kind: "dropMapping", ...(ifExists && { ifExists: true }), tokens };
+    },
+  },
 };
 
 const ALTER_ALL: readonly AlterObjectVerb[] = ["rename", "owner", "set"];
@@ -10221,17 +10364,45 @@ const OBJECT_KINDS: readonly ObjectKind[] = [
   { objectType: "materialized view", shape: "qualName", label: true, member: true },
   { objectType: "index", shape: "qualName", label: true, member: true },
   { objectType: "foreign table", shape: "qualName", label: true, member: true },
-  { objectType: "collation", shape: "qualName", label: true, member: true, alter: ALTER_ALL },
+  {
+    objectType: "collation",
+    shape: "qualName",
+    label: true,
+    member: true,
+    alter: ALTER_ALL,
+    actions: COLLATION_ACTIONS,
+  },
   { objectType: "conversion", shape: "qualName", label: true, member: true, alter: ALTER_ALL },
-  { objectType: "statistics", shape: "qualName", label: true, member: true, alter: ALTER_ALL },
+  {
+    objectType: "statistics",
+    shape: "qualName",
+    label: true,
+    member: true,
+    alter: ALTER_ALL,
+    actions: STATISTICS_ACTIONS,
+  },
   { objectType: "text search parser", shape: "qualName", label: true, member: true, alter: RENAME_SCHEMA },
   { objectType: "text search dictionary", shape: "qualName", label: true, member: true, alter: ALTER_ALL },
   { objectType: "text search template", shape: "qualName", label: true, member: true, alter: RENAME_SCHEMA },
-  { objectType: "text search configuration", shape: "qualName", label: true, member: true, alter: ALTER_ALL },
+  {
+    objectType: "text search configuration",
+    shape: "qualName",
+    label: true,
+    member: true,
+    alter: ALTER_ALL,
+    actions: TEXT_SEARCH_CONFIGURATION_ACTIONS,
+  },
   { objectType: "column", shape: "qualName", label: true },
   // object_type_name
   { objectType: "access method", shape: "name", label: true, member: true },
-  { objectType: "event trigger", shape: "name", label: true, member: true, alter: RENAME_OWNER },
+  {
+    objectType: "event trigger",
+    shape: "name",
+    label: true,
+    member: true,
+    alter: RENAME_OWNER,
+    actions: EVENT_TRIGGER_ACTIONS,
+  },
   // ALTER EXTENSION is a target of its own.
   { objectType: "extension", shape: "name", label: true, member: true },
   // FOREIGN DATA WRAPPER and SERVER have ALTER targets of their own, which
@@ -10260,7 +10431,7 @@ const OBJECT_KINDS: readonly ObjectKind[] = [
   { objectType: "domain", shape: "typeName", label: true, member: true },
   { objectType: "aggregate", shape: "aggregate", label: true, member: true },
   { objectType: "function", shape: "routine", label: true, member: true },
-  { objectType: "operator", shape: "operator", member: true, alter: ["owner", "set"] },
+  { objectType: "operator", shape: "operator", member: true, alter: ["owner", "set"], actions: OPERATOR_ACTIONS },
   { objectType: "constraint", shape: "constraint" },
   { objectType: "policy", shape: "onTable" },
   { objectType: "rule", shape: "onTable", alter: ["rename"] },
@@ -10269,7 +10440,7 @@ const OBJECT_KINDS: readonly ObjectKind[] = [
   { objectType: "routine", shape: "routine", label: true, member: true },
   { objectType: "transform", shape: "transform", member: true },
   { objectType: "operator class", shape: "opClass", member: true, alter: ALTER_ALL },
-  { objectType: "operator family", shape: "opClass", member: true, alter: ALTER_ALL },
+  { objectType: "operator family", shape: "opClass", member: true, alter: ALTER_ALL, actions: OPERATOR_FAMILY_ACTIONS },
   { objectType: "large object", shape: "largeObject", label: true, alter: ["owner"] },
   { objectType: "cast", shape: "cast", member: true },
 ];
@@ -10439,11 +10610,11 @@ function parseObjectRef(ctx: ParseContext<SqlTokenType>, trie: ObjectKindTrie): 
   return { kind, ref: { objectType: kind.objectType, ...OBJECT_REF_SHAPES[kind.shape](ctx) } };
 }
 
-// The generic ALTER's actions; each kind takes the subset its `alter` names.
-const ALTER_OBJECT_ACTIONS: Record<
-  AlterObjectVerb,
-  DispatchEntry<AlterRenameTo | AlterOwnerTo | AlterSetSchema | AlterDependsOnExtension, []>
-> = {
+// The generic ALTER's actions; each kind takes the subset its `alter` names,
+// with its own `actions` merged over them. A TEXT SEARCH DICTIONARY's `(…)` is
+// led by a `(`, which a dispatch map can't key, so alterObjectRest reads it and
+// its message lists it by hand.
+const ALTER_OBJECT_ACTIONS: Record<AlterObjectVerb, DispatchEntry<AlterObjectAction, []>> = {
   rename: { parse: parseRenameTo },
   owner: { parse: parseOwnerTo },
   set: { parse: parseSetSchemaAction },
@@ -10451,18 +10622,32 @@ const ALTER_OBJECT_ACTIONS: Record<
 };
 const ALTER_OBJECT_ACTION_MAPS = new Map(
   OBJECT_KINDS.filter((k) => k.alter !== undefined).map((k) => {
-    const map = Object.fromEntries(k.alter!.map((verb) => [verb, ALTER_OBJECT_ACTIONS[verb]]));
-    return [k, { map, expected: keyList(map) }] as const;
+    const map = { ...Object.fromEntries(k.alter!.map((verb) => [verb, ALTER_OBJECT_ACTIONS[verb]])), ...k.actions };
+    const keys = Object.keys(map);
+    const expected = k.objectType === "text search dictionary" ? quoteList(["(", ...keys]) : keyList(map);
+    return [k, { map, expected }] as const;
   }),
 );
 
 // `kind reference action` — ALTER consumed by the caller, whose `start` the
 // node spans from — for a kind with no ALTER target of its own.
+// ALTER STATISTICS alone takes IF EXISTS, before its name and only with SET
+// STATISTICS, as in PG; `if` not followed by EXISTS is a name.
 function alterObjectRest(ctx: ParseContext<SqlTokenType>, start: Position): Stmt {
-  const { kind, ref } = parseObjectRef(ctx, ALTER_OBJECTS);
+  const kind = parseObjectKind(ctx, ALTER_OBJECTS);
+  const ifExists = kind.objectType === "statistics" && ctx.is("ident", "if") && isWordAhead(ctx, 1, "exists");
+  if (ifExists) ctx.parse(kwseq("if", "exists"));
+  const object: ObjectRef = { objectType: kind.objectType, ...OBJECT_REF_SHAPES[kind.shape](ctx) };
   const { map, expected } = ALTER_OBJECT_ACTION_MAPS.get(kind)!;
-  const action = dispatch(map, expected, ctx);
-  return { kind: "alterObject", object: ref, action, span: ctx.spanFrom(start) };
+  const actionStart = ctx.position();
+  const action: AlterObjectAction =
+    kind.objectType === "text search dictionary" && ctx.is("punc", "(")
+      ? { kind: "definition", definition: parseDefinition(ctx) }
+      : dispatch(map, expected, ctx);
+  if (ifExists && action.kind !== "setStatistics") {
+    ctx.croak("ALTER STATISTICS IF EXISTS takes only SET STATISTICS", actionStart, ctx.lastEnd());
+  }
+  return { kind: "alterObject", ...(ifExists && { ifExists: true }), object, action, span: ctx.spanFrom(start) };
 }
 
 // ALTER EXTENSION's actions. ADD and DROP take any member kind; UPDATE's

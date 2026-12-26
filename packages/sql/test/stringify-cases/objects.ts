@@ -44,6 +44,24 @@ export const cases: string[] = [
   "ALTER SEQUENCE seq OWNER TO bob",
   "ALTER SEQUENCE seq RENAME TO seq2",
   "ALTER SEQUENCE seq SET SCHEMA s",
+  // The long-tail ALTER actions on the generic ALTER.
+  "ALTER EVENT TRIGGER et ENABLE",
+  "ALTER EVENT TRIGGER et ENABLE REPLICA",
+  "ALTER EVENT TRIGGER et ENABLE ALWAYS",
+  "ALTER EVENT TRIGGER et DISABLE",
+  "ALTER STATISTICS IF EXISTS s.x SET STATISTICS -1",
+  "ALTER STATISTICS s SET STATISTICS DEFAULT",
+  "ALTER COLLATION s.c REFRESH VERSION",
+  "ALTER OPERATOR s.+ (NONE, int) SET (restrict = r, join = NONE, commutator = OPERATOR(s.-), hashes)",
+  "ALTER OPERATOR FAMILY f USING btree ADD OPERATOR 1 < (int, int) FOR ORDER BY s.f, FUNCTION 1 (int, int) btint4cmp(int, int), STORAGE int",
+  "ALTER OPERATOR FAMILY f USING btree DROP OPERATOR 1 (int, int), FUNCTION 2 (int)",
+  'ALTER TEXT SEARCH CONFIGURATION c ADD MAPPING FOR "Word", asciiword WITH simple, s.english_stem',
+  "ALTER TEXT SEARCH CONFIGURATION c ALTER MAPPING FOR word WITH simple",
+  "ALTER TEXT SEARCH CONFIGURATION c ALTER MAPPING REPLACE s.a WITH s.b",
+  "ALTER TEXT SEARCH CONFIGURATION c ALTER MAPPING FOR word, b REPLACE a WITH b",
+  "ALTER TEXT SEARCH CONFIGURATION c DROP MAPPING IF EXISTS FOR word",
+  "ALTER TEXT SEARCH CONFIGURATION c DROP MAPPING FOR a, b",
+  "ALTER TEXT SEARCH DICTIONARY s.d (stopwords = 'english', accent)",
   // OWNER TO, SET LOGGED | UNLOGGED and OPTIONS as a list.
   "ALTER SEQUENCE IF EXISTS seq OWNER TO bob, SET LOGGED, SET UNLOGGED, OPTIONS (ADD a 'b', DROP c)",
   // [NO] DEPENDS ON EXTENSION, and OPTIONS on a view.
@@ -359,6 +377,15 @@ export const cases: string[] = [
 // Variants of the nested unions the family's printer reads, so P4 reports one
 // the cases never reach.
 export const kinds: string[] = [
+  // the generic ALTER's long-tail actions
+  "refreshVersion",
+  "addItems",
+  "dropItems",
+  "addMapping",
+  "alterMapping",
+  "replaceMapping",
+  "dropMapping",
+  "definition",
   // SequenceOption
   "as",
   "increment",

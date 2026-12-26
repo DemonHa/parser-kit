@@ -26437,6 +26437,557 @@
     ]
   },
   {
+    "source": "ALTER EVENT TRIGGER et ENABLE REPLICA;",
+    "ast": [
+      {
+        "kind": "alterObject",
+        "object": {
+          "objectType": "event trigger",
+          "name": [
+            "et"
+          ]
+        },
+        "action": {
+          "kind": "enable",
+          "mode": "replica"
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 37
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER STATISTICS IF EXISTS s SET STATISTICS 100;",
+    "ast": [
+      {
+        "kind": "alterObject",
+        "ifExists": true,
+        "object": {
+          "objectType": "statistics",
+          "name": [
+            "s"
+          ]
+        },
+        "action": {
+          "kind": "setStatistics",
+          "value": 100
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 47
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER COLLATION c REFRESH VERSION;",
+    "ast": [
+      {
+        "kind": "alterObject",
+        "object": {
+          "objectType": "collation",
+          "name": [
+            "c"
+          ]
+        },
+        "action": {
+          "kind": "refreshVersion"
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 33
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER OPERATOR + (int, int) SET (restrict = r, join = NONE);",
+    "ast": [
+      {
+        "kind": "alterObject",
+        "object": {
+          "objectType": "operator",
+          "name": [
+            "+"
+          ],
+          "operands": [
+            {
+              "name": [
+                "int"
+              ],
+              "args": [],
+              "array": false,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            {
+              "name": [
+                "int"
+              ],
+              "args": [],
+              "array": false,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 23
+                },
+                "end": {
+                  "row": 1,
+                  "col": 26
+                }
+              }
+            }
+          ]
+        },
+        "action": {
+          "kind": "setDefinition",
+          "definition": [
+            {
+              "name": "restrict",
+              "value": {
+                "kind": "type",
+                "type": {
+                  "name": [
+                    "r"
+                  ],
+                  "args": [],
+                  "array": false,
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 44
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 45
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "join",
+              "value": {
+                "kind": "none"
+              }
+            }
+          ]
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 59
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER OPERATOR FAMILY f USING btree ADD OPERATOR 1 < (int, int), FUNCTION 1 (int, int) f(int, int);",
+    "ast": [
+      {
+        "kind": "alterObject",
+        "object": {
+          "objectType": "operator family",
+          "name": [
+            "f"
+          ],
+          "using": "btree"
+        },
+        "action": {
+          "kind": "addItems",
+          "items": [
+            {
+              "kind": "operator",
+              "strategy": 1,
+              "operator": [
+                "<"
+              ],
+              "operands": [
+                {
+                  "name": [
+                    "int"
+                  ],
+                  "args": [],
+                  "array": false,
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 54
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 57
+                    }
+                  }
+                },
+                {
+                  "name": [
+                    "int"
+                  ],
+                  "args": [],
+                  "array": false,
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 59
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 62
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "function",
+              "support": 1,
+              "types": [
+                {
+                  "name": [
+                    "int"
+                  ],
+                  "args": [],
+                  "array": false,
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 77
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 80
+                    }
+                  }
+                },
+                {
+                  "name": [
+                    "int"
+                  ],
+                  "args": [],
+                  "array": false,
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 82
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 85
+                    }
+                  }
+                }
+              ],
+              "name": [
+                "f"
+              ],
+              "signature": {
+                "star": false,
+                "args": [
+                  {
+                    "mode": null,
+                    "name": null,
+                    "type": {
+                      "name": [
+                        "int"
+                      ],
+                      "args": [],
+                      "array": false,
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 89
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 92
+                        }
+                      }
+                    },
+                    "defaultValue": null
+                  },
+                  {
+                    "mode": null,
+                    "name": null,
+                    "type": {
+                      "name": [
+                        "int"
+                      ],
+                      "args": [],
+                      "array": false,
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 94
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 97
+                        }
+                      }
+                    },
+                    "defaultValue": null
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 98
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER OPERATOR FAMILY f USING btree DROP OPERATOR 1 (int, int);",
+    "ast": [
+      {
+        "kind": "alterObject",
+        "object": {
+          "objectType": "operator family",
+          "name": [
+            "f"
+          ],
+          "using": "btree"
+        },
+        "action": {
+          "kind": "dropItems",
+          "items": [
+            {
+              "kind": "operator",
+              "strategy": 1,
+              "types": [
+                {
+                  "name": [
+                    "int"
+                  ],
+                  "args": [],
+                  "array": false,
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 53
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 56
+                    }
+                  }
+                },
+                {
+                  "name": [
+                    "int"
+                  ],
+                  "args": [],
+                  "array": false,
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 58
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 61
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 62
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER TEXT SEARCH CONFIGURATION c ADD MAPPING FOR word WITH simple;",
+    "ast": [
+      {
+        "kind": "alterObject",
+        "object": {
+          "objectType": "text search configuration",
+          "name": [
+            "c"
+          ]
+        },
+        "action": {
+          "kind": "addMapping",
+          "tokens": [
+            "word"
+          ],
+          "dictionaries": [
+            [
+              "simple"
+            ]
+          ]
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 66
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER TEXT SEARCH CONFIGURATION c ALTER MAPPING FOR word REPLACE a WITH b;",
+    "ast": [
+      {
+        "kind": "alterObject",
+        "object": {
+          "objectType": "text search configuration",
+          "name": [
+            "c"
+          ]
+        },
+        "action": {
+          "kind": "replaceMapping",
+          "tokens": [
+            "word"
+          ],
+          "from": [
+            "a"
+          ],
+          "to": [
+            "b"
+          ]
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 73
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER TEXT SEARCH CONFIGURATION c DROP MAPPING IF EXISTS FOR word;",
+    "ast": [
+      {
+        "kind": "alterObject",
+        "object": {
+          "objectType": "text search configuration",
+          "name": [
+            "c"
+          ]
+        },
+        "action": {
+          "kind": "dropMapping",
+          "ifExists": true,
+          "tokens": [
+            "word"
+          ]
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 65
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER TEXT SEARCH DICTIONARY d (stopwords = 'english');",
+    "ast": [
+      {
+        "kind": "alterObject",
+        "object": {
+          "objectType": "text search dictionary",
+          "name": [
+            "d"
+          ]
+        },
+        "action": {
+          "kind": "definition",
+          "definition": [
+            {
+              "name": "stopwords",
+              "value": {
+                "kind": "string",
+                "value": "english"
+              }
+            }
+          ]
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 54
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "CREATE OR REPLACE FUNCTION add(a integer, b integer)\nRETURNS integer\nLANGUAGE sql AS $$\n  SELECT a + b;\n$$;\nSELECT 1;",
     "ast": [
       {

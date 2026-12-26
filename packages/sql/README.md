@@ -227,6 +227,7 @@ The tests check all three over the test corpora, both pg_dump files and a list o
   - `DROP TYPE` / `DROP DOMAIN` carry `quoted`, one `true` or `null` per name, when some name is a quoted keyword type (`DROP TYPE "int", int` gives `quoted: [true, null]`). An `ObjectRef` naming a TYPE or DOMAIN (COMMENT ON, SECURITY LABEL, ALTER EXTENSION ADD / DROP) carries `quoted: true` the same way. A TYPE or DOMAIN written as a full type spelling no dotted name can hold (`int[]`, `double precision`, `setof int`) is a `ColType`: an `ObjectRef`'s `type`, with no `name`, and in DROP an entry of `types`, one per name and `null` for a plain one, whose `names` entry is `[]` and `quoted` entry `null`. A plain name is always `name`.
   - `generic: true` on `SET`, `SHOW`, `RESET`, a routine's `SET` and `RESET`, `ALTER ROLE` / `ALTER DATABASE … SET | RESET` and `ALTER SYSTEM` marks a special form's name written as an ordinary parameter: `SET "time zone" = 'UTC'`, `SET schema = 'x'`, `RESET "all"`, `SHOW "time zone"`. PostgreSQL reads each as a parameter of that literal name (which doesn't exist), not as the form. `SHOW "all"` and `SET role = …` read as the form, and carry nothing.
   - `quoted: true` on a one-part name node marks a quoted `"system_user"`, `"current_catalog"` or `"current_schema"` (a column; bare, PostgreSQL's function), and on a one-part call a quoted `"rollup"` or `"cube"` (a user function; bare inside `GROUPING SETS`, the construct). These two are set wherever the spelling stands.
+- **The generic ALTER.** `alterObject.action` is an `AlterObjectAction`: RENAME / OWNER / SET SCHEMA / DEPENDS ON EXTENSION, or a long-tail kind's own (`enable`, `disable`, `setStatistics`, `refreshVersion`, `setDefinition`, `addItems`, `dropItems`, the MAPPING forms, `definition`). `ifExists` is ALTER POLICY's and ALTER STATISTICS'.
 - **Rules and transforms.** A `createRule`'s `actions` is `[]` for `DO NOTHING`; each action is a query, `insert`, `update`, `delete` or `notify` node. `DROP TRANSFORM` is a `drop` with `names: []` and the transform's `type` and `language`, the pair a TRANSFORM `ObjectRef` holds.
 - **Action lists.** `alterTable`, `alterIndex`, `alterView`, `alterType` and `alterSequence` hold `actions`, never empty; an action that is a PostgreSQL statement of its own (a RENAME, SET SCHEMA, ATTACH PARTITION, DEPENDS ON EXTENSION, a sequence-options run, ALTER TYPE's ADD VALUE or SET (…)) stands alone there. ALTER TABLE's `addConstraint.constraint` is a `TableConstraint` or, for `UNIQUE | PRIMARY KEY USING INDEX i`, an `IndexConstraint`, which CREATE TABLE's `items` can't hold.
 - **Implicit values.** A value PostgreSQL supplies for a left-out clause part is a node marked `implicit: true`, so it can be told from a written one. The only one is the count of 1 in a count-less `FETCH FIRST ROW ONLY` / `FETCH NEXT ROWS WITH TIES`: `{ kind: "number", value: 1, implicit: true }`. PostgreSQL gives that constant no location, so its span is the `ROW` / `ROWS` word, the real token standing where the count would be written. A written count, `FETCH FIRST 1 ROW ONLY` included, has no `implicit` key.
@@ -368,7 +369,7 @@ The target is PostgreSQL 17's `gram.y`. The lists below are grouped the way the 
 - Rules: `CREATE [OR REPLACE] RULE … AS ON event TO table [WHERE …] DO [ALSO | INSTEAD] {NOTHING | action | (action; …)}`, where an action is a query, `INSERT`, `UPDATE`, `DELETE` or `NOTIFY`. Transforms: `CREATE [OR REPLACE] TRANSFORM FOR type LANGUAGE lang (FROM SQL WITH FUNCTION …, TO SQL WITH FUNCTION …)`.
 - Routines: functions, procedures and aggregates, with SQL-standard bodies (`RETURN expr`, `BEGIN ATOMIC … END`). A routine's options take `SET` and `RESET`, and `ALTER PROCEDURE` / `ALTER ROUTINE` take `ALTER FUNCTION`'s attributes (and its trailing `RESTRICT`, which PostgreSQL ignores). Functions, procedures, routines and triggers take `[NO] DEPENDS ON EXTENSION`. Also triggers, including `CREATE CONSTRAINT TRIGGER`, `REFERENCING OLD | NEW TABLE` and `WHEN`.
 - Policies, publications and subscriptions: `CREATE`, `ALTER` and `DROP`.
-- The long tail: `CAST`, `COLLATION`, `CONVERSION`, `STATISTICS`, `EVENT TRIGGER`, `LANGUAGE`, `ACCESS METHOD`, `TEXT SEARCH {PARSER | DICTIONARY | TEMPLATE | CONFIGURATION}`, and `OPERATOR [CLASS | FAMILY]` (`CREATE` and `DROP`). Generic `ALTER … RENAME TO | OWNER TO | SET SCHEMA` covers those kinds, plus procedures, routines, rules, triggers and large objects, as far as PostgreSQL allows each.
+- The long tail: `CAST`, `COLLATION`, `CONVERSION`, `STATISTICS`, `EVENT TRIGGER`, `LANGUAGE`, `ACCESS METHOD`, `TEXT SEARCH {PARSER | DICTIONARY | TEMPLATE | CONFIGURATION}`, and `OPERATOR [CLASS | FAMILY]` (`CREATE` and `DROP`). Generic `ALTER … RENAME TO | OWNER TO | SET SCHEMA` covers those kinds, plus procedures, routines, rules, triggers and large objects, as far as PostgreSQL allows each. The long-tail kinds also take their own actions: `ALTER EVENT TRIGGER … ENABLE [REPLICA | ALWAYS] | DISABLE`, `ALTER STATISTICS [IF EXISTS] … SET STATISTICS`, `ALTER COLLATION … REFRESH VERSION`, `ALTER OPERATOR … SET (…)`, `ALTER OPERATOR FAMILY … ADD | DROP`, `ALTER TEXT SEARCH CONFIGURATION … ADD | ALTER | DROP MAPPING` and `ALTER TEXT SEARCH DICTIONARY … (…)`.
 - `COMMENT ON` every object kind, and `SECURITY LABEL [FOR provider] ON` the kinds PostgreSQL labels.
 - `DROP` for every object kind above, `RULE` and `TRANSFORM` included. `DROP ROUTINE` takes signatures as `DROP FUNCTION` / `PROCEDURE` do.
 
@@ -458,13 +459,6 @@ Every item here was checked against the current grammar and fails to parse.
 
 **Actions on objects that are otherwise supported**
 
-- Long-tail `ALTER` actions beyond rename / owner / schema, for example:
-  - `ALTER EVENT TRIGGER … ENABLE`
-  - `ALTER STATISTICS … SET STATISTICS`
-  - `ALTER COLLATION … REFRESH VERSION`
-  - `ALTER OPERATOR … SET (…)`
-  - `ALTER OPERATOR FAMILY … ADD | DROP`
-  - `ALTER TEXT SEARCH CONFIGURATION … ADD MAPPING`, `ALTER TEXT SEARCH DICTIONARY … (…)`
 - `ALTER ROLE … USER role_list` (undocumented).
 - `CREATE FUNCTION … SUPPORT fn` and `… TRANSFORM FOR TYPE t`.
 - Ordered-set aggregate signatures, `a(int ORDER BY int)`, in `CREATE AGGREGATE`, `COMMENT ON` and `ALTER EXTENSION`.
@@ -528,7 +522,8 @@ Some errors PostgreSQL raises during analysis rather than parsing are also accep
 - `VALUES` rows of different lengths;
 - `ON CONFLICT DO UPDATE` without a conflict target;
 - four-part names like `a.b.c.d` (a cross-database reference);
-- a locking clause on `VALUES` or on a set operation (`VALUES (1) FOR UPDATE`, `SELECT 1 UNION SELECT 2 FOR UPDATE`).
+- a locking clause on `VALUES` or on a set operation (`VALUES (1) FOR UPDATE`, `SELECT 1 UNION SELECT 2 FOR UPDATE`);
+- `ALTER OPERATOR FAMILY … ADD STORAGE`, and more than two types in an `ALTER OPERATOR FAMILY … DROP OPERATOR | FUNCTION n (…)` item.
 
 node-sql-parser also accepts the `ON CONFLICT` one.
 
