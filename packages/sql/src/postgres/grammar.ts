@@ -5175,7 +5175,8 @@ const operatorRefInfix = (quantified: boolean) => ({
 // cannot peek past its operator, so the spelling is read here, and its operand
 // is parsed by `operand`: the same pratt table cut down to the groups that bind
 // tighter than `Op` (bp ≥ 13), which is what a bp-13 prefix would have read
-// (see cutTable for the one prefix the cut has to treat specially, NOT).
+// (see "Cutting a pratt table" below for the one prefix the cut has to treat
+// specially, NOT).
 // The atom's first set is built once, on first use (pratt asks for it at every
 // expression it enters, and `oneOf` would rebuild it from every branch each time).
 const withOperatorRefPrefix = (operand: () => Rule<Expr, SqlTokenType>): Rule<Expr, SqlTokenType> => {
@@ -5193,7 +5194,8 @@ const withOperatorRefPrefix = (operand: () => Rule<Expr, SqlTokenType>): Rule<Ex
   });
 };
 
-// The groups of a pratt table that an operand parsed at `minBp` can reach. For
+// Cutting a pratt table. The shared `cutTable` (src/shared/grammar/helpers.ts)
+// keeps the groups of a table that an operand parsed at `minBp` can reach. For
 // the infix and postfix groups this is equivalent to re-entering the table at
 // `minBp`: every operator a dropped group could take is either one no kept
 // group accepts (where the loop stops either way) or one a kept group ahead of
@@ -5203,6 +5205,8 @@ const withOperatorRefPrefix = (operand: () => Rule<Expr, SqlTokenType>): Rule<Ex
 // looser prefix (NOT, bp 6) cannot stay — its operand would lose the
 // comparisons the cut drops. The cut keeps only the prefixes that bind at least
 // as tightly, and the bp-13 operand reads NOT at atom level instead (notAtom).
+//
+// The table type PostgreSQL's expression rules share.
 type PrattTable = SharedPrattTable<Expr, SqlTokenType>;
 
 // --- shared pratt groups (reused by the full expression rule and the b-expr) ---
@@ -5688,6 +5692,7 @@ const bExprRule = pratt<Expr, SqlTokenType>({ atom: bExprAtom, ...bExprTable });
 // Dispatch peeks; every handler consumes its own lead word, and every one that
 // builds a node captures its own `start` unless one is handed in, so the nodes
 // keep opening their spans on the keyword.
+//
 // The machinery is the dialect-neutral one in `src/shared/grammar/helpers.ts`;
 // see there for `joinExpected` versus `keyList`.
 type DispatchEntry<T, A extends unknown[] = []> = SharedDispatchEntry<T, A, SqlTokenType>;
