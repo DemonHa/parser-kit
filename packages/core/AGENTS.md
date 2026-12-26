@@ -36,9 +36,18 @@ grammars are the fastest way to learn the kit and are its genericity/integration
 **Changing the public API is a breaking change for published consumers.**
 The kit is released to npm as `@parser-kit/core`, so a break is no longer a
 same-repo refactor — it needs a major bump and a changeset that says so.
-`@database.io/dbml-parser` imports `ParseError`, `Position`, `createInputStream`,
-and the trie helpers from here (its `CroakException extends ParseError`), and is
-mid-migration onto the rest.
+Its published consumers in this repo are `@parser-kit/sql` and
+`@parser-kit/dbml`. Downstream, [database.io](https://github.com/DemonHa/database.io)
+uses core through `@parser-kit/dbml` ^0.3.0 (`parse` and `resolve`, and
+`stringify` from its `./print` entry), which publishes its core dependency as
+`^<core version>`, plus the `Printable` type from `@parser-kit/core/print` in
+its transpiler. So a core release reaches database.io through dbml, and a core
+minor makes database.io bump core and dbml together (dbml's `^` range moves
+with a new dbml release, and the transpiler's own core dependency must
+follow). database.io's old `@database.io/dbml-parser` (which imports
+`ParseError`, `Position`, `createInputStream` and the trie helpers) is still in
+its tree until database.io deletes it, but it is pinned to core 0.1.x and
+frozen, so core changes here don't reach it.
 
 ## Internals — layered, bottom-up
 
@@ -124,11 +133,16 @@ feature:
   `@parser-kit/dbml` are published consumers of core, so a core change that
   moves their output is a user-visible change in those packages too.
 - **Keep every feature opt-in.** The kit's tests must stay green, and so must
-  the **93 byte-exact dbml goldens** in the downstream
-  [database.io](https://github.com/DemonHa/database.io) repo — they are the
-  sharpest check that observable parse/error output did not shift. Never
-  regenerate a golden to make a change pass.
-- **The parity harness is the in-repo version of that check.**
+  the parity goldens below: they are the sharpest check that observable
+  parse/error output did not shift. They are also database.io's check now:
+  its 93 byte-exact dbml goldens belong to its old parser (frozen on core
+  0.1.x, and deleted with it). Its corpus inputs that the dbml corpus didn't
+  already cover live on in `packages/dbml/test/corpus.ts` as the
+  `database.io: …` entries, pinned by the dbml goldens, and
+  `packages/dbml/test/print.golden.json` pins the DBML printer's output, which
+  database.io's transpiler emits. Never regenerate a golden to make a change
+  pass.
+- **The parity harness is that check.**
   `packages/sql/test/parity.test.ts`, `packages/dbml/test/parity.test.ts` and
   `examples/js-lite/parity.test.ts` serialise the full AST — spans included, nothing
   stripped — for every statement in each grammar's corpus, plus the messages
@@ -144,9 +158,10 @@ feature:
   built or published) lexes a text with two lexers, each on its own core's
   stream, and reports the first difference. `src/lexer.fastpath.test.ts` uses
   it for a seeded fuzz against `@parser-kit/core-0.3.1` (the published 0.3.1,
-  an npm alias in the catalog) plus checks of the primitives database.io
-  imports; `packages/sql`, `packages/dbml` and `examples/js-lite` each run
-  their lexer definitions through both cores in `lexer-reference.test.ts`. A
+  an npm alias in the catalog) plus checks of `createInputStream` and the trie
+  helpers, primitives database.io's old parser imported, which stay public
+  API; `packages/sql`, `packages/dbml` and `examples/js-lite` each run their
+  lexer definitions through both cores in `lexer-reference.test.ts`. A
   guard test fails if the alias stops resolving to the registry copy. When a
   lexer change is meant to change output, call the difference out as for a
   golden; once a release ships the current lexer, move the reference to it:
