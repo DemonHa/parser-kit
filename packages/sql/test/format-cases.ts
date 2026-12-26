@@ -1,14 +1,14 @@
-import { createInputStream, stripSpans, type Token } from "@parser-kit/core";
-import { expect } from "vitest";
-import { type FormatOptions, postgres } from "../src/postgres/index";
-import { collectComments, type SqlTokenType } from "../src/postgres/lexer";
+import type { FormatOptions } from "../src/postgres/index";
+import * as h from "./harness/format";
+import { PLAIN, pg } from "./postgres-adapter";
 import { DUMP_FILES } from "./sources";
 
 // Shared by `format.test.ts`, the libpg_query differential and the property
 // tests (`property.test.ts`): comment-heavy sources, a way to put comments
 // between every pair of tokens of a corpus source, the comments a script holds
 // as `format` must keep them, the token types a comment may go before
-// (`PLAIN`), and `format`'s check itself (`LAYOUTS`, `tree`, `problem`).
+// (`PLAIN`), and `format`'s check itself (`LAYOUTS`, `tree`, `problem`). The
+// helpers are `harness/format.ts`'s, bound to PostgreSQL (`postgres-adapter.ts`).
 
 /** Sources whose comments sit everywhere `format` has to handle. */
 export const COMMENT_CASES: string[] = [
@@ -61,52 +61,13 @@ export const COMMENT_CASES: string[] = [
 /** The pg_dump fixtures, whole. */
 export const DUMPS = DUMP_FILES.map(({ text }) => text);
 
-/**
- * The text of every comment in a script, sorted, as `format` keeps it: a block
- * comment's line breaks (CRLF, bare CR) as LFs, a line comment without a trailing `\r`.
- */
-export const commentTexts = (text: string): string[] => {
-  const lines = [0];
-  for (let i = text.indexOf("\n"); i !== -1; i = text.indexOf("\n", i + 1)) lines.push(i + 1);
-  const { comments } = collectComments(() => postgres.parseScript(text));
-  const seen = new Map<number, string>();
-  for (const { start, end } of comments) {
-    const from = lines[start.row - 1]! + start.col;
-    const raw = text.slice(from, lines[end.row - 1]! + end.col);
-    seen.set(from, raw.startsWith("--") ? raw.replace(/\r+$/, "") : raw.replace(/\r\n?/g, "\n"));
-  }
-  return [...seen.values()].sort();
-};
+/** The text of every comment in a script, sorted, as `format` keeps it (see `harness/format.ts`). */
+export const commentTexts = (text: string): string[] => h.commentTexts(pg, text);
 
-// Token types whose span starts where the token does. A quoted token's span
-// covers its body only, so no comment is put right before one.
-export const PLAIN: ReadonlySet<SqlTokenType> = new Set(["ident", "number", "op", "punc", "param"]);
+export { PLAIN };
 
-/**
- * `sql` with a comment before every token that starts plainly (a name, number,
- * operator, punctuation or parameter), alternating block and line comments.
- * Null when `sql` doesn't lex.
- */
-export const withComments = (sql: string): string | null => {
-  const tokens: Token<SqlTokenType>[] = [];
-  try {
-    const stream = postgres.lexer.tokenize(createInputStream(sql));
-    for (let token = stream.next(); token !== null; token = stream.next()) tokens.push(token);
-  } catch {
-    return null;
-  }
-  const lines = [0];
-  for (let i = sql.indexOf("\n"); i !== -1; i = sql.indexOf("\n", i + 1)) lines.push(i + 1);
-  let out = "";
-  let last = 0;
-  tokens.forEach((token, i) => {
-    if (i === 0 || !PLAIN.has(token.type)) return;
-    const start = lines[token.position.start.row - 1]! + token.position.start.col;
-    out += sql.slice(last, start) + (i % 2 === 0 ? ` /* c${i} */ ` : ` -- c${i}\n`);
-    last = start;
-  });
-  return out + sql.slice(last);
-};
+/** `sql` with a comment before every plain token, or null when it doesn't lex (see `harness/format.ts`). */
+export const withComments = (sql: string): string | null => h.withComments(pg, sql);
 
 /** The layouts `format` is checked at. */
 export const LAYOUTS: FormatOptions[] = [
@@ -117,29 +78,8 @@ export const LAYOUTS: FormatOptions[] = [
   { width: 40, indent: "\t", keywordCase: "lower", identifierQuote: "always", strings: "escape" },
 ];
 
-// A trailing `COPY … FROM STDIN` with neither `;` nor rows has `data`
-// undefined; `format`, like `stringifyScript`, gives it an empty block.
 /** A script's tree, spans aside, as `format` must keep it. */
-export const tree = (text: string) =>
-  stripSpans(postgres.parseScript(text)).map((item) =>
-    item.kind === "copy" && item.data === undefined && item.direction === "from" && item.location.kind === "stdin"
-      ? { ...item, data: "" }
-      : item,
-  );
+export const tree = (text: string) => h.tree(pg, text);
 
 /** What is wrong with `format` on `text` at `options`, or undefined. */
-export const problem = (text: string, options: FormatOptions): string | undefined => {
-  const out = postgres.format(text, options);
-  const label = `${JSON.stringify(options)} ${JSON.stringify(text.slice(0, 300))}\n  -> ${JSON.stringify(out.slice(0, 300))}`;
-  try {
-    expect(tree(out)).toStrictEqual(tree(text));
-  } catch {
-    return `${label}\n  parses to a different script`;
-  }
-  if (postgres.format(out, options) !== out) return `${label}\n  is not idempotent`;
-  const [before, after] = [commentTexts(text), commentTexts(out)];
-  if (JSON.stringify(before) !== JSON.stringify(after)) {
-    return `${label}\n  comments ${JSON.stringify(before)} became ${JSON.stringify(after)}`;
-  }
-  return undefined;
-};
+export const problem = (text: string, options: FormatOptions): string | undefined => h.problem(pg, text, options);

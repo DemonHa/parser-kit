@@ -2,7 +2,9 @@ import { stripSpans } from "@parser-kit/core";
 import { Parser } from "node-sql-parser";
 import { describe, expect, it } from "vitest";
 import { postgres } from "../src/postgres/index";
+import { measure as measureWith, report } from "./harness/coverage";
 import { type Bucket, PG_BATTERY } from "./pg-coverage";
+import { pg } from "./postgres-adapter";
 
 // Re-measures the PostgreSQL coverage battery in `pg-coverage.ts` and pins
 // every row's bucket. A row moving from "neither" to "sql-lite" is the point of
@@ -13,24 +15,8 @@ import { type Bucket, PG_BATTERY } from "./pg-coverage";
 
 const nodeParser = new Parser();
 
-const accepts = (parse: () => unknown): boolean => {
-  try {
-    parse();
-    return true;
-  } catch {
-    return false;
-  }
-};
-
-const measure = (sql: string): Bucket => {
-  const lite = accepts(() => postgres.parse(sql));
-  const node = accepts(() => nodeParser.astify(sql, { database: "PostgreSQL" }));
-  if (lite && node) return "both";
-  if (lite) return "sql-lite";
-  return node ? "node" : "neither";
-};
-
-const BUCKETS: Bucket[] = ["both", "sql-lite", "node", "neither"];
+// The runner is `harness/coverage.ts`'s.
+const measure = (sql: string): Bucket => measureWith(pg, nodeParser, "PostgreSQL", sql);
 
 describe("PostgreSQL coverage battery", () => {
   it("holds distinct statements", () => {
@@ -45,14 +31,8 @@ describe("PostgreSQL coverage battery", () => {
     expect(moved.map((row) => `${row.expect} -> ${row.actual}: ${row.sql}`)).toEqual([]);
 
     if (process.env.PG_COVERAGE_REPORT) {
-      const areas = [...new Set(measured.map((row) => row.area))];
-      const table = [...areas, "total"].map((area) => {
-        const rows = area === "total" ? measured : measured.filter((row) => row.area === area);
-        const count = (bucket: Bucket) => rows.filter((row) => row.actual === bucket).length;
-        return { area, statements: rows.length, ...Object.fromEntries(BUCKETS.map((b) => [b, count(b)])) };
-      });
       // eslint-disable-next-line no-console
-      console.table(table);
+      console.table(report(measured));
     }
   });
 
