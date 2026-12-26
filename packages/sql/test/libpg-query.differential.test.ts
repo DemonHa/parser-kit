@@ -164,17 +164,6 @@ const PARSER_DIFFERENCES: ParserDifference[] = [
     acceptedBy: "ours",
     reason: "`COPY binary FROM stdin` copies a table named `binary`; BINARY is a type_func_name keyword in PostgreSQL.",
   },
-  // Battery rows recorded as rejected here: statements not supported yet.
-  {
-    sql: "CREATE RULE no_delete AS ON DELETE TO users DO INSTEAD NOTHING;",
-    acceptedBy: "postgres",
-    reason: NOT_YET_SUPPORTED,
-  },
-  {
-    sql: "CREATE TRANSFORM FOR hstore LANGUAGE plpython3u (FROM SQL WITH FUNCTION hstore_to_plpython(internal), TO SQL WITH FUNCTION plpython_to_hstore(internal));",
-    acceptedBy: "postgres",
-    reason: NOT_YET_SUPPORTED,
-  },
   // The README's parse-time examples (readme-examples.ts): delete one there when its item is fixed.
   ...README_NOT_YET_SUPPORTED.map((sql) => ({ sql, acceptedBy: "postgres" as const, reason: NOT_YET_SUPPORTED })),
   ...README_ACCEPTED_BUT_REJECTED.map((sql) => ({ sql, acceptedBy: "ours" as const, reason: README_PERMISSIVE })),

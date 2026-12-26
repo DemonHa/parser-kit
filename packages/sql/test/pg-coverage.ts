@@ -1006,7 +1006,7 @@ export const PG_BATTERY: BatteryRow[] = [
     ],
     ["other-ddl", "sql-lite", "ALTER POLICY own_rows ON documents TO app_user, support;"],
     ["other-ddl", "sql-lite", "DROP POLICY IF EXISTS own_rows ON documents;"],
-    ["other-ddl", "neither", "CREATE RULE no_delete AS ON DELETE TO users DO INSTEAD NOTHING;"],
+    ["other-ddl", "sql-lite", "CREATE RULE no_delete AS ON DELETE TO users DO INSTEAD NOTHING;"],
     ["other-ddl", "sql-lite", "DROP TABLE IF EXISTS users, orders CASCADE;"],
     ["other-ddl", "sql-lite", "DROP VIEW active_users;"],
     ["other-ddl", "sql-lite", "DROP DOMAIN posint;"],
@@ -1039,7 +1039,7 @@ export const PG_BATTERY: BatteryRow[] = [
     ["other-ddl", "sql-lite", "CREATE CONVERSION myconv FOR 'UTF8' TO 'LATIN1' FROM myfunc;"],
     [
       "other-ddl",
-      "neither",
+      "sql-lite",
       "CREATE TRANSFORM FOR hstore LANGUAGE plpython3u (FROM SQL WITH FUNCTION hstore_to_plpython(internal), TO SQL WITH FUNCTION plpython_to_hstore(internal));",
     ],
     ["other-ddl", "sql-lite", "DROP TABLESPACE IF EXISTS fastspace;"],

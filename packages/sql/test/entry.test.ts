@@ -187,4 +187,6 @@ it("namespaces the AST types at the root and keeps the grammars private", () => 
   expectTypeOf<typeof PostgresTypes.postgresGrammar>();
   // @ts-expect-error -- the lexer plumbing is not public
   expectTypeOf<typeof PostgresTypes.routineDepth>();
+  // @ts-expect-error -- the lexer plumbing is not public
+  expectTypeOf<typeof PostgresTypes.ruleParenDepth>();
 });

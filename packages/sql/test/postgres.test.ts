@@ -18074,3 +18074,297 @@ describe("PostgreSQL ADD … USING INDEX, ALTER SEQUENCE lists, DEPENDS ON EXTEN
     expect(stmt("ALTER FUNCTION depends() DEPENDS ON EXTENSION e")).toMatchObject({ name: ["depends"] });
   });
 });
+
+// --- CREATE and DROP RULE, CREATE and DROP TRANSFORM ---
+
+describe("PostgreSQL CREATE / DROP RULE and CREATE / DROP TRANSFORM", () => {
+  const stmt = (sql: string) => firstStmt(sql) as any;
+  const bad = (sql: string) => () => postgres.parse(sql);
+  const roundTrip = (sql: string) => expect(postgres.stringify(postgres.parse(sql)[0]!)).toBe(sql);
+  const plain = (sql: string) => stripSpans(postgres.parse(sql)[0]!) as any;
+
+  it("reads CREATE RULE with each event, a WHERE, ALSO / INSTEAD and an action list", () => {
+    const rule = stmt(
+      "CREATE OR REPLACE RULE r AS ON INSERT TO t WHERE new.a > 0 DO ALSO (INSERT INTO log VALUES (new.a); NOTIFY t)",
+    );
+    const newA = { kind: "name", parts: ["new", "a"] };
+    expect(stripSpans(rule)).toEqual({
+      kind: "createRule",
+      orReplace: true,
+      name: "r",
+      event: "insert",
+      table: ["t"],
+      where: { kind: "binary", op: ">", left: newA, right: { kind: "number", value: 0 } },
+      instead: false,
+      actions: [
+        {
+          kind: "insert",
+          table: ["log"],
+          columns: null,
+          source: { kind: "values", rows: [[newA]] },
+          onConflict: null,
+          returning: null,
+        },
+        { kind: "notify", channel: "t" },
+      ],
+    });
+    expect(stmt("CREATE RULE no_delete AS ON DELETE TO users DO INSTEAD NOTHING")).toEqual({
+      kind: "createRule",
+      orReplace: false,
+      name: "no_delete",
+      event: "delete",
+      table: ["users"],
+      where: null,
+      instead: true,
+      actions: [],
+    });
+    for (const event of ["select", "insert", "update", "delete"]) {
+      expect(stmt(`CREATE RULE r AS ON ${event} TO s.t DO NOTHING`)).toMatchObject({ event, table: ["s", "t"] });
+    }
+    // ALSO and no word share a tree; NOTHING, () and (;) too.
+    expect(plain("CREATE RULE r AS ON INSERT TO t DO ALSO NOTHING")).toEqual(
+      plain("CREATE RULE r AS ON INSERT TO t DO NOTHING"),
+    );
+    expect(plain("CREATE RULE r AS ON INSERT TO t DO ()")).toEqual(plain("CREATE RULE r AS ON INSERT TO t DO NOTHING"));
+    expect(plain("CREATE RULE r AS ON INSERT TO t DO (;)")).toEqual(
+      plain("CREATE RULE r AS ON INSERT TO t DO NOTHING"),
+    );
+    expect(stmt("CREATE RULE r AS ON INSERT TO t DO (NOTIFY a;;NOTIFY b;)").actions).toHaveLength(2);
+    // A single bare action, WITH, VALUES.
+    expect(stmt("CREATE RULE r AS ON SELECT TO t DO INSTEAD SELECT * FROM u").actions[0].kind).toBe("select");
+    expect(
+      stmt("CREATE RULE r AS ON INSERT TO t DO WITH x AS (SELECT 1) INSERT INTO u SELECT * FROM x").actions[0],
+    ).toMatchObject({
+      kind: "insert",
+    });
+    expect(stmt("CREATE RULE r AS ON INSERT TO t DO VALUES (1)").actions[0].kind).toBe("values");
+    // A parenthesised one-query list that goes on as a query.
+    expect(stmt("CREATE RULE r AS ON INSERT TO t DO (SELECT 1) UNION SELECT 2").actions).toMatchObject([
+      { kind: "setOp", op: "union" },
+    ]);
+    expect(stmt("CREATE RULE r AS ON INSERT TO t DO ((SELECT 1) UNION SELECT 2)").actions).toMatchObject([
+      { kind: "setOp", op: "union" },
+    ]);
+    for (const sql of [
+      "CREATE OR REPLACE RULE r AS ON INSERT TO t WHERE new.a > 0 DO (INSERT INTO log VALUES (new.a); NOTIFY t);",
+      "CREATE RULE r AS ON DELETE TO s.t DO INSTEAD NOTHING;",
+      "CREATE RULE r AS ON UPDATE TO t DO UPDATE u SET a = new.a;",
+    ]) {
+      roundTrip(sql);
+    }
+    // The list's parentheses aren't kept: the same tree prints bare, and reads back.
+    const union = "CREATE RULE r AS ON INSERT TO t DO (SELECT 1) UNION SELECT 2;";
+    const printed = postgres.stringify(postgres.parse(union)[0]!);
+    expect(printed).toBe("CREATE RULE r AS ON INSERT TO t DO SELECT 1 UNION SELECT 2;");
+    expect(plain(printed)).toEqual(plain(union));
+  });
+
+  it("rejects what PostgreSQL rejects in CREATE RULE", () => {
+    expect(bad("CREATE RULE r AS ON frob TO t DO NOTHING;")).toThrow(
+      /Expected "select", "insert", "update" or "delete" but found "frob"/,
+    );
+    expect(bad("CREATE RULE r AS ON TRUNCATE TO t DO NOTHING;")).toThrow(/but found "truncate"/);
+    expect(bad("CREATE RULE s.r AS ON INSERT TO t DO NOTHING;")).toThrow(/but found "\."/);
+    expect(bad("CREATE RULE r AS ON INSERT TO ONLY t DO NOTHING;")).toThrow(/but found "only"/);
+    expect(bad("CREATE RULE r AS ON INSERT TO t AS x DO NOTHING;")).toThrow(/but found "as"/);
+    expect(bad("CREATE RULE r AS ON INSERT TO t DO (NOTHING);")).toThrow(/but found "nothing"/);
+    expect(bad("CREATE RULE r AS ON INSERT TO t DO frob;")).toThrow(/Expected .*"nothing".* but found "frob"/);
+    expect(bad("CREATE RULE r AS ON INSERT TO t DO MERGE INTO u USING v ON true WHEN MATCHED THEN DELETE;")).toThrow(
+      /but found "merge"/,
+    );
+    expect(bad("CREATE RULE r AS ON INSERT TO t DO CREATE TABLE x ();")).toThrow(/but found "create"/);
+    // A MERGE led by WITH gets past the lead check, and is refused once read.
+    expect(
+      bad(
+        "CREATE RULE r AS ON INSERT TO t DO WITH a AS (SELECT 1) MERGE INTO u USING v ON true WHEN MATCHED THEN DELETE;",
+      ),
+    ).toThrow(/MERGE is not a rule action \(1:35\)/);
+    // Only a one-query list goes on as a query.
+    expect(bad("CREATE RULE r AS ON INSERT TO t DO (SELECT 1; SELECT 2) UNION SELECT 3;")).toThrow(
+      /Expected ";" but found "union"/,
+    );
+    expect(bad("CREATE RULE r AS ON INSERT TO t DO (NOTIFY a) UNION SELECT 2;")).toThrow(
+      /Expected ";" but found "union"/,
+    );
+  });
+
+  it("reads DROP RULE as a drop with its table", () => {
+    expect(stmt("DROP RULE IF EXISTS r ON s.t RESTRICT")).toEqual({
+      kind: "drop",
+      objectType: "rule",
+      concurrently: false,
+      ifExists: true,
+      names: [["r"]],
+      behavior: "restrict",
+      table: ["s", "t"],
+    });
+    expect(bad("DROP RULE r, q ON t;")).toThrow(/but found ","/);
+    roundTrip("DROP RULE r ON t CASCADE;");
+  });
+
+  it("reads CREATE TRANSFORM with either element order and any type spelling", () => {
+    const f = {
+      name: ["f"],
+      args: [{ mode: null, name: null, type: { name: ["internal"], args: [], array: false }, defaultValue: null }],
+    };
+    expect(
+      stmt(
+        "CREATE TRANSFORM FOR int LANGUAGE sql (TO SQL WITH FUNCTION g(internal), FROM SQL WITH FUNCTION f(internal))",
+      ),
+    ).toMatchObject({
+      kind: "createTransform",
+      orReplace: false,
+      type: { name: ["int"] },
+      language: "sql",
+      fromSql: f,
+      toSql: { ...f, name: ["g"] },
+    });
+    const one = stmt('CREATE OR REPLACE TRANSFORM FOR s.t[] LANGUAGE "plpgsql" (FROM SQL WITH FUNCTION s.f)');
+    expect(one).toMatchObject({
+      orReplace: true,
+      type: { name: ["s", "t"], array: true },
+      fromSql: { name: ["s", "f"], args: null },
+    });
+    expect(one).not.toHaveProperty("toSql");
+    // Both orders give one tree, key order included.
+    const forward = "CREATE TRANSFORM FOR int LANGUAGE sql (FROM SQL WITH FUNCTION f, TO SQL WITH FUNCTION g)";
+    const backward = "CREATE TRANSFORM FOR int LANGUAGE sql (TO SQL WITH FUNCTION g, FROM SQL WITH FUNCTION f)";
+    expect(JSON.stringify(plain(backward))).toBe(JSON.stringify(plain(forward)));
+    expect(stmt("CREATE TRANSFORM FOR double precision LANGUAGE sql (TO SQL WITH FUNCTION f())").toSql).toEqual({
+      name: ["f"],
+      args: [],
+    });
+    expect(stmt("CREATE TRANSFORM FOR setof int LANGUAGE sql (FROM SQL WITH FUNCTION f(a int))").type).toMatchObject({
+      setof: true,
+    });
+    expect(bad("CREATE TRANSFORM FOR int LANGUAGE sql ();")).toThrow(/Expected "from" or "to" but found "\)"/);
+    expect(bad("CREATE TRANSFORM FOR int LANGUAGE sql (frob);")).toThrow(/Expected "from" or "to" but found "frob"/);
+    expect(bad("CREATE TRANSFORM FOR int LANGUAGE sql (FROM SQL WITH FUNCTION f, FROM SQL WITH FUNCTION g);")).toThrow(
+      /Expected "to" but found "from"/,
+    );
+    expect(bad("CREATE TRANSFORM FOR int LANGUAGE 'sql' (FROM SQL WITH FUNCTION f);")).toThrow(
+      /Expected a name but found "sql" \(1:35\)/,
+    );
+    roundTrip(
+      "CREATE OR REPLACE TRANSFORM FOR double precision LANGUAGE plpython3u (FROM SQL WITH FUNCTION f(internal), TO SQL WITH FUNCTION s.g(internal));",
+    );
+    roundTrip("CREATE TRANSFORM FOR int LANGUAGE sql (TO SQL WITH FUNCTION g);");
+  });
+
+  it("reads DROP TRANSFORM as a drop with its type and language", () => {
+    expect(plain("DROP TRANSFORM IF EXISTS FOR double precision LANGUAGE plpython3u CASCADE")).toEqual({
+      kind: "drop",
+      objectType: "transform",
+      concurrently: false,
+      ifExists: true,
+      names: [],
+      behavior: "cascade",
+      type: { name: ["double precision"], args: [], array: false },
+      language: "plpython3u",
+    });
+    expect(bad("DROP TRANSFORM FOR int LANGUAGE sql, FOR text LANGUAGE sql;")).toThrow(/but found ","/);
+    roundTrip("DROP TRANSFORM FOR int[] LANGUAGE sql;");
+  });
+
+  it("names rule and transform after OR REPLACE and in DROP's list", () => {
+    expect(bad("CREATE OR REPLACE frob;")).toThrow(expectsKeys(["rule", "transform"], '"frob"'));
+    expect(bad("DROP frob;")).toThrow(expectsKeys(["rule", "transform"], '"frob"'));
+  });
+
+  it("keeps the new words unreserved as names", () => {
+    const words = ["rule", "transform", "also", "instead", "nothing", "sql"];
+    expect(stmt(`SELECT ${words.join(", ")} FROM rule AS transform`).columns.map((c: any) => c.expr)).toEqual(
+      words.map((word) => name(word)),
+    );
+    expect(stmt("CREATE RULE rule AS ON INSERT TO transform DO NOTHING")).toMatchObject({
+      name: "rule",
+      table: ["transform"],
+    });
+  });
+
+  it("recovers inside a rule's action list under diagnoseScript", () => {
+    const kinds = (text: string) => postgres.diagnoseScript(text).ast.map((item: any) => item.kind);
+    const errors = (text: string) => postgres.diagnoseScript(text).errors.map((e) => e.message);
+    const plainError = "CREATE RULE r AS ON INSERT TO t DO (NOTIFY 1; NOTIFY b);\nSELECT 1;";
+    expect(errors(plainError)).toHaveLength(1);
+    expect(kinds(plainError)).toEqual(["createRule", "select"]);
+    expect((postgres.diagnoseScript(plainError).ast[0] as any).actions).toMatchObject([
+      { kind: "notify", channel: "b" },
+    ]);
+    // The OR REPLACE lead is a rule's too.
+    const replace = "CREATE OR REPLACE RULE r AS ON INSERT TO t DO (NOTIFY 1; NOTIFY b);\nSELECT 1;";
+    expect(errors(replace)).toHaveLength(1);
+    expect(kinds(replace)).toEqual(["createRule", "select"]);
+    // An error inside nested parentheses resyncs at the list's own `;`.
+    const nested = "CREATE RULE r AS ON INSERT TO t DO (INSERT INTO u VALUES (1 frob); NOTIFY b);\nSELECT 1;";
+    expect(errors(nested)).toHaveLength(1);
+    expect(kinds(nested)).toEqual(["createRule", "select"]);
+    // Running out at end of input, and at a meta-command line.
+    expect(errors("CREATE RULE r AS ON INSERT TO t DO (NOTIFY a; frob")).toHaveLength(1);
+    const meta = postgres.diagnoseScript("CREATE RULE r AS ON INSERT TO t DO (NOTIFY a; frob\n\\set x 1\nSELECT 1;");
+    expect(meta.errors).toHaveLength(1);
+    expect(meta.ast.map((item: any) => item.kind)).toEqual(["createRule", "psqlMeta", "select"]);
+  });
+
+  it("leaves recovery to the enclosing body when the lexer saw no rule", () => {
+    // An unclosed BEGIN ATOMIC body reads the rule as one of its statements, and
+    // its tracker never sees the rule's lead: the list leaves the error to the
+    // body's recovery, which resyncs at the body's own `;`, not to end of input.
+    const { errors, ast } = postgres.diagnoseScript(
+      "CREATE FUNCTION f() RETURNS int BEGIN ATOMIC SELECT 1;\nCREATE RULE r AS ON INSERT TO t DO (NOTIFY 1; NOTIFY b);\nSELECT 1;",
+    );
+    expect(errors.map((e) => e.message)).toEqual([
+      'Expected a name but found "1" (2:43)',
+      'Expected ";" but found ")" (2:54)',
+      'Expected "end", "return" or a statement but found end of input (3:9)',
+    ]);
+    expect(ast.map((item: any) => item.kind)).toEqual(["createFunction"]);
+  });
+
+  it("pins an error before the action list, which resyncs at the list's first `;`", () => {
+    const { errors, ast } = postgres.diagnoseScript(
+      "CREATE RULE r AS ON frob TO t DO (NOTIFY a; NOTIFY b);\nSELECT 1;",
+    );
+    expect(errors.map((e) => e.message)).toEqual([
+      expect.stringMatching(/but found "frob"/),
+      expect.stringMatching(/but found "\)"/),
+    ]);
+    expect(ast.map((item: any) => item.kind)).toEqual(["select"]);
+  });
+
+  it("keeps a rule's inner `;` from ending it for COPY framing, as psql does", () => {
+    // psql sends the whole rule as one statement; the two lines after it are SQL.
+    const absorbed = postgres.diagnoseScript(
+      "CREATE RULE r AS ON INSERT TO t DO (NOTIFY a; COPY t FROM stdin);\n1\n\\.\n",
+    );
+    expect(absorbed.ast.map((item: any) => item.kind)).not.toContain("copy");
+    expect(absorbed.errors.some((e) => /\(2:0\)/.test(e.message))).toBe(true);
+    // A rule with an unclosed `(` takes in a later COPY's rows, as psql frames it.
+    const unclosed = postgres.diagnoseScript(
+      "CREATE RULE r AS ON INSERT TO t DO (NOTIFY a;\nCOPY t FROM stdin;\n1\n\\.\n",
+    );
+    // `\.` is then a meta-command line, as psql reads it.
+    expect(unclosed.ast.map((item: any) => item.kind)).toEqual(["createRule", "psqlMeta"]);
+    const leads = '"select", "values", "table", "with", "insert", "update", "delete", "notify" or "("';
+    expect(unclosed.errors.map((e) => e.message)).toEqual([
+      `Expected ${leads} but found "copy" (2:0)`,
+      `Expected ${leads} but found "1" (3:0)`,
+    ]);
+    // A well-formed rule before a real COPY leaves its data framed.
+    const framed = postgres.diagnoseScript(
+      "CREATE RULE r AS ON INSERT TO t DO (NOTIFY a; NOTIFY b);\nCOPY t FROM stdin;\n1\n\\.\n",
+    );
+    expect(framed.errors).toEqual([]);
+    expect(framed.ast.map((item: any) => item.kind)).toEqual(["createRule", "copy"]);
+  });
+
+  it("formats a rule with comments, the inner one before it", () => {
+    expect(
+      postgres.format(
+        "-- before\nCREATE RULE r AS ON INSERT TO t DO (NOTIFY a; /* inner */ NOTIFY b); -- trailing\n-- next\nSELECT 1;",
+      ),
+    ).toBe(
+      "-- before\n/* inner */\nCREATE RULE r AS ON INSERT TO t DO (NOTIFY a; NOTIFY b); -- trailing\n-- next\nSELECT 1;\n",
+    );
+  });
+});

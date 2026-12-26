@@ -156,7 +156,9 @@ const dropStmt = (d: Drop): Doc => {
   const items: Doc[] =
     d.source !== undefined && d.target !== undefined
       ? [castTypes(d.source, d.target)]
-      : d.names.map((name, i) => dropItem(d, name, i));
+      : d.type !== undefined && d.language !== undefined
+        ? [[kw("FOR"), " ", typeName(d.type), " ", kw("LANGUAGE"), " ", ident(d.language)]]
+        : d.names.map((name, i) => dropItem(d, name, i));
   const tail: Doc[] = [];
   if (d.table !== undefined) tail.push(`${kw("ON")} ${qualified(d.table)}`);
   if (d.using !== undefined) tail.push(`${kw("USING")} ${ident(d.using)}`);

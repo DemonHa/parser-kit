@@ -13,10 +13,6 @@
 
 /** README "Not yet supported": PostgreSQL 17 accepts these, @parser-kit/sql rejects them. */
 export const README_NOT_YET_SUPPORTED = [
-  // Statements: CREATE / DROP RULE, CREATE / DROP TRANSFORM (other forms are battery rows).
-  "CREATE OR REPLACE RULE r AS ON INSERT TO t WHERE new.a > 0 DO ALSO (INSERT INTO log VALUES (new.a); NOTIFY t)",
-  "DROP RULE IF EXISTS r ON t CASCADE",
-  "DROP TRANSFORM IF EXISTS FOR hstore LANGUAGE plpython3u",
   // ALTER GROUP … ADD | DROP USER.
   "ALTER GROUP g ADD USER u1, u2",
   "ALTER GROUP g DROP USER u1",

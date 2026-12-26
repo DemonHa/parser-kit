@@ -10,7 +10,7 @@
 //
 // CREATE FOREIGN TABLE takes CREATE TABLE's elements and partition bounds,
 // printed by the tables family's element printers.
-import { type Doc, group, indent, join, line } from "@parser-kit/core/print";
+import { type Doc, group, indent, join, line, softline } from "@parser-kit/core/print";
 import type {
   AggregateOption,
   AlterDomainAction,
@@ -33,7 +33,9 @@ import type {
   RelationOption,
   RoleName,
   RoutineBody,
+  RuleAction,
   Stmt,
+  TransformFunction,
 } from "../ast";
 import { DATABASE_ACTION_WORDS, RESERVED } from "../grammar";
 import { commaList, ident, kw, lastText, parenList, parens, qualified, quoted, str, words } from "./context";
@@ -269,6 +271,24 @@ const functionOption = (o: FunctionOption): Doc => {
       return [kw("RESET"), " ", configTarget(o.parameter, o.generic)];
   }
 };
+
+// A rule's actions: NOTHING, one bare, or several as `(a; b)`. A bare query
+// that prints starting with `(` reads back as a one-query list going on as
+// that query, the same tree.
+const ruleActions = (actions: readonly RuleAction[]): Doc => {
+  if (actions.length === 0) return kw("NOTHING");
+  if (actions.length === 1) return statementPrinter.print(actions[0]!);
+  const docs = actions.map((a) => statementPrinter.print(a));
+  return group(["(", indent([softline, join([";", line], docs)]), softline, ")"]);
+};
+
+// `{FROM | TO} SQL WITH FUNCTION fn[(args)]`.
+const transformFunction = (dir: "FROM" | "TO", f: TransformFunction): Doc => [
+  kw(`${dir} SQL WITH FUNCTION`),
+  " ",
+  qualified(f.name),
+  f.args !== null ? parenList(f.args.map(functionArg)) : "",
+];
 
 const routineBody = (b: RoutineBody): Doc => {
   if (b.kind === "return") return [kw("RETURN"), " ", expr(b.expr)];
@@ -537,6 +557,39 @@ export const objectsFamily = defineFamily(
       stmt(
         [kw("ALTER AGGREGATE"), " ", qualified(n.name), signature({ star: n.star, args: n.args })],
         commonAlterAction(n.action),
+      ),
+    // Laid out by hand rather than with stmt(), whose clauses indent their own
+    // continuation: a broken action list's `)` lines up with DO.
+    createRule: (n) =>
+      group([
+        words(
+          kw("CREATE"),
+          n.orReplace && kw("OR REPLACE"),
+          kw("RULE"),
+          ident(n.name),
+          kw(`AS ON ${n.event.toUpperCase()} TO`),
+          qualified(n.table),
+        ),
+        indent([
+          n.where !== null ? [line, group(indent([kw("WHERE"), " ", expr(n.where)]))] : "",
+          line,
+          group(words(kw("DO"), n.instead && kw("INSTEAD"), ruleActions(n.actions))),
+        ]),
+      ]),
+    createTransform: (n) =>
+      stmt(
+        words(
+          kw("CREATE"),
+          n.orReplace && kw("OR REPLACE"),
+          kw("TRANSFORM FOR"),
+          typeName(n.type),
+          kw("LANGUAGE"),
+          ident(n.language),
+        ),
+        parenList([
+          ...(n.fromSql !== undefined ? [transformFunction("FROM", n.fromSql)] : []),
+          ...(n.toSql !== undefined ? [transformFunction("TO", n.toSql)] : []),
+        ]),
       ),
     createTrigger: (n) =>
       stmt(

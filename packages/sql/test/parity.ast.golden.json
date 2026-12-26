@@ -26137,6 +26137,306 @@
     ]
   },
   {
+    "source": "CREATE OR REPLACE RULE r AS ON INSERT TO s.t WHERE new.a > 0 DO INSTEAD (INSERT INTO u VALUES (new.a); NOTIFY t);",
+    "ast": [
+      {
+        "kind": "createRule",
+        "orReplace": true,
+        "name": "r",
+        "event": "insert",
+        "table": [
+          "s",
+          "t"
+        ],
+        "where": {
+          "kind": "binary",
+          "op": ">",
+          "left": {
+            "kind": "name",
+            "parts": [
+              "new",
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 51
+              },
+              "end": {
+                "row": 1,
+                "col": 56
+              }
+            }
+          },
+          "right": {
+            "kind": "number",
+            "value": 0,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 59
+              },
+              "end": {
+                "row": 1,
+                "col": 60
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 51
+            },
+            "end": {
+              "row": 1,
+              "col": 60
+            }
+          }
+        },
+        "instead": true,
+        "actions": [
+          {
+            "kind": "insert",
+            "table": [
+              "u"
+            ],
+            "columns": null,
+            "source": {
+              "kind": "values",
+              "rows": [
+                [
+                  {
+                    "kind": "name",
+                    "parts": [
+                      "new",
+                      "a"
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 95
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 100
+                      }
+                    }
+                  }
+                ]
+              ]
+            },
+            "onConflict": null,
+            "returning": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 73
+              },
+              "end": {
+                "row": 1,
+                "col": 101
+              }
+            }
+          },
+          {
+            "kind": "notify",
+            "channel": "t",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 103
+              },
+              "end": {
+                "row": 1,
+                "col": 111
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 112
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE RULE r AS ON DELETE TO t DO NOTHING;",
+    "ast": [
+      {
+        "kind": "createRule",
+        "orReplace": false,
+        "name": "r",
+        "event": "delete",
+        "table": [
+          "t"
+        ],
+        "where": null,
+        "instead": false,
+        "actions": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 42
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP RULE IF EXISTS r ON t;",
+    "ast": [
+      {
+        "kind": "drop",
+        "objectType": "rule",
+        "concurrently": false,
+        "ifExists": true,
+        "names": [
+          [
+            "r"
+          ]
+        ],
+        "behavior": null,
+        "table": [
+          "t"
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 26
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TRANSFORM FOR int LANGUAGE sql (FROM SQL WITH FUNCTION f(internal), TO SQL WITH FUNCTION g);",
+    "ast": [
+      {
+        "kind": "createTransform",
+        "orReplace": false,
+        "type": {
+          "name": [
+            "int"
+          ],
+          "args": [],
+          "array": false,
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 21
+            },
+            "end": {
+              "row": 1,
+              "col": 24
+            }
+          }
+        },
+        "language": "sql",
+        "fromSql": {
+          "name": [
+            "f"
+          ],
+          "args": [
+            {
+              "mode": null,
+              "name": null,
+              "type": {
+                "name": [
+                  "internal"
+                ],
+                "args": [],
+                "array": false,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 64
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 72
+                  }
+                }
+              },
+              "defaultValue": null
+            }
+          ]
+        },
+        "toSql": {
+          "name": [
+            "g"
+          ],
+          "args": null
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 98
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP TRANSFORM FOR double precision LANGUAGE sql CASCADE;",
+    "ast": [
+      {
+        "kind": "drop",
+        "objectType": "transform",
+        "concurrently": false,
+        "ifExists": false,
+        "names": [],
+        "behavior": "cascade",
+        "type": {
+          "name": [
+            "double precision"
+          ],
+          "args": [],
+          "array": false,
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 19
+            },
+            "end": {
+              "row": 1,
+              "col": 35
+            }
+          }
+        },
+        "language": "sql",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 56
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "CREATE OR REPLACE FUNCTION add(a integer, b integer)\nRETURNS integer\nLANGUAGE sql AS $$\n  SELECT a + b;\n$$;\nSELECT 1;",
     "ast": [
       {
