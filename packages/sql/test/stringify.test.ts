@@ -1,4 +1,3 @@
-import { readdirSync, readFileSync } from "node:fs";
 import { stripSpans } from "@parser-kit/core";
 import { type Printable, render } from "@parser-kit/core/print";
 import { fieldCoverage } from "@parser-kit/core/print/testing";
@@ -18,12 +17,7 @@ import { printFrom } from "../src/postgres/print/query";
 import { CORPUS } from "./corpus";
 import { LEXER_EDGE_CASES, MULTI_LINE, SUPPLEMENTAL } from "./parity-corpus";
 import { PG_BATTERY } from "./pg-coverage";
-import { splitPsqlScript } from "./psql-split";
-import * as dml from "./stringify-cases/dml";
-import * as objects from "./stringify-cases/objects";
-import * as query from "./stringify-cases/query";
-import * as roles from "./stringify-cases/roles";
-import * as tables from "./stringify-cases/tables";
+import { DUMP_STATEMENTS as ALL_DUMP_STATEMENTS, FAMILY_CASES } from "./sources";
 import { STRINGIFY_OPTIONS, WIDTHS } from "./stringify-options";
 
 // The printer's round-trip harness, over the benchmark corpus, the parity
@@ -49,25 +43,17 @@ import { STRINGIFY_OPTIONS, WIDTHS } from "./stringify-options";
 // own cases in `stringify-cases/<family>.ts`. Regenerate the goldens with
 // `pnpm test -- -u` only when the change in them is intended.
 
-// Each family's own cases and the nested variants its printer reads.
-const FAMILY_CASES: Record<string, { cases: string[]; kinds: string[] }> = { query, dml, tables, objects, roles };
 const PRINTER_CASES = Object.values(FAMILY_CASES).flatMap((family) => family.cases);
 
 // The pg_dump fixtures' statements, split as psql would, that parse alone.
-const DUMP_STATEMENTS = readdirSync(new URL("./fixtures/pg-dump/", import.meta.url))
-  .filter((file) => file.endsWith(".sql"))
-  .flatMap(
-    (file) => splitPsqlScript(readFileSync(new URL(`./fixtures/pg-dump/${file}`, import.meta.url), "utf8")).statements,
-  )
-  .map((statement) => statement.sql)
-  .filter((sql) => {
-    try {
-      postgres.parse(sql);
-      return true;
-    } catch {
-      return false;
-    }
-  });
+const DUMP_STATEMENTS = ALL_DUMP_STATEMENTS.filter((sql) => {
+  try {
+    postgres.parse(sql);
+    return true;
+  } catch {
+    return false;
+  }
+});
 
 // Each source once, though some sit in more than one list.
 const SOURCES = [

@@ -1,8 +1,8 @@
-import { readdirSync, readFileSync } from "node:fs";
 import { createInputStream, stripSpans, type Token } from "@parser-kit/core";
 import { expect } from "vitest";
 import { type FormatOptions, postgres } from "../src/postgres/index";
 import { collectComments, type SqlTokenType } from "../src/postgres/lexer";
+import { DUMP_FILES } from "./sources";
 
 // Shared by `format.test.ts`, the libpg_query differential and the property
 // tests (`property.test.ts`): comment-heavy sources, a way to put comments
@@ -59,9 +59,7 @@ export const COMMENT_CASES: string[] = [
 ];
 
 /** The pg_dump fixtures, whole. */
-export const DUMPS = readdirSync(new URL("./fixtures/pg-dump/", import.meta.url))
-  .filter((file) => file.endsWith(".sql"))
-  .map((file) => readFileSync(new URL(`./fixtures/pg-dump/${file}`, import.meta.url), "utf8"));
+export const DUMPS = DUMP_FILES.map(({ text }) => text);
 
 /**
  * The text of every comment in a script, sorted, as `format` keeps it: a block
