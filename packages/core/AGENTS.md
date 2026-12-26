@@ -36,12 +36,16 @@ grammars are the fastest way to learn the kit and are its genericity/integration
 **Changing the public API is a breaking change for published consumers.**
 The kit is released to npm as `@parser-kit/core`, so a break is no longer a
 same-repo refactor — it needs a major bump and a changeset that says so.
-Its consumers in this repo are `@parser-kit/sql` and `@parser-kit/dbml`;
-downstream, [database.io](https://github.com/DemonHa/database.io) uses core
+Its consumers in this repo are `@parser-kit/sql` and `@parser-kit/dbml`.
+Downstream, [database.io](https://github.com/DemonHa/database.io) uses core
 through `@parser-kit/dbml` (^0.3.0: `parse` / `diagnose`, `resolve` and
-`stringify`), which publishes its core dependency as `^<core version>`. So a
-core release reaches database.io through dbml, and a core minor makes it bump
-core and dbml together.
+`stringify`), which publishes its core dependency as `^<core version>`, plus
+the `Printable` type from `@parser-kit/core/print` in its transpiler. So a core
+release reaches database.io through dbml, and a core minor makes it bump core
+and dbml together. Its old `@database.io/dbml-parser` (which imports
+`ParseError`, `Position`, `createInputStream` and the trie helpers) is still
+in its tree until database.io deletes it, but it is pinned to core 0.1.x and
+frozen, so core changes here don't reach it.
 
 ## Internals — layered, bottom-up
 
@@ -128,9 +132,9 @@ feature:
   moves their output is a user-visible change in those packages too.
 - **Keep every feature opt-in.** The kit's tests must stay green, and so must
   the parity goldens below: they are the sharpest check that observable
-  parse/error output did not shift. They are also database.io's check now. It
-  retired its own parser and its 93 byte-exact dbml goldens when it moved onto
-  `@parser-kit/dbml`, and its corpus inputs live on in
+  parse/error output did not shift. They are also database.io's check now:
+  its 93 byte-exact dbml goldens belong to its old parser (frozen on core
+  0.1.x, and deleted with it), and its corpus inputs live on in
   `packages/dbml/test/corpus.ts` as the `database.io: …` entries, pinned by the
   dbml goldens. `packages/dbml/test/print.golden.json` pins the DBML printer's
   output, which database.io's transpiler emits. Never regenerate a golden to
