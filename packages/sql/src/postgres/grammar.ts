@@ -8599,7 +8599,17 @@ function parseTransformBody(ctx: ParseContext<SqlTokenType>, start: Position, or
     fns[dir === "from" ? "fromSql" : "toSql"] = { name, args: signature?.args ?? null };
   } while (fns.fromSql === undefined || fns.toSql === undefined ? ctx.eat("punc", ",") !== null : false);
   expectClose(ctx);
-  return { kind: "createTransform", orReplace, type, language, ...fns, span: ctx.spanFrom(start) };
+  // FROM before TO, whatever the written order, so both orders are one tree.
+  const { fromSql, toSql } = fns;
+  return {
+    kind: "createTransform",
+    orReplace,
+    type,
+    language,
+    ...(fromSql !== undefined && { fromSql }),
+    ...(toSql !== undefined && { toSql }),
+    span: ctx.spanFrom(start),
+  };
 }
 
 // `( NAME [= value] , … )` — the aggregate definition list. `value` is a type/

@@ -18087,16 +18087,27 @@ describe("PostgreSQL CREATE / DROP RULE and CREATE / DROP TRANSFORM", () => {
     const rule = stmt(
       "CREATE OR REPLACE RULE r AS ON INSERT TO t WHERE new.a > 0 DO ALSO (INSERT INTO log VALUES (new.a); NOTIFY t)",
     );
-    expect(rule).toMatchObject({
+    const newA = { kind: "name", parts: ["new", "a"] };
+    expect(stripSpans(rule)).toEqual({
       kind: "createRule",
       orReplace: true,
       name: "r",
       event: "insert",
       table: ["t"],
-      where: { kind: "binary", op: ">" },
+      where: { kind: "binary", op: ">", left: newA, right: { kind: "number", value: 0 } },
       instead: false,
+      actions: [
+        {
+          kind: "insert",
+          table: ["log"],
+          columns: null,
+          source: { kind: "values", rows: [[newA]] },
+          onConflict: null,
+          returning: null,
+        },
+        { kind: "notify", channel: "t" },
+      ],
     });
-    expect(rule.actions.map((a: any) => a.kind)).toEqual(["insert", "notify"]);
     expect(stmt("CREATE RULE no_delete AS ON DELETE TO users DO INSTEAD NOTHING")).toEqual({
       kind: "createRule",
       orReplace: false,
@@ -18162,6 +18173,12 @@ describe("PostgreSQL CREATE / DROP RULE and CREATE / DROP TRANSFORM", () => {
       /but found "merge"/,
     );
     expect(bad("CREATE RULE r AS ON INSERT TO t DO CREATE TABLE x ();")).toThrow(/but found "create"/);
+    // A MERGE led by WITH gets past the lead check, and is refused once read.
+    expect(
+      bad(
+        "CREATE RULE r AS ON INSERT TO t DO WITH a AS (SELECT 1) MERGE INTO u USING v ON true WHEN MATCHED THEN DELETE;",
+      ),
+    ).toThrow(/MERGE is not a rule action \(1:35\)/);
     // Only a one-query list goes on as a query.
     expect(bad("CREATE RULE r AS ON INSERT TO t DO (SELECT 1; SELECT 2) UNION SELECT 3;")).toThrow(
       /Expected ";" but found "union"/,
@@ -18209,6 +18226,10 @@ describe("PostgreSQL CREATE / DROP RULE and CREATE / DROP TRANSFORM", () => {
       fromSql: { name: ["s", "f"], args: null },
     });
     expect(one).not.toHaveProperty("toSql");
+    // Both orders give one tree, key order included.
+    const forward = "CREATE TRANSFORM FOR int LANGUAGE sql (FROM SQL WITH FUNCTION f, TO SQL WITH FUNCTION g)";
+    const backward = "CREATE TRANSFORM FOR int LANGUAGE sql (TO SQL WITH FUNCTION g, FROM SQL WITH FUNCTION f)";
+    expect(JSON.stringify(plain(backward))).toBe(JSON.stringify(plain(forward)));
     expect(stmt("CREATE TRANSFORM FOR double precision LANGUAGE sql (TO SQL WITH FUNCTION f())").toSql).toEqual({
       name: ["f"],
       args: [],
@@ -18231,14 +18252,15 @@ describe("PostgreSQL CREATE / DROP RULE and CREATE / DROP TRANSFORM", () => {
   });
 
   it("reads DROP TRANSFORM as a drop with its type and language", () => {
-    expect(stmt("DROP TRANSFORM IF EXISTS FOR double precision LANGUAGE plpython3u CASCADE")).toMatchObject({
+    expect(plain("DROP TRANSFORM IF EXISTS FOR double precision LANGUAGE plpython3u CASCADE")).toEqual({
       kind: "drop",
       objectType: "transform",
+      concurrently: false,
       ifExists: true,
       names: [],
-      type: { name: ["double precision"] },
-      language: "plpython3u",
       behavior: "cascade",
+      type: { name: ["double precision"], args: [], array: false },
+      language: "plpython3u",
     });
     expect(bad("DROP TRANSFORM FOR int LANGUAGE sql, FOR text LANGUAGE sql;")).toThrow(/but found ","/);
     roundTrip("DROP TRANSFORM FOR int[] LANGUAGE sql;");
@@ -18269,6 +18291,10 @@ describe("PostgreSQL CREATE / DROP RULE and CREATE / DROP TRANSFORM", () => {
     expect((postgres.diagnoseScript(plainError).ast[0] as any).actions).toMatchObject([
       { kind: "notify", channel: "b" },
     ]);
+    // The OR REPLACE lead is a rule's too.
+    const replace = "CREATE OR REPLACE RULE r AS ON INSERT TO t DO (NOTIFY 1; NOTIFY b);\nSELECT 1;";
+    expect(errors(replace)).toHaveLength(1);
+    expect(kinds(replace)).toEqual(["createRule", "select"]);
     // An error inside nested parentheses resyncs at the list's own `;`.
     const nested = "CREATE RULE r AS ON INSERT TO t DO (INSERT INTO u VALUES (1 frob); NOTIFY b);\nSELECT 1;";
     expect(errors(nested)).toHaveLength(1);
@@ -18319,7 +18345,11 @@ describe("PostgreSQL CREATE / DROP RULE and CREATE / DROP TRANSFORM", () => {
     );
     // `\.` is then a meta-command line, as psql reads it.
     expect(unclosed.ast.map((item: any) => item.kind)).toEqual(["createRule", "psqlMeta"]);
-    expect(unclosed.errors.length).toBeGreaterThan(0);
+    const leads = '"select", "values", "table", "with", "insert", "update", "delete", "notify" or "("';
+    expect(unclosed.errors.map((e) => e.message)).toEqual([
+      `Expected ${leads} but found "copy" (2:0)`,
+      `Expected ${leads} but found "1" (3:0)`,
+    ]);
     // A well-formed rule before a real COPY leaves its data framed.
     const framed = postgres.diagnoseScript(
       "CREATE RULE r AS ON INSERT TO t DO (NOTIFY a; NOTIFY b);\nCOPY t FROM stdin;\n1\n\\.\n",
