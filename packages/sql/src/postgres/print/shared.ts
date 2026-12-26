@@ -340,7 +340,7 @@ export const objectRef = (ref: ObjectRef): Doc => [kw(ref.objectType.toUpperCase
 
 // --- actions ---
 
-/** RENAME TO, OWNER TO and SET SCHEMA, the actions most ALTER targets share. */
+/** RENAME TO, OWNER TO and SET SCHEMA, the actions most ALTER targets share, and [NO] DEPENDS ON EXTENSION. */
 export const commonAlterAction = (
   a:
     | { kind: "rename"; to: string }

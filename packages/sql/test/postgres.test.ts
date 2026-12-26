@@ -9516,7 +9516,9 @@ describe("PostgreSQL ALTER SCHEMA, DOMAIN, TYPE and INDEX", () => {
     expect(fails("ALTER TYPE t frobnicate;")).toThrow(
       expectsKeys(["add", "drop", "alter", "rename", "owner", "set"], '"frobnicate"'),
     );
-    expect(fails("ALTER INDEX i frobnicate;")).toThrow(expectsKeys(["rename", "set", "reset"], '"frobnicate"'));
+    expect(fails("ALTER INDEX i frobnicate;")).toThrow(
+      expectsKeys(["rename", "set", "reset", "depends", "no", "options"], '"frobnicate"'),
+    );
     expect(fails("ALTER DOMAIN d SET frob;")).toThrow(/Expected "default", "not" or "schema" but found "frob"/);
     expect(fails("ALTER DOMAIN d DROP frob;")).toThrow(/Expected "default", "not" or "constraint" but found "frob"/);
     expect(fails("ALTER DOMAIN d ADD UNIQUE (a);")).toThrow(/Expected "check" but found "unique"/);
@@ -9728,11 +9730,11 @@ describe("PostgreSQL ALTER FUNCTION, AGGREGATE, VIEW and SEQUENCE", () => {
 
   it("rejects an unknown action, a misplaced word and a combined RENAME or SET SCHEMA", () => {
     expect(fails("ALTER FUNCTION f frobnicate;")).toThrow(
-      expectsKeys(["rename", "owner", "set", "reset", "immutable", "cost", "rows"], '"frobnicate"'),
+      expectsKeys(["rename", "owner", "set", "reset", "immutable", "cost", "rows", "depends", "no"], '"frobnicate"'),
     );
     // ALTER PROCEDURE / ROUTINE take ALTER FUNCTION's actions.
     expect(fails("ALTER PROCEDURE p frobnicate;")).toThrow(
-      expectsKeys(["rename", "owner", "set", "reset", "immutable", "security"], '"frobnicate"'),
+      expectsKeys(["rename", "owner", "set", "reset", "immutable", "security", "depends", "no"], '"frobnicate"'),
     );
     expect(fails("ALTER FUNCTION f(int) LANGUAGE sql;")).toThrow(/Expected "rename", .* but found "language"/);
     expect(fails("ALTER FUNCTION f NOT NULL;")).toThrow(/Expected "leakproof" but found "null"/);
@@ -9749,7 +9751,10 @@ describe("PostgreSQL ALTER FUNCTION, AGGREGATE, VIEW and SEQUENCE", () => {
       /Expected "rename", "owner" or "set" but found "immutable"/,
     );
     expect(fails("ALTER VIEW v frobnicate;")).toThrow(
-      expectsKeys(["rename", "owner", "set", "reset", "alter"], '"frobnicate"'),
+      expectsKeys(["rename", "owner", "set", "reset", "alter", "options"], '"frobnicate"'),
+    );
+    expect(fails("ALTER MATERIALIZED VIEW m frobnicate;")).toThrow(
+      expectsKeys(["rename", "owner", "set", "options", "depends", "no"], '"frobnicate"'),
     );
     // A materialized view has no column default to drop.
     expect(fails("ALTER MATERIALIZED VIEW m ALTER c DROP DEFAULT;")).toThrow(
@@ -9767,7 +9772,7 @@ describe("PostgreSQL ALTER FUNCTION, AGGREGATE, VIEW and SEQUENCE", () => {
       /RENAME cannot be combined with other ALTER MATERIALIZED VIEW actions/,
     );
     expect(fails("ALTER SEQUENCE s frobnicate;")).toThrow(
-      expectsKeys(["rename", "owner", "set", "as", "no", "owned"], '"frobnicate"'),
+      expectsKeys(["rename", "owner", "set", "as", "no", "owned", "options"], '"frobnicate"'),
     );
     expect(fails("ALTER SEQUENCE s NO frob;")).toThrow(/Expected "minvalue", "maxvalue" or "cycle" but found "frob"/);
     expect(fails("ALTER SEQUENCE s SET frob;")).toThrow(/Expected "schema", "logged" or "unlogged" but found "frob"/);
@@ -18028,6 +18033,11 @@ describe("PostgreSQL ADD … USING INDEX, ALTER SEQUENCE lists, DEPENDS ON EXTEN
     expect(stmt("ALTER MATERIALIZED VIEW m OPTIONS (DROP a)").actions).toEqual([
       { kind: "genericOptions", options: [{ action: "drop", name: "a" }] },
     ]);
+    // Alone, on an index and a sequence.
+    expect(stmt("ALTER INDEX i OPTIONS (a 'b')").actions).toEqual([opts]);
+    expect(stmt("ALTER SEQUENCE s OPTIONS (a 'b')").actions).toEqual([opts]);
+    roundTrip("ALTER INDEX i OPTIONS (SET a 'b');");
+    roundTrip("ALTER SEQUENCE s OPTIONS (DROP a);");
     roundTrip("ALTER INDEX i OPTIONS (ADD a 'b'), SET TABLESPACE x;");
     roundTrip("ALTER VIEW v OPTIONS (SET a 'b');");
     roundTrip("ALTER MATERIALIZED VIEW m OPTIONS (DROP a), SET TABLESPACE x;");

@@ -2206,8 +2206,9 @@ export type Stmt =
   | ({ kind: "alterPolicy"; name: string; table: string[]; span: Span } & PolicyClauses)
   | { kind: "alterPublication"; name: string; action: AlterPublicationAction; span: Span }
   | { kind: "alterSubscription"; name: string; action: AlterSubscriptionAction; span: Span }
-  // `ALTER kind object {RENAME TO | OWNER TO | SET SCHEMA} …` for the object
-  // kinds with no ALTER target of their own; which of the three a kind takes
+  // `ALTER kind object {RENAME TO | OWNER TO | SET SCHEMA | [NO] DEPENDS ON
+  // EXTENSION} …` for the object kinds with no ALTER target of their own (and
+  // PROCEDURE / ROUTINE's non-attribute actions); which of these a kind takes
   // follows PG (OBJECT_KINDS). The ALTER targets of POLICY, PUBLICATION and
   // SUBSCRIPTION build it for RENAME TO, and PUBLICATION's and SUBSCRIPTION's
   // for OWNER TO too. `ifExists` is
@@ -9136,10 +9137,6 @@ const ALTER_COLUMN_ACTIONS: DispatchMap<AlterAction, [string]> = {
 };
 const ALTER_COLUMN_ACTION_EXPECTED = keyList(ALTER_COLUMN_ACTIONS);
 
-// The ALTER TABLE actions. Dispatch peeks; each handler consumes its own lead
-// word and owns whatever lookahead its own shapes need — `ADD [COLUMN] …` vs
-// `ADD [CONSTRAINT name] …` vs a bare table constraint all begin with `add`, and
-// looking at the word *after* it decides the shape before anything is consumed.
 // Whether `{UNIQUE | PRIMARY KEY} USING` leads at the cursor: an existing index
 // made a constraint, which only ALTER TABLE ADD takes. USING commits to it, as
 // the column list is the only other thing those words take next.
@@ -9187,6 +9184,10 @@ function parseDependsOnExtension(ctx: ParseContext<SqlTokenType>): AlterDependsO
 }
 const DEPENDS_ACTIONS = { depends: { parse: parseDependsOnExtension }, no: { parse: parseDependsOnExtension } };
 
+// The ALTER TABLE actions. Dispatch peeks; each handler consumes its own lead
+// word and owns whatever lookahead its own shapes need — `ADD [COLUMN] …` vs
+// `ADD [CONSTRAINT name] …` vs a bare table constraint all begin with `add`, and
+// looking at the word *after* it decides the shape before anything is consumed.
 const ALTER_ACTIONS: DispatchMap<AlterAction> = {
   add: {
     parse: (ctx) => {
@@ -9988,7 +9989,8 @@ function alterViewRest(ctx: ParseContext<SqlTokenType>, start: Position, materia
 // stops being usable as a name; `table`, `column`, `constraint`, `foreign` and
 // `cast` are reserved and match here all the same.
 
-// The generic ALTER's actions, keyed by lead word: RENAME TO, OWNER TO, SET SCHEMA.
+// The generic ALTER's actions, keyed by lead word: RENAME TO, OWNER TO, SET
+// SCHEMA and [NO] DEPENDS ON EXTENSION.
 type AlterObjectVerb = "rename" | "owner" | "set" | "depends" | "no";
 
 type ObjectKind = {
