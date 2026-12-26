@@ -135,8 +135,10 @@ export const cases = [
   "(WITH a AS (SELECT 1) SELECT 1 INTERSECT SELECT 2) UNION SELECT 3",
   "SELECT 0 UNION (WITH b AS (SELECT 1) SELECT 1 INTERSECT SELECT 2)",
   "((WITH a AS (SELECT 1) SELECT 1) UNION SELECT 2) UNION SELECT 3",
-  "SELECT a FROM t GROUP BY GROUPING SETS ((rollup(a)), (cube(b)), rollup(c))",
   "SELECT (current_schema)[1], (current_catalog).f, (system_user)[1:2]",
+  // ROLLUP, CUBE and GROUPING SETS nested in GROUPING SETS: bare, `rollup(c)` is the construct; a call is parenthesised.
+  "SELECT a FROM t GROUP BY GROUPING SETS ((rollup(a)), (cube(b)), rollup(c))",
+  "SELECT region, product, channel, sum(amount) FROM sales GROUP BY GROUPING SETS (ROLLUP (region, (product, channel)), CUBE (channel), GROUPING SETS (region, ()), ())",
 ];
 
 // Variants of the nested unions the printer reads (beyond expressions, FROM

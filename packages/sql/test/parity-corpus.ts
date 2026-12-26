@@ -401,4 +401,7 @@ export const MALFORMED = [
   // A `(` in FROM ahead of no query word is read as a parenthesised join, so a
   // lone table in parentheses fails at its `)`.
   "SELECT * FROM (a);\nSELECT 15;",
+  // A bare `rollup(a)` in GROUPING SETS is the ROLLUP construct, which can't go
+  // on as an operand: it fails at the `+`.
+  "SELECT 1 FROM t GROUP BY GROUPING SETS (rollup(a) + 1);\nSELECT 16;",
 ];

@@ -1822,5 +1822,63 @@
         }
       }
     ]
+  },
+  {
+    "source": "SELECT 1 FROM t GROUP BY GROUPING SETS (rollup(a) + 1);\nSELECT 16;",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"+\" (1:50)",
+        "end": {
+          "row": 1,
+          "col": 51
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "select",
+        "with_": null,
+        "recursive": false,
+        "distinct": false,
+        "columns": [
+          {
+            "expr": {
+              "kind": "number",
+              "value": 16,
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 7
+                },
+                "end": {
+                  "row": 2,
+                  "col": 9
+                }
+              }
+            },
+            "alias": null
+          }
+        ],
+        "from": null,
+        "where": null,
+        "groupBy": null,
+        "having": null,
+        "window": null,
+        "orderBy": null,
+        "limit": null,
+        "offset": null,
+        "locking": null,
+        "span": {
+          "start": {
+            "row": 2,
+            "col": 0
+          },
+          "end": {
+            "row": 2,
+            "col": 9
+          }
+        }
+      }
+    ]
   }
 ]

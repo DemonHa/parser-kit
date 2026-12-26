@@ -447,7 +447,7 @@ describe("stringify on hand-built trees", () => {
       'CREATE INDEX i ON t ((c COLLATE "C"), (t.c COLLATE "C") DESC, (f(c) COLLATE "C"), (x) "asc");',
       'CREATE TABLE t (c text, EXCLUDE USING gist ((c COLLATE "C") WITH =));',
       "CREATE STATISTICS ON (a::int), (b) FROM t;",
-      "SELECT 1 FROM t GROUP BY GROUPING SETS ((rollup(a)), rollup(b));",
+      "SELECT 1 FROM t GROUP BY GROUPING SETS ((rollup(a)), ROLLUP (b));",
       'SELECT (current_schema)[1], (current_catalog).f, "current_schema"[1];',
     ]) {
       expect(print(sql)).toBe(sql);
@@ -481,13 +481,16 @@ describe("stringify on hand-built trees", () => {
       } as unknown as Stmt);
     expect(stats([true])).toBe("CREATE STATISTICS ON (x) FROM t;");
     expect(stats()).toBe("CREATE STATISTICS ON x FROM t;");
-    const sets = (call: Record<string, unknown>) =>
+    const sets = (item: unknown) =>
       stringify({
         ...(postgres.parse("SELECT 1 FROM t GROUP BY GROUPING SETS ((rollup(a)))")[0] as object),
-        groupBy: [{ kind: "groupingSets", sets: [[{ kind: "call", name: ["rollup"], args: [x], ...call }]] }],
+        groupBy: [{ kind: "groupingSets", sets: [item] }],
       } as unknown as Stmt);
-    expect(sets({ parens: true })).toBe("SELECT 1 FROM t GROUP BY GROUPING SETS ((rollup(x)));");
-    expect(sets({})).toBe("SELECT 1 FROM t GROUP BY GROUPING SETS (rollup(x));");
+    // A lone rollup call is a call: parenthesised, or it would read as the construct.
+    expect(sets([{ kind: "call", name: ["rollup"], args: [x] }])).toBe(
+      "SELECT 1 FROM t GROUP BY GROUPING SETS ((rollup(x)));",
+    );
+    expect(sets({ kind: "rollup", args: [[x]] })).toBe("SELECT 1 FROM t GROUP BY GROUPING SETS (ROLLUP (x));");
     const select = (left: Record<string, unknown>) =>
       stringify({
         kind: "setOp",
@@ -499,11 +502,21 @@ describe("stringify on hand-built trees", () => {
     expect(select({})).toBe("WITH a AS (SELECT 1) SELECT 2 UNION SELECT 3;");
   });
 
+  it("prints ROLLUP, CUBE and GROUPING SETS nested in GROUPING SETS as written", () => {
+    const print = (sql: string) => stringify(postgres.parse(sql)[0]!);
+    for (const sql of [
+      "SELECT 1 FROM t GROUP BY GROUPING SETS (ROLLUP (a, (b, c)), CUBE (d), GROUPING SETS (e, ()), (rollup(f)));",
+      'SELECT 1 FROM t GROUP BY GROUPING SETS (GROUPING SETS (GROUPING SETS (a)), "rollup"(b), (cube(c)));',
+    ]) {
+      expect(print(sql)).toBe(sql);
+    }
+  });
+
   it("parenthesises a GROUPING SETS grouping that opens with a bare rollup( or cube( call", () => {
     const print = (sql: string) => stringify(postgres.parse(sql)[0]!);
     // Bare, `rollup(a) + 1` would open the ROLLUP construct, which PG then rejects.
     for (const sql of [
-      "SELECT 1 FROM t GROUP BY GROUPING SETS ((rollup(a) + 1), (cube(b)::int), (rollup(c) OVER ()), rollup(d));",
+      "SELECT 1 FROM t GROUP BY GROUPING SETS ((rollup(a) + 1), (cube(b)::int), (rollup(c) OVER ()), ROLLUP (d));",
       // In ROLLUP and CUBE a call is never the construct, so it stays bare.
       "SELECT 1 FROM t GROUP BY ROLLUP (rollup(a) + 1), CUBE (a, cube(b)::int);",
     ]) {
