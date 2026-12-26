@@ -11,6 +11,8 @@ import {
   type Token,
   type TokenStream,
 } from "@parser-kit/core";
+import { reportComments as report, withoutComments } from "../shared/lexer/comments";
+import { type QuotedForm, readQuotedBody } from "../shared/lexer/quoted";
 
 // The PostgreSQL lexer, the counterpart to js-lite's: it exercises the
 // reader and keyword machinery DBML doesn't touch. Identifiers fold their ASCII
@@ -66,29 +68,12 @@ const isSpace = (char: string) => WHITESPACE.test(char);
 const isNewline = (char: string) => char === "\n" || char === "\r";
 
 // --- comments set aside ---
-// The parse lexers drop every comment, and three readers skip comments inside
-// other tokens: a string continuation (`'a' -- x ⏎ 'b'`), a UESCAPE tail and
-// the line after a `COPY … FROM STDIN;`. While `collectComments` runs, each
-// comment the lexers pass over is also reported here by span, for
-// `postgres.format`, with the span of each `;` token (a statement's span
-// ends at its last token's body, short of a closing quote). Nothing else is
-// affected, and the AST doesn't change.
-let commentSink: ((span: Span, semicolon?: boolean) => void) | undefined;
-const report = (spans: readonly Span[]) => {
-  for (const span of spans) commentSink?.(span);
-};
-/** Runs `run` (a parse), returning its result and the spans of the comments and `;`s its lexers read. */
-export const collectComments = <T>(run: () => T): { result: T; comments: Span[]; semicolons: Span[] } => {
-  const comments: Span[] = [];
-  const semicolons: Span[] = [];
-  const outer = commentSink;
-  commentSink = (span, semicolon) => (semicolon ? semicolons : comments).push(span);
-  try {
-    return { result: run(), comments, semicolons };
-  } finally {
-    commentSink = outer;
-  }
-};
+// The parse lexers read through `withoutComments`, and three readers report the
+// comments they skip inside other tokens (`reportComments`): a string
+// continuation (`'a' -- x ⏎ 'b'`), a UESCAPE tail and the line after a
+// `COPY … FROM STDIN;`. `postgres.format` collects them with `collectComments`;
+// a statement's span ends at its last token's body, short of a closing quote.
+export { collectComments } from "../shared/lexer/comments";
 
 // PG's {quotecontinue}, tried with the cursor just past a closing `'`: two
 // string constants separated by whitespace that contains at least one newline
@@ -129,26 +114,16 @@ const readQuoteContinuation = (stream: InputStream): boolean => {
   return false;
 };
 
-interface QuotedForm {
-  quote: "'" | '"';
-  /** `''` (or `""`) inside the body is one quote character. */
-  doubling: boolean;
-  /** Whether {quotecontinue} applies; identifiers never continue. */
-  continuation: boolean;
-  /** PG's own message for running off the end. */
-  unterminated: string;
-}
-
+// {quotecontinue} applies to every string form; identifiers never continue.
 const STRING: QuotedForm = {
   quote: "'",
   doubling: true,
-  continuation: true,
+  continuation: readQuoteContinuation,
   unterminated: "Unterminated quoted string",
 };
 const IDENTIFIER: QuotedForm = {
   quote: '"',
   doubling: true,
-  continuation: false,
   unterminated: "Unterminated quoted identifier",
 };
 // A bit-string body has no escapes at all, so `B'1''0'` is two literals, as
@@ -156,41 +131,13 @@ const IDENTIFIER: QuotedForm = {
 const BIT_STRING: QuotedForm = {
   quote: "'",
   doubling: false,
-  continuation: true,
+  continuation: readQuoteContinuation,
   unterminated: "Unterminated bit string literal",
 };
 const HEX_STRING: QuotedForm = { ...BIT_STRING, unterminated: "Unterminated hexadecimal string literal" };
 // The UESCAPE operand. One that never closes is reported as the bad escape
 // character it is, the same message as any other the tail rejects.
 const UESCAPE_CHAR: QuotedForm = { ...STRING, unterminated: "Invalid Unicode escape character" };
-
-// Scan a quoted body with the cursor on the opening quote, leaving it past the
-// closing one (past the last one, when continuations joined several). The
-// returned span covers the body, not the quotes — from the first body's start
-// to the last body's end. Every croak here runs to the end of input, so the
-// stream is past the literal and recovery resumes after it.
-const readQuotedBody = (stream: InputStream, form: QuotedForm, tokenStart: Position) => {
-  stream.next(); // opening quote
-  const start = stream.position();
-  let value = "";
-  for (;;) {
-    const char = stream.peek();
-    if (char === "") stream.croak(form.unterminated, tokenStart, stream.position());
-    if (char !== form.quote) {
-      value += stream.next();
-      continue;
-    }
-    const end = stream.position();
-    stream.next(); // the terminator — or, with doubling, the first of a pair
-    if (form.doubling && stream.peek() === form.quote) {
-      stream.next();
-      value += form.quote;
-      continue;
-    }
-    if (form.continuation && readQuoteContinuation(stream)) continue;
-    return { value, start, end };
-  }
-};
 
 // A double-quoted identifier, `"…"` or `U&"…"`. PG rejects the empty one in
 // its scanner — there is no zero-length name to refer to.
@@ -905,31 +852,6 @@ export const SQL_LEXER = {
 } satisfies LexerDef<SqlTokenType>;
 
 export const sqlLexer = defineLexer<SqlTokenType>(SQL_LEXER);
-
-// `tokens` with its `comment` tokens skipped; both parse lexers read through it.
-const withoutComments = (tokens: TokenStream<SqlTokenType>): TokenStream<SqlTokenType> => {
-  const peek = () => {
-    let token = tokens.peek();
-    while (token !== null && token.type === "comment") {
-      commentSink?.(token.position);
-      tokens.next();
-      token = tokens.peek();
-    }
-    return token;
-  };
-  return {
-    next: () => {
-      peek();
-      const token = tokens.next();
-      if (token?.type === "punc" && token.value === ";") commentSink?.(token.position, true);
-      return token;
-    },
-    peek,
-    eof: () => peek() === null,
-    croak: tokens.croak,
-    position: tokens.position,
-  };
-};
 
 // What the grammar parses: `sqlLexer`'s tokens with every `comment` dropped, so
 // a comment is legal anywhere whitespace is (`SELECT /* x */ 1`, `count -- n

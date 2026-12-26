@@ -17,6 +17,12 @@ internals and grammar-authoring gotchas.
 
 - `src/` — the published code. `index.ts` is the package root
   (`@parser-kit/sql`) and re-exports every dialect.
+- `src/shared/` — dialect-neutral pieces the dialects build on; nothing here
+  is public API. `lexer/comments.ts` sets parse-lexer comments
+  aside and collects their spans for `format` (one sink for every dialect: a
+  collection is synchronous and nests); `lexer/quoted.ts` reads a quoted body
+  (doubled quotes, an optional continuation, croaking on a missing close).
+  `test/shared-lexer.test.ts` pins their contracts.
 - `src/postgres/` — the PostgreSQL dialect: `lexer.ts` (tokens, folding,
   strings, psql script lexers), `grammar.ts` (AST types, reserved words, the
   Pratt table, one rule per statement, the two root grammars), `ast.ts` (the
