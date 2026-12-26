@@ -78,7 +78,11 @@ internals and grammar-authoring gotchas.
   WASM): the same inputs accepted, and printed SQL that PostgreSQL parses to
   the same tree as its source (`LIBPG_QUERY_REPORT=1` prints the counts). A
   new disagreement is a bug to fix or an entry, with its reason, in that
-  file's `PARSER_DIFFERENCES` / `PRINTER_DIFFERENCES`.
+  file's `PARSER_DIFFERENCES` / `PRINTER_DIFFERENCES`. `readme-examples.ts`
+  holds an example of each parse-time item in the README's "Not yet supported"
+  and "Accepted, but PostgreSQL rejects" lists, which the differential turns
+  into parser entries. `sources.ts` holds the source lists several harnesses
+  share (the family cases, the pg_dump files and their statements).
   `property.test.ts` round-trips random SQL from `arbitraries.ts` (fast-check,
   text-level generators that only build SQL that parses) through `stringify`
   and `format`, seeded and capped for CI; `PROPERTY_RUNS=20000` (which also
@@ -114,4 +118,8 @@ fixtures reach the tarball.
   and call the diff out.
 - **Keep the README's lists in step with the battery.** A change that moves a
   `pg-coverage.ts` or `pg-dump-corpus.ts` row also updates the README tables and
-  the "Not yet supported" / "Known wrong ASTs" / "Behaviour changes" lists.
+  the "Not yet supported" / "Known wrong ASTs" / "Accepted, but PostgreSQL
+  rejects" / "Behaviour changes" lists. When a change fixes an item of "Not yet
+  supported" or "Accepted, but PostgreSQL rejects", delete its example from
+  `test/readme-examples.ts` (the differential fails until you do); add one for
+  a new parse-time bullet.
