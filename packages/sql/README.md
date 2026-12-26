@@ -550,7 +550,7 @@ Two smaller divergences: quoted identifiers longer than 63 bytes are not truncat
 
 Breaks since the first npm release are listed first, under the version that makes them. The rest landed before that release, most of them while the grammar was the unpublished `examples/sql-lite` example in the parser-kit repo, and are listed for anyone who tracked it there.
 
-**Since 0.2.0 (unreleased).**
+**In 0.3.0.**
 
 - **Rejected:** a bare `rollup(…)` / `cube(…)` inside `GROUPING SETS` that goes on as an expression (`GROUPING SETS (rollup(a) + 1)`, `cube(b)::int`, `rollup(c) OVER ()`). PostgreSQL reads `rollup(a)` there as the ROLLUP construct and rejects these; in its own parentheses (`(rollup(a) + 1)`) it is still an expression.
 - **Tree shape:** `groupingSets.sets` items are `Expr[]` groupings or nested `rollup` / `cube` / `groupingSets` elements (a bare `rollup(a)` in `GROUPING SETS` was a `call`). The `parens` marker on a `call` is gone: a lone unquoted `rollup` / `cube` call in `GROUPING SETS` is always written, and printed, in its own parentheses.
