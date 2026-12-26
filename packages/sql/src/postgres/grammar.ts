@@ -9513,16 +9513,16 @@ const DOMAIN_ACTIONS: DispatchMap<AlterDomainAction> = {
   validate: { parse: parseValidateConstraint },
 };
 
-// No choice after a TYPE action's lead word is against a bare name: RENAME's
-// VALUE, ATTRIBUTE vs TO included, since no RENAME form takes one there. DROP
-// ATTRIBUTE reads IF EXISTS only when EXISTS follows `if`, so `if` alone is an
-// attribute's name.
 const behaviorField = (ctx: ParseContext<SqlTokenType>): { behavior?: "cascade" | "restrict" } => {
   const behavior = ctx.parse(dropBehavior);
   return behavior === null ? {} : { behavior };
 };
 const collateField = (ctx: ParseContext<SqlTokenType>): { collate?: string[] } =>
   ctx.eat("ident", "collate") === null ? {} : { collate: ctx.parse(qualName) };
+// No choice after a TYPE action's lead word is against a bare name: RENAME's
+// VALUE, ATTRIBUTE vs TO included, since no RENAME form takes one there. DROP
+// ATTRIBUTE reads IF EXISTS only when EXISTS follows `if`, so `if` alone is an
+// attribute's name.
 const TYPE_ACTIONS: DispatchMap<AlterTypeAction> = {
   add: {
     parse: (ctx) => {

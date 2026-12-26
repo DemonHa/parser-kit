@@ -17816,7 +17816,6 @@ describe("PostgreSQL ALTER TYPE attributes and TYPE / DOMAIN type spellings", ()
       expect(postgres.stringify(postgres.parse(sql)[0]!)).toBe(sql);
     }
     // `attribute` stays a name elsewhere.
-
     expect(stmt("SELECT attribute FROM attribute").columns[0].expr).toEqual(name("attribute"));
   });
 
