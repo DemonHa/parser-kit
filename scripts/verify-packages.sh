@@ -414,12 +414,14 @@ check_size() {
 # INDEX, ALTER SEQUENCE action lists, DEPENDS ON EXTENSION and relation OPTIONS.
 # Then the parse-only line by 1024 and the combined lines by 1024 for CREATE / DROP
 # RULE and TRANSFORM, and the rule action list's framing in the lexer.
+# Then lowered, the parse-only line by 256 and the combined lines by 256, once a
+# shared helper spelled the grammar's `Expected … but found …` message once.
 PARSER_SIZE=$(size_of "@parser-kit/sql/postgres/parser")
 POSTGRES_SIZE=$(size_of "@parser-kit/sql/postgres")
 ROOT_SIZE=$(size_of "@parser-kit/sql")
-check_size "@parser-kit/sql/postgres/parser" "$PARSER_SIZE" 61696
-check_size "@parser-kit/sql/postgres" "$POSTGRES_SIZE" 88320
-check_size "@parser-kit/sql" "$ROOT_SIZE" 88320
+check_size "@parser-kit/sql/postgres/parser" "$PARSER_SIZE" 61440
+check_size "@parser-kit/sql/postgres" "$POSTGRES_SIZE" 88064
+check_size "@parser-kit/sql" "$ROOT_SIZE" 88064
 check_size "the PostgreSQL printer and formatter (/postgres less /postgres/parser)" $((POSTGRES_SIZE - PARSER_SIZE)) 27136
 # @parser-kit/dbml's whole entry, @parser-kit/core included: about 13.3 KB at
 # its first release, 15,690 bytes with the DBML 13 syntax, and 16,538 bytes

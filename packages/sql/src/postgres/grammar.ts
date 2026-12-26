@@ -3227,8 +3227,14 @@ const isSinglePlainArg = (call: CallArgs | null): call is CallArgs =>
 // these unit words so it never swallows a following clause keyword like `from`.
 const INTERVAL_FIELDS: ReadonlySet<string> = new Set(["year", "month", "day", "hour", "minute", "second", "to"]);
 
+// `Expected <what> but found <the token at the cursor>`, the message most
+// hand-written croaks give, spelled once. A function declaration, so its
+// `never` narrows at the call site as ctx.croak's does.
+function croakExpected(ctx: ParseContext<SqlTokenType>, what: string): never {
+  return ctx.croak(`Expected ${what} but found ${describeFound(ctx.peek())}`);
+}
 const expectClose = (ctx: ParseContext<SqlTokenType>): void => {
-  if (!ctx.is("punc", ")")) ctx.croak(`Expected ")" but found ${describeFound(ctx.peek())}`);
+  if (!ctx.is("punc", ")")) croakExpected(ctx, `")"`);
   ctx.next(); // ")"
 };
 
@@ -3399,7 +3405,7 @@ function parseNormalize(ctx: ParseContext<SqlTokenType>, start: Position): Expr 
     return { kind: "call", name: ["normalize"], args: [value], span: ctx.spanFrom(start) };
   }
   const form = ctx.eat("ident", NORMAL_FORMS);
-  if (form === null) ctx.croak(`Expected "nfc", "nfd", "nfkc" or "nfkd" but found ${describeFound(ctx.peek())}`);
+  if (form === null) croakExpected(ctx, `"nfc", "nfd", "nfkc" or "nfkd"`);
   expectClose(ctx);
   return { kind: "normalize", value, form: form.value as NormalForm, span: ctx.spanFrom(start) };
 }
@@ -3442,7 +3448,7 @@ function parseXmlNamedValues(ctx: ParseContext<SqlTokenType>): XmlNamedValue[] {
 // `DOCUMENT` or `CONTENT`, which XMLPARSE and XMLSERIALIZE open with.
 function parseXmlOption(ctx: ParseContext<SqlTokenType>): XmlOption {
   const tok = ctx.eat("ident", ["document", "content"]);
-  if (tok === null) ctx.croak(`Expected "document" or "content" but found ${describeFound(ctx.peek())}`);
+  if (tok === null) croakExpected(ctx, `"document" or "content"`);
   return tok!.value as XmlOption;
 }
 
@@ -3541,7 +3547,7 @@ function parseXmlRoot(ctx: ParseContext<SqlTokenType>, start: Position): Expr {
       standalone = "no value";
     } else {
       const tok = ctx.eat("ident", ["yes", "no"]);
-      if (tok === null) ctx.croak(`Expected "yes" or "no" but found ${describeFound(ctx.peek())}`);
+      if (tok === null) croakExpected(ctx, `"yes" or "no"`);
       standalone = tok!.value as "yes" | "no";
     }
   }
@@ -3846,7 +3852,7 @@ const samePosition = (a: Position, b: Position): boolean => a.row === b.row && a
 const atJsonKeySeparator = (ctx: ParseContext<SqlTokenType>): boolean =>
   ctx.is("ident", "value") || ctx.is("punc", ":");
 function finishJsonKeyValue(ctx: ParseContext<SqlTokenType>, key: Expr): JsonKeyValue {
-  if (!atJsonKeySeparator(ctx)) ctx.croak(`Expected "value" or ":" but found ${describeFound(ctx.peek())}`);
+  if (!atJsonKeySeparator(ctx)) croakExpected(ctx, `"value" or ":"`);
   const end = ctx.lastEnd();
   if (
     ctx.is("ident", "value") &&
@@ -3886,7 +3892,7 @@ function parseJsonBehaviors(
   ctx.parse(kw("on"));
   if (ctx.eat("ident", "error") !== null) return { onError: first };
   if (!onEmpty || !ctx.is("ident", "empty")) {
-    return ctx.croak(`Expected ${onEmpty ? '"empty" or "error"' : '"error"'} but found ${describeFound(ctx.peek())}`);
+    return croakExpected(ctx, onEmpty ? '"empty" or "error"' : '"error"');
   }
   ctx.next(); // empty
   const second = parseJsonBehavior(ctx);
@@ -4140,13 +4146,13 @@ const jsonCall = (bare: boolean, parts: readonly string[]): JsonCallHandler | nu
 // expression.
 function parseJsonColumnPath(ctx: ParseContext<SqlTokenType>): string | null {
   if (ctx.eat("ident", "path") === null) return null;
-  if (!ctx.is("string")) ctx.croak(`Expected a string but found ${describeFound(ctx.peek())}`);
+  if (!ctx.is("string")) croakExpected(ctx, `a string`);
   return ctx.next()!.value;
 }
 
 // `( column, … )`, positioned on the `(`.
 function parseJsonTableColumns(ctx: ParseContext<SqlTokenType>): JsonTableColumn[] {
-  if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
+  if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
   ctx.next(); // "("
   const columns = [parseJsonTableColumn(ctx)];
   while (ctx.eat("punc", ",") !== null) columns.push(parseJsonTableColumn(ctx));
@@ -4162,7 +4168,7 @@ function parseJsonTableColumn(ctx: ParseContext<SqlTokenType>): JsonTableColumn 
   if (ctx.is("ident", "nested") && (ctx.peekAhead(1)?.type === "string" || isWordAhead(ctx, 1, "path"))) {
     ctx.next(); // nested
     ctx.eat("ident", "path");
-    if (!ctx.is("string")) ctx.croak(`Expected a string but found ${describeFound(ctx.peek())}`);
+    if (!ctx.is("string")) croakExpected(ctx, `a string`);
     const path = ctx.next()!.value;
     const pathName = ctx.eat("ident", "as") !== null ? ctx.parse(nameWord) : null;
     ctx.parse(kw("columns"));
@@ -4332,7 +4338,7 @@ function applyCallModifiers(ctx: ParseContext<SqlTokenType>, fn: Expr, start: Po
   let result = fn;
   if (ctx.is("ident", "within") && ctx.peekAhead(1)?.value === "group") {
     ctx.parse(kwseq("within", "group"));
-    if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
+    if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
     ctx.next(); // "("
     const orderBy = ctx.parse(orderByClause);
     expectClose(ctx);
@@ -4469,7 +4475,7 @@ const columnRef = custom<Expr, SqlTokenType>(
         takeOver: overlay,
       });
       if (taken !== undefined) return taken;
-      if (!ctx.is("punc", ")")) ctx.croak(`Expected ")" but found ${describeFound(ctx.peek())}`);
+      if (!ctx.is("punc", ")")) croakExpected(ctx, `")"`);
       ctx.next(); // ")"
       // `INTERVAL(3) '…'` and `varchar(3) 'abc'`: the call was a type's
       // precision or typmod after all.
@@ -4605,10 +4611,10 @@ function parseArrayBody(ctx: ParseContext<SqlTokenType>): Expr[] {
   const rows: Expr[] = [];
   do {
     const start = ctx.position();
-    if (!ctx.is("punc", "[")) ctx.croak(`Expected "[" but found ${describeFound(ctx.peek())}`);
+    if (!ctx.is("punc", "[")) croakExpected(ctx, `"["`);
     rows.push({ kind: "array", elements: parseArrayBody(ctx), implicit: true, span: ctx.spanFrom(start) });
   } while (ctx.eat("punc", ",") !== null);
-  if (!ctx.is("punc", "]")) ctx.croak(`Expected "]" but found ${describeFound(ctx.peek())}`);
+  if (!ctx.is("punc", "]")) croakExpected(ctx, `"]"`);
   ctx.next(); // "]"
   return rows;
 }
@@ -4701,7 +4707,7 @@ const arraySuffix = custom<boolean, SqlTokenType>(
         const tok = ctx.peek();
         if (!isIntegerConstant(tok)) ctx.croak(`Expected an integer array bound but found ${describeFound(tok)}`);
         ctx.next(); // the bound
-        if (!ctx.is("punc", "]")) ctx.croak(`Expected "]" but found ${describeFound(ctx.peek())}`);
+        if (!ctx.is("punc", "]")) croakExpected(ctx, `"]"`);
         ctx.next(); // "]"
         // Refused here rather than left for the caller, where a cast would
         // take it for a subscript of the cast and pass a 2-D-looking type.
@@ -4713,7 +4719,7 @@ const arraySuffix = custom<boolean, SqlTokenType>(
     while (ctx.is("punc", "[")) {
       ctx.next(); // "["
       ctx.eat("number"); // optional dimension size, e.g. [3]
-      if (!ctx.is("punc", "]")) ctx.croak(`Expected "]" but found ${describeFound(ctx.peek())}`);
+      if (!ctx.is("punc", "]")) croakExpected(ctx, `"]"`);
       ctx.next(); // "]"
       seen = true;
     }
@@ -5491,7 +5497,7 @@ function subscriptBounds(ctx: ParseContext<SqlTokenType>): { index: Expr | null;
     ctx.next(); // ":"
     upper = ctx.is("punc", "]") ? null : ctx.parse(expression);
   }
-  if (!ctx.is("punc", "]")) ctx.croak(`Expected "]" but found ${describeFound(ctx.peek())}`);
+  if (!ctx.is("punc", "]")) croakExpected(ctx, `"]"`);
   ctx.next(); // "]"
   return { index, upper };
 }
@@ -5708,9 +5714,7 @@ export const expressionTable: PrattTable = {
           ctx.next();
           return inTail(ctx, left, true);
         }
-        return ctx.croak(
-          `Expected "like", "ilike", "similar", "between" or "in" after "not" but found ${describeFound(ctx.peek())}`,
-        );
+        return croakExpected(ctx, `"like", "ilike", "similar", "between" or "in" after "not"`);
       },
     },
     // Same-precedence comparisons in one group: `a < b < c` errors, `(a < b) <
@@ -5988,7 +5992,7 @@ function parseForeignKeyTail(ctx: ParseContext<SqlTokenType>): ForeignKeyTail {
       }
     } else {
       const open = [...(onDelete === null ? ["delete"] : []), ...(onUpdate === null ? ["update"] : [])];
-      return ctx.croak(`Expected ${quoteList(open)} but found ${describeFound(ctx.peek())}`);
+      return croakExpected(ctx, quoteList(open));
     }
   }
   return {
@@ -6281,7 +6285,7 @@ const COLUMN_CONSTRAINT_ELEMS: DispatchMap<ColConstraintElem> = {
         return { kind: "identity", generated, options, span: ctx.spanFrom(start) };
       }
       if (!ctx.is("punc", "(")) {
-        return ctx.croak(`Expected ${quoteList(["identity", "("])} but found ${describeFound(ctx.peek())}`);
+        return croakExpected(ctx, quoteList(["identity", "("]));
       }
       const expr = ctx.parse(parenExpr);
       const virtual = ctx.parse(generatedKind).value === "virtual";
@@ -6299,7 +6303,7 @@ const COLUMN_CONSTRAINT_ELEMS: DispatchMap<ColConstraintElem> = {
 function parseGeneratedWhen(ctx: ParseContext<SqlTokenType>): "always" | "by default" {
   if (ctx.eat("ident", "always") !== null) return "always";
   if (!ctx.is("ident", "by")) {
-    return ctx.croak(`Expected ${quoteList(["always", "by default"])} but found ${describeFound(ctx.peek())}`);
+    return croakExpected(ctx, quoteList(["always", "by default"]));
   }
   ctx.parse(kwseq("by", "default"));
   return "by default";
@@ -6310,7 +6314,7 @@ function parseGeneratedWhen(ctx: ParseContext<SqlTokenType>): "always" | "by def
 function parseIdentityOptions(ctx: ParseContext<SqlTokenType>): SequenceOption[] | null {
   if (ctx.eat("punc", "(") === null) return null;
   const options = parseSequenceOptions(ctx, true);
-  if (options.length === 0) ctx.croak(`Expected a sequence option but found ${describeFound(ctx.peek())}`);
+  if (options.length === 0) croakExpected(ctx, `a sequence option`);
   expectClose(ctx);
   return options;
 }
@@ -6717,7 +6721,7 @@ const relationOption = custom<RelationOption, SqlTokenType>(
 
 const relationOptions = custom<RelationOption[], SqlTokenType>(
   (ctx) => {
-    if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
+    if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
     ctx.next(); // "("
     const options: RelationOption[] = [];
     do {
@@ -6878,7 +6882,7 @@ function parsePartitionBy(ctx: ParseContext<SqlTokenType>): Pick<TableClauses, "
   const start = ctx.position();
   ctx.parse(kwseq("partition", "by"));
   const strategy = partitionStrategy(ctx);
-  if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
+  if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
   ctx.next(); // "("
   const keys: PartitionKey[] = [];
   do {
@@ -6896,7 +6900,7 @@ function parsePartitionBy(ctx: ParseContext<SqlTokenType>): Pick<TableClauses, "
 // them: as a one-part column reference, recognised by name afterwards. As in
 // PG's validateInfiniteBounds, only the same word may follow either one.
 function rangeDatums(ctx: ParseContext<SqlTokenType>): PartitionRangeDatum[] {
-  if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
+  if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
   ctx.next(); // "("
   const datums: PartitionRangeDatum[] = [];
   do {
@@ -6967,11 +6971,11 @@ function parsePartitionBound(ctx: ParseContext<SqlTokenType>): PartitionBound {
   const start = ctx.position();
   if (ctx.eat("ident", "default") !== null) return { kind: "default", span: ctx.spanFrom(start) };
   if (!ctx.is("ident", "for")) {
-    return ctx.croak(`Expected ${quoteList(["for values", "default"])} but found ${describeFound(ctx.peek())}`);
+    return croakExpected(ctx, quoteList(["for values", "default"]));
   }
   ctx.parse(kwseq("for", "values"));
   if (ctx.eat("ident", "in") !== null) {
-    if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
+    if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
     ctx.next(); // "("
     const values: Expr[] = [];
     do {
@@ -6986,7 +6990,7 @@ function parsePartitionBound(ctx: ParseContext<SqlTokenType>): PartitionBound {
     return { kind: "range", from, to: rangeDatums(ctx), span: ctx.spanFrom(start) };
   }
   if (ctx.eat("ident", "with") !== null) return hashBound(ctx, start);
-  return ctx.croak(`Expected ${quoteList(["in", "from", "with"])} but found ${describeFound(ctx.peek())}`);
+  return croakExpected(ctx, quoteList(["in", "from", "with"]));
 }
 
 // A `PARTITION OF` element: a table constraint, or a column the parent already
@@ -7032,7 +7036,7 @@ function parseTableClauses(ctx: ParseContext<SqlTokenType>): TableClauses {
 // `[INHERITS (parent, …)]`, which CREATE FOREIGN TABLE takes too.
 function parseInherits(ctx: ParseContext<SqlTokenType>): Pick<TableClauses, "inherits"> {
   if (ctx.eat("ident", "inherits") === null) return {};
-  if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
+  if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
   ctx.next(); // "("
   const parents: string[][] = [];
   do {
@@ -7326,12 +7330,12 @@ const compositeTypeAttrs = delimited(
 // `( name = value, … )` — the option list of a RANGE type. Entered on the `(`;
 // each value is a (possibly qualified) name / type on the right of the `=`.
 function parseRangeOptions(ctx: ParseContext<SqlTokenType>): RangeOption[] {
-  if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
+  if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
   ctx.next(); // "("
   const options: RangeOption[] = [];
   do {
     const name = ctx.parse(nameWord);
-    if (ctx.eat("op", "=") === null) ctx.croak(`Expected "=" but found ${describeFound(ctx.peek())}`);
+    if (ctx.eat("op", "=") === null) croakExpected(ctx, `"="`);
     options.push({ name, value: ctx.parse(qualName) });
   } while (ctx.eat("punc", ",") !== null);
   expectClose(ctx);
@@ -7464,7 +7468,7 @@ function parseDomainConstraints(ctx: ParseContext<SqlTokenType>): DomainConstrai
       constraints.push({ kind: "check", name, expr: ctx.parse(parenExpr) });
     } else if (name !== null) {
       // A `CONSTRAINT name` must be followed by NOT NULL / NULL / CHECK.
-      return ctx.croak(`Expected "not", "null" or "check" but found ${describeFound(ctx.peek())}`);
+      return croakExpected(ctx, `"not", "null" or "check"`);
     } else if (ctx.eat("ident", "default") !== null) {
       constraints.push({ kind: "default", expr: ctx.parse(bExpression) });
     } else if (ctx.eat("ident", "collate") !== null) {
@@ -7543,7 +7547,7 @@ function parseDatabaseOption(ctx: ParseContext<SqlTokenType>): RelationOption {
   const next = ctx.peekAhead(1);
   if (ctx.is("ident", "owner") && isWordAhead(ctx, 1, "to")) {
     ctx.next(); // OWNER
-    return ctx.croak(`Expected an option value but found ${describeFound(ctx.peek())}`);
+    return croakExpected(ctx, `an option value`);
   }
   if (!(ctx.is("ident", "connection") && next?.type === "ident" && next.value === "limit")) {
     return ctx.parse(relationOption);
@@ -7600,7 +7604,7 @@ function parseSchemaElement(ctx: ParseContext<SqlTokenType>): Stmt {
   const unloggedTarget = () => ["table", "view", "recursive"].some((word) => isWordAhead(ctx, 1, word));
   if (!orReplace && ctx.is("ident", "unlogged") && !unloggedTarget()) {
     ctx.next(); // UNLOGGED
-    return ctx.croak(`Expected "table" but found ${describeFound(ctx.peek())}`);
+    return croakExpected(ctx, `"table"`);
   }
   const element =
     createUnmappedTarget(ctx, start, orReplace) ?? parseMappedSchemaElement(ctx, start, tailStart, orReplace);
@@ -7757,7 +7761,7 @@ function parseRoleOption(ctx: ParseContext<SqlTokenType>, alter = false): RoleOp
     case "in":
       ctx.next();
       if (ctx.eat("ident", "role") === null && ctx.eat("ident", "group") === null) {
-        return ctx.croak(`Expected ${quoteList(["role", "group"])} but found ${describeFound(ctx.peek())}`);
+        return croakExpected(ctx, quoteList(["role", "group"]));
       }
       return { kind: "inRole", roles: commaList(ctx, parseRoleSpec) };
     case "role":
@@ -7967,7 +7971,7 @@ function parseFunctionReturns(ctx: ParseContext<SqlTokenType>): FunctionReturns 
 function parseSecurityKind(ctx: ParseContext<SqlTokenType>): boolean {
   if (ctx.eat("ident", "definer") !== null) return true;
   if (ctx.eat("ident", "invoker") !== null) return false;
-  return ctx.croak(`Expected "definer" or "invoker" but found ${describeFound(ctx.peek())}`);
+  return croakExpected(ctx, `"definer" or "invoker"`);
 }
 
 // --- configuration parameters (SET / SHOW / RESET, and a routine's SET) ---
@@ -8045,17 +8049,15 @@ function configNumber(ctx: ParseContext<SqlTokenType>): Expr | null {
 // TRUE / FALSE, or a word. Never a general expression: PG rejects `SET x = 1 +
 // 2` and `SET x = a.b`.
 const varValue = (ctx: ParseContext<SqlTokenType>): Expr =>
-  configNumber(ctx) ??
-  configWordOrString(ctx, "value") ??
-  ctx.croak(`Expected a parameter value but found ${describeFound(ctx.peek())}`);
+  configNumber(ctx) ?? configWordOrString(ctx, "value") ?? croakExpected(ctx, `a parameter value`);
 
 // The value of SET ROLE and SET SESSION AUTHORIZATION.
 const configWord = (ctx: ParseContext<SqlTokenType>): Expr =>
-  configWordOrString(ctx, "word") ?? ctx.croak(`Expected a name or a string but found ${describeFound(ctx.peek())}`);
+  configWordOrString(ctx, "word") ?? croakExpected(ctx, `a name or a string`);
 
 // A bare string, for the forms PG writes as `Sconst`.
 const configString = (ctx: ParseContext<SqlTokenType>): Expr => {
-  if (!ctx.is("string")) return ctx.croak(`Expected a string but found ${describeFound(ctx.peek())}`);
+  if (!ctx.is("string")) return croakExpected(ctx, `a string`);
   return ctx.parse(stringLit);
 };
 
@@ -8085,7 +8087,7 @@ function zoneValue(ctx: ParseContext<SqlTokenType>): Expr[] | "default" {
     return [interval];
   }
   const value = configNumber(ctx) ?? configWordOrString(ctx, "zone");
-  return value !== null ? [value] : ctx.croak(`Expected a time zone but found ${describeFound(ctx.peek())}`);
+  return value !== null ? [value] : croakExpected(ctx, `a time zone`);
 }
 
 // Whether the token after the current one (or after the one `at` tokens on) is
@@ -8185,7 +8187,7 @@ function parseConfigSet(ctx: ParseContext<SqlTokenType>): ConfigSet {
     return { name, values: "fromCurrent", ...marker };
   }
   if (ctx.eat("op", "=") === null && ctx.eat("ident", "to") === null) {
-    ctx.croak(`Expected "to" or "=" but found ${describeFound(ctx.peek())}`);
+    croakExpected(ctx, `"to" or "="`);
   }
   if (ctx.eat("ident", "default") !== null) return { name, values: "default", ...marker };
   return { name, values: commaList(ctx, varValue), ...marker };
@@ -8284,7 +8286,7 @@ function parseFunctionOptions(ctx: ParseContext<SqlTokenType>, only?: ReadonlySe
             ? "restricted"
             : ctx.eat("ident", "safe")
               ? "safe"
-              : ctx.croak(`Expected "unsafe", "restricted" or "safe" but found ${describeFound(ctx.peek())}`);
+              : croakExpected(ctx, `"unsafe", "restricted" or "safe"`);
         options.push({ kind: "parallel", value });
         break;
       }
@@ -8418,7 +8420,7 @@ function parseAtomicBody(ctx: ParseContext<SqlTokenType>): RoutineBody {
       if (ctx.is("ident", "return")) statements.push(parseRoutineReturn(ctx));
       else if (!ctx.is("ident", "begin") && matchesFirst(ctx.peek(), routineBodyStatement.first())) {
         statements.push(ctx.parse(routineBodyStatement));
-      } else ctx.croak(`Expected "end", "return" or a statement but found ${describeFound(ctx.peek())}`);
+      } else croakExpected(ctx, `"end", "return" or a statement`);
       if (cutShort(ctx)) break;
       ctx.parse(SEMICOLON);
     } catch (error) {
@@ -8490,7 +8492,7 @@ function parseRuleBody(ctx: ParseContext<SqlTokenType>, start: Position, orRepla
   if (ctx.eat("ident", "nothing") !== null) actions = [];
   else if (ctx.is("punc", "(")) actions = parseRuleActionList(ctx);
   else if (!isRuleActionLead(ctx.peek())) {
-    return ctx.croak(`Expected ${quoteList(["nothing", ...RULE_ACTION_LEADS])} but found ${describeFound(ctx.peek())}`);
+    return croakExpected(ctx, quoteList(["nothing", ...RULE_ACTION_LEADS]));
   } else actions = [parseRuleAction(ctx)];
   return { kind: "createRule", orReplace, name, event, table, where, instead, actions, span: ctx.spanFrom(start) };
 }
@@ -8504,7 +8506,7 @@ const isRuleActionLead = (tok: Token<SqlTokenType> | null): boolean =>
 function parseRuleAction(ctx: ParseContext<SqlTokenType>): RuleAction {
   if (ctx.is("ident", "notify")) return ctx.parse(notifyStmt) as Notify;
   if (!isRuleActionLead(ctx.peek())) {
-    ctx.croak(`Expected ${quoteList(RULE_ACTION_LEADS)} but found ${describeFound(ctx.peek())}`);
+    croakExpected(ctx, quoteList(RULE_ACTION_LEADS));
   }
   const start = ctx.position();
   const node = ctx.parse(dmlStatement);
@@ -8530,7 +8532,7 @@ function parseRuleActionList(ctx: ParseContext<SqlTokenType>): RuleAction[] {
       if (ctx.eat("punc", ";") !== null) continue;
       actions.push(parseRuleAction(ctx));
       if (!ctx.is("punc", ")") && ctx.eat("punc", ";") === null) {
-        ctx.croak(`Expected ";" or ")" but found ${describeFound(ctx.peek())}`);
+        croakExpected(ctx, `";" or ")"`);
       }
     } catch (error) {
       if (!(error instanceof ParseError) || depth === undefined || !ctx.report(error)) throw error;
@@ -8588,7 +8590,7 @@ function parseTransformBody(ctx: ParseContext<SqlTokenType>, start: Position, or
     if (first === null) {
       if (ctx.eat("ident", "from") !== null) dir = "from";
       else if (ctx.eat("ident", "to") !== null) dir = "to";
-      else return ctx.croak(`Expected "from" or "to" but found ${describeFound(ctx.peek())}`);
+      else return croakExpected(ctx, `"from" or "to"`);
       first = dir;
     } else {
       dir = first === "from" ? "to" : "from";
@@ -8615,7 +8617,7 @@ function parseTransformBody(ctx: ParseContext<SqlTokenType>, start: Position, or
 // `( NAME [= value] , … )` — the aggregate definition list. `value` is a type/
 // function-name (typeRef) or a literal (string/number), or null for a bare flag.
 function parseAggregateOptions(ctx: ParseContext<SqlTokenType>): AggregateOption[] {
-  if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
+  if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
   ctx.next(); // "("
   const options: AggregateOption[] = [];
   do {
@@ -8638,7 +8640,7 @@ function parseAggregateOptions(ctx: ParseContext<SqlTokenType>): AggregateOption
 // legacy single-paren definition list, detected by an `ident =` right after `(`.
 function parseAggregateBody(ctx: ParseContext<SqlTokenType>, start: Position, orReplace: boolean): Stmt {
   const name = ctx.parse(qualName);
-  if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
+  if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
   const legacy =
     ctx.peekAhead(1)?.type === "ident" && ctx.peekAhead(2)?.type === "op" && ctx.peekAhead(2)?.value === "=";
   if (legacy) {
@@ -8715,7 +8717,7 @@ function parseTriggerEvent(ctx: ParseContext<SqlTokenType>): TriggerEvent {
     const columns = ctx.eat("ident", "of") !== null ? ctx.parse(sepBy(nameWord, P(","))) : null;
     return { event: "update", columns };
   }
-  return ctx.croak(`Expected "insert", "update", "delete" or "truncate" but found ${describeFound(ctx.peek())}`);
+  return croakExpected(ctx, `"insert", "update", "delete" or "truncate"`);
 }
 
 // `{OLD | NEW} TABLE [AS] name …` once REFERENCING is consumed: at least one.
@@ -8765,7 +8767,7 @@ function parseTriggerBody(
     ctx.parse(kwseq("instead", "of"));
     timing = "insteadOf";
   } else {
-    return ctx.croak(`Expected "before", "after" or "instead" but found ${describeFound(ctx.peek())}`);
+    return croakExpected(ctx, `"before", "after" or "instead"`);
   }
   const events = [parseTriggerEvent(ctx)];
   while (ctx.eat("ident", "or") !== null) {
@@ -8797,7 +8799,7 @@ function parseTriggerBody(
     ctx.eat("ident", "each"); // optional EACH
     if (ctx.eat("ident", "row") !== null) forEach = "row";
     else if (ctx.eat("ident", "statement") !== null) forEach = "statement";
-    else return ctx.croak(`Expected "row" or "statement" but found ${describeFound(ctx.peek())}`);
+    else return croakExpected(ctx, `"row" or "statement"`);
   }
   const trigger = parseTriggerTail(ctx, start, orReplace, name, timing, events, table, forEach);
   return referencing !== null ? { ...trigger, referencing } : trigger;
@@ -8820,7 +8822,7 @@ function parseTriggerTail(
   let routine: "function" | "procedure";
   if (ctx.eat("ident", "function") !== null) routine = "function";
   else if (ctx.eat("ident", "procedure") !== null) routine = "procedure";
-  else return ctx.croak(`Expected "function" or "procedure" but found ${describeFound(ctx.peek())}`);
+  else return croakExpected(ctx, `"function" or "procedure"`);
   const execName = ctx.parse(qualName);
   // PG's TriggerFuncArgs may be empty, unlike exprList's other users.
   let execArgs: Expr[] = [];
@@ -9011,7 +9013,7 @@ const createStmt = custom<Stmt, SqlTokenType>(
       return replaceable.parse(ctx, start, orReplace);
     }
     if (orReplace) {
-      return ctx.croak(`Expected ${REPLACEABLE_CREATE_EXPECTED} but found ${describeFound(ctx.peek())}`);
+      return croakExpected(ctx, REPLACEABLE_CREATE_EXPECTED);
     }
     // Nothing was consumed since `tailStart` — OR REPLACE and a prefix never
     // reach here — so every plain target spans exactly as it did before.
@@ -9067,7 +9069,7 @@ function createWithPrefix(
     : unlogged
       ? ["table", "materialized"]
       : ["table", "recursive", "view"];
-  return ctx.croak(`Expected ${quoteList(expected)} but found ${describeFound(ctx.peek())}`);
+  return croakExpected(ctx, quoteList(expected));
 }
 
 // `[IF NOT EXISTS] column-def`, the tail of `ADD [COLUMN]`. IF NOT EXISTS is
@@ -9171,7 +9173,7 @@ function parseAlterIdentity(ctx: ParseContext<SqlTokenType>, column: string): Al
     if (!ctx.is("ident", "set")) break;
     ctx.next(); // SET
     if (!isIdentitySetWord(ctx.peek())) {
-      ctx.croak(`Expected "generated" or a sequence option but found ${describeFound(ctx.peek())}`);
+      croakExpected(ctx, `"generated" or a sequence option`);
     }
     if (ctx.eat("ident", "generated") !== null) {
       options.push({ kind: "generated", generated: parseGeneratedWhen(ctx) });
@@ -9181,7 +9183,7 @@ function parseAlterIdentity(ctx: ParseContext<SqlTokenType>, column: string): Al
     const option = parseSequenceOption(ctx, true);
     if (option === null) {
       ctx.next(); // NO
-      ctx.croak(`Expected ${quoteList(["minvalue", "maxvalue", "cycle"])} but found ${describeFound(ctx.peek())}`);
+      croakExpected(ctx, quoteList(["minvalue", "maxvalue", "cycle"]));
     }
     const refused = IDENTITY_REFUSED[option.kind];
     if (refused !== undefined) ctx.croak(`sequence option "${refused}" not supported here`, start, ctx.lastEnd());
@@ -9288,7 +9290,7 @@ const ALTER_COLUMN_ACTIONS: DispatchMap<AlterAction, [string]> = {
       if (storage !== null) return storage;
       const words = ["(", "default", "not", "data", "expression", "statistics", "storage", "compression", "generated"];
       const expected = `${words.map((w) => `"${w}"`).join(", ")} or a sequence option`;
-      return ctx.croak(`Expected ${expected} but found ${describeFound(ctx.peek())}`);
+      return croakExpected(ctx, expected);
     },
   },
   reset: {
@@ -9310,7 +9312,7 @@ const ALTER_COLUMN_ACTIONS: DispatchMap<AlterAction, [string]> = {
       }
       if (ctx.eat("ident", "identity") === null) {
         const words = ["default", "not", "expression", "identity"];
-        ctx.croak(`Expected ${quoteList(words)} but found ${describeFound(ctx.peek())}`);
+        croakExpected(ctx, quoteList(words));
       }
       return { kind: "dropIdentity", column, ...(parseTrailingIfExists(ctx) && { ifExists: true }) };
     },
@@ -9485,11 +9487,11 @@ const ALTER_ACTIONS: DispatchMap<AlterAction> = {
       }
       if (ctx.eat("ident", "without") === null) {
         const words = ["(", "schema", "tablespace", "logged", "unlogged", "access", "without"];
-        ctx.croak(`Expected ${quoteList(words)} but found ${describeFound(ctx.peek())}`);
+        croakExpected(ctx, quoteList(words));
       }
       if (ctx.eat("ident", "oids") !== null) return { kind: "setWithoutOids" };
       if (!ctx.is("ident", "cluster")) {
-        ctx.croak(`Expected ${quoteList(["cluster", "oids"])} but found ${describeFound(ctx.peek())}`);
+        croakExpected(ctx, quoteList(["cluster", "oids"]));
       }
       ctx.next(); // CLUSTER
       return { kind: "setWithoutCluster" };
@@ -9509,7 +9511,7 @@ const ALTER_ACTIONS: DispatchMap<AlterAction> = {
           return { kind: "enableRule", mode: modeValue, rule: ctx.parse(nameWord) };
         }
         if (!ctx.is("ident", "trigger")) {
-          ctx.croak(`Expected ${quoteList(["trigger", "rule"])} but found ${describeFound(ctx.peek())}`);
+          croakExpected(ctx, quoteList(["trigger", "rule"]));
         }
         ctx.next(); // TRIGGER
         const trigger = { kind: "name" as const, name: ctx.parse(nameWord) };
@@ -9519,7 +9521,7 @@ const ALTER_ACTIONS: DispatchMap<AlterAction> = {
       if (ctx.is("ident", "row")) return parseRowSecurity(ctx, "enable");
       if (!ctx.is("ident", "trigger")) {
         const words = ["replica", "always", "trigger", "rule", "row"];
-        ctx.croak(`Expected ${quoteList(words)} but found ${describeFound(ctx.peek())}`);
+        croakExpected(ctx, quoteList(words));
       }
       return { kind: "enableTrigger", mode: null, trigger: parseTriggerTarget(ctx) };
     },
@@ -9530,7 +9532,7 @@ const ALTER_ACTIONS: DispatchMap<AlterAction> = {
       if (ctx.eat("ident", "rule") !== null) return { kind: "disableRule", rule: ctx.parse(nameWord) };
       if (ctx.is("ident", "row")) return parseRowSecurity(ctx, "disable");
       if (!ctx.is("ident", "trigger")) {
-        ctx.croak(`Expected ${quoteList(["trigger", "rule", "row"])} but found ${describeFound(ctx.peek())}`);
+        croakExpected(ctx, quoteList(["trigger", "rule", "row"]));
       }
       return { kind: "disableTrigger", trigger: parseTriggerTarget(ctx) };
     },
@@ -9547,7 +9549,7 @@ const ALTER_ACTIONS: DispatchMap<AlterAction> = {
       ctx.next(); // NO
       if (ctx.eat("ident", "force") !== null) return parseRowSecurity(ctx, "noForce");
       if (ctx.eat("ident", "inherit") === null) {
-        ctx.croak(`Expected ${quoteList(["force", "inherit"])} but found ${describeFound(ctx.peek())}`);
+        croakExpected(ctx, quoteList(["force", "inherit"]));
       }
       return { kind: "noInherit", parent: ctx.parse(qualName) };
     },
@@ -9705,7 +9707,7 @@ function parseActionList<A extends { kind: string }>(
 // words the caller already tried there, named in the croak beside TO.
 function parseTo(ctx: ParseContext<SqlTokenType>, ...others: string[]): AlterRenameTo {
   if (ctx.eat("ident", "to") === null) {
-    ctx.croak(`Expected ${quoteList([...others, "to"])} but found ${describeFound(ctx.peek())}`);
+    croakExpected(ctx, quoteList([...others, "to"]));
   }
   return { kind: "rename", to: ctx.parse(nameWord) };
 }
@@ -9747,7 +9749,7 @@ const DOMAIN_ACTIONS: DispatchMap<AlterDomainAction> = {
         return { kind: "setNotNull" };
       }
       if (!ctx.is("ident", "schema")) {
-        ctx.croak(`Expected ${quoteList(["default", "not", "schema"])} but found ${describeFound(ctx.peek())}`);
+        croakExpected(ctx, quoteList(["default", "not", "schema"]));
       }
       return parseSetSchema(ctx);
     },
@@ -9761,7 +9763,7 @@ const DOMAIN_ACTIONS: DispatchMap<AlterDomainAction> = {
         return { kind: "dropNotNull" };
       }
       if (ctx.eat("ident", "constraint") === null) {
-        ctx.croak(`Expected ${quoteList(["default", "not", "constraint"])} but found ${describeFound(ctx.peek())}`);
+        croakExpected(ctx, quoteList(["default", "not", "constraint"]));
       }
       return parseDropConstraint(ctx);
     },
@@ -9811,7 +9813,7 @@ const TYPE_ACTIONS: DispatchMap<AlterTypeAction> = {
       }
       if (!isWordAhead(ctx, 1, "value")) {
         ctx.next(); // ADD
-        ctx.croak(`Expected "value" or "attribute" but found ${describeFound(ctx.peek())}`);
+        croakExpected(ctx, `"value" or "attribute"`);
       }
       ctx.parse(kwseq("add", "value"));
       const ifNotExists = ctx.is("ident", "if");
@@ -9862,7 +9864,7 @@ const TYPE_ACTIONS: DispatchMap<AlterTypeAction> = {
     parse: (ctx) => {
       if (!isPuncToken(ctx.peekAhead(1), "(")) {
         ctx.next(); // SET
-        if (!ctx.is("ident", "schema")) ctx.croak(`Expected "(" or "schema" but found ${describeFound(ctx.peek())}`);
+        if (!ctx.is("ident", "schema")) croakExpected(ctx, `"(" or "schema"`);
         return parseSetSchema(ctx);
       }
       ctx.next(); // SET
@@ -9932,7 +9934,7 @@ const INDEX_ACTIONS: DispatchMap<AlterIndexAction> = {
       ctx.next(); // SET
       if (ctx.is("punc", "(")) return { kind: "setOptions", options: ctx.parse(relationOptions) };
       if (!ctx.is("ident", "tablespace")) {
-        ctx.croak(`Expected ${quoteList(["(", "tablespace"])} but found ${describeFound(ctx.peek())}`);
+        croakExpected(ctx, quoteList(["(", "tablespace"]));
       }
       return parseSetTablespace(ctx);
     },
@@ -10017,7 +10019,7 @@ function parseViewSet(ctx: ParseContext<SqlTokenType>, materialized: boolean): A
   if (materialized && ctx.is("ident", "tablespace")) return parseSetTablespace(ctx);
   if (!ctx.is("ident", "schema")) {
     const words = materialized ? ["(", "schema", "tablespace", "without", "access"] : ["(", "schema"];
-    ctx.croak(`Expected ${quoteList(words)} but found ${describeFound(ctx.peek())}`);
+    croakExpected(ctx, quoteList(words));
   }
   return parseSetSchema(ctx);
 }
@@ -10034,13 +10036,13 @@ function parseMatviewAlterColumn(ctx: ParseContext<SqlTokenType>): AlterViewActi
     return { kind: "resetColumnOptions", column, options };
   }
   if (ctx.eat("ident", "set") === null) {
-    ctx.croak(`Expected ${quoteList(["set", "reset"])} but found ${describeFound(ctx.peek())}`);
+    croakExpected(ctx, quoteList(["set", "reset"]));
   }
   if (ctx.is("punc", "(")) return { kind: "setColumnOptions", column, options: ctx.parse(relationOptions) };
   const storage = parseColumnStorageSet(ctx, column);
   if (storage !== null) return storage;
   const words = ["(", "statistics", "storage", "compression"];
-  return ctx.croak(`Expected ${quoteList(words)} but found ${describeFound(ctx.peek())}`);
+  return croakExpected(ctx, quoteList(words));
 }
 
 // What ALTER VIEW and ALTER MATERIALIZED VIEW share. After RENAME, TO is tried
@@ -10083,7 +10085,7 @@ const VIEW_ACTIONS: DispatchMap<AlterViewAction> = {
         return { kind: "setDefault", column, expr: ctx.parse(expression) };
       }
       if (ctx.eat("ident", "drop") === null) {
-        ctx.croak(`Expected ${quoteList(["set", "drop"])} but found ${describeFound(ctx.peek())}`);
+        croakExpected(ctx, quoteList(["set", "drop"]));
       }
       ctx.parse(kw("default"));
       return { kind: "dropDefault", column };
@@ -10103,7 +10105,7 @@ function parseAlterSequenceOptions(ctx: ParseContext<SqlTokenType>): AlterSequen
   const options = parseSequenceOptions(ctx);
   if (options.length === 0) {
     ctx.next(); // NO
-    ctx.croak(`Expected ${quoteList(["minvalue", "maxvalue", "cycle"])} but found ${describeFound(ctx.peek())}`);
+    croakExpected(ctx, quoteList(["minvalue", "maxvalue", "cycle"]));
   }
   return { kind: "options", options };
 }
@@ -10132,7 +10134,7 @@ const SEQUENCE_ACTIONS: DispatchMap<AlterSequenceAction> = {
       if (ctx.eat("ident", "logged") !== null) return { kind: "setLogged" };
       if (ctx.eat("ident", "unlogged") !== null) return { kind: "setUnlogged" };
       if (!ctx.is("ident", "schema")) {
-        ctx.croak(`Expected ${quoteList(["schema", "logged", "unlogged"])} but found ${describeFound(ctx.peek())}`);
+        croakExpected(ctx, quoteList(["schema", "logged", "unlogged"]));
       }
       return parseSetSchema(ctx);
     },
@@ -10345,7 +10347,7 @@ function parseOperatorRef(ctx: ParseContext<SqlTokenType>): Required<Pick<Object
 function parseAnyOperator(ctx: ParseContext<SqlTokenType>): string[] {
   const name: string[] = [];
   while (!ctx.is("op")) {
-    if (!isNameToken(ctx.peek())) ctx.croak(`Expected an operator but found ${describeFound(ctx.peek())}`);
+    if (!isNameToken(ctx.peek())) croakExpected(ctx, `an operator`);
     name.push(ctx.parse(nameWord));
     ctx.parse(punc("."));
   }
@@ -10422,7 +10424,7 @@ const OBJECT_REF_SHAPES = {
     // PG's NumericOnly: a number, signed or not.
     const negate = ctx.eat("op", "-") !== null;
     if (!negate) ctx.eat("op", "+");
-    if (!ctx.is("number")) ctx.croak(`Expected a number but found ${describeFound(ctx.peek())}`);
+    if (!ctx.is("number")) croakExpected(ctx, `a number`);
     const oid = Number(ctx.next()!.value);
     return { oid: negate ? -oid : oid };
   },
@@ -10537,7 +10539,7 @@ function alterSystemRest(ctx: ParseContext<SqlTokenType>, start: Position): Stmt
     const action = { kind: "reset" as const, name, ...genericName(name, CONFIG_TARGET_NAMES) };
     return { kind: "alterSystem", action, span: ctx.spanFrom(start) };
   }
-  if (ctx.eat("ident", "set") === null) ctx.croak(`Expected "set" or "reset" but found ${describeFound(ctx.peek())}`);
+  if (ctx.eat("ident", "set") === null) croakExpected(ctx, `"set" or "reset"`);
   const lead = ctx.peek();
   if (lead?.type === "ident" && SET_FORM_LEADS.has(lead.value) && !isGenericSet(ctx)) {
     parseConfigSet(ctx); // read the form, so the error spans it
@@ -10595,7 +10597,7 @@ function alterRoleRest(ctx: ParseContext<SqlTokenType>, start: Position, lead: "
   if (config !== null) return node(config, database);
   if (name === null || database !== undefined) {
     const expected = database === undefined ? ["in", "set", "reset"] : ["set", "reset"];
-    return ctx.croak(`Expected ${quoteList(expected)} but found ${describeFound(ctx.peek())}`);
+    return croakExpected(ctx, quoteList(expected));
   }
   if (ctx.is("ident", "rename")) {
     if (tok?.type === "ident" && ROLE_KEYWORDS.has(tok.value)) {
@@ -10603,7 +10605,7 @@ function alterRoleRest(ctx: ParseContext<SqlTokenType>, start: Position, lead: "
     }
     checkRoleName(ctx, tok, roleStart);
     ctx.next(); // RENAME
-    if (ctx.eat("ident", "to") === null) ctx.croak(`Expected "to" but found ${describeFound(ctx.peek())}`);
+    if (ctx.eat("ident", "to") === null) croakExpected(ctx, `"to"`);
     const toStart = ctx.position();
     const toTok = ctx.peek();
     const to = ctx.parse(nameWord);
@@ -10695,7 +10697,7 @@ function alterTablespaceRest(ctx: ParseContext<SqlTokenType>, start: Position): 
   else if (ctx.is("ident", "reset")) action = parseResetOptions(ctx);
   else {
     const expected = quoteList(["rename", "owner", "set", "reset"]);
-    return ctx.croak(`Expected ${expected} but found ${describeFound(ctx.peek())}`);
+    return croakExpected(ctx, expected);
   }
   return { kind: "alterTablespace", name, action, span: ctx.spanFrom(start) };
 }
@@ -10787,7 +10789,7 @@ function alterPolicyRest(ctx: ParseContext<SqlTokenType>, start: Position): Stmt
   const ifExists = parseIfExists(ctx);
   const { name, table } = parsePolicyHead(ctx);
   if (ifExists || ctx.is("ident", "rename")) {
-    if (!ctx.is("ident", "rename")) ctx.croak(`Expected "rename" but found ${describeFound(ctx.peek())}`);
+    if (!ctx.is("ident", "rename")) croakExpected(ctx, `"rename"`);
     const action = parseRenameTo(ctx);
     const object = { objectType: "policy", name: [name], table };
     return { kind: "alterObject", ...(ifExists && { ifExists: true }), object, action, span: ctx.spanFrom(start) };
@@ -10819,7 +10821,7 @@ function parsePublicationObjects(ctx: ParseContext<SqlTokenType>, others: readon
       ctx.parse(kwseq("tables", "in", "schema"));
       lead = "schema";
     } else if (lead === null) {
-      return ctx.croak(`Expected ${quoteList([...others, "table", "tables"])} but found ${describeFound(ctx.peek())}`);
+      return croakExpected(ctx, quoteList([...others, "table", "tables"]));
     }
     objects.push(lead === "table" ? parsePublicationTable(ctx) : parsePublicationSchema(ctx));
   } while (ctx.eat("punc", ",") !== null);
@@ -10943,7 +10945,7 @@ const SUBSCRIPTION_ACTIONS: DispatchMap<AlterSubscriptionAction | AlterRenameTo 
       ctx.next(); // SET
       if (ctx.is("punc", "(")) return { kind: "setOptions", options: ctx.parse(relationOptions) };
       if (ctx.eat("ident", "publication") === null) {
-        ctx.croak(`Expected "(" or "publication" but found ${describeFound(ctx.peek())}`);
+        croakExpected(ctx, `"(" or "publication"`);
       }
       return publicationList(ctx, "setPublication");
     },
@@ -11056,7 +11058,7 @@ function parseDefinitionArg(ctx: ParseContext<SqlTokenType>): DefinitionArg {
 
 // PG's `definition`, `( name [= value], … )`, entered on the `(`.
 function parseDefinition(ctx: ParseContext<SqlTokenType>): DefinitionElem[] {
-  if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
+  if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
   ctx.next(); // "("
   const elements = commaList(ctx, (c): DefinitionElem => {
     const name = optionName(c);
@@ -11068,13 +11070,13 @@ function parseDefinition(ctx: ParseContext<SqlTokenType>): DefinitionElem[] {
 
 // A bare string, PG's Sconst.
 function stringConst(ctx: ParseContext<SqlTokenType>): string {
-  if (!ctx.is("string")) return ctx.croak(`Expected a string but found ${describeFound(ctx.peek())}`);
+  if (!ctx.is("string")) return croakExpected(ctx, `a string`);
   return ctx.next()!.value;
 }
 
 // A plain integer, PG's Iconst.
 function integerConst(ctx: ParseContext<SqlTokenType>): number {
-  if (!isIntegerConstant(ctx.peek())) ctx.croak(`Expected an integer but found ${describeFound(ctx.peek())}`);
+  if (!isIntegerConstant(ctx.peek())) croakExpected(ctx, `an integer`);
   return Number(ctx.next()!.value);
 }
 
@@ -11096,7 +11098,7 @@ function createCastRest(ctx: ParseContext<SqlTokenType>): Stmt {
     method = "withoutFunction";
   } else {
     if (ctx.eat("ident", "with") === null) {
-      return ctx.croak(`Expected "with" or "without" but found ${describeFound(ctx.peek())}`);
+      return croakExpected(ctx, `"with" or "without"`);
     }
     if (ctx.eat("ident", "inout") !== null) {
       method = "inout";
@@ -11104,14 +11106,14 @@ function createCastRest(ctx: ParseContext<SqlTokenType>): Stmt {
       method = "function";
       fn = routineWithArgs(ctx);
     } else {
-      return ctx.croak(`Expected "function" or "inout" but found ${describeFound(ctx.peek())}`);
+      return croakExpected(ctx, `"function" or "inout"`);
     }
   }
   let context: CreateCast["context"];
   if (ctx.eat("ident", "as") !== null) {
     if (ctx.eat("ident", "assignment") !== null) context = "assignment";
     else if (ctx.eat("ident", "implicit") !== null) context = "implicit";
-    else return ctx.croak(`Expected "assignment" or "implicit" but found ${describeFound(ctx.peek())}`);
+    else return croakExpected(ctx, `"assignment" or "implicit"`);
   }
   return {
     kind: "createCast",
@@ -11132,7 +11134,7 @@ function createCollationRest(ctx: ParseContext<SqlTokenType>): Stmt {
   if (ctx.eat("ident", "from") !== null) {
     return { kind: "createCollation", ifNotExists, name, from: ctx.parse(qualName), span: ctx.spanFrom(start) };
   }
-  if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" or "from" but found ${describeFound(ctx.peek())}`);
+  if (!ctx.is("punc", "(")) croakExpected(ctx, `"(" or "from"`);
   return { kind: "createCollation", ifNotExists, name, definition: parseDefinition(ctx), span: ctx.spanFrom(start) };
 }
 
@@ -11231,7 +11233,7 @@ function createEventTriggerRest(ctx: ParseContext<SqlTokenType>): Stmt {
   let routine: "function" | "procedure";
   if (ctx.eat("ident", "function") !== null) routine = "function";
   else if (ctx.eat("ident", "procedure") !== null) routine = "procedure";
-  else return ctx.croak(`Expected "function" or "procedure" but found ${describeFound(ctx.peek())}`);
+  else return croakExpected(ctx, `"function" or "procedure"`);
   const fn = ctx.parse(qualName);
   ctx.parse(punc("("));
   expectClose(ctx);
@@ -11257,7 +11259,7 @@ function parseLanguageBody(
   const procedural = lead === "procedural" || (trusted && ctx.eat("ident", "procedural") !== null);
   if (lead !== "language" && ctx.eat("ident", "language") === null) {
     const expected = trusted && !procedural ? '"procedural" or "language"' : '"language"';
-    return ctx.croak(`Expected ${expected} but found ${describeFound(ctx.peek())}`);
+    return croakExpected(ctx, expected);
   }
   const name = ctx.parse(nameWord);
   const handlers: Pick<CreateLanguage, "handler" | "inline" | "validator"> = {};
@@ -11290,7 +11292,7 @@ function createAccessMethodRest(ctx: ParseContext<SqlTokenType>): Stmt {
   let type: CreateAccessMethod["type"];
   if (ctx.eat("ident", "table") !== null) type = "table";
   else if (ctx.eat("ident", "index") !== null) type = "index";
-  else return ctx.croak(`Expected "table" or "index" but found ${describeFound(ctx.peek())}`);
+  else return croakExpected(ctx, `"table" or "index"`);
   ctx.parse(kw("handler"));
   return { kind: "createAccessMethod", name, type, handler: ctx.parse(qualName), span: ctx.spanFrom(start) };
 }
@@ -11338,7 +11340,7 @@ function parseOpClassItem(ctx: ParseContext<SqlTokenType>): OpClassItem {
         ctx.parse(kwseq("order", "by"));
         purpose = { kind: "orderBy", family: ctx.parse(qualName) };
       } else {
-        return ctx.croak(`Expected "search" or "order" but found ${describeFound(ctx.peek())}`);
+        return croakExpected(ctx, `"search" or "order"`);
       }
     }
     return {
@@ -11359,7 +11361,7 @@ function parseOpClassItem(ctx: ParseContext<SqlTokenType>): OpClassItem {
     return { kind: "function", support, ...(types !== undefined && { types }), ...routineWithArgs(ctx) };
   }
   if (ctx.eat("ident", "storage") !== null) return { kind: "storage", type: ctx.parse(typeRef) };
-  return ctx.croak(`Expected "operator", "function" or "storage" but found ${describeFound(ctx.peek())}`);
+  return croakExpected(ctx, `"operator", "function" or "storage"`);
 }
 
 // `OPERATOR op (definition)`, `OPERATOR CLASS …` or `OPERATOR FAMILY …`.
@@ -11411,7 +11413,7 @@ function createOperatorRest(ctx: ParseContext<SqlTokenType>): Stmt {
 // such as `user` is one, and every value is a string, as PG's Sconst.
 function parseGenericOptions(ctx: ParseContext<SqlTokenType>): GenericOption[] {
   ctx.parse(kw("options"));
-  if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
+  if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
   ctx.next(); // "("
   const options = commaList(ctx, (c) => ({ name: optionName(c), value: stringConst(c) }));
   expectClose(ctx);
@@ -11425,7 +11427,7 @@ function parseGenericOptions(ctx: ParseContext<SqlTokenType>): GenericOption[] {
 const GENERIC_OPTION_ACTIONS: ReadonlySet<string> = new Set(["add", "set", "drop"]);
 function parseAlterGenericOptions(ctx: ParseContext<SqlTokenType>): AlterGenericOption[] {
   ctx.parse(kw("options"));
-  if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
+  if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
   ctx.next(); // "("
   const options = commaList(ctx, (c): AlterGenericOption => {
     const tok = c.peek();
@@ -11453,7 +11455,7 @@ function foreignKindAhead(ctx: ParseContext<SqlTokenType>): "table" | "data" {
   if (isWordAhead(ctx, 1, "table")) return "table";
   if (isWordAhead(ctx, 1, "data")) return "data";
   ctx.next(); // FOREIGN
-  return ctx.croak(`Expected "data" or "table" but found ${describeFound(ctx.peek())}`);
+  return croakExpected(ctx, `"data" or "table"`);
 }
 
 // Whether `USER MAPPING` leads, rather than a user called `mapping`: MAPPING
@@ -11509,7 +11511,7 @@ function alterForeignDataWrapperRest(ctx: ParseContext<SqlTokenType>, start: Pos
   const options = ctx.is("ident", "options") ? parseAlterGenericOptions(ctx) : null;
   if (functions.length === 0 && options === null) {
     const expected = ["handler", "validator", "no", "options", "rename", "owner"];
-    ctx.croak(`Expected ${quoteList(expected)} but found ${describeFound(ctx.peek())}`);
+    croakExpected(ctx, quoteList(expected));
   }
   return {
     kind: "alterForeignDataWrapper",
@@ -11523,7 +11525,7 @@ function alterForeignDataWrapperRest(ctx: ParseContext<SqlTokenType>, start: Pos
 // A server's `VERSION {'version' | NULL}`, VERSION consumed.
 function parseServerVersion(ctx: ParseContext<SqlTokenType>): string | null {
   if (ctx.eat("ident", "null") !== null) return null;
-  if (!ctx.is("string")) ctx.croak(`Expected a string or "null" but found ${describeFound(ctx.peek())}`);
+  if (!ctx.is("string")) croakExpected(ctx, `a string or "null"`);
   return ctx.next()!.value;
 }
 
@@ -11560,9 +11562,7 @@ function alterServerRest(ctx: ParseContext<SqlTokenType>, start: Position): Stmt
   const version = ctx.eat("ident", "version") !== null ? parseServerVersion(ctx) : undefined;
   const options = ctx.is("ident", "options") ? parseAlterGenericOptions(ctx) : null;
   if (version === undefined && options === null) {
-    ctx.croak(
-      `Expected ${quoteList(["version", "options", "rename", "owner"])} but found ${describeFound(ctx.peek())}`,
-    );
+    croakExpected(ctx, quoteList(["version", "options", "rename", "owner"]));
   }
   return {
     kind: "alterServer",
@@ -11652,7 +11652,7 @@ const FOREIGN_TABLE_ACTIONS: DispatchMap<AlterAction> = {
     parse: (ctx) => {
       if (isWordAhead(ctx, 1, "constraint")) {
         ctx.next(); // RENAME
-        ctx.croak(`Expected "to", "column" or a name but found ${describeFound(ctx.peek())}`);
+        croakExpected(ctx, `"to", "column" or a name`);
       }
       return ALTER_ACTIONS.rename!.parse(ctx);
     },
@@ -11694,7 +11694,7 @@ const importForeignSchemaStmt = custom<Stmt, SqlTokenType>(
       const kind = ctx.is("ident", "limit") ? "limitTo" : "except";
       if (kind === "limitTo") ctx.parse(kwseq("limit", "to"));
       else ctx.next(); // EXCEPT
-      if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
+      if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
       ctx.next(); // "("
       const tables = commaList(ctx, (c) => c.parse(relationExpr).name);
       expectClose(ctx);
@@ -12010,7 +12010,7 @@ const DROP_TARGETS: DispatchMap<Stmt, [Position]> = {
       const name = ctx.parse(nameWord);
       const force = ctx.eat("ident", "with") !== null || ctx.is("punc", "(");
       if (force) {
-        if (ctx.eat("punc", "(") === null) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
+        if (ctx.eat("punc", "(") === null) croakExpected(ctx, `"("`);
         ctx.parse(sepBy(kw("force"), P(",")));
         expectClose(ctx);
       }
@@ -12429,7 +12429,7 @@ function parseRoleGrantOption(ctx: ParseContext<SqlTokenType>): RoleGrantOption 
   ctx.next();
   if (ctx.eat("ident", "option") !== null || ctx.eat("ident", "true") !== null) return { name, value: true };
   if (ctx.eat("ident", "false") !== null) return { name, value: false };
-  return ctx.croak(`Expected ${quoteList(["option", "true", "false"])} but found ${describeFound(ctx.peek())}`);
+  return croakExpected(ctx, quoteList(["option", "true", "false"]));
 }
 
 // The words a REVOKE's `word OPTION FOR` may open with: GRANT for an object's
@@ -12520,7 +12520,7 @@ function alterDefaultPrivilegesRest(ctx: ParseContext<SqlTokenType>, start: Posi
   for (;;) {
     if (ctx.eat("ident", "for") !== null) {
       if (ctx.eat("ident", "role") === null && ctx.eat("ident", "user") === null) {
-        ctx.croak(`Expected ${quoteList(["role", "user"])} but found ${describeFound(ctx.peek())}`);
+        croakExpected(ctx, quoteList(["role", "user"]));
       }
       options.push({ kind: "forRole", roles: commaList(ctx, parseRoleSpec) });
     } else if (ctx.is("ident", "in")) {
@@ -12532,7 +12532,7 @@ function alterDefaultPrivilegesRest(ctx: ParseContext<SqlTokenType>, start: Posi
   }
   const revoke = ctx.eat("ident", "revoke") !== null;
   if (!revoke && ctx.eat("ident", "grant") === null) {
-    ctx.croak(`Expected ${quoteList(["for", "in", "grant", "revoke"])} but found ${describeFound(ctx.peek())}`);
+    croakExpected(ctx, quoteList(["for", "in", "grant", "revoke"]));
   }
   const grantOptionFor = revoke && ctx.is("ident", "grant") && ctx.peekAhead(1)?.value === "option";
   if (grantOptionFor) ctx.parse(kwseq("grant", "option", "for"));
@@ -12623,7 +12623,7 @@ function parseTransactionModes(ctx: ParseContext<SqlTokenType>): TransactionMode
 // that must not be empty).
 function expectTransactionMode(ctx: ParseContext<SqlTokenType>): void {
   if (!isTransactionModeLead(ctx.peek())) {
-    ctx.croak(`Expected "isolation", "read", "not" or "deferrable" but found ${describeFound(ctx.peek())}`);
+    croakExpected(ctx, `"isolation", "read", "not" or "deferrable"`);
   }
 }
 
@@ -12638,7 +12638,7 @@ function parseAndChain(ctx: ParseContext<SqlTokenType>): boolean {
 // A string, PG's Sconst: a two-phase transaction's identifier, a subscription's
 // conninfo.
 function sconstString(ctx: ParseContext<SqlTokenType>): string {
-  if (!ctx.is("string")) return ctx.croak(`Expected a string but found ${describeFound(ctx.peek())}`);
+  if (!ctx.is("string")) return croakExpected(ctx, `a string`);
   return ctx.parse(strValue);
 }
 
@@ -12720,7 +12720,7 @@ function parseSetConstraints(ctx: ParseContext<SqlTokenType>, start: Position): 
       ? "deferred"
       : ctx.eat("ident", "immediate") !== null
         ? "immediate"
-        : ctx.croak(`Expected "deferred" or "immediate" but found ${describeFound(ctx.peek())}`);
+        : croakExpected(ctx, `"deferred" or "immediate"`);
   return { kind: "setConstraints", constraints, mode, span: ctx.spanFrom(start) };
 }
 
@@ -12812,7 +12812,7 @@ const doStmt = custom<Stmt, SqlTokenType>(
         body = ctx.parse(strValue);
       } else break;
     }
-    if (body === null) return ctx.croak(`Expected a code body but found ${describeFound(ctx.peek())}`);
+    if (body === null) return croakExpected(ctx, `a code body`);
     return { kind: "do", language, body, span: ctx.spanFrom(start) };
   },
   { expected: '"do"', first: [{ type: "ident", value: "do" }] },
@@ -12848,7 +12848,7 @@ const notifyStmt = custom<Stmt, SqlTokenType>(
     ctx.parse(kw("notify"));
     const channel = ctx.parse(nameWord);
     if (ctx.eat("punc", ",") === null) return { kind: "notify", channel, span: ctx.spanFrom(start) };
-    if (!ctx.is("string")) return ctx.croak(`Expected a payload string but found ${describeFound(ctx.peek())}`);
+    if (!ctx.is("string")) return croakExpected(ctx, `a payload string`);
     return { kind: "notify", channel, payload: ctx.parse(strValue), span: ctx.spanFrom(start) };
   },
   { expected: '"notify"', first: [{ type: "ident", value: "notify" }] },
@@ -12868,7 +12868,7 @@ const loadStmt = custom<Stmt, SqlTokenType>(
   (ctx) => {
     const start = ctx.position();
     ctx.parse(kw("load"));
-    if (!ctx.is("string")) return ctx.croak(`Expected a file name but found ${describeFound(ctx.peek())}`);
+    if (!ctx.is("string")) return croakExpected(ctx, `a file name`);
     return { kind: "load", file: ctx.parse(strValue), span: ctx.spanFrom(start) };
   },
   { expected: '"load"', first: [{ type: "ident", value: "load" }] },
@@ -12931,7 +12931,7 @@ const asAlias = custom<string | null, SqlTokenType>(
           !RESERVED.has(tok.value) &&
           (hasAs || (!AS_LABEL_KEYWORDS.has(tok.value) && !startsFormatJson(ctx)))));
     if (isName) return ctx.parse(nameWord);
-    if (hasAs) return ctx.croak(`Expected an alias but found ${describeFound(ctx.peek())}`);
+    if (hasAs) return croakExpected(ctx, `an alias`);
     return null;
   },
   { expected: "an alias", first: [{ type: "ident" }, { type: "qident" }] },
@@ -13042,7 +13042,7 @@ const multiAssignment = custom<Assignment, SqlTokenType>(
     const explicit = ctx.is("ident", "row") && after?.type === "punc" && after.value === "(";
     if (explicit) ctx.next();
     if (!ctx.is("punc", "(")) {
-      return ctx.croak(`Expected a row constructor or a subquery but found ${describeFound(ctx.peek())}`);
+      return croakExpected(ctx, `a row constructor or a subquery`);
     }
     ctx.next(); // "("
     const items: (Expr | DefaultValue)[] = [];
@@ -13172,7 +13172,7 @@ function parenEndsElement(ctx: ParseContext<SqlTokenType>): boolean {
 function parseGroupingList(ctx: ParseContext<SqlTokenType>): Expr[][];
 function parseGroupingList(ctx: ParseContext<SqlTokenType>, sets: true): (Expr[] | NestedElement)[];
 function parseGroupingList(ctx: ParseContext<SqlTokenType>, sets = false): (Expr[] | NestedElement)[] {
-  if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
+  if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
   ctx.next(); // "("
   const elements: (Expr[] | NestedElement)[] = [];
   do elements.push((sets && parseGroupingConstruct(ctx)) || parseGroupingElement(ctx));
@@ -13330,7 +13330,7 @@ const lockingClause = custom<LockingClause[], SqlTokenType>(
         ctx.parse(kwseq("key", "share"));
         strength = "keyShare";
       } else {
-        return ctx.croak(`Expected "update", "share", "no" or "key" but found ${describeFound(ctx.peek())}`);
+        return croakExpected(ctx, `"update", "share", "no" or "key"`);
       }
       const of = ctx.eat("ident", "of") !== null ? ctx.parse(sepBy(qualName, P(","))) : [];
       let wait: LockingClause["wait"] = null;
@@ -13373,12 +13373,12 @@ function parseLimitClause(ctx: ParseContext<SqlTokenType>): NonNullable<QueryTai
   }
   ctx.parse(kw("fetch"));
   if (ctx.eat("ident", ["first", "next"]) === null) {
-    ctx.croak(`Expected "first" or "next" but found ${describeFound(ctx.peek())}`);
+    croakExpected(ctx, `"first" or "next"`);
   }
   const countStart = ctx.position();
   let value: Expr | null = ctx.is("ident", ["row", "rows"]) ? null : ctx.parse(expression);
   if (ctx.eat("ident", ["row", "rows"]) === null) {
-    ctx.croak(`Expected "row" or "rows" but found ${describeFound(ctx.peek())}`);
+    croakExpected(ctx, `"row" or "rows"`);
   }
   value ??= { kind: "number", value: 1, implicit: true, span: ctx.spanFrom(countStart) };
   let withTies = false;
@@ -13386,7 +13386,7 @@ function parseLimitClause(ctx: ParseContext<SqlTokenType>): NonNullable<QueryTai
     ctx.parse(kwseq("with", "ties"));
     withTies = true;
   } else if (ctx.eat("ident", "only") === null) {
-    ctx.croak(`Expected "only" or "with ties" but found ${describeFound(ctx.peek())}`);
+    croakExpected(ctx, `"only" or "with ties"`);
   }
   return { value, withTies, span: ctx.spanFrom(start) };
 }
@@ -13541,14 +13541,14 @@ const returningClause = seq(skip(kw("returning")), field("items", sepBy(selectIt
 function parseTableSample(ctx: ParseContext<SqlTokenType>): TableSample {
   ctx.parse(kw("tablesample"));
   const method = ctx.parse(nameWord);
-  if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
+  if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
   ctx.next(); // "("
   const args: Expr[] = [ctx.parse(expression)];
   while (ctx.eat("punc", ",") !== null) args.push(ctx.parse(expression));
   expectClose(ctx);
   let repeatable: Expr | null = null;
   if (ctx.eat("ident", "repeatable") !== null) {
-    if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
+    if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
     ctx.next(); // "("
     repeatable = ctx.parse(expression);
     expectClose(ctx);
@@ -13680,7 +13680,7 @@ function parseFromCallArgs(ctx: ParseContext<SqlTokenType>, nameParts: string[],
 // argument possibly VARIADIC, without the aggregate modifiers a SELECT-list
 // call takes. Shared by FROM calls and CALL.
 function parseCallArgList(ctx: ParseContext<SqlTokenType>): { args: Expr[]; variadic: boolean } {
-  if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
+  if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
   ctx.next(); // "("
   const { args, variadic } = parseCallArgs(ctx, { aggregate: false });
   expectClose(ctx);
@@ -13713,7 +13713,7 @@ function parseRowsFrom(ctx: ParseContext<SqlTokenType>, lateral: boolean): FromI
     // PG's `opt_col_def_list`: only the `AS (…)` spelling, with no alias.
     if (ctx.is("ident", "as")) {
       ctx.next(); // "as"
-      if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
+      if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
       callColumnDefinitions.push(parseColumnDefinitions(ctx));
     } else {
       callColumnDefinitions.push(null);
@@ -13834,9 +13834,9 @@ function parenFromItem(ctx: ParseContext<SqlTokenType>): FromItem {
   const inner = ctx.parse(joinTail);
   // PG's `joined_table`: the parentheses must hold a join, and one that is not
   // itself aliased — `((a JOIN b) x)` is rejected, as PG rejects it.
-  if (inner.kind !== "join") ctx.croak(`Expected a join but found ${describeFound(ctx.peek())}`);
+  if (inner.kind !== "join") croakExpected(ctx, `a join`);
   if (inner.alias !== undefined) {
-    ctx.croak(`Expected a join without an alias but found ${describeFound(ctx.peek())}`);
+    croakExpected(ctx, `a join without an alias`);
   }
   expectClose(ctx);
   const { alias, columns } = parseAliasClause(ctx);
@@ -13904,7 +13904,7 @@ const tableRef = custom<FromItem, SqlTokenType>(
       };
     }
     if (lateral) {
-      return ctx.croak(`Expected a subquery or function after "lateral" but found ${describeFound(ctx.peek())}`);
+      return croakExpected(ctx, `a subquery or function after "lateral"`);
     }
     // `t *` — PG's explicit spelling of "t and its inheritance children", which
     // is what a bare `t` already means, so it records nothing.
@@ -13928,7 +13928,7 @@ const readJoin = (ctx: ParseContext<SqlTokenType>): { joinType: FromItemJoinType
   const natural = ctx.eat("ident", "natural") !== null;
   // PG's `join_type` excludes CROSS, so `NATURAL CROSS JOIN` is not a join.
   if (natural && ctx.is("ident", "cross")) {
-    ctx.croak(`Expected "join", "inner", "left", "right" or "full" but found ${describeFound(ctx.peek())}`);
+    croakExpected(ctx, `"join", "inner", "left", "right" or "full"`);
   }
   let joinType: FromItemJoinType = "inner";
   if (ctx.eat("ident", "cross") !== null) {
@@ -13973,7 +13973,7 @@ function parseJoins(ctx: ParseContext<SqlTokenType>, left: FromItem): FromItem {
         // PG's `join_using_alias`: the AS is required.
         if (ctx.is("ident", "as")) usingAlias = ctx.parse(asAlias);
       } else {
-        ctx.croak(`Expected "on" or "using" but found ${describeFound(ctx.peek())}`);
+        croakExpected(ctx, `"on" or "using"`);
       }
     }
     left = {
@@ -14451,7 +14451,7 @@ const insertRest = custom<InsertRest, SqlTokenType>(
     const overriding = ctx.parse(insertOverriding) ?? null;
     if (!matchesFirst(ctx.peek(), insertSourceFirst)) {
       const open = insertRestOpen(targets !== null, overriding);
-      return ctx.croak(`Expected ${open}"values" or a query but found ${describeFound(ctx.peek())}`);
+      return croakExpected(ctx, `${open}"values" or a query`);
     }
     const source = ctx.parse(insertSource);
     const named = targets === null ? { columns: null } : splitTargets(targets);
@@ -14618,7 +14618,7 @@ const mergeInsert = custom<MergeAction, SqlTokenType>(
     const overriding = ctx.parse(insertOverriding) ?? null;
     if (ctx.eat("ident", "values") === null) {
       const open = insertRestOpen(targets !== null, overriding);
-      return ctx.croak(`Expected ${open}"values" but found ${describeFound(ctx.peek())}`);
+      return croakExpected(ctx, `${open}"values"`);
     }
     const row = ctx.parse(insertValuesRow);
     const named = targets === null ? { columns: null } : splitTargets(targets);
@@ -14636,11 +14636,11 @@ function mergeAction(ctx: ParseContext<SqlTokenType>, match: MergeWhen["match"])
   }
   if (match === "notMatched") {
     if (ctx.is("ident", "insert")) return ctx.parse(mergeInsert);
-    return ctx.croak(`Expected "insert" or "do nothing" but found ${describeFound(ctx.peek())}`);
+    return croakExpected(ctx, `"insert" or "do nothing"`);
   }
   if (ctx.is("ident", "update")) return ctx.parse(mergeUpdate);
   if (ctx.eat("ident", "delete") !== null) return { kind: "delete" };
-  return ctx.croak(`Expected "update" or "delete" or "do nothing" but found ${describeFound(ctx.peek())}`);
+  return croakExpected(ctx, `"update" or "delete" or "do nothing"`);
 }
 
 const mergeWhen = custom<MergeWhen, SqlTokenType>(
@@ -14653,11 +14653,11 @@ const mergeWhen = custom<MergeWhen, SqlTokenType>(
       if (ctx.eat("ident", "by") !== null) {
         if (ctx.eat("ident", "source") !== null) match = "notMatchedBySource";
         else if (ctx.eat("ident", "target") === null) {
-          return ctx.croak(`Expected "source" or "target" but found ${describeFound(ctx.peek())}`);
+          return croakExpected(ctx, `"source" or "target"`);
         }
       }
     } else if (ctx.eat("ident", "matched") === null) {
-      return ctx.croak(`Expected "matched" or "not" but found ${describeFound(ctx.peek())}`);
+      return croakExpected(ctx, `"matched" or "not"`);
     }
     const condition = ctx.eat("ident", "and") !== null ? ctx.parse(expression) : null;
     ctx.parse(kw("then"));
@@ -14681,7 +14681,7 @@ const mergeStmt = custom<Merge, SqlTokenType>(
     const source = ctx.parse(joinTail);
     ctx.parse(kw("on"));
     const on = ctx.parse(expression);
-    if (!ctx.is("ident", "when")) return ctx.croak(`Expected "when" but found ${describeFound(ctx.peek())}`);
+    if (!ctx.is("ident", "when")) return croakExpected(ctx, `"when"`);
     const when = ctx.parse(mergeWhens);
     const returning = ctx.parse(mergeReturning) ?? null;
     return {
@@ -14771,7 +14771,7 @@ const prepareStmt = custom<Stmt, SqlTokenType>(
     const types = optParenList(ctx, prepareTypes);
     ctx.parse(kw("as"));
     if (!matchesFirst(ctx.peek(), PREPARABLE_FIRST)) {
-      return ctx.croak(`Expected ${PREPARABLE} but found ${describeFound(ctx.peek())}`);
+      return croakExpected(ctx, PREPARABLE);
     }
     const query = ctx.parse(dmlStatement) as Prepare["query"];
     return { kind: "prepare", name, types, query, span: ctx.spanFrom(start) };
@@ -14961,7 +14961,7 @@ function explainable(ctx: ParseContext<SqlTokenType>): Explain["statement"] {
     );
   }
   if (!matchesFirst(ctx.peek(), PREPARABLE_FIRST)) {
-    return ctx.croak(`Expected ${EXPLAINABLE} but found ${describeFound(ctx.peek())}`);
+    return croakExpected(ctx, EXPLAINABLE);
   }
   return ctx.parse(dmlStatement) as Preparable;
 }
@@ -15000,15 +15000,13 @@ function parseLockMode(ctx: ParseContext<SqlTokenType>): LockMode {
   const either = (share: LockMode, exclusive: LockMode): LockMode => {
     if (ctx.eat("ident", "share") !== null) return share;
     if (ctx.eat("ident", "exclusive") !== null) return exclusive;
-    return ctx.croak(`Expected ${quoteList(["share", "exclusive"])} but found ${describeFound(ctx.peek())}`);
+    return croakExpected(ctx, quoteList(["share", "exclusive"]));
   };
   if (ctx.eat("ident", "access") !== null) return either("accessShare", "accessExclusive");
   if (ctx.eat("ident", "row") !== null) return either("rowShare", "rowExclusive");
   if (ctx.eat("ident", "exclusive") !== null) return "exclusive";
   if (ctx.eat("ident", "share") === null) {
-    return ctx.croak(
-      `Expected ${quoteList(["access", "row", "share", "exclusive"])} but found ${describeFound(ctx.peek())}`,
-    );
+    return croakExpected(ctx, quoteList(["access", "row", "share", "exclusive"]));
   }
   if (ctx.eat("ident", "update") !== null) {
     ctx.parse(kw("exclusive"));
@@ -15019,7 +15017,7 @@ function parseLockMode(ctx: ParseContext<SqlTokenType>): LockMode {
     return "shareRowExclusive";
   }
   if (!ctx.is("ident", "mode")) {
-    return ctx.croak(`Expected ${quoteList(["update", "row", "mode"])} but found ${describeFound(ctx.peek())}`);
+    return croakExpected(ctx, quoteList(["update", "row", "mode"]));
   }
   return "share";
 }
@@ -15106,7 +15104,7 @@ const declareCursorStmt = custom<Stmt, SqlTokenType>(
     // Checked up front, as PREPARE's body is, so a non-query body reports what
     // DECLARE accepts rather than setOpQuery's narrower first set (no `with`).
     if (!matchesFirst(ctx.peek(), QUERY_FIRST)) {
-      return ctx.croak(`Expected a query but found ${describeFound(ctx.peek())}`);
+      return croakExpected(ctx, `a query`);
     }
     const body = ctx.parse(query);
     return { kind: "declare", name, ...options, hold, query: body, span: ctx.spanFrom(start) };
@@ -15208,7 +15206,7 @@ function copyLocation(ctx: ParseContext<SqlTokenType>, direction: "from" | "to")
   if (ctx.eat("ident", "program") !== null) return { kind: "program", command: ctx.parse(strValue) };
   const client = direction === "from" ? "stdin" : "stdout";
   if (ctx.eat("ident", client) !== null) return { kind: client };
-  return ctx.croak(`Expected a file name, "program" or "${client}" but found ${describeFound(ctx.peek())}`);
+  return croakExpected(ctx, `a file name, "program" or "${client}"`);
 }
 
 const LEGACY_COPY_WORDS: ReadonlySet<string> = new Set([
@@ -15247,7 +15245,7 @@ function copyColumns(ctx: ParseContext<SqlTokenType>): RelationOptionValue {
   if (ctx.eat("op", "*") !== null) return { kind: "star", table: null, span: ctx.spanFrom(start) };
   const first = ctx.peek();
   if (first?.type !== "qident" && (first?.type !== "ident" || RESERVED.has(first.value)))
-    ctx.croak(`Expected "*" or a name but found ${describeFound(ctx.peek())}`);
+    croakExpected(ctx, `"*" or a name`);
   const items: RelationOptionScalar[] = [];
   do {
     const at = ctx.position();
@@ -15275,7 +15273,7 @@ function legacyCopyOption(ctx: ParseContext<SqlTokenType>): RelationOption {
       name = "force_null";
       value = copyColumns(ctx);
     } else {
-      return ctx.croak(`Expected "quote", "not" or "null" but found ${describeFound(ctx.peek())}`);
+      return croakExpected(ctx, `"quote", "not" or "null"`);
     }
   } else if (word !== "freeze" && word !== "header") {
     // DELIMITER, NULL, QUOTE and ESCAPE take an optional AS; ENCODING does not.
@@ -15304,7 +15302,7 @@ const copyStmt = custom<Stmt, SqlTokenType>(
     let query: Copy["query"] = null;
     if (ctx.eat("punc", "(") !== null) {
       if (!matchesFirst(ctx.peek(), PREPARABLE_FIRST)) {
-        return ctx.croak(`Expected ${PREPARABLE} but found ${describeFound(ctx.peek())}`);
+        return croakExpected(ctx, PREPARABLE);
       }
       query = ctx.parse(dmlStatement) as Copy["query"];
       expectClose(ctx);
@@ -15317,7 +15315,7 @@ const copyStmt = custom<Stmt, SqlTokenType>(
     if (query === null && ctx.eat("ident", "from") !== null) direction = "from";
     else if (ctx.eat("ident", "to") === null) {
       const expected = query === null ? '"from" or "to"' : '"to"';
-      return ctx.croak(`Expected ${expected} but found ${describeFound(ctx.peek())}`);
+      return croakExpected(ctx, expected);
     }
     const location = copyLocation(ctx, direction);
     if (table !== null && (ctx.is("ident", "using") || ctx.is("ident", "delimiters"))) {
@@ -15489,7 +15487,7 @@ const scriptRoot = custom<ScriptItem[], SqlTokenType>(
       try {
         if (ctx.eof()) break;
         if (!matchesFirst(ctx.peek(), scriptItem.first())) {
-          ctx.croak(`Expected ${scriptItem.expected()} but found ${describeFound(ctx.peek())}`);
+          croakExpected(ctx, scriptItem.expected());
         }
         const item = ctx.parse(scriptItem);
         if (item !== null) items.push(item);
