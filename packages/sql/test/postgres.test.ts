@@ -18368,3 +18368,237 @@ describe("PostgreSQL CREATE / DROP RULE and CREATE / DROP TRANSFORM", () => {
     );
   });
 });
+
+// --- the long-tail ALTER actions ---
+
+describe("PostgreSQL long-tail ALTER actions on the generic ALTER", () => {
+  const plain = (sql: string) => stripSpans(postgres.parse(sql)[0]!) as any;
+  const bad = (sql: string) => () => postgres.parse(sql);
+  const roundTrip = (sql: string) => expect(postgres.stringify(postgres.parse(sql)[0]!)).toBe(sql);
+  const int = { name: ["int"], args: [], array: false };
+  const obj = (objectType: string, name: string[], action: unknown, extra: object = {}) => ({
+    kind: "alterObject",
+    ...extra,
+    object: { objectType, name },
+    action,
+  });
+
+  it("reads EVENT TRIGGER ENABLE [REPLICA | ALWAYS] and DISABLE", () => {
+    expect(plain("ALTER EVENT TRIGGER et ENABLE ALWAYS")).toEqual(
+      obj("event trigger", ["et"], { kind: "enable", mode: "always" }),
+    );
+    expect(plain("ALTER EVENT TRIGGER et ENABLE REPLICA").action).toEqual({ kind: "enable", mode: "replica" });
+    expect(plain("ALTER EVENT TRIGGER et ENABLE").action).toEqual({ kind: "enable", mode: null });
+    expect(plain("ALTER EVENT TRIGGER et DISABLE").action).toEqual({ kind: "disable" });
+    expect(bad("ALTER EVENT TRIGGER et ENABLE ORIGIN;")).toThrow(/Expected ";" but found "origin"/);
+    expect(bad("ALTER EVENT TRIGGER et ENABLE, DISABLE;")).toThrow(/Expected ";" but found ","/);
+    expect(bad("ALTER EVENT TRIGGER et frob;")).toThrow(
+      /Expected "rename", "owner", "enable" or "disable" but found "frob"/,
+    );
+    for (const sql of [
+      "ALTER EVENT TRIGGER et ENABLE;",
+      "ALTER EVENT TRIGGER et ENABLE REPLICA;",
+      "ALTER EVENT TRIGGER et DISABLE;",
+    ]) {
+      roundTrip(sql);
+    }
+  });
+
+  it("reads ALTER STATISTICS [IF EXISTS] … SET STATISTICS, with `if` still a name", () => {
+    expect(plain("ALTER STATISTICS s SET STATISTICS 100")).toEqual(
+      obj("statistics", ["s"], { kind: "setStatistics", value: 100 }),
+    );
+    expect(plain("ALTER STATISTICS IF EXISTS s.x SET STATISTICS DEFAULT")).toEqual(
+      obj("statistics", ["s", "x"], { kind: "setStatistics", value: null }, { ifExists: true }),
+    );
+    expect(plain("ALTER STATISTICS s SET STATISTICS -1").action).toEqual({ kind: "setStatistics", value: -1 });
+    expect(plain("ALTER STATISTICS s SET SCHEMA t").action).toEqual({ kind: "setSchema", schema: "t" });
+    expect(plain("ALTER STATISTICS if RENAME TO x").object).toEqual({ objectType: "statistics", name: ["if"] });
+    expect(plain("ALTER STATISTICS if SET STATISTICS 1").object).toEqual({ objectType: "statistics", name: ["if"] });
+    expect(bad("ALTER STATISTICS IF EXISTS s RENAME TO q;")).toThrow(
+      /ALTER STATISTICS IF EXISTS takes only SET STATISTICS/,
+    );
+    expect(bad("ALTER STATISTICS s SET STATISTICS '5';")).toThrow(/but found "5"/);
+    expect(bad("ALTER STATISTICS s SET STATISTICS 1, OWNER TO r;")).toThrow(/Expected ";" but found ","/);
+    expect(bad("ALTER STATISTICS s SET frob;")).toThrow(/Expected "statistics" or "schema" but found "frob"/);
+    roundTrip("ALTER STATISTICS IF EXISTS s.x SET STATISTICS -1;");
+    roundTrip("ALTER STATISTICS s SET STATISTICS DEFAULT;");
+  });
+
+  it("reads ALTER COLLATION … REFRESH VERSION", () => {
+    expect(plain("ALTER COLLATION c REFRESH VERSION")).toEqual(obj("collation", ["c"], { kind: "refreshVersion" }));
+    expect(bad("ALTER COLLATION IF EXISTS c REFRESH VERSION;")).toThrow(/but found "exists"/);
+    expect(bad("ALTER COLLATION c REFRESH frob;")).toThrow(/Expected "version" but found "frob"/);
+    expect(bad("ALTER COLLATION c frob;")).toThrow(/Expected "rename", "owner", "set" or "refresh" but found "frob"/);
+    roundTrip("ALTER COLLATION s.c REFRESH VERSION;");
+  });
+
+  it("reads ALTER OPERATOR … SET (…)", () => {
+    expect(plain("ALTER OPERATOR + (int, int) SET (restrict = r, join = NONE, hashes)").action).toEqual({
+      kind: "setDefinition",
+      definition: [
+        { name: "restrict", value: { kind: "type", type: { name: ["r"], args: [], array: false } } },
+        { name: "join", value: { kind: "none" } },
+        { name: "hashes" },
+      ],
+    });
+    expect(plain("ALTER OPERATOR s.+ (NONE, int) SET (commutator = OPERATOR(s.-))").action.kind).toBe("setDefinition");
+    expect(plain("ALTER OPERATOR + (int, int) SET (restrict = r)")).toEqual({
+      kind: "alterObject",
+      object: { objectType: "operator", name: ["+"], operands: [int, int] },
+      action: {
+        kind: "setDefinition",
+        definition: [{ name: "restrict", value: { kind: "type", type: { name: ["r"], args: [], array: false } } }],
+      },
+    });
+    expect(bad("ALTER OPERATOR + (int, int) SET ();")).toThrow(/but found "\)"/);
+    expect(bad("ALTER OPERATOR + (int, int) SET frob;")).toThrow(/Expected "\(" or "schema" but found "frob"/);
+    // The lead words don't change.
+    expect(bad("ALTER OPERATOR + (int, int) RENAME TO x;")).toThrow(/Expected "owner" or "set" but found "rename"/);
+    roundTrip("ALTER OPERATOR + (int, int) SET (RESTRICT = r, JOIN = NONE);");
+  });
+
+  it("reads ALTER OPERATOR FAMILY … ADD and DROP", () => {
+    expect(
+      plain(
+        "ALTER OPERATOR FAMILY f USING btree ADD OPERATOR 1 < (int, int), FUNCTION 1 (int, int) btint4cmp(int, int)",
+      ).action,
+    ).toEqual({
+      kind: "addItems",
+      items: [
+        { kind: "operator", strategy: 1, operator: ["<"], operands: [int, int] },
+        {
+          kind: "function",
+          support: 1,
+          types: [int, int],
+          name: ["btint4cmp"],
+          signature: {
+            star: false,
+            args: [
+              { mode: null, name: null, type: int, defaultValue: null },
+              { mode: null, name: null, type: int, defaultValue: null },
+            ],
+          },
+        },
+      ],
+    });
+    expect(plain("ALTER OPERATOR FAMILY f USING btree DROP OPERATOR 1 (int, int), FUNCTION 2 (int)").action).toEqual({
+      kind: "dropItems",
+      items: [
+        { kind: "operator", strategy: 1, types: [int, int] },
+        { kind: "function", support: 2, types: [int] },
+      ],
+    });
+    // Any count, as PostgreSQL's grammar takes; its analysis wants one or two.
+    expect(
+      plain("ALTER OPERATOR FAMILY f USING btree DROP FUNCTION 1 (int, int, int)").action.items[0].types,
+    ).toHaveLength(3);
+    expect(plain("ALTER OPERATOR FAMILY f USING btree ADD STORAGE int").action).toEqual({
+      kind: "addItems",
+      items: [{ kind: "storage", type: int }],
+    });
+    expect(bad("ALTER OPERATOR FAMILY f USING btree DROP OPERATOR 1 < (int, int);")).toThrow(
+      /Expected "\(" but found "<"/,
+    );
+    expect(bad("ALTER OPERATOR FAMILY f USING btree frob;")).toThrow(
+      /Expected "rename", "owner", "set", "add" or "drop" but found "frob"/,
+    );
+    // The README example, as a whole node.
+    expect(plain("ALTER OPERATOR FAMILY f USING btree ADD OPERATOR 1 < (int, int)")).toEqual({
+      kind: "alterObject",
+      object: { objectType: "operator family", name: ["f"], using: "btree" },
+      action: { kind: "addItems", items: [{ kind: "operator", strategy: 1, operator: ["<"], operands: [int, int] }] },
+    });
+    expect(bad("ALTER OPERATOR FAMILY f USING btree DROP STORAGE int;")).toThrow(
+      /Expected "operator" or "function" but found "storage"/,
+    );
+    roundTrip(
+      "ALTER OPERATOR FAMILY f USING btree ADD OPERATOR 1 < (int, int) FOR ORDER BY s.f, FUNCTION 1 (int) f(int);",
+    );
+    roundTrip("ALTER OPERATOR FAMILY f USING btree DROP OPERATOR 1 (int, int), FUNCTION 1 (int);");
+  });
+
+  it("reads ALTER TEXT SEARCH CONFIGURATION's MAPPING forms", () => {
+    const at = (sql: string) => plain(`ALTER TEXT SEARCH CONFIGURATION c ${sql}`).action;
+    expect(at("ADD MAPPING FOR word, asciiword WITH simple, s.english_stem")).toEqual({
+      kind: "addMapping",
+      tokens: ["word", "asciiword"],
+      dictionaries: [["simple"], ["s", "english_stem"]],
+    });
+    expect(at("ALTER MAPPING FOR word WITH simple")).toEqual({
+      kind: "alterMapping",
+      tokens: ["word"],
+      dictionaries: [["simple"]],
+    });
+    expect(at("ALTER MAPPING REPLACE s.a WITH s.b")).toEqual({
+      kind: "replaceMapping",
+      from: ["s", "a"],
+      to: ["s", "b"],
+    });
+    expect(at("ALTER MAPPING FOR word REPLACE a WITH b")).toEqual({
+      kind: "replaceMapping",
+      tokens: ["word"],
+      from: ["a"],
+      to: ["b"],
+    });
+    expect(at("DROP MAPPING IF EXISTS FOR word")).toEqual({ kind: "dropMapping", ifExists: true, tokens: ["word"] });
+    expect(at("DROP MAPPING FOR a, b")).toEqual({ kind: "dropMapping", tokens: ["a", "b"] });
+    expect(bad("ALTER TEXT SEARCH CONFIGURATION c frob;")).toThrow(
+      /Expected "rename", "owner", "set", "add", "alter" or "drop" but found "frob"/,
+    );
+    expect(bad("ALTER TEXT SEARCH CONFIGURATION c ALTER MAPPING FOR a frob;")).toThrow(
+      /Expected "with" or "replace" but found "frob"/,
+    );
+    expect(plain("ALTER TEXT SEARCH CONFIGURATION c ADD MAPPING FOR word WITH simple")).toEqual(
+      obj("text search configuration", ["c"], { kind: "addMapping", tokens: ["word"], dictionaries: [["simple"]] }),
+    );
+    expect(bad("ALTER TEXT SEARCH CONFIGURATION c ALTER MAPPING frob;")).toThrow(
+      /Expected "for" or "replace" but found "frob"/,
+    );
+    for (const sql of [
+      'ALTER TEXT SEARCH CONFIGURATION c ADD MAPPING FOR "Word", b WITH simple, s.d;',
+      "ALTER TEXT SEARCH CONFIGURATION c ALTER MAPPING FOR word WITH simple;",
+      "ALTER TEXT SEARCH CONFIGURATION c ALTER MAPPING REPLACE a WITH b;",
+      "ALTER TEXT SEARCH CONFIGURATION c ALTER MAPPING FOR word REPLACE a WITH b;",
+      "ALTER TEXT SEARCH CONFIGURATION c DROP MAPPING IF EXISTS FOR a, b;",
+    ]) {
+      roundTrip(sql);
+    }
+  });
+
+  it("reads ALTER TEXT SEARCH DICTIONARY … (…)", () => {
+    expect(plain("ALTER TEXT SEARCH DICTIONARY d (stopwords = 'english', x)")).toEqual(
+      obj("text search dictionary", ["d"], {
+        kind: "definition",
+        definition: [{ name: "stopwords", value: { kind: "string", value: "english" } }, { name: "x" }],
+      }),
+    );
+    // A bare word value reads as a type name, as in any definition list.
+    expect(plain("ALTER TEXT SEARCH DICTIONARY d (stopwords = english)").action).toEqual({
+      kind: "definition",
+      definition: [{ name: "stopwords", value: { kind: "type", type: { name: ["english"], args: [], array: false } } }],
+    });
+    expect(bad("ALTER TEXT SEARCH DICTIONARY d ();")).toThrow(/but found "\)"/);
+    expect(bad("ALTER TEXT SEARCH DICTIONARY d frob;")).toThrow(
+      /Expected "\(", "rename", "owner" or "set" but found "frob"/,
+    );
+    expect(bad("ALTER TEXT SEARCH PARSER p (start = f);")).toThrow(/but found "\("/);
+    expect(bad("ALTER TEXT SEARCH TEMPLATE t (init = f);")).toThrow(/but found "\("/);
+    roundTrip("ALTER TEXT SEARCH DICTIONARY s.d (STOPWORDS = 'english', X);");
+  });
+
+  it("keeps the new words unreserved as names", () => {
+    const words = ["enable", "disable", "always", "replica", "refresh", "version", "mapping", "statistics"];
+    expect(plain(`SELECT ${words.join(", ")} FROM mapping AS version`).columns.map((c: any) => c.expr)).toEqual(
+      words.map((word) => ({ kind: "name", parts: [word] })),
+    );
+    expect(plain("ALTER EVENT TRIGGER enable DISABLE").object).toEqual({
+      objectType: "event trigger",
+      name: ["enable"],
+    });
+    expect(plain("ALTER COLLATION refresh REFRESH VERSION").object).toEqual({
+      objectType: "collation",
+      name: ["refresh"],
+    });
+  });
+});

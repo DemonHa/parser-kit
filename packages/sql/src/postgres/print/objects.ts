@@ -14,6 +14,7 @@ import { type Doc, group, indent, join, line, softline } from "@parser-kit/core/
 import type {
   AggregateOption,
   AlterDomainAction,
+  AlterObjectAction,
   AlterPublicationAction,
   AlterSequenceAction,
   AlterSubscriptionAction,
@@ -391,6 +392,62 @@ const userMapping = (user: RoleName, server: string): Doc => [
 ];
 
 // --- operator classes ---
+
+// The generic ALTER's action: the shared ones, and each long-tail kind's own.
+const alterObjectAction = (a: AlterObjectAction): Doc => {
+  switch (a.kind) {
+    case "enable":
+      return words(kw("ENABLE"), a.mode !== null && kw(a.mode.toUpperCase()));
+    case "disable":
+      return kw("DISABLE");
+    case "setStatistics":
+      return [kw("SET STATISTICS"), " ", a.value === null ? kw("DEFAULT") : String(a.value)];
+    case "refreshVersion":
+      return kw("REFRESH VERSION");
+    case "setDefinition":
+      return [kw("SET"), " ", definition(a.definition)];
+    case "addItems":
+      return [kw("ADD"), " ", commaList(a.items.map(opClassItem))];
+    case "dropItems":
+      return [
+        kw("DROP"),
+        " ",
+        commaList(
+          a.items.map((i) => [
+            kw(i.kind === "operator" ? "OPERATOR" : "FUNCTION"),
+            ` ${i.kind === "operator" ? i.strategy : i.support} `,
+            parenList(i.types.map((t) => typeName(t))),
+          ]),
+        ),
+      ];
+    case "addMapping":
+    case "alterMapping":
+      return [
+        kw(`${a.kind === "addMapping" ? "ADD" : "ALTER"} MAPPING FOR`),
+        " ",
+        commaList(a.tokens.map(ident)),
+        " ",
+        kw("WITH"),
+        " ",
+        commaList(a.dictionaries.map(qualified)),
+      ];
+    case "replaceMapping":
+      return words(
+        kw("ALTER MAPPING"),
+        a.tokens !== undefined && [kw("FOR"), " ", commaList(a.tokens.map(ident))],
+        kw("REPLACE"),
+        qualified(a.from),
+        kw("WITH"),
+        qualified(a.to),
+      );
+    case "dropMapping":
+      return words(kw("DROP MAPPING"), a.ifExists && kw("IF EXISTS"), kw("FOR"), commaList(a.tokens.map(ident)));
+    case "definition":
+      return definition(a.definition);
+    default:
+      return commonAlterAction(a);
+  }
+};
 
 const opClassItem = (i: OpClassItem): Doc => {
   switch (i.kind) {
@@ -866,7 +923,7 @@ export const objectsFamily = defineFamily(
     alterObject: (n) =>
       stmt(
         words(kw("ALTER"), kw(n.object.objectType.toUpperCase()), ifExists(n.ifExists), objectRefName(n.object)),
-        commonAlterAction(n.action),
+        alterObjectAction(n.action),
       ),
     // PARTITION OF's element list may be left out; the plain form's may be
     // empty, `()`, but never left out.

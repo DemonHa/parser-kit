@@ -321,6 +321,17 @@ export const SUPPLEMENTAL = [
   "DROP RULE IF EXISTS r ON t;",
   "CREATE TRANSFORM FOR int LANGUAGE sql (FROM SQL WITH FUNCTION f(internal), TO SQL WITH FUNCTION g);",
   "DROP TRANSFORM FOR double precision LANGUAGE sql CASCADE;",
+  // The long-tail ALTER actions on the generic ALTER.
+  "ALTER EVENT TRIGGER et ENABLE REPLICA;",
+  "ALTER STATISTICS IF EXISTS s SET STATISTICS 100;",
+  "ALTER COLLATION c REFRESH VERSION;",
+  "ALTER OPERATOR + (int, int) SET (restrict = r, join = NONE);",
+  "ALTER OPERATOR FAMILY f USING btree ADD OPERATOR 1 < (int, int), FUNCTION 1 (int, int) f(int, int);",
+  "ALTER OPERATOR FAMILY f USING btree DROP OPERATOR 1 (int, int);",
+  "ALTER TEXT SEARCH CONFIGURATION c ADD MAPPING FOR word WITH simple;",
+  "ALTER TEXT SEARCH CONFIGURATION c ALTER MAPPING FOR word REPLACE a WITH b;",
+  "ALTER TEXT SEARCH CONFIGURATION c DROP MAPPING IF EXISTS FOR word;",
+  "ALTER TEXT SEARCH DICTIONARY d (stopwords = 'english');",
 ];
 
 // Every span in the corpus above starts and ends on row 1, which makes it blind
