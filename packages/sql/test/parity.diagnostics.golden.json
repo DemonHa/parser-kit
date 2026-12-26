@@ -1885,7 +1885,7 @@
     "source": "INSERT INTO t VALUES (DEFAULT) LIMIT 1;\nSELECT 17;",
     "errors": [
       {
-        "message": "Expected a name but found \"default\" (1:22)",
+        "message": "DEFAULT is not allowed in a VALUES query (1:22)",
         "end": {
           "row": 1,
           "col": 29

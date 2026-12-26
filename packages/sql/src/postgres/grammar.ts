@@ -7047,15 +7047,12 @@ function parseElementExpr(ctx: ParseContext<SqlTokenType>): { expr: Expr; wholly
 // name is a column element there, and a COLLATE the element's own collation.
 const parensMatter = (e: Expr): boolean => (e.kind === "name" && e.parts.length === 1) || e.kind === "collate";
 
-// One index column (see IndexColumn). A local rule rather than an edit to
-// exprList, which other statements share. The operator class is any unreserved
-// or quoted name after the expression: `asc` and `desc` are reserved, so they
-// can never be read as one, and `nulls` is not one only when FIRST or LAST
-// follows it (see isNullsOrder).
 // What follows an index element's expression, in an index column and an
 // exclusion element alike (PG's index_elem_options): the operator class with
 // its options, the ordering and the NULLS position, each present only when
-// written.
+// written. The operator class is any unreserved or quoted name after the
+// expression: `asc` and `desc` are reserved, so they can never be read as one,
+// and `nulls` is not one only when FIRST or LAST follows it (see isNullsOrder).
 type IndexElemOptions = Pick<IndexColumn, "opclass" | "opclassOptions" | "dir" | "nulls">;
 function parseIndexElemOptions(ctx: ParseContext<SqlTokenType>): IndexElemOptions {
   const tok = ctx.peek();
@@ -7075,6 +7072,8 @@ function parseIndexElemOptions(ctx: ParseContext<SqlTokenType>): IndexElemOption
     ...(nulls !== null && { nulls }),
   };
 }
+// One index column (see IndexColumn). A local rule rather than an edit to
+// exprList, which other statements share.
 const indexColumn = custom<IndexColumn, SqlTokenType>(
   (ctx) => {
     const { expr, wholly } = parseElementExpr(ctx);
@@ -13826,12 +13825,13 @@ const insertSourceFirst = insertSource.first();
 // INSERT's VALUES rows, `span` long, as the leftmost operand of the set
 // operations and query tail that go on from them, as setOpQuery reads them. A
 // query's rows hold no DEFAULT (PG's analysis rejects it there), so one is an
-// error at that DEFAULT.
+// error over that DEFAULT, its parentheses included.
 function continueValuesQuery(ctx: ParseContext<SqlTokenType>, rows: (Expr | DefaultValue)[][], span: Span): Query {
   const exprRows: Expr[][] = [];
   for (const row of rows) {
     for (const item of row) {
-      if (item.kind === "default") ctx.croak('Expected a name but found "default"', item.span.start, item.span.end);
+      if (item.kind === "default")
+        ctx.croak("DEFAULT is not allowed in a VALUES query", item.span.start, item.span.end);
     }
     exprRows.push(row as Expr[]);
   }

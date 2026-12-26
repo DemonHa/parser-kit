@@ -17446,10 +17446,30 @@ describe("PostgreSQL query and DML spellings", () => {
   it("rejects DEFAULT in INSERT's VALUES rows once a set operation or tail makes them a query", () => {
     // PostgreSQL's raw grammar takes these; its analysis rejects them.
     expect(() => postgres.parse("INSERT INTO t VALUES (DEFAULT) LIMIT 1;")).toThrow(
-      /Expected a name but found "default" \(1:22\)/,
+      /DEFAULT is not allowed in a VALUES query \(1:22\)/,
     );
     expect(() => postgres.parse("INSERT INTO t VALUES (1), (2, DEFAULT) UNION SELECT 2;")).toThrow(
-      /Expected a name but found "default" \(1:30\)/,
+      /DEFAULT is not allowed in a VALUES query \(1:30\)/,
+    );
+    // A parenthesised one is reported over its parentheses.
+    expect(postgres.diagnose("INSERT INTO t VALUES ((DEFAULT)) UNION SELECT 1").errors[0]).toMatchObject({
+      message: "DEFAULT is not allowed in a VALUES query (1:22)",
+      end: { row: 1, col: 31 },
+    });
+  });
+
+  it("reads INSERT's VALUES rows once, then goes on from them without reading them again", () => {
+    // The tree is the one the parenthesised query gives, rows and all.
+    const rows = Array.from({ length: 200 }, (_, i) => `(${i}, 'r${i}', ${i} * 2)`).join(", ");
+    const source = (sql: string) => stripSpans((postgres.parse(sql)[0] as any).source);
+    expect(source(`INSERT INTO t VALUES ${rows} UNION SELECT 1, 'x', 2`)).toEqual(
+      source(`INSERT INTO t (VALUES ${rows} UNION SELECT 1, 'x', 2)`),
+    );
+    // No read is rolled back and redone: a backtracked read would report the
+    // farthest error, at LIMIT, rather than the DEFAULT the rows hold.
+    expect(postgres.diagnose(`INSERT INTO t VALUES ${rows}, (DEFAULT, 1, 2) LIMIT 1`).errors).toHaveLength(1);
+    expect(postgres.diagnose(`INSERT INTO t VALUES ${rows}, (DEFAULT, 1, 2) LIMIT 1`).errors[0]!.message).toMatch(
+      /^DEFAULT is not allowed/,
     );
   });
 
