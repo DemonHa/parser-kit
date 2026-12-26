@@ -28,7 +28,7 @@ import type {
   TableItem,
 } from "../ast";
 import { clause, commaList, ident, kw, kwWords, lastText, parenList, parens, qualified, words } from "./context";
-import { bExpr, expr } from "./expr";
+import { bExpr, expr, operator } from "./expr";
 import { printQuery } from "./query";
 import { defineFamily, statementPrinter } from "./registry";
 import {
@@ -194,7 +194,7 @@ const tableConstraint = (c: TableConstraint, name: string | null = c.name): Doc 
         words(
           kw("EXCLUDE"),
           c.using !== null ? `${kw("USING")} ${ident(c.using)}` : "",
-          parenList(c.elements.map((el) => [indexElement(el.expr, el.parens), " ", kw("WITH"), " ", el.operator])),
+          parenList(c.elements.map((el) => [indexElem(el), " ", kw("WITH"), " ", operator(el.operator, el.opSchema)])),
         ),
         ...indexParams(c),
         c.where !== undefined ? [kw("WHERE"), " ", parens(expr(c.where))] : "",
@@ -339,7 +339,9 @@ const createTableAs = (t: CreateTableAs): Doc => {
 
 // --- CREATE INDEX ---
 
-const indexColumn = (c: IndexColumn): Doc =>
+// An index column or exclusion element: the element, then its operator class
+// with its options, its ordering and its NULLS position.
+const indexElem = (c: Pick<IndexColumn, "expr" | "parens" | "opclass" | "opclassOptions" | "dir" | "nulls">): Doc =>
   words(
     indexElement(c.expr, c.parens),
     c.opclass !== undefined
@@ -351,6 +353,7 @@ const indexColumn = (c: IndexColumn): Doc =>
     c.dir !== undefined ? kw(c.dir.toUpperCase()) : "",
     c.nulls !== undefined ? kw(`NULLS ${c.nulls.toUpperCase()}`) : "",
   );
+const indexColumn = (c: IndexColumn): Doc => indexElem(c);
 
 const createIndex = (i: CreateIndex): Doc => {
   const head = words(

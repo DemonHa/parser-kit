@@ -167,6 +167,17 @@ CREATE TABLE t (
   CONSTRAINT ex EXCLUDE (lower(c) WITH =, (c::text) WITH <>, (a || b) WITH =)
 );
 
+-- CREATE TABLE t (c int, r tsrange, EXCLUDE USING gist (c gist_int4_ops (siglen = 8) DESC NULLS LAST WITH OPERATOR(pg_catalog.=), (r) ASC WITH &&, lower(r) COLLATE "C" text_ops WITH OPERATOR(<>)))
+CREATE TABLE t (
+  c int,
+  r tsrange,
+  EXCLUDE USING gist (
+    c gist_int4_ops (siglen = 8) DESC NULLS LAST WITH OPERATOR(pg_catalog.=),
+    (r) ASC WITH &&,
+    lower(r) COLLATE "C" text_ops WITH OPERATOR(<>)
+  )
+);
+
 -- CREATE TABLE t (exclude int, "like" int, "primary" int, "constraint" text, "check" int, "foreign" int, "unique" int)
 CREATE TABLE t (
   exclude int,
@@ -881,3 +892,11 @@ CREATE GLOBAL TEMPORARY TABLE t (id int);
 
 -- CREATE LOCAL TEMP TABLE snap AS SELECT 1 AS one;
 CREATE LOCAL TEMP TABLE snap AS SELECT 1 AS one;
+
+-- CREATE TABLE t (c int, EXCLUDE USING gist (c gist_int4_ops (siglen = 8) DESC NULLS FIRST WITH OPERATOR(pg_catalog.=)));
+CREATE TABLE t (
+  c int,
+  EXCLUDE USING gist (
+    c gist_int4_ops (siglen = 8) DESC NULLS FIRST WITH OPERATOR(pg_catalog.=)
+  )
+);

@@ -636,13 +636,26 @@ export type TableConstraint =
       Omit<TableConstraintAttrs, "noInherit">)
   | ExcludeConstraint;
 
-// One `element WITH operator` pair of an EXCLUDE constraint. `operator` is the
-// operator's text (`=`, `&&`).
+// One `element WITH operator` pair of an EXCLUDE constraint: PG's index_elem,
+// so the element takes an index column's operator class, options, ordering and
+// NULLS position, each present only when written. `operator` is the operator's
+// text (`=`, `&&`).
 // `parens` marks an element written wholly in parentheses whose expression
 // would read differently if written bare: `(x)` (an expression element, where `x` is the
 // column) and `(c COLLATE "C")` (an expression, where `c COLLATE "C"` gives the
 // element its own collation). Omitted otherwise.
-export type ExclusionElement = { expr: Expr; operator: string; parens?: true; span: Span };
+export type ExclusionElement = {
+  expr: Expr;
+  opclass?: string[];
+  opclassOptions?: RelationOption[];
+  dir?: "asc" | "desc";
+  nulls?: "first" | "last";
+  operator: string;
+  // On the `WITH OPERATOR(schema.op)` spelling only, as on `binary`.
+  opSchema?: string[];
+  parens?: true;
+  span: Span;
+};
 
 // `EXCLUDE [USING method] (element WITH operator, …) [INCLUDE (cols)] [WITH
 // (params)] [USING INDEX TABLESPACE name] [WHERE (pred)]`. `using` is null when
@@ -692,10 +705,18 @@ export type ColumnOptions = {
 
 export type TableItem = ColumnDef | TableConstraint | LikeTable | ColumnOptions;
 
-// One key of `PARTITION BY strategy (key, …)`: a column (a `name` node), a
-// function call, or a parenthesised expression, then an optional collation and
-// operator class. Both are omitted when absent.
-export type PartitionKey = { expr: Expr; collate?: string[]; opclass?: string[]; span: Span };
+// One key of `PARTITION BY strategy (key, …)`, or an ON CONFLICT inference
+// element: a column (a `name` node), a function call, or a parenthesised
+// expression, then an optional collation and operator class. An ON CONFLICT
+// element's operator class may take options (`ops (k = v)`), which PARTITION
+// BY's never does. Each is omitted when absent.
+export type PartitionKey = {
+  expr: Expr;
+  collate?: string[];
+  opclass?: string[];
+  opclassOptions?: RelationOption[];
+  span: Span;
+};
 export type PartitionSpec = { strategy: "range" | "list" | "hash"; keys: PartitionKey[]; span: Span };
 
 // A range bound's datum: an expression, or MINVALUE / MAXVALUE. PG reads those
@@ -2466,13 +2487,17 @@ export type FromItem =
       columns?: string[];
     };
 
-// `using` is PG's sort-operator spelling (`ORDER BY a USING <`), which stands
-// in place of ASC/DESC — so `dir` is null whenever it is set. The key is present
-// only when the clause is written; a plain item keeps its three keys.
+// `using` is PG's sort-operator spelling (`ORDER BY a USING <`, or `USING
+// OPERATOR(schema.<)` with `opSchema`), which stands in place of ASC/DESC — so
+// `dir` is null whenever it is set. Both keys are present only when written; a
+// plain item keeps its three keys.
 export type OrderItem = {
   expr: Expr;
   dir: "asc" | "desc" | null;
   using?: string;
+  // On the `USING OPERATOR(schema.op)` spelling only: its qualifying names, as
+  // on `binary` (empty for an unqualified `OPERATOR(op)`).
+  opSchema?: string[];
   nulls: "first" | "last" | null;
 };
 
@@ -2547,14 +2572,14 @@ export type OnConflict = {
 
 // `ON CONFLICT (element, …) [WHERE predicate]`: PG's opt_conf_expr. Each element
 // is an index_elem as arbiter inference reads it — `column | func(…) | (expr)`,
-// then `[COLLATE collation] [opclass]` — which is the partition key's shape.
-// ASC / DESC and NULLS, which PG's grammar takes and its analysis rejects here,
-// are not accepted, nor are operator-class options (`ops (…)`), which its
-// grammar also takes. `where` is present only when written.
+// then `[COLLATE collation] [opclass [(options)]]` — which is the partition
+// key's shape. ASC / DESC and NULLS, which PG's grammar takes and its analysis
+// rejects here, are not accepted. `where` is present only when written.
 export type ConflictInference = { elements: PartitionKey[]; where?: Expr };
 
-// A bare DEFAULT standing for a column's default: an INSERT VALUES row item, or
-// the value of a SET assignment (`SET a = DEFAULT`, `SET (a, b) = (1, DEFAULT)`).
+// A DEFAULT standing for a column's default, bare or in parentheses of its own
+// (`(DEFAULT)`, spanning them): an INSERT VALUES row item, or the value of a SET
+// assignment (`SET a = DEFAULT`, `SET (a, b) = (1, DEFAULT)`).
 // It is not an expression: PG's a_expr admits DEFAULT only to reject it in parse
 // analysis everywhere else, and this grammar accepts it only in those places.
 export type DefaultValue = { kind: "default"; span: Span };
@@ -3236,7 +3261,7 @@ function parseNormalize(ctx: ParseContext<SqlTokenType>, start: Position): Expr 
 // parentheses alone, and stay unreserved.
 
 // PG's ColLabel: a name that may be any word, reserved or not.
-function xmlLabel(ctx: ParseContext<SqlTokenType>): string {
+function colLabel(ctx: ParseContext<SqlTokenType>): string {
   const tok = ctx.peek();
   if (tok === null || (tok.type !== "ident" && tok.type !== "qident")) {
     return ctx.croak(`Expected a name but found ${describeFound(tok)}`);
@@ -3255,7 +3280,7 @@ function parseXmlNamedValues(ctx: ParseContext<SqlTokenType>): XmlNamedValue[] {
   const items: XmlNamedValue[] = [];
   do {
     const value = ctx.parse(expression);
-    items.push(ctx.eat("ident", "as") !== null ? { value, name: xmlLabel(ctx) } : { value });
+    items.push(ctx.eat("ident", "as") !== null ? { value, name: colLabel(ctx) } : { value });
   } while (ctx.eat("punc", ",") !== null);
   expectClose(ctx);
   return items;
@@ -3299,7 +3324,7 @@ function parseXmlConcat(ctx: ParseContext<SqlTokenType>, start: Position): Expr 
 // may only come first; a column named `xmlattributes` is content.
 function parseXmlElement(ctx: ParseContext<SqlTokenType>, start: Position): Expr {
   ctx.parse(kw("name"));
-  const name = xmlLabel(ctx);
+  const name = colLabel(ctx);
   let attributes: XmlNamedValue[] | null = null;
   const content: Expr[] = [];
   if (ctx.eat("punc", ",") !== null) {
@@ -3331,7 +3356,7 @@ function parseXmlForest(ctx: ParseContext<SqlTokenType>, start: Position): Expr 
 // XMLPI(NAME target [, content]).
 function parseXmlPi(ctx: ParseContext<SqlTokenType>, start: Position): Expr {
   ctx.parse(kw("name"));
-  const name = xmlLabel(ctx);
+  const name = colLabel(ctx);
   const content = ctx.eat("punc", ",") !== null ? ctx.parse(expression) : null;
   expectClose(ctx);
   return { kind: "xmlPi", name, ...(content !== null && { content }), span: ctx.spanFrom(start) };
@@ -3456,7 +3481,7 @@ function parseXmlNamespace(ctx: ParseContext<SqlTokenType>): XmlNamespace {
   if (ctx.eat("ident", "default") !== null) return { uri: ctx.parse(bExpression), default: true };
   const uri = ctx.parse(bExpression);
   ctx.parse(kw("as"));
-  return { uri, name: xmlLabel(ctx) };
+  return { uri, name: colLabel(ctx) };
 }
 
 // One XMLTABLE column. The options may come in any order, but each at most
@@ -3794,16 +3819,16 @@ const parseJsonObject: JsonCallHandler = (ctx, start) => {
 
 // JSON_ARRAY(value [FORMAT JSON], … [clauses]), JSON_ARRAY([RETURNING type])
 // and JSON_ARRAY(query [FORMAT JSON] [RETURNING type]). The query is PG's
-// select_no_parens, and only one that opens on a query word is read as one
-// here: `JSON_ARRAY((SELECT 1))` is a one-element array of a scalar subquery,
-// as in PG, but so is the `(SELECT 1)` of `JSON_ARRAY((SELECT 1) UNION …)`,
-// which PG reads as a query and this grammar rejects.
+// select_no_parens: one that opens on a query word, or a parenthesised query
+// that a set operation or a query tail goes on from (`JSON_ARRAY((SELECT 1)
+// UNION …)`). A parenthesised query that ends the element is a scalar
+// subquery, so `JSON_ARRAY((SELECT 1))` is a one-element array, as in PG.
 const parseJsonArray: JsonCallHandler = (ctx, start) => {
   if (ctx.is("punc", ")") || ctx.is("ident", "returning")) {
     return { kind: "jsonArray", elements: [], ...emptyJsonConstructor(ctx), span: ctx.spanFrom(start) };
   }
   const lead = ctx.peek();
-  if (lead?.type === "ident" && QUERY_WORDS.has(lead.value)) {
+  if ((lead?.type === "ident" && QUERY_WORDS.has(lead.value)) || continuesAsQuery(ctx)) {
     const q = ctx.parse(query);
     const format = parseJsonFormat(ctx);
     const returning = parseJsonReturning(ctx);
@@ -3820,6 +3845,28 @@ const parseJsonArray: JsonCallHandler = (ctx, start) => {
   while (ctx.eat("punc", ",") !== null) elements.push(parseJsonValue(ctx));
   return { kind: "jsonArray", elements, ...parseJsonConstructorTail(ctx, false), span: ctx.spanFrom(start) };
 };
+
+// Whether the cursor holds a parenthesised query that a set operation or a query
+// tail goes on from: `(` (any number) then a query word, and after the matching
+// `)` one of QUERY_TAIL_WORDS. A token scan that stops at the statement's `;`,
+// as parenRunIsQuery's does, so unclosed ones never rescan later statements.
+function continuesAsQuery(ctx: ParseContext<SqlTokenType>): boolean {
+  let opens = 0;
+  while (isPuncToken(peekOrReport(ctx, opens), "(")) opens++;
+  const word = peekOrReport(ctx, opens);
+  if (opens === 0 || word === null || word.type !== "ident" || !QUERY_WORDS.has(word.value)) return false;
+  let depth = 0;
+  for (let i = 0; ; i++) {
+    const tok = peekOrReport(ctx, i);
+    if (tok === null || isPuncToken(tok, ";")) return false;
+    if (tok.type !== "punc") continue;
+    if (tok.value === "(") depth++;
+    else if (tok.value === ")" && --depth === 0) {
+      const next = peekOrReport(ctx, i + 1);
+      return next !== null && next.type === "ident" && QUERY_TAIL_WORDS.has(next.value);
+    }
+  }
+}
 
 // JSON_OBJECTAGG(key VALUE value [clauses]) [FILTER …] [OVER …]: exactly one
 // entry.
@@ -4367,8 +4414,17 @@ const parenOrSubquery = custom<Expr, SqlTokenType>(
   { expected: '"("', first: [{ type: "punc", value: "(" }] },
 );
 
-// A positional / named bind parameter (`$1`, `$name`) — a dedicated token.
-const paramLit = token("param").map((node, span): Expr => ({ kind: "param", name: node.value, span }));
+// A positional / named bind parameter (`$1`, `$name`) — a dedicated token —
+// with PG's opt_indirection after it (`$1.f`, `$1.*`, `$1[1].f`).
+const paramToken = token("param");
+const paramLit = custom<Expr, SqlTokenType>(
+  (ctx) => {
+    const start = ctx.position();
+    const tok = ctx.parse(paramToken);
+    return parseIndirection(ctx, { kind: "param", name: tok.value, span: ctx.spanFrom(start) }, start);
+  },
+  { expected: "a parameter", first: paramToken.first() },
+);
 
 // CAST(expr AS type) — the function-call spelling of the `::` cast, producing the
 // same `cast` node. `cast` is reserved, so it can only reach here (never a name).
@@ -5302,8 +5358,8 @@ const subscriptPostfix = {
 
 // PG's opt_indirection: any run of `[…]` subscripts and `.field` / `.*` field
 // selections after `base`, an atom opened at `start`. Only the atoms that PG
-// gives indirection read it here — a parenthesised expression or subquery,
-// and a column reference — which is what lets a field follow a subscript
+// gives indirection read it here — a parenthesised expression or subquery, a
+// column reference and a parameter — which is what lets a field follow a subscript
 // (`(arr)[1].f`, `a[1].f`). A subscript builds the node the postfix does, span
 // and all; a field selection spans from `start`, the `(` included. A field name
 // is read as a dotted name's parts are, so a reserved one must be quoted.
@@ -6218,24 +6274,30 @@ const tableConstraintBody = custom<TableConstraint, SqlTokenType>(
   { expected: TABLE_CONSTRAINT_EXPECTED, first: dispatchFirst(TABLE_CONSTRAINTS) },
 );
 
-// `element WITH operator`. PG's element is a column, a call or a parenthesised
-// expression; this takes any expression, more loosely. The expression grammar
-// never consumes the WITH. Per-element opclass / ASC / NULLS options and
-// `WITH OPERATOR(…)` are not parsed yet.
-const exclusionElement = seq(
-  field("element", custom(parseElementExpr, { expected: expression.expected(), first: expression.first() })),
-  skip(kw("with")),
-  field(
-    "operator",
-    token("op").map((node) => node.value),
-  ),
-).map(
-  ({ element: { expr, wholly }, operator }, span): ExclusionElement => ({
-    expr,
-    operator,
-    ...(wholly && parensMatter(expr) && { parens: true }),
-    span,
-  }),
+// `element [opclass [(options)]] [ASC | DESC] [NULLS …] WITH operator`, the
+// operator plain or as `OPERATOR(schema.op)`. PG's element is a column, a call
+// or a parenthesised expression; this takes any expression, more loosely. The
+// expression grammar never consumes the WITH.
+const exclusionOperator = token("op");
+const exclusionElement = custom<ExclusionElement, SqlTokenType>(
+  (ctx) => {
+    const start = ctx.position();
+    const { expr, wholly } = parseElementExpr(ctx);
+    const options = parseIndexElemOptions(ctx);
+    ctx.parse(kw("with"));
+    const { op, opSchema } = startsOperatorRef(ctx)
+      ? readOperatorSpelling(ctx)
+      : { op: ctx.parse(exclusionOperator).value, opSchema: undefined };
+    return {
+      expr,
+      ...options,
+      operator: op,
+      ...(opSchema !== undefined && { opSchema }),
+      ...(wholly && parensMatter(expr) && { parens: true }),
+      span: ctx.spanFrom(start),
+    };
+  },
+  { expected: expression.expected(), first: expression.first() },
 );
 
 // At least one entry, as in PG: an empty `EXCLUDE ()` is a syntax error.
@@ -6986,33 +7048,37 @@ function parseElementExpr(ctx: ParseContext<SqlTokenType>): { expr: Expr; wholly
 // name is a column element there, and a COLLATE the element's own collation.
 const parensMatter = (e: Expr): boolean => (e.kind === "name" && e.parts.length === 1) || e.kind === "collate";
 
+// What follows an index element's expression, in an index column and an
+// exclusion element alike (PG's index_elem_options): the operator class with
+// its options, the ordering and the NULLS position, each present only when
+// written. The operator class is any unreserved or quoted name after the
+// expression: `asc` and `desc` are reserved, so they can never be read as one,
+// and `nulls` is not one only when FIRST or LAST follows it (see isNullsOrder).
+type IndexElemOptions = Pick<IndexColumn, "opclass" | "opclassOptions" | "dir" | "nulls">;
+function parseIndexElemOptions(ctx: ParseContext<SqlTokenType>): IndexElemOptions {
+  const tok = ctx.peek();
+  const hasOpclass =
+    tok !== null && (tok.type === "qident" || (tok.type === "ident" && !RESERVED.has(tok.value) && !isNullsOrder(ctx)));
+  const opclass = hasOpclass ? ctx.parse(qualName) : null;
+  const opclassOptions = opclass !== null && ctx.is("punc", "(") ? ctx.parse(relationOptions) : null;
+  const dir = ctx.eat("ident", "asc") !== null ? "asc" : ctx.eat("ident", "desc") !== null ? "desc" : null;
+  let nulls: "first" | "last" | null = null;
+  if (ctx.eat("ident", "nulls") !== null) {
+    nulls = ctx.parse(nullsPosition);
+  }
+  return {
+    ...(opclass !== null && { opclass }),
+    ...(opclassOptions !== null && { opclassOptions }),
+    ...(dir !== null && { dir }),
+    ...(nulls !== null && { nulls }),
+  };
+}
 // One index column (see IndexColumn). A local rule rather than an edit to
-// exprList, which other statements share. The operator class is any unreserved
-// or quoted name after the expression: `asc` and `desc` are reserved, so they
-// can never be read as one, and `nulls` is not one only when FIRST or LAST
-// follows it (see isNullsOrder).
+// exprList, which other statements share.
 const indexColumn = custom<IndexColumn, SqlTokenType>(
   (ctx) => {
     const { expr, wholly } = parseElementExpr(ctx);
-    const tok = ctx.peek();
-    const hasOpclass =
-      tok !== null &&
-      (tok.type === "qident" || (tok.type === "ident" && !RESERVED.has(tok.value) && !isNullsOrder(ctx)));
-    const opclass = hasOpclass ? ctx.parse(qualName) : null;
-    const opclassOptions = opclass !== null && ctx.is("punc", "(") ? ctx.parse(relationOptions) : null;
-    const dir = ctx.eat("ident", "asc") !== null ? "asc" : ctx.eat("ident", "desc") !== null ? "desc" : null;
-    let nulls: "first" | "last" | null = null;
-    if (ctx.eat("ident", "nulls") !== null) {
-      nulls = ctx.parse(nullsPosition);
-    }
-    return {
-      expr,
-      ...(opclass !== null && { opclass }),
-      ...(opclassOptions !== null && { opclassOptions }),
-      ...(dir !== null && { dir }),
-      ...(nulls !== null && { nulls }),
-      ...(wholly && parensMatter(expr) && { parens: true }),
-    };
+    return { expr, ...parseIndexElemOptions(ctx), ...(wholly && parensMatter(expr) && { parens: true }) };
   },
   { expected: expression.expected(), first: expression.first() },
 );
@@ -12300,17 +12366,36 @@ const asAlias = custom<string | null, SqlTokenType>(
 );
 
 // One item of an INSERT VALUES row or an assigned value: an expression or a
-// bare DEFAULT. A local rule rather than `exprList`, whose other consumers must
-// not take DEFAULT. `default` is reserved, so the keyword branch never shadows
-// an expression.
-const insertValue = oneOf(
-  kw("default").map((_, span): DefaultValue => ({ kind: "default", span })),
-  expression,
+// DEFAULT, bare or in parentheses of its own (`(DEFAULT)`, which PG reads as the
+// same SetToDefault). A local rule rather than `exprList`, whose other consumers
+// must not take DEFAULT. `default` is reserved, so the DEFAULT branch never
+// shadows an expression.
+const bareDefault = kw("default");
+const insertValueSyntax = oneOf(bareDefault, expression);
+const insertValue = custom<Expr | DefaultValue, SqlTokenType>(
+  (ctx) => {
+    const depth = parenthesisedDefaultDepth(ctx);
+    if (depth < 0) return ctx.parse(expression);
+    const start = ctx.position();
+    for (let i = 0; i <= 2 * depth; i++) ctx.next(); // the "("s, DEFAULT and the ")"s
+    return { kind: "default", span: ctx.spanFrom(start) };
+  },
+  { expected: insertValueSyntax.expected(), first: insertValueSyntax.first() },
 );
+// How many `(` wrap a DEFAULT at the cursor (`DEFAULT` → 0, `((DEFAULT))` → 2),
+// or -1 when the cursor holds no DEFAULT so wrapped: a token scan.
+function parenthesisedDefaultDepth(ctx: ParseContext<SqlTokenType>): number {
+  let depth = 0;
+  while (isPuncToken(peekOrReport(ctx, depth), "(")) depth++;
+  const word = peekOrReport(ctx, depth);
+  if (word === null || word.type !== "ident" || word.value !== "default") return -1;
+  for (let i = 1; i <= depth; i++) if (!isPuncToken(peekOrReport(ctx, depth + i), ")")) return -1;
+  return depth;
+}
 
 // An assigned or inserted column: PG's `ColId opt_indirection` (see
-// Indirection). A field step's name is read as a qualified name's parts are, so
-// unlike PG's ColLabel a reserved word there must be quoted (`SET c."from"`).
+// Indirection). A field step's name is PG's ColLabel, so a reserved word is a
+// field name there (`SET c.from = …`).
 type SetTarget = { name: string; indirection: Indirection };
 const setTarget = custom<SetTarget, SqlTokenType>(
   (ctx) => {
@@ -12322,7 +12407,7 @@ const setTarget = custom<SetTarget, SqlTokenType>(
         if (ctx.is("op", "*")) {
           return ctx.croak('Expected a field name but found "*"; a row cannot be expanded in an assignment target');
         }
-        indirection.push({ kind: "field", name: ctx.parse(nameWord), span: ctx.spanFrom(start) });
+        indirection.push({ kind: "field", name: colLabel(ctx), span: ctx.spanFrom(start) });
       } else if (ctx.is("punc", "[")) {
         const { index, upper } = subscriptBounds(ctx);
         indirection.push(
@@ -12568,9 +12653,8 @@ const windowClause = seq(skip(kw("window")), field("defs", sepBy(namedWindowDef,
 
 // The operator after `USING`: any operator token except `=>`, which PG lexes
 // as its own named-argument token rather than an operator (see `functionArg`).
-// PG's `OPERATOR(schema.op)` spelling is taken only inside expressions and
-// definition values (parseDefinitionArg); here, as after an exclusion
-// constraint's WITH, it is not supported yet.
+// PG's `OPERATOR(schema.op)` spelling is read around it, by ORDER BY's USING
+// (sortUsing); an exclusion element's WITH reads it on its own.
 const sortOperator = custom<string, SqlTokenType>(
   (ctx) => {
     const tok = ctx.peek();
@@ -12583,13 +12667,25 @@ const sortOperator = custom<string, SqlTokenType>(
   { expected: "an operator", first: [{ type: "op" }] },
 );
 
-// ASC / DESC, or PG's `USING op` (`ORDER BY a USING <`) — one optional slot,
-// since PG's sortby takes either but never both. `using` is reserved, so no
-// valid input has it after a sort key for the slot to steal.
-const sortOrder = oneOf(
-  kw("asc").map(() => ({ dir: "asc" as const, using: null })),
-  kw("desc").map(() => ({ dir: "desc" as const, using: null })),
-  seq(skip(kw("using")), field("op", sortOperator)).map((s) => ({ dir: null, using: s.op })),
+// ASC / DESC, or PG's `USING op` (`ORDER BY a USING <`, `USING OPERATOR(<)`) —
+// one optional slot, since PG's sortby takes either but never both. `using` is
+// reserved, so no valid input has it after a sort key for the slot to steal.
+type SortOrder = { dir: "asc" | "desc" | null; using: string | null; opSchema?: string[] };
+const sortUsing = custom<SortOrder, SqlTokenType>(
+  (ctx) => {
+    ctx.parse(kw("using"));
+    if (startsOperatorRef(ctx)) {
+      const { op, opSchema } = readOperatorSpelling(ctx);
+      return { dir: null, using: op, opSchema };
+    }
+    return { dir: null, using: ctx.parse(sortOperator) };
+  },
+  { expected: '"using"', first: [{ type: "ident", value: "using" }] },
+);
+const sortOrder: Rule<SortOrder, SqlTokenType> = oneOf(
+  kw("asc").map((): SortOrder => ({ dir: "asc", using: null })),
+  kw("desc").map((): SortOrder => ({ dir: "desc", using: null })),
+  sortUsing,
 );
 const orderItem = seq(
   field("expr", expression),
@@ -12611,6 +12707,7 @@ const orderItem = seq(
     expr,
     dir: order?.dir ?? null,
     ...(order?.using && { using: order.using }),
+    ...(order?.opSchema && { opSchema: order.opSchema }),
     nulls: nulls ?? null,
   }),
 );
@@ -13626,13 +13723,15 @@ function eatSetOp(ctx: ParseContext<SqlTokenType>, words: readonly string[]): Se
 }
 
 // One left-associative level of set operations over `operand`. Each node spans
-// from its left operand's start to the end of its right one.
+// from its left operand's start to the end of its right one. `first`, when
+// given, is a leftmost operand already read (INSERT's VALUES rows).
 function parseSetOpLevel(
   ctx: ParseContext<SqlTokenType>,
   words: readonly string[],
   operand: (ctx: ParseContext<SqlTokenType>) => Query,
+  first?: Query,
 ): Query {
-  let left = operand(ctx);
+  let left = first ?? operand(ctx);
   for (let op = eatSetOp(ctx, words); op !== null; op = eatSetOp(ctx, words)) {
     const right = operand(ctx);
     // An operand that was written in parentheses with its own WITH keeps that
@@ -13698,11 +13797,20 @@ const valuesSource = seq(skip(kw("values")), field("rows", sepBy(insertValuesRow
   rows,
 }));
 // A dedicated dispatch (not oneOf) because `query` now claims `values` in its
-// first set too — a bare `VALUES …` is the INSERT-local rows source (no ORDER
-// BY / LIMIT tail), everything else (`SELECT …`, `TABLE …`, `(…)`, `WITH …`)
-// is a query.
+// first set too — bare `VALUES …` rows are the INSERT-local rows source, unless
+// a set operation or a query tail goes on from them (`VALUES (1) UNION …`,
+// `VALUES (1) LIMIT 1`): then they are a VALUES query, read once and continued
+// (continueValuesQuery). Everything else (`SELECT …`, `TABLE …`, `(…)`, `WITH
+// …`) is a query.
 const insertSource = custom<Insert["source"], SqlTokenType>(
-  (ctx) => (ctx.is("ident", "values") ? ctx.parse(valuesSource) : { kind: "select", query: ctx.parse(query) }),
+  (ctx) => {
+    if (!ctx.is("ident", "values")) return { kind: "select", query: ctx.parse(query) };
+    const start = ctx.position();
+    const rows = ctx.parse(valuesSource);
+    const next = ctx.peek();
+    if (next?.type !== "ident" || !QUERY_TAIL_WORDS.has(next.value)) return rows;
+    return { kind: "select", query: continueValuesQuery(ctx, rows.rows, ctx.spanFrom(start)) };
+  },
   {
     expected: '"values" or a query',
     first: [
@@ -13715,6 +13823,25 @@ const insertSource = custom<Insert["source"], SqlTokenType>(
   },
 );
 const insertSourceFirst = insertSource.first();
+// INSERT's VALUES rows, `span` long, as the leftmost operand of the set
+// operations and query tail that go on from them, as setOpQuery reads them. A
+// query's rows hold no DEFAULT (PG's analysis rejects it there), so one is an
+// error over that DEFAULT, its parentheses included.
+function continueValuesQuery(ctx: ParseContext<SqlTokenType>, rows: (Expr | DefaultValue)[][], span: Span): Query {
+  const exprRows: Expr[][] = [];
+  for (const row of rows) {
+    for (const item of row) {
+      if (item.kind === "default")
+        ctx.croak("DEFAULT is not allowed in a VALUES query", item.span.start, item.span.end);
+    }
+    exprRows.push(row as Expr[]);
+  }
+  const values: ValuesQuery = { kind: "values", rows: exprRows, orderBy: null, limit: null, offset: null, span };
+  const intersected = parseSetOpLevel(ctx, INTERSECT_WORDS, (c) => c.parse(selectTerm), values);
+  const body = parseSetOpLevel(ctx, UNION_EXCEPT_WORDS, intersectLevel, intersected);
+  const tail = parseQueryTail(ctx);
+  return tail === null ? body : insertQueryTail(ctx, body, tail);
+}
 const defaultValues = kwseq("default", "values").map(() => ({ kind: "defaultValues" as const }));
 // `OVERRIDING {SYSTEM | USER} VALUE`. `overriding`, `system` and `value` are
 // unreserved and matched by value, here after the optional column list (`user` is
@@ -13771,10 +13898,15 @@ const conflictConstraint = seq(skip(kwseq("on", "constraint")), field("name", na
 // column names with no WHERE keeps the plain `target` shape.
 type ConflictTarget = Pick<OnConflict, "target" | "inference">;
 // The list may not be empty: PG's index_params.
-const conflictElement = custom<PartitionKey, SqlTokenType>((ctx) => partitionKey(ctx, "an ON CONFLICT index"), {
-  expected: expression.expected(),
-  first: expression.first(),
-});
+const conflictElement = custom<PartitionKey, SqlTokenType>(
+  (ctx) => {
+    const start = ctx.position();
+    const key = partitionKey(ctx, "an ON CONFLICT index");
+    if (key.opclass === undefined || !ctx.is("punc", "(")) return key;
+    return { ...key, opclassOptions: ctx.parse(relationOptions), span: ctx.spanFrom(start) };
+  },
+  { expected: expression.expected(), first: expression.first() },
+);
 const conflictElements = seq(skip(punc("(")), field("items", sepBy(conflictElement, P(","))), skip(punc(")"))).map(
   (s) => s.items,
 );

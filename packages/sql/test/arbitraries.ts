@@ -299,7 +299,20 @@ const literal: fc.Arbitrary<Piece> = fc.oneof(
   {
     weight: 1,
     arbitrary: fc
-      .constantFrom("null", "true", "false", "B'0101'", "X'1F'", "$1", "$2", "current_date", "current_user")
+      .constantFrom(
+        "null",
+        "true",
+        "false",
+        "B'0101'",
+        "X'1F'",
+        "$1",
+        "$2",
+        "$1.f",
+        "$1.*",
+        "$1[1].f",
+        "current_date",
+        "current_user",
+      )
       .map(atom),
   },
 );
@@ -810,11 +823,10 @@ export const statement: fc.Arbitrary<string> = fc.oneof(
       .tuple(
         name,
         fc.option(list(name, 1, 3), OPT),
-        // A query led by VALUES takes no tail or set operation in INSERT here
-        // (the README's "Not yet supported"), so the source is a query led by
-        // something else, bare VALUES rows built as such, or DEFAULT VALUES.
+        // A query (VALUES-led ones included, with their set operations and
+        // tails), bare VALUES rows built as such, or DEFAULT VALUES.
         fc.oneof(
-          query.filter((q) => !q.startsWith("values")),
+          query,
           fc
             .integer({ min: 1, max: 3 })
             .chain((width) => list(list(expression, width, width), 1, 2))
@@ -836,10 +848,27 @@ export const statement: fc.Arbitrary<string> = fc.oneof(
   {
     weight: 1,
     arbitrary: fc
-      .tuple(name, list(fc.tuple(name, expression), 1, 2), fc.option(name, OPT), fc.option(expression, OPT), returning)
+      .tuple(
+        name,
+        // A value is an expression or DEFAULT, bare or in parentheses.
+        list(
+          fc.tuple(
+            name,
+            fc.oneof(
+              { weight: 6, arbitrary: expression.map((e) => e.t) },
+              { weight: 1, arbitrary: fc.constantFrom("default", "(default)") },
+            ),
+          ),
+          1,
+          2,
+        ),
+        fc.option(name, OPT),
+        fc.option(expression, OPT),
+        returning,
+      )
       .map(
         ([t, sets, from, where, ret]) =>
-          `update ${t} set ${sets.map(([c, e]) => `${c} = ${e.t}`).join(", ")}${from ? ` from ${from}` : ""}${where ? ` where ${where.t}` : ""}${ret}`,
+          `update ${t} set ${sets.map(([c, v]) => `${c} = ${v}`).join(", ")}${from ? ` from ${from}` : ""}${where ? ` where ${where.t}` : ""}${ret}`,
       ),
   },
   {
