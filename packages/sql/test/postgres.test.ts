@@ -4055,8 +4055,8 @@ describe("PostgreSQL ORDER BY USING and window frame EXCLUDE", () => {
     expect(() => postgres.parse("SELECT a FROM t ORDER BY a USING b;")).toThrow(/Expected an operator but found "b"/);
     // `=>` is PG's named-argument token, not an operator, so it is no sort operator.
     expect(() => postgres.parse("SELECT a FROM t ORDER BY a USING =>;")).toThrow(/Expected an operator but found "=>"/);
-    // PG's `OPERATOR(schema.op)` spelling is out of scope, as it is everywhere else here.
-    expect(() => postgres.parse("SELECT a FROM t ORDER BY a USING OPERATOR(pg_catalog.<);")).toThrow(
+    // `OPERATOR(` must open a whole operator reference.
+    expect(() => postgres.parse("SELECT a FROM t ORDER BY a USING OPERATOR(b);")).toThrow(
       /Expected an operator but found "operator"/,
     );
     expect(() => postgres.parse("SELECT sum(x) OVER (ROWS 1 PRECEDING EXCLUDE) FROM t;")).toThrow(
@@ -13582,8 +13582,8 @@ describe("PostgreSQL ONLY targets, WHERE CURRENT OF and SET col = DEFAULT", () =
     // DEFAULT is a whole value, never an operand (PG rejects these in analysis).
     expect(bad("UPDATE t SET a = DEFAULT + 1;")).toThrow(/Expected ";" but found "\+"/);
     expect(bad("UPDATE t SET a = 1 WHERE a = DEFAULT;")).toThrow(/Expected a name but found "default"/);
-    // A parenthesised DEFAULT is a limit of this grammar, which PG would accept.
-    expect(bad("UPDATE t SET a = (DEFAULT);")).toThrow(/Expected a name but found "default"/);
+    // …nor inside a parenthesised expression.
+    expect(bad("UPDATE t SET a = (DEFAULT + 1);")).toThrow(/Expected a name but found "default"/);
   });
 });
 
@@ -17410,5 +17410,167 @@ describe("PostgreSQL meaningful-parentheses markers", () => {
   it("marks a parenthesised one-part name among CREATE STATISTICS's elements", () => {
     expect(stmt("CREATE STATISTICS ON (a::int), (b), c FROM t")).toMatchObject({ parens: [null, true, null] });
     expect(stmt('CREATE STATISTICS ON (c COLLATE "C"), d FROM t')).not.toHaveProperty("parens");
+  });
+});
+
+// --- query and DML spellings PostgreSQL takes ---
+
+describe("PostgreSQL query and DML spellings", () => {
+  const stmt = (sql: string) => firstStmt(sql) as any;
+
+  it("reads INSERT … VALUES followed by a set operation or a query tail as a query source", () => {
+    const union = stmt("INSERT INTO t VALUES (1) UNION SELECT 2").source;
+    expect(union).toMatchObject({ kind: "select", query: { kind: "setOp", op: "union", left: { kind: "values" } } });
+    expect(union.query.left.rows).toEqual([[{ kind: "number", value: 1 }]]);
+    expect(stmt("INSERT INTO t VALUES (1) LIMIT 1").source).toMatchObject({
+      kind: "select",
+      query: { kind: "values", limit: { kind: "number", value: 1 } },
+    });
+    // INTERSECT binds tighter than UNION, and ON CONFLICT / RETURNING still follow the query.
+    const full = stmt(
+      "INSERT INTO t VALUES (1), (2) INTERSECT VALUES (3) UNION SELECT 4 ORDER BY 1 LIMIT 1 ON CONFLICT DO NOTHING RETURNING *",
+    );
+    expect(full.source.query).toMatchObject({
+      kind: "setOp",
+      op: "union",
+      left: { kind: "setOp", op: "intersect", left: { kind: "values" }, right: { kind: "values" } },
+      orderBy: [{}],
+      limit: { kind: "number", value: 1 },
+    });
+    expect(full.onConflict).toMatchObject({ action: { kind: "nothing" } });
+    expect(full.returning).toHaveLength(1);
+    // Bare rows stay INSERT's own VALUES source.
+    expect(stmt("INSERT INTO t VALUES (1), (DEFAULT)").source).toMatchObject({ kind: "values" });
+  });
+
+  it("rejects DEFAULT in INSERT's VALUES rows once a set operation or tail makes them a query", () => {
+    // PostgreSQL's raw grammar takes these; its analysis rejects them.
+    expect(() => postgres.parse("INSERT INTO t VALUES (DEFAULT) LIMIT 1;")).toThrow(
+      /DEFAULT is not allowed in a VALUES query \(1:22\)/,
+    );
+    expect(() => postgres.parse("INSERT INTO t VALUES (1), (2, DEFAULT) UNION SELECT 2;")).toThrow(
+      /DEFAULT is not allowed in a VALUES query \(1:30\)/,
+    );
+    // A parenthesised one is reported over its parentheses.
+    expect(postgres.diagnose("INSERT INTO t VALUES ((DEFAULT)) UNION SELECT 1").errors[0]).toMatchObject({
+      message: "DEFAULT is not allowed in a VALUES query (1:22)",
+      end: { row: 1, col: 31 },
+    });
+  });
+
+  it("reads INSERT's VALUES rows once, then goes on from them without reading them again", () => {
+    // The tree is the one the parenthesised query gives, rows and all.
+    const rows = Array.from({ length: 200 }, (_, i) => `(${i}, 'r${i}', ${i} * 2)`).join(", ");
+    const source = (sql: string) => stripSpans((postgres.parse(sql)[0] as any).source);
+    expect(source(`INSERT INTO t VALUES ${rows} UNION SELECT 1, 'x', 2`)).toEqual(
+      source(`INSERT INTO t (VALUES ${rows} UNION SELECT 1, 'x', 2)`),
+    );
+    // No read is rolled back and redone: a backtracked read would report the
+    // farthest error, at LIMIT, rather than the DEFAULT the rows hold.
+    expect(postgres.diagnose(`INSERT INTO t VALUES ${rows}, (DEFAULT, 1, 2) LIMIT 1`).errors).toHaveLength(1);
+    expect(postgres.diagnose(`INSERT INTO t VALUES ${rows}, (DEFAULT, 1, 2) LIMIT 1`).errors[0]!.message).toMatch(
+      /^DEFAULT is not allowed/,
+    );
+  });
+
+  it("reads JSON_ARRAY over a parenthesised query with a set operation or tail as the query form", () => {
+    expect(stmt("SELECT JSON_ARRAY((SELECT 1) UNION (SELECT 2))").columns[0].expr).toMatchObject({
+      kind: "jsonArrayQuery",
+      query: { kind: "setOp", op: "union" },
+    });
+    expect(stmt("SELECT JSON_ARRAY((SELECT 1) LIMIT 1 RETURNING json)").columns[0].expr).toMatchObject({
+      kind: "jsonArrayQuery",
+      query: { kind: "select", limit: { kind: "number", value: 1 } },
+      returning: {},
+    });
+    // A parenthesised query that ends the element is a scalar subquery, as in PostgreSQL.
+    expect(stmt("SELECT JSON_ARRAY((SELECT 1))").columns[0].expr).toMatchObject({ kind: "jsonArray" });
+    expect(stmt("SELECT JSON_ARRAY((SELECT 1), 2)").columns[0].expr.elements).toHaveLength(2);
+    expect(stmt("SELECT JSON_ARRAY((SELECT 1) + 1)").columns[0].expr).toMatchObject({ kind: "jsonArray" });
+  });
+
+  it("looks for a JSON_ARRAY query no further than its statement's ;, so a script of unclosed ones is linear", () => {
+    // Each statement's lookahead must stop at its own `;`: scanning on to the
+    // matching `)` would rescan every later statement (SECURITY.md).
+    const script = "SELECT JSON_ARRAY((SELECT 1;\n".repeat(16_000);
+    const started = performance.now();
+    expect(postgres.diagnoseScript(script).errors).toHaveLength(16_000);
+    expect(performance.now() - started).toBeLessThan(3000);
+  });
+
+  it("reads field selection and subscripts straight after a parameter", () => {
+    const columns = stmt("SELECT $1.f, $1.*, $1[1].f, $2.f.g").columns.map((c: any) => c.expr);
+    expect(columns[0]).toMatchObject({ kind: "fieldSelect", expr: { kind: "param", name: "1" }, field: "f" });
+    expect(columns[1]).toMatchObject({ kind: "fieldSelect", expr: { kind: "param" }, field: null });
+    expect(columns[2]).toMatchObject({ kind: "fieldSelect", expr: { kind: "subscript", base: { kind: "param" } } });
+    expect(columns[3]).toMatchObject({ kind: "fieldSelect", field: "g", expr: { kind: "fieldSelect", field: "f" } });
+    // The same tree as the parenthesised spelling.
+    expect(stripSpans(stmt("SELECT $1.f").columns)).toEqual(stripSpans(stmt("SELECT ($1).f").columns));
+  });
+
+  it("reads any word, reserved included, as a field step of an assignment target", () => {
+    expect(stmt("UPDATE t SET c.from = 1").set[0]).toMatchObject({
+      column: "c",
+      indirection: [{ kind: "field", name: "from" }],
+    });
+    expect(stmt("INSERT INTO t (c.select) VALUES (1)").indirection).toMatchObject([
+      [{ kind: "field", name: "select" }],
+    ]);
+    expect(stmt("UPDATE t SET (c.order, d) = (1, 2)").set[0].columns).toEqual(["c", "d"]);
+    // In an expression a reserved word after the dot still needs quoting (README: Not yet supported).
+    expect(() => postgres.parse("SELECT a.from FROM t;")).toThrow(/Expected a name but found "from"/);
+  });
+
+  it("reads a parenthesised DEFAULT as DEFAULT wherever a bare one is taken", () => {
+    const value = (sql: string) => stmt(sql).set[0].value;
+    expect(value("UPDATE t SET c = (DEFAULT)")).toMatchObject({ kind: "default" });
+    expect(value("UPDATE t SET c = ((DEFAULT))")).toMatchObject({ kind: "default" });
+    expect(stmt("INSERT INTO t VALUES ((DEFAULT), 1)").source.rows[0][0]).toMatchObject({ kind: "default" });
+    const merge = stmt("MERGE INTO t USING s ON true WHEN MATCHED THEN UPDATE SET c = (DEFAULT)");
+    expect(JSON.stringify(merge)).toContain('"kind":"default"');
+    // It spans its parentheses.
+    const spanned = (postgres.parse("UPDATE t SET c = (DEFAULT)")[0] as any).set[0].value;
+    expect(spanned.span).toEqual({ start: { row: 1, col: 17 }, end: { row: 1, col: 26 } });
+  });
+
+  it("reads operator-class options on an ON CONFLICT element, and nowhere PostgreSQL refuses them", () => {
+    const inference = stmt("INSERT INTO t VALUES (1) ON CONFLICT ((a) ops (k = v), b) DO NOTHING").onConflict.inference;
+    expect(inference.elements[0]).toMatchObject({ opclass: ["ops"], opclassOptions: [{ name: "k" }] });
+    expect(inference.elements[1]).not.toHaveProperty("opclassOptions");
+    // PostgreSQL's PARTITION BY key takes none, and ON CONFLICT no ASC / DESC (analysis).
+    expect(() => postgres.parse("CREATE TABLE p (a int) PARTITION BY RANGE (a ops (k = v));")).toThrow(
+      /Expected "\)" but found "\("/,
+    );
+    expect(() => postgres.parse("INSERT INTO t VALUES (1) ON CONFLICT (a DESC) DO NOTHING;")).toThrow(
+      /Expected "\)" but found "desc"/,
+    );
+  });
+
+  it("reads OPERATOR(…) as ORDER BY's USING operator", () => {
+    expect(stmt("SELECT 1 FROM t ORDER BY a USING OPERATOR(pg_catalog.<) NULLS FIRST").orderBy[0]).toEqual({
+      expr: { kind: "name", parts: ["a"] },
+      dir: null,
+      using: "<",
+      opSchema: ["pg_catalog"],
+      nulls: "first",
+    });
+    expect(stmt("SELECT 1 FROM t ORDER BY a USING OPERATOR(<)").orderBy[0]).toMatchObject({ using: "<", opSchema: [] });
+    expect(stmt("SELECT 1 FROM t ORDER BY a USING <").orderBy[0]).not.toHaveProperty("opSchema");
+  });
+
+  it("reads an EXCLUDE element's operator class, options, ordering and OPERATOR(…)", () => {
+    const [element] = stmt(
+      "CREATE TABLE t (c int, EXCLUDE USING gist (c gist_ops (k = 1) DESC NULLS LAST WITH OPERATOR(pg_catalog.=)))",
+    ).items[1].elements;
+    expect(element).toMatchObject({
+      opclass: ["gist_ops"],
+      opclassOptions: [{ name: "k" }],
+      dir: "desc",
+      nulls: "last",
+      operator: "=",
+      opSchema: ["pg_catalog"],
+    });
+    const plain = stmt("CREATE TABLE t (c int, EXCLUDE (c WITH =))").items[1].elements[0];
+    for (const key of ["opclass", "opclassOptions", "dir", "nulls", "opSchema"]) expect(plain).not.toHaveProperty(key);
   });
 });

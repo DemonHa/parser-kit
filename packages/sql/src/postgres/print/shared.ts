@@ -161,6 +161,7 @@ export const partitionKey = (k: PartitionKey): Doc => [
   keyElement(k.expr),
   k.collate !== undefined ? [" ", kw("COLLATE"), " ", collationName(k.collate)] : "",
   k.opclass !== undefined ? [" ", opclassName(k.opclass)] : "",
+  k.opclassOptions !== undefined ? [" ", relationOptions(k.opclassOptions, STORAGE_PARAMETERS)] : "",
 ];
 
 // --- names ---

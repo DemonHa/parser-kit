@@ -402,11 +402,14 @@ check_size() {
 # The parse-only and combined lines were raised by 256 and 576 bytes for the
 # core lexer's fast paths (17-37% faster parsing in sql and dbml), and the
 # parse-only line by 512 more for the parentheses the AST marks where they
-# change how PostgreSQL reads a statement.
+# change how PostgreSQL reads a statement, and by 256 more for the query and
+# DML spellings PostgreSQL 17 takes (INSERT VALUES rows a set operation or tail
+# goes on from, OPERATOR(…) in ORDER BY USING and EXCLUDE, exclusion element
+# options, parameter indirection).
 PARSER_SIZE=$(size_of "@parser-kit/sql/postgres/parser")
 POSTGRES_SIZE=$(size_of "@parser-kit/sql/postgres")
 ROOT_SIZE=$(size_of "@parser-kit/sql")
-check_size "@parser-kit/sql/postgres/parser" "$PARSER_SIZE" 59136
+check_size "@parser-kit/sql/postgres/parser" "$PARSER_SIZE" 59392
 check_size "@parser-kit/sql/postgres" "$POSTGRES_SIZE" 85504
 check_size "@parser-kit/sql" "$ROOT_SIZE" 85504
 check_size "the PostgreSQL printer and formatter (/postgres less /postgres/parser)" $((POSTGRES_SIZE - PARSER_SIZE)) 27136

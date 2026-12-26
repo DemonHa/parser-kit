@@ -122,8 +122,9 @@ const setClause = (set: Assignment[]): Doc => clause(kw("SET"), commaList(set.ma
 const valuesRows = (rows: (Expr | DefaultValue)[][]): Doc =>
   clause(kw("VALUES"), commaList(rows.map((row) => parenList(row.map(item)))));
 
-// INSERT's source. A query opening with VALUES is parenthesised: bare, the
-// grammar reads it as INSERT's own VALUES rows.
+// INSERT's source. A query opening with VALUES is parenthesised: bare, a plain
+// VALUES query would read as INSERT's own VALUES rows (one with a set operation
+// or a tail would read back the same, but the parentheses keep the rule simple).
 const insertSource = (source: Insert["source"]): Doc => {
   switch (source.kind) {
     case "values":

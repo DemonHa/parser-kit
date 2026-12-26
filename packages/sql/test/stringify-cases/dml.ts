@@ -19,6 +19,15 @@ export const cases: string[] = [
   "INSERT INTO t VALUES (1) ON CONFLICT ON CONSTRAINT t_pkey DO NOTHING",
   'INSERT INTO t VALUES (1) ON CONFLICT (lower(a) COLLATE "C" text_pattern_ops, (a + b), b) WHERE b > 0 DO NOTHING',
   "INSERT INTO t VALUES (1) ON CONFLICT ((a COLLATE x)) DO NOTHING",
+  // Operator-class options on an ON CONFLICT element.
+  "INSERT INTO t VALUES (1) ON CONFLICT (a ops (k = v), lower(b) text_pattern_ops (fillfactor = 70)) DO NOTHING",
+  // INSERT's VALUES rows that a set operation or a query tail goes on from.
+  "INSERT INTO t VALUES (1) UNION SELECT 2",
+  "INSERT INTO t (a, b) VALUES (1, 2), (3, 4) INTERSECT VALUES (3, 4) EXCEPT SELECT 5, 6 ORDER BY 1 LIMIT 1 ON CONFLICT DO NOTHING RETURNING *",
+  "WITH x AS (SELECT 1) INSERT INTO t VALUES (1) LIMIT 1",
+  // A reserved word as an assignment target's field step, and a parenthesised DEFAULT.
+  "UPDATE t SET c.from = (DEFAULT), (d.select, e[1].order) = ((DEFAULT), 2)",
+  "INSERT INTO t (c.select) VALUES ((DEFAULT)), (1)",
   "INSERT INTO t VALUES (1) ON CONFLICT (a) WHERE a IS NOT NULL DO UPDATE SET a = excluded.a, (b, c) = (1, DEFAULT), d[1] = DEFAULT WHERE t.a <> excluded.a RETURNING a",
   'INSERT INTO "Select" ("from", "A b") VALUES (1, 2)',
   // UPDATE

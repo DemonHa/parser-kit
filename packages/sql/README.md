@@ -156,12 +156,12 @@ The same tree is not the same meaning if both spellings parse to one tree, so th
 
 - **Comments are dropped**, and so is the source's layout. `postgres.format` keeps the comments: see [Formatting SQL](#formatting-sql).
 - **Spellings that share a tree print in one form.** Most of these mean the same to PostgreSQL: `cast(a AS t)` and `a::t`, `ABORT` and `ROLLBACK`, `FETCH FIRST n ROWS ONLY` and `LIMIT n`, `LIMIT ALL` and no limit, `int[3]` and `int[]`, `N'x'` and `bpchar 'x'`, a string's escape or dollar quoting (routine bodies are written `$$…$$`, `DO` bodies `'…'`), an index element `(c) COLLATE "C"` and `c COLLATE "C"`, and a `PARTITION BY` or `ON CONFLICT` element `((a))` and `(a)`. Spellings that PostgreSQL reads differently, quoted names (a role `"current_user"`, `DROP TYPE "int"`, `SET "time zone" = …`, `"system_user"`, `"rollup"(a)`) and parentheses (`(WITH a … SELECT …) UNION …`, an index element `(c COLLATE "C")`), are marked in the tree and print as written (see [AST conventions](#ast-conventions)). Inside `GROUPING SETS`, a bare `rollup(a)` is the nested ROLLUP construct and `(rollup(a))` a call, two different trees, each printed in its own form.
-- **Hand-built trees are printed as they are, not validated.** A quoting marker (`quoted`, see [AST conventions](#ast-conventions)) on a name that means the same quoted or not just prints the name quoted, and a `parens` marker on an element prints its parentheses. A lone unquoted `rollup` / `cube` call among a `GROUPING SETS`'s `sets` prints in its own parentheses, as a call. A shape the parser never produces (an empty list where one is required, an empty name, a call named `row`, `trim`, `position` or `extract` that isn't in that construct's shape) may print SQL that doesn't parse, or parses to a different tree. A number node with no `raw` must hold a finite `value`; `NaN` throws a `TypeError`.
+- **Hand-built trees are printed as they are, not validated.** A quoting marker (`quoted`, see [AST conventions](#ast-conventions)) on a name that means the same quoted or not just prints the name quoted, and a `parens` marker on an element prints its parentheses. A lone unquoted `rollup` / `cube` call among a `GROUPING SETS`'s `sets` prints in its own parentheses, as a call. A shape the parser never produces (an empty list where one is required, an empty name, a call named `row`, `trim`, `position` or `extract` that isn't in that construct's shape, a `PARTITION BY` key with `opclassOptions`, which only an `ON CONFLICT` element takes) may print SQL that doesn't parse, or parses to a different tree. A number node with no `raw` must hold a finite `value`; `NaN` throws a `TypeError`.
 - **`NotPrintableError`** is thrown for a statement kind the parser reads but the printer can't print yet, rather than printing something wrong. Every statement kind prints today; it is there for kinds a later version learns to parse before it can print them.
 
 ### Bundles that only parse
 
-The `postgres` object's methods can't be tree-shaken apart, so importing it brings the printer and the formatter along (about 26 KB minified and gzipped, on top of the parser's 58 KB). Code that only parses can import `@parser-kit/sql/postgres/parser` instead: the same object without `stringify`, `stringifyScript` and `format` (its type is `PostgresParser`), with the same AST types, and without the printer.
+The `postgres` object's methods can't be tree-shaken apart, so importing it brings the printer and the formatter along (about 26 KB minified and gzipped, on top of the parser's 59 KB). Code that only parses can import `@parser-kit/sql/postgres/parser` instead: the same object without `stringify`, `stringifyScript` and `format` (its type is `PostgresParser`), with the same AST types, and without the printer.
 
 ```ts
 import { postgres, type Stmt } from "@parser-kit/sql/postgres/parser";
@@ -288,7 +288,7 @@ The target is PostgreSQL 17's `gram.y`. The lists below are grouped the way the 
 - Every join type. `NATURAL` is recorded. Also `USING (…) [AS alias]`, `LATERAL`, and parenthesised and right-nested joins (`a JOIN b JOIN c ON p ON q`).
 - Subqueries and derived tables, including `(VALUES …)`, `(TABLE …)` and parenthesised set operations as expression subqueries.
 - `ONLY` and the inheritance `*`, alias column lists, column definition lists for record-returning functions (`f() AS x(a int)`), `TABLESAMPLE … REPEATABLE`, `ROWS FROM (…)` and `WITH ORDINALITY`.
-- `GROUP BY [DISTINCT | ALL]` with `ROLLUP` / `CUBE` / `GROUPING SETS` and `()`, and `ROLLUP` / `CUBE` / `GROUPING SETS` nested in `GROUPING SETS` (`sets` items are then elements, not `Expr[]` groupings), `HAVING`, `WINDOW`, `ORDER BY … USING op` and `NULLS FIRST | LAST`.
+- `GROUP BY [DISTINCT | ALL]` with `ROLLUP` / `CUBE` / `GROUPING SETS` and `()`, and `ROLLUP` / `CUBE` / `GROUPING SETS` nested in `GROUPING SETS` (`sets` items are then elements, not `Expr[]` groupings), `HAVING`, `WINDOW`, `ORDER BY … USING op` (or `USING OPERATOR(schema.op)`) and `NULLS FIRST | LAST`.
 - `LIMIT` / `OFFSET` / `FETCH {FIRST | NEXT} … {ROWS ONLY | WITH TIES}`, with `withTies` recorded. A count-less `FETCH FIRST ROW ONLY` gets the count of 1 PostgreSQL reads, marked `implicit` (see [AST conventions](#ast-conventions)).
 - Every locking clause (`FOR [NO KEY] UPDATE`, `FOR [KEY] SHARE`, `OF`, `NOWAIT`, `SKIP LOCKED`, `FOR READ ONLY`), before or after the limit.
 - `UNION` / `INTERSECT` / `EXCEPT [ALL | DISTINCT]` with PostgreSQL's precedence (`INTERSECT` binds tighter).
@@ -302,7 +302,7 @@ The target is PostgreSQL 17's `gram.y`. The lists below are grouped the way the 
 - `IS [NOT] DISTINCT FROM`, `IS [NOT] NULL / TRUE / FALSE / UNKNOWN`, postfix `ISNULL` / `NOTNULL`, `IS [NOT] [NFC | NFD | NFKC | NFKD] NORMALIZED`, `IS [NOT] DOCUMENT`, `IS JSON [VALUE | OBJECT | ARRAY | SCALAR] [WITH | WITHOUT UNIQUE [KEYS]]`.
 - `AT TIME ZONE`, PostgreSQL 17's `AT LOCAL`, `COLLATE`.
 - JSON and jsonpath operators (`->`, `->>`, `#>`, `#>>`, `@>`, `<@`, `?`, `?|`, `?&`, `@?`, `@@`, `#-`).
-- `::` casts and `CAST`, `CASE`, `ROW(…)` and implicit rows, `ARRAY[…]` (nested `ARRAY[[…], […]]` included), `ARRAY(subquery)`, subscripts and slices, field selection (`(row).field`, `(f()).*`).
+- `::` casts and `CAST`, `CASE`, `ROW(…)` and implicit rows, `ARRAY[…]` (nested `ARRAY[[…], […]]` included), `ARRAY(subquery)`, subscripts and slices, field selection (`(row).field`, `(f()).*`, `$1.f`).
 - Special-syntax functions: `EXTRACT`, `POSITION`, `SUBSTRING … FROM … FOR` and `SUBSTRING … SIMILAR … ESCAPE`, `TRIM`, `OVERLAY`, `NORMALIZE(x, NFC)`, `COLLATION FOR (x)`. Also the niladic `CURRENT_DATE` / `CURRENT_TIMESTAMP(p)` / `LOCALTIME` / `CURRENT_USER` family.
 - Call arguments: `=>` and `:=` named arguments, `VARIADIC`. Aggregate modifiers: `DISTINCT`, `ALL`, `ORDER BY` inside the call, `FILTER (WHERE …)`, `WITHIN GROUP`. `OVER` with `ROWS` / `RANGE` / `GROUPS` frames and `EXCLUDE`.
 
@@ -315,9 +315,9 @@ The target is PostgreSQL 17's `gram.y`. The lists below are grouped the way the 
 
 **DML**
 
-- `INSERT` with `DEFAULT VALUES`, `DEFAULT` row items, `OVERRIDING`, a target alias, subscript and field targets (`INSERT INTO t (a[1], b.f)`), and `RETURNING`.
-- `ON CONFLICT` with column, expression, `COLLATE` and operator-class targets and a partial-index `WHERE`, or `ON CONSTRAINT`, then `DO NOTHING` / `DO UPDATE … WHERE`.
-- `UPDATE … FROM` with multi-column `(a, b) = (…)` / `= (SELECT …)` assignments, subscript and field targets (`SET a[1] = …`, `SET c.f = …`), and `SET col = DEFAULT` (also in `ON CONFLICT DO UPDATE` and `MERGE … UPDATE SET`).
+- `INSERT` with `DEFAULT VALUES`, `DEFAULT` row items (`(DEFAULT)` too), `OVERRIDING`, a target alias, subscript and field targets (`INSERT INTO t (a[1], b.f)`, a reserved word as a field: `b.select`), `VALUES` rows followed by a set operation or a query tail (`VALUES (1) UNION SELECT 2`, a `select` source), and `RETURNING`.
+- `ON CONFLICT` with column, expression, `COLLATE` and operator-class targets (with options, `ops (k = v)`) and a partial-index `WHERE`, or `ON CONSTRAINT`, then `DO NOTHING` / `DO UPDATE … WHERE`.
+- `UPDATE … FROM` with multi-column `(a, b) = (…)` / `= (SELECT …)` assignments, subscript and field targets (`SET a[1] = …`, `SET c.f = …`, a reserved word as a field: `SET c.from = …`), and `SET col = DEFAULT` or `(DEFAULT)` (also in `ON CONFLICT DO UPDATE` and `MERGE … UPDATE SET`).
 - `DELETE … USING`. `UPDATE` / `DELETE` with `WHERE CURRENT OF cursor`. `UPDATE`, `DELETE` and `TRUNCATE` take `ONLY` / `name *` targets.
 - `MERGE` with every `WHEN [NOT] MATCHED [BY SOURCE | TARGET]` form, plus `RETURNING`.
 - `COPY` to and from a file, `STDIN` / `STDOUT` or a `PROGRAM`, with a parenthesised option list, the pre-9.0 bare-word options (`CSV HEADER`, `DELIMITER ','`, `BINARY`, `FORCE QUOTE *`, …), and `WHERE`.
@@ -339,7 +339,7 @@ The target is PostgreSQL 17's `gram.y`. The lists below are grouped the way the 
   - column and table constraints, named column constraints included;
   - `NOT VALID`, `NO INHERIT`, and `DEFERRABLE` / `INITIALLY`;
   - PK / `UNIQUE` with `INCLUDE`, `WITH` and `USING INDEX TABLESPACE`, and `UNIQUE NULLS [NOT] DISTINCT`;
-  - foreign-key actions (including `ON DELETE SET NULL (cols)`) and `MATCH`, and `EXCLUDE`;
+  - foreign-key actions (including `ON DELETE SET NULL (cols)`) and `MATCH`, and `EXCLUDE`, its elements taking an operator class with options, `ASC` / `DESC`, `NULLS` and `WITH OPERATOR(schema.op)`;
   - `DEFAULT` as PostgreSQL's restricted expression, so `DEFAULT nextval('s') NOT NULL` works;
   - identity columns and stored generated columns (PostgreSQL 18's `VIRTUAL` is accepted too; see [below](#accepted-but-postgresql-rejects));
   - column `COLLATE`, `STORAGE` and `COMPRESSION`;
@@ -377,7 +377,7 @@ The target is PostgreSQL 17's `gram.y`. The lists below are grouped the way the 
 
 **SQL/JSON**
 
-- Constructors: `JSON_OBJECT(k VALUE v | k : v, … [{NULL | ABSENT} ON NULL] [{WITH | WITHOUT} UNIQUE [KEYS]] [RETURNING t [FORMAT JSON [ENCODING e]]])`, `JSON_ARRAY(v [FORMAT JSON], …)` and its query form `JSON_ARRAY(SELECT …)`.
+- Constructors: `JSON_OBJECT(k VALUE v | k : v, … [{NULL | ABSENT} ON NULL] [{WITH | WITHOUT} UNIQUE [KEYS]] [RETURNING t [FORMAT JSON [ENCODING e]]])`, `JSON_ARRAY(v [FORMAT JSON], …)` and its query form `JSON_ARRAY(SELECT …)`, or over a parenthesised query a set operation or tail goes on from (`JSON_ARRAY((SELECT 1) UNION (SELECT 2))`; `JSON_ARRAY((SELECT 1))` is a one-element array, as in PostgreSQL).
 - Aggregates: `JSON_OBJECTAGG(k VALUE v …)` and `JSON_ARRAYAGG(v [ORDER BY …] …)`, with `FILTER` and `OVER`.
 - Query functions: `JSON_VALUE`, `JSON_QUERY` and `JSON_EXISTS`, with `PASSING`, `RETURNING`, the wrapper and `QUOTES` clauses, and `ON EMPTY` / `ON ERROR`, each taking only the clauses PostgreSQL gives it.
 - `JSON_TABLE` as a FROM item, with `FOR ORDINALITY`, regular, `EXISTS` and `NESTED [PATH] … COLUMNS (…)` columns.
@@ -481,13 +481,7 @@ Every item here was checked against the current grammar and fails to parse.
 
 **Clauses and expressions**
 
-- A parenthesised set operation as `JSON_ARRAY`'s query (`JSON_ARRAY((SELECT 1) UNION (SELECT 2))`). `JSON_ARRAY(SELECT …)` works, and `JSON_ARRAY((SELECT 1))` is a one-element array of a scalar subquery, as in PostgreSQL.
-- `INSERT … VALUES (…)` followed by a set operation or a query tail (`VALUES (1) UNION SELECT 2`, `VALUES (1) LIMIT 1`). `INSERT … SELECT …` takes both.
-- `OPERATOR(…)` in `ORDER BY … USING` and in an exclusion constraint's `WITH` (a plain operator works in both).
-- Field selection straight after a parameter: `$1.f`, `$1.*`. `($1).f` and `$1[1]` work.
-- An unquoted reserved word as a field step in an assignment target (`SET c.from = …`). Quote it (`c."from"`), as for dotted names' parts.
-- `SET col = (DEFAULT)`. `SET col = DEFAULT` works.
-- Operator-class options in an `ON CONFLICT` element (`(a ops (k = v))`).
+- A reserved word after the dot in an expression's dotted name or field selection (`a.from`, `(a).from`). Quote it (`a."from"`). An assignment target's field step takes one (`SET c.from = …`).
 - `SET TIME ZONE INTERVAL(p) '…'`. `SET TIME ZONE INTERVAL '…' HOUR` works.
 - A routine name that @parser-kit/sql reserves, such as `left`, after `ON FUNCTION` / `COMMENT ON FUNCTION`.
 - A reserved word after the dot in a qualified `HANDLER` / `VALIDATOR` name (`HANDLER s.select`).
@@ -624,7 +618,7 @@ Breaks since the first npm release are listed first, under the version that make
 - A `comment` statement is `{ kind: "comment" } & ObjectRef & { comment }`, so its `name` is optional (`COMMENT ON CAST` has none).
 - `Query` has a new kind, `tableCmd`. `Expr` has `fieldSelect`, `arraySubquery`, `isNormalized`, `isDocument`, `normalize`, `collationFor`, `substringSimilar`, `atLocal` and the `xml*` nodes. `Stmt` has many new kinds. `Expr` also has the SQL/JSON nodes (`jsonObject`, `jsonArray`, `jsonArrayQuery`, `jsonObjectAgg`, `jsonArrayAgg`, `jsonValue`, `jsonQuery`, `jsonExists`, `jsonParse`, `jsonScalar`, `jsonSerialize`), and FROM items have `jsonTable` and `xmlTable`.
 - The `number` node has an optional `implicit: true`. A composite `createType`'s `attributes` are `ColumnDefinition`s, with an optional `collate`. `AlterViewAction` adds the materialized view's table actions (`setStatistics`, `setStorage`, `setCompression`, `setColumnOptions`, `resetColumnOptions`, `clusterOn`, `setWithoutCluster`, `setAccessMethod`, `replicaIdentity`), and `AlterSequenceAction` adds `setLogged` and `setUnlogged`.
-- `anyAll.op` can be `like`, `ilike`, `not like` or `not ilike`. `unary`, `binary` and `anyAll` can carry `opSchema`.
+- `anyAll.op` can be `like`, `ilike`, `not like` or `not ilike`. `unary`, `binary`, `anyAll`, an `OrderItem` (`USING OPERATOR(…)`) and an `ExclusionElement` (`WITH OPERATOR(…)`) can carry `opSchema`.
 - `ColType.name`, a `call`'s `name`, `RangeOption.value`, the `name` of `SetStmt`, `Show`, `Reset` and the `set` / `reset` actions of `ALTER ROLE` / `ALTER DATABASE`, and a routine `set` option's `parameter` are `string[]`, not `string`.
 - The script parser (now `postgres.parseScript`) returns `ScriptItem[]`, not `Stmt[]`.
 

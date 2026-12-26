@@ -288,6 +288,13 @@ export const SUPPLEMENTAL = [
   "MERGE INTO t x USING a JOIN b ON a.id = b.id ON x.id = a.id WHEN MATCHED THEN DO NOTHING WHEN NOT MATCHED THEN INSERT DEFAULT VALUES;",
   "WITH m AS (MERGE INTO t USING s ON t.id = s.id WHEN MATCHED THEN DELETE RETURNING t.id) SELECT * FROM m;",
   "MERGE INTO t USING s ON t.id = s.id WHEN MATCHED THEN UPDATE SET (a, b) = (s.a, DEFAULT), c = s.c WHEN NOT MATCHED BY SOURCE THEN UPDATE SET (a) = (SELECT 0);",
+  // Query and DML spellings: INSERT VALUES rows a set operation goes on from,
+  // ORDER BY USING OPERATOR(…), an exclusion element's full index_elem tail,
+  // and operator-class options on an ON CONFLICT element.
+  "INSERT INTO t VALUES (1), (2) INTERSECT VALUES (3) UNION SELECT 4 LIMIT 1;",
+  "SELECT a FROM t ORDER BY a USING OPERATOR(pg_catalog.<) NULLS LAST;",
+  "CREATE TABLE t (c int, EXCLUDE USING gist (c gist_int4_ops (siglen = 8) DESC NULLS FIRST WITH OPERATOR(pg_catalog.=)));",
+  "INSERT INTO t VALUES (1) ON CONFLICT (a ops (k = v)) DO NOTHING;",
 ];
 
 // Every span in the corpus above starts and ends on row 1, which makes it blind
@@ -404,4 +411,7 @@ export const MALFORMED = [
   // A bare `rollup(a)` in GROUPING SETS is the ROLLUP construct, which can't go
   // on as an operand: it fails at the `+`.
   "SELECT 1 FROM t GROUP BY GROUPING SETS (rollup(a) + 1);\nSELECT 16;",
+  // INSERT's VALUES rows that a tail goes on from are a VALUES query, which holds
+  // no DEFAULT: the error is at the DEFAULT.
+  "INSERT INTO t VALUES (DEFAULT) LIMIT 1;\nSELECT 17;",
 ];
