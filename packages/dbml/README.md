@@ -5,7 +5,7 @@
 A fast, typed [DBML](https://dbml.dbdiagram.io/docs/) parser for JavaScript and TypeScript, built with [`@parser-kit/core`](https://www.npmjs.com/package/@parser-kit/core). It turns DBML into a span-annotated AST with exported TypeScript types, and can recover from errors for editor tooling.
 
 - **The DBML language as [`@dbml/core`](https://www.npmjs.com/package/@dbml/core) 13 reads it:** `Project`, `Table`, `Ref`, `Enum`, indexes and checks, `TableGroup`, sticky notes, `TablePartial`, `records`, `Dep` (data lineage), `DiagramView`, `Metadata` and `use` / `reuse` imports. A differential test holds it to `@dbml/core` 13.1.1, and the few deliberate [differences](#differences-from-dbmlcore) are listed below.
-- **Fast.** About 2× faster than `@dbml/parse`'s lex and parse stage, and 10–22× faster than `@dbml/core`'s `Parser.parse`, which also validates and builds a model. See [Benchmarks](#benchmarks).
+- **Fast.** About 1.8–2.3× faster than `@dbml/parse`'s lex and parse stage, and 8–21× faster than `@dbml/core`'s `Parser.parse`, which also validates and builds a model. See [Benchmarks](#benchmarks).
 - **Recovers from errors.** `dbml.diagnose` reports every error it finds and keeps the rest of the document: a bad setting, line or element is dropped, not the whole file.
 - **Resolves, when you ask.** `resolve()`, on its own `@parser-kit/dbml/resolve` entry, turns a document into `@dbml/core`'s model (partials merged, aliases and refs resolved, schemas defaulted) and reports what `@dbml/core`'s validator would. See [Resolving](#resolving).
 - **Prints, too.** `stringify()`, on its own `@parser-kit/dbml/print` entry, prints a tree back to DBML text that parses back to the same tree. See [Printing DBML](#printing-dbml).
@@ -365,7 +365,7 @@ const text = stringify(doc, { indent: "\t" });
 
 **Model details:** an empty note is `""` here (core: `null`), and index fields keep their source order.
 
-**Records warnings:** a date or timestamp in a key is keyed by its text here; core keys it by its ISO form, so `'2020-01-01'` and `'1/1/2020'`, or `'2020-01-01 10:00:00'` and `'2020-01-01T10:00:00'`, repeat a key there but not here. A leading empty field (`, 2, 3`) draws its warning at the field here, at the row's start; core puts it at the end of the row before. Date and time texts in rarer ISO 8601 forms that core takes, through Luxon, draw a warning here: basic format (`20200101T1000`), week and ordinal dates (`2020-W01-1`, `2020-123`), a comma fraction (`10:20:30,5`), an extended year (`+002020-01-01`) and a bracketed zone (`…[Europe/Paris]`). Core reports no infos at all once it finds most errors in a document (an unknown name, a duplicate, conflicting settings); `resolve` still returns the warnings of every field and row that isn't at fault. A bare `True` or `False` in an enum column is compared with the members as `true` / `false` here (the parser folds it); core compares it as written. In a workspace, records for an imported table whose enum the file doesn't import draw no enum warning here (the file doesn't see the enum); core links the column through the table's own file and checks the value. And core still checks the values of some records blocks it, like `resolve`, rejects; `resolve` draws no warnings there.
+**Records warnings:** a date or timestamp in a key is keyed by its text here; core keys it by its ISO form, so `'2020-01-01'` and `'1/1/2020'`, or `'2020-01-01 10:00:00'` and `'2020-01-01T10:00:00'`, repeat a key there but not here. A leading empty field (`, 2, 3`) draws its warning at the field here, at the row's start; core puts it at the end of the row before. A trailing empty field (`2,`) in a ref or primary key column draws its warning at the field here, one per row; core puts it at the records block's `{`, once for all such rows in the block. Date and time texts in rarer ISO 8601 forms that core takes, through Luxon, draw a warning here: basic format (`20200101T1000`), week and ordinal dates (`2020-W01-1`, `2020-123`), a comma fraction (`10:20:30,5`), an extended year (`+002020-01-01`) and a bracketed zone (`…[Europe/Paris]`). Core reports no infos at all once it finds most errors in a document (an unknown name, a duplicate, conflicting settings); `resolve` still returns the warnings of every field and row that isn't at fault. A bare `True` or `False` in an enum column is compared with the members as `true` / `false` here (the parser folds it); core compares it as written. In a workspace, records for an imported table whose enum the file doesn't import draw no enum warning here (the file doesn't see the enum); core links the column through the table's own file and checks the value. And core still checks the values of some records blocks it, like `resolve`, rejects; `resolve` draws no warnings there.
 
 ## Not yet supported
 
@@ -375,20 +375,20 @@ const text = stringify(doc, { indent: "\t" });
 
 ## Benchmarks
 
-Measured with vitest bench against `@dbml/core` 12.1.0 and `@dbml/parse` 12.1.0, on Node 22 in a shared cloud container; each range is three runs (the generated schemas' times are the fastest run and the committed baseline). Absolute numbers moved by up to a third between runs (the committed `bench-baseline.json` is one of the slower ones), so trust the ratios.
+Measured with vitest bench against `@dbml/core` 13.1.1 and `@dbml/parse` 13.1.1, on Node 22.24 in a shared cloud container (4 vCPUs, Intel Xeon @ 2.10 GHz). Each range covers three runs, and the committed `bench-baseline.json` is the second. Absolute numbers move between runs and machines, so trust the ratios.
 
 | Input | `@parser-kit/dbml` | vs `@dbml/parse` (lex + parse) | vs `@dbml/core` `Parser.parse` (full) |
 |---|---|---|---|
-| Whole corpus (107 documents, 23.1 KB) | 163–205 ops/s | 1.9–2.1× faster | 18–22× faster |
-| Six realistic schemas (10.7 KB) | 442–482 ops/s | 1.8–2.4× faster | 14–16× faster |
-| Generated, 1,035 lines (23 KB) | 5.6 ms | 2.0–2.5× faster | 10–13× faster |
-| Generated, 5,052 lines (115 KB) | 24.9–33.9 ms | 2.0–2.1× faster | 12–14× faster |
-| Generated, 20,090 lines (463 KB) | 104–135 ms | 1.9–2.2× faster | 15–17× faster |
+| Whole corpus (120 documents, 26.2 KB) | 135–145 ops/s | 1.8–1.9× faster | 19–21× faster |
+| Six realistic schemas (10.7 KB) | 409–460 ops/s | 1.9–2.0× faster | 16–18× faster |
+| Generated, 1,035 lines (23 KB) | 5.4–7.7 ms | 1.9–2.2× faster | 8.5–13× faster |
+| Generated, 5,052 lines (115 KB) | 26.9–31.0 ms | 1.9–2.1× faster | 13–15× faster |
+| Generated, 20,090 lines (463 KB) | 109–122 ms | 1.9–2.3× faster | 16–17× faster |
 
-- **Like for like** is the `@dbml/parse` column: its compiler's lex and parse stage, which builds a syntax tree and collects syntax errors but doesn't validate or bind. The bench skips that stage's front-matter re-lex, which a real `@dbml/core` call pays, so the ratio there is conservative (about 1.3–1.6× larger without the skip).
+- **Like for like** is the `@dbml/parse` column: its compiler's lex and parse stage, which builds a syntax tree and collects syntax errors but doesn't validate or bind. The bench skips that stage's front-matter re-lex, which a real `@dbml/core` call pays, so the ratio there is conservative.
 - **`Parser.parse`** is what a `@dbml/core` user calls. It also validates, binds and builds its model, so it is not like for like; it is shown for scale.
-- **Cost per KB** is about 195–295 µs in the runs above, flat from 23 KB to 463 KB. A separate run that kept doubling the generated schema found it flat up to 1.86 MB, and a single string or backtick expression linear up to 2 MB (the committed bench stops at 463 KB and 500 KB).
-- **`diagnose`** costs what `parse` costs on valid input, and is about 2× faster than `@dbml/parse`'s recovering parse stage on input with errors.
+- **Cost per KB** is about 230–330 µs in the runs above, flat from 23 KB to 463 KB. On a single long string or backtick expression (about 500 KB each in the bench), the two parsers are about even.
+- **`diagnose`** costs what `parse` costs on valid input, and is about 1.6–2.4× faster than `@dbml/parse`'s recovering parse stage on input with syntax errors.
 
 From a clone of the repository root: `pnpm vitest bench --run packages/dbml/bench`.
 

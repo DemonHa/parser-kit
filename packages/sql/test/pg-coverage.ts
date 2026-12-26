@@ -12,8 +12,8 @@
 // The README's coverage section lists the known cases where @parser-kit/sql parses a
 // statement into the wrong tree.
 //
-// This is deliberately not `corpus.ts`: the benchmark's group names, and so
-// `bench-baseline.json`, key on that file's rows.
+// This is deliberately not `corpus.ts`: that file's rows are what the benchmark
+// times, and what `bench-baseline.json` was recorded on.
 
 /**
  * Which parsers accept the statement: `"both"`, `"sql-lite"` only,

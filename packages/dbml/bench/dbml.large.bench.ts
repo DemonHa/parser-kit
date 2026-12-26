@@ -35,9 +35,10 @@ for (const schema of [...SCHEMAS, LONG_NOTE, LONG_EXPRESSION]) {
   console.log(`\n[generated schemas]\n${lines.join("\n")}\n`);
 }
 
-for (const schema of SCHEMAS) {
-  const label = `${schema.split("\n").length} lines (${kb(schema).toFixed(0)} KB)`;
-  describe(`generated schema: ${label}`, () => {
+// Group names come from the generator's targets, not the text it makes, so a
+// change to the generator keeps them (and their bench-baseline.json rows).
+SCHEMAS.forEach((schema, i) => {
+  describe(`generated schema: ~${SIZES[i]} lines`, () => {
     bench("@parser-kit/dbml", () => {
       dbml.parse(schema);
     });
@@ -48,7 +49,7 @@ for (const schema of SCHEMAS) {
       incumbentFull(schema);
     });
   });
-}
+});
 
 // --- diagnose at scale: valid, and with an error in every 10th table ---
 // Recovery resumes on the next line, so diagnose should cost about what parse
@@ -61,7 +62,7 @@ for (const schema of SCHEMAS) {
   if (errors === 0) throw new Error("withErrors produced a valid schema");
   if (incumbentParseErrors(broken) !== errors) throw new Error("@dbml/parse finds a different number of syntax errors");
   checkFileKindStub(broken);
-  describe(`diagnose: ${schema.split("\n").length}-line schema, valid`, () => {
+  describe(`diagnose: ~${SIZES[SIZES.length - 1]}-line schema, valid`, () => {
     bench("@parser-kit/dbml diagnose", () => {
       dbml.diagnose(schema);
     });
@@ -69,7 +70,7 @@ for (const schema of SCHEMAS) {
       dbml.parse(schema);
     });
   });
-  describe(`diagnose: ${broken.split("\n").length}-line schema, ${errors} syntax errors`, () => {
+  describe(`diagnose: ~${SIZES[SIZES.length - 1]}-line schema with syntax errors`, () => {
     bench("@parser-kit/dbml diagnose", () => {
       dbml.diagnose(broken);
     });
@@ -80,7 +81,7 @@ for (const schema of SCHEMAS) {
 }
 
 // --- long tokens ---
-describe(`one ${kb(LONG_NOTE).toFixed(0)} KB note string`, () => {
+describe("one long note string", () => {
   bench("@parser-kit/dbml", () => {
     dbml.parse(LONG_NOTE);
   });
@@ -88,7 +89,7 @@ describe(`one ${kb(LONG_NOTE).toFixed(0)} KB note string`, () => {
     incumbentParse(LONG_NOTE);
   });
 });
-describe(`one ${kb(LONG_EXPRESSION).toFixed(0)} KB backtick expression`, () => {
+describe("one long backtick expression", () => {
   bench("@parser-kit/dbml", () => {
     dbml.parse(LONG_EXPRESSION);
   });

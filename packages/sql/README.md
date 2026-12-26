@@ -5,7 +5,7 @@
 A fast, typed SQL parser for JavaScript and TypeScript, built with [`@parser-kit/core`](https://www.npmjs.com/package/@parser-kit/core). Its first dialect is **PostgreSQL 17**; more dialects are planned. It turns SQL into a span-annotated AST with exported TypeScript types, reads whole psql and pg_dump scripts, and can recover from errors for editor tooling.
 
 - **Nearly all of PostgreSQL 17.** It accepts 605 of the 610 statements in the [coverage battery](#compared-with-node-sql-parser) (node-sql-parser: 235), and every statement in the [pg_dump corpus](#pg_dump-corpus). See [PostgreSQL coverage](#postgresql-coverage) for what is still missing.
-- **Fast.** 2–5.5× faster than [`node-sql-parser`](https://www.npmjs.com/package/node-sql-parser) on most [benchmarks](#benchmarks) (about even on a bulk `INSERT`), measured only on input both parsers accept.
+- **Fast.** 2–8× faster than [`node-sql-parser`](https://www.npmjs.com/package/node-sql-parser) at parsing on most [benchmarks](#benchmarks) (1.1–1.3× on a bulk `INSERT`), measured only on input both parsers accept.
 - **Typed.** Every node is a discriminated union member (`Stmt`, `Query`, `Expr`, …), exported for `switch (node.kind)`.
 - **Prints back to SQL.** `postgres.stringify` turns any tree, parsed or built by hand, back into PostgreSQL, on one line or laid out for a line width, and the output parses back to the same tree. See [Printing SQL](#printing-sql).
 - **Formats SQL, comments kept.** `postgres.format` reformats a script's text and keeps every comment. See [Formatting SQL](#formatting-sql).
@@ -624,46 +624,46 @@ These breaks landed before the first npm release, most of them while the grammar
 
 ## Benchmarks
 
-Three bench files compare @parser-kit/sql with node-sql-parser 5.1.0 in PostgreSQL mode. **Every head-to-head group uses only input both parsers accept,** except the malformed-input group, whose inputs both parsers reject. `postgres.workloads.bench.ts` checks this at load time and refuses to run if either parser rejects a workload. PostgreSQL syntax that node-sql-parser rejects (`DELETE … RETURNING`, `FOR UPDATE SKIP LOCKED`, `ALTER TABLE … RENAME COLUMN`, …) is left out of the comparisons. A real application's SQL would include some of it.
+Three bench files compare @parser-kit/sql's parsing with node-sql-parser 5.1.0 in PostgreSQL mode, and a fourth (`stringify.bench.ts`) its printing with `sqlify`. **Every head-to-head group uses only input both parsers accept,** except the malformed-input group, whose inputs both parsers reject. `postgres.workloads.bench.ts` checks this at load time and refuses to run if either parser rejects a workload. PostgreSQL syntax that node-sql-parser rejects (`DELETE … RETURNING`, `FOR UPDATE SKIP LOCKED`, `ALTER TABLE … RENAME COLUMN`, …) is left out of the comparisons. A real application's SQL would include some of it.
 
 ### Real-world workloads (`postgres.workloads.bench.ts`)
 
 | Workload | @parser-kit/sql ops/s | mean | node-sql-parser ops/s | mean | Relative |
 |---|---:|---:|---:|---:|---|
-| OLTP mix: 16 statements, one `parse` call each | 1,651 | 0.61 ms | 465 | 2.15 ms | @parser-kit/sql 3.55× faster |
-| Analytics report: 2 CTEs, 3 window functions, 3 joins, `CASE` | 2,285 | 0.44 ms | 800 | 1.25 ms | @parser-kit/sql 2.86× faster |
-| Migration script: 19 DDL statements in one 1.6 KB file | 1,898 | 0.53 ms | 559 | 1.79 ms | @parser-kit/sql 3.40× faster |
-| Bulk `INSERT`: 10,000 rows of 5 values, 406.5 KB | 4.92 | 203 ms | 4.62 | 216 ms | @parser-kit/sql 1.06× faster |
-| Wide `SELECT`: 1,000 columns, 21.3 KB | 90.5 | 11.1 ms | 29.8 | 33.6 ms | @parser-kit/sql 3.04× faster |
-| Malformed input: 8 statements, every one throws | 6,769 | 0.15 ms | 1,219 | 0.82 ms | @parser-kit/sql 5.55× faster |
+| OLTP mix: 16 statements, one `parse` call each | 1,052–1,185 | 0.84–0.95 ms | 255–290 | 3.45–3.92 ms | @parser-kit/sql 3.9–4.2× faster |
+| Analytics report: 2 CTEs, 3 window functions, 3 joins, `CASE` | 1,344–1,795 | 0.56–0.74 ms | 494–562 | 1.78–2.02 ms | @parser-kit/sql 2.4–3.6× faster |
+| Migration script: 19 DDL statements in one 1.6 KB file | 1,404–1,619 | 0.62–0.71 ms | 311–409 | 2.45–3.22 ms | @parser-kit/sql 4.0–4.5× faster |
+| Bulk `INSERT`: 10,000 rows of 5 values, 406.5 KB | 3.55–3.89 | 257–282 ms | 2.85–3.35 | 299–351 ms | @parser-kit/sql 1.1–1.3× faster |
+| Wide `SELECT`: 1,000 columns, 21.3 KB | 52.5–70.9 | 14.1–19.0 ms | 16.0–21.0 | 47.6–62.4 ms | @parser-kit/sql 3.2–3.4× faster |
+| Malformed input: 8 statements, every one throws | 4,267–4,917 | 0.20–0.23 ms | 543–806 | 1.24–1.84 ms | @parser-kit/sql 5.4–7.9× faster |
 
-The bulk `INSERT` is the closest workload. Nearly all of that input is literals and commas, so the work is per token. @parser-kit/sql costs roughly 20 µs per 5-value row, and the cost is linear in the row count. Both parsers had ±7–8% variance on this row, and an earlier recording had node-sql-parser 1.29× ahead, so treat it as roughly even. Malformed input shows the widest gap.
+The bulk `INSERT` is the closest workload. Nearly all of that input is literals and commas, so the work is per token. @parser-kit/sql costs roughly 26–28 µs per 5-value row at 10,000 rows. Malformed input shows the widest gap.
 
 ### Statement corpus and large files
 
 | Group | @parser-kit/sql ops/s | node-sql-parser ops/s | Relative |
 |---|---:|---:|---|
-| Whole shared corpus (28 statements) | 1,235 | 371 | 3.33× |
-| `select` (5) | 12,562 | 3,647 | 3.44× |
-| `select-adv` (4) | 9,911 | 2,574 | 3.85× |
-| `cte` (2) | 23,578 | 10,969 | 2.15× |
-| `dml` (4) | 11,102 | 5,657 | 1.96× |
-| `ddl` (6) | 8,251 | 2,222 | 3.71× |
-| `expr` (7) | 8,102 | 2,025 | 4.00× |
-| 64 KB file (1,722 statements) | 26.3 | 8.78 | 3.00× |
-| 256 KB file (6,889 statements) | 6.95 | 2.10 | 3.31× |
-| 1 MB file (27,557 statements) | 1.77 | 0.53 | 3.36× |
-| pagila schema dump (388 statements) | 77.6 | — | @parser-kit/sql only |
+| Whole shared corpus (28 statements) | 725–950 | 204–261 | 3.2–3.6× |
+| `select` (5) | 5,496–8,717 | 1,735–2,607 | 3.1–3.3× |
+| `select-adv` (4) | 5,406–7,139 | 1,302–1,730 | 4.0–5.5× |
+| `cte` (2) | 14,091–16,680 | 4,509–6,380 | 2.6–3.7× |
+| `dml` (4) | 6,064–7,168 | 2,770–3,569 | 2.0–2.6× |
+| `ddl` (6) | 4,009–5,747 | 939–1,568 | 3.7–4.3× |
+| `expr` (7) | 3,275–5,041 | 813–1,327 | 3.4–5.7× |
+| 64 KB file (1,722 statements) | 16.9–19.5 | 4.05–6.13 | 2.8–4.8× |
+| 256 KB file (6,889 statements) | 5.04–5.09 | 1.38–1.53 | 3.3–3.7× |
+| 1 MB file (27,557 statements) | 0.95–1.34 | 0.30–0.37 | 3.0–3.9× |
+| pagila schema dump (388 statements) | 49.4–59.4 | — | @parser-kit/sql only |
 
 "Relative" is @parser-kit/sql's speed-up over node-sql-parser. `postgres.large.bench.ts` also has a group for @parser-kit/sql alone that parses the pagila schema dump statement by statement. node-sql-parser rejects most pg_dump DDL, so there is no comparison.
 
 ### Methodology
 
-- These are [vitest bench](https://vitest.dev/guide/features.html#benchmarking) (tinybench) results: ops/s is iterations of the whole group body per second, and mean is the time per iteration.
+- These are [vitest bench](https://vitest.dev/guide/features.html#benchmarking) (tinybench) results: ops/s is iterations of the whole group body per second, and mean is the time per iteration. Each range covers three runs.
 - Each workload is built once at module load. Generated inputs are deterministic (no `Math.random`), so every run parses identical text.
 - Both parsers are called the way an application would call them: `postgres.parse(sql)` against `new Parser().astify(sql, { database: "PostgreSQL" })`, with one `Parser` instance reused.
-- **Recorded on:** 2026-11-20, with Node 22.23.5, vitest 3.2.7 and node-sql-parser 5.1.0. The machine was a Linux container with 4 vCPUs (Intel Xeon @ 2.30 GHz) and 15 GB RAM.
-- The run was one `pnpm bench:save` with nothing else running. **The numbers are noisy.** Absolute ops/s move a lot between machines and runs (this run's machine was 2–3.5× faster than the previous recording's for both parsers), so compare the ratios, not raw ops/s across runs. Variance (`rme`) stayed within ±4% for most groups. The bulk `INSERT` (±8% and ±7%) and node-sql-parser's 256 KB file (±6%) were the noisiest.
+- **Recorded on:** 2026-12-25, with Node 22.24.0, vitest 3.2.7 and node-sql-parser 5.1.0. The machine was a shared Linux cloud container with 4 vCPUs (Intel Xeon @ 2.10 GHz) and 15 GB RAM, with nothing else running.
+- **The numbers are noisy.** Absolute ops/s move between machines and runs, so compare the ratios, not raw ops/s across runs.
 
 ### Running them
 
@@ -676,7 +676,7 @@ pnpm bench:compare                                                       # diff 
 pnpm bench:save                                                          # re-record bench-baseline.json
 ```
 
-The committed `bench-baseline.json` covers every bench file: the per-construct corpus, the large files, the pagila dump and the workloads. It was recorded in the same run as the tables above (its keys were renamed, not re-measured, when the bench files took the `postgres` name), so `bench:compare` shows a delta for every group. Benchmarks don't run in CI.
+The committed `bench-baseline.json` covers every bench file: the per-construct corpus, the large files, the pagila dump, the workloads and printing (`stringify.bench.ts`), as well as the dbml benches and core's renderer. It is the second of the three runs behind the tables above, so `bench:compare` shows a delta for every group. Group names carry no counts or measured sizes, so a corpus change keeps their rows. Benchmarks don't run in CI.
 
 ## Using with AI coding agents
 
@@ -696,6 +696,6 @@ Run everything from the repository root (`pnpm test`, `pnpm types:check`, `pnpm 
 - **Tests first, at the level the change lives.** New syntax gets a `describe` block in `test/postgres.test.ts` asserting the span-stripped AST with `toEqual`, plus the error message for the nearest malformed input.
 - **Follow the [AST conventions](#ast-conventions).** A new field is optional and left out when absent, so trees for input that doesn't use the construct stay byte-identical.
 - **Prove new keywords stay unreserved.** PostgreSQL leaves most keywords usable as names, and so does this grammar: only the words in `RESERVED` are refused as bare names. Every feature that matches a new word by value comes with a "keeps … unreserved as names and aliases" test showing the word still works as a column, table and alias (for example `SELECT rows, ordinality FROM t AS rows;`). Don't add to `RESERVED` to make a parse work.
-- **Pin observable output in the parity golden.** `parity.test.ts` serialises the full AST, spans included, for every `corpus.ts` row and the `SUPPLEMENTAL` / `MULTI_LINE` / `LEXER_EDGE_CASES` lists in `parity-corpus.ts`, plus `diagnose()` output for `MALFORMED`. New node shapes go in `SUPPLEMENTAL`, not `corpus.ts`. `stringify.test.ts` reads the same rows (and the accepted `pg-coverage.ts` ones), so a new row is round-tripped through the printer too, and a new `corpus.ts` or `SUPPLEMENTAL` row of a printed statement family moves its `stringify.<family>.golden.sql`. The benchmark's group names count the corpus's shared rows, and `bench-baseline.json` keys on those names, so a new `pg: true` corpus row renames them and silently disconnects `pnpm bench:compare`. When output is *meant* to move, regenerate with `pnpm test -- -u` (the `--` matters) and call the diff out in review. Never regenerate to make a refactor pass.
+- **Pin observable output in the parity golden.** `parity.test.ts` serialises the full AST, spans included, for every `corpus.ts` row and the `SUPPLEMENTAL` / `MULTI_LINE` / `LEXER_EDGE_CASES` lists in `parity-corpus.ts`, plus `diagnose()` output for `MALFORMED`. New node shapes go in `SUPPLEMENTAL`, not `corpus.ts`. `stringify.test.ts` reads the same rows (and the accepted `pg-coverage.ts` ones), so a new row is round-tripped through the printer too, and a new `corpus.ts` or `SUPPLEMENTAL` row of a printed statement family moves its `stringify.<family>.golden.sql`. The benchmark times the corpus's shared rows, so a new `pg: true` corpus row changes what it measures: `pnpm bench:compare` shows that as a delta until `bench-baseline.json` is refreshed. When output is *meant* to move, regenerate with `pnpm test -- -u` (the `--` matters) and call the diff out in review. Never regenerate to make a refactor pass.
 - **Update the coverage battery.** If a change makes a `pg-coverage.ts` statement parse (or stop parsing), `pg-coverage.test.ts` fails with an `expected -> actual` line per moved row. Update the row's bucket, re-print the table with `PG_COVERAGE_REPORT=1`, and update the numbers in this README. Update the "Not yet supported", "Known wrong ASTs" and "Accepted, but PostgreSQL rejects" lists too, and add any input that stops parsing to "Behaviour changes". No test pins those lists, but `libpg-query.differential.test.ts` fails on any corpus input whose acceptance differs from PostgreSQL's and isn't in its `PARSER_DIFFERENCES`, so a statement that starts or stops parsing adds or removes an entry there.
 - **Update the pg_dump corpus.** If a change makes a dump statement parse (or stop parsing), `pg-dump-corpus.test.ts` fails the same way. Regenerate `pg-dump-corpus.ts` with `PG_DUMP_CORPUS_WRITE=1`, check that no row moved to `fail`, and update the [pg_dump corpus](#pg_dump-corpus) table from `PG_DUMP_CORPUS_REPORT=1`.
