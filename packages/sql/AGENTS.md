@@ -30,8 +30,13 @@ internals and grammar-authoring gotchas.
   family machinery (`defineFamily` typed per dialect through `DefineFamily`,
   `handlersOf`, the `KindsOf` / `Shared` exclusivity types) and
   `print/layout.ts` `layoutFor` (width and indent to a layout).
-  `test/shared-lexer.test.ts` and `test/shared-print.test.ts` pin their
-  contracts.
+  `grammar/helpers.ts` holds grammar helpers that build no AST node: `many`
+  (zero or more, no recovery), `fixedFirst` (a first set built once, for Pratt
+  groups), `cutTable` (a Pratt table cut at a binding power) and the keyword
+  dispatch maps (`dispatch`, `lookup`, `joinExpected`, `keyList`,
+  `dispatchFirst`), each generic over the dialect's token type.
+  `test/shared-lexer.test.ts`, `test/shared-print.test.ts` and
+  `test/shared-grammar.test.ts` pin their contracts.
 - `src/postgres/` — the PostgreSQL dialect: `lexer.ts` (tokens, folding,
   strings, psql script lexers), `grammar.ts` (AST types, reserved words, the
   Pratt table, one rule per statement, the two root grammars), `ast.ts` (the
