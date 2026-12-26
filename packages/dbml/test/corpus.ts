@@ -3730,6 +3730,34 @@ records k(id, n_id) {
 `,
   },
   {
+    name: "trailing empty fields in ref and primary key columns",
+    dbml: `Table a {
+  id int [pk]
+}
+Table b {
+  id int [pk]
+  a_id int [ref: > a.id]
+}
+Table c {
+  x int
+  id int [pk]
+}
+records a(id) {
+  1
+}
+records b(id, a_id) {
+  1, 1
+  2,
+  3,
+}
+records c(x, id) {
+  1, 1
+  2,
+  3,
+}
+`,
+  },
+  {
     name: "keys on dates, enums and defaults",
     dbml: `Enum e {
   a
