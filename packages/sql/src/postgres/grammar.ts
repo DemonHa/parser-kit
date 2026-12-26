@@ -39,7 +39,14 @@ import {
   type DispatchMap as SharedDispatchMap,
   type PrattTable as SharedPrattTable,
 } from "../shared/grammar/helpers";
-import { copyDataError, routineDepth, type SqlTokenType, sqlParseLexer, sqlScriptParseLexer } from "./lexer";
+import {
+  copyDataError,
+  routineDepth,
+  ruleParenDepth,
+  type SqlTokenType,
+  sqlParseLexer,
+  sqlScriptParseLexer,
+} from "./lexer";
 
 // This grammar parses a slice of PostgreSQL DDL — CREATE [TEMP | UNLOGGED] TABLE (incl. TABLE AS,
 // LIKE, INHERITS and the WITH / ON COMMIT / TABLESPACE clauses) / INDEX / TYPE
@@ -1529,6 +1536,39 @@ export type TriggerEvent = { event: "insert" | "update" | "delete" | "truncate";
 // One `{OLD | NEW} TABLE [AS] name` transition relation of REFERENCING.
 export type TriggerTransition = { kind: "old" | "new"; name: string };
 
+// `CREATE [OR REPLACE] RULE name AS ON event TO table [WHERE cond] DO [ALSO |
+// INSTEAD] {NOTHING | action | (action; …)}`. ALSO and no word share
+// `instead: false`; NOTHING, `()` and `(;)` share `actions: []`, as in PG's
+// tree. An action is PG's RuleActionStmt: a query, INSERT, UPDATE, DELETE or
+// NOTIFY.
+export type RuleAction = Query | Insert | Update | Delete | Notify;
+export type CreateRule = {
+  kind: "createRule";
+  orReplace: boolean;
+  name: string;
+  event: "select" | "insert" | "update" | "delete";
+  table: string[];
+  where: Expr | null;
+  instead: boolean;
+  actions: RuleAction[];
+  span: Span;
+};
+
+// `CREATE [OR REPLACE] TRANSFORM FOR type LANGUAGE lang ({FROM | TO} SQL WITH
+// FUNCTION fn[(args)][, …])`: each function present only when written, at
+// least one of them. The written order isn't kept, as in PG's tree. `args` is
+// null when no argument list is written.
+export type TransformFunction = { name: string[]; args: FunctionArg[] | null };
+export type CreateTransform = {
+  kind: "createTransform";
+  orReplace: boolean;
+  type: ColType;
+  language: string;
+  fromSql?: TransformFunction;
+  toSql?: TransformFunction;
+  span: Span;
+};
+
 // `CREATE [OR REPLACE] TRIGGER name {BEFORE|AFTER|INSTEAD OF} event [OR …] ON
 // table [REFERENCING transition …] [FOR [EACH] {ROW|STATEMENT}] [WHEN (cond)]
 // EXECUTE {FUNCTION|PROCEDURE} fn(args)`, or `CREATE CONSTRAINT TRIGGER name
@@ -2095,6 +2135,8 @@ export type Stmt =
   | CreateProcedure
   | CreateAggregate
   | CreateTrigger
+  | CreateRule
+  | CreateTransform
   | CreateCast
   | CreateCollation
   | CreateConversion
@@ -2230,7 +2272,7 @@ export type Stmt =
   // - `signatures` (FUNCTION / PROCEDURE / ROUTINE / AGGREGATE): one entry per
   //   name, null where a function, procedure or routine name carries no
   //   argument list;
-  // - `table` (TRIGGER, POLICY): the `ON table` the object belongs to;
+  // - `table` (TRIGGER, POLICY, RULE): the `ON table` the object belongs to;
   // - `force` (DATABASE): present, as true, only when `(FORCE)` is written;
   // - `operands` (OPERATOR): one `(left, right)` pair per name, null where NONE
   //   stands;
@@ -2243,7 +2285,9 @@ export type Stmt =
   //   type spelling no dotted name can hold (`int[]`, `double precision`,
   //   `setof int`), its `names` entry then empty and its `quoted` entry null
   //   (a quoted keyword type inside it is marked on the type itself), null
-  //   elsewhere; present only when some name is one.
+  //   elsewhere; present only when some name is one;
+  // - `type` and `language` (TRANSFORM): its `FOR type LANGUAGE lang`, with
+  //   `names` empty.
   | {
       kind: "drop";
       objectType: string;
@@ -2260,6 +2304,8 @@ export type Stmt =
       target?: ColType;
       quoted?: (true | null)[];
       types?: (ColType | null)[];
+      type?: ColType;
+      language?: string;
       span: Span;
     }
   // `TRUNCATE [TABLE] {[ONLY] name [*] | ONLY (name)}[, …]
@@ -8419,6 +8465,143 @@ function skipBodyStatement(ctx: ParseContext<SqlTokenType>, level: number): bool
   }
 }
 
+// --- CREATE RULE and CREATE TRANSFORM ---
+
+const RULE_EVENTS = ["select", "insert", "update", "delete"] as const;
+const RULE_ACTION_LEADS = ["select", "values", "table", "with", "insert", "update", "delete", "notify", "("];
+const isQueryNode = (node: Stmt): node is Query =>
+  node.kind === "select" || node.kind === "values" || node.kind === "tableCmd" || node.kind === "setOp";
+
+// The rest of CREATE [OR REPLACE] RULE once RULE is consumed (see CreateRule).
+function parseRuleBody(ctx: ParseContext<SqlTokenType>, start: Position, orReplace: boolean): Stmt {
+  const name = ctx.parse(nameWord);
+  ctx.parse(kwseq("as", "on"));
+  const at = ctx.peek();
+  const event = RULE_EVENTS.find((e) => at?.type === "ident" && at.value === e);
+  if (event === undefined) ctx.croak(`Expected ${quoteList([...RULE_EVENTS])} but found ${describeFound(at)}`);
+  ctx.next(); // the event
+  ctx.parse(kw("to"));
+  const table = ctx.parse(qualName);
+  const where = ctx.eat("ident", "where") !== null ? ctx.parse(expression) : null;
+  ctx.parse(kw("do"));
+  const instead = ctx.eat("ident", "instead") !== null;
+  if (!instead) ctx.eat("ident", "also");
+  let actions: RuleAction[];
+  if (ctx.eat("ident", "nothing") !== null) actions = [];
+  else if (ctx.is("punc", "(")) actions = parseRuleActionList(ctx);
+  else if (!isRuleActionLead(ctx.peek())) {
+    return ctx.croak(`Expected ${quoteList(["nothing", ...RULE_ACTION_LEADS])} but found ${describeFound(ctx.peek())}`);
+  } else actions = [parseRuleAction(ctx)];
+  return { kind: "createRule", orReplace, name, event, table, where, instead, actions, span: ctx.spanFrom(start) };
+}
+
+const isRuleActionLead = (tok: Token<SqlTokenType> | null): boolean =>
+  tok !== null &&
+  (tok.type === "ident" ? RULE_ACTION_LEADS.includes(tok.value) : tok.type === "punc" && tok.value === "(");
+
+// One action: NOTIFY, or a query, INSERT, UPDATE or DELETE (each with WITH).
+// MERGE, which dmlStatement also reads, is refused.
+function parseRuleAction(ctx: ParseContext<SqlTokenType>): RuleAction {
+  if (ctx.is("ident", "notify")) return ctx.parse(notifyStmt) as Notify;
+  if (!isRuleActionLead(ctx.peek())) {
+    ctx.croak(`Expected ${quoteList(RULE_ACTION_LEADS)} but found ${describeFound(ctx.peek())}`);
+  }
+  const start = ctx.position();
+  const node = ctx.parse(dmlStatement);
+  if (node.kind === "merge") ctx.croak("MERGE is not a rule action", start, ctx.lastEnd());
+  return node as RuleAction;
+}
+
+// `( action; … )`: the list reads its own `;`s, empty ones dropped. Under
+// diagnose(), an error in an action is reported and reading resumes after it,
+// resynced by the depth the lexer records in a RULE statement
+// (ruleParenDepth): at the next `;` of the list's own depth, or before its
+// `)`. Without that record (the tracker didn't see the RULE lead), the error
+// is left to the statement's recovery. A one-query list that goes on as a
+// query (`(SELECT 1) UNION SELECT 2`) is that query, as in PG.
+function parseRuleActionList(ctx: ParseContext<SqlTokenType>): RuleAction[] {
+  const open = ctx.next()!; // "("
+  const depth = ruleParenDepth(open);
+  bodyCut = null;
+  const actions: RuleAction[] = [];
+  for (;;) {
+    try {
+      if (ctx.eat("punc", ")") !== null) break;
+      if (ctx.eat("punc", ";") !== null) continue;
+      actions.push(parseRuleAction(ctx));
+      if (!ctx.is("punc", ")") && ctx.eat("punc", ";") === null) {
+        ctx.croak(`Expected ";" or ")" but found ${describeFound(ctx.peek())}`);
+      }
+    } catch (error) {
+      if (!(error instanceof ParseError) || depth === undefined || !ctx.report(error)) throw error;
+      if (!skipRuleAction(ctx, depth)) {
+        bodyCut = ctx.peek() ?? END_OF_INPUT;
+        return actions;
+      }
+    }
+  }
+  const only = actions[0];
+  if (actions.length === 1 && only !== undefined && isQueryNode(only)) {
+    const next = ctx.peek();
+    if (next !== null && next.type === "ident" && QUERY_TAIL_WORDS.has(next.value)) {
+      const intersected = parseSetOpLevel(ctx, INTERSECT_WORDS, (c) => c.parse(selectTerm), only);
+      const body = parseSetOpLevel(ctx, UNION_EXCEPT_WORDS, intersectLevel, intersected);
+      const tail = parseQueryTail(ctx);
+      return [tail === null ? body : insertQueryTail(ctx, body, tail)];
+    }
+  }
+  return actions;
+}
+
+// Skips the rest of a broken action in a rule's list opened at `depth`:
+// through the `;` that ends it, or up to the `)` that closes the list. False
+// when the input runs out first (end of input, or a meta-command line). Lexer
+// errors on the way are reported, as recover() does.
+function skipRuleAction(ctx: ParseContext<SqlTokenType>, depth: number): boolean {
+  for (;;) {
+    let tok: Token<SqlTokenType> | null;
+    try {
+      tok = ctx.peek();
+    } catch (error) {
+      if (!(error instanceof ParseError) || !ctx.report(error)) throw error;
+      continue;
+    }
+    if (tok === null || tok.type === "psqlmeta") return false;
+    if (tok.type === "punc" && tok.value === ")" && ruleParenDepth(tok) === depth) return true;
+    ctx.next();
+    if (tok.type === "punc" && tok.value === ";" && ruleParenDepth(tok) === depth + 1) return true;
+  }
+}
+
+// The rest of CREATE [OR REPLACE] TRANSFORM once TRANSFORM is consumed (see
+// CreateTransform). The second element, if any, is the other direction.
+function parseTransformBody(ctx: ParseContext<SqlTokenType>, start: Position, orReplace: boolean): Stmt {
+  ctx.parse(kw("for"));
+  const type = ctx.parse(typeRef);
+  ctx.parse(kw("language"));
+  const language = ctx.parse(nameWord);
+  ctx.parse(punc("("));
+  const fns: { fromSql?: TransformFunction; toSql?: TransformFunction } = {};
+  let first: "from" | "to" | null = null;
+  do {
+    let dir: "from" | "to";
+    if (first === null) {
+      if (ctx.eat("ident", "from") !== null) dir = "from";
+      else if (ctx.eat("ident", "to") !== null) dir = "to";
+      else return ctx.croak(`Expected "from" or "to" but found ${describeFound(ctx.peek())}`);
+      first = dir;
+    } else {
+      dir = first === "from" ? "to" : "from";
+      ctx.parse(kw(dir));
+    }
+    ctx.parse(kwseq("sql", "with", "function"));
+    const { name, signature } = ctx.parse(routineRef);
+    fns[dir === "from" ? "fromSql" : "toSql"] = { name, args: signature?.args ?? null };
+  } while (fns.fromSql === undefined || fns.toSql === undefined ? ctx.eat("punc", ",") !== null : false);
+  expectClose(ctx);
+  return { kind: "createTransform", orReplace, type, language, ...fns, span: ctx.spanFrom(start) };
+}
+
 // `( NAME [= value] , … )` — the aggregate definition list. `value` is a type/
 // function-name (typeRef) or a literal (string/number), or null for a bare flag.
 function parseAggregateOptions(ctx: ParseContext<SqlTokenType>): AggregateOption[] {
@@ -8750,6 +8933,8 @@ const REPLACEABLE_CREATE: DispatchMap<Stmt, [Position, boolean]> = {
   language: { parse: (ctx, start, orReplace) => parseLanguageBody(ctx, start, orReplace, "language") },
   trusted: { parse: (ctx, start, orReplace) => parseLanguageBody(ctx, start, orReplace, "trusted") },
   procedural: { parse: (ctx, start, orReplace) => parseLanguageBody(ctx, start, orReplace, "procedural") },
+  rule: { parse: (ctx, start, orReplace) => parseRuleBody(ctx, start, orReplace) },
+  transform: { parse: (ctx, start, orReplace) => parseTransformBody(ctx, start, orReplace) },
 };
 
 // PLAIN_CREATE is reached through an `oneOf`-shaped message, REPLACEABLE_CREATE
@@ -8790,7 +8975,7 @@ for (const target of SCHEMA_REPLACEABLE_TARGETS) {
 
 // After CREATE: an optional `OR REPLACE`, then one of the objects that permit it
 // (VIEW / MATERIALIZED VIEW / FUNCTION / PROCEDURE / AGGREGATE / TRIGGER /
-// [TRUSTED] [PROCEDURAL] LANGUAGE) — or, with no such prefix, one of the
+// [TRUSTED] [PROCEDURAL] LANGUAGE / RULE / TRANSFORM) — or, with no such prefix, one of the
 // remaining keyword-led targets (TABLE / [UNIQUE] INDEX / TYPE / SEQUENCE /
 // DOMAIN / DATABASE / SCHEMA / EXTENSION / TABLESPACE / ROLE / USER / POLICY /
 // PUBLICATION / SUBSCRIPTION, and CAST, COLLATION, CONVERSION, OPERATOR and the
@@ -11694,7 +11879,17 @@ const dropNode = (
   fields: Pick<DropStmt, "concurrently" | "ifExists" | "names" | "behavior">,
   extra: Pick<
     DropStmt,
-    "signatures" | "table" | "force" | "operands" | "using" | "source" | "target" | "quoted" | "types"
+    | "signatures"
+    | "table"
+    | "force"
+    | "operands"
+    | "using"
+    | "source"
+    | "target"
+    | "quoted"
+    | "types"
+    | "type"
+    | "language"
   > = {},
 ): Stmt => ({ kind: "drop", objectType, ...fields, ...extra, span: ctx.spanFrom(start) });
 
@@ -11840,6 +12035,21 @@ const DROP_TARGETS: DispatchMap<Stmt, [Position]> = {
     },
   },
   policy: onTableDrop("policy"),
+  rule: onTableDrop("rule"),
+  // `DROP TRANSFORM [IF EXISTS] FOR type LANGUAGE lang [CASCADE | RESTRICT]`.
+  transform: {
+    parse: (ctx, start) => {
+      ctx.next(); // TRANSFORM
+      const ifExists = parseIfExists(ctx);
+      ctx.parse(kw("for"));
+      const type = ctx.parse(typeRef);
+      ctx.parse(kw("language"));
+      const language = ctx.parse(nameWord);
+      const behavior = ctx.parse(dropBehavior);
+      const fields = { concurrently: false, ifExists, names: [], behavior };
+      return dropNode(ctx, start, "transform", fields, { type, language });
+    },
+  },
   publication: listDrop("publication", unqualName),
   // `DROP SUBSCRIPTION [IF EXISTS] name [CASCADE|RESTRICT]` — one subscription.
   subscription: {

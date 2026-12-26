@@ -886,22 +886,61 @@ const routineDepths = new WeakMap<Token<SqlTokenType>, number>();
 /** How many routine-body blocks are open after `token`, by psql's heuristic. */
 export const routineDepth = (token: Token<SqlTokenType>): number => routineDepths.get(token) ?? 0;
 
+// --- rule action lists ---
+// A `CREATE [OR REPLACE] RULE … DO ( …; … )` action list holds `;`s that don't
+// end the statement: psql ends a statement only at a `;` outside parentheses.
+// In a statement the tracker sees led by those words, it records each token's
+// parenthesis depth (outside a `(` or `)`, inside for any other token), which
+// the grammar's recovery inside the list resyncs by, and a `;` inside
+// parentheses neither resets the tracker nor ends the statement for the script
+// lexer's COPY framing. Scoped to RULE, as the routine heuristic is to CREATE
+// FUNCTION / PROCEDURE; psql itself ignores such a `;` in every statement.
+const ruleParenDepths = new WeakMap<Token<SqlTokenType>, number>();
+/** `token`'s parenthesis depth in a statement led by CREATE [OR REPLACE] RULE; undefined in any other. */
+export const ruleParenDepth = (token: Token<SqlTokenType>): number | undefined => ruleParenDepths.get(token);
+const RULE_LEADS: readonly (readonly string[])[] = [
+  ["create", "rule"],
+  ["create", "or", "replace", "rule"],
+];
+
 // Feeds the heuristic one token at a time, recording and returning the
 // depth after each. `heads` holds the first letters of the statement's
 // leading words that are among psql's five, "" for any other.
 const routineTracker = () => {
   let heads: string[] = [];
+  // The statement's leading words in full, up to four, and whether they lead a RULE.
+  let words: string[] = [];
+  let rule = false;
   let depth = 0;
   let parens = 0;
   const observe = (token: Token<SqlTokenType>): number => {
-    if (token.type === "psqlmeta" || (token.type === "punc" && token.value === ";" && depth === 0)) {
+    const semicolon = token.type === "punc" && token.value === ";";
+    if (rule && semicolon && parens > 0 && token.type !== "psqlmeta") {
+      // Inside a rule's parentheses: the list's own `;`.
+      ruleParenDepths.set(token, parens);
+      return depth;
+    }
+    if (token.type === "psqlmeta" || (semicolon && depth === 0)) {
       heads = [];
+      words = [];
+      rule = false;
       depth = parens = 0;
       return 0;
     }
-    if (token.type === "punc" && token.value === "(") parens++;
-    else if (token.type === "punc" && token.value === ")") parens = Math.max(0, parens - 1);
-    else if (token.type === "ident") {
+    if (token.type === "punc" && token.value === "(") {
+      if (rule) ruleParenDepths.set(token, parens);
+      parens++;
+    } else if (token.type === "punc" && token.value === ")") {
+      parens = Math.max(0, parens - 1);
+      if (rule) ruleParenDepths.set(token, parens);
+    } else if (rule) ruleParenDepths.set(token, parens);
+    if (token.type === "ident") {
+      if (words.length < 4) {
+        words.push(token.value);
+        if (!rule && RULE_LEADS.some((lead) => lead.length === words.length && lead.every((w, i) => w === words[i]))) {
+          rule = true;
+        }
+      }
       if (heads.length < 4) heads.push(ROUTINE_HEAD_WORDS.has(token.value) ? token.value[0]! : "");
       const routine =
         heads[0] === "c" &&
@@ -1099,7 +1138,7 @@ export const sqlScriptParseLexer: Lexer<SqlTokenType> = {
     let located = false;
     let copyIn = false;
     let dataPending = false;
-    // A `;` inside a routine body doesn't end the statement.
+    // A `;` inside a routine body or a rule's action list doesn't end the statement.
     const routine = routineTracker();
 
     const endStatement = () => {
@@ -1111,7 +1150,9 @@ export const sqlScriptParseLexer: Lexer<SqlTokenType> = {
     const track = (token: Token<SqlTokenType>) => {
       const inRoutine = routine.observe(token) > 0;
       if (token.type === "psqlmeta") return endStatement();
-      if (token.type === "punc" && token.value === ";" && !inRoutine) {
+      // A rule's list `;` is inside parentheses: it doesn't end the statement either.
+      const inRuleList = (ruleParenDepths.get(token) ?? 0) > 0;
+      if (token.type === "punc" && token.value === ";" && !inRoutine && !inRuleList) {
         dataPending = copyIn;
         return endStatement();
       }

@@ -18,6 +18,8 @@ export const COMMENT_CASES: string[] = [
   // Inside statements: between clauses and list items, and every other gap.
   "SELECT a, -- first\n  b /* second */, c\nFROM t -- the table\nWHERE x = 1 /* cond */\nORDER BY a; -- done",
   "INSERT INTO t (a, /* col */ b) VALUES (1, -- one\n 2) RETURNING *;",
+  // A rule's action list: its inner `;`s don't end the rule.
+  "-- before\nCREATE RULE r AS ON INSERT TO t DO ALSO (NOTIFY a; /* inner */ NOTIFY b); -- trailing\n-- next\nSELECT 1;",
   "UPDATE t SET a = 1, /* x */ b = 2 WHERE c; DELETE FROM t /* all */;",
   "WITH /* cte */ q AS (SELECT 1 -- inner\n) SELECT * FROM q;",
   "CREATE TABLE t (\n  id int PRIMARY KEY, -- the key\n  /* name */ name text NOT NULL\n);",
