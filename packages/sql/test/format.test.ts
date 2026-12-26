@@ -4,9 +4,11 @@ import * as entry from "../src/index";
 import * as postgresEntry from "../src/postgres/index";
 import * as parserEntry from "../src/postgres/parser";
 import { CORPUS } from "./corpus";
-import { COMMENT_CASES, commentTexts, DUMPS, LAYOUTS, problem, tree, withComments } from "./format-cases";
+import { COMMENT_CASES, commentTexts, DUMPS, LAYOUTS, tree } from "./format-cases";
+import { commentedPairs, formatInvariants, parsesScript, sameTrees } from "./harness/format";
 import { LEXER_EDGE_CASES, MULTI_LINE, SUPPLEMENTAL } from "./parity-corpus";
 import { PG_BATTERY } from "./pg-coverage";
+import { pg } from "./postgres-adapter";
 
 // `postgres.format`: text to text, keeping comments. Over the corpus, the
 // parity lists, the accepted coverage battery rows, the pg_dump fixtures and
@@ -21,14 +23,7 @@ import { PG_BATTERY } from "./pg-coverage";
 const { postgres } = postgresEntry;
 type FormatOptions = postgresEntry.FormatOptions;
 
-const parses = (text: string): boolean => {
-  try {
-    postgres.parseScript(text);
-    return true;
-  } catch {
-    return false;
-  }
-};
+const parses = (text: string): boolean => parsesScript(pg, text);
 
 const SOURCES = [
   ...new Set([
@@ -49,34 +44,27 @@ describe("postgres.format", () => {
   // One test per layout, so each stays well inside the default timeout.
   for (const options of LAYOUTS) {
     it(`keeps the script and every comment, and is idempotent, over the corpus and the comment cases with ${JSON.stringify(options)}`, () => {
-      const failures: string[] = [];
-      for (const text of [...SOURCES, ...COMMENT_CASES, ...DUMPS]) {
-        const found = problem(text, options);
-        if (found !== undefined) failures.push(found);
-      }
-      expect(failures).toEqual([]);
+      expect(formatInvariants(pg, [...SOURCES, ...COMMENT_CASES, ...DUMPS], options)).toEqual([]);
     });
   }
 
   // Sources that hold COPY rows lex the rows as SQL in `withComments`; those are left out.
-  const COMMENTED = [...SOURCES, ...COMMENT_CASES, ...DUMPS.map((dump) => dump.slice(0, 20_000))].flatMap((source) => {
-    const text = withComments(source);
-    return text !== null && parses(text) && parses(source) ? [{ source, text }] : [];
-  });
+  const COMMENTED = commentedPairs(pg, [...SOURCES, ...COMMENT_CASES, ...DUMPS.map((dump) => dump.slice(0, 20_000))]);
 
   it("parses a source with a comment before every token to the same script", () => {
     expect(COMMENTED.length).toBeGreaterThan(800);
-    for (const { source, text } of COMMENTED) expect(tree(text)).toStrictEqual(tree(source));
+    expect(sameTrees(pg, COMMENTED)).toEqual([]);
   });
 
   for (const options of [LAYOUTS[0]!, LAYOUTS[3]!]) {
     it(`does the same with a comment before every token with ${JSON.stringify(options)}`, () => {
-      const failures: string[] = [];
-      for (const { text } of COMMENTED) {
-        const found = problem(text, options);
-        if (found !== undefined) failures.push(found);
-      }
-      expect(failures).toEqual([]);
+      expect(
+        formatInvariants(
+          pg,
+          COMMENTED.map(({ text }) => text),
+          options,
+        ),
+      ).toEqual([]);
     });
   }
 

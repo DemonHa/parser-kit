@@ -1,22 +1,17 @@
 import { stripSpans } from "@parser-kit/core";
 import { type Printable, render } from "@parser-kit/core/print";
-import { fieldCoverage } from "@parser-kit/core/print/testing";
 import { describe, expect, it, vi } from "vitest";
 import type { Expr, Stmt } from "../src/postgres/ast";
 import { postgres } from "../src/postgres/index";
 import { printExpr } from "../src/postgres/print/expr";
 import { flat } from "../src/postgres/print/flat";
-import {
-  FAMILIES,
-  NotPrintableError,
-  printStatement,
-  type StringifyOptions,
-  stringify,
-} from "../src/postgres/print/index";
+import { FAMILIES, NotPrintableError, printStatement, stringify } from "../src/postgres/print/index";
 import { printFrom } from "../src/postgres/print/query";
 import { CORPUS } from "./corpus";
+import { collectPrintable, familyGolden, idempotent, parsesBack, printedCoverage } from "./harness/round-trip";
 import { LEXER_EDGE_CASES, MULTI_LINE, SUPPLEMENTAL } from "./parity-corpus";
 import { PG_BATTERY } from "./pg-coverage";
+import { pg } from "./postgres-adapter";
 import { DUMP_STATEMENTS as ALL_DUMP_STATEMENTS, FAMILY_CASES } from "./sources";
 import { STRINGIFY_OPTIONS, WIDTHS } from "./stringify-options";
 
@@ -79,36 +74,11 @@ for (const family of FAMILIES) {
   for (const kind of family.pending) FAMILY_OF.set(kind, family.name);
 }
 
-type Case = { source: string; stmt: Stmt };
-
-const printable: Case[] = [];
-const skipped = new Map<string, number>();
-for (const source of SOURCES) {
-  for (const stmt of postgres.parse(source)) {
-    try {
-      stringify(stmt);
-      printable.push({ source, stmt });
-    } catch (error) {
-      if (!(error instanceof NotPrintableError)) throw error;
-      // A data-modifying CTE body counts under the kind of its statement.
-      skipped.set(error.kind, (skipped.get(error.kind) ?? 0) + 1);
-    }
-  }
-}
-
-const roundTrip = (stmt: Stmt, options: StringifyOptions): unknown =>
-  stripSpans(postgres.parse(stringify(stmt, options)));
-
-// A failure line: the source, what was printed, and the first line of the error.
-const failure = (source: string, stmt: Stmt, options: StringifyOptions, error: unknown): string => {
-  let out: string;
-  try {
-    out = stringify(stmt, options);
-  } catch (e) {
-    out = `(threw ${String(e)})`;
-  }
-  return `${JSON.stringify(options)}: ${source}\n  printed: ${out}\n  ${String(error).split("\n")[0]}`;
-};
+// The runners are `harness/round-trip.ts`'s. A data-modifying CTE body that
+// isn't printable yet counts under the kind of its statement.
+const { printable, skipped } = collectPrintable<Stmt>(pg, SOURCES, (error) =>
+  error instanceof NotPrintableError ? error.kind : undefined,
+);
 
 describe("stringify round trips", () => {
   it("skips only the kinds a family doesn't print yet", () => {
@@ -124,28 +94,12 @@ describe("stringify round trips", () => {
 
   for (const o of STRINGIFY_OPTIONS) {
     it(`P1: parses back to the same tree with ${JSON.stringify({ ...o, width: String(o.width) })}`, () => {
-      const failures: string[] = [];
-      for (const { source, stmt } of printable) {
-        try {
-          expect(roundTrip(stmt, o)).toStrictEqual(stripSpans([stmt]));
-        } catch (error) {
-          failures.push(failure(source, stmt, o, error));
-        }
-      }
-      expect(failures).toEqual([]);
+      expect(parsesBack(pg, printable, o)).toEqual([]);
     });
   }
 
   it("P2: printing what it printed gives the same text", () => {
-    const failures: string[] = [];
-    for (const { source, stmt } of printable) {
-      for (const width of WIDTHS) {
-        const once = stringify(stmt, { width });
-        const twice = stringify(postgres.parse(once), { width });
-        if (twice !== once) failures.push(`width ${width}: ${source}\n  once:  ${once}\n  twice: ${twice}`);
-      }
-    }
-    expect(failures).toEqual([]);
+    expect(idempotent(pg, printable, WIDTHS)).toEqual([]);
   });
 
   // The one-line fast path lays out what the general renderer would.
@@ -163,10 +117,7 @@ describe("stringify round trips", () => {
     const own = pinned.filter(({ stmt }) => FAMILY_OF.get(stmt.kind) === family.name);
     if (own.length === 0) continue;
     it(`P3: pins the width-80 output of the ${family.name} statements`, async () => {
-      const out = own.map(
-        ({ source, stmt }) => `-- ${source.replace(/\n/g, "\n-- ")}\n${stringify(stmt, { width: 80 })}\n`,
-      );
-      await expect(out.join("\n")).toMatchFileSnapshot(`./stringify.${family.name}.golden.sql`);
+      await expect(familyGolden(pg, own)).toMatchFileSnapshot(`./stringify.${family.name}.golden.sql`);
     });
   }
 
@@ -184,9 +135,7 @@ describe("stringify round trips", () => {
       ...PRINTED_KINDS,
       ...Object.values(FAMILY_CASES).flatMap((family) => family.kinds),
     ];
-    const coverage = fieldCoverage({ key: "kind", kinds });
-    for (const { stmt } of printable) stringify(coverage.track(stmt));
-    expect(coverage.report()).toEqual({ kinds: [], fields: [] });
+    expect(printedCoverage(pg, printable, kinds)).toEqual({ kinds: [], fields: [] });
   });
 });
 
