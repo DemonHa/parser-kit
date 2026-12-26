@@ -758,11 +758,22 @@ SELECT 0 UNION (WITH b AS (SELECT 1) SELECT 1 INTERSECT SELECT 2);
 -- ((WITH a AS (SELECT 1) SELECT 1) UNION SELECT 2) UNION SELECT 3
 (WITH a AS (SELECT 1) SELECT 1) UNION SELECT 2 UNION SELECT 3;
 
--- SELECT a FROM t GROUP BY GROUPING SETS ((rollup(a)), (cube(b)), rollup(c))
-SELECT a FROM t GROUP BY GROUPING SETS ((rollup(a)), (cube(b)), rollup(c));
-
 -- SELECT (current_schema)[1], (current_catalog).f, (system_user)[1:2]
 SELECT (current_schema)[1], (current_catalog).f, (system_user)[1:2];
+
+-- SELECT a FROM t GROUP BY GROUPING SETS ((rollup(a)), (cube(b)), rollup(c))
+SELECT a FROM t GROUP BY GROUPING SETS ((rollup(a)), (cube(b)), ROLLUP (c));
+
+-- SELECT region, product, channel, sum(amount) FROM sales GROUP BY GROUPING SETS (ROLLUP (region, (product, channel)), CUBE (channel), GROUPING SETS (region, ()), ())
+SELECT region, product, channel, sum(amount)
+FROM sales
+GROUP BY
+  GROUPING SETS (
+    ROLLUP (region, (product, channel)),
+    CUBE (channel),
+    GROUPING SETS (region, ()),
+    ()
+  );
 
 -- WITH m AS (MERGE INTO t USING s ON true WHEN MATCHED THEN DELETE RETURNING *) SELECT * FROM m
 WITH m AS (MERGE INTO t USING s ON TRUE WHEN MATCHED THEN DELETE RETURNING *)

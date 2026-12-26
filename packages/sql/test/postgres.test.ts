@@ -3785,6 +3785,41 @@ describe("PostgreSQL GROUP BY ROLLUP / CUBE / GROUPING SETS", () => {
     ]);
   });
 
+  it("reads a bare ROLLUP, CUBE or GROUPING SETS inside GROUPING SETS as the construct", () => {
+    // PostgreSQL's group_by_item there takes the nested constructs; a call needs its own parentheses.
+    expect(groupBy("GROUPING SETS (rollup(a), cube(b, (c, d)), GROUPING SETS (e, ()))")).toEqual([
+      {
+        kind: "groupingSets",
+        sets: [
+          { kind: "rollup", args: [[name("a")]] },
+          { kind: "cube", args: [[name("b")], [name("c"), name("d")]] },
+          { kind: "groupingSets", sets: [[name("e")], []] },
+        ],
+      },
+    ]);
+    const call = (fn: string, quoted?: true) => ({
+      kind: "call",
+      name: [fn],
+      args: [name("a")],
+      ...(quoted && { quoted }),
+    });
+    // In its own parentheses, or quoted, it is a call, with no `parens` marker.
+    expect(groupBy('GROUPING SETS ((rollup(a)), "cube"(a), (a))')).toEqual([
+      { kind: "groupingSets", sets: [[call("rollup")], [call("cube", true)], [name("a")]] },
+    ]);
+    // ROLLUP and CUBE take expressions only, so there it stays a call.
+    expect(groupBy("ROLLUP (rollup(a))")).toEqual([{ kind: "rollup", args: [[call("rollup")]] }]);
+  });
+
+  it("rejects a bare ROLLUP or CUBE in GROUPING SETS that goes on as an expression", () => {
+    // PostgreSQL reads `rollup(a)` there as the construct, which can't be an operand.
+    expect(() => groupBy("GROUPING SETS (rollup(a) + 1)")).toThrow('Expected ")" but found "+"');
+    expect(() => groupBy("GROUPING SETS (a, cube(b)::int)")).toThrow('Expected ")" but found "::"');
+    expect(() => groupBy("GROUPING SETS (rollup(c) OVER ())")).toThrow('Expected ")" but found "over"');
+    // In its own parentheses it is an expression.
+    expect(groupBy("GROUPING SETS ((rollup(a) + 1))")[0].sets[0][0]).toMatchObject({ kind: "binary", op: "+" });
+  });
+
   it("keeps rollup/cube/grouping unreserved as names and functions", () => {
     // `cube` with no following `(` is an ordinary column; `grouping(a)` is a call.
     expect(groupBy("cube")).toEqual([name("cube")]);
@@ -17324,7 +17359,8 @@ describe("PostgreSQL name quotedness markers", () => {
   it("marks a quoted call named rollup or cube", () => {
     const sets = stmt('SELECT 1 FROM t GROUP BY GROUPING SETS ("rollup"(a), rollup(b))').groupBy[0].sets;
     expect(sets[0][0]).toMatchObject({ kind: "call", name: ["rollup"], quoted: true });
-    expect(sets[1][0]).not.toHaveProperty("quoted");
+    // Bare, it is the ROLLUP construct, not a call.
+    expect(sets[1]).toMatchObject({ kind: "rollup" });
     expect(stmt('SELECT "cube"(a)').columns[0].expr).toMatchObject({ kind: "call", name: ["cube"], quoted: true });
     expect(stmt('SELECT "MyFn"(a)').columns[0].expr).not.toHaveProperty("quoted");
   });
@@ -17374,13 +17410,5 @@ describe("PostgreSQL meaningful-parentheses markers", () => {
   it("marks a parenthesised one-part name among CREATE STATISTICS's elements", () => {
     expect(stmt("CREATE STATISTICS ON (a::int), (b), c FROM t")).toMatchObject({ parens: [null, true, null] });
     expect(stmt('CREATE STATISTICS ON (c COLLATE "C"), d FROM t')).not.toHaveProperty("parens");
-  });
-
-  it("marks a parenthesised rollup or cube call in GROUPING SETS, nowhere else", () => {
-    const sets = stmt("SELECT 1 FROM t GROUP BY GROUPING SETS ((rollup(a)), rollup(b), (a))").groupBy[0].sets;
-    expect(sets[0][0]).toMatchObject({ kind: "call", name: ["rollup"], parens: true });
-    expect(sets[1][0]).not.toHaveProperty("parens");
-    expect(sets[2][0]).not.toHaveProperty("parens");
-    expect(JSON.stringify(stmt("SELECT 1 FROM t GROUP BY ROLLUP ((rollup(a)))"))).not.toContain("parens");
   });
 });

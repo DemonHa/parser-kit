@@ -138,7 +138,7 @@ export type Expr =
   // arr)`), which passes an array to a variadic parameter as a whole. Each key
   // is omitted entirely on a call that has none of these. `quoted` marks a
   // one-part quoted `"rollup"` / `"cube"`, a user function where the bare word
-  // would open ROLLUP / CUBE inside GROUPING SETS.
+  // opens ROLLUP / CUBE inside GROUPING SETS.
   | {
       kind: "call";
       name: string[];
@@ -148,10 +148,6 @@ export type Expr =
       variadic?: true;
       orderBy?: OrderItem[];
       quoted?: true;
-      // A bare `rollup(a)` / `cube(a)` written alone in its own parentheses as a
-      // GROUPING SETS grouping (`GROUPING SETS ((rollup(a)))`): a call to PG,
-      // where the unparenthesised one is the construct. Present only then.
-      parens?: true;
       span: Span;
     }
   // `name => value` or `name := value` in argument position — PG's named
@@ -2352,10 +2348,14 @@ export type SelectStmt = {
 // A GROUP BY entry: an ordinary expression, or one of the grouping-set
 // constructs. `args` / `sets` group their operands — each inner `Expr[]` is one
 // grouping (a bare `a` → `[a]`, a parenthesised `(a, b)` → `[a, b]`, `()` → `[]`).
+// `sets` also holds a ROLLUP, CUBE or GROUPING SETS nested in GROUPING SETS, as
+// PG's group_by_item does: there a bare `rollup(a)` is that construct, and a
+// call needs its own parentheses (`(rollup(a))`). ROLLUP and CUBE take
+// expressions only, so a `rollup(a)` among their `args` is a call.
 export type GroupingElement =
   | { kind: "rollup"; args: Expr[][]; span: Span }
   | { kind: "cube"; args: Expr[][]; span: Span }
-  | { kind: "groupingSets"; sets: Expr[][]; span: Span }
+  | { kind: "groupingSets"; sets: (Expr[] | Exclude<GroupingElement, { kind: "emptyGrouping" }>)[]; span: Span }
   // PG's `empty_grouping_set`: the `()` written directly as a GROUP BY item —
   // one grouping over no columns, i.e. the grand-total row. Inside GROUPING SETS
   // the same empty grouping is an empty `Expr[]` instead, since there it is one
@@ -12527,9 +12527,7 @@ function whereFields(clause: WhereOrCurrent | null): { where: Expr | null; curre
 // group `( a, b )` (possibly the empty `()`) or a bare expression (→ `[expr]`).
 // A `(` starts a group only when its `)` ends the element: `(a) + b` is one
 // expression, as in PostgreSQL.
-// `sets` is set inside GROUPING SETS, where a bare `rollup(a)` / `cube(a)` is
-// the construct to PG but `(rollup(a))` is a call: that call is marked.
-function parseGroupingElement(ctx: ParseContext<SqlTokenType>, sets: boolean): Expr[] {
+function parseGroupingElement(ctx: ParseContext<SqlTokenType>): Expr[] {
   if (ctx.is("punc", "(") && parenEndsElement(ctx)) {
     ctx.next(); // "("
     const exprs: Expr[] = [];
@@ -12538,13 +12536,31 @@ function parseGroupingElement(ctx: ParseContext<SqlTokenType>, sets: boolean): E
       while (ctx.eat("punc", ",") !== null) exprs.push(ctx.parse(expression));
     }
     expectClose(ctx);
-    const only = exprs[0];
-    if (sets && exprs.length === 1 && only?.kind === "call" && !only.quoted && QUOTED_CALLS.has(only.name.join("."))) {
-      only.parens = true;
-    }
     return exprs;
   }
   return [ctx.parse(expression)];
+}
+
+type NestedElement = Exclude<GroupingElement, { kind: "emptyGrouping" }>;
+
+// `ROLLUP (…)`, `CUBE (…)` or `GROUPING SETS (…)` at the cursor, or null. The
+// three words stay unreserved: each opens the construct only when the
+// tell-tale token follows (`(` for rollup / cube, `sets` for grouping), so
+// `cube` (a column) and `grouping(x)` (a function) read as expressions.
+function parseGroupingConstruct(ctx: ParseContext<SqlTokenType>): NestedElement | null {
+  const start = ctx.position();
+  const head = ctx.peek();
+  if (head?.type !== "ident") return null;
+  const after = ctx.peekAhead(1);
+  if ((head.value === "rollup" || head.value === "cube") && after?.type === "punc" && after.value === "(") {
+    ctx.next(); // rollup / cube
+    return { kind: head.value, args: parseGroupingList(ctx), span: ctx.spanFrom(start) };
+  }
+  if (head.value === "grouping" && after?.value === "sets") {
+    ctx.parse(kwseq("grouping", "sets"));
+    return { kind: "groupingSets", sets: parseGroupingList(ctx, true), span: ctx.spanFrom(start) };
+  }
+  return null;
 }
 
 // Whether the `(` at the cursor closes right before a `,`, a `)` or the end: a
@@ -12565,21 +12581,22 @@ function parenEndsElement(ctx: ParseContext<SqlTokenType>): boolean {
 }
 
 // The parenthesised element list shared by ROLLUP / CUBE / GROUPING SETS:
-// `( element, … )`. Entered positioned on the opening `(`.
-function parseGroupingList(ctx: ParseContext<SqlTokenType>, sets = false): Expr[][] {
+// `( element, … )`. Entered positioned on the opening `(`. Inside GROUPING SETS
+// (`sets`) an element may be a nested construct.
+function parseGroupingList(ctx: ParseContext<SqlTokenType>): Expr[][];
+function parseGroupingList(ctx: ParseContext<SqlTokenType>, sets: true): (Expr[] | NestedElement)[];
+function parseGroupingList(ctx: ParseContext<SqlTokenType>, sets = false): (Expr[] | NestedElement)[] {
   if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
   ctx.next(); // "("
-  const elements: Expr[][] = [parseGroupingElement(ctx, sets)];
-  while (ctx.eat("punc", ",") !== null) elements.push(parseGroupingElement(ctx, sets));
+  const elements: (Expr[] | NestedElement)[] = [];
+  do elements.push((sets && parseGroupingConstruct(ctx)) || parseGroupingElement(ctx));
+  while (ctx.eat("punc", ",") !== null);
   expectClose(ctx);
   return elements;
 }
 
-// A GROUP BY item: `ROLLUP (…)`, `CUBE (…)`, `GROUPING SETS (…)`, the empty
-// grouping `()`, or a plain expression. The three construct keywords stay
-// unreserved — each is recognised only when the tell-tale token follows (`(` for
-// rollup/cube, `sets` for grouping), so `GROUP BY cube` (a column) and
-// `GROUP BY grouping(x)` (a function) still parse as ordinary expressions. The
+// A GROUP BY item: `ROLLUP (…)`, `CUBE (…)`, `GROUPING SETS (…)` (see
+// parseGroupingConstruct), the empty grouping `()`, or a plain expression. The
 // empty grouping has no keyword to protect: `()` is not a valid expression, so
 // claiming it takes nothing away from the expression fallthrough below.
 const groupByItem = custom<GroupByItem, SqlTokenType>(
@@ -12595,19 +12612,7 @@ const groupByItem = custom<GroupByItem, SqlTokenType>(
         return { kind: "emptyGrouping", span: ctx.spanFrom(start) };
       }
     }
-    if (head?.type === "ident" && (head.value === "rollup" || head.value === "cube")) {
-      const after = ctx.peekAhead(1);
-      if (after?.type === "punc" && after.value === "(") {
-        const kind = head.value as "rollup" | "cube";
-        ctx.next(); // rollup / cube
-        return { kind, args: parseGroupingList(ctx), span: ctx.spanFrom(start) };
-      }
-    }
-    if (head?.type === "ident" && head.value === "grouping" && ctx.peekAhead(1)?.value === "sets") {
-      ctx.parse(kwseq("grouping", "sets"));
-      return { kind: "groupingSets", sets: parseGroupingList(ctx, true), span: ctx.spanFrom(start) };
-    }
-    return ctx.parse(expression);
+    return parseGroupingConstruct(ctx) ?? ctx.parse(expression);
   },
   { expected: "a grouping element or expression", first: expression.first() },
 );
