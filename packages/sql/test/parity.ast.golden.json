@@ -12698,15 +12698,17 @@
         "name": [
           "mood"
         ],
-        "action": {
-          "kind": "addValue",
-          "ifNotExists": true,
-          "value": "meh",
-          "position": {
-            "placement": "before",
-            "value": "sad"
+        "actions": [
+          {
+            "kind": "addValue",
+            "ifNotExists": true,
+            "value": "meh",
+            "position": {
+              "placement": "before",
+              "value": "sad"
+            }
           }
-        },
+        ],
         "span": {
           "start": {
             "row": 1,
@@ -12728,11 +12730,13 @@
         "name": [
           "mood"
         ],
-        "action": {
-          "kind": "renameValue",
-          "from": "sad",
-          "to": "blue"
-        },
+        "actions": [
+          {
+            "kind": "renameValue",
+            "from": "sad",
+            "to": "blue"
+          }
+        ],
         "span": {
           "start": {
             "row": 1,
@@ -12754,10 +12758,12 @@
         "name": [
           "mood"
         ],
-        "action": {
-          "kind": "setSchema",
-          "schema": "archive"
-        },
+        "actions": [
+          {
+            "kind": "setSchema",
+            "schema": "archive"
+          }
+        ],
         "span": {
           "start": {
             "row": 1,
@@ -25643,6 +25649,253 @@
           "end": {
             "row": 1,
             "col": 98
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER TYPE t ADD ATTRIBUTE a int COLLATE \"C\", DROP ATTRIBUTE IF EXISTS b CASCADE, ALTER ATTRIBUTE c TYPE text;",
+    "ast": [
+      {
+        "kind": "alterType",
+        "name": [
+          "t"
+        ],
+        "actions": [
+          {
+            "kind": "addAttribute",
+            "name": "a",
+            "type": {
+              "name": [
+                "int"
+              ],
+              "args": [],
+              "array": false,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 29
+                },
+                "end": {
+                  "row": 1,
+                  "col": 32
+                }
+              }
+            },
+            "collate": [
+              "C"
+            ]
+          },
+          {
+            "kind": "dropAttribute",
+            "name": "b",
+            "ifExists": true,
+            "behavior": "cascade"
+          },
+          {
+            "kind": "alterAttributeType",
+            "name": "c",
+            "type": {
+              "name": [
+                "text"
+              ],
+              "args": [],
+              "array": false,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 105
+                },
+                "end": {
+                  "row": 1,
+                  "col": 109
+                }
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 109
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER TYPE t RENAME ATTRIBUTE a TO b RESTRICT;",
+    "ast": [
+      {
+        "kind": "alterType",
+        "name": [
+          "t"
+        ],
+        "actions": [
+          {
+            "kind": "renameAttribute",
+            "from": "a",
+            "to": "b",
+            "behavior": "restrict"
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 45
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER TYPE t SET (send = NONE, storage = plain);",
+    "ast": [
+      {
+        "kind": "alterType",
+        "name": [
+          "t"
+        ],
+        "actions": [
+          {
+            "kind": "setDefinition",
+            "definition": [
+              {
+                "name": "send",
+                "value": {
+                  "kind": "none"
+                }
+              },
+              {
+                "name": "storage",
+                "value": {
+                  "kind": "type",
+                  "type": {
+                    "name": [
+                      "plain"
+                    ],
+                    "args": [],
+                    "array": false,
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 41
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 46
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 47
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "COMMENT ON TYPE int[] IS 'x';",
+    "ast": [
+      {
+        "kind": "comment",
+        "objectType": "type",
+        "type": {
+          "name": [
+            "int"
+          ],
+          "args": [],
+          "array": true,
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 16
+            },
+            "end": {
+              "row": 1,
+              "col": 21
+            }
+          }
+        },
+        "comment": "x",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 27
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP DOMAIN character varying(5), d;",
+    "ast": [
+      {
+        "kind": "drop",
+        "objectType": "domain",
+        "concurrently": false,
+        "ifExists": false,
+        "names": [
+          [],
+          [
+            "d"
+          ]
+        ],
+        "behavior": null,
+        "types": [
+          {
+            "name": [
+              "character varying"
+            ],
+            "args": [
+              5
+            ],
+            "array": false,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 12
+              },
+              "end": {
+                "row": 1,
+                "col": 32
+              }
+            }
+          },
+          null
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 35
           }
         }
       }

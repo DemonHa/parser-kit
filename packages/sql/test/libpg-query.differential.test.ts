@@ -165,11 +165,6 @@ const PARSER_DIFFERENCES: ParserDifference[] = [
     reason: NOT_YET_SUPPORTED,
   },
   {
-    sql: "ALTER TYPE address_type ADD ATTRIBUTE country text, DROP ATTRIBUTE IF EXISTS zip;",
-    acceptedBy: "postgres",
-    reason: NOT_YET_SUPPORTED,
-  },
-  {
     sql: "CREATE RULE no_delete AS ON DELETE TO users DO INSTEAD NOTHING;",
     acceptedBy: "postgres",
     reason: NOT_YET_SUPPORTED,

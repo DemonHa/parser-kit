@@ -301,6 +301,13 @@ export const SUPPLEMENTAL = [
   "ALTER SYSTEM RESET ALL;",
   "ALTER PROCEDURE p(int) SECURITY DEFINER RESET work_mem;",
   "ALTER ROLE r IN DATABASE d SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL SERIALIZABLE;",
+  // ALTER TYPE attributes as a list, RENAME ATTRIBUTE and SET (…), and full
+  // type spellings as TYPE / DOMAIN objects.
+  'ALTER TYPE t ADD ATTRIBUTE a int COLLATE "C", DROP ATTRIBUTE IF EXISTS b CASCADE, ALTER ATTRIBUTE c TYPE text;',
+  "ALTER TYPE t RENAME ATTRIBUTE a TO b RESTRICT;",
+  "ALTER TYPE t SET (send = NONE, storage = plain);",
+  "COMMENT ON TYPE int[] IS 'x';",
+  "DROP DOMAIN character varying(5), d;",
 ];
 
 // Every span in the corpus above starts and ends on row 1, which makes it blind

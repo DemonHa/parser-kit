@@ -74,6 +74,11 @@ export const cases: string[] = [
   "ALTER TYPE mood RENAME TO feeling",
   "ALTER TYPE mood OWNER TO CURRENT_ROLE",
   "ALTER TYPE mood SET SCHEMA s",
+  // A composite type's attributes, as a list; RENAME ATTRIBUTE and SET (…) stand alone.
+  'ALTER TYPE address ADD ATTRIBUTE country_code character varying(2) COLLATE "C" CASCADE, DROP ATTRIBUTE IF EXISTS zip RESTRICT, ALTER ATTRIBUTE street SET DATA TYPE text COLLATE "en_US" CASCADE',
+  "ALTER TYPE t DROP ATTRIBUTE if, ALTER ATTRIBUTE c TYPE int[]",
+  "ALTER TYPE t RENAME ATTRIBUTE a TO b CASCADE",
+  "ALTER TYPE t SET (receive = r, send = NONE, typmod_in = s.f, storage = 'plain', subscript)",
   // --- functions and procedures ---
   "CREATE FUNCTION f() RETURNS int LANGUAGE sql AS 'SELECT 1'",
   "CREATE OR REPLACE FUNCTION s.f(IN a int, OUT b text, INOUT c int DEFAULT 1, VARIADIC d int[] = ARRAY[1]) RETURNS SETOF record LANGUAGE plpgsql IMMUTABLE LEAKPROOF STRICT SECURITY DEFINER PARALLEL SAFE COST 100 ROWS 10 AS $$ BEGIN RETURN; END $$",
@@ -363,6 +368,11 @@ export const kinds: string[] = [
   // ALTER TYPE
   "addValue",
   "renameValue",
+  "addAttribute",
+  "dropAttribute",
+  "alterAttributeType",
+  "renameAttribute",
+  "setDefinition",
   // ALTER VIEW
   "renameColumn",
   "setStatistics",

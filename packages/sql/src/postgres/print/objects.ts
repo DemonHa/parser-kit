@@ -43,6 +43,7 @@ import {
   alterConfig,
   alterGenericOptions,
   argName,
+  collationName,
   commonAlterAction,
   configTarget,
   functionArg,
@@ -181,8 +182,23 @@ const alterTypeAction = (a: AlterTypeAction): Doc => {
       );
     case "renameValue":
       return [kw("RENAME VALUE"), " ", str(a.from), " ", kw("TO"), " ", str(a.to)];
+    case "addAttribute":
+      return words(kw("ADD ATTRIBUTE"), ident(a.name), typeName(a.type), attributeTail(a));
+    case "dropAttribute":
+      return words(kw("DROP ATTRIBUTE"), a.ifExists && kw("IF EXISTS"), ident(a.name), behaviorWord(a.behavior));
+    case "alterAttributeType":
+      return words(kw("ALTER ATTRIBUTE"), ident(a.name), kw("TYPE"), typeName(a.type), attributeTail(a));
+    case "renameAttribute":
+      return words(kw("RENAME ATTRIBUTE"), ident(a.from), kw("TO"), ident(a.to), behaviorWord(a.behavior));
+    case "setDefinition":
+      return [kw("SET"), " ", parenList(a.definition.map(definitionElem))];
   }
 };
+
+// An attribute's `COLLATE c` and CASCADE / RESTRICT, each when present.
+const attributeTail = (a: { collate?: string[]; behavior?: "cascade" | "restrict" }): Doc =>
+  words(a.collate !== undefined && [kw("COLLATE"), " ", collationName(a.collate)], behaviorWord(a.behavior));
+const behaviorWord = (b: "cascade" | "restrict" | undefined): Doc => (b === undefined ? "" : kw(b.toUpperCase()));
 
 // --- views ---
 
@@ -464,7 +480,7 @@ export const objectsFamily = defineFamily(
           return [head, " ", kw("AS"), " ", parenList(n.attributes.map(columnDefinition))];
       }
     },
-    alterType: (n) => stmt([kw("ALTER TYPE"), " ", qualified(n.name)], alterTypeAction(n.action)),
+    alterType: (n) => stmt([kw("ALTER TYPE"), " ", qualified(n.name)], commaList(n.actions.map(alterTypeAction))),
     createFunction: (n) => routine(n.orReplace, "FUNCTION", n.name, n.args, n.returns, n.options, n.body),
     createProcedure: (n) => routine(n.orReplace, "PROCEDURE", n.name, n.args, null, n.options, n.body),
     alterFunction: (n) =>

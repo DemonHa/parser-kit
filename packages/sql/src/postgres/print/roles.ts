@@ -3,6 +3,7 @@
 // OWNED / REASSIGN OWNED, COMMENT ON, SECURITY LABEL and DROP.
 import { type Doc, group, indent, join, line } from "@parser-kit/core/print";
 import type {
+  ColType,
   DefaultPrivilegesAction,
   GrantObject,
   Privilege,
@@ -26,6 +27,7 @@ import {
   routineWithArgs,
   typeObjectName,
 } from "./shared";
+import { typeName } from "./types";
 
 /** An object kind's keyword(s), as the tree folds them (`"foreign data wrapper"`). */
 const kwObject = (objectType: string): string => kw(objectType.toUpperCase());
@@ -131,6 +133,16 @@ const dropItem = (d: Drop, name: string[], i: number): Doc => {
   const sig = d.signatures?.[i];
   if (sig !== undefined && sig !== null) return routineWithArgs(name, sig);
   if (d.objectType !== "type" && d.objectType !== "domain") return qualified(name);
+  const type = d.types?.[i];
+  if (type !== undefined && type !== null) {
+    // As below: a bare leading `concurrently` would read as DROP TYPE's option.
+    if (type.name[0] !== "concurrently" || type.setof) return typeName(type);
+    // Built from the fields typeName reads, not spread: the span isn't printed.
+    const { args, array } = type;
+    return type.name.length === 1
+      ? typeName({ name: type.name, args, array, quoted: true } as ColType)
+      : [quoted("concurrently"), ".", typeName({ name: type.name.slice(1), args, array } as ColType)];
+  }
   // This grammar reads a bare `concurrently` after DROP TYPE as its option (PG
   // takes CONCURRENTLY only on DROP INDEX); quoted, it is a name to both.
   if (name[0] === "concurrently") return [quoted(name[0]), ...name.slice(1).map((p) => `.${minimalIdent(p)}`)];

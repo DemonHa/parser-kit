@@ -9384,7 +9384,11 @@ describe("PostgreSQL NATURAL joins, join qualifiers and FROM-item extras", () =>
 
 describe("PostgreSQL ALTER SCHEMA, DOMAIN, TYPE and INDEX", () => {
   const alter = (text: string) => firstStmt(text) as any;
-  const action = (text: string) => alter(text).action;
+  // ALTER TYPE holds a list of actions; the others one.
+  const action = (text: string) => {
+    const node = alter(text);
+    return node.kind === "alterType" ? node.actions[0] : node.action;
+  };
   const fails = (text: string) => () => postgres.parse(text);
 
   it("parses ALTER SCHEMA RENAME TO and OWNER TO", () => {
@@ -9444,7 +9448,7 @@ describe("PostgreSQL ALTER SCHEMA, DOMAIN, TYPE and INDEX", () => {
     expect(alter("ALTER TYPE s.mood ADD VALUE 'meh';")).toEqual({
       kind: "alterType",
       name: ["s", "mood"],
-      action: addValue,
+      actions: [addValue],
     });
     expect(action("ALTER TYPE mood ADD VALUE IF NOT EXISTS 'meh' BEFORE 'sad';")).toEqual({
       ...addValue,
@@ -9509,7 +9513,9 @@ describe("PostgreSQL ALTER SCHEMA, DOMAIN, TYPE and INDEX", () => {
     expect(fails("ALTER DOMAIN d frobnicate;")).toThrow(
       expectsKeys(["set", "drop", "add", "rename", "owner", "validate"], '"frobnicate"'),
     );
-    expect(fails("ALTER TYPE t frobnicate;")).toThrow(expectsKeys(["add", "rename", "owner", "set"], '"frobnicate"'));
+    expect(fails("ALTER TYPE t frobnicate;")).toThrow(
+      expectsKeys(["add", "drop", "alter", "rename", "owner", "set"], '"frobnicate"'),
+    );
     expect(fails("ALTER INDEX i frobnicate;")).toThrow(expectsKeys(["rename", "set", "reset"], '"frobnicate"'));
     expect(fails("ALTER DOMAIN d SET frob;")).toThrow(/Expected "default", "not" or "schema" but found "frob"/);
     expect(fails("ALTER DOMAIN d DROP frob;")).toThrow(/Expected "default", "not" or "constraint" but found "frob"/);
@@ -9525,9 +9531,10 @@ describe("PostgreSQL ALTER SCHEMA, DOMAIN, TYPE and INDEX", () => {
     expect(fails('ALTER DOMAIN d RENAME "constraint" a TO b;')).toThrow(
       /Expected "constraint" or "to" but found "constraint"/,
     );
-    expect(fails("ALTER TYPE t RENAME \"value\" 'a' TO 'b';")).toThrow(/Expected "value" or "to" but found "value"/);
-    expect(fails("ALTER TYPE t RENAME ATTRIBUTE a TO b;")).toThrow(/Expected "value" or "to" but found "attribute"/);
-    expect(fails("ALTER TYPE t SET frob;")).toThrow(/Expected "schema" but found "frob"/);
+    expect(fails("ALTER TYPE t RENAME \"value\" 'a' TO 'b';")).toThrow(
+      /Expected "value", "attribute" or "to" but found "value"/,
+    );
+    expect(fails("ALTER TYPE t SET frob;")).toThrow(/Expected "\(" or "schema" but found "frob"/);
     expect(fails("ALTER DOMAIN d ADD CHECK (VALUE > 0) NOT frob;")).toThrow(/Expected "valid" but found "frob"/);
     expect(fails("ALTER TYPE t ADD VALUE 'a' BEFORE 'b' AFTER 'c';")).toThrow(/Expected ";" but found "after"/);
     expect(fails("ALTER INDEX i RESET (a, fillfactor = 70);")).toThrow(
@@ -17738,5 +17745,115 @@ describe("PostgreSQL ALTER SYSTEM, routine RESET and SET's other homes", () => {
     // @ts-expect-error -- a procedure's RENAME is an alterObject
     const refused: Stmt = { ...base, routine: "procedure", action: rename };
     expect([taken.kind, refused.kind]).toEqual(["alterFunction", "alterFunction"]);
+  });
+});
+
+// --- ALTER TYPE attributes, and full type spellings as objects ---
+
+describe("PostgreSQL ALTER TYPE attributes and TYPE / DOMAIN type spellings", () => {
+  const stmt = (sql: string) => firstStmt(sql) as any;
+  const bad = (sql: string) => () => postgres.parse(sql);
+  const int = { name: ["int"], args: [], array: false };
+  const text = { name: ["text"], args: [], array: false };
+
+  it("reads ALTER TYPE's attribute actions as a list", () => {
+    expect(
+      stmt(
+        'ALTER TYPE t ADD ATTRIBUTE a int COLLATE "C" CASCADE, DROP ATTRIBUTE IF EXISTS b RESTRICT, ALTER ATTRIBUTE c SET DATA TYPE text COLLATE "C" CASCADE',
+      ),
+    ).toEqual({
+      kind: "alterType",
+      name: ["t"],
+      actions: [
+        { kind: "addAttribute", name: "a", type: int, collate: ["C"], behavior: "cascade" },
+        { kind: "dropAttribute", name: "b", ifExists: true, behavior: "restrict" },
+        { kind: "alterAttributeType", name: "c", type: text, collate: ["C"], behavior: "cascade" },
+      ],
+    });
+    // TYPE alone is SET DATA TYPE's tree; `if` alone names an attribute.
+    expect(stmt("ALTER TYPE t ALTER ATTRIBUTE c TYPE int").actions).toEqual([
+      { kind: "alterAttributeType", name: "c", type: int },
+    ]);
+    expect(stmt("ALTER TYPE t DROP ATTRIBUTE if").actions).toEqual([{ kind: "dropAttribute", name: "if" }]);
+    expect(
+      stmt("ALTER TYPE address_type ADD ATTRIBUTE country text, DROP ATTRIBUTE IF EXISTS zip").actions,
+    ).toHaveLength(2);
+  });
+
+  it("reads RENAME ATTRIBUTE and SET (…) as actions that stand alone", () => {
+    expect(stmt("ALTER TYPE t RENAME ATTRIBUTE a TO b CASCADE").actions).toEqual([
+      { kind: "renameAttribute", from: "a", to: "b", behavior: "cascade" },
+    ]);
+    expect(stmt("ALTER TYPE t SET (receive = r, send = NONE, storage)").actions).toEqual([
+      {
+        kind: "setDefinition",
+        definition: [
+          { name: "receive", value: { kind: "type", type: { name: ["r"], args: [], array: false } } },
+          { name: "send", value: { kind: "none" } },
+          { name: "storage" },
+        ],
+      },
+    ]);
+    for (const [sql, label] of [
+      ["ALTER TYPE t RENAME ATTRIBUTE a TO b, ADD ATTRIBUTE c int", "RENAME"],
+      ["ALTER TYPE t SET (storage = plain), ADD ATTRIBUTE a int", "SET"],
+      ["ALTER TYPE t OWNER TO u, ADD ATTRIBUTE a int", "OWNER TO"],
+      ["ALTER TYPE t ADD VALUE 'x', ADD ATTRIBUTE a int", "ADD VALUE"],
+      ["ALTER TYPE t ADD ATTRIBUTE a int, SET SCHEMA s", "SET SCHEMA"],
+    ]) {
+      expect(bad(`${sql};`)).toThrow(new RegExp(`${label} cannot be combined with other ALTER TYPE actions`));
+    }
+    // `attribute` stays a name elsewhere.
+    expect(stmt("SELECT attribute FROM attribute").columns[0].expr).toEqual(name("attribute"));
+  });
+
+  it("reads a full type spelling after TYPE and DOMAIN, keeping a dotted name's tree", () => {
+    const intArray = { ...int, array: true };
+    expect(stmt("COMMENT ON TYPE int[] IS 'x'")).toMatchObject({ objectType: "type", type: intArray });
+    expect(stmt("COMMENT ON DOMAIN double precision IS 'x'")).toMatchObject({
+      objectType: "domain",
+      type: { name: ["double precision"], args: [], array: false },
+    });
+    expect(stmt("SECURITY LABEL ON DOMAIN timestamp with time zone IS 'x'")).toMatchObject({
+      objectType: "domain",
+      type: {},
+    });
+    expect(stmt("ALTER EXTENSION e DROP DOMAIN int[]").action.object).toEqual({ objectType: "domain", type: intArray });
+    expect(stmt("DROP TYPE int[], double precision, t CASCADE")).toMatchObject({
+      names: [[], [], ["t"]],
+      types: [intArray, { name: ["double precision"] }, null],
+      behavior: "cascade",
+    });
+    expect(stmt("DROP DOMAIN IF EXISTS character varying(5)")).toMatchObject({ names: [[]], types: [{ args: [5] }] });
+    expect(stmt('DROP TYPE "int"[]')).toMatchObject({
+      names: [[]],
+      types: [{ name: ["int"], array: true, quoted: true }],
+    });
+    expect(stmt("COMMENT ON TYPE setof int IS 'x'")).toMatchObject({
+      objectType: "type",
+      type: { ...int, setof: true },
+    });
+    // A plain dotted name keeps today's tree.
+    expect(stmt("COMMENT ON TYPE s.t IS 'x'")).toMatchObject({ objectType: "type", name: ["s", "t"] });
+    expect(stmt("COMMENT ON TYPE s.t IS 'x'")).not.toHaveProperty("type");
+    expect(stmt('DROP TYPE t, "int"')).toEqual(
+      expect.objectContaining({ names: [["t"], ["int"]], quoted: [null, true] }),
+    );
+    expect(stmt('DROP TYPE t, "int"')).not.toHaveProperty("types");
+  });
+
+  it("keeps a bare setof a name, and reads SETOF as PostgreSQL does before a non-reserved word", () => {
+    expect(stmt("DROP TYPE setof, t")).toMatchObject({ names: [["setof"], ["t"]] });
+    expect(stmt("DROP TYPE setof, t")).not.toHaveProperty("types");
+    expect(stmt("COMMENT ON TYPE setof IS 'x'")).toMatchObject({ objectType: "type", name: ["setof"] });
+    expect(stmt("COMMENT ON TYPE setof IS 'x'")).not.toHaveProperty("type");
+    // PostgreSQL reads this as SETOF of a type named `cascade`, with no behavior.
+    expect(stmt("DROP TYPE setof CASCADE")).toMatchObject({
+      names: [[]],
+      types: [{ name: ["cascade"], setof: true }],
+      behavior: null,
+    });
+    // A multi-word spelling opens only as a bare one-part lead, so these fail as before.
+    expect(bad("DROP TYPE s.double precision;")).toThrow(/Expected ";" but found "precision"/);
   });
 });

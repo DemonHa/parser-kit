@@ -875,7 +875,7 @@ export const PG_BATTERY: BatteryRow[] = [
     ["type-def", "sql-lite", "CREATE TYPE floatrange AS RANGE (subtype = float8, subtype_diff = float8mi);"],
     ["type-def", "sql-lite", "ALTER TYPE mood ADD VALUE IF NOT EXISTS 'ecstatic' AFTER 'happy';"],
     ["type-def", "sql-lite", "ALTER TYPE mood RENAME VALUE 'ok' TO 'fine';"],
-    ["type-def", "neither", "ALTER TYPE address_type ADD ATTRIBUTE country text, DROP ATTRIBUTE IF EXISTS zip;"],
+    ["type-def", "sql-lite", "ALTER TYPE address_type ADD ATTRIBUTE country text, DROP ATTRIBUTE IF EXISTS zip;"],
     ["type-def", "both", "CREATE TYPE box3d;"],
     ["type-def", "sql-lite", "DROP TYPE IF EXISTS mood CASCADE;"],
     ["type-def", "sql-lite", "CREATE DOMAIN email AS citext CHECK (VALUE ~ '^[^@]+@[^@]+$') NOT NULL;"],

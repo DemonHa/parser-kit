@@ -852,6 +852,11 @@ export type AlterDomainAction =
   | { kind: "renameConstraint"; from: string; to: string }
   | AlterValidateConstraint;
 // `position` is the `{BEFORE | AFTER} 'existing'` placement of a new enum value.
+// The attribute actions are a composite type's (PG's alter_type_cmds): ADD,
+// DROP and ALTER ATTRIBUTE may form a list, every other action stands alone.
+// `collate`, `ifExists` and `behavior` (a trailing CASCADE / RESTRICT) are
+// present only when written; `SET DATA TYPE` and `TYPE` give the same
+// `alterAttributeType`, as in PG. `setDefinition` is `SET (property = value, …)`.
 export type AlterTypeAction =
   | AlterRenameTo
   | AlterOwnerTo
@@ -862,7 +867,12 @@ export type AlterTypeAction =
       value: string;
       position: { placement: "before" | "after"; value: string } | null;
     }
-  | { kind: "renameValue"; from: string; to: string };
+  | { kind: "renameValue"; from: string; to: string }
+  | { kind: "addAttribute"; name: string; type: ColType; collate?: string[]; behavior?: "cascade" | "restrict" }
+  | { kind: "dropAttribute"; name: string; ifExists?: true; behavior?: "cascade" | "restrict" }
+  | { kind: "alterAttributeType"; name: string; type: ColType; collate?: string[]; behavior?: "cascade" | "restrict" }
+  | { kind: "renameAttribute"; from: string; to: string; behavior?: "cascade" | "restrict" }
+  | { kind: "setDefinition"; definition: DefinitionElem[] };
 // An index's `setStatistics` names its column by position (1-based), as PG's
 // ALTER INDEX does; `null` is DEFAULT.
 export type AlterIndexAction =
@@ -1328,7 +1338,8 @@ export type DropSignature = { star: boolean; args: FunctionArg[] };
 // keyword(s): `"text search dictionary"`, `"large object"`, and `"language"`
 // with or without PROCEDURAL. `name` is dotted where PG takes a qualified name,
 // ends in the symbol for an operator (`["pg_catalog", "+"]`), and is omitted
-// for CAST, TRANSFORM and LARGE OBJECT, which other keys name. Those keys belong to
+// for CAST, TRANSFORM and LARGE OBJECT, which other keys name, and for a TYPE or
+// DOMAIN written as a full type spelling, which `type` holds. Those keys belong to
 // a few kinds each and are omitted elsewhere:
 // - `signature`: an AGGREGATE's, always; a FUNCTION's, PROCEDURE's or
 //   ROUTINE's when it writes an argument list;
@@ -1337,7 +1348,9 @@ export type DropSignature = { star: boolean; args: FunctionArg[] };
 // - `domain`: the `ON DOMAIN d` of a domain's CONSTRAINT, in place of `table`;
 // - `using`: an OPERATOR CLASS's or FAMILY's index access method;
 // - `source` and `target`: a CAST's two types;
-// - `type` and `language`: a TRANSFORM's;
+// - `type` and `language`: a TRANSFORM's; `type` also a TYPE's or DOMAIN's
+//   when it is a full type spelling no dotted name can hold (`int[]`, `double
+//   precision`, `setof int`), in place of `name`;
 // - `oid`: a LARGE OBJECT's number;
 // - `quoted`: a TYPE's or DOMAIN's quoted name that would be a keyword type
 //   unquoted (`"int"`, see ColType's `quoted`).
@@ -2087,7 +2100,8 @@ export type Stmt =
   | DropUserMapping
   | { kind: "alterSchema"; name: string; action: AlterSchemaAction; span: Span }
   | { kind: "alterDomain"; name: string[]; action: AlterDomainAction; span: Span }
-  | { kind: "alterType"; name: string[]; action: AlterTypeAction; span: Span }
+  // `actions` is never empty; only the attribute actions form a list.
+  | { kind: "alterType"; name: string[]; actions: AlterTypeAction[]; span: Span }
   // As on alterTable, `actions` is never empty and a RENAME or ATTACH PARTITION stands alone.
   | { kind: "alterIndex"; ifExists: boolean; name: string[]; actions: AlterIndexAction[]; span: Span }
   // `ALTER {TABLE | INDEX | MATERIALIZED VIEW} ALL IN TABLESPACE from [OWNED BY
@@ -2192,7 +2206,12 @@ export type Stmt =
   // - `source` and `target` (CAST): its two types, with `names` empty;
   // - `quoted` (TYPE / DOMAIN): one entry per name, true where a quoted name
   //   would be a keyword type unquoted (`"int"`, see ColType's `quoted`), null
-  //   elsewhere; present only when some name is.
+  //   elsewhere; present only when some name is;
+  // - `types` (TYPE / DOMAIN): one entry per name, the type where it is a full
+  //   type spelling no dotted name can hold (`int[]`, `double precision`,
+  //   `setof int`), its `names` entry then empty and its `quoted` entry null
+  //   (a quoted keyword type inside it is marked on the type itself), null
+  //   elsewhere; present only when some name is one.
   | {
       kind: "drop";
       objectType: string;
@@ -2208,6 +2227,7 @@ export type Stmt =
       source?: ColType;
       target?: ColType;
       quoted?: (true | null)[];
+      types?: (ColType | null)[];
       span: Span;
     }
   // `TRUNCATE [TABLE] {[ONLY] name [*] | ONLY (name)}[, …]
@@ -2862,14 +2882,40 @@ const qualName = sepBy(nameWord, P(".")); // schema.table.column → string[]
 // A TYPE's or DOMAIN's name as DROP, COMMENT ON, SECURITY LABEL and ALTER
 // EXTENSION read it: PG's Typename, where a quoted keyword type (`"int"`) names
 // another type than the bare word, so it is marked (see ColType's `quoted`).
-const typeObjectName = custom<{ name: string[]; quoted?: true }, SqlTokenType>(
+const typeObjectName = custom<{ name: string[]; quoted?: true } | { type: ColType }, SqlTokenType>(
   (ctx) => {
+    if (isTypeSpelling(ctx)) return { type: ctx.parse(typeRef) };
     const bare = ctx.peek()?.type === "ident";
     const name = ctx.parse(qualName);
     return isQuotedKeywordType(bare, name) ? { name, quoted: true } : { name };
   },
   { expected: "a name", first: [{ type: "ident" }, { type: "qident" }] },
 );
+// Whether a TYPE / DOMAIN object at the cursor is a full type spelling (PG
+// reads a Typename there) rather than a dotted name: SETOF before a name (as
+// typeRef takes it), a multi-word type that completes (as typeRef opens one:
+// a bare one-part lead), or a dotted name followed by `[`, `(` or ARRAY. A
+// token scan, so a plain name keeps the `name` tree.
+function isTypeSpelling(ctx: ParseContext<SqlTokenType>): boolean {
+  const lead = ctx.peek();
+  if (lead?.type === "ident" && lead.value === "setof") {
+    const after = ctx.peekAhead(1);
+    if (after !== null && (after.type === "qident" || (after.type === "ident" && !RESERVED.has(after.value)))) {
+      return true;
+    }
+  }
+  if (startsMultiWordType(ctx, lead)) return true;
+  let i = 0;
+  for (;;) {
+    const tok = peekOrReport(ctx, i);
+    if (tok === null || (tok.type !== "ident" && tok.type !== "qident")) return false;
+    i++;
+    if (!isPuncToken(peekOrReport(ctx, i), ".")) break;
+    i++;
+  }
+  const next = peekOrReport(ctx, i);
+  return isPuncToken(next, "[") || isPuncToken(next, "(") || (next?.type === "ident" && next.value === "array");
+}
 
 // --- expressions ---
 
@@ -9346,8 +9392,8 @@ function alterAllInTablespaceRest(
   };
 }
 
-// The `action[, …]` list of ALTER [FOREIGN] TABLE, INDEX and [MATERIALIZED]
-// VIEW, whose lead words are `map`'s keys. A `solo` kind is fine alone and
+// The `action[, …]` list of ALTER [FOREIGN] TABLE, INDEX, [MATERIALIZED] VIEW
+// and TYPE, whose lead words are `map`'s keys. A `solo` kind is fine alone and
 // rejected beside any other.
 function parseActionList<A extends { kind: string }>(
   ctx: ParseContext<SqlTokenType>,
@@ -9405,7 +9451,7 @@ function parseSetSchemaAction(ctx: ParseContext<SqlTokenType>): AlterSetSchema {
   return parseSetSchema(ctx);
 }
 
-// A map per target; only INDEX and VIEW take a list, as ALTER TABLE does. Each croak is
+// A map per target; only INDEX, VIEW and TYPE take a list, as ALTER TABLE does. Each croak is
 // the comma form over its own keys, as ALTER_ACTIONS' is.
 const SCHEMA_ACTIONS: DispatchMap<AlterSchemaAction> = {
   rename: { parse: parseRenameTo },
@@ -9468,10 +9514,28 @@ const DOMAIN_ACTIONS: DispatchMap<AlterDomainAction> = {
 };
 
 // No choice after a TYPE action's lead word is against a bare name: RENAME's
-// VALUE vs TO included, since no RENAME form takes one there.
+// VALUE, ATTRIBUTE vs TO included, since no RENAME form takes one there. DROP
+// ATTRIBUTE reads IF EXISTS only when EXISTS follows `if`, so `if` alone is an
+// attribute's name.
+const behaviorField = (ctx: ParseContext<SqlTokenType>): { behavior?: "cascade" | "restrict" } => {
+  const behavior = ctx.parse(dropBehavior);
+  return behavior === null ? {} : { behavior };
+};
+const collateField = (ctx: ParseContext<SqlTokenType>): { collate?: string[] } =>
+  ctx.eat("ident", "collate") === null ? {} : { collate: ctx.parse(qualName) };
 const TYPE_ACTIONS: DispatchMap<AlterTypeAction> = {
   add: {
     parse: (ctx) => {
+      if (isWordAhead(ctx, 1, "attribute")) {
+        ctx.parse(kwseq("add", "attribute"));
+        const name = ctx.parse(nameWord);
+        const type = ctx.parse(typeRef);
+        return { kind: "addAttribute", name, type, ...collateField(ctx), ...behaviorField(ctx) };
+      }
+      if (!isWordAhead(ctx, 1, "value")) {
+        ctx.next(); // ADD
+        ctx.croak(`Expected "value" or "attribute" but found ${describeFound(ctx.peek())}`);
+      }
       ctx.parse(kwseq("add", "value"));
       const ifNotExists = ctx.is("ident", "if");
       if (ifNotExists) ctx.parse(kwseq("if", "not", "exists"));
@@ -9482,18 +9546,64 @@ const TYPE_ACTIONS: DispatchMap<AlterTypeAction> = {
       return { kind: "addValue", ifNotExists, value, position };
     },
   },
+  drop: {
+    parse: (ctx) => {
+      ctx.parse(kwseq("drop", "attribute"));
+      const ifExists = ctx.is("ident", "if") && isWordAhead(ctx, 1, "exists");
+      if (ifExists) ctx.parse(kwseq("if", "exists"));
+      const name = ctx.parse(nameWord);
+      return { kind: "dropAttribute", name, ...(ifExists && { ifExists: true }), ...behaviorField(ctx) };
+    },
+  },
+  alter: {
+    parse: (ctx) => {
+      ctx.parse(kwseq("alter", "attribute"));
+      const name = ctx.parse(nameWord);
+      if (ctx.is("ident", "set")) ctx.parse(kwseq("set", "data"));
+      ctx.parse(kw("type"));
+      const type = ctx.parse(typeRef);
+      return { kind: "alterAttributeType", name, type, ...collateField(ctx), ...behaviorField(ctx) };
+    },
+  },
   rename: {
     parse: (ctx) => {
       ctx.next(); // RENAME
-      if (ctx.eat("ident", "value") === null) return parseTo(ctx, "value");
+      if (ctx.eat("ident", "attribute") !== null) {
+        const from = ctx.parse(nameWord);
+        ctx.parse(kw("to"));
+        const to = ctx.parse(nameWord);
+        return { kind: "renameAttribute", from, to, ...behaviorField(ctx) };
+      }
+      if (ctx.eat("ident", "value") === null) return parseTo(ctx, "value", "attribute");
       const from = ctx.parse(strValue);
       ctx.parse(kw("to"));
       return { kind: "renameValue", from, to: ctx.parse(strValue) };
     },
   },
   owner: { parse: parseOwnerTo },
-  set: { parse: parseSetSchemaAction },
+  set: {
+    parse: (ctx) => {
+      if (!isPuncToken(ctx.peekAhead(1), "(")) {
+        ctx.next(); // SET
+        if (!ctx.is("ident", "schema")) ctx.croak(`Expected "(" or "schema" but found ${describeFound(ctx.peek())}`);
+        return parseSetSchema(ctx);
+      }
+      ctx.next(); // SET
+      return { kind: "setDefinition", definition: parseDefinition(ctx) };
+    },
+  },
 };
+// The ALTER TYPE actions that stand alone, each PG's own statement; only the
+// attribute actions form a list.
+const TYPE_SOLO_ACTIONS = {
+  rename: "RENAME",
+  renameValue: "RENAME",
+  renameAttribute: "RENAME",
+  ownerTo: "OWNER TO",
+  setSchema: "SET SCHEMA",
+  addValue: "ADD VALUE",
+  setDefinition: "SET",
+} as const;
 
 // `RESET (name, …)`, ALTER TABLE's, INDEX's and VIEW's. It shares SET's option-list
 // rule and, as PG does, refuses a value in it.
@@ -11339,8 +11449,9 @@ const ALTER_TARGETS: DispatchMap<Stmt, [Position]> = {
     parse: (ctx, start) => {
       ctx.next(); // TYPE
       const name = ctx.parse(qualName);
-      const action = dispatch(TYPE_ACTIONS, TYPE_ACTION_EXPECTED, ctx);
-      return { kind: "alterType", name, action, span: ctx.spanFrom(start) };
+      const parseAction = (c: ParseContext<SqlTokenType>) => dispatch(TYPE_ACTIONS, TYPE_ACTION_EXPECTED, c);
+      const actions = parseActionList(ctx, "TYPE", parseAction, TYPE_ACTIONS, TYPE_SOLO_ACTIONS);
+      return { kind: "alterType", name, actions, span: ctx.spanFrom(start) };
     },
   },
   index: {
@@ -11474,7 +11585,10 @@ const dropNode = (
   start: Position,
   objectType: string,
   fields: Pick<DropStmt, "concurrently" | "ifExists" | "names" | "behavior">,
-  extra: Pick<DropStmt, "signatures" | "table" | "force" | "operands" | "using" | "source" | "target" | "quoted"> = {},
+  extra: Pick<
+    DropStmt,
+    "signatures" | "table" | "force" | "operands" | "using" | "source" | "target" | "quoted" | "types"
+  > = {},
 ): Stmt => ({ kind: "drop", objectType, ...fields, ...extra, span: ctx.spanFrom(start) });
 
 const unqualName = nameWord.map((n) => [n]);
@@ -11499,16 +11613,26 @@ const listDrop = (
 
 // `DROP {TYPE|DOMAIN} [IF EXISTS] name[, …] [CASCADE|RESTRICT]`: PG reads each
 // name as a Typename, so a quoted keyword type (`"int"`) is marked in
-// `quoted`. TYPE keeps the CONCURRENTLY the original kinds accept.
+// `quoted`, and a full type spelling (`int[]`, `double precision`) goes in
+// `types`, its `names` entry empty. TYPE keeps the CONCURRENTLY the original
+// kinds accept.
 const typeDrop = (objectType: string): DropEntry => ({
   parse: (ctx, start) => {
     ctx.next(); // the object keyword
     const concurrently = objectType === "type" && ctx.eat("ident", "concurrently") !== null;
     const { ifExists, items } = parseDropNames(ctx, typeObjectName);
     const behavior = ctx.parse(dropBehavior);
-    const names = items.map((i) => i.name);
-    const quoted = items.some((i) => i.quoted) ? items.map((i) => i.quoted ?? null) : undefined;
-    return dropNode(ctx, start, objectType, { concurrently, ifExists, names, behavior }, quoted && { quoted });
+    const names = items.map((i) => ("name" in i ? i.name : []));
+    const flag = (i: (typeof items)[number]) => ("quoted" in i && i.quoted) || null;
+    const quoted = items.some(flag) ? items.map(flag) : undefined;
+    const types = items.some((i) => "type" in i) ? items.map((i) => ("type" in i ? i.type : null)) : undefined;
+    return dropNode(
+      ctx,
+      start,
+      objectType,
+      { concurrently, ifExists, names, behavior },
+      { ...(quoted && { quoted }), ...(types && { types }) },
+    );
   },
 });
 

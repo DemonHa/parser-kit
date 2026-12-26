@@ -20,10 +20,6 @@ export const README_NOT_YET_SUPPORTED = [
   // ALTER GROUP … ADD | DROP USER.
   "ALTER GROUP g ADD USER u1, u2",
   "ALTER GROUP g DROP USER u1",
-  // ALTER TYPE … ALTER | RENAME ATTRIBUTE, ALTER TYPE … SET (…) (ADD / DROP ATTRIBUTE is a battery row).
-  'ALTER TYPE t ALTER ATTRIBUTE c TYPE int COLLATE "C"',
-  "ALTER TYPE t RENAME ATTRIBUTE a TO b CASCADE",
-  "ALTER TYPE t SET (receive = r)",
   // An action list on ALTER SEQUENCE.
   "ALTER SEQUENCE s OWNER TO r, SET LOGGED",
   // ADD … PRIMARY KEY USING INDEX (the UNIQUE form is a battery row).
@@ -53,9 +49,6 @@ export const README_NOT_YET_SUPPORTED = [
   "CREATE AGGREGATE a (int ORDER BY int) (sfunc = f, stype = int)",
   "COMMENT ON AGGREGATE a (int ORDER BY int) IS 'x'",
   "ALTER EXTENSION e ADD AGGREGATE a (int ORDER BY int)",
-  // COMMENT ON TYPE with a full type spelling.
-  "COMMENT ON TYPE int[] IS 'x'",
-  "COMMENT ON TYPE double precision IS 'x'",
   // A reserved word after the dot in an expression's dotted name or field selection.
   "SELECT a.from, (b).select FROM t",
   // A routine name @parser-kit/sql reserves after ON FUNCTION / COMMENT ON FUNCTION.
