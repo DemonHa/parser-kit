@@ -37,8 +37,8 @@ grammars are the fastest way to learn the kit and are its genericity/integration
 The kit is released to npm as `@parser-kit/core`, so a break is no longer a
 same-repo refactor — it needs a major bump and a changeset that says so.
 Its published consumers in this repo are `@parser-kit/sql` and
-`@parser-kit/dbml`. Downstream,
-[database.io](https://github.com/DemonHa/database.io) uses core through `@parser-kit/dbml` ^0.3.0 (`parse` and `resolve`, and
+`@parser-kit/dbml`. Downstream, [database.io](https://github.com/DemonHa/database.io)
+uses core through `@parser-kit/dbml` ^0.3.0 (`parse` and `resolve`, and
 `stringify` from its `./print` entry), which publishes its core dependency as
 `^<core version>`, plus the `Printable` type from `@parser-kit/core/print` in
 its transpiler. So a core release reaches database.io through dbml, and a core
