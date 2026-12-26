@@ -15,12 +15,10 @@ import {
   type ParseContext,
   ParseError,
   type Position,
-  type PrattDef,
   type PrattHelpers,
   pratt,
   quoteList,
   type Rule,
-  renderLiteral,
   repeat,
   type Span,
   sepBy,
@@ -28,6 +26,19 @@ import {
   skip,
   type Token,
 } from "@parser-kit/core";
+import {
+  cutTable,
+  dispatch,
+  dispatchFirst,
+  fixedFirst,
+  joinExpected,
+  keyList,
+  lookup,
+  many,
+  type DispatchEntry as SharedDispatchEntry,
+  type DispatchMap as SharedDispatchMap,
+  type PrattTable as SharedPrattTable,
+} from "../shared/grammar/helpers";
 import { copyDataError, routineDepth, type SqlTokenType, sqlParseLexer, sqlScriptParseLexer } from "./lexer";
 
 // This grammar parses a slice of PostgreSQL DDL — CREATE [TEMP | UNLOGGED] TABLE (incl. TABLE AS,
@@ -2806,21 +2817,6 @@ const typeObjectName = custom<{ name: string[]; quoted?: true }, SqlTokenType>(
   { expected: "a name", first: [{ type: "ident" }, { type: "qident" }] },
 );
 
-// Zero-or-more of a rule with no recovery: dispatch on its first set and stop
-// the moment it no longer matches. Unlike repeat(), a failure inside propagates
-// (so an enclosing delimited({recover}) can resync) instead of being swallowed.
-function many<T>(rule: Rule<T, SqlTokenType>): Rule<T[], SqlTokenType> {
-  const first = rule.first();
-  return custom<T[], SqlTokenType>(
-    (ctx) => {
-      const items: T[] = [];
-      while (matchesFirst(ctx.peek(), first)) items.push(ctx.parse(rule));
-      return items;
-    },
-    { expected: rule.expected(), first },
-  );
-}
-
 // --- expressions ---
 
 const expression: Rule<Expr, SqlTokenType> = lazy(() => expressionRule);
@@ -4995,19 +4991,6 @@ const inTail = (ctx: ParseContext<SqlTokenType>, left: Expr, negated: boolean): 
 const escapeTail = (ctx: ParseContext<SqlTokenType>, h: PrattHelpers<Expr>): Expr | undefined =>
   ctx.eat("ident", "escape") !== null ? h.parseRhs(11) : undefined;
 
-// A pratt match rule whose first set is built once. Pratt reads a match group's
-// first set on every operator lookup — at each token that might continue an
-// expression — and `token()` / `word()` build a fresh one per call, so the
-// groups added after the original table use this to stay off the hot path.
-const fixedFirst = <T>(rule: Rule<T, SqlTokenType>): Rule<T, SqlTokenType> => {
-  const first = rule.first();
-  return makeRule<T, SqlTokenType>({
-    parse: (ctx) => rule.parse(ctx),
-    first: () => first,
-    expected: (labels) => rule.expected(labels),
-  });
-};
-
 // --- quantified operators ---
 // PG's `a_expr subquery_Op sub_type (…)`: ANY / SOME / ALL may follow any
 // operator — a comparison, arithmetic, a generic operator, `OPERATOR(…)`, and
@@ -5220,12 +5203,7 @@ const withOperatorRefPrefix = (operand: () => Rule<Expr, SqlTokenType>): Rule<Ex
 // looser prefix (NOT, bp 6) cannot stay — its operand would lose the
 // comparisons the cut drops. The cut keeps only the prefixes that bind at least
 // as tightly, and the bp-13 operand reads NOT at atom level instead (notAtom).
-type PrattTable = Required<Omit<PrattDef<Expr, SqlTokenType>, "atom">>;
-const cutTable = (table: PrattTable, minBp: number): PrattTable => ({
-  prefix: table.prefix.filter((group) => group.bp >= minBp),
-  infix: table.infix.filter((group) => group.bp >= minBp),
-  postfix: table.postfix.filter((group) => group.bp >= minBp),
-});
+type PrattTable = SharedPrattTable<Expr, SqlTokenType>;
 
 // --- shared pratt groups (reused by the full expression rule and the b-expr) ---
 // Unary sign. PG accepts a leading `+` wherever it accepts a leading `-`, and
@@ -5710,64 +5688,10 @@ const bExprRule = pratt<Expr, SqlTokenType>({ atom: bExprAtom, ...bExprTable });
 // Dispatch peeks; every handler consumes its own lead word, and every one that
 // builds a node captures its own `start` unless one is handed in, so the nodes
 // keep opening their spans on the keyword.
-type DispatchEntry<T, A extends unknown[]> = {
-  // How this branch names itself in an "Expected …" message. Defaults to the
-  // quoted key, so it is spelled out only where the two differ — a multi-word
-  // lead (`primary` → `"primary key"`) or two keys sharing one label.
-  expected?: string;
-  parse: (ctx: ParseContext<SqlTokenType>, ...args: A) => T;
-};
-type DispatchMap<T, A extends unknown[] = []> = Record<string, DispatchEntry<T, A>>;
-
-// The two expected-string derivations, which are NOT interchangeable.
-//
-// `joinExpected` is for a rule whose message is composed by an enclosing oneOf
-// (`a or b or c`); it mirrors oneOf's own join, dedupe included, so nesting the
-// rule in a oneOf reads exactly as the hand-written alternation did.
-const joinExpected = (map: Record<string, { expected?: string }>): string => {
-  const parts: string[] = [];
-  for (const [key, entry] of Object.entries(map)) {
-    const part = entry.expected ?? renderLiteral(key);
-    if (!parts.includes(part)) parts.push(part);
-  }
-  return parts.join(" or ");
-};
-
-// `quoteList(Object.keys(map))` is for a rule that croaks by hand, in the comma
-// form (`"a", "b" or "c"`). It quotes the KEYS, ignoring entry labels entirely:
-// a handler that goes on to consume `OWNER TO` still announces itself as
-// "owner", which is the one word that actually selects it.
-const keyList = (map: Record<string, unknown>): string => quoteList(Object.keys(map));
-
-const dispatchFirst = (map: Record<string, unknown>): FirstEntry<SqlTokenType>[] =>
-  Object.keys(map).map((value) => ({ type: "ident", value }));
-
-// The lead word's entry, or undefined when the word leads nothing here.
-//
-// `Object.hasOwn`, not a bare `!== undefined`: a record literal inherits
-// `constructor` and `__proto__` from Object.prototype, so `ALTER TABLE t
-// constructor;` would otherwise find an "entry" carrying no `parse` and throw a
-// TypeError clear of the grammar instead of croaking like any other unknown
-// word. The `ident` check is what keeps a quoted `"add"` (a `qident`) out.
-function lookup<T, A extends unknown[]>(
-  map: DispatchMap<T, A>,
-  tok: Token<SqlTokenType> | null,
-): DispatchEntry<T, A> | undefined {
-  if (tok === null || tok.type !== "ident" || !Object.hasOwn(map, tok.value)) return undefined;
-  return map[tok.value];
-}
-
-// Peek at the lead word and hand off to its entry, or croak with `expected`.
-function dispatch<T, A extends unknown[]>(
-  map: DispatchMap<T, A>,
-  expected: string,
-  ctx: ParseContext<SqlTokenType>,
-  ...args: A
-): T {
-  const entry = lookup(map, ctx.peek());
-  if (entry !== undefined) return entry.parse(ctx, ...args);
-  return ctx.croak(`Expected ${expected} but found ${describeFound(ctx.peek())}`);
-}
+// The machinery is the dialect-neutral one in `src/shared/grammar/helpers.ts`;
+// see there for `joinExpected` versus `keyList`.
+type DispatchEntry<T, A extends unknown[] = []> = SharedDispatchEntry<T, A, SqlTokenType>;
+type DispatchMap<T, A extends unknown[] = []> = SharedDispatchMap<T, A, SqlTokenType>;
 
 // --- constraints ---
 
