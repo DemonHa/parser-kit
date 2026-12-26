@@ -266,7 +266,7 @@ describe("the define-time tables", () => {
   });
 });
 
-describe("the primitives database.io imports, as 0.3.1 has them", () => {
+describe("createInputStream and the trie helpers, as 0.3.1 has them", () => {
   const op = fc.constantFrom("next", "peek", "eof", "position", "snapshot", "reload");
   it("createInputStream answers any sequence of calls the same", () => {
     fc.assert(
