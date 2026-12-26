@@ -4,7 +4,7 @@ description: "Parse, analyse, rewrite, print or format PostgreSQL in JavaScript/
 license: MIT
 metadata:
   package: "@parser-kit/sql"
-  package-version: "0.2.0"
+  package-version: "0.3.0"
 ---
 
 # Using @parser-kit/sql
@@ -54,7 +54,7 @@ The methods don't use `this`, so `const { parse } = postgres` and `sources.map(p
 
 The full list is the README's [AST conventions](https://github.com/DemonHa/parser-kit/blob/main/packages/sql/README.md#ast-conventions) section.
 
-- **Names are `string[]`**, one element per dotted part, folded to lower case unless quoted: `MyTable` gives `["mytable"]`, `"MyTable"` gives `["MyTable"]`, `s.t` gives `["s", "t"]`. Compare against folded names. (since 0.2.0) Where a quoted word means something else to PostgreSQL, the tree marks it: a role field is a `RoleName`, a string or `{ name, quoted: true }` for a quoted `"current_user"` / `"current_role"` / `"session_user"` (a real role, not the pseudo-role), so narrow with `typeof role === "string"`; SET / SHOW / RESET carry `generic: true` for a special form's name written as a parameter (`SET "time zone" = …`), and so (unreleased) do `ALTER SYSTEM` (a new `alterSystem` statement) and a routine's `RESET` option; see the README's AST conventions.
+- **Names are `string[]`**, one element per dotted part, folded to lower case unless quoted: `MyTable` gives `["mytable"]`, `"MyTable"` gives `["MyTable"]`, `s.t` gives `["s", "t"]`. Compare against folded names. (since 0.2.0) Where a quoted word means something else to PostgreSQL, the tree marks it: a role field is a `RoleName`, a string or `{ name, quoted: true }` for a quoted `"current_user"` / `"current_role"` / `"session_user"` (a real role, not the pseudo-role), so narrow with `typeof role === "string"`; SET / SHOW / RESET carry `generic: true` for a special form's name written as a parameter (`SET "time zone" = …`), and so (since 0.3.0) do `ALTER SYSTEM` (a new `alterSystem` statement) and a routine's `RESET` option; see the README's AST conventions.
 - **Absent fields differ by age.** The original fields are always present, with `null` or `false` when the clause isn't written (`where: null`, `ifExists: false`). Fields added later are **left out** when absent, never `null`, and flags typed `?: true` are `true` or missing. Test them with `"field" in node` or `=== true`, not `!== null`.
 - **Only some nodes have spans:** statements, expressions, column definitions and constraints. Select items, FROM items, CTE entries and ORDER BY items don't.
 - **Numbers** are `{ kind: "number", value }`, plus `raw` (the literal's text) when `value` alone loses something: `1.50`, `1e2`, `007`, or values beyond 2^53. Use `raw` when it's there.
@@ -62,8 +62,8 @@ The full list is the README's [AST conventions](https://github.com/DemonHa/parse
 - **Comments are not in the AST.** `postgres.format` keeps them; `stringify` can't.
 - **A set operation's tail sits on the `setOp` node.** In `SELECT … UNION SELECT … ORDER BY x LIMIT 5`, `orderBy` and `limit` are on the `setOp` node, not on the right arm. On a `setOp` they're optional fields; on a `select` they're `null` when absent.
 - **Where a `WITH` lands.** A `WITH` usually lands on the leftmost `SELECT` arm (`with_`), and on the `setOp` node only when that arm has its own. (since 0.2.0) A set-operation operand written in parentheses with its own `WITH` carries `parens: true`, and its leaf's `with_` covers that operand only; index and `EXCLUDE` elements carry `parens` where the parentheses change the reading too, and `CREATE STATISTICS` a `parens` list (one `true` or `null` per `on` item).
-- **`GROUPING SETS` items** (unreleased) are an `Expr[]` grouping (`[a]`, `[a, b]`, `[]` for `()`) or a nested `rollup` / `cube` / `groupingSets` element: narrow with `Array.isArray(item)`. A bare `rollup(a)` there is the ROLLUP construct; a call is written `(rollup(a))`.
-- **Optional fields from index elements and `OPERATOR(…)`** (unreleased). An `OrderItem` (`ORDER BY a USING OPERATOR(s.<)`) and an `ExclusionElement` (`EXCLUDE (c WITH OPERATOR(s.=))`) carry `opSchema` as `binary` does. An `ExclusionElement` also carries an index column's `opclass`, `opclassOptions`, `dir` and `nulls`, and an ON CONFLICT element (a `PartitionKey`) `opclassOptions`. Each is present only when written.
+- **`GROUPING SETS` items** (since 0.3.0) are an `Expr[]` grouping (`[a]`, `[a, b]`, `[]` for `()`) or a nested `rollup` / `cube` / `groupingSets` element: narrow with `Array.isArray(item)`. A bare `rollup(a)` there is the ROLLUP construct; a call is written `(rollup(a))`.
+- **Optional fields from index elements and `OPERATOR(…)`** (since 0.3.0). An `OrderItem` (`ORDER BY a USING OPERATOR(s.<)`) and an `ExclusionElement` (`EXCLUDE (c WITH OPERATOR(s.=))`) carry `opSchema` as `binary` does. An `ExclusionElement` also carries an index column's `opclass`, `opclassOptions`, `dir` and `nulls`, and an ON CONFLICT element (a `PartitionKey`) `opclassOptions`. Each is present only when written.
 - **A list still open at end of input is an error.** `INSERT INTO t VALUES (1` fails rather than closing the list.
 
 ## Printing and formatting

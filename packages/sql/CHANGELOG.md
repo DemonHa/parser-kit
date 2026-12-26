@@ -1,5 +1,42 @@
 # @parser-kit/sql
 
+## 0.3.0
+
+### Minor Changes
+
+- [#144](https://github.com/DemonHa/parser-kit/pull/144) [`66092ad`](https://github.com/DemonHa/parser-kit/commit/66092ad17766858926ee28ca7b5625c81f02975e) Thanks [@DemonHa](https://github.com/DemonHa)! - `GROUPING SETS` now takes `ROLLUP (…)`, `CUBE (…)` and `GROUPING SETS (…)` nested in it, as PostgreSQL does. This fixes the last known wrong AST: a bare `rollup(a)` / `cube(a)` inside `GROUPING SETS` was parsed as a function call, and is now the nested construct.
+  
+  **Breaking. Migrating from 0.2.0:**
+  
+  - `groupingSets.sets` is now `(Expr[] | Exclude<GroupingElement, { kind: "emptyGrouping" }>)[]`. An item is either a grouping, as before (`[a]`, `[a, b]`, `[]` for `()`), or a nested `rollup` / `cube` / `groupingSets` element. Narrow items with `Array.isArray(item)`.
+  - `GROUPING SETS (rollup(a))` gives a `rollup` element instead of a `call`. A call there is written in its own parentheses, `GROUPING SETS ((rollup(a)))`, or quoted, `"rollup"(a)`.
+  - The `parens` field on a `call` node is removed. A call in that position is always a call now, so the marker carried no information. A hand-built tree whose lone unquoted `rollup` / `cube` call sits among `sets` now prints in its own parentheses, `((rollup(x)))`, so PostgreSQL reads a call rather than the construct.
+  - A bare `rollup(…)` / `cube(…)` inside `GROUPING SETS` that goes on as an expression is now rejected: `GROUPING SETS (rollup(a) + 1)`, `cube(b)::int`, `rollup(c) OVER ()`. PostgreSQL rejects these too. In its own parentheses, `(rollup(a) + 1)` still parses.
+
+- [#151](https://github.com/DemonHa/parser-kit/pull/151) [`2474ea8`](https://github.com/DemonHa/parser-kit/commit/2474ea83a7563957bfa94f29a2be2570c8b14c2f) Thanks [@DemonHa](https://github.com/DemonHa)! - Parse more PostgreSQL query and DML spellings:
+  
+  - `INSERT … VALUES (…)` followed by a set operation or a query tail (`VALUES (1) UNION SELECT 2`, `VALUES (1) LIMIT 1`). The source is then a `select` source holding the query; bare rows stay the `values` source.
+  - `JSON_ARRAY` over a parenthesised query that a set operation or tail goes on from (`JSON_ARRAY((SELECT 1) UNION (SELECT 2))`), as the `jsonArrayQuery` node.
+  - Indirection straight after a parameter: `$1.f`, `$1.*`, `$1[1].f`. These give the same `fieldSelect` / `subscript` tree as `($1).f`.
+  - Any word, reserved included, as an assignment target's field step: `SET c.from = …`, `INSERT INTO t (c.select) …`.
+  - A parenthesised DEFAULT (`SET c = (DEFAULT)`, `VALUES ((DEFAULT))`), as the same `default` node.
+  - Operator-class options on an `ON CONFLICT` element (`ON CONFLICT (a ops (k = v))`), as the new optional `PartitionKey.opclassOptions`.
+  - `OPERATOR(schema.op)` in `ORDER BY … USING` and an exclusion constraint's `WITH`, as the new optional `opSchema` on `OrderItem` and `ExclusionElement`.
+  - An exclusion element's operator class, options, `ASC` / `DESC` and `NULLS FIRST | LAST`, as the new optional `opclass`, `opclassOptions`, `dir` and `nulls` on `ExclusionElement`.
+  
+  The new fields are optional and left out when not written. Existing trees don't change.
+
+- [#152](https://github.com/DemonHa/parser-kit/pull/152) [`36a81e1`](https://github.com/DemonHa/parser-kit/commit/36a81e10c837a4965a40270c444fd167b9c540c5) Thanks [@DemonHa](https://github.com/DemonHa)! - Parse the remaining PostgreSQL SET forms, and ALTER SYSTEM:
+  
+  - `ALTER SYSTEM SET name {= | TO} value` and `ALTER SYSTEM RESET {name | ALL}`, as a new `alterSystem` statement whose action is an `AlterSystemAction`. Only a parameter name is taken, as PostgreSQL takes it: `ALTER SYSTEM SET TIME ZONE …`, `SET ROLE …` and `FROM CURRENT` are rejected.
+  - `SET TIME ZONE INTERVAL(p) 'value'`, as the existing `interval` node with its `precision`.
+  - `RESET` among a routine's options, in `CREATE FUNCTION` / `CREATE PROCEDURE` and `ALTER FUNCTION`, as a new `{ kind: "reset" }` `FunctionOption`.
+  - `ALTER PROCEDURE` / `ALTER ROUTINE` with `ALTER FUNCTION`'s attributes. These give an `alterFunction` node with a new `routine` field, which only goes with an attribute list. Their `RENAME TO` / `OWNER TO` / `SET SCHEMA` trees don't change.
+  - `SET TRANSACTION …` and `SET SESSION CHARACTERISTICS AS TRANSACTION …` in `ALTER ROLE` / `ALTER DATABASE`, as a new `setTransaction` member of `AlterConfigAction`.
+  - A trailing `RESTRICT` after an `ALTER FUNCTION` / `PROCEDURE` / `ROUTINE` attribute list, which PostgreSQL ignores. It is dropped.
+  
+  A new statement kind and new union members can break an exhaustive `switch` at compile time. No existing tree changes.
+
 ## 0.2.0
 
 ### Minor Changes
