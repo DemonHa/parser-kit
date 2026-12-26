@@ -133,12 +133,12 @@ feature:
 - **Keep every feature opt-in.** The kit's tests must stay green, and so must
   the parity goldens below: they are the sharpest check that observable
   parse/error output did not shift. They are also database.io's check now:
-  its 93 byte-exact dbml goldens went with its old parser. Its corpus inputs that the dbml corpus didn't
-  already cover live on in `packages/dbml/test/corpus.ts` as the
-  `database.io: …` entries, pinned by the dbml goldens, and
-  `packages/dbml/test/print.golden.json` pins the DBML printer's output, which
-  database.io's transpiler emits. Never regenerate a golden to make a change
-  pass.
+  its 93 byte-exact dbml goldens went with its old parser. Its corpus inputs
+  that the dbml corpus didn't already cover live on in
+  `packages/dbml/test/corpus.ts` as the `database.io: …` entries, pinned by the
+  dbml goldens, and `packages/dbml/test/print.golden.json` pins the DBML
+  printer's output, which database.io's transpiler emits. Never regenerate a
+  golden to make a change pass.
 - **The parity harness is that check.**
   `packages/sql/test/parity.test.ts`, `packages/dbml/test/parity.test.ts` and
   `examples/js-lite/parity.test.ts` serialise the full AST — spans included, nothing
@@ -156,8 +156,7 @@ feature:
   stream, and reports the first difference. `src/lexer.fastpath.test.ts` uses
   it for a seeded fuzz against `@parser-kit/core-0.3.1` (the published 0.3.1,
   an npm alias in the catalog) plus checks of `createInputStream` and the trie
-  helpers, primitives database.io's old parser imported, which stay public
-  API; `packages/sql`, `packages/dbml` and `examples/js-lite` each run their
+  helpers, which stay public API; `packages/sql`, `packages/dbml` and `examples/js-lite` each run their
   lexer definitions through both cores in `lexer-reference.test.ts`. A
   guard test fails if the alias stops resolving to the registry copy. When a
   lexer change is meant to change output, call the difference out as for a
