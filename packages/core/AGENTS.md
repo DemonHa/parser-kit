@@ -35,7 +35,8 @@ grammars are the fastest way to learn the kit and are its genericity/integration
 
 **Changing the public API is a breaking change for published consumers.**
 The kit is released to npm as `@parser-kit/core`, so a break is no longer a
-same-repo refactor — it needs a major bump and a changeset that says so.
+same-repo refactor: it needs a changeset that says so, and while the kit is
+pre-1.0 a break is a `minor` bump (see `CONTRIBUTING.md`).
 Its published consumers in this repo are `@parser-kit/sql` and
 `@parser-kit/dbml`. Downstream, [database.io](https://github.com/DemonHa/database.io)
 uses core through `@parser-kit/dbml` ^0.3.0 (`parse` and `resolve`, and
@@ -44,10 +45,7 @@ uses core through `@parser-kit/dbml` ^0.3.0 (`parse` and `resolve`, and
 its transpiler. So a core release reaches database.io through dbml, and a core
 minor makes database.io bump core and dbml together (dbml's `^` range moves
 with a new dbml release, and the transpiler's own core dependency must
-follow). database.io's old `@database.io/dbml-parser` (which imports
-`ParseError`, `Position`, `createInputStream` and the trie helpers) is still in
-its tree until database.io deletes it, but it is pinned to core 0.1.x and
-frozen, so core changes here don't reach it.
+follow). database.io no longer has a parser of its own.
 
 ## Internals — layered, bottom-up
 
@@ -135,8 +133,7 @@ feature:
 - **Keep every feature opt-in.** The kit's tests must stay green, and so must
   the parity goldens below: they are the sharpest check that observable
   parse/error output did not shift. They are also database.io's check now:
-  its 93 byte-exact dbml goldens belong to its old parser (frozen on core
-  0.1.x, and deleted with it). Its corpus inputs that the dbml corpus didn't
+  its 93 byte-exact dbml goldens went with its old parser. Its corpus inputs that the dbml corpus didn't
   already cover live on in `packages/dbml/test/corpus.ts` as the
   `database.io: …` entries, pinned by the dbml goldens, and
   `packages/dbml/test/print.golden.json` pins the DBML printer's output, which
