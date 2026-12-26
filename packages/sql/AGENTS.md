@@ -88,8 +88,8 @@ internals and grammar-authoring gotchas.
   the COPY rule `format` keeps): `round-trip.ts` (P1, P2, P4, the printable
   collection and P3's golden text), `format.ts` (`format`'s check and the
   comment-before-every-token pairs), `property.ts` (seed and run settings, the
-  R1/R2 check), `parity.ts` and `coverage.ts`. A runner returns its failures
-  (or a golden's text); the test file asserts them empty and takes the
+  R1/R2 check), `parity.ts` and `coverage.ts`. A runner returns its result
+  (failures, a golden's text, or a coverage report); the test file asserts them empty and takes the
   snapshot, in that order, so a golden path is the test file's to choose.
   `harness.test.ts` breaks one behaviour per runner to prove it reports it.
   `format.test.ts` holds `postgres.format` to its guarantees (same items back,
