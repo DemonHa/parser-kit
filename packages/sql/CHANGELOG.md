@@ -1,5 +1,42 @@
 # @parser-kit/sql
 
+## 0.2.0
+
+### Minor Changes
+
+- [#137](https://github.com/DemonHa/parser-kit/pull/137) [`129fd15`](https://github.com/DemonHa/parser-kit/commit/129fd150df872e3868995b4c2c13f46c39df1f08) Thanks [@DemonHa](https://github.com/DemonHa)! - The AST marks parentheses that change how PostgreSQL reads a statement, as `parens: true`, and `stringify` and `format` keep them, so the printed SQL no longer means something else. Every other tree is unchanged.
+  
+  - A set-operation operand written in parentheses with its own `WITH`, on either side: `(WITH a AS (…) SELECT …) UNION SELECT …` printed with the `WITH` over the whole query, and `SELECT 0 UNION (WITH b AS (…) SELECT 1 INTERSECT SELECT 2)` with `b` dropped from `SELECT 2`.
+  - An index or `EXCLUDE` element written wholly in parentheses around a `COLLATE` (`(c COLLATE "C")`, an expression index), which printed as the column with its own collation; and one around a column (`(x)`), as PostgreSQL's tree has it. `CREATE STATISTICS` gains a `parens` list for a parenthesised column (`(b)`).
+  - `GROUPING SETS ((rollup(a)))`, a call to a function named `rollup`, which printed as the ROLLUP construct.
+  - `(current_schema)[1]` and `(current_catalog).f` (the functions, subscripted), which printed as quoted columns.
+
+- [#129](https://github.com/DemonHa/parser-kit/pull/129) [`314d352`](https://github.com/DemonHa/parser-kit/commit/314d352a2be36ff42a4b0dae1f637c4c3aa5190e) Thanks [@DemonHa](https://github.com/DemonHa)! - The AST marks quoted spellings that PostgreSQL reads differently from the bare word, and `stringify` and `format` print them as written instead of as the keyword form, which changed what the statement did. Every other tree is unchanged.
+  
+  - **Roles (breaking for TypeScript).** A role field (`grantees`, `owner`, `authorization`, `grantedBy`, the role lists of DROP OWNED, REASSIGN OWNED (and its `newRole`), policies, role options and ALTER DEFAULT PRIVILEGES, the `ownedBy` of ALTER … ALL IN TABLESPACE, ALTER ROLE's `name`, a user mapping's `user`) is now a `RoleName`: a string as before, or `{ name, quoted: true }` for a role written `"current_user"`, `"current_role"` or `"session_user"`, which is a role of that name rather than the pseudo-role. `GRANT … TO "current_user"` used to print as `TO CURRENT_USER`. Code that reads these fields as `string` must narrow (`typeof role === "string"`). `RoleName` and `QuotedRole` are exported with the other AST types.
+  - **Type names.** `DROP TYPE` / `DROP DOMAIN` gain `quoted` (one `true` or `null` per name), and a TYPE or DOMAIN `ObjectRef` (COMMENT ON, SECURITY LABEL, ALTER EXTENSION) gains `quoted: true`, for a quoted keyword type such as `"int"`, which used to print as the built-in `int`. `ColType.quoted` now also marks `"varchar"`, `"numeric"`, `"time"`, `"timestamp"`, `"interval"` and `"json"`.
+  - **Configuration parameters.** `generic: true` on SET, SHOW, RESET, a routine's SET and ALTER ROLE / ALTER DATABASE SET / RESET marks a special form's name written as a parameter (`SET "time zone" = 'UTC'`, `SET schema = 'x'`, `RESET "all"`), which used to print as the form (`SET TIME ZONE 'UTC'`, `RESET ALL`).
+  - **Names and calls.** `quoted: true` marks a quoted `"system_user"`, `"current_catalog"` or `"current_schema"` name (a column, not the function) and a quoted `"rollup"` / `"cube"` call (a user function, not the GROUPING SETS construct).
+
+### Patch Changes
+
+- [#140](https://github.com/DemonHa/parser-kit/pull/140) [`7da796a`](https://github.com/DemonHa/parser-kit/commit/7da796a861f9322a97b5760773f7513bd22f771a) Thanks [@DemonHa](https://github.com/DemonHa)! - The README's benchmarks are re-measured, as ranges over three runs.
+
+- [#127](https://github.com/DemonHa/parser-kit/pull/127) [`015a39f`](https://github.com/DemonHa/parser-kit/commit/015a39ffcdfd5dbd4c4e7b33b43f499301dd2211) Thanks [@DemonHa](https://github.com/DemonHa)! - Inside `ROLLUP`, `CUBE` and `GROUPING SETS`, an element that starts with a parenthesis and goes on as an expression (`CUBE ((a) + b)`, `ROLLUP ((a + b) * c)`) now parses, as PostgreSQL reads it. It was rejected. A parenthesised element that ends the element (`CUBE ((a, b), (c))`) is still a column group, as before.
+
+- [#139](https://github.com/DemonHa/parser-kit/pull/139) [`689c912`](https://github.com/DemonHa/parser-kit/commit/689c91263bbb5235701a1f559c9105d6a9522679) Thanks [@DemonHa](https://github.com/DemonHa)! - A `GROUPING SETS` grouping that opens with a bare `rollup(…)` or `cube(…)` call but is more than that call (`GROUPING SETS ((rollup(a) + 1))`, `((cube(b)::int))`) keeps its parentheses. Printed without them it opened the ROLLUP / CUBE construct, which PostgreSQL rejects.
+
+- [#124](https://github.com/DemonHa/parser-kit/pull/124) [`8ae9e67`](https://github.com/DemonHa/parser-kit/commit/8ae9e677619d78d2c82a3151de1c24de020c1cc4) Thanks [@DemonHa](https://github.com/DemonHa)! - `nchar varying` is read as one type name, as PostgreSQL reads it: `x::nchar varying(3)` and `CREATE TABLE t (c nchar varying(3))` now parse, and `f(nchar varying)` is one unnamed argument instead of an argument named `nchar` of type `varying`. `postgres.format` counts a bare CR as a line break, as it does an LF and a CRLF, so a script with old-Mac line endings keeps its own-line comments and blank lines, and a bare CR inside a block comment is written as an LF.
+
+- [#136](https://github.com/DemonHa/parser-kit/pull/136) [`d881691`](https://github.com/DemonHa/parser-kit/commit/d881691c7c4aebb6f29cf5196b77c0b91f0973c2) Thanks [@DemonHa](https://github.com/DemonHa)! - A smaller printer: `postgres.stringify`, `stringifyScript` and `format` add about 2 KB less to a bundle (min+gz), with the same output. Along the way, a few statements print so that they read back:
+  
+  - SET, SHOW and RESET of a parameter named like an `Object.prototype` key: `SET constructor TO 1` threw, and `SHOW constructor` or `RESET "toString"` printed the keyword alone.
+  - `ALTER ROLE … SET SESSION AUTHORIZATION "on"` and a routine's `SET SESSION AUTHORIZATION "on"` keep the quotes (they printed `ON`, which doesn't parse there).
+  - `ALTER MATERIALIZED VIEW … ALTER COLUMN c SET STATISTICS -0` keeps its `-0`, as ALTER TABLE does.
+  - Hand-built SET trees: a multi-part value name, TIME ZONE name or XML OPTION value prints whole, in the generic form.
+- Updated dependencies [[`c49fb34`](https://github.com/DemonHa/parser-kit/commit/c49fb3417a2c6238993abff30ec7613e57539b66)]:
+  - @parser-kit/core@0.3.2
+
 ## 0.1.1
 
 ### Patch Changes

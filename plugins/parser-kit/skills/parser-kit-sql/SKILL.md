@@ -4,7 +4,7 @@ description: "Parse, analyse, rewrite, print or format PostgreSQL in JavaScript/
 license: MIT
 metadata:
   package: "@parser-kit/sql"
-  package-version: "0.1.1"
+  package-version: "0.2.0"
 ---
 
 # Using @parser-kit/sql
@@ -54,14 +54,14 @@ The methods don't use `this`, so `const { parse } = postgres` and `sources.map(p
 
 The full list is the README's [AST conventions](https://github.com/DemonHa/parser-kit/blob/main/packages/sql/README.md#ast-conventions) section.
 
-- **Names are `string[]`**, one element per dotted part, folded to lower case unless quoted: `MyTable` gives `["mytable"]`, `"MyTable"` gives `["MyTable"]`, `s.t` gives `["s", "t"]`. Compare against folded names. (unreleased) Where a quoted word means something else to PostgreSQL, the tree marks it: a role field is a `RoleName`, a string or `{ name, quoted: true }` for a quoted `"current_user"` / `"current_role"` / `"session_user"` (a real role, not the pseudo-role), so narrow with `typeof role === "string"`; SET / SHOW / RESET carry `generic: true` for a special form's name written as a parameter (`SET "time zone" = …`); see the README's AST conventions.
+- **Names are `string[]`**, one element per dotted part, folded to lower case unless quoted: `MyTable` gives `["mytable"]`, `"MyTable"` gives `["MyTable"]`, `s.t` gives `["s", "t"]`. Compare against folded names. (since 0.2.0) Where a quoted word means something else to PostgreSQL, the tree marks it: a role field is a `RoleName`, a string or `{ name, quoted: true }` for a quoted `"current_user"` / `"current_role"` / `"session_user"` (a real role, not the pseudo-role), so narrow with `typeof role === "string"`; SET / SHOW / RESET carry `generic: true` for a special form's name written as a parameter (`SET "time zone" = …`); see the README's AST conventions.
 - **Absent fields differ by age.** The original fields are always present, with `null` or `false` when the clause isn't written (`where: null`, `ifExists: false`). Fields added later are **left out** when absent, never `null`, and flags typed `?: true` are `true` or missing. Test them with `"field" in node` or `=== true`, not `!== null`.
 - **Only some nodes have spans:** statements, expressions, column definitions and constraints. Select items, FROM items, CTE entries and ORDER BY items don't.
 - **Numbers** are `{ kind: "number", value }`, plus `raw` (the literal's text) when `value` alone loses something: `1.50`, `1e2`, `007`, or values beyond 2^53. Use `raw` when it's there.
 - **Strings are decoded**: `E'\x41'` and `'A'` both give `value: "A"`.
 - **Comments are not in the AST.** `postgres.format` keeps them; `stringify` can't.
 - **A set operation's tail sits on the `setOp` node.** In `SELECT … UNION SELECT … ORDER BY x LIMIT 5`, `orderBy` and `limit` are on the `setOp` node, not on the right arm. On a `setOp` they're optional fields; on a `select` they're `null` when absent.
-- **Where a `WITH` lands.** A `WITH` usually lands on the leftmost `SELECT` arm (`with_`), and on the `setOp` node only when that arm has its own. (unreleased) A set-operation operand written in parentheses with its own `WITH` carries `parens: true`, and its leaf's `with_` covers that operand only; index and `EXCLUDE` elements and a `GROUPING SETS` call carry `parens` where the parentheses change the reading too, and `CREATE STATISTICS` a `parens` list (one `true` or `null` per `on` item).
+- **Where a `WITH` lands.** A `WITH` usually lands on the leftmost `SELECT` arm (`with_`), and on the `setOp` node only when that arm has its own. (since 0.2.0) A set-operation operand written in parentheses with its own `WITH` carries `parens: true`, and its leaf's `with_` covers that operand only; index and `EXCLUDE` elements and a `GROUPING SETS` call carry `parens` where the parentheses change the reading too, and `CREATE STATISTICS` a `parens` list (one `true` or `null` per `on` item).
 - **A list still open at end of input is an error.** `INSERT INTO t VALUES (1` fails rather than closing the list.
 
 ## Printing and formatting
