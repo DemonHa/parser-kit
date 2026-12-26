@@ -133,6 +133,14 @@ describe("the format runners", () => {
     expect(problem(broken, SCRIPT, {})).toMatch(/parses to a different script/);
   });
 
+  it("report each text a broken format fails on, through the runner the suites use", () => {
+    const broken = {
+      ...pg,
+      format: (text: string, o?: object) => pg.format(text.replace(/--[^\n]*|\/\*.*?\*\//g, ""), o),
+    };
+    expect(formatInvariants(broken, [SCRIPT, "select 1;"], {})).toHaveLength(1);
+  });
+
   it("report a format whose output formats differently again", () => {
     let calls = 0;
     const broken = { ...pg, format: (text: string, o?: object) => `${pg.format(text, o)}${" ".repeat(calls++)}` };
@@ -161,6 +169,18 @@ describe("the property runner", () => {
     expect(failures).toHaveLength(1);
     expect(failures[0]).toContain('"strings":"escape"');
   });
+
+  it("reports a printer whose second printing differs from its first", () => {
+    let calls = 0;
+    const unstable = {
+      ...pg,
+      stringify: (stmts: Stmt | readonly Stmt[], o?: StringifyOptions) =>
+        `${pg.stringify(stmts, o)}${calls++ % 2 === 1 ? " " : ""}`,
+    };
+    const failures = roundTrips(unstable, "select 2", [{}]);
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toContain("printed again");
+  });
 });
 
 describe("the coverage runner", () => {
@@ -183,5 +203,22 @@ describe("the coverage runner", () => {
     const seen: string[] = [];
     measure(pg, { astify: (_sql, { database }) => seen.push(database) }, "MySQL", "select 1");
     expect(seen).toEqual(["MySQL"]);
+  });
+});
+
+describe("the runners' option types", () => {
+  it("check the options against the adapter's own", () => {
+    // Type-level only: `tsc` checks these; the calls never run.
+    const never = (): void => {
+      // @ts-expect-error: no such stringify option.
+      parsesBack(pg, [], { widht: 80 });
+      // @ts-expect-error: no such stringify option.
+      roundTrips(pg, "select 1", [{ widht: 80 }]);
+      // @ts-expect-error: no such format option.
+      formatInvariants(pg, [], { widht: 80 });
+      // @ts-expect-error: no such format option.
+      problem(pg, "", { widht: 80 });
+    };
+    expect(never).toBeTypeOf("function");
   });
 });

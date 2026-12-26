@@ -22,3 +22,7 @@ export interface DialectUnderTest<Stmt, Item, Options, FormatOptions, TokenType 
 
 /** Any adapter, for runners that don't look at the types. */
 export type AnyDialect = DialectUnderTest<any, any, any, any, any>;
+/** An adapter whose `stringify` takes options `O`, so a runner's options are checked against it. */
+export type PrintsWith<O> = DialectUnderTest<any, any, O, any, any>;
+/** An adapter whose `format` takes options `F`. */
+export type FormatsWith<F> = DialectUnderTest<any, any, any, F, any>;

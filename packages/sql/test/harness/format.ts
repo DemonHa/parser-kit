@@ -1,7 +1,7 @@
 import { createInputStream, stripSpans, type Token } from "@parser-kit/core";
 import { expect } from "vitest";
 import { collectComments } from "../../src/shared/lexer/comments";
-import type { AnyDialect } from "./dialect";
+import type { AnyDialect, FormatsWith } from "./dialect";
 
 // `format`'s check, for any dialect: the output parses back to the same
 // script, formatting it again changes nothing, and every comment is kept word
@@ -68,7 +68,7 @@ export const tree = (d: AnyDialect, text: string): unknown[] => {
 };
 
 /** What is wrong with `format` on `text` at `options`, or undefined. */
-export const problem = (d: AnyDialect, text: string, options: unknown): string | undefined => {
+export const problem = <F>(d: FormatsWith<F>, text: string, options: F): string | undefined => {
   const out = d.format(text, options);
   const label = `${JSON.stringify(options)} ${JSON.stringify(text.slice(0, 300))}\n  -> ${JSON.stringify(out.slice(0, 300))}`;
   try {
@@ -85,7 +85,7 @@ export const problem = (d: AnyDialect, text: string, options: unknown): string |
 };
 
 /** `problem` for every text at one layout: the failures. */
-export const formatInvariants = (d: AnyDialect, texts: readonly string[], options: unknown): string[] => {
+export const formatInvariants = <F>(d: FormatsWith<F>, texts: readonly string[], options: F): string[] => {
   const failures: string[] = [];
   for (const text of texts) {
     const found = problem(d, text, options);

@@ -1,7 +1,7 @@
 import { stripSpans } from "@parser-kit/core";
 import type fc from "fast-check";
 import { expect } from "vitest";
-import type { AnyDialect } from "./dialect";
+import type { AnyDialect, PrintsWith } from "./dialect";
 
 // The property tests' run settings and the R1/R2 round-trip check, for any
 // dialect. Runs are seeded and capped so each test stays well under vitest's
@@ -34,7 +34,7 @@ export const parsedOrThrow = (d: AnyDialect, sql: string): unknown[] => {
 };
 
 /** R1/R2: at every option set, `sql`'s statements print back to the same tree and print the same again. */
-export const roundTrips = (d: AnyDialect, sql: string, optionSets: readonly unknown[]): string[] => {
+export const roundTrips = <O>(d: PrintsWith<O>, sql: string, optionSets: readonly O[]): string[] => {
   const stmts = parsedOrThrow(d, sql);
   const expected = stripSpans(stmts);
   const failures: string[] = [];

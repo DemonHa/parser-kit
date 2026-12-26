@@ -1,7 +1,7 @@
 import { stripSpans } from "@parser-kit/core";
 import { fieldCoverage } from "@parser-kit/core/print/testing";
 import { expect } from "vitest";
-import type { AnyDialect } from "./dialect";
+import type { AnyDialect, PrintsWith } from "./dialect";
 
 // The printer's round-trip runners (P1, P2, P4) and the P3 golden text, over
 // the statements a dialect parses from its sources and can print. Each returns
@@ -53,7 +53,7 @@ const failure = <Stmt>(d: AnyDialect, source: string, stmt: Stmt, options: unkno
 };
 
 /** P1: each statement printed with `options` parses back to the same tree. */
-export const parsesBack = <Stmt>(d: AnyDialect, printable: readonly Case<Stmt>[], options: unknown): string[] => {
+export const parsesBack = <Stmt, O>(d: PrintsWith<O>, printable: readonly Case<Stmt>[], options: O): string[] => {
   const failures: string[] = [];
   for (const { source, stmt } of printable) {
     try {
@@ -66,16 +66,16 @@ export const parsesBack = <Stmt>(d: AnyDialect, printable: readonly Case<Stmt>[]
 };
 
 /** P2: printing what was printed gives the same text, at each width. */
-export const idempotent = <Stmt>(
-  d: AnyDialect,
+export const idempotent = <Stmt, O extends { width?: number }>(
+  d: PrintsWith<O>,
   printable: readonly Case<Stmt>[],
   widths: readonly number[] = WIDTHS,
 ): string[] => {
   const failures: string[] = [];
   for (const { source, stmt } of printable) {
     for (const width of widths) {
-      const once = d.stringify(stmt, { width });
-      const twice = d.stringify(d.parse(once), { width });
+      const once = d.stringify(stmt, { width } as O);
+      const twice = d.stringify(d.parse(once), { width } as O);
       if (twice !== once) failures.push(`width ${width}: ${source}\n  once:  ${once}\n  twice: ${twice}`);
     }
   }
