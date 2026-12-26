@@ -405,13 +405,15 @@ check_size() {
 # change how PostgreSQL reads a statement, and by 256 more for the query and
 # DML spellings PostgreSQL 17 takes (INSERT VALUES rows a set operation or tail
 # goes on from, OPERATOR(…) in ORDER BY USING and EXCLUDE, exclusion element
-# options, parameter indirection).
+# options, parameter indirection), then the parse-only line by 512 and the
+# combined lines by 512 for ALTER SYSTEM, routine RESET, ALTER PROCEDURE /
+# ROUTINE attributes and SET TRANSACTION in ALTER ROLE / DATABASE.
 PARSER_SIZE=$(size_of "@parser-kit/sql/postgres/parser")
 POSTGRES_SIZE=$(size_of "@parser-kit/sql/postgres")
 ROOT_SIZE=$(size_of "@parser-kit/sql")
-check_size "@parser-kit/sql/postgres/parser" "$PARSER_SIZE" 59392
-check_size "@parser-kit/sql/postgres" "$POSTGRES_SIZE" 85504
-check_size "@parser-kit/sql" "$ROOT_SIZE" 85504
+check_size "@parser-kit/sql/postgres/parser" "$PARSER_SIZE" 59904
+check_size "@parser-kit/sql/postgres" "$POSTGRES_SIZE" 86016
+check_size "@parser-kit/sql" "$ROOT_SIZE" 86016
 check_size "the PostgreSQL printer and formatter (/postgres less /postgres/parser)" $((POSTGRES_SIZE - PARSER_SIZE)) 27136
 # @parser-kit/dbml's whole entry, @parser-kit/core included: about 13.3 KB at
 # its first release, 15,690 bytes with the DBML 13 syntax, and 16,538 bytes

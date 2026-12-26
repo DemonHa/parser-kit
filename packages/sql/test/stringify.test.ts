@@ -330,6 +330,22 @@ describe("stringify on hand-built trees", () => {
     }
   });
 
+  it("prints a hand-built ALTER SYSTEM's names as parameters, so they read back", () => {
+    const system = (action: Record<string, unknown>) => stringify({ kind: "alterSystem", action } as unknown as Stmt);
+    const utc = { kind: "string", value: "UTC" };
+    // ALTER SYSTEM has no special forms: a form's name with no `generic` marker
+    // still prints as a parameter, which is what it reads back as.
+    for (const [action, sql] of [
+      [{ kind: "set", name: ["time zone"], values: [utc] }, `ALTER SYSTEM SET "time zone" TO 'UTC';`],
+      [{ kind: "set", name: ["schema"], values: [utc] }, "ALTER SYSTEM SET schema TO 'UTC';"],
+      [{ kind: "reset", name: ["time zone"] }, 'ALTER SYSTEM RESET "time zone";'],
+      [{ kind: "reset", name: ["all"] }, "ALTER SYSTEM RESET ALL;"],
+    ] as const) {
+      expect(system(action)).toBe(sql);
+      expect(stringify(postgres.parse(sql)[0]!)).toBe(sql);
+    }
+  });
+
   it("prints SET's forms so they read back, in every SET", () => {
     const print = (sql: string) => stringify(postgres.parse(sql)[0]!);
     // A quoted `"on"` is a name, not ON, which this grammar doesn't take there.

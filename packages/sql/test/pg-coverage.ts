@@ -1035,7 +1035,7 @@ export const PG_BATTERY: BatteryRow[] = [
     ["other-ddl", "sql-lite", "CREATE TEXT SEARCH CONFIGURATION my_cfg (COPY = english);"],
     ["other-ddl", "sql-lite", "CREATE LANGUAGE plperl;"],
     ["other-ddl", "sql-lite", "CREATE ACCESS METHOD heap2 TYPE TABLE HANDLER heap_tableam_handler;"],
-    ["other-ddl", "neither", "ALTER SYSTEM SET work_mem = '64MB';"],
+    ["other-ddl", "sql-lite", "ALTER SYSTEM SET work_mem = '64MB';"],
     ["other-ddl", "sql-lite", "CREATE CONVERSION myconv FOR 'UTF8' TO 'LATIN1' FROM myfunc;"],
     [
       "other-ddl",

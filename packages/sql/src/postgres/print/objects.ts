@@ -44,6 +44,7 @@ import {
   alterGenericOptions,
   argName,
   commonAlterAction,
+  configTarget,
   functionArg,
   genericOptions,
   objectRef,
@@ -228,6 +229,8 @@ const functionOption = (o: FunctionOption): Doc => {
         " ",
         parameterSet(o.parameter, o.value.kind === "list" ? o.value.values : o.value.kind, o.generic),
       ];
+    case "reset":
+      return [kw("RESET"), " ", configTarget(o.parameter, o.generic)];
   }
 };
 
@@ -466,7 +469,12 @@ export const objectsFamily = defineFamily(
     createProcedure: (n) => routine(n.orReplace, "PROCEDURE", n.name, n.args, null, n.options, n.body),
     alterFunction: (n) =>
       stmt(
-        [kw("ALTER FUNCTION"), " ", qualified(n.name), n.args !== null ? parenList(n.args.map(functionArg)) : ""],
+        [
+          kw(n.routine === undefined ? "ALTER FUNCTION" : `ALTER ${n.routine.toUpperCase()}`),
+          " ",
+          qualified(n.name),
+          n.args !== null ? parenList(n.args.map(functionArg)) : "",
+        ],
         ...(n.action.kind === "options" ? n.action.options.map(functionOption) : [commonAlterAction(n.action)]),
       ),
     createAggregate: (n) => {
@@ -577,6 +585,7 @@ export const objectsFamily = defineFamily(
           return stmt(head, kw("REFRESH COLLATION VERSION"));
         case "set":
         case "reset":
+        case "setTransaction":
           return stmt(head, alterConfig(n.action));
       }
     },

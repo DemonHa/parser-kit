@@ -25492,6 +25492,163 @@
     ]
   },
   {
+    "source": "ALTER SYSTEM SET work_mem = '64MB';",
+    "ast": [
+      {
+        "kind": "alterSystem",
+        "action": {
+          "kind": "set",
+          "name": [
+            "work_mem"
+          ],
+          "values": [
+            {
+              "kind": "string",
+              "value": "64MB",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 29
+                },
+                "end": {
+                  "row": 1,
+                  "col": 33
+                }
+              }
+            }
+          ]
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 33
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER SYSTEM RESET ALL;",
+    "ast": [
+      {
+        "kind": "alterSystem",
+        "action": {
+          "kind": "reset",
+          "name": [
+            "all"
+          ]
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 22
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER PROCEDURE p(int) SECURITY DEFINER RESET work_mem;",
+    "ast": [
+      {
+        "kind": "alterFunction",
+        "routine": "procedure",
+        "name": [
+          "p"
+        ],
+        "args": [
+          {
+            "mode": null,
+            "name": null,
+            "type": {
+              "name": [
+                "int"
+              ],
+              "args": [],
+              "array": false,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "defaultValue": null
+          }
+        ],
+        "action": {
+          "kind": "options",
+          "options": [
+            {
+              "kind": "security",
+              "external": false,
+              "definer": true
+            },
+            {
+              "kind": "reset",
+              "parameter": [
+                "work_mem"
+              ]
+            }
+          ]
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 54
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER ROLE r IN DATABASE d SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL SERIALIZABLE;",
+    "ast": [
+      {
+        "kind": "alterRole",
+        "user": false,
+        "name": "r",
+        "database": "d",
+        "action": {
+          "kind": "setTransaction",
+          "characteristics": true,
+          "modes": [
+            {
+              "kind": "isolation",
+              "level": "serializable"
+            }
+          ]
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 98
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "CREATE OR REPLACE FUNCTION add(a integer, b integer)\nRETURNS integer\nLANGUAGE sql AS $$\n  SELECT a + b;\n$$;\nSELECT 1;",
     "ast": [
       {

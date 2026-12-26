@@ -721,7 +721,19 @@ describe("PostgreSQL ALTER TABLE action lists and IF [NOT] EXISTS", () => {
     );
     expect(() => postgres.parse("ALTER frobnicate t;")).toThrow(
       expectsKeys(
-        ["table", "schema", "domain", "type", "index", "function", "aggregate", "view", "materialized", "sequence"],
+        [
+          "table",
+          "schema",
+          "domain",
+          "type",
+          "index",
+          "function",
+          "aggregate",
+          "view",
+          "materialized",
+          "sequence",
+          "system",
+        ],
         '"frobnicate"',
       ),
     );
@@ -9703,7 +9715,11 @@ describe("PostgreSQL ALTER FUNCTION, AGGREGATE, VIEW and SEQUENCE", () => {
 
   it("rejects an unknown action, a misplaced word and a combined RENAME or SET SCHEMA", () => {
     expect(fails("ALTER FUNCTION f frobnicate;")).toThrow(
-      expectsKeys(["rename", "owner", "set", "immutable", "cost", "rows"], '"frobnicate"'),
+      expectsKeys(["rename", "owner", "set", "reset", "immutable", "cost", "rows"], '"frobnicate"'),
+    );
+    // ALTER PROCEDURE / ROUTINE take ALTER FUNCTION's actions.
+    expect(fails("ALTER PROCEDURE p frobnicate;")).toThrow(
+      expectsKeys(["rename", "owner", "set", "reset", "immutable", "security"], '"frobnicate"'),
     );
     expect(fails("ALTER FUNCTION f(int) LANGUAGE sql;")).toThrow(/Expected "rename", .* but found "language"/);
     expect(fails("ALTER FUNCTION f NOT NULL;")).toThrow(/Expected "leakproof" but found "null"/);
@@ -17572,5 +17588,155 @@ describe("PostgreSQL query and DML spellings", () => {
     });
     const plain = stmt("CREATE TABLE t (c int, EXCLUDE (c WITH =))").items[1].elements[0];
     for (const key of ["opclass", "opclassOptions", "dir", "nulls", "opSchema"]) expect(plain).not.toHaveProperty(key);
+  });
+});
+
+// --- SET everywhere, and ALTER SYSTEM ---
+
+describe("PostgreSQL ALTER SYSTEM, routine RESET and SET's other homes", () => {
+  const stmt = (sql: string) => firstStmt(sql) as any;
+  const bad = (sql: string) => () => postgres.parse(sql);
+
+  it("reads ALTER SYSTEM SET and RESET of a parameter", () => {
+    expect(stmt("ALTER SYSTEM SET work_mem = '64MB'")).toEqual({
+      kind: "alterSystem",
+      action: { kind: "set", name: ["work_mem"], values: [{ kind: "string", value: "64MB" }] },
+    });
+    expect(stmt("ALTER SYSTEM SET work_mem TO DEFAULT").action).toEqual({
+      kind: "set",
+      name: ["work_mem"],
+      values: "default",
+    });
+    expect(stmt("ALTER SYSTEM SET a.b = 1").action).toMatchObject({ name: ["a", "b"] });
+    expect(stmt("ALTER SYSTEM SET schema = 'x'").action).toMatchObject({ name: ["schema"], generic: true });
+    expect(stmt("ALTER SYSTEM RESET ALL").action).toEqual({ kind: "reset", name: ["all"] });
+    expect(stmt("ALTER SYSTEM RESET work_mem").action).toEqual({ kind: "reset", name: ["work_mem"] });
+    expect(stmt('ALTER SYSTEM RESET "all"').action).toEqual({ kind: "reset", name: ["all"], generic: true });
+    expect(stmt('ALTER SYSTEM RESET "time zone"').action).toEqual({
+      kind: "reset",
+      name: ["time zone"],
+      generic: true,
+    });
+  });
+
+  it("refuses ALTER SYSTEM's special forms and FROM CURRENT, as PostgreSQL does", () => {
+    for (const form of [
+      "SET TIME ZONE 'UTC'",
+      "SET ROLE x",
+      "SET NAMES 'x'",
+      "SET SCHEMA 'x'",
+      "SET XML OPTION DOCUMENT",
+      "SET TRANSACTION SNAPSHOT 'x'",
+      "SET SESSION AUTHORIZATION x",
+      "RESET TIME ZONE",
+      "RESET TRANSACTION ISOLATION LEVEL",
+      "RESET SESSION AUTHORIZATION",
+    ]) {
+      expect(bad(`ALTER SYSTEM ${form};`)).toThrow(/ALTER SYSTEM takes only a parameter name/);
+    }
+    expect(bad("ALTER SYSTEM SET work_mem FROM CURRENT;")).toThrow(/ALTER SYSTEM cannot SET a parameter FROM CURRENT/);
+    expect(bad("ALTER SYSTEM SET work_mem 5;")).toThrow(/Expected "to" or "=" but found "5"/);
+    // Both SET and RESET are open after SYSTEM.
+    expect(bad("ALTER SYSTEM foo;")).toThrow(/Expected "set" or "reset" but found "foo"/);
+    expect(bad("ALTER SYSTEM;")).toThrow(/Expected "set" or "reset" but found ";"/);
+    // The refusal spans the form, RESET's as SET's.
+    expect(postgres.diagnose("ALTER SYSTEM RESET TIME ZONE").errors[0]).toMatchObject({ end: { row: 1, col: 28 } });
+    // `system` stays a name elsewhere.
+    expect(stmt("SELECT system FROM system").columns[0].expr).toEqual(name("system"));
+    expect(stmt("CREATE TABLE system (system int)")).toMatchObject({ name: ["system"] });
+  });
+
+  it("reads SET TIME ZONE INTERVAL(p) 'value'", () => {
+    expect(stmt("SET TIME ZONE INTERVAL(2) '1 hour'").values).toEqual([
+      { kind: "interval", value: "1 hour", precision: 2 },
+    ]);
+    expect(stmt("ALTER ROLE r SET TIME ZONE INTERVAL(2) '1 hour'").action.values).toEqual([
+      { kind: "interval", value: "1 hour", precision: 2 },
+    ]);
+    // PostgreSQL takes no fields after the precision.
+    expect(bad("SET TIME ZONE INTERVAL(2) '1' HOUR;")).toThrow(/Expected ";" but found "hour"/);
+  });
+
+  it("reads RESET among a routine's options, in CREATE and ALTER", () => {
+    expect(stmt("ALTER FUNCTION f() RESET ALL").action.options).toEqual([{ kind: "reset", parameter: ["all"] }]);
+    expect(stmt("ALTER FUNCTION f() SET a = 1 RESET b").action.options.map((o: any) => o.kind)).toEqual([
+      "set",
+      "reset",
+    ]);
+    expect(stmt('ALTER FUNCTION f() RESET "time zone"').action.options).toEqual([
+      { kind: "reset", parameter: ["time zone"], generic: true },
+    ]);
+    expect(stmt("CREATE FUNCTION f() RETURNS int LANGUAGE sql RESET work_mem AS 'select 1'").options).toContainEqual({
+      kind: "reset",
+      parameter: ["work_mem"],
+    });
+    expect(stmt("CREATE PROCEDURE p() LANGUAGE sql RESET ALL AS 'select 1'").options).toContainEqual({
+      kind: "reset",
+      parameter: ["all"],
+    });
+  });
+
+  it("reads ALTER PROCEDURE and ALTER ROUTINE attributes, keeping their RENAME, OWNER and SET SCHEMA trees", () => {
+    expect(stmt("ALTER PROCEDURE p() SECURITY DEFINER SET x = 1")).toMatchObject({
+      kind: "alterFunction",
+      routine: "procedure",
+      name: ["p"],
+      args: [],
+      action: { kind: "options", options: [{ kind: "security" }, { kind: "set" }] },
+    });
+    expect(stmt("ALTER ROUTINE r(int) IMMUTABLE")).toMatchObject({ kind: "alterFunction", routine: "routine" });
+    expect(stmt("ALTER FUNCTION f() IMMUTABLE")).not.toHaveProperty("routine");
+    expect(stmt("ALTER PROCEDURE p(int) RENAME TO q")).toEqual({
+      kind: "alterObject",
+      object: { objectType: "procedure", name: ["p"], signature: { star: false, args: [expect.anything()] } },
+      action: { kind: "rename", to: "q" },
+    });
+    expect(stmt("ALTER ROUTINE r OWNER TO u")).toMatchObject({
+      kind: "alterObject",
+      object: { objectType: "routine", name: ["r"] },
+    });
+    expect(stmt("ALTER PROCEDURE p SET SCHEMA s")).toMatchObject({
+      kind: "alterObject",
+      action: { kind: "setSchema" },
+    });
+  });
+
+  it("reads SET TRANSACTION and SESSION CHARACTERISTICS in ALTER ROLE and ALTER DATABASE, and nowhere SET's routine form refuses them", () => {
+    expect(stmt("ALTER ROLE r SET TRANSACTION ISOLATION LEVEL SERIALIZABLE").action).toEqual({
+      kind: "setTransaction",
+      characteristics: false,
+      modes: [{ kind: "isolation", level: "serializable" }],
+    });
+    expect(
+      stmt(
+        "ALTER ROLE r IN DATABASE d SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY, ISOLATION LEVEL READ COMMITTED",
+      ),
+    ).toMatchObject({ database: "d", action: { kind: "setTransaction", characteristics: true } });
+    expect(stmt("ALTER DATABASE d SET TRANSACTION READ WRITE").action).toMatchObject({ kind: "setTransaction" });
+    // The forms that share their lead words keep their trees.
+    expect(stmt("ALTER ROLE r SET transaction = 1").action).toMatchObject({ kind: "set", name: ["transaction"] });
+    expect(stmt("ALTER ROLE r SET session TO 1").action).toMatchObject({ kind: "set", name: ["session"] });
+    expect(stmt("ALTER ROLE r SET SESSION AUTHORIZATION x").action).toMatchObject({
+      kind: "set",
+      name: ["session authorization"],
+    });
+    expect(bad("ALTER ROLE r SET TRANSACTION;")).toThrow(/but found ";"/);
+    expect(bad("ALTER FUNCTION f() SET TRANSACTION READ ONLY;")).toThrow(/Expected "to" or "=" but found "read"/);
+  });
+
+  it("reads and drops ALTER FUNCTION's trailing RESTRICT", () => {
+    expect(stmt("ALTER FUNCTION f() IMMUTABLE RESTRICT")).toEqual(stmt("ALTER FUNCTION f() IMMUTABLE"));
+    expect(stmt("ALTER PROCEDURE p() SECURITY INVOKER RESTRICT")).toEqual(stmt("ALTER PROCEDURE p() SECURITY INVOKER"));
+  });
+
+  it("refuses a routine with any action but an attribute list, in the type", () => {
+    const span = { start: { row: 1, col: 0 }, end: { row: 1, col: 0 } };
+    const base = { kind: "alterFunction" as const, name: ["p"], args: null, span };
+    const options = { kind: "options" as const, options: [] };
+    const rename = { kind: "rename", to: "q" } as const;
+    const taken: Stmt = { ...base, routine: "procedure", action: options };
+    // @ts-expect-error -- a procedure's RENAME is an alterObject
+    const refused: Stmt = { ...base, routine: "procedure", action: rename };
+    expect([taken.kind, refused.kind]).toEqual(["alterFunction", "alterFunction"]);
   });
 });

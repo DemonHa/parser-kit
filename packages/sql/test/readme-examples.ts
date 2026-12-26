@@ -13,11 +13,10 @@
 
 /** README "Not yet supported": PostgreSQL 17 accepts these, @parser-kit/sql rejects them. */
 export const README_NOT_YET_SUPPORTED = [
-  // Statements: CREATE / DROP RULE, CREATE / DROP TRANSFORM, ALTER SYSTEM (other forms are battery rows).
+  // Statements: CREATE / DROP RULE, CREATE / DROP TRANSFORM (other forms are battery rows).
   "CREATE OR REPLACE RULE r AS ON INSERT TO t WHERE new.a > 0 DO ALSO (INSERT INTO log VALUES (new.a); NOTIFY t)",
   "DROP RULE IF EXISTS r ON t CASCADE",
   "DROP TRANSFORM IF EXISTS FOR hstore LANGUAGE plpython3u",
-  "ALTER SYSTEM RESET ALL",
   // ALTER GROUP … ADD | DROP USER.
   "ALTER GROUP g ADD USER u1, u2",
   "ALTER GROUP g DROP USER u1",
@@ -29,11 +28,6 @@ export const README_NOT_YET_SUPPORTED = [
   "ALTER SEQUENCE s OWNER TO r, SET LOGGED",
   // ADD … PRIMARY KEY USING INDEX (the UNIQUE form is a battery row).
   "ALTER TABLE t ADD PRIMARY KEY USING INDEX i DEFERRABLE",
-  // ALTER FUNCTION … RESET, ALTER PROCEDURE / ROUTINE attributes.
-  "ALTER FUNCTION f() RESET ALL",
-  "ALTER FUNCTION f() RESET work_mem",
-  "ALTER PROCEDURE p() SECURITY DEFINER SET x = 1",
-  "ALTER ROUTINE r() IMMUTABLE",
   // [NO] DEPENDS ON EXTENSION.
   "ALTER FUNCTION f() DEPENDS ON EXTENSION e",
   "ALTER INDEX i NO DEPENDS ON EXTENSION e",
@@ -50,10 +44,8 @@ export const README_NOT_YET_SUPPORTED = [
   "ALTER OPERATOR FAMILY f USING btree ADD OPERATOR 1 < (int, int)",
   "ALTER TEXT SEARCH CONFIGURATION c ADD MAPPING FOR word WITH simple",
   "ALTER TEXT SEARCH DICTIONARY d (stopwords = english)",
-  // ALTER ROLE … USER role_list; SET TRANSACTION / SESSION CHARACTERISTICS in ALTER ROLE | DATABASE … SET.
+  // ALTER ROLE … USER role_list.
   "ALTER ROLE r USER u",
-  "ALTER ROLE r SET TRANSACTION ISOLATION LEVEL SERIALIZABLE",
-  "ALTER DATABASE d SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY",
   // CREATE FUNCTION … SUPPORT fn and … TRANSFORM FOR TYPE t.
   "CREATE FUNCTION f() RETURNS int LANGUAGE sql SUPPORT s AS 'select 1'",
   "CREATE FUNCTION f() RETURNS int LANGUAGE plpgsql TRANSFORM FOR TYPE int AS 'x'",
@@ -66,8 +58,6 @@ export const README_NOT_YET_SUPPORTED = [
   "COMMENT ON TYPE double precision IS 'x'",
   // A reserved word after the dot in an expression's dotted name or field selection.
   "SELECT a.from, (b).select FROM t",
-  // SET TIME ZONE INTERVAL(p) '…'.
-  "SET TIME ZONE INTERVAL(2) '1 hour'",
   // A routine name @parser-kit/sql reserves after ON FUNCTION / COMMENT ON FUNCTION.
   "COMMENT ON FUNCTION left(text, int) IS 'x'",
   "GRANT EXECUTE ON FUNCTION left(text, int) TO r",

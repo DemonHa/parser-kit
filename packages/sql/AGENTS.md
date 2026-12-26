@@ -63,7 +63,8 @@ internals and grammar-authoring gotchas.
   annotation too. `expr.ts` and `query.ts` import each other: neither may use
   the other's exports at module load, only inside functions. Some AST pieces
   serve several families (`RelationOption`, `GenericOption`, `ObjectRef`,
-  `FunctionArg`, the rename / owner / schema actions, `AlterConfigAction`);
+  `FunctionArg`, the rename / owner / schema actions, `AlterConfigAction`,
+  `TransactionMode` and its `transactionMode` / `transactionModes` printers);
   the first family that prints one puts its printer in a shared module
   (`print/shared.ts`) for the others to import, rather than in its own. SET,
   SHOW and RESET of every kind print through `shared.ts`'s `parameterSet` and
