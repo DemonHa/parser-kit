@@ -17489,6 +17489,15 @@ describe("PostgreSQL query and DML spellings", () => {
     expect(stmt("SELECT JSON_ARRAY((SELECT 1) + 1)").columns[0].expr).toMatchObject({ kind: "jsonArray" });
   });
 
+  it("looks for a JSON_ARRAY query no further than its statement's ;, so a script of unclosed ones is linear", () => {
+    // Each statement's lookahead must stop at its own `;`: scanning on to the
+    // matching `)` would rescan every later statement (SECURITY.md).
+    const script = "SELECT JSON_ARRAY((SELECT 1;\n".repeat(16_000);
+    const started = performance.now();
+    expect(postgres.diagnoseScript(script).errors).toHaveLength(16_000);
+    expect(performance.now() - started).toBeLessThan(3000);
+  });
+
   it("reads field selection and subscripts straight after a parameter", () => {
     const columns = stmt("SELECT $1.f, $1.*, $1[1].f, $2.f.g").columns.map((c: any) => c.expr);
     expect(columns[0]).toMatchObject({ kind: "fieldSelect", expr: { kind: "param", name: "1" }, field: "f" });

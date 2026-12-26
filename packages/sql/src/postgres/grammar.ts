@@ -3848,7 +3848,8 @@ const parseJsonArray: JsonCallHandler = (ctx, start) => {
 
 // Whether the cursor holds a parenthesised query that a set operation or a query
 // tail goes on from: `(` (any number) then a query word, and after the matching
-// `)` one of QUERY_TAIL_WORDS. A token scan.
+// `)` one of QUERY_TAIL_WORDS. A token scan that stops at the statement's `;`,
+// as parenRunIsQuery's does, so unclosed ones never rescan later statements.
 function continuesAsQuery(ctx: ParseContext<SqlTokenType>): boolean {
   let opens = 0;
   while (isPuncToken(peekOrReport(ctx, opens), "(")) opens++;
@@ -3857,7 +3858,7 @@ function continuesAsQuery(ctx: ParseContext<SqlTokenType>): boolean {
   let depth = 0;
   for (let i = 0; ; i++) {
     const tok = peekOrReport(ctx, i);
-    if (tok === null) return false;
+    if (tok === null || isPuncToken(tok, ";")) return false;
     if (tok.type !== "punc") continue;
     if (tok.value === "(") depth++;
     else if (tok.value === ")" && --depth === 0) {
@@ -12652,8 +12653,8 @@ const windowClause = seq(skip(kw("window")), field("defs", sepBy(namedWindowDef,
 
 // The operator after `USING`: any operator token except `=>`, which PG lexes
 // as its own named-argument token rather than an operator (see `functionArg`).
-// PG's `OPERATOR(schema.op)` spelling is read around it, by the callers that
-// take it: ORDER BY's USING (sortUsing) and an exclusion element's WITH.
+// PG's `OPERATOR(schema.op)` spelling is read around it, by ORDER BY's USING
+// (sortUsing); an exclusion element's WITH reads it on its own.
 const sortOperator = custom<string, SqlTokenType>(
   (ctx) => {
     const tok = ctx.peek();

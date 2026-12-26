@@ -543,8 +543,9 @@ const not = (negated: boolean): string => (negated ? ` ${kw("NOT")}` : "");
 const isTail = (e: Extract<Expr, { kind: `is${string}` }>, rest: Doc): Doc =>
   leftThen(e, e.expr, [` ${kw("IS")}`, not(e.negated), " ", rest]);
 
-// The operator of a binary or quantified node: a keyword, a symbol, or the
-// explicit `OPERATOR(schema.op)` spelling.
+// The operator of a binary or quantified node, an ORDER BY item's USING or an
+// exclusion element's WITH: a keyword, a symbol, or the explicit
+// `OPERATOR(schema.op)` spelling.
 export const operator = (op: string, opSchema: string[] | undefined): string =>
   opSchema !== undefined
     ? `${kw("OPERATOR")}(${[...opSchema.map(ident), op].join(".")})`
