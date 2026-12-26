@@ -1,14 +1,17 @@
 // How statement families plug into the statement printer, kept apart from
-// `index.ts` so a family module never imports the module that imports it.
-import type { Doc, Handlers } from "@parser-kit/core/print";
+// `index.ts` so a family module never imports the module that imports it. The
+// machinery is the dialect-neutral one in `src/shared/print/registry.ts`,
+// typed here on PostgreSQL's `Stmt`.
+import type { Doc } from "@parser-kit/core/print";
+import {
+  type DefineFamily,
+  defineFamily as defineAnyFamily,
+  type Family as SharedFamily,
+} from "../../shared/print/registry";
 import type { Stmt } from "../ast";
 
 /** One statement family: the kinds it prints, and the kinds it will print but doesn't yet. */
-export interface Family<K extends Stmt["kind"], P extends readonly Stmt["kind"][]> {
-  readonly name: string;
-  readonly statements: Pick<Handlers<Stmt, "kind">, K>;
-  readonly pending: P;
-}
+export type Family<K extends Stmt["kind"], P extends readonly Stmt["kind"][]> = SharedFamily<Stmt, K, P>;
 
 /**
  * Declares a statement family. Each handler's node is typed from its key, a
@@ -17,11 +20,7 @@ export interface Family<K extends Stmt["kind"], P extends readonly Stmt["kind"][
  * must belong to exactly one. Printing a kind means moving it from `pending`
  * to `statements`.
  */
-export const defineFamily = <const K extends Stmt["kind"], const P extends readonly Exclude<Stmt["kind"], K>[]>(
-  name: string,
-  statements: Pick<Handlers<Stmt, "kind">, K>,
-  pending: P,
-): Family<K, P> => ({ name, statements, pending });
+export const defineFamily = defineAnyFamily as DefineFamily<Stmt>;
 
 /**
  * The statement printer, for a family that prints a statement nested in
