@@ -1,4 +1,3 @@
-import { readdirSync, readFileSync } from "node:fs";
 import { stripSpans } from "@parser-kit/core";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import * as entry from "../src/index";
@@ -6,6 +5,7 @@ import * as postgresEntry from "../src/postgres/index";
 import { FAMILIES } from "../src/postgres/print/index";
 import { CORPUS } from "./corpus";
 import { SUPPLEMENTAL } from "./parity-corpus";
+import { DUMP_FILES as DUMPS } from "./sources";
 
 // The printer through the public entries: `postgres.stringify` and
 // `postgres.stringifyScript`. `stringify.test.ts` holds the internal printer to
@@ -17,10 +17,6 @@ const { postgres, NotPrintableError } = postgresEntry;
 type ScriptItem = postgresEntry.ScriptItem;
 
 const WIDTHS = [undefined, 80, 1] as const;
-
-const DUMPS = readdirSync(new URL("./fixtures/pg-dump/", import.meta.url))
-  .filter((file) => file.endsWith(".sql"))
-  .map((file) => ({ file, text: readFileSync(new URL(`./fixtures/pg-dump/${file}`, import.meta.url), "utf8") }));
 
 describe("postgres.stringify", () => {
   it("prints every statement kind: no family has a kind left to print", () => {

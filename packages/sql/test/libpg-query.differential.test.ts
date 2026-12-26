@@ -1,4 +1,3 @@
-import { readdirSync, readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import { ParseError } from "@parser-kit/core";
 import { formatSqlError, loadModule, parseSync, SqlError } from "libpg-query";
@@ -10,12 +9,8 @@ import { CORPUS } from "./corpus";
 import { COMMENT_CASES, withComments } from "./format-cases";
 import { LEXER_EDGE_CASES, MALFORMED, MULTI_LINE, SUPPLEMENTAL } from "./parity-corpus";
 import { PG_BATTERY } from "./pg-coverage";
-import { splitPsqlScript } from "./psql-split";
-import * as dml from "./stringify-cases/dml";
-import * as objects from "./stringify-cases/objects";
-import * as query from "./stringify-cases/query";
-import * as roles from "./stringify-cases/roles";
-import * as tables from "./stringify-cases/tables";
+import { README_ACCEPTED_BUT_REJECTED, README_NOT_YET_SUPPORTED } from "./readme-examples";
+import { DUMP_STATEMENTS, FAMILY_CASES } from "./sources";
 
 // --- differential test against libpg_query ---
 //
@@ -23,8 +18,8 @@ import * as tables from "./stringify-cases/tables";
 // parser, libpg_query, compiled to WebAssembly. It is the oracle for two
 // properties over the corpus: the benchmark corpus, the parity lists
 // (`MALFORMED` included), every PostgreSQL coverage battery row (accepted or
-// not), every statement of the pg_dump fixtures (parsing or not) and each
-// printer family's cases.
+// not), every statement of the pg_dump fixtures (parsing or not), each
+// printer family's cases and the README's examples (`readme-examples.ts`).
 //
 //   1. Parser agreement. `postgres.parse` accepts a source exactly when
 //      PostgreSQL's grammar does, and when both accept it they find the same
@@ -51,21 +46,16 @@ import * as tables from "./stringify-cases/tables";
 // `location` is the directory, a string, and is kept.)
 //
 // Where the two deliberately disagree, the source is listed in
-// `PARSER_DIFFERENCES` or `PRINTER_DIFFERENCES` with its reason. A printer
+// `PARSER_DIFFERENCES` or `PRINTER_DIFFERENCES` with its reason. The README's
+// "Not yet supported" and "Accepted, but PostgreSQL rejects" lists are pinned
+// the same way: `readme-examples.ts` holds an example of each parse-time item,
+// and each becomes a source and a parser entry. A printer
 // entry names every path where the trees differ, and must match exactly at
 // every layout, so the rest of the statement is still checked, and its source must
 // still be in the corpus and printable, so an entry can't go stale; a parser
 // entry that stops holding fails too. Nothing is skipped
 // silently: a new disagreement is either a bug to fix or a new entry.
 // `LIBPG_QUERY_REPORT=1` prints the counts.
-
-// The pg_dump fixtures' statements, split as psql would, parsing or not.
-const DUMP_STATEMENTS = readdirSync(new URL("./fixtures/pg-dump/", import.meta.url))
-  .filter((file) => file.endsWith(".sql"))
-  .flatMap(
-    (file) => splitPsqlScript(readFileSync(new URL(`./fixtures/pg-dump/${file}`, import.meta.url), "utf8")).statements,
-  )
-  .map((statement) => statement.sql);
 
 /** The one pg_dump statement that starts with `head`. */
 function dumpStatement(head: string): string {
@@ -84,6 +74,7 @@ const RELOPTIONS =
   "CREATE TABLE's WITH (…) takes the general option shape COPY's options use, so `x -1`, `force_quote *` and `force_null (a, 'b')` parse there; PostgreSQL's reloptions take only `name [= value]`.";
 const QUALIFIED_OPTIONS =
   "COPY's and utility statements' (…) option lists take the general option shape, so a qualified name (`toast.x`) and a number in a value list (`list ('a', 2)`) parse; PostgreSQL's take neither.";
+const README_PERMISSIVE = 'Listed in the README\'s "Accepted, but PostgreSQL rejects" (readme-examples.ts).';
 const EMPTY_AGGREGATE_SIGNATURE =
   "CREATE AGGREGATE takes an empty `()` signature before its definition list; PostgreSQL has none (a zero-argument aggregate is `(*)`, and the old-style form has no signature at all).";
 
@@ -183,6 +174,9 @@ const PARSER_DIFFERENCES: ParserDifference[] = [
     acceptedBy: "postgres",
     reason: NOT_YET_SUPPORTED,
   },
+  // The README's parse-time examples (readme-examples.ts): delete one there when its item is fixed.
+  ...README_NOT_YET_SUPPORTED.map((sql) => ({ sql, acceptedBy: "postgres" as const, reason: NOT_YET_SUPPORTED })),
+  ...README_ACCEPTED_BUT_REJECTED.map((sql) => ({ sql, acceptedBy: "ours" as const, reason: README_PERMISSIVE })),
 ];
 
 /**
@@ -278,7 +272,7 @@ const PRINTER_DIFFERENCES: PrinterDifference[] = [
 // Each source once, though some sit in more than one list.
 const SOURCES = [
   ...new Set([
-    ...[query, dml, tables, objects, roles].flatMap((family) => family.cases),
+    ...Object.values(FAMILY_CASES).flatMap((family) => family.cases),
     ...CORPUS.map((sample) => sample.sql),
     ...SUPPLEMENTAL,
     ...MULTI_LINE,
@@ -286,6 +280,8 @@ const SOURCES = [
     ...MALFORMED,
     ...PG_BATTERY.map((row) => row.sql),
     ...DUMP_STATEMENTS,
+    ...README_NOT_YET_SUPPORTED,
+    ...README_ACCEPTED_BUT_REJECTED,
   ]),
 ];
 
