@@ -31,8 +31,8 @@ export function many<T, K extends string>(rule: Rule<T, K>): Rule<T[], K> {
 
 // A pratt match rule whose first set is built once. Pratt reads a match group's
 // first set on every operator lookup — at each token that might continue an
-// expression — and `token()` / `word()` build a fresh one per call, so the
-// groups added after the original table use this to stay off the hot path.
+// expression — and `token()` / `word()` build a fresh one per call, so wrap a
+// match group's rule in this to keep that off the hot path.
 export const fixedFirst = <T, K extends string>(rule: Rule<T, K>): Rule<T, K> => {
   const first = rule.first();
   return makeRule<T, K>({
@@ -57,7 +57,8 @@ export const cutTable = <N, K extends string>(table: PrattTable<N, K>, minBp: nu
 // record keyed by the lead word instead of a `oneOf` chain or a ladder of
 // `if`s, so extending it is a single entry and the `expected` string is
 // derived from the record rather than restated alongside it. The lead word is
-// an `ident` token, as every dialect's lexer names a bare word.
+// an `ident` token: a dialect whose token type has no `ident` can't use these
+// (`WithIdent` makes that a compile error rather than a map that never matches).
 //
 // Dispatch peeks; every handler consumes its own lead word.
 export type DispatchEntry<T, A extends unknown[], K extends string> = {
@@ -68,6 +69,9 @@ export type DispatchEntry<T, A extends unknown[], K extends string> = {
   parse: (ctx: ParseContext<K>, ...args: A) => T;
 };
 export type DispatchMap<T, A extends unknown[], K extends string> = Record<string, DispatchEntry<T, A, K>>;
+
+/** `unknown` when token type `K` names bare words `ident`, else `never`: intersected into a parameter, it rejects the call. */
+type WithIdent<K extends string> = "ident" extends K ? unknown : never;
 
 // The two expected-string derivations, which are NOT interchangeable.
 //
@@ -90,7 +94,8 @@ export const joinExpected = (map: Record<string, { expected?: string }>): string
 export const keyList = (map: Record<string, unknown>): string => quoteList(Object.keys(map));
 
 /** The first set of a dispatch on `map`: each key as an `ident` token. */
-export const dispatchFirst = <K extends string>(map: Record<string, unknown>): FirstEntry<K>[] =>
+export const dispatchFirst = <K extends string>(map: Record<string, unknown> & WithIdent<K>): FirstEntry<K>[] =>
+  // `WithIdent` guarantees `ident` is one of K's members.
   Object.keys(map).map((value) => ({ type: "ident" as K, value }));
 
 // The lead word's entry, or undefined when the word leads nothing here.
@@ -101,7 +106,7 @@ export const dispatchFirst = <K extends string>(map: Record<string, unknown>): F
 // TypeError clear of the grammar instead of croaking like any other unknown
 // word. The `ident` check is what keeps a quoted `"add"` (a `qident`) out.
 export function lookup<T, A extends unknown[], K extends string>(
-  map: DispatchMap<T, A, K>,
+  map: DispatchMap<T, A, K> & WithIdent<K>,
   tok: Token<K> | null,
 ): DispatchEntry<T, A, K> | undefined {
   if (tok === null || tok.type !== "ident" || !Object.hasOwn(map, tok.value)) return undefined;
@@ -110,7 +115,7 @@ export function lookup<T, A extends unknown[], K extends string>(
 
 // Peek at the lead word and hand off to its entry, or croak with `expected`.
 export function dispatch<T, A extends unknown[], K extends string>(
-  map: DispatchMap<T, A, K>,
+  map: DispatchMap<T, A, K> & WithIdent<K>,
   expected: string,
   ctx: ParseContext<K>,
   ...args: A

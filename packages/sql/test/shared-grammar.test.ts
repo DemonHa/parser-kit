@@ -2,7 +2,16 @@
 // own with a toy lexer. The PostgreSQL grammar's tests cover them as PostgreSQL
 // uses them; these pin what a second dialect will rely on.
 
-import { bindTokens, custom, defineGrammar, defineLexer, makeRule, ParseError, type Rule } from "@parser-kit/core";
+import {
+  bindTokens,
+  custom,
+  defineGrammar,
+  defineLexer,
+  makeRule,
+  ParseError,
+  type Rule,
+  type Token,
+} from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
 import {
   cutTable,
@@ -117,9 +126,10 @@ describe("dispatch maps", () => {
   });
 
   it("looks up a bare word only, and never an inherited property", () => {
-    expect(lookup(MAP, { type: "ident", value: "drop", position: undefined as never })).toBe(MAP.drop);
-    expect(lookup(MAP, { type: "qident", value: "drop", position: undefined as never })).toBeUndefined();
-    expect(lookup(MAP, { type: "ident", value: "constructor", position: undefined as never })).toBeUndefined();
+    const tok = (type: Toy, value: string): Token<Toy> => ({ type, value, position: undefined as never });
+    expect(lookup(MAP, tok("ident", "drop"))).toBe(MAP.drop);
+    expect(lookup(MAP, tok("qident", "drop"))).toBeUndefined();
+    expect(lookup(MAP, tok("ident", "constructor"))).toBeUndefined();
     expect(lookup(MAP, null)).toBeUndefined();
   });
 
@@ -133,3 +143,19 @@ describe("dispatch maps", () => {
     expect(() => parse(rule, "constructor")).toThrow('Expected "add" or "drop column" but found');
   });
 });
+
+describe("dispatch maps' token type", () => {
+  it("must name bare words `ident`: a token type without one is a compile error", () => {
+    type NoIdent = "word" | "punc";
+    const map: DispatchMap<string, [], NoIdent> = {};
+    // @ts-expect-error: no `ident` in the token type, so no lead word could ever match.
+    dispatchFirst<NoIdent>(map);
+    // @ts-expect-error: as above.
+    lookup<string, [], NoIdent>(map, null);
+    const ctx = undefined as never as Parameters<typeof dispatch<string, [], NoIdent>>[2];
+    // @ts-expect-error: as above.
+    expect(() => dispatch<string, [], NoIdent>(map, "x", ctx)).toThrow();
+    expect(lookup(MAP_WITH_IDENT, null)).toBeUndefined();
+  });
+});
+const MAP_WITH_IDENT: DispatchMap<string, [], Toy> = {};
