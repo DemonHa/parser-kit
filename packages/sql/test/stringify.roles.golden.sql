@@ -649,6 +649,34 @@ DROP TYPE "concurrently";
 -- DROP TYPE "concurrently".s, "concurrently"
 DROP TYPE "concurrently".s, "concurrently";
 
+-- DROP TYPE int[], double precision, s.t, setof int, "concurrently"[], "int"[] CASCADE
+DROP TYPE
+  int[],
+  double precision,
+  s.t,
+  SETOF int,
+  "concurrently"[],
+  "int"[]
+  CASCADE;
+
+-- DROP DOMAIN IF EXISTS character varying(5), timestamp(3) with time zone, "concurrently".x[]
+DROP DOMAIN IF EXISTS
+  character varying(5),
+  timestamp(3) with time zone,
+  "concurrently".x[];
+
+-- DROP TYPE setof CASCADE
+DROP TYPE SETOF cascade;
+
+-- COMMENT ON TYPE int[] IS 'x'
+COMMENT ON TYPE int[] IS 'x';
+
+-- COMMENT ON DOMAIN double precision IS 'x'
+COMMENT ON DOMAIN double precision IS 'x';
+
+-- SECURITY LABEL ON DOMAIN timestamp with time zone IS 'x'
+SECURITY LABEL ON DOMAIN timestamp with time zone IS 'x';
+
 -- DROP DOMAIN "concurrently"
 DROP DOMAIN "concurrently";
 
@@ -904,3 +932,9 @@ CREATE USER bob WITH PASSWORD NULL NOINHERIT ROLE a, b;
 -- ALTER ROLE r IN DATABASE d SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL SERIALIZABLE;
 ALTER ROLE r IN DATABASE d
   SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL SERIALIZABLE;
+
+-- COMMENT ON TYPE int[] IS 'x';
+COMMENT ON TYPE int[] IS 'x';
+
+-- DROP DOMAIN character varying(5), d;
+DROP DOMAIN character varying(5), d;

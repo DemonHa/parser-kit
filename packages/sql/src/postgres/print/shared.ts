@@ -305,7 +305,11 @@ export const numberText = (n: number): string =>
 export const objectRefName = (ref: ObjectRef): Doc => {
   const parts: Doc[] = [];
   if (ref.source !== undefined && ref.target !== undefined) parts.push(castTypes(ref.source, ref.target));
-  if (ref.type !== undefined) parts.push([kw("FOR"), " ", typeName(ref.type)]);
+  // A TYPE's or DOMAIN's `type` is its full type spelling; TRANSFORM's follows FOR.
+  if (ref.type !== undefined) {
+    const own = ref.objectType === "type" || ref.objectType === "domain";
+    parts.push(own ? typeName(ref.type) : [kw("FOR"), " ", typeName(ref.type)]);
+  }
   if (ref.language !== undefined) parts.push([kw("LANGUAGE"), " ", ident(ref.language)]);
   if (ref.oid !== undefined) parts.push(numberText(ref.oid));
   if (ref.name !== undefined) {
