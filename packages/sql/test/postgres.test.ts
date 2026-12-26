@@ -17803,7 +17803,20 @@ describe("PostgreSQL ALTER TYPE attributes and TYPE / DOMAIN type spellings", ()
     ]) {
       expect(bad(`${sql};`)).toThrow(new RegExp(`${label} cannot be combined with other ALTER TYPE actions`));
     }
+    // ADD, DROP and ALTER take ATTRIBUTE (ADD also VALUE) next.
+    expect(bad("ALTER TYPE t ADD frob;")).toThrow(/Expected "value" or "attribute" but found "frob"/);
+    expect(bad("ALTER TYPE t DROP frob;")).toThrow(/Expected "attribute" but found "frob"/);
+    expect(bad("ALTER TYPE t ALTER frob;")).toThrow(/Expected "attribute" but found "frob"/);
+    // An attribute with nothing after its type prints with nothing after it.
+    for (const sql of [
+      "ALTER TYPE t ADD ATTRIBUTE a int;",
+      "ALTER TYPE t ALTER ATTRIBUTE c TYPE int[];",
+      "ALTER TYPE t ADD ATTRIBUTE a int, DROP ATTRIBUTE b;",
+    ]) {
+      expect(postgres.stringify(postgres.parse(sql)[0]!)).toBe(sql);
+    }
     // `attribute` stays a name elsewhere.
+
     expect(stmt("SELECT attribute FROM attribute").columns[0].expr).toEqual(name("attribute"));
   });
 

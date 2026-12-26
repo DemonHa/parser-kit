@@ -183,11 +183,11 @@ const alterTypeAction = (a: AlterTypeAction): Doc => {
     case "renameValue":
       return [kw("RENAME VALUE"), " ", str(a.from), " ", kw("TO"), " ", str(a.to)];
     case "addAttribute":
-      return words(kw("ADD ATTRIBUTE"), ident(a.name), typeName(a.type), attributeTail(a));
+      return words(kw("ADD ATTRIBUTE"), ident(a.name), typeName(a.type), ...attributeTail(a));
     case "dropAttribute":
       return words(kw("DROP ATTRIBUTE"), a.ifExists && kw("IF EXISTS"), ident(a.name), behaviorWord(a.behavior));
     case "alterAttributeType":
-      return words(kw("ALTER ATTRIBUTE"), ident(a.name), kw("TYPE"), typeName(a.type), attributeTail(a));
+      return words(kw("ALTER ATTRIBUTE"), ident(a.name), kw("TYPE"), typeName(a.type), ...attributeTail(a));
     case "renameAttribute":
       return words(kw("RENAME ATTRIBUTE"), ident(a.from), kw("TO"), ident(a.to), behaviorWord(a.behavior));
     case "setDefinition":
@@ -195,9 +195,12 @@ const alterTypeAction = (a: AlterTypeAction): Doc => {
   }
 };
 
-// An attribute's `COLLATE c` and CASCADE / RESTRICT, each when present.
-const attributeTail = (a: { collate?: string[]; behavior?: "cascade" | "restrict" }): Doc =>
-  words(a.collate !== undefined && [kw("COLLATE"), " ", collationName(a.collate)], behaviorWord(a.behavior));
+// An attribute's `COLLATE c` and CASCADE / RESTRICT, each when present, as
+// separate words for the caller's `words` (a nested one would leave a space).
+const attributeTail = (a: { collate?: string[]; behavior?: "cascade" | "restrict" }): Doc[] => [
+  a.collate !== undefined ? [kw("COLLATE"), " ", collationName(a.collate)] : "",
+  behaviorWord(a.behavior),
+];
 const behaviorWord = (b: "cascade" | "restrict" | undefined): Doc => (b === undefined ? "" : kw(b.toUpperCase()));
 
 // --- views ---
