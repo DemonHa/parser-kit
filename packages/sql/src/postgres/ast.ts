@@ -23,6 +23,7 @@ export type {
   AlterSequenceAction,
   AlterServer,
   AlterSubscriptionAction,
+  AlterSystemAction,
   AlterTablespaceAction,
   AlterTriggerTarget,
   AlterTypeAction,

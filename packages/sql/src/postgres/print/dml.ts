@@ -19,7 +19,6 @@ import type {
   RelationOption,
   SelectItem,
   Stmt,
-  TransactionMode,
 } from "../ast";
 import {
   clause,
@@ -39,7 +38,15 @@ import {
 import { expr } from "./expr";
 import { aliasClause, printFrom, printQuery, selectItems, withClause } from "./query";
 import { defineFamily, statementPrinter } from "./registry";
-import { configTarget, type OptionStyle, parameterSet, partitionKey, relationOptions } from "./shared";
+import {
+  configTarget,
+  transactionModes as modes,
+  type OptionStyle,
+  parameterSet,
+  partitionKey,
+  relationOptions,
+  transactionHead,
+} from "./shared";
 import { typeName } from "./types";
 
 // --- shared pieces ---
@@ -284,20 +291,6 @@ const copy = (c: Copy): Doc => {
 
 // --- transactions and session ---
 
-const transactionMode = (m: TransactionMode): string => {
-  switch (m.kind) {
-    case "isolation":
-      return `${kw("ISOLATION LEVEL")} ${kwWords(m.level)}`;
-    case "readWrite":
-      return kw(m.value ? "READ WRITE" : "READ ONLY");
-    case "deferrable":
-      return kw(m.value ? "DEFERRABLE" : "NOT DEFERRABLE");
-  }
-};
-
-const modes = (list: TransactionMode[]): Doc =>
-  list.length > 0 ? group(indent([line, commaList(list.map(transactionMode))])) : "";
-
 const chain = (c: boolean): string => (c ? ` ${kw("AND CHAIN")}` : "");
 
 const scope = (s: "session" | "local" | null): string =>
@@ -423,12 +416,22 @@ export const dmlFamily = defineFamily(
     commitPrepared: (s) => [kw("COMMIT PREPARED"), " ", str(s.gid)],
     rollbackPrepared: (s) => [kw("ROLLBACK PREPARED"), " ", str(s.gid)],
     set: setStmt,
-    setTransaction: (s) => [
-      kw("SET"),
+    setTransaction: (s) => [kw("SET"), " ", scope(s.scope), transactionHead(s.characteristics), modes(s.modes)],
+    // ALTER SYSTEM takes only the generic form, so every name prints as a
+    // parameter's (`generic`), bar RESET ALL.
+    alterSystem: (s) => [
+      kw("ALTER SYSTEM"),
       " ",
-      scope(s.scope),
-      kw(s.characteristics ? "SESSION CHARACTERISTICS AS TRANSACTION" : "TRANSACTION"),
-      modes(s.modes),
+      s.action.kind === "set"
+        ? [kw("SET"), " ", parameterSet(s.action.name, s.action.values, true)]
+        : [
+            kw("RESET"),
+            " ",
+            configTarget(
+              s.action.name,
+              s.action.generic || !(s.action.name.length === 1 && s.action.name[0] === "all") || undefined,
+            ),
+          ],
     ],
     setConstraints: (s) => [
       kw("SET CONSTRAINTS"),

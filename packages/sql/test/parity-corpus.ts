@@ -295,6 +295,12 @@ export const SUPPLEMENTAL = [
   "SELECT a FROM t ORDER BY a USING OPERATOR(pg_catalog.<) NULLS LAST;",
   "CREATE TABLE t (c int, EXCLUDE USING gist (c gist_int4_ops (siglen = 8) DESC NULLS FIRST WITH OPERATOR(pg_catalog.=)));",
   "INSERT INTO t VALUES (1) ON CONFLICT (a ops (k = v)) DO NOTHING;",
+  // ALTER SYSTEM, a routine RESET and ALTER PROCEDURE attributes, and SET
+  // TRANSACTION as a role's default.
+  "ALTER SYSTEM SET work_mem = '64MB';",
+  "ALTER SYSTEM RESET ALL;",
+  "ALTER PROCEDURE p(int) SECURITY DEFINER RESET work_mem;",
+  "ALTER ROLE r IN DATABASE d SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL SERIALIZABLE;",
 ];
 
 // Every span in the corpus above starts and ends on row 1, which makes it blind

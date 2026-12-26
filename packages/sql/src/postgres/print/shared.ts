@@ -16,6 +16,7 @@ import type {
   RelationOptionValue,
   RoleName,
   SequenceOption,
+  TransactionMode,
 } from "../ast";
 import { CONFIG_RESERVED_WORDS, CONFIG_VALUE_WORDS, RESERVED, ROLE_KEYWORDS } from "../grammar";
 import {
@@ -24,6 +25,7 @@ import {
   ident,
   isColNameKeyword,
   kw,
+  kwWords,
   parenList,
   parens,
   qualified,
@@ -428,11 +430,39 @@ export const configTarget = (name: readonly string[], generic?: true): Doc =>
     ? kw(name[0]!.toUpperCase())
     : qualified(name);
 
-/** `SET name …` or `RESET name`: the SET / RESET of a role's or database's parameter default. */
-export const alterConfig = (a: AlterConfigAction): Doc =>
-  a.kind === "set"
-    ? [kw("SET"), " ", parameterSet(a.name, a.values, a.generic)]
-    : [kw("RESET"), " ", configTarget(a.name, a.generic)];
+/** `SET name …`, `RESET name` or `SET [SESSION CHARACTERISTICS AS] TRANSACTION modes`: a role's or database's parameter default. */
+export const alterConfig = (a: AlterConfigAction): Doc => {
+  switch (a.kind) {
+    case "set":
+      return [kw("SET"), " ", parameterSet(a.name, a.values, a.generic)];
+    case "reset":
+      return [kw("RESET"), " ", configTarget(a.name, a.generic)];
+    case "setTransaction":
+      return [kw("SET"), " ", transactionHead(a.characteristics), transactionModes(a.modes)];
+  }
+};
+
+// --- transaction modes ---
+
+/** One mode of BEGIN, SET TRANSACTION and their kin. */
+export const transactionMode = (m: TransactionMode): string => {
+  switch (m.kind) {
+    case "isolation":
+      return `${kw("ISOLATION LEVEL")} ${kwWords(m.level)}`;
+    case "readWrite":
+      return kw(m.value ? "READ WRITE" : "READ ONLY");
+    case "deferrable":
+      return kw(m.value ? "DEFERRABLE" : "NOT DEFERRABLE");
+  }
+};
+
+/** A mode list, after a space; empty when there are none. */
+export const transactionModes = (list: TransactionMode[]): Doc =>
+  list.length > 0 ? group(indent([line, commaList(list.map(transactionMode))])) : "";
+
+/** SET's `TRANSACTION` or `SESSION CHARACTERISTICS AS TRANSACTION`. */
+export const transactionHead = (characteristics: boolean): string =>
+  kw(characteristics ? "SESSION CHARACTERISTICS AS TRANSACTION" : "TRANSACTION");
 
 // --- sequence options ---
 

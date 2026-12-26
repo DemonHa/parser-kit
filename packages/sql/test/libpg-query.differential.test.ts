@@ -159,7 +159,6 @@ const PARSER_DIFFERENCES: ParserDifference[] = [
     reason: "`COPY binary FROM stdin` copies a table named `binary`; BINARY is a type_func_name keyword in PostgreSQL.",
   },
   // Battery rows recorded as rejected here: statements not supported yet.
-  { sql: "ALTER SYSTEM SET work_mem = '64MB';", acceptedBy: "postgres", reason: NOT_YET_SUPPORTED },
   {
     sql: "ALTER TABLE users ADD CONSTRAINT users_email_key UNIQUE USING INDEX users_email_idx;",
     acceptedBy: "postgres",

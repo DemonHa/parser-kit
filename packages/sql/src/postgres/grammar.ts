@@ -1373,10 +1373,18 @@ export type AlterExtensionAction =
 
 // The SET / RESET of a role's or database's parameter defaults: SET as the SET
 // statement's `name` and `values`, RESET as the RESET statement's `name`
-// (`["all"]` for RESET ALL).
+// (`["all"]` for RESET ALL), and SET TRANSACTION / SET SESSION CHARACTERISTICS
+// AS TRANSACTION as `setTransaction` (`characteristics` true for the second),
+// whose `modes` is never empty.
 // `generic` marks a special form's name written as a parameter (see ConfigSet).
 export type AlterConfigAction =
   | { kind: "set"; name: string[]; values: Expr[] | "default" | "fromCurrent"; generic?: true }
+  | { kind: "reset"; name: string[]; generic?: true }
+  | { kind: "setTransaction"; characteristics: boolean; modes: TransactionMode[] };
+// ALTER SYSTEM's: PG's generic_set and generic_reset, so a parameter name only,
+// never a special form, FROM CURRENT or SET TRANSACTION.
+export type AlterSystemAction =
+  | { kind: "set"; name: string[]; values: Expr[] | "default"; generic?: true }
   | { kind: "reset"; name: string[]; generic?: true };
 // ALTER ROLE's `options` are CREATE ROLE's, bar the membership ones (IN ROLE,
 // ROLE, ADMIN, and the undocumented USER that PG keeps for ALTER GROUP), which
@@ -1414,7 +1422,9 @@ export type FunctionOption =
   | { kind: "rows"; value: Expr }
   | { kind: "window" }
   // `generic`: as ConfigSet's (a special form's name written as a parameter).
-  | { kind: "set"; parameter: string[]; value: FunctionSetValue; generic?: true };
+  | { kind: "set"; parameter: string[]; value: FunctionSetValue; generic?: true }
+  // `RESET parameter` / `RESET ALL` (`["all"]`); `generic` as on RESET's target.
+  | { kind: "reset"; parameter: string[]; generic?: true };
 
 // `RETURN expr`: a SQL-standard routine body of its own, or one statement of
 // a `BEGIN ATOMIC` body.
@@ -2094,7 +2104,26 @@ export type Stmt =
     }
   // `args` is null when the signature is left off, as PG allows for a name that
   // is not overloaded; an aggregate's is never optional, and `star` marks `(*)`.
-  | { kind: "alterFunction"; name: string[]; args: FunctionArg[] | null; action: AlterFunctionAction; span: Span }
+  | {
+      kind: "alterFunction";
+      name: string[];
+      args: FunctionArg[] | null;
+      action: AlterFunctionAction;
+      routine?: never;
+      span: Span;
+    }
+  // ALTER PROCEDURE / ALTER ROUTINE with an attribute list (`routine` names the
+  // spelling). Their RENAME TO, OWNER TO and SET SCHEMA are `alterObject`s, so
+  // `routine` goes only with an `options` action.
+  | {
+      kind: "alterFunction";
+      routine: "procedure" | "routine";
+      name: string[];
+      args: FunctionArg[] | null;
+      action: Extract<AlterFunctionAction, { kind: "options" }>;
+      span: Span;
+    }
+  | { kind: "alterSystem"; action: AlterSystemAction; span: Span }
   | {
       kind: "alterAggregate";
       name: string[];
@@ -7913,7 +7942,14 @@ const configString = (ctx: ParseContext<SqlTokenType>): Expr => {
 // `interval` followed by a string always takes.
 function zoneValue(ctx: ParseContext<SqlTokenType>): Expr[] | "default" {
   if (ctx.eat("ident", "local") !== null || ctx.eat("ident", "default") !== null) return "default";
-  if (ctx.is("ident", "interval") && ctx.peekAhead(1)?.type === "string") {
+  // `INTERVAL 'value' [fields]` or `INTERVAL(p) 'value'`, PG's zone_value.
+  const tok1 = ctx.peekAhead(1);
+  const precisionFirst =
+    isPuncToken(tok1, "(") && ctx.peekAhead(2)?.type === "number" && isPuncToken(ctx.peekAhead(3), ")");
+  if (
+    ctx.is("ident", "interval") &&
+    (tok1?.type === "string" || (precisionFirst && ctx.peekAhead(4)?.type === "string"))
+  ) {
     const start = ctx.position();
     const interval = ctx.parse(columnRef);
     if (interval.kind === "interval" && interval.fields !== undefined && !/^hour( to minute)?$/.test(interval.fields)) {
@@ -8148,6 +8184,12 @@ function parseFunctionOptions(ctx: ParseContext<SqlTokenType>, only?: ReadonlySe
         options.push({ kind: "set", parameter: name, value, ...(generic && { generic }) });
         break;
       }
+      case "reset": {
+        ctx.next();
+        const { name, generic } = parseConfigTarget(ctx);
+        options.push({ kind: "reset", parameter: name, ...(generic && { generic }) });
+        break;
+      }
       default:
         return options;
     }
@@ -8176,10 +8218,10 @@ function parseFunctionBody(ctx: ParseContext<SqlTokenType>, start: Position, orR
 }
 
 // The option words of parseFunctionOptions that PG also admits on a procedure
-// (its TRANSFORM and RESET are not parsed for a function either). The rest
+// (its TRANSFORM is not parsed for a function either). The rest
 // (volatility, strictness, COST, ROWS, …) describe a value-returning call, so
 // the loop stops before them and the statement then croaks on the word.
-const PROCEDURE_OPTIONS: ReadonlySet<string> = new Set(["language", "as", "external", "security", "set"]);
+const PROCEDURE_OPTIONS: ReadonlySet<string> = new Set(["language", "as", "external", "security", "set", "reset"]);
 
 // `CREATE [OR REPLACE] PROCEDURE` — `PROCEDURE` consumed by the caller. As
 // FUNCTION's body, with no RETURNS.
@@ -9526,11 +9568,14 @@ const ALTER_FUNCTION_OPTIONS: ReadonlySet<string> = new Set([
   "cost",
   "rows",
   "set",
+  "reset",
 ]);
-// Only a NOT that does not lead NOT LEAKPROOF stops the loop at once.
-function parseAlterFunctionOptions(ctx: ParseContext<SqlTokenType>): AlterFunctionAction {
+// Only a NOT that does not lead NOT LEAKPROOF stops the loop at once. A trailing
+// RESTRICT (PG's opt_restrict) is read and dropped: PG keeps nothing of it.
+function parseAlterFunctionOptions(ctx: ParseContext<SqlTokenType>): Extract<AlterFunctionAction, { kind: "options" }> {
   const options = parseFunctionOptions(ctx, ALTER_FUNCTION_OPTIONS);
   if (options.length === 0) ctx.parse(kwseq("not", "leakproof"));
+  ctx.eat("ident", "restrict");
   return { kind: "options", options };
 }
 
@@ -9815,8 +9860,8 @@ const OBJECT_KINDS: readonly ObjectKind[] = [
   { objectType: "policy", shape: "onTable" },
   { objectType: "rule", shape: "onTable", alter: ["rename"] },
   { objectType: "trigger", shape: "onTable", alter: ["rename"] },
-  { objectType: "procedure", shape: "routine", label: true, member: true, alter: ALTER_ALL },
-  { objectType: "routine", shape: "routine", label: true, member: true, alter: ALTER_ALL },
+  { objectType: "procedure", shape: "routine", label: true, member: true },
+  { objectType: "routine", shape: "routine", label: true, member: true },
   { objectType: "transform", shape: "transform", member: true },
   { objectType: "operator class", shape: "opClass", member: true, alter: ALTER_ALL },
   { objectType: "operator family", shape: "opClass", member: true, alter: ALTER_ALL },
@@ -10035,15 +10080,85 @@ const EXTENSION_ACTIONS: DispatchMap<AlterExtensionAction> = {
 };
 const EXTENSION_ACTION_EXPECTED = keyList(EXTENSION_ACTIONS);
 
-// `SET …` (a parseConfigSet form) or `RESET target` (parseConfigTarget's), the
+// `SET …` (PG's set_rest: a parseConfigSet form, SET TRANSACTION or SESSION
+// CHARACTERISTICS AS TRANSACTION) or `RESET target` (parseConfigTarget's), the
 // parameter defaults ALTER ROLE and ALTER DATABASE set, or null when neither
-// leads. Of PG's SET forms there, only the parameter ones are taken, not SET
-// TRANSACTION or SESSION CHARACTERISTICS.
+// leads.
 function parseAlterConfig(ctx: ParseContext<SqlTokenType>): AlterConfigAction | null {
-  if (ctx.eat("ident", "set") !== null) return { kind: "set", ...parseConfigSet(ctx) };
+  if (ctx.eat("ident", "set") !== null) {
+    const rest = parseSetRest(ctx);
+    if (rest.kind === "transaction") {
+      return { kind: "setTransaction", characteristics: rest.characteristics, modes: rest.modes };
+    }
+    const { kind: _, ...set } = rest;
+    return { kind: "set", ...set };
+  }
   if (ctx.eat("ident", "reset") !== null) return { kind: "reset", ...parseConfigTarget(ctx) };
   return null;
 }
+
+// `ALTER {PROCEDURE | ROUTINE} ref action` once ALTER is consumed: ALTER
+// FUNCTION's actions (PG's AlterFunctionStmt). An attribute list builds an
+// `alterFunction` with `routine`; RENAME TO, OWNER TO and SET SCHEMA build the
+// `alterObject` the generic ALTER gives every other kind, its reference read in
+// the routine shape.
+function alterRoutineRest(ctx: ParseContext<SqlTokenType>, start: Position, routine: "procedure" | "routine"): Stmt {
+  ctx.next(); // PROCEDURE / ROUTINE
+  const { name, signature } = ctx.parse(routineRef);
+  const action = dispatch(FUNCTION_ACTIONS, FUNCTION_ACTION_EXPECTED, ctx);
+  if (action.kind === "options") {
+    return { kind: "alterFunction", routine, name, args: signature?.args ?? null, action, span: ctx.spanFrom(start) };
+  }
+  const object: ObjectRef =
+    signature === null ? { objectType: routine, name } : { objectType: routine, name, signature };
+  return { kind: "alterObject", object, action, span: ctx.spanFrom(start) };
+}
+
+// `ALTER SYSTEM {SET | RESET} …` once ALTER is consumed: PG's generic_set
+// (`name {= | TO} {value, … | DEFAULT}`) and generic_reset (`name | ALL`). The
+// special forms are told from the tokens, as parseConfigSet's result can't tell
+// `SET ROLE x` from `SET role = x`.
+function alterSystemRest(ctx: ParseContext<SqlTokenType>, start: Position): Stmt {
+  ctx.next(); // SYSTEM
+  const formStart = ctx.position();
+  const refuse = (): never => ctx.croak("ALTER SYSTEM takes only a parameter name", formStart, ctx.lastEnd());
+  if (ctx.eat("ident", "reset") !== null) {
+    if (ctx.eat("ident", "all") !== null)
+      return { kind: "alterSystem", action: { kind: "reset", name: ["all"] }, span: ctx.spanFrom(start) };
+    if (isSpecialResetForm(ctx)) refuse();
+    const name = ctx.parse(configName);
+    const action = { kind: "reset" as const, name, ...genericName(name, CONFIG_TARGET_NAMES) };
+    return { kind: "alterSystem", action, span: ctx.spanFrom(start) };
+  }
+  ctx.parse(kw("set"));
+  const lead = ctx.peek();
+  if (lead?.type === "ident" && SET_FORM_LEADS.has(lead.value) && !isGenericSet(ctx)) {
+    parseConfigSet(ctx); // read the form, so the error spans it
+    refuse();
+  }
+  const { name, values, generic } = parseConfigSet(ctx);
+  if (values === "fromCurrent") ctx.croak("ALTER SYSTEM cannot SET a parameter FROM CURRENT", formStart, ctx.lastEnd());
+  return {
+    kind: "alterSystem",
+    action: { kind: "set", name, values, ...(generic && { generic }) },
+    span: ctx.spanFrom(start),
+  };
+}
+// The words that open one of parseConfigSet's special forms (ROLE included,
+// which SET_FORM_NAMES leaves out), and RESET's.
+const SET_FORM_LEADS: ReadonlySet<string> = new Set([
+  "time",
+  "schema",
+  "names",
+  "role",
+  "session",
+  "xml",
+  "transaction",
+]);
+const isSpecialResetForm = (ctx: ParseContext<SqlTokenType>): boolean =>
+  (ctx.is("ident", "time") && isWordAhead(ctx, 1, "zone")) ||
+  (ctx.is("ident", "transaction") && isWordAhead(ctx, 1, "isolation")) ||
+  (ctx.is("ident", "session") && isWordAhead(ctx, 1, "authorization"));
 
 // `ALTER {ROLE | USER} …` once ALTER is consumed: `{role | ALL} [IN DATABASE
 // db] {SET … | RESET …}`, `role RENAME TO name`, or `role [WITH] option …`.
@@ -11250,6 +11365,9 @@ const ALTER_TARGETS: DispatchMap<Stmt, [Position]> = {
       return { kind: "alterFunction", name, args: signature?.args ?? null, action, span: ctx.spanFrom(start) };
     },
   },
+  procedure: { parse: (ctx, start) => alterRoutineRest(ctx, start, "procedure") },
+  routine: { parse: (ctx, start) => alterRoutineRest(ctx, start, "routine") },
+  system: { parse: alterSystemRest },
   aggregate: {
     parse: (ctx, start) => {
       ctx.next(); // AGGREGATE
