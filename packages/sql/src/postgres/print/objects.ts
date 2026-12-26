@@ -15,6 +15,7 @@ import type {
   AggregateOption,
   AlterDomainAction,
   AlterPublicationAction,
+  AlterSequenceAction,
   AlterSubscriptionAction,
   AlterTypeAction,
   AlterViewAction,
@@ -205,7 +206,23 @@ const behaviorWord = (b: "cascade" | "restrict" | undefined): Doc => (b === unde
 
 // --- views ---
 
-const alterViewAction = (a: AlterViewAction): Doc => (a.kind === "rename" ? commonAlterAction(a) : alterAction(a));
+const alterViewAction = (a: AlterViewAction): Doc =>
+  a.kind === "rename" || a.kind === "dependsOnExtension" ? commonAlterAction(a) : alterAction(a);
+
+// One action of an ALTER SEQUENCE list; a sequence-options run is printed by
+// the statement, as it stands alone.
+const alterSequenceAction = (a: AlterSequenceAction): Doc => {
+  switch (a.kind) {
+    case "options":
+      return join(" ", a.options.map(sequenceOption));
+    case "setLogged":
+    case "setUnlogged":
+    case "genericOptions":
+      return alterAction(a);
+    default:
+      return commonAlterAction(a);
+  }
+};
 
 // --- routines ---
 
@@ -450,11 +467,10 @@ export const objectsFamily = defineFamily(
     alterSequence: (n) =>
       stmt(
         words(kw("ALTER SEQUENCE"), ifExists(n.ifExists), qualified(n.name)),
-        ...(n.action.kind === "options"
-          ? n.action.options.map(sequenceOption)
-          : n.action.kind === "setLogged" || n.action.kind === "setUnlogged"
-            ? [kw(n.action.kind === "setLogged" ? "SET LOGGED" : "SET UNLOGGED")]
-            : [commonAlterAction(n.action)]),
+        // A sequence-options run stands alone and prints as CREATE's do.
+        ...(n.actions[0]!.kind === "options"
+          ? n.actions[0]!.options.map(sequenceOption)
+          : [commaList(n.actions.map(alterSequenceAction))]),
       ),
     createDomain: (n) =>
       stmt(

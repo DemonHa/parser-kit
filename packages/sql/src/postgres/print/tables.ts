@@ -17,6 +17,7 @@ import type {
   Expr,
   ForeignKeyTail,
   IndexColumn,
+  IndexConstraint,
   IndexParams,
   PartitionBound,
   PartitionRangeDatum,
@@ -86,6 +87,16 @@ const deferral = (a: ConstraintAttrs): Doc[] => [
   a.deferrable === undefined ? "" : kw(a.deferrable ? "DEFERRABLE" : "NOT DEFERRABLE"),
   a.initially === undefined ? "" : kw(a.initially === "deferred" ? "INITIALLY DEFERRED" : "INITIALLY IMMEDIATE"),
 ];
+
+// `[CONSTRAINT name] {UNIQUE | PRIMARY KEY} USING INDEX index [deferral]`.
+const indexConstraint = (c: IndexConstraint, name: string | null): Doc =>
+  words(
+    name !== null && [kw("CONSTRAINT"), " ", ident(name)],
+    kw(c.constraint === "unique" ? "UNIQUE" : "PRIMARY KEY"),
+    kw("USING INDEX"),
+    ident(c.index),
+    ...deferral(c),
+  );
 
 const tableAttrs = (a: TableConstraintAttrs): Doc[] => [
   ...deferral(a),
@@ -408,7 +419,13 @@ export const alterAction = (a: AlterAction | DomainAction): Doc => {
         a.behavior !== undefined ? kw(a.behavior.toUpperCase()) : "",
       );
     case "addConstraint":
-      return [kw("ADD"), " ", tableConstraint(a.constraint, a.name ?? a.constraint.name)];
+      return [
+        kw("ADD"),
+        " ",
+        a.constraint.kind === "indexConstraint"
+          ? indexConstraint(a.constraint, a.name ?? a.constraint.name)
+          : tableConstraint(a.constraint, a.name ?? a.constraint.name),
+      ];
     case "setDefault":
       return alterColumn(columnOf(a), [kw("SET DEFAULT"), " ", expr(a.expr)]);
     case "dropDefault":
@@ -563,6 +580,7 @@ const alterTable = (t: AlterTable): Doc =>
 const alterIndexAction = (a: AlterIndexAction): Doc => {
   switch (a.kind) {
     case "rename":
+    case "dependsOnExtension":
       return commonAlterAction(a);
     case "attachPartition":
       return `${kw("ATTACH PARTITION")} ${qualified(a.partition)}`;

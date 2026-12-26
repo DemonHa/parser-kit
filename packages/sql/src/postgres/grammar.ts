@@ -609,6 +609,19 @@ export type ColumnDef = {
 
 export type StorageMode = "plain" | "external" | "extended" | "main";
 
+// `{UNIQUE | PRIMARY KEY} USING INDEX index`, an existing index made a
+// constraint (PG's ExistingIndex). Only ALTER TABLE ADD takes it, so it is no
+// TableConstraint: CREATE TABLE has no such form (PG's analysis rejects it).
+// As with the other constraints ADD names, the name is the action's, and
+// `name` here is null from the parser.
+export type IndexConstraint = {
+  kind: "indexConstraint";
+  name: string | null;
+  constraint: "unique" | "primaryKey";
+  index: string;
+  span: Span;
+} & ConstraintAttrs;
+
 export type TableConstraint =
   | ({ kind: "primaryKey"; name: string | null; columns: string[]; span: Span } & IndexParams & ConstraintAttrs)
   | ({ kind: "unique"; name: string | null; nulls?: NullsTreatment; columns: string[]; span: Span } & IndexParams &
@@ -768,7 +781,7 @@ export type IndexColumn = {
 export type AlterAction =
   | { kind: "addColumn"; ifNotExists: boolean; column: ColumnDef }
   | { kind: "dropColumn"; name: string; ifExists?: true; behavior?: "cascade" | "restrict" }
-  | { kind: "addConstraint"; name: string | null; constraint: TableConstraint }
+  | { kind: "addConstraint"; name: string | null; constraint: TableConstraint | IndexConstraint }
   | { kind: "setDefault"; column: string; expr: Expr }
   | { kind: "dropDefault"; column: string }
   | { kind: "setNotNull"; column: string }
@@ -785,7 +798,7 @@ export type AlterAction =
   | { kind: "setColumnOptions"; column: string; options: RelationOption[] }
   | { kind: "resetColumnOptions"; column: string; options: RelationOption[] }
   | { kind: "columnGenericOptions"; column: string; options: AlterGenericOption[] }
-  | { kind: "genericOptions"; options: AlterGenericOption[] }
+  | AlterGenericOptionsAction
   | { kind: "alterConstraint"; name: string; attrs: ConstraintAttrs }
   | { kind: "renameColumn"; from: string; to: string }
   | { kind: "renameConstraint"; from: string; to: string }
@@ -830,6 +843,13 @@ export type AlterTriggerTarget = { kind: "all" | "user" } | { kind: "name"; name
 type AlterRenameTo = { kind: "rename"; to: string };
 type AlterOwnerTo = Extract<AlterAction, { kind: "ownerTo" }>;
 type AlterSetSchema = { kind: "setSchema"; schema: string };
+// `[NO] DEPENDS ON EXTENSION e` (PG's AlterObjectDependsStmt): a function,
+// procedure, routine, trigger, index or materialized view marked as depending
+// on an extension, or with NO, no longer. `no` is present only when written.
+export type AlterDependsOnExtension = { kind: "dependsOnExtension"; extension: string; no?: true };
+// `OPTIONS (ADD | SET | DROP …)` on a relation: ALTER [FOREIGN] TABLE's, and
+// INDEX's, [MATERIALIZED] VIEW's and SEQUENCE's, where PG's grammar takes it too.
+type AlterGenericOptionsAction = { kind: "genericOptions"; options: AlterGenericOption[] };
 // ALTER TABLE's and ALTER DOMAIN's, the same words and shape on both.
 type AlterDropConstraint = {
   kind: "dropConstraint";
@@ -881,13 +901,16 @@ export type AlterIndexAction =
   | { kind: "setOptions"; options: RelationOption[] }
   | { kind: "resetOptions"; options: RelationOption[] }
   | { kind: "attachPartition"; partition: string[] }
-  | { kind: "setStatistics"; column: number; value: number | null };
+  | { kind: "setStatistics"; column: number; value: number | null }
+  | AlterDependsOnExtension
+  | AlterGenericOptionsAction;
 // ALTER FUNCTION's and ALTER SEQUENCE's `options` hold the run of attributes or
 // sequence options written in place of a named action, in source order.
 export type AlterFunctionAction =
   | AlterRenameTo
   | AlterOwnerTo
   | AlterSetSchema
+  | AlterDependsOnExtension
   | { kind: "options"; options: FunctionOption[] };
 export type AlterAggregateAction = AlterRenameTo | AlterOwnerTo | AlterSetSchema;
 // The column and table-level actions are ALTER TABLE's shapes, the option
@@ -896,6 +919,8 @@ export type AlterAggregateAction = AlterRenameTo | AlterOwnerTo | AlterSetSchema
 // default, but takes setTablespace and the storage actions PG allows it as a
 // table: the column's statistics target, storage, compression and options,
 // CLUSTER ON, SET WITHOUT CLUSTER, SET ACCESS METHOD and REPLICA IDENTITY.
+// Both take OPTIONS (`genericOptions`), and only a materialized view DEPENDS
+// ON EXTENSION.
 export type AlterViewAction =
   | AlterRenameTo
   | AlterOwnerTo
@@ -915,15 +940,19 @@ export type AlterViewAction =
           | "clusterOn"
           | "setWithoutCluster"
           | "setAccessMethod"
-          | "replicaIdentity";
+          | "replicaIdentity"
+          | "genericOptions";
       }
     >
-  | Extract<AlterIndexAction, { kind: "setOptions" | "resetOptions" | "setTablespace" }>;
+  | Extract<AlterIndexAction, { kind: "setOptions" | "resetOptions" | "setTablespace" }>
+  | AlterDependsOnExtension;
+// RENAME, SET SCHEMA and a run of sequence options (`options`) each stand
+// alone; OWNER TO, SET LOGGED / UNLOGGED and OPTIONS form a list.
 export type AlterSequenceAction =
   | AlterRenameTo
   | AlterOwnerTo
   | AlterSetSchema
-  | Extract<AlterAction, { kind: "setLogged" | "setUnlogged" }>
+  | Extract<AlterAction, { kind: "setLogged" | "setUnlogged" | "genericOptions" }>
   | { kind: "options"; options: SequenceOption[] };
 
 // --- Phase 7: more CREATE objects ---
@@ -2155,7 +2184,8 @@ export type Stmt =
       actions: AlterViewAction[];
       span: Span;
     }
-  | { kind: "alterSequence"; ifExists: boolean; name: string[]; action: AlterSequenceAction; span: Span }
+  // `actions` is never empty; RENAME, SET SCHEMA and a sequence-options run stand alone.
+  | { kind: "alterSequence"; ifExists: boolean; name: string[]; actions: AlterSequenceAction[]; span: Span }
   | { kind: "alterExtension"; name: string; action: AlterExtensionAction; span: Span }
   // `ALTER {ROLE | USER} role …`; `user` marks the USER spelling. `name` is null
   // for ALL, which only SET and RESET take, and `database` is the IN DATABASE
@@ -2186,7 +2216,8 @@ export type Stmt =
       kind: "alterObject";
       ifExists?: true;
       object: ObjectRef;
-      action: AlterRenameTo | AlterOwnerTo | AlterSetSchema;
+      // DEPENDS ON EXTENSION is a TRIGGER's, PROCEDURE's or ROUTINE's.
+      action: AlterRenameTo | AlterOwnerTo | AlterSetSchema | AlterDependsOnExtension;
       span: Span;
     }
   // Generalized DROP: `DROP <object> [CONCURRENTLY] [IF EXISTS] name[, …]
@@ -9109,6 +9140,53 @@ const ALTER_COLUMN_ACTION_EXPECTED = keyList(ALTER_COLUMN_ACTIONS);
 // word and owns whatever lookahead its own shapes need — `ADD [COLUMN] …` vs
 // `ADD [CONSTRAINT name] …` vs a bare table constraint all begin with `add`, and
 // looking at the word *after* it decides the shape before anything is consumed.
+// Whether `{UNIQUE | PRIMARY KEY} USING` leads at the cursor: an existing index
+// made a constraint, which only ALTER TABLE ADD takes. USING commits to it, as
+// the column list is the only other thing those words take next.
+function startsIndexConstraint(ctx: ParseContext<SqlTokenType>): boolean {
+  if (ctx.is("ident", "unique")) return isWordAhead(ctx, 1, "using");
+  return ctx.is("ident", "primary") && isWordAhead(ctx, 1, "key") && isWordAhead(ctx, 2, "using");
+}
+
+// `{UNIQUE | PRIMARY KEY} USING INDEX index [deferral]`, the index a one-part
+// name as in PG. NOT VALID and NO INHERIT are refused as on the column forms.
+function parseIndexConstraint(ctx: ParseContext<SqlTokenType>): IndexConstraint {
+  const start = ctx.position();
+  const unique = ctx.eat("ident", "unique") !== null;
+  if (!unique) ctx.parse(kwseq("primary", "key"));
+  ctx.parse(kwseq("using", "index"));
+  const index = ctx.parse(nameWord);
+  const { deferrable, initially } = parseConstraintAttrs(ctx, "table", unique ? "UNIQUE" : "PRIMARY KEY");
+  return {
+    kind: "indexConstraint",
+    name: null,
+    constraint: unique ? "unique" : "primaryKey",
+    index,
+    ...(deferrable !== undefined && { deferrable }),
+    ...(initially !== undefined && { initially }),
+    span: ctx.spanFrom(start),
+  };
+}
+
+// `OPTIONS (ADD | SET | DROP …)`, which PG's alter_table_cmds hold for every
+// relation ALTER; only foreign tables use it.
+const GENERIC_OPTIONS_ACTION = {
+  parse: (ctx: ParseContext<SqlTokenType>) => ({
+    kind: "genericOptions" as const,
+    options: parseAlterGenericOptions(ctx),
+  }),
+};
+
+// `[NO] DEPENDS ON EXTENSION name`, a solo action wherever it is taken.
+function parseDependsOnExtension(ctx: ParseContext<SqlTokenType>): AlterDependsOnExtension {
+  const no = ctx.eat("ident", "no") !== null;
+  // One word at a time, so a croak names the word that is missing.
+  for (const word of ["depends", "on", "extension"]) ctx.parse(kw(word));
+  const extension = ctx.parse(nameWord);
+  return { kind: "dependsOnExtension", extension, ...(no && { no: true }) };
+}
+const DEPENDS_ACTIONS = { depends: { parse: parseDependsOnExtension }, no: { parse: parseDependsOnExtension } };
+
 const ALTER_ACTIONS: DispatchMap<AlterAction> = {
   add: {
     parse: (ctx) => {
@@ -9121,8 +9199,11 @@ const ALTER_ACTIONS: DispatchMap<AlterAction> = {
       if (after?.value === "constraint") {
         ctx.next(); // CONSTRAINT
         const name = ctx.parse(nameWord);
-        return { kind: "addConstraint", name, constraint: ctx.parse(constraintBody) };
+        const constraint = startsIndexConstraint(ctx) ? parseIndexConstraint(ctx) : ctx.parse(constraintBody);
+        return { kind: "addConstraint", name, constraint };
       }
+      if (startsIndexConstraint(ctx))
+        return { kind: "addConstraint", name: null, constraint: parseIndexConstraint(ctx) };
       // A bare value test, not a rule: these four are reserved, so an *unquoted*
       // one is never the name of a column being added. A quoted `"primary"` is a
       // legal column name and still lands here — a pre-existing misroute, shared
@@ -9314,7 +9395,7 @@ const ALTER_ACTIONS: DispatchMap<AlterAction> = {
   },
   // `OPTIONS (…)`, a foreign table's generic options; PG's grammar takes it on
   // any ALTER TABLE.
-  options: { parse: (ctx) => ({ kind: "genericOptions", options: parseAlterGenericOptions(ctx) }) },
+  options: GENERIC_OPTIONS_ACTION,
 };
 
 // Hand-written croak, so the comma form over the KEYS — `owner`, `cluster` and
@@ -9392,8 +9473,8 @@ function alterAllInTablespaceRest(
   };
 }
 
-// The `action[, …]` list of ALTER [FOREIGN] TABLE, INDEX, [MATERIALIZED] VIEW
-// and TYPE, whose lead words are `map`'s keys. A `solo` kind is fine alone and
+// The `action[, …]` list of ALTER [FOREIGN] TABLE, INDEX, [MATERIALIZED] VIEW,
+// TYPE and SEQUENCE, whose lead words are `map`'s keys. A `solo` kind is fine alone and
 // rejected beside any other.
 function parseActionList<A extends { kind: string }>(
   ctx: ParseContext<SqlTokenType>,
@@ -9451,7 +9532,7 @@ function parseSetSchemaAction(ctx: ParseContext<SqlTokenType>): AlterSetSchema {
   return parseSetSchema(ctx);
 }
 
-// A map per target; only INDEX, VIEW and TYPE take a list, as ALTER TABLE does. Each croak is
+// A map per target; only INDEX, VIEW, TYPE and SEQUENCE take a list, as ALTER TABLE does. Each croak is
 // the comma form over its own keys, as ALTER_ACTIONS' is.
 const SCHEMA_ACTIONS: DispatchMap<AlterSchemaAction> = {
   rename: { parse: parseRenameTo },
@@ -9626,6 +9707,8 @@ function parseSetTablespace(ctx: ParseContext<SqlTokenType>): Extract<AlterIndex
 
 const INDEX_ACTIONS: DispatchMap<AlterIndexAction> = {
   rename: { parse: parseRenameTo },
+  ...DEPENDS_ACTIONS,
+  options: GENERIC_OPTIONS_ACTION,
   // `ATTACH PARTITION index`: a partition's index joins the partitioned one.
   attach: {
     parse: (ctx) => {
@@ -9695,6 +9778,7 @@ function parseAlterFunctionOptions(ctx: ParseContext<SqlTokenType>): Extract<Alt
 // are reserved, so an unquoted one is never the new schema.
 const FUNCTION_ACTIONS: DispatchMap<AlterFunctionAction> = {
   rename: { parse: parseRenameTo },
+  ...DEPENDS_ACTIONS,
   owner: { parse: parseOwnerTo },
   set: {
     parse: (ctx) => {
@@ -9766,6 +9850,7 @@ function parseMatviewAlterColumn(ctx: ParseContext<SqlTokenType>): AlterViewActi
 // What ALTER VIEW and ALTER MATERIALIZED VIEW share. After RENAME, TO is tried
 // before a column name, as ALTER TABLE's RENAME does.
 const SHARED_VIEW_ACTIONS: DispatchMap<AlterViewAction> = {
+  options: GENERIC_OPTIONS_ACTION,
   rename: {
     parse: (ctx) => {
       ctx.next(); // RENAME
@@ -9784,6 +9869,7 @@ const SHARED_VIEW_ACTIONS: DispatchMap<AlterViewAction> = {
 // that (PG's tablecmds.c allows each on ATT_MATVIEW), but no column defaults.
 const MATERIALIZED_VIEW_ACTIONS: DispatchMap<AlterViewAction> = {
   ...SHARED_VIEW_ACTIONS,
+  ...DEPENDS_ACTIONS,
   set: { parse: (ctx) => parseViewSet(ctx, true) },
   alter: { parse: parseMatviewAlterColumn },
   cluster: { parse: parseClusterOn },
@@ -9812,6 +9898,7 @@ const SOLO_VIEW_ACTIONS: Partial<Record<AlterViewAction["kind"], string>> = {
   rename: "RENAME",
   renameColumn: "RENAME",
   setSchema: "SET SCHEMA",
+  dependsOnExtension: "DEPENDS ON EXTENSION",
 };
 
 // Every sequence option leads an `options` action, which takes the whole run.
@@ -9841,6 +9928,7 @@ const SEQUENCE_OPTIONS = [
 // sequence as on a table.
 const SEQUENCE_ACTIONS: DispatchMap<AlterSequenceAction> = {
   rename: { parse: parseRenameTo },
+  options: GENERIC_OPTIONS_ACTION,
   owner: { parse: parseOwnerTo },
   set: {
     parse: (ctx) => {
@@ -9855,6 +9943,9 @@ const SEQUENCE_ACTIONS: DispatchMap<AlterSequenceAction> = {
   },
 };
 for (const word of SEQUENCE_OPTIONS) SEQUENCE_ACTIONS[word] = { parse: parseAlterSequenceOptions };
+// RENAME, SET SCHEMA and the options run are each PG statements of their own
+// (AlterSeqStmt for the options); the rest are its alter_table_cmds list.
+const SEQUENCE_SOLO_ACTIONS = { rename: "RENAME", setSchema: "SET SCHEMA", options: "Sequence options" } as const;
 
 const SCHEMA_ACTION_EXPECTED = keyList(SCHEMA_ACTIONS);
 const DOMAIN_ACTION_EXPECTED = keyList(DOMAIN_ACTIONS);
@@ -9876,7 +9967,12 @@ function alterViewRest(ctx: ParseContext<SqlTokenType>, start: Position, materia
     : [VIEW_ACTIONS, VIEW_ACTION_EXPECTED];
   const parseAction = (c: ParseContext<SqlTokenType>) => dispatch(map, expected, c);
   const target = materialized ? "MATERIALIZED VIEW" : "VIEW";
+  const actionStart = ctx.position();
   const actions = parseActionList(ctx, target, parseAction, map, SOLO_VIEW_ACTIONS);
+  // PG's DEPENDS ON EXTENSION form of ALTER MATERIALIZED VIEW has no IF EXISTS.
+  if (ifExists && actions[0]!.kind === "dependsOnExtension") {
+    ctx.croak(`ALTER ${target} IF EXISTS cannot take DEPENDS ON EXTENSION`, actionStart, ctx.lastEnd());
+  }
   return { kind: "alterView", materialized, ifExists, name, actions, span: ctx.spanFrom(start) };
 }
 
@@ -9893,7 +9989,7 @@ function alterViewRest(ctx: ParseContext<SqlTokenType>, start: Position, materia
 // `cast` are reserved and match here all the same.
 
 // The generic ALTER's actions, keyed by lead word: RENAME TO, OWNER TO, SET SCHEMA.
-type AlterObjectVerb = "rename" | "owner" | "set";
+type AlterObjectVerb = "rename" | "owner" | "set" | "depends" | "no";
 
 type ObjectKind = {
   objectType: string;
@@ -9969,7 +10065,7 @@ const OBJECT_KINDS: readonly ObjectKind[] = [
   { objectType: "constraint", shape: "constraint" },
   { objectType: "policy", shape: "onTable" },
   { objectType: "rule", shape: "onTable", alter: ["rename"] },
-  { objectType: "trigger", shape: "onTable", alter: ["rename"] },
+  { objectType: "trigger", shape: "onTable", alter: ["rename", "depends", "no"] },
   { objectType: "procedure", shape: "routine", label: true, member: true },
   { objectType: "routine", shape: "routine", label: true, member: true },
   { objectType: "transform", shape: "transform", member: true },
@@ -10147,11 +10243,12 @@ function parseObjectRef(ctx: ParseContext<SqlTokenType>, trie: ObjectKindTrie): 
 // The generic ALTER's actions; each kind takes the subset its `alter` names.
 const ALTER_OBJECT_ACTIONS: Record<
   AlterObjectVerb,
-  DispatchEntry<AlterRenameTo | AlterOwnerTo | AlterSetSchema, []>
+  DispatchEntry<AlterRenameTo | AlterOwnerTo | AlterSetSchema | AlterDependsOnExtension, []>
 > = {
   rename: { parse: parseRenameTo },
   owner: { parse: parseOwnerTo },
   set: { parse: parseSetSchemaAction },
+  ...DEPENDS_ACTIONS,
 };
 const ALTER_OBJECT_ACTION_MAPS = new Map(
   OBJECT_KINDS.filter((k) => k.alter !== undefined).map((k) => {
@@ -11461,12 +11558,19 @@ const ALTER_TARGETS: DispatchMap<Stmt, [Position]> = {
       const ifExists = parseIfExists(ctx);
       const name = ctx.parse(qualName);
       const parseAction = (c: ParseContext<SqlTokenType>) => dispatch(INDEX_ACTIONS, INDEX_ACTION_EXPECTED, c);
-      const solo = { rename: "RENAME", attachPartition: "ATTACH PARTITION" } as const;
+      const solo = {
+        rename: "RENAME",
+        attachPartition: "ATTACH PARTITION",
+        dependsOnExtension: "DEPENDS ON EXTENSION",
+      } as const;
       const actionStart = ctx.position();
       const actions = parseActionList(ctx, "INDEX", parseAction, INDEX_ACTIONS, solo);
-      // PG's ATTACH PARTITION form of ALTER INDEX has no IF EXISTS.
+      // PG's ATTACH PARTITION and DEPENDS ON EXTENSION forms of ALTER INDEX have no IF EXISTS.
       if (ifExists && actions[0]!.kind === "attachPartition") {
         ctx.croak("ALTER INDEX IF EXISTS cannot ATTACH PARTITION", actionStart, ctx.lastEnd());
+      }
+      if (ifExists && actions[0]!.kind === "dependsOnExtension") {
+        ctx.croak("ALTER INDEX IF EXISTS cannot take DEPENDS ON EXTENSION", actionStart, ctx.lastEnd());
       }
       return { kind: "alterIndex", ifExists, name, actions, span: ctx.spanFrom(start) };
     },
@@ -11509,8 +11613,9 @@ const ALTER_TARGETS: DispatchMap<Stmt, [Position]> = {
       ctx.next(); // SEQUENCE
       const ifExists = parseIfExists(ctx);
       const name = ctx.parse(qualName);
-      const action = dispatch(SEQUENCE_ACTIONS, SEQUENCE_ACTION_EXPECTED, ctx);
-      return { kind: "alterSequence", ifExists, name, action, span: ctx.spanFrom(start) };
+      const parseAction = (c: ParseContext<SqlTokenType>) => dispatch(SEQUENCE_ACTIONS, SEQUENCE_ACTION_EXPECTED, c);
+      const actions = parseActionList(ctx, "SEQUENCE", parseAction, SEQUENCE_ACTIONS, SEQUENCE_SOLO_ACTIONS);
+      return { kind: "alterSequence", ifExists, name, actions, span: ctx.spanFrom(start) };
     },
   },
   extension: {

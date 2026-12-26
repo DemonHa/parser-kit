@@ -4,7 +4,7 @@
 
 A fast, typed SQL parser for JavaScript and TypeScript, built with [`@parser-kit/core`](https://www.npmjs.com/package/@parser-kit/core). Its first dialect is **PostgreSQL 17**; more dialects are planned. It turns SQL into a span-annotated AST with exported TypeScript types, reads whole psql and pg_dump scripts, and can recover from errors for editor tooling.
 
-- **Nearly all of PostgreSQL 17.** It accepts 607 of the 610 statements in the [coverage battery](#compared-with-node-sql-parser) (node-sql-parser: 235), and every statement in the [pg_dump corpus](#pg_dump-corpus). See [PostgreSQL coverage](#postgresql-coverage) for what is still missing.
+- **Nearly all of PostgreSQL 17.** It accepts 608 of the 610 statements in the [coverage battery](#compared-with-node-sql-parser) (node-sql-parser: 235), and every statement in the [pg_dump corpus](#pg_dump-corpus). See [PostgreSQL coverage](#postgresql-coverage) for what is still missing.
 - **Fast.** 2–8× faster than [`node-sql-parser`](https://www.npmjs.com/package/node-sql-parser) at parsing on most [benchmarks](#benchmarks) (1.1–1.3× on a bulk `INSERT`), measured only on input both parsers accept.
 - **Typed.** Every node is a discriminated union member (`Stmt`, `Query`, `Expr`, …), exported for `switch (node.kind)`.
 - **Prints back to SQL.** `postgres.stringify` turns any tree, parsed or built by hand, back into PostgreSQL, on one line or laid out for a line width, and the output parses back to the same tree. See [Printing SQL](#printing-sql).
@@ -156,7 +156,7 @@ The same tree is not the same meaning if both spellings parse to one tree, so th
 
 - **Comments are dropped**, and so is the source's layout. `postgres.format` keeps the comments: see [Formatting SQL](#formatting-sql).
 - **Spellings that share a tree print in one form.** Most of these mean the same to PostgreSQL: `cast(a AS t)` and `a::t`, `ABORT` and `ROLLBACK`, `FETCH FIRST n ROWS ONLY` and `LIMIT n`, `LIMIT ALL` and no limit, `int[3]` and `int[]`, `N'x'` and `bpchar 'x'`, a string's escape or dollar quoting (routine bodies are written `$$…$$`, `DO` bodies `'…'`), an index element `(c) COLLATE "C"` and `c COLLATE "C"`, a `PARTITION BY` or `ON CONFLICT` element `((a))` and `(a)`, and `ALTER FUNCTION … RESTRICT` and the same without `RESTRICT`. Spellings that PostgreSQL reads differently, quoted names (a role `"current_user"`, `DROP TYPE "int"`, `SET "time zone" = …`, `"system_user"`, `"rollup"(a)`) and parentheses (`(WITH a … SELECT …) UNION …`, an index element `(c COLLATE "C")`), are marked in the tree and print as written (see [AST conventions](#ast-conventions)). Inside `GROUPING SETS`, a bare `rollup(a)` is the nested ROLLUP construct and `(rollup(a))` a call, two different trees, each printed in its own form.
-- **Hand-built trees are printed as they are, not validated.** A quoting marker (`quoted`, see [AST conventions](#ast-conventions)) on a name that means the same quoted or not just prints the name quoted, and a `parens` marker on an element prints its parentheses. A lone unquoted `rollup` / `cube` call among a `GROUPING SETS`'s `sets` prints in its own parentheses, as a call. A shape the parser never produces (an empty list where one is required, an empty name, a call named `row`, `trim`, `position` or `extract` that isn't in that construct's shape, a `PARTITION BY` key with `opclassOptions`, which only an `ON CONFLICT` element takes, a TYPE or DOMAIN whose `type` / `types` entry holds a plain dotted name, or an `alterType` with an empty `actions` or a stand-alone action beside another) may print SQL that doesn't parse, or parses to a different tree. A number node with no `raw` must hold a finite `value`; `NaN` throws a `TypeError`.
+- **Hand-built trees are printed as they are, not validated.** A quoting marker (`quoted`, see [AST conventions](#ast-conventions)) on a name that means the same quoted or not just prints the name quoted, and a `parens` marker on an element prints its parentheses. A lone unquoted `rollup` / `cube` call among a `GROUPING SETS`'s `sets` prints in its own parentheses, as a call. A shape the parser never produces (an empty list where one is required, an empty name, a call named `row`, `trim`, `position` or `extract` that isn't in that construct's shape, a `PARTITION BY` key with `opclassOptions`, which only an `ON CONFLICT` element takes, a TYPE or DOMAIN whose `type` / `types` entry holds a plain dotted name, or an `alterType` or `alterSequence` with an empty `actions` or a stand-alone action beside another) may print SQL that doesn't parse, or parses to a different tree. A number node with no `raw` must hold a finite `value`; `NaN` throws a `TypeError`.
 - **`NotPrintableError`** is thrown for a statement kind the parser reads but the printer can't print yet, rather than printing something wrong. Every statement kind prints today; it is there for kinds a later version learns to parse before it can print them.
 
 ### Bundles that only parse
@@ -227,6 +227,7 @@ The tests check all three over the test corpora, both pg_dump files and a list o
   - `DROP TYPE` / `DROP DOMAIN` carry `quoted`, one `true` or `null` per name, when some name is a quoted keyword type (`DROP TYPE "int", int` gives `quoted: [true, null]`). An `ObjectRef` naming a TYPE or DOMAIN (COMMENT ON, SECURITY LABEL, ALTER EXTENSION ADD / DROP) carries `quoted: true` the same way. A TYPE or DOMAIN written as a full type spelling no dotted name can hold (`int[]`, `double precision`, `setof int`) is a `ColType`: an `ObjectRef`'s `type`, with no `name`, and in DROP an entry of `types`, one per name and `null` for a plain one, whose `names` entry is `[]` and `quoted` entry `null`. A plain name is always `name`.
   - `generic: true` on `SET`, `SHOW`, `RESET`, a routine's `SET` and `RESET`, `ALTER ROLE` / `ALTER DATABASE … SET | RESET` and `ALTER SYSTEM` marks a special form's name written as an ordinary parameter: `SET "time zone" = 'UTC'`, `SET schema = 'x'`, `RESET "all"`, `SHOW "time zone"`. PostgreSQL reads each as a parameter of that literal name (which doesn't exist), not as the form. `SHOW "all"` and `SET role = …` read as the form, and carry nothing.
   - `quoted: true` on a one-part name node marks a quoted `"system_user"`, `"current_catalog"` or `"current_schema"` (a column; bare, PostgreSQL's function), and on a one-part call a quoted `"rollup"` or `"cube"` (a user function; bare inside `GROUPING SETS`, the construct). These two are set wherever the spelling stands.
+- **Action lists.** `alterTable`, `alterIndex`, `alterView`, `alterType` and `alterSequence` hold `actions`, never empty; an action that is a PostgreSQL statement of its own (a RENAME, SET SCHEMA, ATTACH PARTITION, DEPENDS ON EXTENSION, a sequence-options run, ALTER TYPE's ADD VALUE or SET (…)) stands alone there. ALTER TABLE's `addConstraint.constraint` is a `TableConstraint` or, for `UNIQUE | PRIMARY KEY USING INDEX i`, an `IndexConstraint`, which CREATE TABLE's `items` can't hold.
 - **Implicit values.** A value PostgreSQL supplies for a left-out clause part is a node marked `implicit: true`, so it can be told from a written one. The only one is the count of 1 in a count-less `FETCH FIRST ROW ONLY` / `FETCH NEXT ROWS WITH TIES`: `{ kind: "number", value: 1, implicit: true }`. PostgreSQL gives that constant no location, so its span is the `ROW` / `ROWS` word, the real token standing where the count would be written. A written count, `FETCH FIRST 1 ROW ONLY` included, has no `implicit` key.
 - **Numbers.** A number is `{ kind: "number", value: number }`. It also gets a `raw?: string` holding the literal's text (`_` separators dropped, and the sign included where the grammar folds one in) when `value` alone loses something PostgreSQL reads from that text:
   - **Type and scale.** Every decimal literal except the plain digits `String(value)` gives back has `raw`. That covers every literal with a `.` or an exponent, which PostgreSQL types `numeric` rather than `integer` (`1/2` is `0` but `1.0/2` is `0.5`) and whose scale it keeps (`1.50`). So `1.0` gives `{ value: 1, raw: "1.0" }`, `5.` gives `{ value: 5, raw: "5." }`, `1e2` gives `{ value: 100, raw: "1e2" }`. Any other spelling `String(value)` doesn't give back keeps its text too, though PostgreSQL types it `integer`: `007` gives `{ value: 7, raw: "007" }`.
@@ -348,7 +349,7 @@ The target is PostgreSQL 17's `gram.y`. The lists below are grouped the way the 
   - `USING method`, `WITH (…)`, `WITHOUT OIDS`, `TABLESPACE`, `ON COMMIT`, `TEMP` / `UNLOGGED`;
   - `AS SELECT` / `AS TABLE` / `AS EXECUTE … WITH [NO] DATA`.
 - **`ALTER TABLE [IF EXISTS] [ONLY] name [*]`**, with action lists that:
-  - add and drop columns (`DROP COLUMN IF EXISTS … CASCADE`) and constraints (`ADD CONSTRAINT … NOT VALID`, `VALIDATE`, `ALTER CONSTRAINT`);
+  - add and drop columns (`DROP COLUMN IF EXISTS … CASCADE`) and constraints (`ADD CONSTRAINT … NOT VALID`, `VALIDATE`, `ALTER CONSTRAINT`), including an existing index made one (`ADD [CONSTRAINT c] UNIQUE | PRIMARY KEY USING INDEX i`, on `ALTER FOREIGN TABLE` too; `CREATE TABLE` takes no such form, as in PostgreSQL);
   - change a column's type (`TYPE … COLLATE … USING`), default and not-null, and drop an expression;
   - run identity sub-commands (`ADD GENERATED … AS IDENTITY (SEQUENCE NAME …)`, `SET GENERATED`, `RESTART`, `DROP IDENTITY`);
   - set column statistics, storage, compression and `(…)` options;
@@ -356,14 +357,14 @@ The target is PostgreSQL 17's `gram.y`. The lists below are grouped the way the 
   - manage triggers, rules and row-level security (`ENABLE | DISABLE | FORCE | NO FORCE`);
   - `ATTACH` / `DETACH PARTITION`, storage parameters, `REPLICA IDENTITY`, `CLUSTER ON`, foreign-table `OPTIONS (…)`.
   - `ALTER TABLE ALL IN TABLESPACE` is supported too.
-- **Indexes:** `CREATE INDEX` with `CONCURRENTLY`, `ON ONLY`, `USING`, opclasses, `INCLUDE`, `NULLS [NOT] DISTINCT`, `WITH`, `TABLESPACE` and partial `WHERE`. `ALTER INDEX` with rename, `SET` / `RESET`, `SET TABLESPACE`, `ALTER COLUMN … SET STATISTICS` and `ATTACH PARTITION`.
+- **Indexes:** `CREATE INDEX` with `CONCURRENTLY`, `ON ONLY`, `USING`, opclasses, `INCLUDE`, `NULLS [NOT] DISTINCT`, `WITH`, `TABLESPACE` and partial `WHERE`. `ALTER INDEX` with rename, `SET` / `RESET`, `SET TABLESPACE`, `ALTER COLUMN … SET STATISTICS`, `ATTACH PARTITION`, `[NO] DEPENDS ON EXTENSION` and `OPTIONS (…)` (which PostgreSQL's grammar takes there, though only foreign tables use it).
 
 **Other schema objects**
 
-- Views: `CREATE [OR REPLACE] [TEMP] [RECURSIVE] VIEW`, materialized views (`UNLOGGED`, `USING`, `TABLESPACE`, `WITH [NO] DATA`), and `ALTER` on both (rename, `SET SCHEMA`, `OWNER TO`, `SET` / `RESET (…)`). A view also takes `ALTER [COLUMN] … SET | DROP DEFAULT`. A materialized view also takes the table actions PostgreSQL allows on one: `SET TABLESPACE`, `CLUSTER ON`, `SET WITHOUT CLUSTER`, `SET ACCESS METHOD`, `REPLICA IDENTITY`, and `ALTER [COLUMN] … SET STATISTICS | STORAGE | COMPRESSION` and `SET | RESET (…)`.
-- Sequences, domains, schemas (with schema elements), databases, extensions and tablespaces: `CREATE`, `ALTER` and `DROP`. `ALTER SEQUENCE` takes `SET LOGGED | UNLOGGED` too. `ALTER EXTENSION` covers `ADD` / `DROP` member, `SET SCHEMA` and `UPDATE`.
+- Views: `CREATE [OR REPLACE] [TEMP] [RECURSIVE] VIEW`, materialized views (`UNLOGGED`, `USING`, `TABLESPACE`, `WITH [NO] DATA`), and `ALTER` on both (rename, `SET SCHEMA`, `OWNER TO`, `SET` / `RESET (…)`, and `OPTIONS (…)` as on an index). A materialized view also takes `[NO] DEPENDS ON EXTENSION`. A view also takes `ALTER [COLUMN] … SET | DROP DEFAULT`. A materialized view also takes the table actions PostgreSQL allows on one: `SET TABLESPACE`, `CLUSTER ON`, `SET WITHOUT CLUSTER`, `SET ACCESS METHOD`, `REPLICA IDENTITY`, and `ALTER [COLUMN] … SET STATISTICS | STORAGE | COMPRESSION` and `SET | RESET (…)`.
+- Sequences, domains, schemas (with schema elements), databases, extensions and tablespaces: `CREATE`, `ALTER` and `DROP`. `ALTER SEQUENCE` also takes `OWNER TO`, `SET LOGGED | UNLOGGED` and `OPTIONS (…)` as a list (`OWNER TO r, SET LOGGED`); RENAME, `SET SCHEMA` and a run of sequence options each stand alone, as in PostgreSQL. `ALTER EXTENSION` covers `ADD` / `DROP` member, `SET SCHEMA` and `UPDATE`.
 - Types: enum, composite (with a per-attribute `COLLATE`), range, base (`CREATE TYPE t (INPUT = …)`) and shell (`CREATE TYPE t`). `ALTER TYPE` supports `ADD VALUE`, `RENAME VALUE`, `RENAME`, `OWNER TO`, `SET SCHEMA`, a composite type's `ADD | DROP | ALTER ATTRIBUTE` as a list and `RENAME ATTRIBUTE`, and `SET (property = value, …)`; its `actions` hold one action or, for the attribute actions, several. A TYPE or DOMAIN object (DROP, COMMENT ON, SECURITY LABEL, ALTER EXTENSION) may be any type spelling: `int[]`, `double precision`, `setof int`.
-- Routines: functions, procedures and aggregates, with SQL-standard bodies (`RETURN expr`, `BEGIN ATOMIC … END`). A routine's options take `SET` and `RESET`, and `ALTER PROCEDURE` / `ALTER ROUTINE` take `ALTER FUNCTION`'s attributes (and its trailing `RESTRICT`, which PostgreSQL ignores). Also triggers, including `CREATE CONSTRAINT TRIGGER`, `REFERENCING OLD | NEW TABLE` and `WHEN`.
+- Routines: functions, procedures and aggregates, with SQL-standard bodies (`RETURN expr`, `BEGIN ATOMIC … END`). A routine's options take `SET` and `RESET`, and `ALTER PROCEDURE` / `ALTER ROUTINE` take `ALTER FUNCTION`'s attributes (and its trailing `RESTRICT`, which PostgreSQL ignores). Functions, procedures, routines and triggers take `[NO] DEPENDS ON EXTENSION`. Also triggers, including `CREATE CONSTRAINT TRIGGER`, `REFERENCING OLD | NEW TABLE` and `WHEN`.
 - Policies, publications and subscriptions: `CREATE`, `ALTER` and `DROP`.
 - The long tail: `CAST`, `COLLATION`, `CONVERSION`, `STATISTICS`, `EVENT TRIGGER`, `LANGUAGE`, `ACCESS METHOD`, `TEXT SEARCH {PARSER | DICTIONARY | TEMPLATE | CONFIGURATION}`, and `OPERATOR [CLASS | FAMILY]` (`CREATE` and `DROP`). Generic `ALTER … RENAME TO | OWNER TO | SET SCHEMA` covers those kinds, plus procedures, routines, rules, triggers and large objects, as far as PostgreSQL allows each.
 - `COMMENT ON` every object kind, and `SECURITY LABEL [FOR provider] ON` the kinds PostgreSQL labels.
@@ -409,14 +410,13 @@ The battery in `test/pg-coverage.ts` has 610 distinct statements, all syntactica
 | DML | 77 | 38 | 39 | 0 | 0 |
 | Transactions and session | 72 | 19 | 53 | 0 | 0 |
 | Utility and maintenance | 35 | 2 | 33 | 0 | 0 |
-| Tables and indexes | 84 | 15 | 68 | 0 | 1 |
+| Tables and indexes | 84 | 15 | 69 | 0 | 0 |
 | Other schema objects | 93 | 18 | 73 | 0 | 2 |
 | Roles and privileges | 26 | 8 | 18 | 0 | 0 |
-| **Total** | **610** | **235** | **372** | **0** | **3** |
+| **Total** | **610** | **235** | **373** | **0** | **2** |
 
-So @parser-kit/sql accepts 607 of the 610 statements (99.5%), and node-sql-parser accepts 235 (38.5%). No statement is accepted by node-sql-parser alone. The three @parser-kit/sql rejects:
+So @parser-kit/sql accepts 608 of the 610 statements (99.7%), and node-sql-parser accepts 235 (38.5%). No statement is accepted by node-sql-parser alone. The two @parser-kit/sql rejects:
 
-- `ALTER TABLE … ADD CONSTRAINT … UNIQUE USING INDEX idx`.
 - `CREATE RULE` and `CREATE TRANSFORM`.
 
 "Accepts" means "parses without throwing". It is a necessary condition for a correct AST, not a sufficient one. Known cases where @parser-kit/sql parses a statement into the wrong tree are listed [below](#known-wrong-asts).
@@ -459,10 +459,6 @@ Every item here was checked against the current grammar and fails to parse.
 
 **Actions on objects that are otherwise supported**
 
-- An action list on `ALTER SEQUENCE` (`OWNER TO r, SET LOGGED`). Each action works alone.
-- `ADD CONSTRAINT … UNIQUE | PRIMARY KEY USING INDEX idx`.
-- `… [NO] DEPENDS ON EXTENSION` on functions, procedures, triggers, indexes and materialized views.
-- `OPTIONS (…)` on `ALTER INDEX` / `VIEW` / `SEQUENCE` / `MATERIALIZED VIEW`. PostgreSQL's grammar takes it there, though only foreign tables use it.
 - Long-tail `ALTER` actions beyond rename / owner / schema, for example:
   - `ALTER EVENT TRIGGER … ENABLE`
   - `ALTER STATISTICS … SET STATISTICS`
@@ -546,6 +542,7 @@ Breaks since the first npm release are listed first, under the version that make
 - **Rejected:** a bare `rollup(…)` / `cube(…)` inside `GROUPING SETS` that goes on as an expression (`GROUPING SETS (rollup(a) + 1)`, `cube(b)::int`, `rollup(c) OVER ()`). PostgreSQL reads `rollup(a)` there as the ROLLUP construct and rejects these; in its own parentheses (`(rollup(a) + 1)`) it is still an expression.
 - **Tree shape:** `groupingSets.sets` items are `Expr[]` groupings or nested `rollup` / `cube` / `groupingSets` elements (a bare `rollup(a)` in `GROUPING SETS` was a `call`). The `parens` marker on a `call` is gone: a lone unquoted `rollup` / `cube` call in `GROUPING SETS` is always written, and printed, in its own parentheses.
 - **Tree shape:** `alterType.action` is now `actions`, an array: one action, or several attribute actions (`ADD ATTRIBUTE …, DROP ATTRIBUTE …`).
+- **Tree shape:** `alterSequence.action` is now `actions`, an array: one action, or several of OWNER TO, SET LOGGED | UNLOGGED and OPTIONS. `addConstraint.constraint` may be an `indexConstraint` (`UNIQUE | PRIMARY KEY USING INDEX`).
 - **Tree shape:** `DROP TYPE setof CASCADE` (and `RESTRICT`) now reads as PostgreSQL reads it, as dropping SETOF of a type named `cascade`, with no behavior; it read as dropping a type `setof` with CASCADE.
 
 **Before the first npm release.**

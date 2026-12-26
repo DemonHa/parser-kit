@@ -9384,10 +9384,10 @@ describe("PostgreSQL NATURAL joins, join qualifiers and FROM-item extras", () =>
 
 describe("PostgreSQL ALTER SCHEMA, DOMAIN, TYPE and INDEX", () => {
   const alter = (text: string) => firstStmt(text) as any;
-  // ALTER TYPE holds a list of actions; the others one.
+  // ALTER TYPE and ALTER SEQUENCE hold a list of actions; the others one.
   const action = (text: string) => {
     const node = alter(text);
-    return node.kind === "alterType" ? node.actions[0] : node.action;
+    return node.kind === "alterType" || node.kind === "alterSequence" ? node.actions[0] : node.action;
   };
   const fails = (text: string) => () => postgres.parse(text);
 
@@ -9547,7 +9547,11 @@ describe("PostgreSQL ALTER SCHEMA, DOMAIN, TYPE and INDEX", () => {
 
 describe("PostgreSQL ALTER FUNCTION, AGGREGATE, VIEW and SEQUENCE", () => {
   const alter = (text: string) => firstStmt(text) as any;
-  const action = (text: string) => alter(text).action;
+  // ALTER SEQUENCE holds a list of actions; the others here one.
+  const action = (text: string) => {
+    const node = alter(text);
+    return node.kind === "alterSequence" ? node.actions[0] : node.action;
+  };
   const fails = (text: string) => () => postgres.parse(text);
   const arg = (type: string, argName: string | null = null) => ({
     mode: null,
@@ -9646,14 +9650,16 @@ describe("PostgreSQL ALTER FUNCTION, AGGREGATE, VIEW and SEQUENCE", () => {
       kind: "alterSequence",
       ifExists: true,
       name: ["s", "q"],
-      action: {
-        kind: "options",
-        options: [
-          { kind: "restart", value: num(5) },
-          { kind: "increment", value: num(2) },
-          { kind: "ownedBy", owner: ["t", "id"] },
-        ],
-      },
+      actions: [
+        {
+          kind: "options",
+          options: [
+            { kind: "restart", value: num(5) },
+            { kind: "increment", value: num(2) },
+            { kind: "ownedBy", owner: ["t", "id"] },
+          ],
+        },
+      ],
     });
     expect(action("ALTER SEQUENCE q RESTART;").options).toEqual([{ kind: "restart", value: null }]);
     expect(action("ALTER SEQUENCE q RESTART 7 NO CYCLE;").options).toEqual([
@@ -13333,15 +13339,15 @@ describe("PostgreSQL ALTER MATERIALIZED VIEW table actions and ALTER SEQUENCE SE
       kind: "alterSequence",
       ifExists: false,
       name: ["s"],
-      action: { kind: "setLogged" },
+      actions: [{ kind: "setLogged" }],
     });
     expect(stmt("ALTER SEQUENCE IF EXISTS app.s SET UNLOGGED;")).toEqual({
       kind: "alterSequence",
       ifExists: true,
       name: ["app", "s"],
-      action: { kind: "setUnlogged" },
+      actions: [{ kind: "setUnlogged" }],
     });
-    expect(stmt("ALTER SEQUENCE s SET SCHEMA t;").action).toEqual({ kind: "setSchema", schema: "t" });
+    expect(stmt("ALTER SEQUENCE s SET SCHEMA t;").actions).toEqual([{ kind: "setSchema", schema: "t" }]);
     expect(fails("ALTER SEQUENCE s SET TABLESPACE t;")).toThrow(
       /Expected "schema", "logged" or "unlogged" but found "tablespace"/,
     );
@@ -13362,7 +13368,7 @@ describe("PostgreSQL ALTER MATERIALIZED VIEW table actions and ALTER SEQUENCE SE
     });
     expect(stmt("ALTER SEQUENCE logged SET UNLOGGED;")).toMatchObject({
       name: ["logged"],
-      action: { kind: "setUnlogged" },
+      actions: [{ kind: "setUnlogged" }],
     });
   });
 });
@@ -17867,5 +17873,188 @@ describe("PostgreSQL ALTER TYPE attributes and TYPE / DOMAIN type spellings", ()
     });
     // A multi-word spelling opens only as a bare one-part lead, so these fail as before.
     expect(bad("DROP TYPE s.double precision;")).toThrow(/Expected ";" but found "precision"/);
+  });
+});
+
+// --- the table, index and sequence actions ---
+
+describe("PostgreSQL ADD … USING INDEX, ALTER SEQUENCE lists, DEPENDS ON EXTENSION and OPTIONS", () => {
+  const stmt = (sql: string) => firstStmt(sql) as any;
+  const bad = (sql: string) => () => postgres.parse(sql);
+  const roundTrip = (sql: string) => expect(postgres.stringify(postgres.parse(sql)[0]!)).toBe(sql);
+
+  it("reads ADD [CONSTRAINT c] UNIQUE | PRIMARY KEY USING INDEX on ALTER TABLE and ALTER FOREIGN TABLE", () => {
+    expect(stmt("ALTER TABLE t ADD CONSTRAINT c UNIQUE USING INDEX i").actions).toEqual([
+      {
+        kind: "addConstraint",
+        name: "c",
+        constraint: { kind: "indexConstraint", name: null, constraint: "unique", index: "i" },
+      },
+    ]);
+    expect(stmt("ALTER TABLE t ADD PRIMARY KEY USING INDEX i DEFERRABLE INITIALLY DEFERRED").actions).toEqual([
+      {
+        kind: "addConstraint",
+        name: null,
+        constraint: {
+          kind: "indexConstraint",
+          name: null,
+          constraint: "primaryKey",
+          index: "i",
+          deferrable: true,
+          initially: "deferred",
+        },
+      },
+    ]);
+    expect(
+      stmt(
+        "ALTER TABLE t ADD CONSTRAINT c PRIMARY KEY USING INDEX i NOT DEFERRABLE INITIALLY IMMEDIATE, ADD COLUMN b int",
+      ).actions,
+    ).toMatchObject([
+      { constraint: { kind: "indexConstraint", deferrable: false, initially: "immediate" } },
+      { kind: "addColumn" },
+    ]);
+    expect(stmt("ALTER FOREIGN TABLE f ADD CONSTRAINT c UNIQUE USING INDEX i").actions).toMatchObject([
+      { kind: "addConstraint", name: "c", constraint: { kind: "indexConstraint", index: "i" } },
+    ]);
+    roundTrip("ALTER TABLE t ADD CONSTRAINT c UNIQUE USING INDEX i DEFERRABLE;");
+    roundTrip("ALTER TABLE t ADD PRIMARY KEY USING INDEX i;");
+    roundTrip("ALTER FOREIGN TABLE f ADD UNIQUE USING INDEX i INITIALLY DEFERRED;");
+  });
+
+  it("rejects what PostgreSQL rejects around USING INDEX", () => {
+    expect(bad("ALTER TABLE t ADD UNIQUE USING frob;")).toThrow(/Expected "index" but found "frob"/);
+    expect(bad("ALTER TABLE t ADD UNIQUE USING INDEX s.i;")).toThrow(/but found "\."/);
+    expect(bad("ALTER TABLE t ADD UNIQUE USING INDEX i NOT VALID;")).toThrow(
+      /UNIQUE constraints cannot be marked NOT VALID/,
+    );
+    expect(bad("ALTER TABLE t ADD PRIMARY KEY USING INDEX i NO INHERIT;")).toThrow(
+      /PRIMARY KEY constraints cannot be marked NO INHERIT/,
+    );
+    expect(bad("ALTER TABLE t ADD UNIQUE NULLS NOT DISTINCT USING INDEX i;")).toThrow(
+      /Expected "\(" but found "using"/,
+    );
+    // CREATE TABLE takes no existing index, as PostgreSQL's analysis has it.
+    expect(bad("CREATE TABLE t (a int, UNIQUE USING INDEX i);")).toThrow(/Expected "\(" but found "using"/);
+  });
+
+  it("reads ALTER SEQUENCE's OWNER TO, SET LOGGED | UNLOGGED and OPTIONS as a list", () => {
+    expect(stmt("ALTER SEQUENCE s OWNER TO r, SET LOGGED")).toEqual({
+      kind: "alterSequence",
+      ifExists: false,
+      name: ["s"],
+      actions: [{ kind: "ownerTo", owner: "r" }, { kind: "setLogged" }],
+    });
+    expect(
+      stmt("ALTER SEQUENCE IF EXISTS s SET UNLOGGED, OPTIONS (ADD a 'b', SET c 'd', DROP e), OWNER TO q").actions,
+    ).toEqual([
+      { kind: "setUnlogged" },
+      {
+        kind: "genericOptions",
+        options: [
+          { action: "add", name: "a", value: "b" },
+          { action: "set", name: "c", value: "d" },
+          { action: "drop", name: "e" },
+        ],
+      },
+      { kind: "ownerTo", owner: "q" },
+    ]);
+    roundTrip("ALTER SEQUENCE s OWNER TO r, OWNER TO q, SET LOGGED, OPTIONS (a 'b');");
+    for (const [sql, label] of [
+      ["ALTER SEQUENCE s INCREMENT 2, OWNER TO r", "Sequence options"],
+      ["ALTER SEQUENCE s OWNER TO r, RESTART", "Sequence options"],
+      ["ALTER SEQUENCE s SET SCHEMA x, OWNER TO r", "SET SCHEMA"],
+      ["ALTER SEQUENCE s RENAME TO x, SET LOGGED", "RENAME"],
+    ]) {
+      expect(bad(`${sql};`)).toThrow(new RegExp(`${label} cannot be combined with other ALTER SEQUENCE actions`));
+    }
+  });
+
+  it("reads [NO] DEPENDS ON EXTENSION where PostgreSQL takes it", () => {
+    const depends = { kind: "dependsOnExtension", extension: "e" };
+    const no = { ...depends, no: true };
+    expect(stmt("ALTER FUNCTION f() DEPENDS ON EXTENSION e").action).toEqual(depends);
+    expect(stmt("ALTER FUNCTION f NO DEPENDS ON EXTENSION e").action).toEqual(no);
+    expect(stmt("ALTER PROCEDURE p() NO DEPENDS ON EXTENSION e")).toMatchObject({
+      kind: "alterObject",
+      object: { objectType: "procedure", name: ["p"] },
+      action: no,
+    });
+    expect(stmt("ALTER ROUTINE r DEPENDS ON EXTENSION e")).toMatchObject({ kind: "alterObject", action: depends });
+    expect(stmt('ALTER TRIGGER tg ON s.t NO DEPENDS ON EXTENSION "e"')).toEqual({
+      kind: "alterObject",
+      object: { objectType: "trigger", name: ["tg"], table: ["s", "t"] },
+      action: no,
+    });
+    expect(stmt("ALTER INDEX i NO DEPENDS ON EXTENSION e").actions).toEqual([no]);
+    expect(stmt("ALTER MATERIALIZED VIEW m DEPENDS ON EXTENSION e").actions).toEqual([depends]);
+    for (const sql of [
+      "ALTER FUNCTION f() NO DEPENDS ON EXTENSION e;",
+      "ALTER PROCEDURE p() DEPENDS ON EXTENSION e;",
+      "ALTER ROUTINE r NO DEPENDS ON EXTENSION e;",
+      "ALTER TRIGGER tg ON t DEPENDS ON EXTENSION e;",
+      "ALTER INDEX i DEPENDS ON EXTENSION e;",
+      "ALTER MATERIALIZED VIEW m NO DEPENDS ON EXTENSION e;",
+    ]) {
+      roundTrip(sql);
+    }
+  });
+
+  it("rejects DEPENDS ON EXTENSION where PostgreSQL does", () => {
+    expect(bad("ALTER INDEX IF EXISTS i DEPENDS ON EXTENSION e;")).toThrow(
+      /ALTER INDEX IF EXISTS cannot take DEPENDS ON EXTENSION/,
+    );
+    expect(bad("ALTER MATERIALIZED VIEW IF EXISTS m DEPENDS ON EXTENSION e;")).toThrow(
+      /ALTER MATERIALIZED VIEW IF EXISTS cannot take DEPENDS ON EXTENSION/,
+    );
+    expect(bad("ALTER VIEW v DEPENDS ON EXTENSION e;")).toThrow(/but found "depends"/);
+    expect(bad("ALTER TABLE t DEPENDS ON EXTENSION e;")).toThrow(/but found "depends"/);
+    expect(bad("ALTER FUNCTION f() IMMUTABLE DEPENDS ON EXTENSION e;")).toThrow(/Expected ";" but found "depends"/);
+    expect(bad("ALTER INDEX i DEPENDS ON EXTENSION e, SET (fillfactor = 1);")).toThrow(
+      /DEPENDS ON EXTENSION cannot be combined with other ALTER INDEX actions/,
+    );
+    expect(bad("ALTER INDEX i NO frob;")).toThrow(/Expected "depends" but found "frob"/);
+    expect(bad("ALTER INDEX i DEPENDS frob;")).toThrow(/Expected "on" but found "frob"/);
+    expect(bad("ALTER INDEX i DEPENDS ON EXTENSION s.e;")).toThrow(/but found "\."/);
+    expect(bad("ALTER TRIGGER tg ON t frob;")).toThrow(/Expected "rename", "depends" or "no" but found "frob"/);
+  });
+
+  it("reads OPTIONS (…) on ALTER INDEX, VIEW and MATERIALIZED VIEW, alone or in a list", () => {
+    const opts = { kind: "genericOptions", options: [{ name: "a", value: "b" }] };
+    expect(stmt("ALTER INDEX i OPTIONS (a 'b'), SET (fillfactor = 1)").actions).toMatchObject([
+      opts,
+      { kind: "setOptions" },
+    ]);
+    expect(stmt("ALTER VIEW v OPTIONS (a 'b'), OWNER TO r").actions).toEqual([opts, { kind: "ownerTo", owner: "r" }]);
+    expect(stmt("ALTER MATERIALIZED VIEW m OPTIONS (DROP a)").actions).toEqual([
+      { kind: "genericOptions", options: [{ action: "drop", name: "a" }] },
+    ]);
+    roundTrip("ALTER INDEX i OPTIONS (ADD a 'b'), SET TABLESPACE x;");
+    roundTrip("ALTER VIEW v OPTIONS (SET a 'b');");
+    roundTrip("ALTER MATERIALIZED VIEW m OPTIONS (DROP a), SET TABLESPACE x;");
+  });
+
+  it("takes an IndexConstraint only on ALTER TABLE ADD, in the type", () => {
+    const span = { start: { row: 1, col: 0 }, end: { row: 1, col: 0 } };
+    const index = { kind: "indexConstraint", name: null, constraint: "unique", index: "i", span } as const;
+    const taken: Stmt = {
+      kind: "alterTable",
+      ifExists: false,
+      name: ["t"],
+      actions: [{ kind: "addConstraint", name: "c", constraint: index }],
+      span,
+    };
+    // @ts-expect-error -- CREATE TABLE takes no existing index
+    const refused: Stmt = { kind: "createTable", ifNotExists: false, name: ["t"], items: [index], span };
+    expect([taken.kind, refused.kind]).toEqual(["alterTable", "createTable"]);
+  });
+
+  it("keeps depends and options unreserved as names", () => {
+    expect(stmt("SELECT depends, options FROM depends AS options").columns.map((c: any) => c.expr)).toEqual([
+      name("depends"),
+      name("options"),
+    ]);
+    expect(stmt("ALTER INDEX options RENAME TO x")).toMatchObject({ name: ["options"] });
+    expect(stmt("ALTER SEQUENCE depends OWNER TO r")).toMatchObject({ name: ["depends"] });
+    expect(stmt("ALTER FUNCTION depends() DEPENDS ON EXTENSION e")).toMatchObject({ name: ["depends"] });
   });
 });

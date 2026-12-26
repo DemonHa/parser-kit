@@ -308,6 +308,13 @@ export const SUPPLEMENTAL = [
   "ALTER TYPE t SET (send = NONE, storage = plain);",
   "COMMENT ON TYPE int[] IS 'x';",
   "DROP DOMAIN character varying(5), d;",
+  // ADD … USING INDEX, ALTER SEQUENCE lists, DEPENDS ON EXTENSION and OPTIONS.
+  "ALTER TABLE t ADD CONSTRAINT c PRIMARY KEY USING INDEX i DEFERRABLE INITIALLY DEFERRED, ADD UNIQUE USING INDEX j;",
+  "ALTER SEQUENCE s OWNER TO r, SET UNLOGGED, OPTIONS (ADD a 'b');",
+  "ALTER FUNCTION f() NO DEPENDS ON EXTENSION e;",
+  "ALTER TRIGGER tg ON t DEPENDS ON EXTENSION e;",
+  "ALTER INDEX i DEPENDS ON EXTENSION e;",
+  "ALTER MATERIALIZED VIEW m OPTIONS (DROP a), SET TABLESPACE x;",
 ];
 
 // Every span in the corpus above starts and ends on row 1, which makes it blind
@@ -427,4 +434,6 @@ export const MALFORMED = [
   // INSERT's VALUES rows that a tail goes on from are a VALUES query, which holds
   // no DEFAULT: the error is at the DEFAULT.
   "INSERT INTO t VALUES (DEFAULT) LIMIT 1;\nSELECT 17;",
+  // CREATE TABLE takes no existing index: the error is at USING.
+  "CREATE TABLE t (a int, UNIQUE USING INDEX i);\nSELECT 18;",
 ];

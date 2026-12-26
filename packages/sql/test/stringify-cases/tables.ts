@@ -103,6 +103,9 @@ export const cases: string[] = [
   // --- ALTER TABLE: constraints ---
   "ALTER TABLE t ADD CONSTRAINT pk PRIMARY KEY (a), ADD UNIQUE (b), ADD CHECK (a > 0) NOT VALID, ADD FOREIGN KEY (a) REFERENCES u NOT VALID",
   "ALTER TABLE t ADD CONSTRAINT ex EXCLUDE USING gist (r WITH &&), ADD EXCLUDE (a WITH =)",
+  // An existing index made a constraint, which only ALTER TABLE ADD takes.
+  "ALTER TABLE t ADD CONSTRAINT c UNIQUE USING INDEX i DEFERRABLE INITIALLY DEFERRED, ADD PRIMARY KEY USING INDEX j NOT DEFERRABLE, ADD COLUMN b int",
+  'ALTER FOREIGN TABLE f ADD UNIQUE USING INDEX "I" INITIALLY IMMEDIATE',
   "ALTER TABLE t ALTER CONSTRAINT fk DEFERRABLE INITIALLY DEFERRED, ALTER CONSTRAINT fk2 NOT DEFERRABLE",
   "ALTER TABLE t DROP CONSTRAINT c, DROP CONSTRAINT IF EXISTS d CASCADE, VALIDATE CONSTRAINT e",
   // --- ALTER TABLE: renames, owner, schema ---
@@ -134,6 +137,9 @@ export const cases: string[] = [
   "ALTER MATERIALIZED VIEW ALL IN TABLESPACE a OWNED BY r SET TABLESPACE b",
   // --- ALTER INDEX ---
   "ALTER INDEX i RENAME TO j",
+  "ALTER INDEX i DEPENDS ON EXTENSION e",
+  "ALTER INDEX i NO DEPENDS ON EXTENSION e",
+  "ALTER INDEX i OPTIONS (ADD a 'b', SET c 'd', DROP e), SET TABLESPACE ts",
   "ALTER INDEX IF EXISTS s.i SET TABLESPACE ts, SET (fillfactor = 70), RESET (fillfactor), ALTER COLUMN 2 SET STATISTICS 100, ALTER 1 SET STATISTICS DEFAULT",
   "ALTER INDEX i ATTACH PARTITION s.j",
   // Quoted spellings the tree marks (README: AST conventions), each printed as written.
@@ -187,6 +193,8 @@ export const kinds: string[] = [
   "addColumn",
   "dropColumn",
   "addConstraint",
+  "indexConstraint",
+  "dependsOnExtension",
   "setDefault",
   "dropDefault",
   "setNotNull",
