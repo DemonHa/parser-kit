@@ -17,12 +17,21 @@ internals and grammar-authoring gotchas.
 
 - `src/` — the published code. `index.ts` is the package root
   (`@parser-kit/sql`) and re-exports every dialect.
-- `src/shared/` — dialect-neutral pieces the dialects build on; nothing here
-  is public API. `lexer/comments.ts` sets parse-lexer comments
-  aside and collects their spans for `format` (one sink for every dialect: a
-  collection is synchronous and nests); `lexer/quoted.ts` reads a quoted body
-  (doubled quotes, an optional continuation, croaking on a missing close).
-  `test/shared-lexer.test.ts` pins their contracts.
+- `src/shared/` — dialect-neutral pieces the dialects build on. None of it is
+  exported from here; `NotPrintableError` is defined here but public only
+  through each dialect's `index.ts`. `lexer/comments.ts` sets parse-lexer
+  comments aside and collects their spans for `format` (one sink for every
+  dialect: a collection is synchronous and nests); `lexer/quoted.ts` reads a
+  quoted body (doubled quotes, an optional continuation, croaking on a missing
+  close). `print/flat.ts` is the one-line layout fast path, `print/docs.ts` the
+  doc helpers (`commaList`, `parens`, `parenList`, `clause`, `words`,
+  `firstText`, `lastText`, `firstChar`, `mayOpenWithParen`),
+  `print/errors.ts` `NotPrintableError`, `print/registry.ts` the statement
+  family machinery (`defineFamily` typed per dialect through `DefineFamily`,
+  `handlersOf`, the `KindsOf` / `Shared` exclusivity types) and
+  `print/layout.ts` `layoutFor` (width and indent to a layout).
+  `test/shared-lexer.test.ts` and `test/shared-print.test.ts` pin their
+  contracts.
 - `src/postgres/` — the PostgreSQL dialect: `lexer.ts` (tokens, folding,
   strings, psql script lexers), `grammar.ts` (AST types, reserved words, the
   Pratt table, one rule per statement, the two root grammars), `ast.ts` (the
@@ -33,9 +42,11 @@ internals and grammar-authoring gotchas.
   dialects' same-named types don't collide.
 - `src/postgres/print/` — the printer, AST back to SQL, public only as the
   `postgres` object's `stringify` / `stringifyScript` / `format`. `context.ts` holds the options and the
-  lexical rules (keywords, name quoting, strings), `expr.ts` every expression,
+  lexical rules (keywords, name quoting, strings) and re-exports the shared
+  doc helpers and `NotPrintableError`, so the family modules import them from
+  one place, `expr.ts` every expression,
   `types.ts` type names, and each statement family has a module declared with
-  `defineFamily` (`registry.ts`): `query.ts` (queries and FROM items),
+  `defineFamily` (`registry.ts`, the shared registry typed on `Stmt`): `query.ts` (queries and FROM items),
   `dml.ts`, `tables.ts`, `objects.ts` and `roles.ts`. A family lists the kinds
   it prints and the kinds it doesn't print yet, which throw
   `NotPrintableError`; printing a kind means a handler in its family's module
@@ -52,8 +63,8 @@ internals and grammar-authoring gotchas.
   (`print/shared.ts`) for the others to import, rather than in its own. SET,
   SHOW and RESET of every kind print through `shared.ts`'s `parameterSet` and
   `configTarget`, and ALTER VIEW and ALTER DOMAIN through `tables.ts`'s
-  `alterAction`; `context.ts` also holds `words` (docs joined by spaces) and
-  `kwWords` (the keywords a camelCase tree value spells). A keyword list the
+  `alterAction`; `words` (docs joined by spaces) comes from
+  `src/shared/print/docs.ts` through `context.ts`, which holds `kwWords` (the keywords a camelCase tree value spells). A keyword list the
   grammar already holds is imported from `grammar.ts`, not copied: the parser
   bundle carries it anyway, so it costs the printer nothing.
   `format.ts` is `postgres.format`: it parses a script with

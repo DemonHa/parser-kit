@@ -1,5 +1,6 @@
 // The PostgreSQL printer: AST back to SQL text. The shared pieces are
-// `context.ts` (options, keywords, names, strings), `expr.ts` and `types.ts`;
+// `context.ts` (options, keywords, names, strings, and the dialect-neutral doc
+// helpers it re-exports from `src/shared/print/`), `expr.ts` and `types.ts`;
 // each statement family has a module of its own (`query.ts`, `dml.ts`,
 // `tables.ts`, `objects.ts`, `roles.ts`), joined here into one statement
 // printer.
@@ -21,38 +22,21 @@
 // `printQuery`, `printStatement`) rather than each handler's `print` argument,
 // so a printer built from them with `extendPrinter` would apply its overrides
 // at the top level only.
-import {
-  type Doc,
-  definePrinter,
-  type Handlers,
-  type NodePrinter,
-  type Printable,
-  render,
-} from "@parser-kit/core/print";
+import { definePrinter, type NodePrinter, type Printable } from "@parser-kit/core/print";
+import { layoutFor } from "../../shared/print/layout";
+import { handlersOf, type Shared } from "../../shared/print/registry";
 import type { ColType, Copy, Expr, PsqlMeta, ScriptItem, Stmt } from "../ast";
-import { inRoutineStatement, NotPrintableError, type StringifyOptions, withOptions } from "./context";
+import { inRoutineStatement, type StringifyOptions, withOptions } from "./context";
 import { dmlFamily } from "./dml";
 import { expr } from "./expr";
-import { flat } from "./flat";
 import { objectsFamily } from "./objects";
 import { queryFamily } from "./query";
-import { type Family, statementPrinter } from "./registry";
+import { statementPrinter } from "./registry";
 import { rolesFamily } from "./roles";
 import { tablesFamily } from "./tables";
 import { typeName } from "./types";
 
 export { NotPrintableError, type StringifyOptions } from "./context";
-
-const notYet = (node: Stmt): Doc => {
-  throw new NotPrintableError(node.kind);
-};
-/** A family's handlers, its pending kinds throwing NotPrintableError. */
-const handlersOf = <K extends Stmt["kind"], P extends readonly Stmt["kind"][]>(
-  family: Family<K, P>,
-): Pick<Handlers<Stmt, "kind">, K> & Record<P[number], typeof notYet> => ({
-  ...(Object.fromEntries(family.pending.map((kind) => [kind, notYet])) as Record<P[number], typeof notYet>),
-  ...family.statements,
-});
 
 /** Every statement family, for the tests. A new family goes here and in `printStatement` below. */
 export const FAMILIES = [queryFamily, dmlFamily, tablesFamily, objectsFamily, rolesFamily] as const;
@@ -60,10 +44,6 @@ export const FAMILIES = [queryFamily, dmlFamily, tablesFamily, objectsFamily, ro
 // Every kind belongs to exactly one family. Named by two (printed or pending
 // in each), the later spread below would silently win: a compile error here,
 // naming the kinds (stringify-api.test.ts checks the same at run time).
-type KindsOf<F> = F extends Family<infer K, infer P> ? K | P[number] : never;
-type Shared<T extends readonly unknown[], Seen = never> = T extends readonly [infer H, ...infer R]
-  ? (KindsOf<H> & Seen) | Shared<R, Seen | KindsOf<H>>
-  : never;
 const exclusive: [Shared<typeof FAMILIES>] extends [never] ? true : Shared<typeof FAMILIES> = true;
 void exclusive;
 
@@ -105,13 +85,6 @@ export type StringifyScriptInput = readonly Printable<ScriptItem>[];
  * line into it.
  */
 export type StringifyScriptOptions = Omit<StringifyOptions, "semicolons">;
-
-/** Lays a doc out for the call's width: one line through `flat`, else `render`. */
-const layoutFor = (options: StringifyOptions | undefined): ((doc: Doc) => string) => {
-  const width = options?.width ?? Number.POSITIVE_INFINITY;
-  const indent = options?.indent ?? 2;
-  return (doc) => (width === Number.POSITIVE_INFINITY ? flat(doc) : null) ?? render(doc, { width, indent });
-};
 
 /**
  * Prints an AST as PostgreSQL. Statements (one or a list) end in `;` by
