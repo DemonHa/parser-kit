@@ -18058,6 +18058,12 @@ describe("PostgreSQL ADD … USING INDEX, ALTER SEQUENCE lists, DEPENDS ON EXTEN
     expect([taken.kind, refused.kind]).toEqual(["alterTable", "createTable"]);
   });
 
+  it("prints a hand-built ALTER SEQUENCE with no actions rather than throwing", () => {
+    const span = { start: { row: 1, col: 0 }, end: { row: 1, col: 0 } };
+    const empty: Stmt = { kind: "alterSequence", ifExists: false, name: ["s"], actions: [], span };
+    expect(postgres.stringify(empty)).toBe("ALTER SEQUENCE s;");
+  });
+
   it("keeps depends and options unreserved as names", () => {
     expect(stmt("SELECT depends, options FROM depends AS options").columns.map((c: any) => c.expr)).toEqual([
       name("depends"),

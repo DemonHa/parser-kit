@@ -467,10 +467,13 @@ export const objectsFamily = defineFamily(
     alterSequence: (n) =>
       stmt(
         words(kw("ALTER SEQUENCE"), ifExists(n.ifExists), qualified(n.name)),
-        // A sequence-options run stands alone and prints as CREATE's do.
-        ...(n.actions[0]!.kind === "options"
+        // A sequence-options run stands alone and prints as CREATE's do. A
+        // hand-built empty list prints nothing, as other action lists do.
+        ...(n.actions.length === 1 && n.actions[0]!.kind === "options"
           ? n.actions[0]!.options.map(sequenceOption)
-          : [commaList(n.actions.map(alterSequenceAction))]),
+          : n.actions.length === 0
+            ? []
+            : [commaList(n.actions.map(alterSequenceAction))]),
       ),
     createDomain: (n) =>
       stmt(

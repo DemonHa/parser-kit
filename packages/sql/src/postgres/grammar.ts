@@ -10308,7 +10308,7 @@ function parseAlterConfig(ctx: ParseContext<SqlTokenType>): AlterConfigAction | 
 
 // `ALTER {PROCEDURE | ROUTINE} ref action` once ALTER is consumed: ALTER
 // FUNCTION's actions (PG's AlterFunctionStmt). An attribute list builds an
-// `alterFunction` with `routine`; RENAME TO, OWNER TO and SET SCHEMA build the
+// `alterFunction` with `routine`; RENAME TO, OWNER TO, SET SCHEMA and [NO] DEPENDS ON EXTENSION build the
 // `alterObject` the generic ALTER gives every other kind, its reference read in
 // the routine shape.
 function alterRoutineRest(ctx: ParseContext<SqlTokenType>, start: Position, routine: "procedure" | "routine"): Stmt {
