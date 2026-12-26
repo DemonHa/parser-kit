@@ -60,7 +60,7 @@ pnpm bench         # @parser-kit/sql vs node-sql-parser, @parser-kit/dbml vs @db
 
 ## Versioning
 
-The kit is pre-1.0. The API is still settling while `@database.io/dbml-parser` finishes migrating onto it, so:
+The kit is pre-1.0 and its API is still settling, so:
 
 - **minor** (`0.x.0`) — new features *and* breaking changes
 - **patch** (`0.0.x`) — fixes and docs
