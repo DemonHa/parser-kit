@@ -156,9 +156,10 @@ feature:
   stream, and reports the first difference. `src/lexer.fastpath.test.ts` uses
   it for a seeded fuzz against `@parser-kit/core-0.3.1` (the published 0.3.1,
   an npm alias in the catalog) plus checks of `createInputStream` and the trie
-  helpers, which stay public API; `packages/sql`, `packages/dbml` and `examples/js-lite` each run their
-  lexer definitions through both cores in `lexer-reference.test.ts`. A
-  guard test fails if the alias stops resolving to the registry copy. When a
+  helpers, which stay public API; `packages/sql`, `packages/dbml` and
+  `examples/js-lite` each run their lexer definitions through both cores in
+  `lexer-reference.test.ts`. A guard test fails if the alias stops resolving
+  to the registry copy. When a
   lexer change is meant to change output, call the difference out as for a
   golden; once a release ships the current lexer, move the reference to it:
   rename the alias (`@parser-kit/core-<version>`) in the catalog, the four
