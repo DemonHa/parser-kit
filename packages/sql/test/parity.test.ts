@@ -1,8 +1,8 @@
-import type { ParseError } from "@parser-kit/core";
 import { expect, it } from "vitest";
-import { postgres } from "../src/postgres/index";
 import { CORPUS } from "./corpus";
+import { parityAst, parityDiagnostics } from "./harness/parity";
 import { LEXER_EDGE_CASES, MALFORMED, MULTI_LINE, SUPPLEMENTAL } from "./parity-corpus";
+import { pg } from "./postgres-adapter";
 
 // --- byte-exact parity harness ---
 //
@@ -31,51 +31,29 @@ import { LEXER_EDGE_CASES, MALFORMED, MULTI_LINE, SUPPLEMENTAL } from "./parity-
 // What it does *not* pin: `ParseError.stack`, which is not portable enough to
 // commit. A change to stack capture has to bring its own assertions.
 
-// Record a throw rather than propagating it, so one bad case doesn't abort the
-// run and hide every case after it. The assertions below turn what it caught
-// into a readable list of offending sources.
-const capture = <T>(run: () => T): T | { thrown: string } => {
-  try {
-    return run();
-  } catch (error) {
-    return { thrown: String(error) };
-  }
-};
-
-const threw = (value: unknown): value is { thrown: string } =>
-  typeof value === "object" && value !== null && "thrown" in value;
-
-const serialise = (entries: unknown[]) => `${JSON.stringify(entries, null, 2)}\n`;
-
-// `message` already carries the start position; `end` is not in it and would
-// otherwise be unpinned.
-const describeError = (error: ParseError) => ({ message: error.message, end: error.end });
+// The runners (`harness/parity.ts`) return the sources that threw and the
+// golden text; each test asserts the first is empty BEFORE it snapshots the
+// second, so under `-u` an error string never lands in a golden.
 
 it("parses the corpus to byte-identical ASTs", async () => {
   const sources = [...CORPUS.map((sample) => sample.sql), ...SUPPLEMENTAL, ...MULTI_LINE, ...LEXER_EDGE_CASES];
-  const entries = sources.map((source) => ({ source, ast: capture(() => postgres.parse(source)) }));
+  const { failures, text } = parityAst(pg, sources);
 
-  // Every source above is valid SQL, so `capture` must not have caught
-  // anything. Without this a corpus row with a typo in it degrades to a pinned
-  // error string, and the constructs it was added to cover go unpinned while
-  // the golden still looks healthy.
-  expect(entries.filter((entry) => threw(entry.ast)).map((entry) => entry.source)).toEqual([]);
+  // Every source above is valid SQL, so nothing may have thrown. Without this a
+  // corpus row with a typo in it degrades to a pinned error string, and the
+  // constructs it was added to cover go unpinned while the golden still looks
+  // healthy.
+  expect(failures).toEqual([]);
 
-  await expect(serialise(entries)).toMatchFileSnapshot("./parity.ast.golden.json");
+  await expect(text).toMatchFileSnapshot("./parity.ast.golden.json");
 });
 
 it("reports byte-identical diagnostics for malformed input", async () => {
-  const entries = MALFORMED.map((source) => ({
-    source,
-    ...capture(() => {
-      const { ast, errors } = postgres.diagnose(source);
-      return { errors: errors.map(describeError), ast };
-    }),
-  }));
+  const { failures, text } = parityDiagnostics(pg, MALFORMED);
 
   // Recovery is the point of these inputs: if a change makes `diagnose` throw
   // instead of collecting, the golden diff alone would not say so loudly.
-  expect(entries.filter(threw).map((entry) => entry.source)).toEqual([]);
+  expect(failures).toEqual([]);
 
-  await expect(serialise(entries)).toMatchFileSnapshot("./parity.diagnostics.golden.json");
+  await expect(text).toMatchFileSnapshot("./parity.diagnostics.golden.json");
 });

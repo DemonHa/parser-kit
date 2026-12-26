@@ -3,8 +3,10 @@ import type { StringifyOptions } from "../src/postgres/print/index";
 // The printer's option sets, shared by the fixed-list round trips
 // (`stringify.test.ts`) and the property tests (`property.test.ts`).
 
-/** The widths every round trip runs at: one line, the default, narrow, and a break at every chance. */
-export const WIDTHS = [Number.POSITIVE_INFINITY, 80, 40, 1];
+import { WIDTHS } from "./harness/round-trip";
+
+/** The widths every round trip runs at (`harness/round-trip.ts`). */
+export { WIDTHS };
 
 /** Every width, then each non-default option. */
 export const STRINGIFY_OPTIONS: StringifyOptions[] = [

@@ -1,9 +1,10 @@
-import { stripSpans } from "@parser-kit/core";
 import fc from "fast-check";
-import { describe, expect, it } from "vitest";
-import { postgres } from "../src/postgres/index";
+import { describe, it } from "vitest";
 import { expression, type Piece, script, statement } from "./arbitraries";
-import { LAYOUTS, problem } from "./format-cases";
+import { LAYOUTS } from "./format-cases";
+import { formatInvariants } from "./harness/format";
+import { roundTrips as roundTripsOf, run, TIMEOUT } from "./harness/property";
+import { pg } from "./postgres-adapter";
 import { STRINGIFY_OPTIONS } from "./stringify-options";
 
 // Property-based round trips for the printer and the formatter, over random SQL
@@ -26,42 +27,13 @@ import { STRINGIFY_OPTIONS } from "./stringify-options";
 // Text the parser rejects fails first, with "doesn't parse": triage it against
 // the grammar before changing the generator (see `arbitraries.ts`).
 
-/** An integer environment variable, at least `min`, or undefined when unset. */
-const envInt = (name: string, min: number): number | undefined => {
-  const raw = process.env[name];
-  if (raw === undefined) return undefined;
-  const value = Number(raw);
-  if (raw.trim() === "" || !Number.isInteger(value) || value < min)
-    throw new Error(`${name} must be an integer ≥ ${min}, not ${JSON.stringify(raw)}`);
-  return value;
+// The run settings and the R1/R2 check are `harness/property.ts`'s, the R3
+// check `harness/format.ts`'s; each returns failure lines, thrown here so
+// fast-check shrinks on them.
+const fail = (failures: string[]): void => {
+  if (failures.length > 0) throw new Error(failures.join("\n"));
 };
-const RUNS = envInt("PROPERTY_RUNS", 1);
-const overridden = RUNS !== undefined;
-const SEED = envInt("PROPERTY_SEED", Number.MIN_SAFE_INTEGER) ?? 20261225;
-const run = (numRuns: number): fc.Parameters<[string]> => ({ seed: SEED, numRuns: RUNS ?? numRuns });
-const TIMEOUT = overridden ? 0 : undefined;
-
-/** The statements `sql` parses to; a generator or grammar problem if it doesn't parse. */
-const parsed = (sql: string) => {
-  try {
-    return postgres.parse(sql);
-  } catch (error) {
-    throw new Error(`generated SQL doesn't parse (${String(error)}): ${sql}`);
-  }
-};
-
-/** R1/R2: every option set prints SQL that parses back to the same tree, and prints the same again. */
-const roundTrips = (sql: string): void => {
-  const stmts = parsed(sql);
-  const expected = stripSpans(stmts);
-  for (const options of STRINGIFY_OPTIONS) {
-    const label = `${JSON.stringify({ ...options, width: String(options.width) })} ${sql}`;
-    const out = postgres.stringify(stmts, options);
-    const again = postgres.parse(out);
-    expect(stripSpans(again), `${label}\n  printed: ${out}`).toStrictEqual(expected);
-    expect(postgres.stringify(again, options), `${label}\n  printed: ${out}`).toBe(out);
-  }
-};
+const roundTrips = (sql: string): void => fail(roundTripsOf(pg, sql, STRINGIFY_OPTIONS));
 
 describe("property round trips", () => {
   it(
@@ -92,11 +64,11 @@ describe("property round trips", () => {
       fc.assert(
         fc.property(script, (text) => {
           try {
-            postgres.parseScript(text);
+            pg.parseScript(text);
           } catch (error) {
             throw new Error(`generated script doesn't parse (${String(error)}): ${text}`);
           }
-          for (const options of LAYOUTS) expect(problem(text, options)).toBeUndefined();
+          for (const options of LAYOUTS) fail(formatInvariants(pg, [text], options));
         }),
         run(25),
       );
