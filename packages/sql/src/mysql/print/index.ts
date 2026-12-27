@@ -305,12 +305,12 @@ const buildPrinter = (modes: readonly MysqlMode[]): MysqlPrinter => {
       case "extract":
         return ["EXTRACT(", kw(e.unit), " FROM ", operand(e.from, 0), ")"];
       case "char":
-        return [
+        return group([
           "CHAR(",
           commaList(e.args.map((arg) => operand(arg, 0))),
           e.using !== undefined ? [" USING ", charsetName(e.using, str)] : "",
           ")",
-        ];
+        ]);
       case "dateAdd":
         return callDoc(kw(e.name), [operand(e.date, 0), print(e.interval)]);
       case "timestampAdd":

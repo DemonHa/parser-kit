@@ -6332,6 +6332,441 @@
     ]
   },
   {
+    "source": "COUNT(DISTINCT 1, 2)",
+    "ast": [
+      {
+        "kind": "aggregate",
+        "name": "count",
+        "args": [
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 15
+              },
+              "end": {
+                "row": 1,
+                "col": 16
+              }
+            }
+          },
+          {
+            "kind": "number",
+            "raw": "2",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 18
+              },
+              "end": {
+                "row": 1,
+                "col": 19
+              }
+            }
+          }
+        ],
+        "distinct": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 20
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "JSON_OBJECTAGG('k', 1)",
+    "ast": [
+      {
+        "kind": "aggregate",
+        "name": "json_objectagg",
+        "args": [
+          {
+            "kind": "string",
+            "value": "k",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 15
+              },
+              "end": {
+                "row": 1,
+                "col": 18
+              }
+            }
+          },
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 20
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 22
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "AVG(DISTINCT 1) + MIN(DISTINCT 1) + MAX(DISTINCT 1)",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "+",
+        "left": {
+          "kind": "binary",
+          "op": "+",
+          "left": {
+            "kind": "aggregate",
+            "name": "avg",
+            "args": [
+              {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 13
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 14
+                  }
+                }
+              }
+            ],
+            "distinct": true,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 15
+              }
+            }
+          },
+          "right": {
+            "kind": "aggregate",
+            "name": "min",
+            "args": [
+              {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 32
+                  }
+                }
+              }
+            ],
+            "distinct": true,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 18
+              },
+              "end": {
+                "row": 1,
+                "col": 33
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 33
+            }
+          }
+        },
+        "right": {
+          "kind": "aggregate",
+          "name": "max",
+          "args": [
+            {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 49
+                },
+                "end": {
+                  "row": 1,
+                  "col": 50
+                }
+              }
+            }
+          ],
+          "distinct": true,
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 36
+            },
+            "end": {
+              "row": 1,
+              "col": 51
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 51
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DATE('2020-01-01 10:00')",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "DATE"
+        ],
+        "args": [
+          {
+            "kind": "string",
+            "value": "2020-01-01 10:00",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 5
+              },
+              "end": {
+                "row": 1,
+                "col": 23
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 24
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "TIMESTAMP('2020-01-01', '10:00')",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "TIMESTAMP"
+        ],
+        "args": [
+          {
+            "kind": "string",
+            "value": "2020-01-01",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 22
+              }
+            }
+          },
+          {
+            "kind": "string",
+            "value": "10:00",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 24
+              },
+              "end": {
+                "row": 1,
+                "col": 31
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 32
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DATABASE() = DATABASE()",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "=",
+        "left": {
+          "kind": "call",
+          "name": [
+            "DATABASE"
+          ],
+          "args": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 10
+            }
+          }
+        },
+        "right": {
+          "kind": "call",
+          "name": [
+            "DATABASE"
+          ],
+          "args": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 13
+            },
+            "end": {
+              "row": 1,
+              "col": 23
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 23
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CHAR(65, 66)",
+    "ast": [
+      {
+        "kind": "char",
+        "args": [
+          {
+            "kind": "number",
+            "raw": "65",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 5
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          {
+            "kind": "number",
+            "raw": "66",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 9
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 12
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "{d '2020-' '01-02'}",
+    "ast": [
+      {
+        "kind": "temporal",
+        "type": "date",
+        "value": "2020-01-02",
+        "odbc": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 19
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "1 MEMBER OF ('[1]')",
     "ast": [
       {

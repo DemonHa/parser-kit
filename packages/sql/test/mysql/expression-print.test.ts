@@ -128,6 +128,21 @@ describe("the MySQL expression printer, default mode", () => {
     expect(parsed).toEqual([]);
   });
 
+  it("prints DATE(…), TIME(…) and TIMESTAMP(…) bare: written so, they read back as the same calls", () => {
+    // Backticked, `DATE`(…) would be a stored function (errno 1630 on the servers).
+    const printer = createMysqlPrinter();
+    for (const text of ["DATE('2020-01-01 10:00')", "TIME('10:00:00')", "TIMESTAMP('2020-01-01', '10:00')"]) {
+      expect(printer.expr(createMysqlGrammar().expression.parse(text))).toBe(text);
+    }
+  });
+
+  it("prints CHAR(…) on one line where it fits", () => {
+    const printer = createMysqlPrinter();
+    expect(printer.expr(createMysqlGrammar().expression.parse("CHAR(65, 66 USING utf8mb4)"))).toBe(
+      "CHAR(65, 66 USING utf8mb4)",
+    );
+  });
+
   it("keeps a call's quoting: `IF`(…) is a stored function, IF(…) the builtin", () => {
     // Q7 of the plan: the flag survives printing, so the meaning does.
     const printer = createMysqlPrinter();

@@ -8,10 +8,10 @@
 // grammar mirrors the layers as separate rules, each layer's atom the next one
 // down:
 //
-//   expr        OR / `||`, XOR, AND / `&&`                     (Pratt)
-//   notExpr     prefix NOT (default mode)                      (Pratt)
+//   expr        OR / `||`, XOR, AND / `&&`                     (climbing loop)
+//   notExpr     prefix NOT (default mode)                      (recursive)
 //   truthTest   boolPri [IS [NOT] TRUE | FALSE | UNKNOWN]      (once)
-//   boolPri     comparisons, IS [NOT] NULL                     (Pratt)
+//   boolPri     comparisons, IS [NOT] NULL                     (loop)
 //   predicate   bitExpr [NOT] IN / BETWEEN / LIKE / REGEXP …   (once)
 //   bitExpr     | & << >> + - * / DIV % MOD ^                  (Pratt)
 //   simpleExpr  `||` concatenation (PIPES_AS_CONCAT), unary operators,
@@ -124,10 +124,9 @@ export type ExprKind = Expr["kind"];
 
 // --- binding powers ---
 
-/** Binding powers inside each layer's Pratt table; the printer merges the layers (print/). */
+/** Binding powers inside the climbing loop (expr) and the two Pratt tables (bitExpr, simpleExpr). The printer uses print/levels.ts. */
 export const BP = {
   expr: { or: 1, xor: 2, and: 3 },
-  not: 1,
   bitExpr: { "|": 1, "&": 2, shift: 3, additive: 4, multiplicative: 5, "^": 6 },
   simpleExpr: { concat: 1, unary: 2, bang: 3, binary: 4, collate: 5 },
 } as const;
@@ -235,6 +234,69 @@ export const RESERVED_CALLS: ReadonlySet<string> = new Set([
  */
 export const CALL_FALLBACK: ReadonlySet<string> = new Set(["adddate", "interval", "subdate", "substr", "substring"]);
 
+/**
+ * Keyword calls with a fixed number of arguments, unquoted: MySQL's grammar
+ * reads them by name and refuses another count (`IF(1, 2)` is a syntax error),
+ * found by sending each to both servers with 0 to 4 arguments. A quoted name
+ * is a stored function, with any count.
+ */
+export const CALL_ARITY: Readonly<Record<string, readonly [number, number]>> = {
+  ascii: [1, 1],
+  charset: [1, 1],
+  coalesce: [1, Number.POSITIVE_INFINITY],
+  collation: [1, 1],
+  curdate: [0, 0],
+  curtime: [0, 1],
+  database: [0, 0],
+  date: [1, 1],
+  day: [1, 1],
+  format: [2, 3],
+  geometrycollection: [0, Number.POSITIVE_INFINITY],
+  grouping: [1, Number.POSITIVE_INFINITY],
+  hour: [1, 1],
+  if: [3, 3],
+  insert: [4, 4],
+  left: [2, 2],
+  linestring: [1, Number.POSITIVE_INFINITY],
+  microsecond: [1, 1],
+  minute: [1, 1],
+  mod: [2, 2],
+  month: [1, 1],
+  multilinestring: [1, Number.POSITIVE_INFINITY],
+  multipoint: [1, Number.POSITIVE_INFINITY],
+  multipolygon: [1, Number.POSITIVE_INFINITY],
+  now: [0, 1],
+  point: [2, 2],
+  polygon: [1, Number.POSITIVE_INFINITY],
+  quarter: [1, 1],
+  repeat: [2, 2],
+  replace: [3, 3],
+  reverse: [1, 1],
+  right: [2, 2],
+  row_count: [0, 0],
+  schema: [0, 0],
+  second: [1, 1],
+  sysdate: [0, 1],
+  time: [1, 1],
+  timestamp: [1, 2],
+  truncate: [2, 2],
+  user: [0, 0],
+  week: [1, 2],
+  year: [1, 1],
+  // The comma forms of the words with a form of their own.
+  adddate: [2, 2],
+  subdate: [2, 2],
+  substr: [2, 3],
+  substring: [2, 3],
+};
+
+/** Aggregates' argument counts (COUNT takes several only with DISTINCT), and those that take DISTINCT. */
+export const AGGREGATE_ARITY: Readonly<Record<string, readonly [number, number]>> = {
+  group_concat: [1, Number.POSITIVE_INFINITY],
+  json_objectagg: [2, 2],
+};
+export const AGGREGATE_DISTINCT: ReadonlySet<string> = new Set(["avg", "count", "group_concat", "max", "min", "sum"]);
+
 /** Words the expression grammar dispatches on before `(` to a node other than a plain call. */
 export const CALL_FORMS: ReadonlySet<string> = new Set([
   ...AGGREGATES,
@@ -245,7 +307,6 @@ export const CALL_FORMS: ReadonlySet<string> = new Set([
   "cast",
   "char",
   "convert",
-  "date",
   "date_add",
   "date_sub",
   "default",
@@ -260,8 +321,6 @@ export const CALL_FORMS: ReadonlySet<string> = new Set([
   "subdate",
   "substr",
   "substring",
-  "time",
-  "timestamp",
   "timestampadd",
   "timestampdiff",
   "trim",
@@ -422,6 +481,31 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
     expectPunc(ctx, ")");
     return items;
   };
+  /** Refuses a keyword call's argument count where MySQL's grammar does. */
+  const checkArity = (
+    ctx: Ctx,
+    start: ReturnType<Ctx["position"]>,
+    name: string,
+    count: number,
+    arity?: readonly [number, number],
+  ): void => {
+    if (arity === undefined || (count >= arity[0] && count <= arity[1])) return;
+    const [min, max] = arity;
+    const counts =
+      max === Number.POSITIVE_INFINITY
+        ? `at least ${min}`
+        : min === max
+          ? `${min}`
+          : max === min + 1
+            ? `${min} or ${max}`
+            : `${min} to ${max}`;
+    ctx.croak(
+      `${name.toUpperCase()} takes ${counts} argument${min === 1 && max === 1 ? "" : "s"}`,
+      start,
+      ctx.position(),
+    );
+  };
+
   /** `OVER (…)` after a call: window functions come with SELECT. */
   const noWindow = (ctx: Ctx): void => {
     if (isWord(ctx.peek(), "over")) ctx.croak("Window functions (OVER) are not supported yet in MySQL expressions");
@@ -442,6 +526,17 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
       ...(lead.type === "nstring" && { national: true as const }),
       ...(charset !== undefined && { charset }),
       span: ctx.spanFrom(start),
+    };
+  };
+
+  /** Exactly one string, where MySQL's grammar takes one (a JSON path, SEPARATOR, AT TIME ZONE): no join. */
+  const oneString = (ctx: Ctx): Expr => {
+    const tok = ctx.next()!;
+    return {
+      kind: "string",
+      value: tok.value,
+      ...(tok.type === "nstring" && { national: true as const }),
+      span: tok.position,
     };
   };
 
@@ -510,7 +605,7 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
     if (!isOp(arrow, "->", "->>")) return column;
     ctx.next();
     if (ctx.peek()?.type !== "string") return expected(ctx, "a JSON path string");
-    const path = stringLiteral(ctx);
+    const path = oneString(ctx);
     return { kind: "jsonExtract", op: arrow.value as "->" | "->>", column, path, span: ctx.spanFrom(start) };
   };
 
@@ -533,6 +628,9 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
       ctx.next();
       const args = isPunc(ctx.peek(), ")") ? [] : exprList(ctx);
       expectPunc(ctx, ")");
+      if (parts.length === 1 && !lastQuoted) {
+        checkArity(ctx, start, parts[0]!, args.length, CALL_ARITY[parts[0]!.toLowerCase()]);
+      }
       noWindow(ctx);
       return {
         kind: "call",
@@ -569,8 +667,14 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
       return { kind: "aggregate", name, args: [], star: true, span: ctx.spanFrom(start) };
     }
     const distinct = eatWord(ctx, "distinct") || eatWord(ctx, "distinctrow");
+    if (distinct && !AGGREGATE_DISTINCT.has(name)) {
+      ctx.croak(`${name.toUpperCase()} doesn't take DISTINCT`, start, ctx.position());
+    }
     if (!distinct) eatWord(ctx, "all");
     const args = exprList(ctx);
+    const arity: readonly [number, number] =
+      AGGREGATE_ARITY[name] ?? (name === "count" && distinct ? [1, Number.POSITIVE_INFINITY] : [1, 1]);
+    checkArity(ctx, start, name, args.length, arity);
     let orderBy: { expr: Expr; desc?: true }[] | undefined;
     let separator: Expr | undefined;
     if (name === "group_concat") {
@@ -580,7 +684,7 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
       }
       if (eatWord(ctx, "separator")) {
         if (ctx.peek()?.type !== "string") return expected(ctx, "a separator string");
-        separator = stringLiteral(ctx);
+        separator = oneString(ctx);
       }
     }
     expectPunc(ctx, ")");
@@ -621,6 +725,7 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
     const args = [first];
     while (eatPunc(ctx, ",")) args.push(expr.parse(ctx));
     expectPunc(ctx, ")");
+    checkArity(ctx, start, name.value, args.length, CALL_ARITY[name.value]);
     noWindow(ctx);
     return { kind: "call", name: [rawName(name)], args, span: ctx.spanFrom(start) };
   };
@@ -694,7 +799,7 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
           expectWord(ctx, "zone");
           eatWord(ctx, "interval");
           if (ctx.peek()?.type !== "string") return expected(ctx, "a time zone string");
-          atTimeZone = stringLiteral(ctx);
+          atTimeZone = oneString(ctx);
         }
         expectWord(ctx, "as");
         const type = castType(ctx);
@@ -1003,7 +1108,9 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
           if (!isWord(typeTok, "d", "t", "ts")) return expected(ctx, "d, t or ts in an ODBC literal");
           ctx.next();
           if (ctx.peek()?.type !== "string") return expected(ctx, "a string");
-          const value = ctx.next()!.value;
+          // Adjacent strings join here, as in an expression (`{d '2020-' '01-02'}`).
+          let value = ctx.next()!.value;
+          while (ctx.peek()?.type === "string") value += ctx.next()!.value;
           expectPunc(ctx, "}");
           const type = typeTok.value === "d" ? "date" : typeTok.value === "t" ? "time" : "timestamp";
           return { kind: "temporal", type, value, odbc: true, span: ctx.spanFrom(start) };
@@ -1018,6 +1125,7 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
           ctx.next();
           const args = isPunc(ctx.peek(), ")") ? [] : exprList(ctx);
           expectPunc(ctx, ")");
+          checkArity(ctx, start, tok.value, args.length, CALL_ARITY[tok.value]);
           noWindow(ctx);
           return { kind: "call", name: [rawName(tok)], args, span: ctx.spanFrom(start) };
         }
@@ -1132,7 +1240,6 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
     ],
   });
 
-  /** `bitExpr` and at most one predicate: predicates never chain. */
   /** The words a predicate may start with after its operand. */
   const PREDICATE_WORDS = new Set(["not", "in", "between", "like", "regexp", "rlike", "sounds", "member"]);
 

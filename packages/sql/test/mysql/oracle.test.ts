@@ -274,7 +274,8 @@ const evaluable = (e: Expr): boolean => {
         return;
       }
       case "call":
-        if (n.quoted || n.name.length > 1 || VOLATILE.has(n.name[0]!.toLowerCase())) ok = false;
+        // A quoted call is a stored function: none exists, so both sides give the same errno (Q7's check).
+        if (n.name.length > 1 || VOLATILE.has(n.name[0]!.toLowerCase())) ok = false;
         break;
     }
     for (const value of Object.values(node)) if (value !== null && typeof value === "object") visit(value);

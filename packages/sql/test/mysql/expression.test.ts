@@ -402,3 +402,43 @@ describe("nesting depth", () => {
     expect(parse(`${"NOT ".repeat(depth)}1`).kind).toBe("unary");
   });
 });
+
+describe("argument counts and single strings, as the servers take them", () => {
+  it("hold aggregates to their arity, and DISTINCT to the aggregates that take it", () => {
+    // oracle: calls: an aggregate takes one argument
+    fails("MAX(1, 2)", /MAX takes 1 argument/);
+    fails("COUNT(1, 2)", /COUNT takes 1 argument/);
+    expect(tree("COUNT(DISTINCT 1, 2)")).toMatchObject({ kind: "aggregate", name: "count", distinct: true });
+    // oracle: calls: JSON_OBJECTAGG takes two arguments
+    fails("JSON_OBJECTAGG(1)", /JSON_OBJECTAGG takes 2 arguments/);
+    // oracle: calls: STD doesn't take DISTINCT
+    fails("STD(DISTINCT 1)", /STD doesn't take DISTINCT/);
+    fails("BIT_AND(DISTINCT 1)", /BIT_AND doesn't take DISTINCT/);
+  });
+
+  it("hold keyword calls to their arity", () => {
+    // oracle: calls: IF takes three arguments
+    fails("IF(1, 2)", /IF takes 3 arguments/);
+    fails("LEFT('abc')", /LEFT takes 2 arguments/);
+    fails("DATABASE(1)", /DATABASE takes 0 arguments/);
+    fails("SUBSTRING('abc')", /SUBSTRING takes 2 or 3 arguments/);
+    // oracle: calls: DAY takes one argument
+    fails("DAY(1, 2)", /DAY takes 1 argument/);
+    fails("DATE(1, 2)", /DATE takes 1 argument/);
+    expect(tree("TIMESTAMP('2020-01-01', '10:00')")).toMatchObject({ kind: "call", name: ["TIMESTAMP"] });
+    // A quoted name is a stored function: any count.
+    expect(tree("`IF`(1, 2)")).toMatchObject({ kind: "call", quoted: true });
+    expect(tree("my_func(1, 2, 3, 4, 5)")).toMatchObject({ kind: "call" });
+  });
+
+  it("take exactly one string where MySQL does, and join where it does", () => {
+    // oracle: strings: a JSON path is one string
+    fails("t.c -> '$' ''", /found/);
+    // oracle: strings: a SEPARATOR is one string
+    fails("GROUP_CONCAT(a SEPARATOR '-' '+')", /found/);
+    // oracle: strings: AT TIME ZONE takes one string
+    fails("CAST(x AT TIME ZONE '+00:00' '' AS DATETIME)", /found/);
+    // oracle: strings: an ODBC literal joins adjacent strings
+    expect(tree("{d '2020-' '01-02'}")).toMatchObject({ kind: "temporal", value: "2020-01-02", odbc: true });
+  });
+});
