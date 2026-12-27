@@ -6281,9 +6281,12 @@ const nullsTreatment = seq(skip(kw("nulls")), field("not", optional(kw("not"))),
 const parseNullsTreatment = (ctx: ParseContext<SqlTokenType>): NullsTreatment | null =>
   ctx.is("ident", "nulls") ? ctx.parse(nullsTreatment) : null;
 
-// A parenthesised list of at least one column, as PG's columnList, read with
-// `sepBy`: a constraint's INCLUDE, the ON DELETE SET NULL / SET DEFAULT list
-// and a RECURSIVE view's column list read it.
+// A comma list of at least one name, shared by every non-empty name list that
+// isn't `columnList` (`sepBy` keeps no state): a trigger's UPDATE OF, publication
+// names, alias and target columns, a CTE's SEARCH / CYCLE columns.
+// `parseColumnNames` reads it in parentheses, as PG's columnList: a
+// constraint's INCLUDE, the ON DELETE SET NULL / SET DEFAULT list and a
+// RECURSIVE view's column list.
 const nonEmptyColumnNames = sepBy(nameWord, P(","));
 
 function parseColumnNames(ctx: ParseContext<SqlTokenType>): string[] {
