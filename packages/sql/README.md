@@ -533,6 +533,11 @@ Two smaller divergences: quoted identifiers longer than 63 bytes are not truncat
 
 Breaks since the first npm release are listed first, under the version that makes them. The rest landed before that release, most of them while the grammar was the unpublished `examples/sql-lite` example in the parser-kit repo, and are listed for anyone who tracked it there.
 
+**In 0.4.0.**
+
+- **Rejected:** a script whose `\copy … from stdin` (or `from stdout`) line isn't followed by rows ended by a `\.` line (`COPY data is not terminated`), since psql reads the rest of the script as its rows. Those lines used to parse as SQL.
+- **Printing:** `stringifyScript` prints an empty `\.` block after a `\copy … from stdin` item with no `data`, and throws a `TypeError` for `data` on any other meta-command.
+
 **In 0.3.0.**
 
 - **Rejected:** a bare `rollup(…)` / `cube(…)` inside `GROUPING SETS` that goes on as an expression (`GROUPING SETS (rollup(a) + 1)`, `cube(b)::int`, `rollup(c) OVER ()`). PostgreSQL reads `rollup(a)` there as the ROLLUP construct and rejects these; in its own parentheses (`(rollup(a) + 1)`) it is still an expression.
@@ -542,8 +547,6 @@ Breaks since the first npm release are listed first, under the version that make
 - **Tree shape:** `DROP TYPE setof CASCADE` (and `RESTRICT`) now reads as PostgreSQL reads it, as dropping SETOF of a type named `cascade`, with no behavior; it read as dropping a type `setof` with CASCADE.
 - **Tree shape:** in `DROP ROLE` / `USER` / `GROUP`, a quoted pseudo-role word (`"current_user"`) is marked `quoted: [true]`, and an unmarked `current_user` is the pseudo-role, printed `CURRENT_USER`; it was printed quoted.
 - **Rejected:** `DROP ROLE none` (or `"none"`), which PostgreSQL rejects too.
-- **Rejected:** a script whose `\copy … from stdin` (or `from stdout`) line isn't followed by rows ended by a `\.` line (`COPY data is not terminated`), since psql reads the rest of the script as its rows. Those lines used to parse as SQL.
-- **Printing:** `stringifyScript` prints an empty `\.` block after a `\copy … from stdin` item with no `data`, and throws a `TypeError` for `data` on any other meta-command.
 
 **Before the first npm release.**
 
