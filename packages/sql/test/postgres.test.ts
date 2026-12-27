@@ -16058,6 +16058,7 @@ describe("PostgreSQL bare current_schema, current_catalog and system_user", () =
     expect(exprOf("SELECT x.current_schema")).toEqual({ kind: "name", parts: ["x", "current_schema"] });
     expect(exprOf('SELECT "current_schema"')).toEqual({ kind: "name", parts: ["current_schema"], quoted: true });
     expect(exprOf("SELECT current_schema 'x'")).toMatchObject({ kind: "typedLiteral" });
+    expect(exprOf("SELECT current_schema(1) 'x'")).toMatchObject({ kind: "typedLiteral" });
     expect(stripSpans(firstStmt("SET x TO current_schema") as any).values[0]).toEqual({
       kind: "name",
       parts: ["current_schema"],
@@ -16109,6 +16110,15 @@ describe("PostgreSQL bare current_schema, current_catalog and system_user", () =
       "INSERT INTO t VALUES (1) ON CONFLICT ((CURRENT_SCHEMA)) DO NOTHING;",
     );
     expect(print("CREATE INDEX ON t (current_schema)")).toBe("CREATE INDEX ON t ((CURRENT_SCHEMA));");
+    expect(print("CREATE TABLE t (a int) PARTITION BY RANGE (current_schema)")).toBe(
+      "CREATE TABLE t (a int) PARTITION BY RANGE ((CURRENT_SCHEMA));",
+    );
+    expect(print("CREATE STATISTICS s ON current_schema, b FROM t")).toBe(
+      "CREATE STATISTICS s ON (CURRENT_SCHEMA), b FROM t;",
+    );
+    expect(print("CREATE TABLE t (a int, EXCLUDE (current_schema WITH =))")).toBe(
+      "CREATE TABLE t (a int, EXCLUDE ((CURRENT_SCHEMA) WITH =));",
+    );
   });
 
   it("prints them upper case, and an unmarked hand-built name bare, which reads back as the function", () => {
