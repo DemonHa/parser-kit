@@ -12,6 +12,9 @@ export const LEXER_CASES: string[] = [
   "/*!1234567 x */",
   "/*!40101 a /*!50000 b */ c */",
   "/*!40101 a /* c */ b */",
+  "/*! a /*! b */",
+  "/*!40101 a /*!123 4 */",
+  "/*!40101 a /*!99999 b */ FROM t",
   "CREATE DATABASE /*!32312 IF NOT EXISTS*/ `d` /*!40100 DEFAULT CHARACTER SET utf8mb4 */",
   // Comments.
   "select /*+ BKA(t) */ 1",

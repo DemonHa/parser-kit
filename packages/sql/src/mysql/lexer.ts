@@ -37,6 +37,7 @@ export type MysqlTokenType =
   // A versioned comment's opening `/*!NNNNN` and its closing `*/`. Trivia, and
   // re-typed as `comment` in the parse stream (see `createMysqlLexer`).
   | "vopen"
+  | "vnest"
   | "vclose";
 
 /** The sql_mode flags that change lexing; the grammar's modes map onto these. */
@@ -93,18 +94,28 @@ const touches = (token: Token<string> | null, stream: InputStream): boolean => {
 
 // --- comments ---
 
-// `/*!` and a version: exactly 5 digits (`Mmmrr`), or 6 (8.4's `MMmmrr`).
-// Fewer than 5 digits are no version, and are read as the comment's content.
+// `/*!` and a version: 5 digits (`Mmmrr`), or 6 (8.4's `MMmmrr`; 8.0 reads
+// 5). Fewer than 5 digits are no version, and are read as the comment's content.
+const readVersionedMarker = (stream: InputStream): string | null => {
+  if (lookAhead(stream, () => true, 3) !== "/*!") return null;
+  let value = consume(stream, 3);
+  const digits = lookAhead(stream, isDigit, 6);
+  if (digits.length >= 5) value += consume(stream, digits.length);
+  return value;
+};
+
 const versionedOpen = readers.custom<MysqlTokenType>("vopen", {
   startsWith: "/",
   display: "a versioned comment",
-  read: (stream) => {
-    if (lookAhead(stream, () => true, 3) !== "/*!") return null;
-    let value = consume(stream, 3);
-    const digits = lookAhead(stream, isDigit, 6);
-    if (digits.length >= 5) value += consume(stream, digits.length);
-    return value;
-  },
+  read: readVersionedMarker,
+});
+
+// A `/*!` inside a versioned comment doesn't nest: MySQL reads its content as
+// part of the outer comment's, and the next `*/` closes the outer comment.
+const versionedNested = readers.custom<MysqlTokenType>("vnest", {
+  startsWith: "/",
+  display: "a versioned comment",
+  read: readVersionedMarker,
 });
 
 const versionedClose = readers.custom<MysqlTokenType>("vclose", {
@@ -113,8 +124,8 @@ const versionedClose = readers.custom<MysqlTokenType>("vclose", {
   read: (stream) => (lookAhead(stream, () => true, 2) === "*/" ? consume(stream, 2) : null),
 });
 
-// `/* … */` and `/*+ … */` hints, not nested. Inside a versioned comment, a
-// `/*!` is one of these too, as MySQL reads it there.
+// `/* … */` and `/*+ … */` hints, not nested. Inside a versioned comment
+// they are comments too (a `/*!` there is a nested marker, read first).
 const blockComment = readers.custom<MysqlTokenType>("comment", {
   startsWith: "/",
   display: "a comment",
@@ -452,13 +463,20 @@ export const mysqlLexerDef = (flags: MysqlLexFlags): LexerDef<MysqlTokenType> =>
     punctuation,
     readers: [versionedOpen, blockComment, ...tail],
     whitespace: WHITESPACE,
-    // Inside a versioned comment: `*/` closes it, and a `/*!` is an ordinary comment.
-    modes: { versioned: { punctuation, readers: [versionedClose, blockComment, ...tail], whitespace: WHITESPACE } },
+    // Inside a versioned comment: `*/` closes it, and a nested `/*!` is a marker
+    // only (before blockComment, which would read it as a comment).
+    modes: {
+      versioned: {
+        punctuation,
+        readers: [versionedClose, versionedNested, blockComment, ...tail],
+        whitespace: WHITESPACE,
+      },
+    },
     transitions: [
       { on: { type: "vopen" }, inMode: "default", action: "push", mode: "versioned" },
       { on: { type: "vclose" }, inMode: "versioned", action: "pop" },
     ],
-    trivia: ["comment", "vopen", "vclose"],
+    trivia: ["comment", "vopen", "vnest", "vclose"],
   };
 };
 
@@ -525,7 +543,7 @@ const fold = (token: Token<MysqlTokenType>): Token<MysqlTokenType> => {
 };
 
 const asComment = (token: Token<MysqlTokenType>): Token<MysqlTokenType> =>
-  token.type === "vopen" || token.type === "vclose" ? { ...token, type: "comment" } : token;
+  token.type === "vopen" || token.type === "vnest" || token.type === "vclose" ? { ...token, type: "comment" } : token;
 
 export interface MysqlLexers {
   /** Every token, comments and versioned markers included, names as written: for tools. */

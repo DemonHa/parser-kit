@@ -157,6 +157,74 @@
     }
   },
   {
+    "sql": "SELECT /*!40101 a /*!50000 b */ FROM t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT `a` `b` FROM `t`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT `a` `b` FROM `t`"
+      }
+    }
+  },
+  {
+    "sql": "SELECT /*!40101 a /*!50000 b */ c */ FROM t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "sql": "SELECT /*! a /*! b */ FROM t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT `a` `b` FROM `t`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT `a` `b` FROM `t`"
+      }
+    }
+  },
+  {
+    "sql": "SELECT /*!40101 a /*!99999 b */ FROM t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
     "sql": "SELECT 1 /*!40101 -- x */",
     "modes": [
       "DEFAULT"

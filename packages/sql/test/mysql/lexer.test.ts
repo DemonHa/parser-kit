@@ -1,8 +1,8 @@
 // The MySQL lexer (src/mysql/lexer.ts), one describe per reader. A test marked
 // `// oracle: <note>` is confirmed by the row with that note in oracle-corpus.ts,
-// which MySQL 8.4 and 8.0 answer (see oracle.test.ts). One still marked
-// `// server-check` states MySQL's behaviour from its manual or its source
-// (`sql_lex.cc`) and awaits its row.
+// which MySQL 8.4 and 8.0 answer (see oracle.test.ts). A case stated from
+// MySQL's manual or source (`sql_lex.cc`) rather than a server is marked
+// `// server-check` until its row is added.
 
 import { createInputStream, ParseError, type Token } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
@@ -62,15 +62,42 @@ describe("versioned comments", () => {
     expect(lex("/*!1234567 x */")).toEqual(["vopen /*!123456", "number 7", "ident x", "vclose */"]);
   });
 
-  it("read a comment nested inside one as an ordinary comment", () => {
-    // server-check
+  it("read a nested `/*!` as a marker only, the first `*/` closing both", () => {
+    // MySQL reads the nested marker's content too, and doesn't nest: its `*/`
+    // ends the versioned comment.
+    // oracle: versioned: a nested marker's content is read and its `*/` closes both
     expect(lex("/*!40101 a /*!50000 b */ c */")).toEqual([
       "vopen /*!40101",
       "ident a",
-      "comment /*!50000 b */",
+      "vnest /*!50000",
+      "ident b",
+      "vclose */",
       "ident c",
+      "op *",
+      "op /",
+    ]);
+    // oracle: versioned: a nested bare marker
+    expect(lex("/*! a /*! b */")).toEqual(["vopen /*!", "ident a", "vnest /*!", "ident b", "vclose */"]);
+    // Read as the opening marker is: fewer than 5 digits are content.
+    expect(lex("/*!40101 a /*!123 4 */")).toEqual([
+      "vopen /*!40101",
+      "ident a",
+      "vnest /*!",
+      "number 123",
+      "number 4",
       "vclose */",
     ]);
+    // The parse lexer sets it aside and reports it as a comment.
+    expect(values("/*!40101 a /*!50000 b */")).toEqual(["a", "b"]);
+    const { comments } = collectComments(() => parse("/*!40101 a /*!50000 b */"));
+    expect(comments.map((c) => [c.start.col, c.end.col])).toEqual([
+      [0, 8],
+      [11, 19],
+      [22, 24],
+    ]);
+  });
+
+  it("read a plain comment or a hint inside one as a comment", () => {
     expect(values("/*!40101 a /* c */ b */")).toEqual(["a", "b"]);
     // oracle: versioned: a hint inside is a comment
     expect(lex("/*!40101 /*+ h */ a */")).toEqual(["vopen /*!40101", "comment /*+ h */", "ident a", "vclose */"]);
