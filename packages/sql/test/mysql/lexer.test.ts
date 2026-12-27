@@ -239,6 +239,8 @@ describe("numbers", () => {
       "punc .",
       "ident 1e3",
     ]);
+    // server-check: MySQL's scanner may end a quoted name without this rule,
+    // reading `` `t`.5 `` as the name and the number `.5`.
     expect(lex("`t`.5")).toEqual(["qident t", "punc .", "ident 5"]);
     const tokens = all(createMysqlLexer(DEFAULT).lexer.tokenize(createInputStream("`t`.1col")));
     expect(tokens.map((t) => [t.position.start.col, t.position.end.col])).toEqual([
