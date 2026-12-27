@@ -543,7 +543,7 @@ Breaks since the first npm release are listed first, under the version that make
   - `CREATE INDEX IF NOT EXISTS` with no index name, and `CREATE OR REPLACE MATERIALIZED VIEW`;
   - an empty aggregate signature (`CREATE AGGREGATE agg () (…)`);
   - `*` in a call with another argument or an `ORDER BY` (`f(a, *)`, `f(*, a)`, `count(* ORDER BY a)`);
-  - `operator(x)` as a call where an operand starts (`SELECT operator(x)`): PostgreSQL reads `operator (` there as `OPERATOR(op)`. It stays a call in an index, exclusion, partition or statistics element and an `ON CONFLICT` target, and quoted or qualified (`"operator"(x)`, `s.operator(x)`);
+  - `operator(x)` as a call where an operand starts (`SELECT operator(x)`): PostgreSQL reads `operator (` there as `OPERATOR(op)`. It stays a call in an index, exclusion, partition or statistics element, an `ON CONFLICT` target and a `FETCH FIRST` count, and quoted or qualified (`"operator"(x)`, `s.operator(x)`);
   - `()` inside `ROLLUP` / `CUBE` (it stays in `GROUPING SETS` and `GROUP BY`).
 - **Printing:** a `CREATE AGGREGATE` with no arguments and no `ORDER BY` always prints in the old style (`agg (BASETYPE = int, …)`); a hand-built one no longer prints `agg()`, which PostgreSQL has no spelling for.
 

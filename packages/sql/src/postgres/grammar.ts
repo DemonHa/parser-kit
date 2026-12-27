@@ -5426,8 +5426,9 @@ const genericPrefix = {
 // operand starts, PG reads every other `operator (` as this spelling too, so
 // `SELECT operator(1)` is refused at its operand, except as the first token of
 // an index, exclusion, partition or statistics element (`func_expr_windowless`,
-// and an ON CONFLICT target's): there it is a call, and since all of those
-// reach `expression` here, each records its first token in `elementLead`. The
+// and an ON CONFLICT target's) or a FETCH FIRST count (a c_expr): there it is a
+// call, and since all of those reach `expression` here, each records its first
+// token in `elementLead`. The
 // one spelling read the other way round is `operator(<op>)`: always the
 // operator here, so `operator(*)` in those elements, a call to PG, is rejected.
 // The `(` is a plain peek, which reading `operator` as an alias or a call
@@ -13868,6 +13869,8 @@ function parseLimitClause(ctx: ParseContext<SqlTokenType>): NonNullable<QueryTai
     croakExpected(ctx, `"first" or "next"`);
   }
   const countStart = ctx.position();
+  // PG's count here is a c_expr, where `operator (` is a call (see elementLead).
+  elementLead = ctx.peek();
   let value: Expr | null = ctx.is("ident", ["row", "rows"]) ? null : ctx.parse(expression);
   if (ctx.eat("ident", ["row", "rows"]) === null) {
     croakExpected(ctx, `"row" or "rows"`);

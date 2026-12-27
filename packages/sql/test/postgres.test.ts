@@ -15994,8 +15994,16 @@ describe("PostgreSQL 10a: rejecting what PostgreSQL 17's grammar rejects", () =>
       "INSERT INTO t VALUES (1) ON CONFLICT (operator(a)) DO NOTHING",
       'INSERT INTO t VALUES (1) ON CONFLICT (operator(a) COLLATE "C") DO NOTHING',
       "CREATE STATISTICS s ON operator(a), b FROM t",
+      // A FETCH count is PG's c_expr, where OPERATOR(op) can't start.
+      "SELECT 1 FROM t FETCH FIRST operator(x) ROWS ONLY",
+      "SELECT 1 FROM t OFFSET 1 ROWS FETCH NEXT operator(x) ROW ONLY",
+      "SELECT * FROM XMLTABLE(operator(x) PASSING y COLUMNS a int)",
     ]) {
       ok(sql);
+    }
+    // LIMIT and OFFSET take a_expr, where it is the OPERATOR spelling again.
+    for (const sql of ["SELECT 1 FROM t LIMIT operator(x)", "SELECT 1 FROM t OFFSET operator(x) ROWS"]) {
+      no(sql, /Expected an operator/);
     }
     // The call reading is the element's first token's alone: inside the element
     // and after it, `operator (` is the OPERATOR spelling again, as in PG.
