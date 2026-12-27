@@ -9,7 +9,9 @@
 // reading the row that way. Tests marked `// oracle: <note>` in lexer.test.ts
 // point at the row with that note.
 
+import { createMysqlGrammar } from "../../src/mysql/grammar";
 import { lexFlags, modeKey, modesOfString } from "../../src/mysql/modes";
+import { HAND_ROWS, keywordRows } from "./expression-rows";
 
 export type OracleStatus = "accepted" | "rejected";
 
@@ -76,7 +78,7 @@ export const rowKey = (kind: "sql" | "expr", sql: string, modes: string[]): stri
 
 const tokens = (...list: string[]) => ({ tokens: list });
 
-export const ORACLE_ROWS: OracleRow[] = [
+const SQL_ROWS: SqlRow[] = [
   // --- Sentinels: they prove the classifier and the setup, and come first. ---
   {
     sql: "SELECT 1",
@@ -499,3 +501,14 @@ export const ORACLE_ROWS: OracleRow[] = [
     note: "names: an empty backticked name",
   },
 ];
+
+/** How the default-mode parser reads a lone word: a name, something else, or not at all. */
+const readWord = (word: string): "name" | "other" | "rejected" => {
+  try {
+    return createMysqlGrammar().expression.parse(word).kind === "name" ? "name" : "other";
+  } catch {
+    return "rejected";
+  }
+};
+
+export const ORACLE_ROWS: OracleRow[] = [...SQL_ROWS, ...HAND_ROWS, ...keywordRows(readWord)];

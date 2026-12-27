@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import { createInputStream, type Token } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
 import { render } from "../../../../scripts/mysql-keywords.mjs";
+import { createMysqlGrammar } from "../../src/mysql/grammar";
 import { createMysqlLexer, type MysqlTokenType } from "../../src/mysql/lexer";
 import { CHARSETS, KEYWORDS_80, KEYWORDS_84 } from "../../src/mysql/server-lists";
 import type { GoldenEntry, ServerLists } from "./oracle.test";
@@ -112,6 +113,19 @@ describe("the MySQL oracle corpus", () => {
           expect(only, `${mode}, only: ${label(row)}`).toBe(row.only);
         }
       }
+    }
+  });
+
+  it("is parsed as each `expr` row says: `expect` is what the parser does", () => {
+    for (const row of exprRows) {
+      const grammar = createMysqlGrammar(modesOf(row)[0] === "DEFAULT" ? [] : modesOf(row)[0]!.split(","));
+      let status: "accepted" | "rejected" = "accepted";
+      try {
+        grammar.expression.parse(row.expr);
+      } catch {
+        status = "rejected";
+      }
+      expect(status, label(row)).toBe(row.expect);
     }
   });
 

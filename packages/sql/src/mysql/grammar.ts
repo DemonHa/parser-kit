@@ -1,0 +1,1315 @@
+// The MySQL 8.4 / 8.0 expression grammar. Unexported until the dialect ships.
+//
+// MySQL's own grammar (`sql_yacc.yy`) builds expressions in layers, not on the
+// manual's flat precedence ladder, and its layers restrict where a construct
+// may appear: `1 = NOT 0` and `1 IN (1) LIKE 1` are syntax errors on the
+// server. Core's Pratt engine can't express those restrictions in one table (a
+// prefix can't be refused by binding power, and an atom never sees it), so the
+// grammar mirrors the layers as separate rules, each layer's atom the next one
+// down:
+//
+//   expr        OR / `||`, XOR, AND / `&&`                     (Pratt)
+//   notExpr     prefix NOT (default mode)                      (Pratt)
+//   truthTest   boolPri [IS [NOT] TRUE | FALSE | UNKNOWN]      (once)
+//   boolPri     comparisons, IS [NOT] NULL                     (Pratt)
+//   predicate   bitExpr [NOT] IN / BETWEEN / LIKE / REGEXP …   (once)
+//   bitExpr     | & << >> + - * / DIV % MOD ^                  (Pratt)
+//   simpleExpr  `||` concatenation (PIPES_AS_CONCAT), unary operators,
+//               BINARY, COLLATE, and the atoms                 (Pratt)
+//
+// Every rule closes over one mode set's table: `createMysqlGrammar(modes)`
+// builds them, memoised by `modeKey`.
+
+import {
+  defineGrammar,
+  describeFound,
+  type FirstEntry,
+  type Grammar,
+  lazy,
+  makeRule,
+  type ParseContext,
+  type PrattInfix,
+  pratt,
+  type Rule,
+  type Span,
+  type Token,
+} from "@parser-kit/core";
+import { INTRODUCER_CHARSETS, NEVER_NAMES } from "./keywords";
+import { createMysqlLexer, type MysqlTokenType, rawName } from "./lexer";
+import { lexFlags, type MysqlMode, modeKey, parsingModes } from "./modes";
+
+type Ctx = ParseContext<MysqlTokenType>;
+/** `Omit` over each member of a union. */
+type Without<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+type Tok = Token<MysqlTokenType>;
+
+// --- the AST ---
+
+/** A data type in CAST / CONVERT: MySQL's `cast_type`, smaller than a column's. */
+export interface CastType {
+  kind: "castType";
+  /** Lower case: `char`, `binary`, `nchar`, `signed`, `unsigned`, `date`, `datetime`, `time`, `year`, `decimal`, `json`, `double`, `float`, `real`, or a spatial type. */
+  name: string;
+  /** Length, precision or `[m, d]`, as written (`CHAR(10)`, `DECIMAL(5, 2)`). */
+  size?: string[];
+  /** `CHAR … CHARACTER SET cs` / `CHARSET cs`. */
+  charset?: string;
+  span: Span;
+}
+
+export type Expr =
+  | { kind: "name"; parts: string[]; span: Span }
+  | { kind: "star"; parts: string[]; span: Span }
+  | { kind: "number"; raw: string; span: Span }
+  | { kind: "string"; value: string; national?: true; charset?: string; span: Span }
+  | { kind: "hexString"; value: string; form: "x" | "0x"; charset?: string; span: Span }
+  | { kind: "bitString"; value: string; form: "b" | "0b"; charset?: string; span: Span }
+  | { kind: "bool"; value: boolean; span: Span }
+  | { kind: "null"; span: Span }
+  | { kind: "temporal"; type: "date" | "time" | "timestamp"; value: string; odbc?: true; span: Span }
+  | { kind: "param"; span: Span }
+  | { kind: "userVar"; name: string; span: Span }
+  | { kind: "sysVar"; scope?: "global" | "session" | "local" | "persist" | "persist_only"; name: string; span: Span }
+  | { kind: "assign"; target: string; value: Expr; span: Span }
+  | { kind: "binary"; op: string; left: Expr; right: Expr; span: Span }
+  | { kind: "unary"; op: "-" | "+" | "~" | "!" | "not"; operand: Expr; span: Span }
+  | { kind: "binaryCast"; operand: Expr; span: Span }
+  | { kind: "collate"; operand: Expr; collation: string; span: Span }
+  | { kind: "concat"; left: Expr; right: Expr; span: Span }
+  | { kind: "between"; operand: Expr; low: Expr; high: Expr; not?: true; span: Span }
+  | { kind: "in"; operand: Expr; list: Expr[]; not?: true; span: Span }
+  | {
+      kind: "like";
+      op: "like" | "regexp" | "soundsLike";
+      operand: Expr;
+      pattern: Expr;
+      escape?: Expr;
+      not?: true;
+      span: Span;
+    }
+  | { kind: "memberOf"; operand: Expr; json: Expr; span: Span }
+  | { kind: "isNull"; operand: Expr; not?: true; span: Span }
+  | { kind: "isTruth"; operand: Expr; test: "true" | "false" | "unknown"; not?: true; span: Span }
+  | { kind: "jsonExtract"; op: "->" | "->>"; column: Expr; path: Expr; span: Span }
+  | { kind: "interval"; value: Expr; unit: string; span: Span }
+  | { kind: "row"; items: Expr[]; keyword?: true; span: Span }
+  | { kind: "case"; operand?: Expr; whens: { when: Expr; result: Expr }[]; else?: Expr; span: Span }
+  | { kind: "cast"; expr: Expr; type: CastType; atTimeZone?: Expr; array?: true; span: Span }
+  | { kind: "convert"; expr: Expr; type?: CastType; using?: string; span: Span }
+  | { kind: "call"; name: string[]; args: Expr[]; quoted?: true; span: Span }
+  | { kind: "niladic"; name: string; parens?: true; precision?: string; span: Span }
+  | {
+      kind: "aggregate";
+      name: string;
+      args: Expr[];
+      distinct?: true;
+      star?: true;
+      orderBy?: { expr: Expr; desc?: true }[];
+      separator?: Expr;
+      span: Span;
+    }
+  | { kind: "trim"; side?: "leading" | "trailing" | "both"; remove?: Expr; from: Expr; span: Span }
+  | { kind: "substring"; name: "substring" | "substr"; expr: Expr; from: Expr; for?: Expr; span: Span }
+  | { kind: "position"; needle: Expr; haystack: Expr; span: Span }
+  | { kind: "extract"; unit: string; from: Expr; span: Span }
+  | { kind: "char"; args: Expr[]; using?: string; span: Span }
+  | { kind: "dateAdd"; name: "date_add" | "date_sub" | "adddate" | "subdate"; date: Expr; interval: Expr; span: Span }
+  | { kind: "timestampAdd"; name: "timestampadd" | "timestampdiff"; unit: string; a: Expr; b: Expr; span: Span }
+  | { kind: "getFormat"; type: "date" | "time" | "datetime" | "timestamp"; format: Expr; span: Span }
+  | { kind: "weightString"; expr: Expr; as?: { type: "char" | "binary"; length: string }; span: Span }
+  | { kind: "match"; columns: Expr[]; against: Expr; modifier?: string; span: Span }
+  | { kind: "valuesOf"; name: "values" | "default"; column: Expr; span: Span };
+
+export type ExprKind = Expr["kind"];
+
+// --- binding powers ---
+
+/** Binding powers inside each layer's Pratt table; the printer merges the layers (print/). */
+export const BP = {
+  expr: { or: 1, xor: 2, and: 3 },
+  not: 1,
+  boolPri: { comparison: 2, isNull: 1 },
+  bitExpr: { "|": 1, "&": 2, shift: 3, additive: 4, multiplicative: 5, "^": 6 },
+  simpleExpr: { concat: 1, unary: 2, bang: 3, binary: 4, collate: 5 },
+} as const;
+
+export const COMPARISONS = ["=", "<=>", ">=", ">", "<=", "<", "<>", "!="] as const;
+
+/** The INTERVAL units, lower case, and their `SQL_TSI_` spellings. */
+export const INTERVAL_UNITS: ReadonlySet<string> = new Set([
+  "microsecond",
+  "second",
+  "minute",
+  "hour",
+  "day",
+  "week",
+  "month",
+  "quarter",
+  "year",
+  "second_microsecond",
+  "minute_microsecond",
+  "minute_second",
+  "hour_microsecond",
+  "hour_second",
+  "hour_minute",
+  "day_microsecond",
+  "day_second",
+  "day_minute",
+  "day_hour",
+  "year_month",
+  "sql_tsi_microsecond",
+  "sql_tsi_second",
+  "sql_tsi_minute",
+  "sql_tsi_hour",
+  "sql_tsi_day",
+  "sql_tsi_week",
+  "sql_tsi_month",
+  "sql_tsi_quarter",
+  "sql_tsi_year",
+]);
+
+/** Aggregates read with `DISTINCT` and (COUNT) `*`; a quoted name is a stored function instead. */
+export const AGGREGATES: ReadonlySet<string> = new Set([
+  "avg",
+  "bit_and",
+  "bit_or",
+  "bit_xor",
+  "count",
+  "group_concat",
+  "json_arrayagg",
+  "json_objectagg",
+  "max",
+  "min",
+  "std",
+  "stddev",
+  "stddev_pop",
+  "stddev_samp",
+  "sum",
+  "var_pop",
+  "var_samp",
+  "variance",
+]);
+
+/** Words MySQL reads as their own expression, with optional parentheses. */
+export const NILADIC: ReadonlySet<string> = new Set([
+  "current_date",
+  "current_time",
+  "current_timestamp",
+  "current_user",
+  "localtime",
+  "localtimestamp",
+  "utc_date",
+  "utc_time",
+  "utc_timestamp",
+]);
+const NILADIC_PRECISION = new Set([
+  "current_time",
+  "current_timestamp",
+  "localtime",
+  "localtimestamp",
+  "utc_time",
+  "utc_timestamp",
+]);
+
+/**
+ * Reserved words MySQL still reads as a plain function name before `(`
+ * (`IF(…)`, `LEFT(…)`), found by sending each reserved word to both servers as
+ * a call with up to four arguments.
+ */
+export const RESERVED_CALLS: ReadonlySet<string> = new Set([
+  "database",
+  "grouping",
+  "if",
+  "insert",
+  "left",
+  "mod",
+  "repeat",
+  "replace",
+  "right",
+  "schema",
+]);
+
+/**
+ * Words with a form of their own that fall back to a plain call when it
+ * doesn't apply (`SUBSTRING(s, 2)`, `ADDDATE(d, 1)`): written bare, such a call
+ * reads back as the same plain call.
+ */
+export const CALL_FALLBACK: ReadonlySet<string> = new Set(["adddate", "subdate", "substr", "substring"]);
+
+/** Words the expression grammar dispatches on before `(` to a node other than a plain call. */
+export const CALL_FORMS: ReadonlySet<string> = new Set([
+  ...AGGREGATES,
+  ...NILADIC,
+  "adddate",
+  "binary",
+  "case",
+  "cast",
+  "char",
+  "convert",
+  "date",
+  "date_add",
+  "date_sub",
+  "default",
+  "exists",
+  "extract",
+  "get_format",
+  "interval",
+  "match",
+  "not",
+  "position",
+  "row",
+  "subdate",
+  "substr",
+  "substring",
+  "time",
+  "timestamp",
+  "timestampadd",
+  "timestampdiff",
+  "trim",
+  "values",
+  "weight_string",
+]);
+
+const SYSVAR_SCOPES = new Set(["global", "session", "local", "persist", "persist_only"]);
+const CAST_TYPES = new Set([
+  "binary",
+  "char",
+  "nchar",
+  "signed",
+  "unsigned",
+  "date",
+  "datetime",
+  "time",
+  "year",
+  "decimal",
+  "json",
+  "double",
+  "float",
+  "real",
+  "point",
+  "linestring",
+  "polygon",
+  "multipoint",
+  "multilinestring",
+  "multipolygon",
+  "geometrycollection",
+]);
+const MATCH_MODIFIERS = [
+  ["in", "natural", "language", "mode", "with", "query", "expansion"],
+  ["in", "natural", "language", "mode"],
+  ["in", "boolean", "mode"],
+  ["with", "query", "expansion"],
+] as const;
+
+// --- token helpers ---
+
+const isWord = (tok: Tok | null, ...words: string[]): tok is Tok =>
+  tok !== null && tok.type === "ident" && words.includes(tok.value);
+const isPunc = (tok: Tok | null, value: string): tok is Tok =>
+  tok !== null && tok.type === "punc" && tok.value === value;
+const isOp = (tok: Tok | null, ...ops: string[]): tok is Tok =>
+  tok !== null && tok.type === "op" && ops.includes(tok.value);
+
+const expected = (ctx: Ctx, what: string): never =>
+  ctx.croak(`Expected ${what} but found ${describeFound(ctx.peek())}`);
+const expectWord = (ctx: Ctx, word: string): Tok => {
+  const tok = ctx.peek();
+  if (!isWord(tok, word)) return expected(ctx, word.toUpperCase());
+  return ctx.next()!;
+};
+const expectPunc = (ctx: Ctx, value: string): Tok => {
+  const tok = ctx.peek();
+  if (!isPunc(tok, value)) return expected(ctx, `"${value}"`);
+  return ctx.next()!;
+};
+const eatWord = (ctx: Ctx, word: string): boolean => {
+  if (!isWord(ctx.peek(), word)) return false;
+  ctx.next();
+  return true;
+};
+const eatPunc = (ctx: Ctx, value: string): boolean => {
+  if (!isPunc(ctx.peek(), value)) return false;
+  ctx.next();
+  return true;
+};
+
+/** A name: a backticked name, or a word no version of MySQL refuses as one. */
+const isNameToken = (tok: Tok | null): tok is Tok =>
+  tok !== null && (tok.type === "qident" || (tok.type === "ident" && !NEVER_NAMES.has(tok.value.toUpperCase())));
+/** The text a name token stands for, as written. */
+const nameText = (tok: Tok): string => (tok.type === "ident" ? rawName(tok) : tok.value);
+const readName = (ctx: Ctx, what = "a name"): string => {
+  const tok = ctx.peek();
+  if (!isNameToken(tok)) return expected(ctx, what);
+  return nameText(ctx.next()!);
+};
+/** After a dot every word is a name, reserved or not (`t.select`). */
+const readPartAfterDot = (ctx: Ctx): string => {
+  const tok = ctx.peek();
+  if (tok === null || (tok.type !== "ident" && tok.type !== "qident")) return expected(ctx, "a name");
+  return nameText(ctx.next()!);
+};
+/** A charset or collation name: a name or a string (`utf8mb4`, `'utf8mb4'`). */
+const readCharsetName = (ctx: Ctx): string => {
+  const tok = ctx.peek();
+  if (tok !== null && (tok.type === "ident" || tok.type === "qident" || tok.type === "string")) {
+    ctx.next();
+    return tok.type === "ident" ? rawName(tok) : tok.value;
+  }
+  return expected(ctx, "a character set or collation name");
+};
+const readNumber = (ctx: Ctx): string => {
+  const tok = ctx.peek();
+  if (tok === null || tok.type !== "number") return expected(ctx, "a number");
+  return ctx.next()!.value;
+};
+
+/** Whether an ident token is a character-set introducer (`_utf8mb4`), which is never a name. */
+const isIntroducer = (tok: Tok | null): boolean =>
+  tok !== null && tok.type === "ident" && tok.value.startsWith("_") && INTRODUCER_CHARSETS.has(tok.value.slice(1));
+
+/** `X'41'` against `0x41` (and `b'1'` against `0b1`): the token's width tells them apart. */
+const literalForm = (tok: Tok): "quoted" | "prefixed" =>
+  tok.position.end.col - tok.position.start.col === tok.value.length + 3 ? "quoted" : "prefixed";
+
+const STRING_LEADS: readonly FirstEntry<MysqlTokenType>[] = [{ type: "string" }, { type: "nstring" }];
+
+// --- the grammar factory ---
+
+export interface MysqlGrammar {
+  /** One expression and the end of input. */
+  expression: Grammar<Expr, MysqlTokenType>;
+  /** The expression rule itself, for statement rules built on it. */
+  expr: Rule<Expr, MysqlTokenType>;
+}
+
+const built = new Map<string, MysqlGrammar>();
+
+/** The grammar for one set of sql_mode names, built on first use and kept (at most 16 mode sets). */
+export const createMysqlGrammar = (modes: Iterable<string> = []): MysqlGrammar => {
+  const names = [...modes];
+  const key = modeKey(names);
+  let grammar = built.get(key);
+  if (grammar === undefined) {
+    grammar = buildGrammar(parsingModes(names));
+    built.set(key, grammar);
+  }
+  return grammar;
+};
+
+const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
+  const pipesAsConcat = modes.includes("PIPES_AS_CONCAT");
+  const highNot = modes.includes("HIGH_NOT_PRECEDENCE");
+
+  const expr: Rule<Expr, MysqlTokenType> = lazy(() => exprRule);
+  const notExpr: Rule<Expr, MysqlTokenType> = lazy(() => notExprRule);
+  const bitExpr: Rule<Expr, MysqlTokenType> = lazy(() => bitExprRule);
+  const simpleExpr: Rule<Expr, MysqlTokenType> = lazy(() => simpleExprRule);
+
+  const exprList = (ctx: Ctx): Expr[] => {
+    const items = [ctx.parse(expr)];
+    while (eatPunc(ctx, ",")) items.push(ctx.parse(expr));
+    return items;
+  };
+  /** `( expr, … )`, the cursor on `(`. */
+  const parenList = (ctx: Ctx): Expr[] => {
+    expectPunc(ctx, "(");
+    const items = exprList(ctx);
+    expectPunc(ctx, ")");
+    return items;
+  };
+  /** `OVER (…)` after a call: window functions come with SELECT. */
+  const noWindow = (ctx: Ctx): void => {
+    if (isWord(ctx.peek(), "over")) ctx.croak("Window functions (OVER) are not supported yet in MySQL expressions");
+  };
+  const pendingSubquery = (ctx: Ctx): never =>
+    ctx.croak("SELECT subqueries are not supported yet in MySQL expressions");
+
+  // --- literals ---
+
+  /** A string, with the plain strings that follow joined on, as MySQL's grammar joins them. */
+  const stringLiteral = (ctx: Ctx, start = ctx.position(), charset?: string): Expr => {
+    const lead = ctx.next()!;
+    let value = lead.value;
+    while (ctx.peek()?.type === "string") value += ctx.next()!.value;
+    return {
+      kind: "string",
+      value,
+      ...(lead.type === "nstring" && { national: true as const }),
+      ...(charset !== undefined && { charset }),
+      span: ctx.spanFrom(start),
+    };
+  };
+
+  const hexOrBit = (ctx: Ctx, start: ReturnType<Ctx["position"]>, charset?: string): Expr => {
+    const tok = ctx.next()!;
+    const quoted = literalForm(tok) === "quoted";
+    const node: Expr =
+      tok.type === "hexstring"
+        ? { kind: "hexString", value: tok.value, form: quoted ? "x" : "0x", span: tok.position }
+        : { kind: "bitString", value: tok.value, form: quoted ? "b" : "0b", span: tok.position };
+    return { ...node, ...(charset !== undefined && { charset }), span: ctx.spanFrom(start) } as Expr;
+  };
+
+  /** `_cs'…'`, `_cs X'…'`, `_cs 0b1`: the introducer and its literal. */
+  const introduced = (ctx: Ctx): Expr => {
+    const start = ctx.position();
+    const charset = ctx.next()!.value.slice(1);
+    const tok = ctx.peek();
+    if (tok?.type === "string") return stringLiteral(ctx, start, charset);
+    if (tok?.type === "hexstring" || tok?.type === "bitstring") return hexOrBit(ctx, start, charset);
+    return expected(ctx, `a string after the character set introducer _${charset}`);
+  };
+
+  const castType = (ctx: Ctx): CastType => {
+    const start = ctx.position();
+    const tok = ctx.peek();
+    if (tok === null || tok.type !== "ident" || !CAST_TYPES.has(tok.value)) return expected(ctx, "a type");
+    const name = ctx.next()!.value;
+    const node: CastType = { kind: "castType", name, span: tok.position };
+    if (name === "signed" || name === "unsigned") eatWord(ctx, "integer") || eatWord(ctx, "int");
+    if (name === "double") eatWord(ctx, "precision");
+    if (isPunc(ctx.peek(), "(") && name !== "signed" && name !== "unsigned") {
+      ctx.next();
+      const size = [readNumber(ctx)];
+      if (name === "decimal" && eatPunc(ctx, ",")) size.push(readNumber(ctx));
+      expectPunc(ctx, ")");
+      node.size = size;
+    }
+    if (name === "char" && (isWord(ctx.peek(), "character") || isWord(ctx.peek(), "charset"))) {
+      if (ctx.next()!.value === "character") expectWord(ctx, "set");
+      node.charset = readCharsetName(ctx);
+    }
+    return { ...node, span: ctx.spanFrom(start) };
+  };
+
+  const intervalUnit = (ctx: Ctx): string => {
+    const tok = ctx.peek();
+    if (tok === null || tok.type !== "ident" || !INTERVAL_UNITS.has(tok.value))
+      return expected(ctx, "an interval unit");
+    return ctx.next()!.value;
+  };
+  /** `INTERVAL e unit`, the cursor on INTERVAL: the value is a whole expression, ending at the unit. */
+  const intervalValue = (ctx: Ctx): Expr => {
+    const start = ctx.position();
+    expectWord(ctx, "interval");
+    const value = ctx.parse(expr);
+    const unit = intervalUnit(ctx);
+    return { kind: "interval", value, unit, span: ctx.spanFrom(start) };
+  };
+
+  // --- names, calls and the keyword forms ---
+
+  /** `-> 'path'` / `->> 'path'` after a column reference, read at the token level: `(c) -> …` is refused. */
+  const jsonTail = (ctx: Ctx, start: ReturnType<Ctx["position"]>, column: Expr): Expr => {
+    const arrow = ctx.peek();
+    if (!isOp(arrow, "->", "->>")) return column;
+    ctx.next();
+    if (ctx.peek()?.type !== "string") return expected(ctx, "a JSON path string");
+    const path = stringLiteral(ctx);
+    return { kind: "jsonExtract", op: arrow.value as "->" | "->>", column, path, span: ctx.spanFrom(start) };
+  };
+
+  /** A name and what may follow it: dotted parts (any word after a dot), `.*`, a call, `->` / `->>`. */
+  const nameOrCall = (ctx: Ctx, start = ctx.position(), parts: string[] = [], lastQuoted = false): Expr => {
+    if (parts.length === 0) {
+      lastQuoted = ctx.peek()?.type === "qident";
+      parts.push(readName(ctx));
+    }
+    while (isPunc(ctx.peek(), ".")) {
+      ctx.next();
+      if (isOp(ctx.peek(), "*")) {
+        ctx.next();
+        return { kind: "star", parts, span: ctx.spanFrom(start) };
+      }
+      lastQuoted = ctx.peek()?.type === "qident";
+      parts.push(readPartAfterDot(ctx));
+    }
+    if (isPunc(ctx.peek(), "(")) {
+      ctx.next();
+      const args = isPunc(ctx.peek(), ")") ? [] : exprList(ctx);
+      expectPunc(ctx, ")");
+      noWindow(ctx);
+      return {
+        kind: "call",
+        name: parts,
+        args,
+        ...(lastQuoted && { quoted: true as const }),
+        span: ctx.spanFrom(start),
+      };
+    }
+    return jsonTail(ctx, start, { kind: "name", parts, span: ctx.spanFrom(start) });
+  };
+
+  /** `ORDER BY e [ASC|DESC], …` inside GROUP_CONCAT. */
+  const orderByList = (ctx: Ctx): { expr: Expr; desc?: true }[] => {
+    const items: { expr: Expr; desc?: true }[] = [];
+    do {
+      const item = ctx.parse(expr);
+      if (eatWord(ctx, "desc")) items.push({ expr: item, desc: true });
+      else {
+        eatWord(ctx, "asc");
+        items.push({ expr: item });
+      }
+    } while (eatPunc(ctx, ","));
+    return items;
+  };
+
+  const aggregate = (ctx: Ctx, start: ReturnType<Ctx["position"]>, name: string): Expr => {
+    expectPunc(ctx, "(");
+    if (name === "count" && isOp(ctx.peek(), "*")) {
+      ctx.next();
+      expectPunc(ctx, ")");
+      noWindow(ctx);
+      return { kind: "aggregate", name, args: [], star: true, span: ctx.spanFrom(start) };
+    }
+    const distinct = eatWord(ctx, "distinct") || eatWord(ctx, "distinctrow");
+    if (!distinct) eatWord(ctx, "all");
+    const args = exprList(ctx);
+    let orderBy: { expr: Expr; desc?: true }[] | undefined;
+    let separator: Expr | undefined;
+    if (name === "group_concat") {
+      if (eatWord(ctx, "order")) {
+        expectWord(ctx, "by");
+        orderBy = orderByList(ctx);
+      }
+      if (eatWord(ctx, "separator")) {
+        if (ctx.peek()?.type !== "string") return expected(ctx, "a separator string");
+        separator = stringLiteral(ctx);
+      }
+    }
+    expectPunc(ctx, ")");
+    noWindow(ctx);
+    return {
+      kind: "aggregate",
+      name,
+      args,
+      ...(distinct && { distinct: true as const }),
+      ...(orderBy !== undefined && { orderBy }),
+      ...(separator !== undefined && { separator }),
+      span: ctx.spanFrom(start),
+    };
+  };
+
+  const caseExpr = (ctx: Ctx, start: ReturnType<Ctx["position"]>): Expr => {
+    const operand = isWord(ctx.peek(), "when") ? undefined : ctx.parse(expr);
+    const whens: { when: Expr; result: Expr }[] = [];
+    while (eatWord(ctx, "when")) {
+      const when = ctx.parse(expr);
+      expectWord(ctx, "then");
+      whens.push({ when, result: ctx.parse(expr) });
+    }
+    if (whens.length === 0) return expected(ctx, "WHEN");
+    const otherwise = eatWord(ctx, "else") ? ctx.parse(expr) : undefined;
+    expectWord(ctx, "end");
+    return {
+      kind: "case",
+      ...(operand !== undefined && { operand }),
+      whens,
+      ...(otherwise !== undefined && { else: otherwise }),
+      span: ctx.spanFrom(start),
+    };
+  };
+
+  /** The rest of a plain call whose first argument is read: `, b, …)`. */
+  const plainCallRest = (ctx: Ctx, start: ReturnType<Ctx["position"]>, name: Tok, first: Expr): Expr => {
+    const args = [first];
+    while (eatPunc(ctx, ",")) args.push(ctx.parse(expr));
+    expectPunc(ctx, ")");
+    noWindow(ctx);
+    return { kind: "call", name: [rawName(name)], args, span: ctx.spanFrom(start) };
+  };
+
+  /** The words read as their own construct before `(` (or, for some, without one). Null: not this word's form. */
+  const keywordForm = (ctx: Ctx): Expr | null => {
+    const tok = ctx.peek()!;
+    const word = tok.value;
+    const next = ctx.peekAhead(1);
+    const paren = isPunc(next, "(");
+    const start = ctx.position();
+
+    if (word === "true" || word === "false") {
+      ctx.next();
+      return { kind: "bool", value: word === "true", span: tok.position };
+    }
+    if (word === "null") {
+      ctx.next();
+      return { kind: "null", span: tok.position };
+    }
+    if ((word === "date" || word === "time" || word === "timestamp") && next?.type === "string") {
+      ctx.next();
+      const value = ctx.next()!.value;
+      return { kind: "temporal", type: word, value, span: ctx.spanFrom(start) };
+    }
+    if (NILADIC.has(word)) {
+      ctx.next();
+      if (!eatPunc(ctx, "(")) return { kind: "niladic", name: word, span: ctx.spanFrom(start) };
+      const precision = NILADIC_PRECISION.has(word) && ctx.peek()?.type === "number" ? readNumber(ctx) : undefined;
+      expectPunc(ctx, ")");
+      return {
+        kind: "niladic",
+        name: word,
+        parens: true,
+        ...(precision !== undefined && { precision }),
+        span: ctx.spanFrom(start),
+      };
+    }
+    if (word === "case") {
+      ctx.next();
+      return caseExpr(ctx, start);
+    }
+    if (word === "exists" && paren) return pendingSubquery(ctx);
+    if (word === "interval") {
+      if (paren) {
+        // INTERVAL(n, n1, …), the function, takes two or more arguments; else
+        // the parenthesis opens an INTERVAL expression's value.
+        const call = ctx.tryParse(intervalFunction);
+        if (call !== null) return call;
+      }
+      return leadingInterval(ctx);
+    }
+    if (!paren) return null;
+
+    if (AGGREGATES.has(word)) {
+      ctx.next();
+      return aggregate(ctx, start, word);
+    }
+    switch (word) {
+      case "row": {
+        ctx.next();
+        return { kind: "row", items: parenList(ctx), keyword: true, span: ctx.spanFrom(start) };
+      }
+      case "cast": {
+        ctx.next();
+        expectPunc(ctx, "(");
+        const value = ctx.parse(expr);
+        let atTimeZone: Expr | undefined;
+        if (eatWord(ctx, "at")) {
+          expectWord(ctx, "time");
+          expectWord(ctx, "zone");
+          eatWord(ctx, "interval");
+          if (ctx.peek()?.type !== "string") return expected(ctx, "a time zone string");
+          atTimeZone = stringLiteral(ctx);
+        }
+        expectWord(ctx, "as");
+        const type = castType(ctx);
+        const array = eatWord(ctx, "array");
+        expectPunc(ctx, ")");
+        return {
+          kind: "cast",
+          expr: value,
+          type,
+          ...(atTimeZone !== undefined && { atTimeZone }),
+          ...(array && { array: true as const }),
+          span: ctx.spanFrom(start),
+        };
+      }
+      case "convert": {
+        ctx.next();
+        expectPunc(ctx, "(");
+        const value = ctx.parse(expr);
+        if (eatWord(ctx, "using")) {
+          const using = readCharsetName(ctx);
+          expectPunc(ctx, ")");
+          return { kind: "convert", expr: value, using, span: ctx.spanFrom(start) };
+        }
+        expectPunc(ctx, ",");
+        const type = castType(ctx);
+        expectPunc(ctx, ")");
+        return { kind: "convert", expr: value, type, span: ctx.spanFrom(start) };
+      }
+      case "char": {
+        ctx.next();
+        expectPunc(ctx, "(");
+        const args = exprList(ctx);
+        const using = eatWord(ctx, "using") ? readCharsetName(ctx) : undefined;
+        expectPunc(ctx, ")");
+        return { kind: "char", args, ...(using !== undefined && { using }), span: ctx.spanFrom(start) };
+      }
+      case "trim": {
+        ctx.next();
+        expectPunc(ctx, "(");
+        const sideTok = ctx.peek();
+        const side = isWord(sideTok, "leading", "trailing", "both")
+          ? (ctx.next()!.value as "leading" | "trailing" | "both")
+          : undefined;
+        let remove: Expr | undefined;
+        let from: Expr;
+        if (side !== undefined && eatWord(ctx, "from")) from = ctx.parse(expr);
+        else {
+          const first = ctx.parse(expr);
+          if (eatWord(ctx, "from")) {
+            remove = first;
+            from = ctx.parse(expr);
+          } else if (side === undefined) from = first;
+          else return expected(ctx, "FROM");
+        }
+        expectPunc(ctx, ")");
+        return {
+          kind: "trim",
+          ...(side !== undefined && { side }),
+          ...(remove !== undefined && { remove }),
+          from,
+          span: ctx.spanFrom(start),
+        };
+      }
+      case "substring":
+      case "substr": {
+        // The FROM / FOR form; with a comma it is a plain call.
+        ctx.next();
+        expectPunc(ctx, "(");
+        const value = ctx.parse(expr);
+        if (!eatWord(ctx, "from")) return plainCallRest(ctx, start, tok, value);
+        const from = ctx.parse(expr);
+        const length = eatWord(ctx, "for") ? ctx.parse(expr) : undefined;
+        expectPunc(ctx, ")");
+        return {
+          kind: "substring",
+          name: word,
+          expr: value,
+          from,
+          ...(length !== undefined && { for: length }),
+          span: ctx.spanFrom(start),
+        };
+      }
+      case "position": {
+        ctx.next();
+        expectPunc(ctx, "(");
+        const needle = ctx.parse(bitExpr);
+        expectWord(ctx, "in");
+        const haystack = ctx.parse(expr);
+        expectPunc(ctx, ")");
+        return { kind: "position", needle, haystack, span: ctx.spanFrom(start) };
+      }
+      case "extract": {
+        ctx.next();
+        expectPunc(ctx, "(");
+        const unit = intervalUnit(ctx);
+        expectWord(ctx, "from");
+        const from = ctx.parse(expr);
+        expectPunc(ctx, ")");
+        return { kind: "extract", unit, from, span: ctx.spanFrom(start) };
+      }
+      case "date_add":
+      case "date_sub":
+      case "adddate":
+      case "subdate": {
+        // DATE_ADD(d, INTERVAL e unit); ADDDATE(d, n) without INTERVAL is a plain call.
+        ctx.next();
+        expectPunc(ctx, "(");
+        const date = ctx.parse(expr);
+        expectPunc(ctx, ",");
+        if ((word === "adddate" || word === "subdate") && !isWord(ctx.peek(), "interval")) {
+          const args = [date, ...exprList(ctx)];
+          expectPunc(ctx, ")");
+          noWindow(ctx);
+          return { kind: "call", name: [rawName(tok)], args, span: ctx.spanFrom(start) };
+        }
+        const interval = intervalValue(ctx);
+        expectPunc(ctx, ")");
+        return { kind: "dateAdd", name: word, date, interval, span: ctx.spanFrom(start) };
+      }
+      case "timestampadd":
+      case "timestampdiff": {
+        ctx.next();
+        expectPunc(ctx, "(");
+        const unit = intervalUnit(ctx);
+        expectPunc(ctx, ",");
+        const a = ctx.parse(expr);
+        expectPunc(ctx, ",");
+        const b = ctx.parse(expr);
+        expectPunc(ctx, ")");
+        return { kind: "timestampAdd", name: word, unit, a, b, span: ctx.spanFrom(start) };
+      }
+      case "get_format": {
+        ctx.next();
+        expectPunc(ctx, "(");
+        const typeTok = ctx.peek();
+        if (!isWord(typeTok, "date", "time", "datetime", "timestamp")) return expected(ctx, "DATE, TIME or DATETIME");
+        ctx.next();
+        expectPunc(ctx, ",");
+        const format = ctx.parse(expr);
+        expectPunc(ctx, ")");
+        return {
+          kind: "getFormat",
+          type: typeTok.value as "date" | "time" | "datetime" | "timestamp",
+          format,
+          span: ctx.spanFrom(start),
+        };
+      }
+      case "weight_string": {
+        ctx.next();
+        expectPunc(ctx, "(");
+        const value = ctx.parse(expr);
+        let as: { type: "char" | "binary"; length: string } | undefined;
+        if (eatWord(ctx, "as")) {
+          const typeTok = ctx.peek();
+          if (!isWord(typeTok, "char", "binary")) return expected(ctx, "CHAR or BINARY");
+          ctx.next();
+          expectPunc(ctx, "(");
+          as = { type: typeTok.value as "char" | "binary", length: readNumber(ctx) };
+          expectPunc(ctx, ")");
+        }
+        expectPunc(ctx, ")");
+        return { kind: "weightString", expr: value, ...(as !== undefined && { as }), span: ctx.spanFrom(start) };
+      }
+      case "match": {
+        ctx.next();
+        expectPunc(ctx, "(");
+        const columns = [nameOrCall(ctx)];
+        while (eatPunc(ctx, ",")) columns.push(nameOrCall(ctx));
+        expectPunc(ctx, ")");
+        expectWord(ctx, "against");
+        expectPunc(ctx, "(");
+        const against = ctx.parse(bitExpr);
+        let modifier: string | undefined;
+        for (const words of MATCH_MODIFIERS) {
+          if (words.every((w, i) => isWord(ctx.peekAhead(i), w))) {
+            for (const _ of words) ctx.next();
+            modifier = words.join(" ");
+            break;
+          }
+        }
+        expectPunc(ctx, ")");
+        return {
+          kind: "match",
+          columns,
+          against,
+          ...(modifier !== undefined && { modifier }),
+          span: ctx.spanFrom(start),
+        };
+      }
+      case "values":
+      case "default": {
+        ctx.next();
+        expectPunc(ctx, "(");
+        const column = nameOrCall(ctx);
+        expectPunc(ctx, ")");
+        return { kind: "valuesOf", name: word, column, span: ctx.spanFrom(start) };
+      }
+    }
+    return null;
+  };
+
+  /** INTERVAL(n, n1, …): two or more arguments. */
+  const intervalFunction = makeRule<Expr, MysqlTokenType>({
+    parse: (ctx) => {
+      const start = ctx.position();
+      ctx.next();
+      const args = parenList(ctx);
+      if (args.length < 2) return expected(ctx, "a second INTERVAL() argument");
+      return { kind: "call", name: ["INTERVAL"], args, span: ctx.spanFrom(start) };
+    },
+    first: () => [{ type: "ident", value: "interval" }],
+    expected: () => "INTERVAL",
+  });
+  /**
+   * `INTERVAL e unit + x`: the leading form, only with `+`. Its right side ends
+   * before NOT/AND/XOR/OR, as the server reads it (`%prec INTERVAL_SYM`).
+   */
+  const leadingInterval = (ctx: Ctx): Expr => {
+    const start = ctx.position();
+    const interval = intervalValue(ctx);
+    if (!isOp(ctx.peek(), "+")) return expected(ctx, '"+" after an INTERVAL value written first');
+    ctx.next();
+    const right = ctx.parse(notExpr);
+    return { kind: "binary", op: "+", left: interval, right, span: ctx.spanFrom(start) };
+  };
+
+  // --- the atom ---
+
+  const ATOM_FIRST: readonly FirstEntry<MysqlTokenType>[] = [
+    { type: "ident" },
+    { type: "qident" },
+    { type: "number" },
+    ...STRING_LEADS,
+    { type: "hexstring" },
+    { type: "bitstring" },
+    { type: "param" },
+    { type: "uservar" },
+    { type: "sysvar" },
+    { type: "punc", value: "(" },
+    { type: "punc", value: "{" },
+  ];
+
+  const atom = makeRule<Expr, MysqlTokenType>({
+    parse: (ctx) => {
+      const tok = ctx.peek();
+      const start = ctx.position();
+      if (tok === null) return expected(ctx, "an expression");
+      switch (tok.type) {
+        case "number":
+          ctx.next();
+          return { kind: "number", raw: tok.value, span: tok.position };
+        case "string":
+        case "nstring":
+          return stringLiteral(ctx);
+        case "hexstring":
+        case "bitstring":
+          return hexOrBit(ctx, start);
+        case "param":
+          ctx.next();
+          return { kind: "param", span: tok.position };
+        case "uservar": {
+          ctx.next();
+          if (isOp(ctx.peek(), ":=")) {
+            ctx.next();
+            const value = ctx.parse(expr);
+            return { kind: "assign", target: tok.value, value, span: ctx.spanFrom(start) };
+          }
+          return { kind: "userVar", name: tok.value, span: tok.position };
+        }
+        case "sysvar": {
+          ctx.next();
+          const dot = tok.value.indexOf(".");
+          const scope = dot > 0 ? tok.value.slice(0, dot).toLowerCase() : "";
+          if (SYSVAR_SCOPES.has(scope)) {
+            return {
+              kind: "sysVar",
+              scope: scope as "global" | "session" | "local" | "persist" | "persist_only",
+              name: tok.value.slice(dot + 1),
+              span: tok.position,
+            };
+          }
+          return { kind: "sysVar", name: tok.value, span: tok.position };
+        }
+        case "qident":
+          return nameOrCall(ctx);
+        case "punc":
+          if (tok.value === "(") {
+            ctx.next();
+            if (isWord(ctx.peek(), "select", "with", "table", "values")) return pendingSubquery(ctx);
+            const items = exprList(ctx);
+            expectPunc(ctx, ")");
+            if (items.length === 1) return items[0]!;
+            return { kind: "row", items, span: ctx.spanFrom(start) };
+          }
+          if (tok.value === "{") {
+            ctx.next();
+            const typeTok = ctx.peek();
+            if (!isWord(typeTok, "d", "t", "ts")) return expected(ctx, "d, t or ts in an ODBC literal");
+            ctx.next();
+            if (ctx.peek()?.type !== "string") return expected(ctx, "a string");
+            const value = ctx.next()!.value;
+            expectPunc(ctx, "}");
+            const type = typeTok.value === "d" ? "date" : typeTok.value === "t" ? "time" : "timestamp";
+            return { kind: "temporal", type, value, odbc: true, span: ctx.spanFrom(start) };
+          }
+          break;
+        case "ident": {
+          if (isIntroducer(tok)) return introduced(ctx);
+          const form = keywordForm(ctx);
+          if (form !== null) return form;
+          if (isPunc(ctx.peekAhead(1), "(") && RESERVED_CALLS.has(tok.value)) {
+            ctx.next();
+            ctx.next();
+            const args = isPunc(ctx.peek(), ")") ? [] : exprList(ctx);
+            expectPunc(ctx, ")");
+            noWindow(ctx);
+            return { kind: "call", name: [rawName(tok)], args, span: ctx.spanFrom(start) };
+          }
+          if (isNameToken(tok)) return nameOrCall(ctx);
+          break;
+        }
+      }
+      return expected(ctx, "an expression");
+    },
+    first: () => ATOM_FIRST,
+    expected: () => "an expression",
+  });
+
+  // --- the layers ---
+
+  const simpleExprRule = pratt<Expr, MysqlTokenType>({
+    atom,
+    prefix: [
+      {
+        ops: ["-", "+", "~"],
+        type: "op",
+        bp: BP.simpleExpr.unary,
+        map: (op, operand, span) => ({ kind: "unary", op: op as "-" | "+" | "~", operand, span }),
+      },
+      {
+        ops: ["!", "!!"],
+        type: "op",
+        bp: BP.simpleExpr.bang,
+        map: (_op, operand, span) => ({ kind: "unary", op: "!", operand, span }),
+      },
+      ...(highNot
+        ? [
+            {
+              ops: ["not"],
+              type: "ident" as const,
+              bp: BP.simpleExpr.bang,
+              map: (_op: string, operand: Expr, span: Span): Expr => ({ kind: "unary", op: "not", operand, span }),
+            },
+          ]
+        : []),
+      {
+        ops: ["binary"],
+        type: "ident",
+        bp: BP.simpleExpr.binary,
+        map: (_op, operand, span) => ({ kind: "binaryCast", operand, span }),
+      },
+    ],
+    infix: pipesAsConcat
+      ? [
+          {
+            ops: ["||"],
+            type: "op",
+            bp: BP.simpleExpr.concat,
+            assoc: "left",
+            map: (_op, left, right, span) => ({ kind: "concat", left, right, span }),
+          },
+        ]
+      : [],
+    postfix: [
+      {
+        match: makeRule<unknown, MysqlTokenType>({
+          parse: (ctx) => ctx.next(),
+          first: () => [{ type: "ident", value: "collate" }],
+          expected: () => "COLLATE",
+        }),
+        bp: BP.simpleExpr.collate,
+        nodes: ["collate"],
+        rhs: "none",
+        parse: (ctx, left) => {
+          ctx.next();
+          const collation = readCharsetName(ctx);
+          return { kind: "collate", operand: left, collation, span: spanJoin(left.span, ctx.lastEnd()) };
+        },
+      },
+    ],
+  });
+
+  const leftBinary = (ops: readonly string[], bp: number, type?: MysqlTokenType): PrattInfix<Expr, MysqlTokenType> => ({
+    ops,
+    bp,
+    ...(type !== undefined && { type }),
+    assoc: "left",
+    map: (op, left, right, span) => ({ kind: "binary", op: canonicalOp(op), left, right, span }),
+  });
+
+  const bitExprRule = pratt<Expr, MysqlTokenType>({
+    atom: simpleExpr,
+    infix: [
+      leftBinary(["|"], BP.bitExpr["|"], "op"),
+      leftBinary(["&"], BP.bitExpr["&"], "op"),
+      leftBinary(["<<", ">>"], BP.bitExpr.shift, "op"),
+      {
+        // `+` and `-` take an `INTERVAL e unit` right operand too.
+        ops: ["+", "-"],
+        type: "op",
+        bp: BP.bitExpr.additive,
+        assoc: "left",
+        nodes: ["+", "-"],
+        rhs: BP.bitExpr.additive + 1,
+        parse: (ctx, left, helpers) => {
+          const op = ctx.next()!.value;
+          const right = isWord(ctx.peek(), "interval") ? intervalValue(ctx) : helpers.parseRhs(BP.bitExpr.additive + 1);
+          return { kind: "binary", op, left, right, span: spanJoin(left.span, ctx.lastEnd()) };
+        },
+      },
+      leftBinary(["*", "/", "%"], BP.bitExpr.multiplicative, "op"),
+      leftBinary(["div", "mod"], BP.bitExpr.multiplicative, "ident"),
+      leftBinary(["^"], BP.bitExpr["^"], "op"),
+    ],
+  });
+
+  /** `bitExpr` and at most one predicate: predicates never chain. */
+  const predicate: Rule<Expr, MysqlTokenType> = makeRule<Expr, MysqlTokenType>({
+    parse: (ctx) => {
+      const operand = ctx.parse(bitExpr);
+      const tok = ctx.peek();
+      let not = false;
+      if (isWord(tok, "not") && isWord(ctx.peekAhead(1), "in", "between", "like", "regexp", "rlike")) {
+        ctx.next();
+        not = true;
+      }
+      const opTok = ctx.peek();
+      const close = (node: Without<Extract<Expr, { not?: true }>, "span">): Expr =>
+        ({ ...node, ...(not && { not: true }), span: spanJoin(operand.span, ctx.lastEnd()) }) as Expr;
+      if (isWord(opTok, "in")) {
+        ctx.next();
+        expectPunc(ctx, "(");
+        if (isWord(ctx.peek(), "select", "with", "table", "values")) return pendingSubquery(ctx);
+        const list = exprList(ctx);
+        expectPunc(ctx, ")");
+        return close({ kind: "in", operand, list });
+      }
+      if (isWord(opTok, "between")) {
+        ctx.next();
+        const low = ctx.parse(bitExpr);
+        expectWord(ctx, "and");
+        const high: Expr = ctx.parse(predicate);
+        return close({ kind: "between", operand, low, high });
+      }
+      if (isWord(opTok, "like")) {
+        ctx.next();
+        const pattern = ctx.parse(simpleExpr);
+        const escapeExpr = eatWord(ctx, "escape") ? ctx.parse(simpleExpr) : undefined;
+        return close({
+          kind: "like",
+          op: "like",
+          operand,
+          pattern,
+          ...(escapeExpr !== undefined && { escape: escapeExpr }),
+        });
+      }
+      if (isWord(opTok, "regexp", "rlike")) {
+        ctx.next();
+        return close({ kind: "like", op: "regexp", operand, pattern: ctx.parse(bitExpr) });
+      }
+      if (not) return expected(ctx, "IN, BETWEEN, LIKE or REGEXP");
+      if (isWord(opTok, "sounds") && isWord(ctx.peekAhead(1), "like")) {
+        ctx.next();
+        ctx.next();
+        return close({ kind: "like", op: "soundsLike", operand, pattern: ctx.parse(bitExpr) });
+      }
+      if (isWord(opTok, "member")) {
+        ctx.next();
+        eatWord(ctx, "of");
+        expectPunc(ctx, "(");
+        const json = ctx.parse(simpleExpr);
+        expectPunc(ctx, ")");
+        return { kind: "memberOf", operand, json, span: spanJoin(operand.span, ctx.lastEnd()) };
+      }
+      return operand;
+    },
+    first: () => bitExpr.first(),
+    expected: (labels) => bitExpr.expected(labels),
+  });
+
+  const boolPriRule = pratt<Expr, MysqlTokenType>({
+    atom: predicate,
+    infix: [
+      {
+        ops: COMPARISONS,
+        type: "op",
+        bp: BP.boolPri.comparison,
+        assoc: "left",
+        nodes: [...COMPARISONS.filter((op) => op !== "!=")],
+        rhs: "none",
+        parse: (ctx, left) => {
+          const op = canonicalOp(ctx.next()!.value);
+          if (isWord(ctx.peek(), "any", "some", "all") && isPunc(ctx.peekAhead(1), "(")) return pendingSubquery(ctx);
+          const right: Expr = ctx.parse(predicate);
+          return { kind: "binary", op, left, right, span: spanJoin(left.span, ctx.lastEnd()) };
+        },
+      },
+    ],
+    postfix: [
+      {
+        // IS [NOT] NULL; the IS TRUE / FALSE / UNKNOWN tests are truthTest's.
+        match: isRule,
+        bp: BP.boolPri.isNull,
+        nodes: ["isNull"],
+        rhs: "none",
+        when: (ctx) => {
+          const second = ctx.peekAhead(1);
+          return isWord(second, "null") || (isWord(second, "not") && isWord(ctx.peekAhead(2), "null"));
+        },
+        parse: (ctx, left) => {
+          ctx.next();
+          const not = eatWord(ctx, "not");
+          expectWord(ctx, "null");
+          return {
+            kind: "isNull",
+            operand: left,
+            ...(not && { not: true as const }),
+            span: spanJoin(left.span, ctx.lastEnd()),
+          };
+        },
+      },
+    ],
+  });
+
+  /** `boolPri` and at most one `IS [NOT] TRUE | FALSE | UNKNOWN`. */
+  const truthTest = makeRule<Expr, MysqlTokenType>({
+    parse: (ctx) => {
+      const operand = ctx.parse(boolPriRule);
+      if (!isWord(ctx.peek(), "is")) return operand;
+      const second = ctx.peekAhead(1);
+      const not = isWord(second, "not");
+      const test = ctx.peekAhead(not ? 2 : 1);
+      if (!isWord(test, "true", "false", "unknown")) return operand;
+      ctx.next();
+      if (not) ctx.next();
+      ctx.next();
+      return {
+        kind: "isTruth",
+        operand,
+        test: test.value as "true" | "false" | "unknown",
+        ...(not && { not: true as const }),
+        span: spanJoin(operand.span, ctx.lastEnd()),
+      };
+    },
+    first: () => boolPriRule.first(),
+    expected: (labels) => boolPriRule.expected(labels),
+  });
+
+  const notExprRule: Rule<Expr, MysqlTokenType> = highNot
+    ? truthTest
+    : pratt<Expr, MysqlTokenType>({
+        atom: truthTest,
+        prefix: [
+          {
+            ops: ["not"],
+            type: "ident",
+            bp: BP.not,
+            map: (_op, operand, span) => ({ kind: "unary", op: "not", operand, span }),
+          },
+        ],
+      });
+
+  const exprRule = pratt<Expr, MysqlTokenType>({
+    atom: notExpr,
+    infix: [
+      leftBinary(pipesAsConcat ? ["or"] : ["or", "||"], BP.expr.or),
+      leftBinary(["xor"], BP.expr.xor, "ident"),
+      leftBinary(["and", "&&"], BP.expr.and),
+    ],
+  });
+
+  const lexers = createMysqlLexer(lexFlags(modes));
+  const expression = defineGrammar<MysqlTokenType, Rule<Expr, MysqlTokenType>>({
+    lexer: lexers.parseLexer,
+    root: makeRule<Expr, MysqlTokenType>({
+      parse: (ctx) => {
+        const value = ctx.parse(expr);
+        if (!ctx.eof()) return expected(ctx, "the end of the expression");
+        return value;
+      },
+      first: () => expr.first(),
+      expected: (labels) => expr.expected(labels),
+    }),
+    errorReporting: { propagateLexerErrors: true },
+    strictDelimited: true,
+  });
+  return { expression, expr };
+};
+
+/** `IS` as a postfix operator's first token. */
+const isRule = makeRule<unknown, MysqlTokenType>({
+  parse: (ctx) => ctx.next(),
+  first: () => [{ type: "ident", value: "is" }],
+  expected: () => "IS",
+});
+
+const spanJoin = (start: Span, end: Span["end"]): Span => ({ start: start.start, end });
+
+/** One spelling per operator: `&&` is `and`, `!=` is `<>`, `MOD` is `%`. */
+const canonicalOp = (op: string): string => {
+  switch (op) {
+    case "&&":
+      return "and";
+    case "||":
+      return "or";
+    case "!=":
+      return "<>";
+    case "mod":
+      return "%";
+    default:
+      return op;
+  }
+};
