@@ -40,8 +40,8 @@ internals and grammar-authoring gotchas.
 - `src/mysql/` — the MySQL dialect, unexported until it ships; `lexer.ts` so
   far. It reads MySQL 8.4 / 8.0 tokens for each pair of lexing flags
   (ANSI_QUOTES, NO_BACKSLASH_ESCAPES); versioned comments (`/*!NNNNN … */`)
-  lex their content as SQL through a lexer mode. The parse stream folds names'
-  ASCII letters so keywords match exactly, and `rawName(token)` gives a name
+  lex their content as SQL through a lexer mode. The parse stream folds unquoted
+  names' ASCII letters so keywords match exactly (quoted names keep their case), and `rawName(token)` gives a name
   back as written (MySQL table names can be case-sensitive). `test/mysql/`
   holds its tests: `lexer.test.ts` (one describe per reader; `// server-check`
   marks behaviour taken from MySQL's manual or source, to confirm against a

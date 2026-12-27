@@ -528,7 +528,7 @@ const asComment = (token: Token<MysqlTokenType>): Token<MysqlTokenType> =>
 export interface MysqlLexers {
   /** Every token, comments and versioned markers included, names as written: for tools. */
   lexer: Lexer<MysqlTokenType>;
-  /** What the grammar reads: no comments or markers (reported to `collectComments`), names folded. */
+  /** What the grammar reads: no comments or markers (reported to `collectComments`), unquoted names folded. */
   parseLexer: Lexer<MysqlTokenType>;
 }
 

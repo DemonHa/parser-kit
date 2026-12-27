@@ -50,4 +50,23 @@ export const LEXER_CASES: string[] = [
   "select x'1', b'2', `a\u0000b`",
   "select a😀b",
   'select "a""b", \'a\\n\'',
+  // Forms the later review rounds pinned: dots touching quoted names and
+  // literals, the trivia that breaks adjacency, and each error on its own
+  // (lexing stops at the first).
+  "select `t`.5, `t`.1col, 1 .x'41', t.n'a', 1e3.5, 0x1.5",
+  "/*!40101SET x=1*/",
+  "select 1 -- a\rb",
+  "select 'a' /* c */ 'b'",
+  "select @@SESSION.`x``y`",
+  "select 1.5e",
+  "select .5e",
+  "select 1.ea",
+  "select 1.5E-",
+  "select 1.5e+x",
+  "select @'x",
+  "select `a\u0000`",
+  "select X'4",
+  "select b'1",
+  "select N'a",
+  "select 'a\\",
 ];
