@@ -147,7 +147,8 @@ export type Expr =
   | { kind: "bool"; value: boolean; span: Span }
   | { kind: "null"; span: Span }
   // `quoted` marks a one-part quoted `"system_user"`, `"current_catalog"` or
-  // `"current_schema"`: a column, where PG reads the bare word as its function.
+  // `"current_schema"`: a column. Bare, PG reads the word as its function, a
+  // `sqlValueFunction` node.
   | { kind: "name"; parts: string[]; quoted?: true; span: Span }
   // `distinct`, `all` and `orderBy` are the aggregate modifiers that live inside
   // the argument list (`count(DISTINCT x)`, `count(ALL x)`, `array_agg(a ORDER
@@ -442,7 +443,13 @@ const SQL_VALUE_FUNCTIONS = [
   "session_user",
   "user",
 ] as const;
-export type SqlValueFunctionName = (typeof SQL_VALUE_FUNCTIONS)[number];
+// Three more, not reserved in this grammar, are read in columnRef: a bare
+// `current_schema`, `current_catalog` or `system_user` (see QUOTED_NAMES).
+export type SqlValueFunctionName =
+  | (typeof SQL_VALUE_FUNCTIONS)[number]
+  | "current_catalog"
+  | "current_schema"
+  | "system_user";
 
 // One bound of a window frame (`ROWS/RANGE/GROUPS` extent). `preceding` /
 // `following` carry the offset expression; the others are nullary.
@@ -4487,7 +4494,8 @@ function applyFilterAndOver(ctx: ParseContext<SqlTokenType>, fn: Expr, start: Po
 }
 
 // The one-part names whose quoted spelling a name or call node marks `quoted`:
-// bare, PG reads each as something else (a SQL function, a grouping construct).
+// bare, PG reads each as something else (a SQL function, read here as a
+// `sqlValueFunction`; a grouping construct).
 export const QUOTED_NAMES: ReadonlySet<string> = new Set(["system_user", "current_catalog", "current_schema"]);
 const QUOTED_CALLS: ReadonlySet<string> = new Set(["rollup", "cube"]);
 
@@ -4609,12 +4617,13 @@ const columnRef = custom<Expr, SqlTokenType>(
     }
     const literal = typeNameLiteral(ctx, start, lead, parts, null);
     if (literal !== null) return literal;
-    const name: Expr = {
-      kind: "name",
-      parts,
-      ...(!bareLead && parts.length === 1 && QUOTED_NAMES.has(parts[0]!) && { quoted: true }),
-      span: ctx.spanFrom(start),
-    };
+    // Bare, PG reads `current_schema`, `current_catalog` and `system_user` as
+    // its functions (func_expr_common_subexpr); quoted, they are columns.
+    const special = parts.length === 1 && QUOTED_NAMES.has(parts[0]!);
+    const name: Expr =
+      special && bareLead
+        ? { kind: "sqlValueFunction", name: parts[0] as SqlValueFunctionName, span: ctx.spanFrom(start) }
+        : { kind: "name", parts, ...(special && { quoted: true }), span: ctx.spanFrom(start) };
     // A subscript may lead a field selection here (`a[1].f`), so the name's
     // indirection is read in full rather than left to the subscript postfix.
     return ctx.is("punc", "[") ? parseIndirection(ctx, name, start) : name;

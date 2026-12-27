@@ -424,12 +424,14 @@ check_size() {
 # option-list, column-list and call tightenings PostgreSQL 17's grammar makes.
 # Then lowered, the parse-only line by 256 and the combined lines by 512, after a
 # code-only refactor that shares repeated rule metadata and readers.
+# Then raised, the combined lines by 256, for reading a bare current_schema,
+# current_catalog or system_user as a value function.
 PARSER_SIZE=$(size_of "@parser-kit/sql/postgres/parser")
 POSTGRES_SIZE=$(size_of "@parser-kit/sql/postgres")
 ROOT_SIZE=$(size_of "@parser-kit/sql")
 check_size "@parser-kit/sql/postgres/parser" "$PARSER_SIZE" 62720
-check_size "@parser-kit/sql/postgres" "$POSTGRES_SIZE" 89856
-check_size "@parser-kit/sql" "$ROOT_SIZE" 89856
+check_size "@parser-kit/sql/postgres" "$POSTGRES_SIZE" 90112
+check_size "@parser-kit/sql" "$ROOT_SIZE" 90112
 check_size "the PostgreSQL printer and formatter (/postgres less /postgres/parser)" $((POSTGRES_SIZE - PARSER_SIZE)) 27392
 # @parser-kit/dbml's whole entry, @parser-kit/core included: about 13.3 KB at
 # its first release, 15,690 bytes with the DBML 13 syntax, and 16,538 bytes

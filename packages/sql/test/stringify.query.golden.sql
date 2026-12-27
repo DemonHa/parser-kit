@@ -770,7 +770,7 @@ SELECT 0 UNION (WITH b AS (SELECT 1) SELECT 1 INTERSECT SELECT 2);
 (WITH a AS (SELECT 1) SELECT 1) UNION SELECT 2 UNION SELECT 3;
 
 -- SELECT (current_schema)[1], (current_catalog).f, (system_user)[1:2]
-SELECT (current_schema)[1], (current_catalog).f, (system_user)[1:2];
+SELECT (CURRENT_SCHEMA)[1], (CURRENT_CATALOG).f, (SYSTEM_USER)[1:2];
 
 -- SELECT a FROM t GROUP BY GROUPING SETS ((rollup(a)), (cube(b)), rollup(c))
 SELECT a FROM t GROUP BY GROUPING SETS ((rollup(a)), (cube(b)), ROLLUP (c));
