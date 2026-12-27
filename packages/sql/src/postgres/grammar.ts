@@ -4735,18 +4735,18 @@ const PRECISION_FUNCTIONS: ReadonlySet<string> = new Set([
   "localtime",
   "localtimestamp",
 ]);
-// An integer constant, as PG lexes one: decimal, hex, octal or binary digits
-// (the lexer has already dropped any `_` separators) that fit in an int4 — PG
-// lexes `1.5`, `5.` and `3e0` as floats, and a wider integer as a numeric, and
-// its precision slots take neither. The value itself is not range-checked: PG
-// only warns above 6, and clamps.
 // A custom rule's metadata when one word leads it: `"word"` in messages, and
 // that word as its only first token.
 function leadWord(word: string) {
   return { expected: `"${word}"`, first: [{ type: "ident" as const, value: word }] };
 }
 
-// An unsigned integer literal in any of PG's radixes.
+// An integer constant, as PG lexes one: decimal, hex, octal or binary digits
+// (the lexer has already dropped any `_` separators) that fit in an int4 — PG
+// lexes `1.5`, `5.` and `3e0` as floats, and a wider integer as a numeric, and
+// its precision slots take neither. The value itself is not range-checked: PG
+// only warns above 6, and clamps. INTEGER_LITERAL is the unsigned literal in any
+// of PG's radixes.
 const INTEGER_LITERAL = /^(?:[0-9]+|0[xX][0-9a-fA-F]+|0[oO][0-7]+|0[bB][01]+)$/;
 const isIntegerConstant = (tok: Token<SqlTokenType> | null): boolean =>
   tok !== null && tok.type === "number" && INTEGER_LITERAL.test(tok.value) && Number(tok.value) <= 2147483647;
