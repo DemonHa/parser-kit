@@ -275,6 +275,42 @@
   },
   {
     "kind": "sql",
+    "sql": "SELECT !!1, ! !1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ! ? , ! ! ?"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ! ? , ! ! ?"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 1 !!= 2",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "sql",
     "sql": "SELECT 1 -- a\r, 2",
     "modes": [
       "DEFAULT"

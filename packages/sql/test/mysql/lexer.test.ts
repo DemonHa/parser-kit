@@ -421,6 +421,16 @@ describe("operators and punctuation", () => {
     );
   });
 
+  it("read a touching `!!` as one operator, which MySQL reads as one `!`", () => {
+    // oracle: operators: a touching `!!` is one `!`
+    expect(lex("!!1")).toEqual(["op !!", "number 1"]);
+    expect(lex("! !1")).toEqual(["op !", "op !", "number 1"]);
+    expect(lex("!!!1")).toEqual(["op !!", "op !", "number 1"]);
+    // oracle: operators: `!!=` is `!!` and `=`
+    expect(lex("1 !!= 2")).toEqual(["number 1", "op !!", "op =", "number 2"]);
+    expect(lex("1 != 2")).toEqual(["number 1", "op !=", "number 2"]);
+  });
+
   it("read ? as a parameter, and the punctuation", () => {
     expect(lex("lbl: begin ( a , b ) ; { oj t } ?")).toEqual([
       "ident lbl",

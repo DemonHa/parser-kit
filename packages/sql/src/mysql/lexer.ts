@@ -378,6 +378,10 @@ const OPERATORS = [
   "->",
   "&&",
   "||",
+  // A touching `!!` is one `!` on the server (`!!1` is 0), so it is one token,
+  // which the grammar reads as one `!`. Listed before `!=`: `1 !!= 2` is `!!`
+  // and `=`, a syntax error there too.
+  "!!",
   "!=",
   "<>",
   "<=",

@@ -212,6 +212,21 @@ export const ORACLE_ROWS: OracleRow[] = [
     note: "versioned: a line comment inside ends at the line",
   },
 
+  // --- Operators ---
+  {
+    sql: "SELECT !!1, ! !1",
+    expect: "accepted",
+    digest: "SELECT ! ? , ! ! ?",
+    lexer: tokens("ident SELECT", "op !!", "number 1", "punc ,", "op !", "op !", "number 1"),
+    note: "operators: a touching `!!` is one `!`",
+  },
+  {
+    sql: "SELECT 1 !!= 2",
+    expect: "rejected",
+    lexer: tokens("ident SELECT", "number 1", "op !!", "op =", "number 2"),
+    note: "operators: `!!=` is `!!` and `=`",
+  },
+
   // --- Comments ---
   {
     sql: "SELECT 1 -- a\r, 2",
