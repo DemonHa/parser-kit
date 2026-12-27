@@ -73,13 +73,17 @@ export const expression = ({ modes, restricted = false }: ExpressionOptions): fc
     "_utf8mb4 'x' 'y'",
     ...(ansi ? [] : ['"q"']),
   ];
+  // For the oracle's evaluation, numbers and names (bound to distinct numbers)
+  // dominate, so a wrong grouping shows in the value rather than vanishing
+  // into NULL or a string's 0.
+  const w = (weight: number, arbitrary: fc.Arbitrary<Piece>) => ({ weight: restricted ? weight : 1, arbitrary });
   const literals: fc.Arbitrary<Piece> = fc.oneof(
-    fc.constantFrom("0", "1", "2", "10", "2.5", "1e3", ".5").map(atom),
-    fc.constantFrom(...strings).map(atom),
-    fc.constantFrom("X'41'", "0x41", "b'1'", "0b101", "_binary 0x41").map(atom),
-    fc.constantFrom("NULL", "TRUE", "FALSE", "DATE '2020-01-02'", "{d '2020-01-02'}").map(atom),
-    fc.constantFrom("a", "b", "c", "t.a", "`a`").map(atom),
-    ...(restricted ? [] : [fc.constantFrom("?", "@v", "@@sql_mode", "@@global.max_connections").map(atom)]),
+    w(6, fc.constantFrom("0", "1", "2", "5", "10", "2.5", "1e3", ".5").map(atom)),
+    w(1, fc.constantFrom(...strings).map(atom)),
+    w(1, fc.constantFrom("X'41'", "0x41", "b'1'", "0b101", "_binary 0x41").map(atom)),
+    w(1, fc.constantFrom("NULL", "TRUE", "FALSE", "DATE '2020-01-02'", "{d '2020-01-02'}").map(atom)),
+    w(4, fc.constantFrom("a", "b", "c", "t.a", "`a`").map(atom)),
+    ...(restricted ? [] : [w(1, fc.constantFrom("?", "@v", "@@sql_mode", "@@global.max_connections").map(atom))]),
   );
 
   const tree = fc.letrec<{ e: Piece }>((tie) => {
@@ -157,13 +161,13 @@ export const expression = ({ modes, restricted = false }: ExpressionOptions): fc
     return {
       e: fc.oneof(
         { depthSize: "small", withCrossShrink: true },
-        literals,
-        binary,
-        prefix,
-        not,
-        predicate,
-        tests,
-        others,
+        w(3, literals),
+        w(6, binary),
+        w(2, prefix),
+        w(1, not),
+        w(2, predicate),
+        w(1, tests),
+        w(2, others),
       ),
     };
   });

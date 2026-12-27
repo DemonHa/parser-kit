@@ -16,9 +16,15 @@
 // parse failure comes back as errno 3677 with no detail, so the sentinel rows
 // prove the setup instead (see the corpus).
 
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import config from "../../../../scripts/mysql-oracle.json";
-import { kindOf, modesOf, ORACLE_ROWS, type OracleStatus, rowKey, sentText } from "./oracle-corpus";
+import { createMysqlGrammar, type Expr } from "../../src/mysql/grammar";
+import { createMysqlPrinter } from "../../src/mysql/print";
+import { SEED } from "../harness/property";
+import { expression } from "./arbitraries";
+import { CROSS_MODE, EXPRESSIONS, MODE_SETS, type ModeSetName } from "./expression-corpus";
+import { type ExprRow, kindOf, modesOf, ORACLE_ROWS, type OracleStatus, rowKey, sentText } from "./oracle-corpus";
 
 const COULD_NOT_PARSE = 3677;
 
@@ -113,4 +119,177 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
       await Promise.all(connections.map((connection) => connection.end()));
     }
   });
+
+  // The tree oracle (parent plan §2.4): an expression and its printed form must
+  // give the same value on the servers, under the same mode. The digest check
+  // waits for statements (M4): the printer changes spellings on purpose.
+  it("evaluates each expression and its printed form to the same value", { timeout: 600_000 }, async () => {
+    const { default: mysql } = await import("mysql2/promise");
+    const connections = await Promise.all(
+      urls.map((uri) => mysql.createConnection({ uri: uri as string, allowPublicKeyRetrieval: true })),
+    );
+    try {
+      const failures: string[] = [];
+      let compared = 0;
+      for (const [i, connection] of connections.entries()) {
+        const version = i === 0 ? "8.4" : "8.0";
+        const evaluate = async (x: string, mode: string) => {
+          await connection.query("SET SESSION sql_mode = ?", [mode === "DEFAULT" ? config.defaultMode : mode]);
+          const sql = `SELECT 0, ${x} AS v ${BINDINGS}`;
+          // A statement of its own each time: mysql2's execute() keeps prepared
+          // statements by their text, and the server fixes a statement's
+          // sql_mode when it is prepared, so a cached one would keep another
+          // mode's parse.
+          let statement: Awaited<ReturnType<typeof connection.prepare>> | undefined;
+          try {
+            statement = await connection.prepare(sql);
+            const [rows] = await statement.execute([]);
+            return { value: normalise((rows as { v: unknown }[])[0]!.v) } as Outcome;
+          } catch (error) {
+            return { errno: (error as { errno?: number }).errno ?? -1 } as Outcome;
+          } finally {
+            statement?.close();
+            connection.unprepare(sql);
+          }
+        };
+        const compare = async (label: string, source: string, fromMode: string, printed: string, toMode: string) => {
+          compared++;
+          const before = await evaluate(source, fromMode);
+          const after = await evaluate(printed, toMode);
+          if (before.errno !== undefined && PARSE_ERRORS.has(before.errno)) {
+            failures.push(`${version} ${label}: the server can't parse the original: ${source}`);
+          } else if (JSON.stringify(before) !== JSON.stringify(after)) {
+            failures.push(
+              `${version} ${label}: ${source} → ${JSON.stringify(before)}; printed ${printed} → ${JSON.stringify(after)}`,
+            );
+          }
+        };
+
+        // Every accepted `expr` row this server takes, under its mode.
+        for (const row of ORACLE_ROWS) {
+          if (!("expr" in row) || row.expect !== "accepted" || row.lax !== undefined) continue;
+          if (row.only !== undefined && row.only !== version) continue;
+          const mode = modesOf(row)[0]!;
+          const modes = mode === "DEFAULT" ? [] : mode.split(",");
+          const tree = createMysqlGrammar(modes).expression.parse(row.expr);
+          if (!evaluable(tree)) continue;
+          await compare(`row "${row.note}"`, row.expr, mode, createMysqlPrinter(modes).expr(tree), mode);
+        }
+
+        // Generated expressions, per mode set.
+        for (const set of Object.keys(MODE_SETS) as ModeSetName[]) {
+          const modes = MODE_SETS[set];
+          const mode = modes.length === 0 ? "DEFAULT" : modes.join(",");
+          for (const text of fc.sample(expression({ modes, restricted: true }), { numRuns: GENERATED, seed: SEED })) {
+            const tree = createMysqlGrammar(modes).expression.parse(text);
+            if (!evaluable(tree)) continue;
+            await compare(`generated, ${set}`, text, mode, createMysqlPrinter(modes).expr(tree), mode);
+          }
+        }
+
+        // Each mode set's round-trip sources, the printer's parenthesis cases among them.
+        for (const set of Object.keys(MODE_SETS) as ModeSetName[]) {
+          const modes = MODE_SETS[set];
+          const mode = modes.length === 0 ? "DEFAULT" : modes.join(",");
+          for (const source of EXPRESSIONS[set]) {
+            if (LAX.has(source)) continue;
+            const tree = createMysqlGrammar(modes).expression.parse(source);
+            if (!evaluable(tree)) continue;
+            await compare(`source, ${set}`, source, mode, createMysqlPrinter(modes).expr(tree), mode);
+          }
+        }
+
+        // A tree parsed in one mode and printed for another.
+        for (const { source, from, to } of CROSS_MODE) {
+          const tree = createMysqlGrammar(from).expression.parse(source);
+          const printed = createMysqlPrinter(to).expr(tree);
+          await compare("cross-mode", source, from.join(",") || "DEFAULT", printed, to.join(",") || "DEFAULT");
+        }
+      }
+      console.log(`[oracle] compared ${compared} expressions on both servers`);
+      expect(failures).toEqual([]);
+    } finally {
+      await Promise.all(connections.map((connection) => connection.end()));
+    }
+  });
 });
+
+/** What a statement gave: its value, or the error number. */
+type Outcome = { value: unknown; errno?: undefined } | { errno: number; value?: undefined };
+
+/** Expressions this package accepts on purpose though the servers don't (IGNORE_SPACE): not evaluated. */
+const LAX = new Set(
+  ORACLE_ROWS.filter((row): row is ExprRow => "expr" in row && row.lax !== undefined).map((row) => row.expr),
+);
+
+/** Generated expressions per mode set and server. */
+const GENERATED = 200;
+/** The names an evaluated expression may read, bound for every statement. */
+const BINDINGS = "FROM (SELECT 7 AS a, 3 AS b, 2 AS c) AS t";
+/** Errors that mean the statement didn't parse; a runtime error on both sides with the same errno is a match. */
+const PARSE_ERRORS = new Set([1064, 1149]);
+/** Calls whose value changes between two statements, or that need tables. */
+const VOLATILE = new Set([
+  "now",
+  "sysdate",
+  "rand",
+  "uuid",
+  "uuid_short",
+  "connection_id",
+  "last_insert_id",
+  "found_rows",
+  "row_count",
+  "benchmark",
+  "sleep",
+  "unix_timestamp",
+  "curdate",
+  "curtime",
+]);
+
+/** Whether the servers can evaluate a tree twice to the same value: no session state, no volatile call, only bound names. */
+const evaluable = (e: Expr): boolean => {
+  let ok = true;
+  const visit = (node: unknown): void => {
+    if (!ok || node === null || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item);
+      return;
+    }
+    const n = node as Expr;
+    switch (n.kind) {
+      case "param":
+      case "userVar":
+      case "assign":
+      case "sysVar":
+      case "niladic":
+      case "match":
+      case "valuesOf":
+      case "star":
+        ok = false;
+        return;
+      case "name": {
+        const column =
+          n.parts.length === 2 && n.parts[0] === "t" ? n.parts[1]! : n.parts.length === 1 ? n.parts[0]! : "";
+        if (!["a", "b", "c"].includes(column)) ok = false;
+        return;
+      }
+      case "call":
+        if (n.quoted || n.name.length > 1 || VOLATILE.has(n.name[0]!.toLowerCase())) ok = false;
+        break;
+    }
+    for (const value of Object.values(node)) if (value !== null && typeof value === "object") visit(value);
+  };
+  visit(e);
+  return ok;
+};
+
+/** A result value as JSON can compare it: bytes as hex, dates as ISO text. */
+const normalise = (value: unknown): unknown => {
+  if (value instanceof Uint8Array) return `0x${Buffer.from(value).toString("hex")}`;
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? "invalid date" : value.toISOString();
+  if (typeof value === "bigint") return value.toString();
+  return value;
+};
+
+/** Kept for the row type's use above. */
+export type { ExprRow };

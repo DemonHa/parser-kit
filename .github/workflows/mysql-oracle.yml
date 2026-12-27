@@ -1,10 +1,12 @@
 name: MySQL oracle
 
 # Runs packages/sql/test/mysql/oracle.test.ts against MySQL 8.4 and 8.0 (the
-# images pinned in scripts/mysql-oracle.json) and fails when a server's answer
-# differs from the committed acceptance.golden.json. It is a separate workflow,
-# not a ci.yml job, because a paths filter applies to a whole workflow and
-# ci.yml's required jobs run on every PR. It is advisory, not a required
+# images pinned in scripts/mysql-oracle.json). It fails when a server's answer
+# differs from the committed goldens (acceptance.golden.json and
+# server-lists.golden.json), or when an expression and its printed form
+# evaluate differently. It is a separate workflow, not a ci.yml job, because a
+# paths filter applies to a whole workflow and ci.yml's required jobs run on
+# every PR. It is advisory, not a required
 # check: see AGENTS.md (PR review loop) for how a red run is handled.
 #
 # Third-party actions are pinned to a commit SHA, as in ci.yml.
@@ -45,6 +47,8 @@ jobs:
   oracle:
     name: MySQL oracle (8.4, 8.0)
     runs-on: ubuntu-latest
+    # Server starts are bounded (scripts/mysql-oracle.mjs); this bounds a hung test run.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
@@ -65,20 +69,23 @@ jobs:
           pnpm exec vitest run packages/sql/test/mysql/oracle.test.ts
           --reporter=default --reporter=json --outputFile=oracle-report.json
 
-      # Only when every failure was the golden's snapshot mismatch: then the
-      # regenerated golden is the servers' answer, to review and commit.
-      - name: Regenerate the golden
+      # Only when every failure was a golden's snapshot mismatch: then the
+      # regenerated goldens are the servers' answers, to review and commit. An
+      # evaluation mismatch is never answered with a regenerated golden.
+      - name: Regenerate the goldens
         id: regenerate
         if: failure() && steps.oracle.outcome == 'failure'
         run: |
           node scripts/mysql-oracle.mjs --snapshot-only-failure oracle-report.json
           pnpm exec vitest run packages/sql/test/mysql/oracle.test.ts -u
-      - name: Upload the regenerated golden
+      - name: Upload the regenerated goldens
         if: failure() && steps.regenerate.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: acceptance-golden
-          path: packages/sql/test/mysql/acceptance.golden.json
+          name: oracle-goldens
+          path: |
+            packages/sql/test/mysql/acceptance.golden.json
+            packages/sql/test/mysql/server-lists.golden.json
 
       - name: Server logs
         if: failure()
