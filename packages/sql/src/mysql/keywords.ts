@@ -1,0 +1,43 @@
+// Which words MySQL lets a name be, from the servers' own keyword lists
+// (server-lists.ts, generated). The dialect targets MySQL 8.4 and accepts what
+// 8.0 accepts too, so a word is a name unless every version rejects it.
+
+import { CHARSETS, KEYWORDS_80, KEYWORDS_84 } from "./server-lists";
+
+const reserved = (list: readonly (readonly [string, boolean])[]) =>
+  new Set(list.filter(([, isReserved]) => isReserved).map(([word]) => word));
+
+/** Reserved in MySQL 8.4. */
+export const RESERVED_84: ReadonlySet<string> = reserved(KEYWORDS_84);
+/** Reserved in MySQL 8.0. */
+export const RESERVED_80: ReadonlySet<string> = reserved(KEYWORDS_80);
+
+export interface NotName {
+  word: string;
+  /** The versions whose servers refuse the word as a name. */
+  refusedBy: readonly ("8.4" | "8.0")[];
+  why: string;
+}
+
+/**
+ * Words a server refuses as a name although that version doesn't list them as
+ * reserved. Found by sending every keyword to both servers as
+ * `SELECT 1 + <word> AS v`. A name is refused only when every version refuses
+ * it; the rows for the others carry `only`.
+ */
+export const NOT_NAMES: readonly NotName[] = [
+  { word: "CUBE", refusedBy: ["8.4", "8.0"], why: "reserved in 8.0; refused by 8.4 though not reserved there" },
+  { word: "MANUAL", refusedBy: ["8.4"], why: "refused by 8.4 though not reserved there; 8.0 takes it as a name" },
+  { word: "PARALLEL", refusedBy: ["8.4"], why: "refused by 8.4 though not reserved there; 8.0 takes it as a name" },
+  { word: "QUALIFY", refusedBy: ["8.4"], why: "refused by 8.4 though not reserved there; 8.0 takes it as a name" },
+  { word: "TABLESAMPLE", refusedBy: ["8.4"], why: "refused by 8.4 though not reserved there; 8.0 takes it as a name" },
+];
+
+/** Refused as a name by every version: reserved in both, or in `NOT_NAMES` for both. */
+export const NEVER_NAMES: ReadonlySet<string> = new Set([
+  ...[...RESERVED_84].filter((word) => RESERVED_80.has(word)),
+  ...NOT_NAMES.filter(({ refusedBy }) => refusedBy.length === 2).map(({ word }) => word),
+]);
+
+/** The character sets an introducer may name, lower case. */
+export const INTRODUCER_CHARSETS: ReadonlySet<string> = new Set(CHARSETS);

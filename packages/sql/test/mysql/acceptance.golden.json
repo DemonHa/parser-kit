@@ -1,5 +1,6 @@
 [
   {
+    "kind": "sql",
     "sql": "SELECT 1",
     "modes": [
       "DEFAULT"
@@ -18,6 +19,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELEC 1",
     "modes": [
       "DEFAULT"
@@ -34,6 +36,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT x FROM t",
     "modes": [
       "DEFAULT"
@@ -52,6 +55,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT 'a\\'",
     "modes": [
       "DEFAULT"
@@ -68,6 +72,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT 'a\\'",
     "modes": [
       "NO_BACKSLASH_ESCAPES"
@@ -86,6 +91,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT /*!080034 1 */",
     "modes": [
       "DEFAULT"
@@ -103,6 +109,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "/*!40101SET @a = 1*/",
     "modes": [
       "DEFAULT"
@@ -121,6 +128,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT /*!0000001 */",
     "modes": [
       "DEFAULT"
@@ -139,6 +147,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT /*!40101 /*+ h */ 7 */",
     "modes": [
       "DEFAULT"
@@ -157,6 +166,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT /*!40101 a /*!50000 b */ FROM t",
     "modes": [
       "DEFAULT"
@@ -175,6 +185,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT /*!40101 a /*!50000 b */ c */ FROM t",
     "modes": [
       "DEFAULT"
@@ -191,6 +202,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT /*! a /*! b */ FROM t",
     "modes": [
       "DEFAULT"
@@ -209,6 +221,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT /*!40101 a /*!99999 b */ FROM t",
     "modes": [
       "DEFAULT"
@@ -225,6 +238,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT 1 /*!40101 -- x */",
     "modes": [
       "DEFAULT"
@@ -241,6 +255,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT 1 /*!40101 -- x\n */, 2",
     "modes": [
       "DEFAULT"
@@ -259,6 +274,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT 1 -- a\r, 2",
     "modes": [
       "DEFAULT"
@@ -277,6 +293,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT 1 --, 2",
     "modes": [
       "DEFAULT"
@@ -295,6 +312,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT 1--2",
     "modes": [
       "DEFAULT"
@@ -313,6 +331,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT 1 # x\n, 2",
     "modes": [
       "DEFAULT"
@@ -331,6 +350,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT 'a'\n  \"c\"",
     "modes": [
       "DEFAULT"
@@ -349,6 +369,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT 'a'\n  \"c\"",
     "modes": [
       "ANSI_QUOTES"
@@ -367,6 +388,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT 'a' /* c */ 'b'",
     "modes": [
       "DEFAULT"
@@ -385,6 +407,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT 1e, 1ea, 0X01, 0xg, 1abc, 123abc FROM t",
     "modes": [
       "DEFAULT"
@@ -403,6 +426,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT 1e3abc, 1.5abc",
     "modes": [
       "DEFAULT"
@@ -421,6 +445,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT 1e3.5",
     "modes": [
       "DEFAULT"
@@ -437,6 +462,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT 0x1.5",
     "modes": [
       "DEFAULT"
@@ -453,6 +479,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT 1.5e",
     "modes": [
       "DEFAULT"
@@ -469,6 +496,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT 1.ea",
     "modes": [
       "DEFAULT"
@@ -485,6 +513,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT .5e",
     "modes": [
       "DEFAULT"
@@ -501,6 +530,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT 1.e3, 1.e+3, .5, 1.",
     "modes": [
       "DEFAULT"
@@ -519,6 +549,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT t.1col, t.123, t.1e3 FROM t",
     "modes": [
       "DEFAULT"
@@ -537,6 +568,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT t.x'41' FROM t",
     "modes": [
       "DEFAULT"
@@ -555,6 +587,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT t.n'a' FROM t",
     "modes": [
       "DEFAULT"
@@ -573,6 +606,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT t .x'41' FROM t",
     "modes": [
       "DEFAULT"
@@ -591,6 +625,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT t .5 FROM t",
     "modes": [
       "DEFAULT"
@@ -607,6 +642,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT t. 1e3 FROM t",
     "modes": [
       "DEFAULT"
@@ -623,6 +659,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT a and .5 FROM t",
     "modes": [
       "DEFAULT"
@@ -641,6 +678,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT `t`.5 FROM t",
     "modes": [
       "DEFAULT"
@@ -657,6 +695,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT \"t\".5 FROM t",
     "modes": [
       "ANSI_QUOTES"
@@ -673,6 +712,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT `t`.1col FROM t",
     "modes": [
       "DEFAULT"
@@ -689,6 +729,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT `t`.x, `t`.`x` FROM t",
     "modes": [
       "DEFAULT"
@@ -707,6 +748,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT \"t\".x FROM t",
     "modes": [
       "ANSI_QUOTES"
@@ -725,6 +767,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT (a).5 FROM t",
     "modes": [
       "DEFAULT"
@@ -741,6 +784,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT @ x",
     "modes": [
       "DEFAULT"
@@ -759,6 +803,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT @@global.sql_mode, @@global.`sql_mode`",
     "modes": [
       "DEFAULT"
@@ -777,6 +822,7 @@
     }
   },
   {
+    "kind": "sql",
     "sql": "SELECT `` FROM t",
     "modes": [
       "DEFAULT"

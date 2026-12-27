@@ -1,5 +1,7 @@
 // The MySQL server oracle: asks MySQL 8.4 and 8.0 about every row of
-// oracle-corpus.ts and pins their answers in acceptance.golden.json.
+// oracle-corpus.ts and pins their answers in acceptance.golden.json, and pins
+// each server's keyword and character-set lists in server-lists.golden.json
+// (src/mysql/server-lists.ts is generated from it by scripts/mysql-keywords.mjs).
 //
 // Skipped unless MYSQL_ORACLE_84 and MYSQL_ORACLE_80 hold the two servers'
 // URLs. Run it with `pnpm oracle:mysql` (scripts/mysql-oracle.mjs), which
@@ -16,12 +18,20 @@
 
 import { describe, expect, it } from "vitest";
 import config from "../../../../scripts/mysql-oracle.json";
-import { modesOf, ORACLE_ROWS, type OracleStatus, rowKey } from "./oracle-corpus";
+import { kindOf, modesOf, ORACLE_ROWS, type OracleStatus, rowKey, sentText } from "./oracle-corpus";
 
 const COULD_NOT_PARSE = 3677;
 
 type Answer = { status: OracleStatus; digest?: string };
+/** One server's lists: every keyword (`WORD` or `WORD*` when reserved) and every character set, sorted. */
+export interface ServerLists {
+  keywords: string[];
+  charsets: string[];
+}
+
 export interface GoldenEntry {
+  kind: "sql" | "expr";
+  /** The text as sent: an `sql` row's statement, or `SELECT 0, <expr> AS v`. */
   sql: string;
   modes: string[];
   v84: Record<string, Answer>;
@@ -70,17 +80,35 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
       const golden: GoldenEntry[] = [];
       for (const row of ORACLE_ROWS) {
         const modes = modesOf(row);
-        const key = rowKey(row.sql, modes);
+        const kind = kindOf(row);
+        const sql = sentText(row);
+        const key = rowKey(kind, sql, modes);
         if (seen.has(key)) throw new Error(`Two corpus rows share ${key}`);
         seen.add(key);
-        const entry: GoldenEntry = { sql: row.sql, modes, v84: {}, v80: {} };
+        const entry: GoldenEntry = { kind, sql, modes, v84: {}, v80: {} };
         for (const mode of modes) {
-          entry.v84[mode] = await ask(connections[0]!, row.sql, mode);
-          entry.v80[mode] = await ask(connections[1]!, row.sql, mode);
+          entry.v84[mode] = await ask(connections[0]!, sql, mode);
+          entry.v80[mode] = await ask(connections[1]!, sql, mode);
         }
         golden.push(entry);
       }
+
+      const lists = async (connection: (typeof connections)[number]): Promise<ServerLists> => {
+        const [words] = await connection.query("SELECT WORD AS w, RESERVED AS r FROM information_schema.KEYWORDS");
+        const [sets] = await connection.query("SELECT CHARACTER_SET_NAME AS c FROM information_schema.CHARACTER_SETS");
+        const sorted = (list: string[]) => list.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+        return {
+          keywords: sorted((words as { w: string; r: number }[]).map(({ w, r }) => (Number(r) === 1 ? `${w}*` : w))),
+          charsets: sorted((sets as { c: string }[]).map(({ c }) => c)),
+        };
+      };
+      const v84 = await lists(connections[0]!);
+      const v80 = await lists(connections[1]!);
+      // One character-set list serves both versions; a difference is a decision to make, not a silent union.
+      expect(v80.charsets, "the two servers' character sets").toEqual(v84.charsets);
+
       await expect(`${JSON.stringify(golden, null, 2)}\n`).toMatchFileSnapshot("./acceptance.golden.json");
+      await expect(`${JSON.stringify({ v84, v80 }, null, 2)}\n`).toMatchFileSnapshot("./server-lists.golden.json");
     } finally {
       await Promise.all(connections.map((connection) => connection.end()));
     }

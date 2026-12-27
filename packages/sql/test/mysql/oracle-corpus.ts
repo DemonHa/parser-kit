@@ -9,68 +9,70 @@
 // reading the row that way. Tests marked `// oracle: <note>` in lexer.test.ts
 // point at the row with that note.
 
-import type { MysqlLexFlags } from "../../src/mysql/lexer";
+import { lexFlags, modeKey, modesOfString } from "../../src/mysql/modes";
 
 export type OracleStatus = "accepted" | "rejected";
 
-export interface OracleRow {
-  /** A whole statement. */
-  sql: string;
+interface RowBase {
   /**
    * The sql_modes to run it under, each a comma-separated set of individual
    * mode names, or "DEFAULT" (the default when left out): the explicit default
-   * string in scripts/mysql-oracle.json. Every mode of a row must map to the
-   * same lexer flags.
+   * string in scripts/mysql-oracle.json. Every mode of an `sql` row must map to
+   * the same lexer flags; every mode of an `expr` row to the same `modeKey`.
    */
   modes?: string[];
+  /** Where this package is deliberately laxer than the servers, and why: the statuses are then not checked. */
+  lax?: string;
+  /** MySQL 8.4's digest under the row's first mode, where the digest is what tells the readings apart. */
+  digest?: string;
+  /** What the row confirms. Unique: tests point at it with `// oracle: <note>`. */
+  note: string;
+}
+
+/** A whole statement, read by hand until the grammar parses statements. */
+export interface SqlRow extends RowBase {
+  sql: string;
   /** What this package's reading of MySQL says MySQL 8.4 does, under every listed mode. */
   expect: OracleStatus;
   /** Where MySQL 8.0 gives the other answer, and why. */
   v80?: { expect: OracleStatus; why: string };
-  /** Where this package is deliberately laxer than the servers, and why: `expect` and `v80` are then not checked. */
-  lax?: string;
-  /** MySQL 8.4's digest under the row's first mode, where the digest is what tells the readings apart. */
-  digest?: string;
   /** The tool lexer's tokens (`type value`) under the row's flags, or the error it throws. */
   lexer: { tokens: string[] } | { error: RegExp };
-  /** What the row confirms. Unique: lexer tests point at it with `// oracle: <note>`. */
-  note: string;
 }
 
-/** The individual mode names a row may use. Combined modes (ANSI, TRADITIONAL) are left out on purpose, so none can imply a flag unseen. */
-export const MODE_NAMES = new Set([
-  "ALLOW_INVALID_DATES",
-  "ANSI_QUOTES",
-  "ERROR_FOR_DIVISION_BY_ZERO",
-  "HIGH_NOT_PRECEDENCE",
-  "IGNORE_SPACE",
-  "NO_AUTO_VALUE_ON_ZERO",
-  "NO_BACKSLASH_ESCAPES",
-  "NO_DIR_IN_CREATE",
-  "NO_ENGINE_SUBSTITUTION",
-  "NO_UNSIGNED_SUBTRACTION",
-  "NO_ZERO_DATE",
-  "NO_ZERO_IN_DATE",
-  "ONLY_FULL_GROUP_BY",
-  "PAD_CHAR_TO_FULL_LENGTH",
-  "PIPES_AS_CONCAT",
-  "REAL_AS_FLOAT",
-  "STRICT_ALL_TABLES",
-  "STRICT_TRANS_TABLES",
-  "TIME_TRUNCATE_FRACTIONAL",
-]);
+/**
+ * An expression, sent as `SELECT 0, <expr> AS v`: the trailing alias makes the
+ * row accepted only when the whole text is one expression, and the leading `0,`
+ * keeps it out of the first select-list position, where the server reads
+ * select options (SQL_NO_CACHE, DISTINCT, …).
+ */
+export interface ExprRow extends RowBase {
+  expr: string;
+  /** What this package's parser does: the union of the servers' answers (accepted if either accepts). */
+  expect: OracleStatus;
+  /** Where the servers differ: the one version that accepts. */
+  only?: "8.4" | "8.0";
+  /** Optional for `expr` rows: the parser check covers the tokens. */
+  lexer?: { tokens: string[] } | { error: RegExp };
+}
+
+export type OracleRow = SqlRow | ExprRow;
 
 export const modesOf = (row: OracleRow): string[] => row.modes ?? ["DEFAULT"];
+export const kindOf = (row: OracleRow): "sql" | "expr" => ("sql" in row ? "sql" : "expr");
+/** The text sent to the servers. */
+export const sentText = (row: OracleRow): string => ("sql" in row ? row.sql : `SELECT 0, ${row.expr} AS v`);
+/** The text a row's lexer and parser checks read. */
+export const sourceText = (row: OracleRow): string => ("sql" in row ? row.sql : row.expr);
 
-/** The lexer flags a mode string implies. Throws on a name outside MODE_NAMES. */
-export const modeFlags = (mode: string): MysqlLexFlags => {
-  const names = mode === "DEFAULT" ? [] : mode.split(",");
-  for (const name of names) if (!MODE_NAMES.has(name)) throw new Error(`Unknown or combined sql_mode name: ${name}`);
-  return { ansiQuotes: names.includes("ANSI_QUOTES"), noBackslashEscapes: names.includes("NO_BACKSLASH_ESCAPES") };
-};
+/** The lexer flags a mode string implies. Throws on an unknown or combined name. */
+export const modeFlags = (mode: string) => lexFlags(modesOfString(mode));
+/** The parse key a mode string implies. */
+export const modeKeyOf = (mode: string) => modeKey(modesOfString(mode));
 
 /** The key a row's golden entry is matched by. */
-export const rowKey = (sql: string, modes: string[]): string => JSON.stringify([sql, modes]);
+export const rowKey = (kind: "sql" | "expr", sql: string, modes: string[]): string =>
+  JSON.stringify([kind, sql, modes]);
 
 const tokens = (...list: string[]) => ({ tokens: list });
 

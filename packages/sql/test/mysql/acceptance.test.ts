@@ -1,28 +1,49 @@
 // Holds the MySQL oracle corpus (oracle-corpus.ts) to the server answers pinned
-// in acceptance.golden.json, and checks each row's lexer reading. It needs no
-// server. When a row is added or changed, regenerate the golden with
-// `pnpm oracle:mysql` (never with a bare `pnpm test -- -u`).
+// in acceptance.golden.json, checks each row's lexer reading, and holds
+// src/mysql/server-lists.ts to the lists pinned in server-lists.golden.json. It
+// needs no server. When a row is added or changed, regenerate the goldens with
+// `pnpm oracle:mysql` (never with a bare `pnpm test -- -u`), then
+// `node scripts/mysql-keywords.mjs` if the server lists moved.
 
 import { readFileSync } from "node:fs";
 import { createInputStream, type Token } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
+import { render } from "../../../../scripts/mysql-keywords.mjs";
 import { createMysqlLexer, type MysqlTokenType } from "../../src/mysql/lexer";
-import type { GoldenEntry } from "./oracle.test";
-import { modeFlags, modesOf, ORACLE_ROWS, type OracleRow, rowKey } from "./oracle-corpus";
+import { CHARSETS, KEYWORDS_80, KEYWORDS_84 } from "../../src/mysql/server-lists";
+import type { GoldenEntry, ServerLists } from "./oracle.test";
+import {
+  type ExprRow,
+  kindOf,
+  modeFlags,
+  modeKeyOf,
+  modesOf,
+  ORACLE_ROWS,
+  type OracleRow,
+  rowKey,
+  type SqlRow,
+  sentText,
+  sourceText,
+} from "./oracle-corpus";
 
-const GOLDEN: GoldenEntry[] = JSON.parse(readFileSync(new URL("./acceptance.golden.json", import.meta.url), "utf8"));
+const read = (name: string) => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8"));
+const GOLDEN: GoldenEntry[] = read("./acceptance.golden.json");
+const LISTS: { v84: ServerLists; v80: ServerLists } = read("./server-lists.golden.json");
 const REGENERATE = "regenerate the golden with `pnpm oracle:mysql`";
 
-const golden = new Map(GOLDEN.map((entry) => [rowKey(entry.sql, entry.modes), entry]));
+const keyOf = (row: OracleRow) => rowKey(kindOf(row), sentText(row), modesOf(row));
+const golden = new Map(GOLDEN.map((entry) => [rowKey(entry.kind, entry.sql, entry.modes), entry]));
 const entryOf = (row: OracleRow): GoldenEntry => {
-  const entry = golden.get(rowKey(row.sql, modesOf(row)));
-  if (entry === undefined) throw new Error(`No golden entry for ${JSON.stringify(row.sql)}: ${REGENERATE}`);
+  const entry = golden.get(keyOf(row));
+  if (entry === undefined) throw new Error(`No golden entry for ${JSON.stringify(sentText(row))}: ${REGENERATE}`);
   return entry;
 };
-const label = (row: OracleRow) => `${row.note} (${JSON.stringify(row.sql)})`;
+const label = (row: OracleRow) => `${row.note} (${JSON.stringify(sourceText(row))})`;
+const sqlRows = ORACLE_ROWS.filter((row): row is SqlRow => "sql" in row);
+const exprRows = ORACLE_ROWS.filter((row): row is ExprRow => "expr" in row);
 
-const lexAll = (sql: string, row: OracleRow): string[] => {
-  const stream = createMysqlLexer(modeFlags(modesOf(row)[0]!)).lexer.tokenize(createInputStream(sql));
+const lexAll = (row: OracleRow): string[] => {
+  const stream = createMysqlLexer(modeFlags(modesOf(row)[0]!)).lexer.tokenize(createInputStream(sourceText(row)));
   const out: string[] = [];
   for (let token: Token<MysqlTokenType> | null = stream.next(); token !== null; token = stream.next()) {
     out.push(`${token.type} ${token.value}`);
@@ -43,24 +64,31 @@ describe("the MySQL oracle corpus", () => {
     }
   });
 
-  it("has rows with unique keys and notes, valid modes, and one flag pair each", () => {
-    const keys = ORACLE_ROWS.map((row) => rowKey(row.sql, modesOf(row)));
+  it("has well-formed rows: unique keys and notes, valid modes, the fields of their kind", () => {
+    const keys = ORACLE_ROWS.map(keyOf);
     expect(new Set(keys).size).toBe(keys.length);
     const notes = ORACLE_ROWS.map((row) => row.note);
     expect(new Set(notes).size).toBe(notes.length);
-    for (const row of ORACLE_ROWS) {
-      const flags = modesOf(row).map((mode) => JSON.stringify(modeFlags(mode)));
-      expect(new Set(flags).size, label(row)).toBe(1);
+    for (const row of sqlRows) {
+      // An `sql` row is lexed with one flag pair; `only` belongs to `expr` rows.
+      expect(new Set(modesOf(row).map((mode) => JSON.stringify(modeFlags(mode)))).size, label(row)).toBe(1);
+      expect("only" in row, label(row)).toBe(false);
+    }
+    for (const row of exprRows) {
+      // An `expr` row is parsed with one grammar; `v80` belongs to `sql` rows.
+      expect(new Set(modesOf(row).map(modeKeyOf)).size, label(row)).toBe(1);
+      expect("v80" in row, label(row)).toBe(false);
+      // A trailing comment would comment out the ` AS v` the server is sent.
+      expect(/(--|#)[^\n]*$/.test(row.expr), label(row)).toBe(false);
     }
   });
 
   it("matches the golden entry for entry", () => {
-    const keys = new Set(ORACLE_ROWS.map((row) => rowKey(row.sql, modesOf(row))));
+    const keys = new Set(ORACLE_ROWS.map(keyOf));
     for (const row of ORACLE_ROWS) entryOf(row);
     for (const entry of GOLDEN) {
-      expect(keys.has(rowKey(entry.sql, entry.modes)), `${JSON.stringify(entry.sql)} has no row: ${REGENERATE}`).toBe(
-        true,
-      );
+      const key = rowKey(entry.kind, entry.sql, entry.modes);
+      expect(keys.has(key), `${JSON.stringify(entry.sql)} has no row: ${REGENERATE}`).toBe(true);
     }
   });
 
@@ -71,16 +99,42 @@ describe("the MySQL oracle corpus", () => {
       if (row.digest !== undefined) expect(entry.v84[modes[0]!]?.digest, label(row)).toBe(row.digest);
       if (row.lax !== undefined) continue;
       for (const mode of modes) {
-        expect(entry.v84[mode]?.status, `8.4, ${mode}: ${label(row)}`).toBe(row.expect);
-        expect(entry.v80[mode]?.status, `8.0, ${mode}: ${label(row)}`).toBe(row.v80?.expect ?? row.expect);
+        const v84 = entry.v84[mode]?.status;
+        const v80 = entry.v80[mode]?.status;
+        if ("sql" in row) {
+          expect(v84, `8.4, ${mode}: ${label(row)}`).toBe(row.expect);
+          expect(v80, `8.0, ${mode}: ${label(row)}`).toBe(row.v80?.expect ?? row.expect);
+        } else {
+          // The union rule: accepted if either server accepts, and `only` names the one that does.
+          const union = v84 === "accepted" || v80 === "accepted" ? "accepted" : "rejected";
+          const only = v84 === v80 ? undefined : v84 === "accepted" ? "8.4" : "8.0";
+          expect(union, `${mode}: ${label(row)}`).toBe(row.expect);
+          expect(only, `${mode}, only: ${label(row)}`).toBe(row.only);
+        }
       }
     }
   });
 
   it("is lexed as each row says", () => {
     for (const row of ORACLE_ROWS) {
-      if ("error" in row.lexer) expect(() => lexAll(row.sql, row), label(row)).toThrow(row.lexer.error);
-      else expect(lexAll(row.sql, row), label(row)).toEqual(row.lexer.tokens);
+      if (row.lexer === undefined) continue;
+      if ("error" in row.lexer) expect(() => lexAll(row), label(row)).toThrow(row.lexer.error);
+      else expect(lexAll(row), label(row)).toEqual(row.lexer.tokens);
     }
+  });
+});
+
+describe("the server lists", () => {
+  it("match the servers' keyword and character-set lists", () => {
+    const words = (list: readonly (readonly [string, boolean])[]) => list.map(([w, r]) => (r ? `${w}*` : w));
+    const stale = "stale: run `node scripts/mysql-keywords.mjs`";
+    expect(words(KEYWORDS_84), stale).toEqual(LISTS.v84.keywords);
+    expect(words(KEYWORDS_80), stale).toEqual(LISTS.v80.keywords);
+    expect([...CHARSETS], stale).toEqual(LISTS.v84.charsets);
+  });
+
+  it("are what scripts/mysql-keywords.mjs writes from the golden", () => {
+    const committed = readFileSync(new URL("../../src/mysql/server-lists.ts", import.meta.url), "utf8");
+    expect(committed, "run `node scripts/mysql-keywords.mjs`").toBe(render(LISTS));
   });
 });
