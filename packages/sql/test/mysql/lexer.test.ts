@@ -42,6 +42,15 @@ describe("versioned comments", () => {
     ]);
     // 8.4 reads a 6-digit version. // server-check
     expect(lex("/*!080034 SET x=1 */")[0]).toBe("vopen /*!080034");
+    // A version followed directly by the content (8.0.34+ warns). // server-check
+    expect(lex("/*!40101SET x=1*/")).toEqual([
+      "vopen /*!40101",
+      "ident SET",
+      "ident x",
+      "op =",
+      "number 1",
+      "vclose */",
+    ]);
   });
 
   it("take fewer than 5 digits as content, and digits past the version too", () => {
@@ -79,6 +88,7 @@ describe("versioned comments", () => {
 
   it("are set aside by the parse lexer, and reported as comments", () => {
     expect(values("/*!40101 SET x=1 */")).toEqual(["set", "x", "=", "1"]);
+    expect(rawName(parse("/*!40101 SET x=1 */")[0]!)).toBe("SET");
     const { comments } = collectComments(() => parse("/*!40101 SET x=1 */ ;"));
     expect(comments.map((c) => [c.start.col, c.end.col])).toEqual([
       [0, 8],
@@ -144,6 +154,8 @@ describe("strings", () => {
 
   it("read double quotes as a quoted name under ANSI_QUOTES", () => {
     expect(lex(`"a""b"`, ANSI)).toEqual(['qident a"b']);
+    // Backslash escapes stay on in '…' strings.
+    expect(lex(`'it\\'s'`, ANSI)).toEqual(["string it's"]);
     expect(lex(`"a\\n", 'b\\n'`, BOTH)).toEqual(["qident a\\n", "punc ,", "string b\\n"]);
     croaks(`"ab`, /Unterminated quoted identifier/, ANSI);
   });
@@ -225,6 +237,8 @@ describe("numbers", () => {
   it("end a number with a fraction or an exponent before a name", () => {
     // server-check: MySQL's scanner returns the number once it has a fraction or an exponent.
     expect(lex("1e3abc 1.5abc")).toEqual(["number 1e3", "ident abc", "number 1.5", "ident abc"]);
+    // server-check
+    expect(lex("1e3.5 0x1.5")).toEqual(["number 1e3", "number .5", "hexstring 1", "number .5"]);
   });
 
   it("read what follows a name and a dot as a name, when they touch", () => {
