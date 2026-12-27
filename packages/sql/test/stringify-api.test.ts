@@ -5,33 +5,6 @@ import * as postgresEntry from "../src/postgres/index";
 import { FAMILIES } from "../src/postgres/print/index";
 import { CORPUS } from "./corpus";
 import { SUPPLEMENTAL } from "./parity-corpus";
-
-describe("stringify of a hand-built privilege target", () => {
-  const { postgres } = postgresEntry;
-  const message = 'A privilege target must be one PostgreSQL has for this statement, not "frob"';
-  it("throws a TypeError for an object type PostgreSQL has no privilege target for", () => {
-    for (const sql of ["GRANT SELECT ON t TO r", "REVOKE SELECT ON t FROM r"]) {
-      const tree = postgres.parse(sql)[0] as any;
-      expect(() => postgres.stringify({ ...tree, on: { ...tree.on, objectType: "frob" } })).toThrow(
-        new TypeError(message),
-      );
-    }
-    const all = postgres.parse("GRANT SELECT ON ALL TABLES IN SCHEMA s TO r")[0] as any;
-    // TYPE is a GRANT kind, but has no ALL … IN SCHEMA form.
-    expect(() => postgres.stringify({ ...all, on: { ...all.on, objectType: "type" } })).toThrow(
-      new TypeError(message.replace("frob", "type")),
-    );
-    const defaults = postgres.parse("ALTER DEFAULT PRIVILEGES GRANT SELECT ON TABLES TO r")[0] as any;
-    expect(() => postgres.stringify({ ...defaults, action: { ...defaults.action, objectType: "frob" } })).toThrow(
-      new TypeError(message),
-    );
-    // Large objects have no default privileges here.
-    expect(() =>
-      postgres.stringify({ ...defaults, action: { ...defaults.action, objectType: "large object" } }),
-    ).toThrow(TypeError);
-  });
-});
-
 import { DUMP_FILES as DUMPS } from "./sources";
 
 // The printer through the public entries: `postgres.stringify` and
@@ -237,5 +210,31 @@ describe("postgres.stringifyScript", () => {
     expectTypeOf<postgresEntry.StringifyScriptOptions>().toEqualTypeOf<
       Omit<postgresEntry.StringifyOptions, "semicolons">
     >();
+  });
+});
+
+describe("stringify of a hand-built privilege target", () => {
+  const { postgres } = postgresEntry;
+  const message = 'A privilege target must be one PostgreSQL has for this statement, not "frob"';
+  it("throws a TypeError for an object type PostgreSQL has no privilege target for", () => {
+    for (const sql of ["GRANT SELECT ON t TO r", "REVOKE SELECT ON t FROM r"]) {
+      const tree = postgres.parse(sql)[0] as any;
+      expect(() => postgres.stringify({ ...tree, on: { ...tree.on, objectType: "frob" } })).toThrow(
+        new TypeError(message),
+      );
+    }
+    const all = postgres.parse("GRANT SELECT ON ALL TABLES IN SCHEMA s TO r")[0] as any;
+    // TYPE is a GRANT kind, but has no ALL … IN SCHEMA form.
+    expect(() => postgres.stringify({ ...all, on: { ...all.on, objectType: "type" } })).toThrow(
+      new TypeError(message.replace("frob", "type")),
+    );
+    const defaults = postgres.parse("ALTER DEFAULT PRIVILEGES GRANT SELECT ON TABLES TO r")[0] as any;
+    expect(() => postgres.stringify({ ...defaults, action: { ...defaults.action, objectType: "frob" } })).toThrow(
+      new TypeError(message),
+    );
+    // Large objects have no default privileges here.
+    expect(() =>
+      postgres.stringify({ ...defaults, action: { ...defaults.action, objectType: "large object" } }),
+    ).toThrow(TypeError);
   });
 });
