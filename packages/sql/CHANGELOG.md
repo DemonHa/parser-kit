@@ -1,5 +1,100 @@
 # @parser-kit/sql
 
+## 0.3.0
+
+### Minor Changes
+
+- [#153](https://github.com/DemonHa/parser-kit/pull/153) [`779ad0f`](https://github.com/DemonHa/parser-kit/commit/779ad0fed8ef9534238e942034daf1b2e17d705c) Thanks [@DemonHa](https://github.com/DemonHa)! - Parse ALTER TYPE's attribute actions, and full type spellings as TYPE / DOMAIN objects:
+  
+  - `ALTER TYPE t ADD ATTRIBUTE a int [COLLATE c] [CASCADE | RESTRICT], DROP ATTRIBUTE [IF EXISTS] b …, ALTER ATTRIBUTE c [SET DATA] TYPE text …` as a list, with new `addAttribute`, `dropAttribute` and `alterAttributeType` action kinds.
+  - `ALTER TYPE t RENAME ATTRIBUTE a TO b` (`renameAttribute`) and `ALTER TYPE t SET (property = value, …)` (`setDefinition`), each standing alone, as in PostgreSQL.
+  - A full type spelling after TYPE or DOMAIN in `DROP`, `COMMENT ON`, `SECURITY LABEL ON` and `ALTER EXTENSION ADD | DROP`: `int[]`, `double precision`, `character varying(5)`, `setof int`. It is a `ColType`, in the object's `type` (with no `name`) or in DROP's new `types` list (`null` for a plain name). A typed DROP item's `names` entry is `[]`. Plain dotted names keep their trees.
+  - `DROP TYPE setof CASCADE` (or `RESTRICT`) now reads as PostgreSQL reads it: dropping SETOF of a type named `cascade`, with no behavior.
+  
+  **Breaking. Migrating from 0.2.0:**
+  
+  - `alterType.action` is now `alterType.actions`, an array that is never empty. Read `actions[0]` where you read `action`; only the attribute actions come more than one at a time.
+  - `DROP TYPE` / `DROP DOMAIN` items may have an empty `names` entry, with the type in `types`.
+
+- [#157](https://github.com/DemonHa/parser-kit/pull/157) [`612d883`](https://github.com/DemonHa/parser-kit/commit/612d88326d034088ae186451d6bdce70071b7d3a) Thanks [@DemonHa](https://github.com/DemonHa)! - Parse the long-tail `ALTER` actions on the generic ALTER, as a new exported `AlterObjectAction` (the `alterObject.action` union, widened):
+  
+  - `ALTER EVENT TRIGGER … ENABLE [REPLICA | ALWAYS]` and `… DISABLE` (`enable`, `disable`);
+  - `ALTER STATISTICS [IF EXISTS] … SET STATISTICS {n | DEFAULT}` (`setStatistics`; IF EXISTS only with it, as in PostgreSQL);
+  - `ALTER COLLATION … REFRESH VERSION` (`refreshVersion`);
+  - `ALTER OPERATOR … SET (…)` (`setDefinition`);
+  - `ALTER OPERATOR FAMILY … ADD item, …` and `… DROP {OPERATOR | FUNCTION} n (types), …` (`addItems`, `dropItems` with a new exported `OpFamilyDropItem`);
+  - `ALTER TEXT SEARCH CONFIGURATION … ADD | ALTER | DROP MAPPING …` (`addMapping`, `alterMapping`, `replaceMapping`, `dropMapping`);
+  - `ALTER TEXT SEARCH DICTIONARY … (…)` (`definition`).
+  
+  An exhaustive `switch` over `alterObject.action` needs the new cases.
+
+- [#144](https://github.com/DemonHa/parser-kit/pull/144) [`66092ad`](https://github.com/DemonHa/parser-kit/commit/66092ad17766858926ee28ca7b5625c81f02975e) Thanks [@DemonHa](https://github.com/DemonHa)! - `GROUPING SETS` now takes `ROLLUP (…)`, `CUBE (…)` and `GROUPING SETS (…)` nested in it, as PostgreSQL does. This fixes the last known wrong AST: a bare `rollup(a)` / `cube(a)` inside `GROUPING SETS` was parsed as a function call, and is now the nested construct.
+  
+  **Breaking. Migrating from 0.2.0:**
+  
+  - `groupingSets.sets` is now `(Expr[] | Exclude<GroupingElement, { kind: "emptyGrouping" }>)[]`. An item is either a grouping, as before (`[a]`, `[a, b]`, `[]` for `()`), or a nested `rollup` / `cube` / `groupingSets` element. Narrow items with `Array.isArray(item)`.
+  - `GROUPING SETS (rollup(a))` gives a `rollup` element instead of a `call`. A call there is written in its own parentheses, `GROUPING SETS ((rollup(a)))`, or quoted, `"rollup"(a)`.
+  - The `parens` field on a `call` node is removed. A call in that position is always a call now, so the marker carried no information. A hand-built tree whose lone unquoted `rollup` / `cube` call sits among `sets` now prints in its own parentheses, `((rollup(x)))`, so PostgreSQL reads a call rather than the construct.
+  - A bare `rollup(…)` / `cube(…)` inside `GROUPING SETS` that goes on as an expression is now rejected: `GROUPING SETS (rollup(a) + 1)`, `cube(b)::int`, `rollup(c) OVER ()`. PostgreSQL rejects these too. In its own parentheses, `(rollup(a) + 1)` still parses.
+
+- [#151](https://github.com/DemonHa/parser-kit/pull/151) [`2474ea8`](https://github.com/DemonHa/parser-kit/commit/2474ea83a7563957bfa94f29a2be2570c8b14c2f) Thanks [@DemonHa](https://github.com/DemonHa)! - Parse more PostgreSQL query and DML spellings:
+  
+  - `INSERT … VALUES (…)` followed by a set operation or a query tail (`VALUES (1) UNION SELECT 2`, `VALUES (1) LIMIT 1`). The source is then a `select` source holding the query; bare rows stay the `values` source.
+  - `JSON_ARRAY` over a parenthesised query that a set operation or tail goes on from (`JSON_ARRAY((SELECT 1) UNION (SELECT 2))`), as the `jsonArrayQuery` node.
+  - Indirection straight after a parameter: `$1.f`, `$1.*`, `$1[1].f`. These give the same `fieldSelect` / `subscript` tree as `($1).f`.
+  - Any word, reserved included, as an assignment target's field step: `SET c.from = …`, `INSERT INTO t (c.select) …`.
+  - A parenthesised DEFAULT (`SET c = (DEFAULT)`, `VALUES ((DEFAULT))`), as the same `default` node.
+  - Operator-class options on an `ON CONFLICT` element (`ON CONFLICT (a ops (k = v))`), as the new optional `PartitionKey.opclassOptions`.
+  - `OPERATOR(schema.op)` in `ORDER BY … USING` and an exclusion constraint's `WITH`, as the new optional `opSchema` on `OrderItem` and `ExclusionElement`.
+  - An exclusion element's operator class, options, `ASC` / `DESC` and `NULLS FIRST | LAST`, as the new optional `opclass`, `opclassOptions`, `dir` and `nulls` on `ExclusionElement`.
+  
+  The new fields are optional and left out when not written. Existing trees don't change.
+
+- [#158](https://github.com/DemonHa/parser-kit/pull/158) [`9c73909`](https://github.com/DemonHa/parser-kit/commit/9c73909c4b686105697d4979299cf4caeaf19c50) Thanks [@DemonHa](https://github.com/DemonHa)! - Parse the role and routine long tail:
+  
+  - `ALTER GROUP role {ADD | DROP} USER role, …` and `ALTER GROUP name RENAME TO new`, as a new `alterGroup` statement.
+  - `ALTER ROLE … [WITH] USER role, …` (undocumented in PostgreSQL), as the same `role` option CREATE ROLE's `ROLE` / `USER` give, printed as `USER` in ALTER.
+  - `CURRENT_USER`, `SESSION_USER` and `CURRENT_ROLE` in `DROP ROLE` / `USER` / `GROUP`.
+  - `SUPPORT fn` (CREATE FUNCTION, ALTER FUNCTION / PROCEDURE / ROUTINE) and `TRANSFORM FOR TYPE t, …` (CREATE FUNCTION / PROCEDURE), as new `support` and `transform` function options.
+  - Ordered-set aggregate signatures, `a(int ORDER BY int)`, wherever an aggregate is named, as a new optional `orderBy` on `DropSignature`, `createAggregate` and `alterAggregate`. A VARIADIC direct argument needs exactly one VARIADIC aggregated argument, as PostgreSQL requires; differing types are not checked.
+  - A routine name PostgreSQL takes though it reserves the word elsewhere (`left`, `join`, …), and any word after a routine name's dot (`pg_catalog.left`), wherever a routine is named.
+  - Any word after the dot in a `HANDLER` / `VALIDATOR` / `INLINE` name or a `SUPPORT` name (`HANDLER s.select`).
+  
+  **Breaking. Migrating from 0.2.0:**
+  
+  - In `DROP ROLE` / `USER` / `GROUP`, a quoted pseudo-role word (`"current_user"`) now carries `quoted: [true]`. An unmarked `current_user` there is the pseudo-role and prints as `CURRENT_USER`; it used to print quoted. A hand-built tree that meant a role named `current_user` needs `quoted: [true]`.
+  - `DROP ROLE none` (or `"none"`) is now rejected, as PostgreSQL rejects it.
+
+- [#155](https://github.com/DemonHa/parser-kit/pull/155) [`6929f5c`](https://github.com/DemonHa/parser-kit/commit/6929f5c59557b8f3c8c0e02e8bda8b11eccefc41) Thanks [@DemonHa](https://github.com/DemonHa)! - Parse `CREATE` / `DROP RULE` and `CREATE` / `DROP TRANSFORM`, the last statements of the coverage battery: @parser-kit/sql now accepts all 610.
+  
+  - `CREATE [OR REPLACE] RULE name AS ON {SELECT | INSERT | UPDATE | DELETE} TO table [WHERE …] DO [ALSO | INSTEAD] {NOTHING | action | (action; …)}` as a new `createRule` statement. Its `actions` (a new exported `RuleAction` type: a query, INSERT, UPDATE, DELETE or NOTIFY) is `[]` for NOTHING. `DO (SELECT 1) UNION SELECT 2` reads as PostgreSQL reads it.
+  - `CREATE [OR REPLACE] TRANSFORM FOR type LANGUAGE lang (FROM SQL WITH FUNCTION f(…), TO SQL WITH FUNCTION g(…))` as a new `createTransform` statement with `fromSql` / `toSql` (a new exported `TransformFunction`).
+  - `DROP RULE [IF EXISTS] r ON table` as a `drop` with `table`, and `DROP TRANSFORM [IF EXISTS] FOR type LANGUAGE lang` as a `drop` with `names: []` and new optional `type` and `language` keys.
+  - Scripts: a `;` inside a rule's `DO ( …; … )` list doesn't end the statement, for recovery or for COPY framing, as psql frames it. So a rule left with an unclosed `(` takes in the rows of a later `COPY … FROM stdin`, which then lex as SQL. An error inside the list is recovered within it.
+
+- [#152](https://github.com/DemonHa/parser-kit/pull/152) [`36a81e1`](https://github.com/DemonHa/parser-kit/commit/36a81e10c837a4965a40270c444fd167b9c540c5) Thanks [@DemonHa](https://github.com/DemonHa)! - Parse the remaining PostgreSQL SET forms, and ALTER SYSTEM:
+  
+  - `ALTER SYSTEM SET name {= | TO} value` and `ALTER SYSTEM RESET {name | ALL}`, as a new `alterSystem` statement whose action is an `AlterSystemAction`. Only a parameter name is taken, as PostgreSQL takes it: `ALTER SYSTEM SET TIME ZONE …`, `SET ROLE …` and `FROM CURRENT` are rejected.
+  - `SET TIME ZONE INTERVAL(p) 'value'`, as the existing `interval` node with its `precision`.
+  - `RESET` among a routine's options, in `CREATE FUNCTION` / `CREATE PROCEDURE` and `ALTER FUNCTION`, as a new `{ kind: "reset" }` `FunctionOption`.
+  - `ALTER PROCEDURE` / `ALTER ROUTINE` with `ALTER FUNCTION`'s attributes. These give an `alterFunction` node with a new `routine` field, which only goes with an attribute list. Their `RENAME TO` / `OWNER TO` / `SET SCHEMA` trees don't change.
+  - `SET TRANSACTION …` and `SET SESSION CHARACTERISTICS AS TRANSACTION …` in `ALTER ROLE` / `ALTER DATABASE`, as a new `setTransaction` member of `AlterConfigAction`.
+  - A trailing `RESTRICT` after an `ALTER FUNCTION` / `PROCEDURE` / `ROUTINE` attribute list, which PostgreSQL ignores. It is dropped.
+  
+  A new statement kind and new union members can break an exhaustive `switch` at compile time. No existing tree changes.
+
+- [#154](https://github.com/DemonHa/parser-kit/pull/154) [`677b307`](https://github.com/DemonHa/parser-kit/commit/677b307d28ed57c085ca6c6239d0db85f61ccf0a) Thanks [@DemonHa](https://github.com/DemonHa)! - Parse the remaining table, index and sequence actions:
+  
+  - `ALTER TABLE t ADD [CONSTRAINT c] {UNIQUE | PRIMARY KEY} USING INDEX i [DEFERRABLE …]`, also on `ALTER FOREIGN TABLE`, as a new `IndexConstraint` (`{ kind: "indexConstraint"; name; constraint: "unique" | "primaryKey"; index }` plus the deferral keys) in `addConstraint.constraint`. CREATE TABLE still rejects `UNIQUE USING INDEX`, as PostgreSQL does.
+  - `ALTER SEQUENCE s OWNER TO r, SET LOGGED, OPTIONS (…)` as an action list. RENAME, SET SCHEMA and a run of sequence options (`INCREMENT 2 RESTART`) each stand alone, as in PostgreSQL.
+  - `[NO] DEPENDS ON EXTENSION e` on `ALTER FUNCTION | PROCEDURE | ROUTINE`, `ALTER TRIGGER`, `ALTER INDEX` and `ALTER MATERIALIZED VIEW`, as a new `dependsOnExtension` action (`no: true` when NO is written).
+  - `OPTIONS (ADD | SET | DROP …)` on `ALTER INDEX`, `ALTER [MATERIALIZED] VIEW` and `ALTER SEQUENCE`, as ALTER TABLE's `genericOptions` action.
+  
+  **Breaking. Migrating from 0.2.0:**
+  
+  - `alterSequence.action` is now `alterSequence.actions`, an array that is never empty. Read `actions[0]` where you read `action`; only OWNER TO, SET LOGGED / UNLOGGED and OPTIONS come more than one at a time.
+  - `addConstraint.constraint` may now be an `indexConstraint`, and the ALTER INDEX / VIEW / FUNCTION / SEQUENCE action unions and `alterObject.action` gain `dependsOnExtension` / `genericOptions`: an exhaustive `switch` over them needs the new cases.
+
 ## 0.2.0
 
 ### Minor Changes
