@@ -4625,25 +4625,22 @@ const columnRef = custom<Expr, SqlTokenType>(
 // CASE [operand] (WHEN e THEN e)+ [ELSE e] END. Written as custom() because the
 // optional operand shares the `ident` first set with WHEN — a plain
 // optional(expression) would fire on `when` and croak inside nameWord.
-const caseExpr = custom<Expr, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("case"));
-    const operand = ctx.is("ident", "when") ? null : ctx.parse(expression);
-    const whens: { when: Expr; then_: Expr }[] = [];
-    do {
-      ctx.parse(kw("when"));
-      const when = ctx.parse(expression);
-      ctx.parse(kw("then"));
-      const then_ = ctx.parse(expression);
-      whens.push({ when, then_ });
-    } while (ctx.is("ident", "when"));
-    const else_ = ctx.eat("ident", "else") !== null ? ctx.parse(expression) : null;
-    ctx.parse(kw("end"));
-    return { kind: "case", operand, whens, else_, span: ctx.spanFrom(start) };
-  },
-  { expected: '"case"', first: [{ type: "ident", value: "case" }] },
-);
+const caseExpr = custom<Expr, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("case"));
+  const operand = ctx.is("ident", "when") ? null : ctx.parse(expression);
+  const whens: { when: Expr; then_: Expr }[] = [];
+  do {
+    ctx.parse(kw("when"));
+    const when = ctx.parse(expression);
+    ctx.parse(kw("then"));
+    const then_ = ctx.parse(expression);
+    whens.push({ when, then_ });
+  } while (ctx.is("ident", "when"));
+  const else_ = ctx.eat("ident", "else") !== null ? ctx.parse(expression) : null;
+  ctx.parse(kw("end"));
+  return { kind: "case", operand, whens, else_, span: ctx.spanFrom(start) };
+}, leadWord("case"));
 
 // EXISTS (query). Negation (NOT EXISTS) is folded in by the `not` prefix below,
 // so this atom only builds the positive form.
@@ -4720,15 +4717,12 @@ function parseArrayBody(ctx: ParseContext<SqlTokenType>): Expr[] {
   ctx.next(); // "]"
   return rows;
 }
-const arrayExpr = custom<Expr, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.next(); // array
-    if (ctx.is("punc", "(")) return { kind: "arraySubquery", query: ctx.parse(parenQuery), span: ctx.spanFrom(start) };
-    return { kind: "array", elements: parseArrayBody(ctx), span: ctx.spanFrom(start) };
-  },
-  { expected: '"array"', first: [{ type: "ident", value: "array" }] },
-);
+const arrayExpr = custom<Expr, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.next(); // array
+  if (ctx.is("punc", "(")) return { kind: "arraySubquery", query: ctx.parse(parenQuery), span: ctx.spanFrom(start) };
+  return { kind: "array", elements: parseArrayBody(ctx), span: ctx.spanFrom(start) };
+}, leadWord("array"));
 
 // CURRENT_DATE, CURRENT_TIMESTAMP[(p)], USER, … — the niladic keyword
 // functions. Each is reserved, so it can be a value-specific atom key without
@@ -4746,6 +4740,12 @@ const PRECISION_FUNCTIONS: ReadonlySet<string> = new Set([
 // lexes `1.5`, `5.` and `3e0` as floats, and a wider integer as a numeric, and
 // its precision slots take neither. The value itself is not range-checked: PG
 // only warns above 6, and clamps.
+// A custom rule's metadata when one word leads it: `"word"` in messages, and
+// that word as its only first token.
+function leadWord(word: string) {
+  return { expected: `"${word}"`, first: [{ type: "ident" as const, value: word }] };
+}
+
 // An unsigned integer literal in any of PG's radixes.
 const INTEGER_LITERAL = /^(?:[0-9]+|0[xX][0-9a-fA-F]+|0[oO][0-7]+|0[bB][01]+)$/;
 const isIntegerConstant = (tok: Token<SqlTokenType> | null): boolean =>
@@ -6599,30 +6599,27 @@ function atExcludeConstraint(ctx: ParseContext<SqlTokenType>): boolean {
 // `[WHERE (pred)]` and the attribute tail. Kept out of TABLE_CONSTRAINTS on
 // purpose: `exclude` is unreserved, and a key there would join tableItem's
 // value-specific first set and take the word away from columns (see tableItem).
-const excludeBody = custom<ExcludeConstraint, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("exclude"));
-    const using = ctx.eat("ident", "using") !== null ? ctx.parse(nameWord) : null;
-    ctx.parse(punc("("));
-    const elements = ctx.parse(exclusionElements);
-    expectClose(ctx);
-    const params = parseIndexParams(ctx, "table");
-    const where = ctx.eat("ident", "where") !== null ? ctx.parse(parenExpr) : null;
-    const attrs = parseConstraintAttrs(ctx, "table", "EXCLUDE");
-    return {
-      kind: "exclude",
-      name: null,
-      using,
-      elements,
-      ...params,
-      ...(where && { where }),
-      ...attrs,
-      span: ctx.spanFrom(start),
-    };
-  },
-  { expected: '"exclude"', first: [{ type: "ident", value: "exclude" }] },
-);
+const excludeBody = custom<ExcludeConstraint, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("exclude"));
+  const using = ctx.eat("ident", "using") !== null ? ctx.parse(nameWord) : null;
+  ctx.parse(punc("("));
+  const elements = ctx.parse(exclusionElements);
+  expectClose(ctx);
+  const params = parseIndexParams(ctx, "table");
+  const where = ctx.eat("ident", "where") !== null ? ctx.parse(parenExpr) : null;
+  const attrs = parseConstraintAttrs(ctx, "table", "EXCLUDE");
+  return {
+    kind: "exclude",
+    name: null,
+    using,
+    elements,
+    ...params,
+    ...(where && { where }),
+    ...attrs,
+    span: ctx.spanFrom(start),
+  };
+}, leadWord("exclude"));
 
 // What follows `CONSTRAINT name`: a keyword-led constraint or EXCLUDE. Both may
 // commit here, as no column definition competes after CONSTRAINT.
@@ -6678,7 +6675,7 @@ const columnDef = custom<ColumnDef, SqlTokenType>(
 const excludeOr = <T>(column: Rule<T, SqlTokenType>) =>
   custom<ExcludeConstraint | T, SqlTokenType>(
     (ctx) => (atExcludeConstraint(ctx) ? ctx.parse(excludeBody) : ctx.parse(column)),
-    { expected: '"exclude"', first: [{ type: "ident", value: "exclude" }] },
+    leadWord("exclude"),
   );
 const excludeItem = excludeOr(columnDef);
 
@@ -6704,20 +6701,17 @@ const likeProperty = token("ident", {
 // lookahead can tell them apart: in a table body, `like` always leads this
 // clause (see tableItem). The option words need no reservation: after the
 // source name only `,` or `)` could otherwise follow.
-const likeBody = custom<LikeTable, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("like"));
-    const table = ctx.parse(qualName);
-    const options: LikeOption[] = [];
-    while (ctx.is("ident", ["including", "excluding"])) {
-      const mode = ctx.next()!.value as LikeOption["mode"];
-      options.push({ mode, property: ctx.parse(likeProperty) });
-    }
-    return { kind: "likeTable", table, options, span: ctx.spanFrom(start) };
-  },
-  { expected: '"like"', first: [{ type: "ident", value: "like" }] },
-);
+const likeBody = custom<LikeTable, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("like"));
+  const table = ctx.parse(qualName);
+  const options: LikeOption[] = [];
+  while (ctx.is("ident", ["including", "excluding"])) {
+    const mode = ctx.next()!.value as LikeOption["mode"];
+    options.push({ mode, property: ctx.parse(likeProperty) });
+  }
+  return { kind: "likeTable", table, options, span: ctx.spanFrom(start) };
+}, leadWord("like"));
 
 // A table body item: a table constraint, a LIKE clause or an `exclude`-led item
 // (an EXCLUDE, or a column of that name) — all keyword-led, a value-specific
@@ -7523,36 +7517,33 @@ function parseRangeOptions(ctx: ParseContext<SqlTokenType>): RangeOption[] {
   return options;
 }
 
-const createTypeRest = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("type"));
-    const name = ctx.parse(qualName);
-    // `( definition )` is a base type; nothing at all, a shell type.
-    if (ctx.is("punc", "(")) {
-      return { kind: "createType", form: "base", name, definition: parseDefinition(ctx), span: ctx.spanFrom(start) };
-    }
-    if (ctx.peek() === null || ctx.is("punc", ";")) {
-      return { kind: "createType", form: "shell", name, span: ctx.spanFrom(start) };
-    }
-    ctx.parse(kw("as"));
-    if (ctx.eat("ident", "enum") !== null) {
-      return { kind: "createType", form: "enum", name, values: ctx.parse(enumValues), span: ctx.spanFrom(start) };
-    }
-    if (ctx.eat("ident", "range") !== null) {
-      return { kind: "createType", form: "range", name, options: parseRangeOptions(ctx), span: ctx.spanFrom(start) };
-    }
-    // `AS ( field type [COLLATE collation], … )` — a composite type.
-    return {
-      kind: "createType",
-      form: "composite",
-      name,
-      attributes: ctx.parse(compositeTypeAttrs),
-      span: ctx.spanFrom(start),
-    };
-  },
-  { expected: '"type"', first: [{ type: "ident", value: "type" }] },
-);
+const createTypeRest = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("type"));
+  const name = ctx.parse(qualName);
+  // `( definition )` is a base type; nothing at all, a shell type.
+  if (ctx.is("punc", "(")) {
+    return { kind: "createType", form: "base", name, definition: parseDefinition(ctx), span: ctx.spanFrom(start) };
+  }
+  if (ctx.peek() === null || ctx.is("punc", ";")) {
+    return { kind: "createType", form: "shell", name, span: ctx.spanFrom(start) };
+  }
+  ctx.parse(kw("as"));
+  if (ctx.eat("ident", "enum") !== null) {
+    return { kind: "createType", form: "enum", name, values: ctx.parse(enumValues), span: ctx.spanFrom(start) };
+  }
+  if (ctx.eat("ident", "range") !== null) {
+    return { kind: "createType", form: "range", name, options: parseRangeOptions(ctx), span: ctx.spanFrom(start) };
+  }
+  // `AS ( field type [COLLATE collation], … )` — a composite type.
+  return {
+    kind: "createType",
+    form: "composite",
+    name,
+    attributes: ctx.parse(compositeTypeAttrs),
+    span: ctx.spanFrom(start),
+  };
+}, leadWord("type"));
 
 // CREATE SEQUENCE options: a repeatable, order-free list. Numeric operands are
 // full expressions (so `MINVALUE -100` / `INCREMENT BY -1` parse); the flag and
@@ -7622,16 +7613,13 @@ function parseRestartValue(ctx: ParseContext<SqlTokenType>): Extract<SequenceOpt
   return { kind: "restart", value: hasValue ? ctx.parse(expression) : null };
 }
 
-const createSequenceRest = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("sequence"));
-    const ifNotExists = ctx.parse(optional(attempt(kwseq("if", "not", "exists")))) !== null;
-    const name = ctx.parse(qualName);
-    return { kind: "createSequence", ifNotExists, name, options: parseSequenceOptions(ctx), span: ctx.spanFrom(start) };
-  },
-  { expected: '"sequence"', first: [{ type: "ident", value: "sequence" }] },
-);
+const createSequenceRest = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("sequence"));
+  const ifNotExists = ctx.parse(optional(attempt(kwseq("if", "not", "exists")))) !== null;
+  const name = ctx.parse(qualName);
+  return { kind: "createSequence", ifNotExists, name, options: parseSequenceOptions(ctx), span: ctx.spanFrom(start) };
+}, leadWord("sequence"));
 
 // CREATE DOMAIN constraints: DEFAULT / COLLATE (never named) and the optionally
 // `CONSTRAINT name`-prefixed NOT NULL / NULL / CHECK. All words stay unreserved.
@@ -7661,23 +7649,20 @@ function parseDomainConstraints(ctx: ParseContext<SqlTokenType>): DomainConstrai
   return constraints;
 }
 
-const createDomainRest = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("domain"));
-    const name = ctx.parse(qualName);
-    ctx.eat("ident", "as"); // optional AS
-    const dataType = ctx.parse(typeRef);
-    return {
-      kind: "createDomain",
-      name,
-      dataType,
-      constraints: parseDomainConstraints(ctx),
-      span: ctx.spanFrom(start),
-    };
-  },
-  { expected: '"domain"', first: [{ type: "ident", value: "domain" }] },
-);
+const createDomainRest = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("domain"));
+  const name = ctx.parse(qualName);
+  ctx.eat("ident", "as"); // optional AS
+  const dataType = ctx.parse(typeRef);
+  return {
+    kind: "createDomain",
+    name,
+    dataType,
+    constraints: parseDomainConstraints(ctx),
+    span: ctx.spanFrom(start),
+  };
+}, leadWord("domain"));
 
 // The handlers below parse their own lead word and span from it, as the three
 // above do. None takes `IF NOT EXISTS` by attempt(): DATABASE and TABLESPACE
@@ -9257,32 +9242,29 @@ for (const target of SCHEMA_REPLACEABLE_TARGETS) {
 // consulted. `OR REPLACE` before a non-replaceable object croaks, and a TEMP /
 // UNLOGGED prefix is taken only where createWithPrefix allows it — PG's TEMP
 // SEQUENCE is not parsed.
-const createStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("create"));
-    // Two starts, and the difference is visible in every span: the replaceable
-    // bodies open theirs before CREATE, the keyword-led targets after it.
-    const tailStart = ctx.position();
-    const orReplace = ctx.is("ident", "or");
-    if (orReplace) ctx.parse(kwseq("or", "replace"));
-    const special = createUnmappedTarget(ctx, start, orReplace);
-    if (special !== null) return special;
-    if (orReplace && ctx.is("ident", "materialized")) return croakExpected(ctx, REPLACEABLE_CREATE_EXPECTED);
-    const replaceable = lookup(REPLACEABLE_CREATE, ctx.peek());
-    if (replaceable !== undefined) {
-      ctx.next(); // the target's lead word
-      return replaceable.parse(ctx, start, orReplace);
-    }
-    if (orReplace) {
-      return croakExpected(ctx, REPLACEABLE_CREATE_EXPECTED);
-    }
-    // Nothing was consumed since `tailStart` — OR REPLACE and a prefix never
-    // reach here — so every plain target spans exactly as it did before.
-    return dispatch(PLAIN_CREATE, PLAIN_CREATE_EXPECTED, ctx, tailStart);
-  },
-  { expected: '"create"', first: [{ type: "ident", value: "create" }] },
-);
+const createStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("create"));
+  // Two starts, and the difference is visible in every span: the replaceable
+  // bodies open theirs before CREATE, the keyword-led targets after it.
+  const tailStart = ctx.position();
+  const orReplace = ctx.is("ident", "or");
+  if (orReplace) ctx.parse(kwseq("or", "replace"));
+  const special = createUnmappedTarget(ctx, start, orReplace);
+  if (special !== null) return special;
+  if (orReplace && ctx.is("ident", "materialized")) return croakExpected(ctx, REPLACEABLE_CREATE_EXPECTED);
+  const replaceable = lookup(REPLACEABLE_CREATE, ctx.peek());
+  if (replaceable !== undefined) {
+    ctx.next(); // the target's lead word
+    return replaceable.parse(ctx, start, orReplace);
+  }
+  if (orReplace) {
+    return croakExpected(ctx, REPLACEABLE_CREATE_EXPECTED);
+  }
+  // Nothing was consumed since `tailStart` — OR REPLACE and a prefix never
+  // reach here — so every plain target spans exactly as it did before.
+  return dispatch(PLAIN_CREATE, PLAIN_CREATE_EXPECTED, ctx, tailStart);
+}, leadWord("create"));
 
 // The CREATE targets led by a word neither dispatch map holds — a TEMP /
 // UNLOGGED prefix (see createWithPrefix), RECURSIVE VIEW and CONSTRAINT TRIGGER
@@ -12154,38 +12136,35 @@ function alterForeignTableRest(ctx: ParseContext<SqlTokenType>, start: Position)
 // neither can be read as anything else after the schema's name. The tables
 // are PG's relation_expr, whose ONLY and `*` PG takes and then ignores: only
 // each name is kept.
-const importForeignSchemaStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kwseq("import", "foreign", "schema"));
-    const remoteSchema = ctx.parse(nameWord);
-    let qualification: ImportForeignSchema["qualification"];
-    if (ctx.is("ident", "limit") || ctx.is("ident", "except")) {
-      const kind = ctx.is("ident", "limit") ? "limitTo" : "except";
-      if (kind === "limitTo") ctx.parse(kwseq("limit", "to"));
-      else ctx.next(); // EXCEPT
-      if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
-      ctx.next(); // "("
-      const tables = commaList(ctx, (c) => c.parse(relationExpr).name);
-      expectClose(ctx);
-      qualification = { kind, tables };
-    }
-    ctx.parse(kwseq("from", "server"));
-    const server = ctx.parse(nameWord);
-    ctx.parse(kw("into"));
-    const into = ctx.parse(nameWord);
-    return {
-      kind: "importForeignSchema",
-      remoteSchema,
-      ...(qualification !== undefined && { qualification }),
-      server,
-      into,
-      ...optionalGenericOptions(ctx),
-      span: ctx.spanFrom(start),
-    };
-  },
-  { expected: '"import"', first: [{ type: "ident", value: "import" }] },
-);
+const importForeignSchemaStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kwseq("import", "foreign", "schema"));
+  const remoteSchema = ctx.parse(nameWord);
+  let qualification: ImportForeignSchema["qualification"];
+  if (ctx.is("ident", "limit") || ctx.is("ident", "except")) {
+    const kind = ctx.is("ident", "limit") ? "limitTo" : "except";
+    if (kind === "limitTo") ctx.parse(kwseq("limit", "to"));
+    else ctx.next(); // EXCEPT
+    if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
+    ctx.next(); // "("
+    const tables = commaList(ctx, (c) => c.parse(relationExpr).name);
+    expectClose(ctx);
+    qualification = { kind, tables };
+  }
+  ctx.parse(kwseq("from", "server"));
+  const server = ctx.parse(nameWord);
+  ctx.parse(kw("into"));
+  const into = ctx.parse(nameWord);
+  return {
+    kind: "importForeignSchema",
+    remoteSchema,
+    ...(qualification !== undefined && { qualification }),
+    server,
+    into,
+    ...optionalGenericOptions(ctx),
+    span: ctx.spanFrom(start),
+  };
+}, leadWord("import"));
 
 // The ALTER targets. Dispatch peeks, as PLAIN_CREATE's does: each handler
 // consumes its own lead word, and is handed the position before ALTER so its
@@ -12337,14 +12316,11 @@ for (const word of ALTER_OBJECTS.next.keys()) {
 }
 const ALTER_TARGET_EXPECTED = keyList(ALTER_TARGETS);
 
-const alterStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("alter"));
-    return dispatch(ALTER_TARGETS, ALTER_TARGET_EXPECTED, ctx, start);
-  },
-  { expected: '"alter"', first: [{ type: "ident", value: "alter" }] },
-);
+const alterStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("alter"));
+  return dispatch(ALTER_TARGETS, ALTER_TARGET_EXPECTED, ctx, start);
+}, leadWord("alter"));
 
 // CASCADE / RESTRICT drop behavior, shared by DROP, TRUNCATE and ALTER DOMAIN (null when absent).
 const dropBehavior = optional(oneOf(kw("cascade"), kw("restrict"))).map(
@@ -12613,14 +12589,11 @@ const DROP_TARGETS: DispatchMap<Stmt, [Position]> = {
 };
 const DROP_TARGET_EXPECTED = keyList(DROP_TARGETS);
 
-const dropStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("drop"));
-    return dispatch(DROP_TARGETS, DROP_TARGET_EXPECTED, ctx, start);
-  },
-  { expected: '"drop"', first: [{ type: "ident", value: "drop" }] },
-);
+const dropStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("drop"));
+  return dispatch(DROP_TARGETS, DROP_TARGET_EXPECTED, ctx, start);
+}, leadWord("drop"));
 
 // PG's relation_expr, a LOCK, MERGE, UPDATE, DELETE, TRUNCATE, ALTER TABLE or
 // CREATE INDEX target, or a publication's TABLE entry — `[ONLY] name [*]` or
@@ -12669,17 +12642,14 @@ const truncateStmt = seq(
 // is matched by value and stays a name elsewhere. CONCURRENTLY is taken whenever
 // it follows VIEW, as DROP takes it: PG ranks it a type_func_name keyword, which
 // is no table name there either.
-const refreshStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kwseq("refresh", "materialized", "view"));
-    const concurrently = ctx.eat("ident", "concurrently") !== null;
-    const name = ctx.parse(qualName);
-    const withData = parseWithData(ctx);
-    return { kind: "refreshMaterializedView", concurrently, name, withData, span: ctx.spanFrom(start) };
-  },
-  { expected: '"refresh"', first: [{ type: "ident", value: "refresh" }] },
-);
+const refreshStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kwseq("refresh", "materialized", "view"));
+  const concurrently = ctx.eat("ident", "concurrently") !== null;
+  const name = ctx.parse(qualName);
+  const withData = parseWithData(ctx);
+  return { kind: "refreshMaterializedView", concurrently, name, withData, span: ctx.spanFrom(start) };
+}, leadWord("refresh"));
 
 // A comment's or security label's text: a string — a dollar-quoted one
 // (`$tag$…$tag$`) is one `string` token too — or NULL to clear it.
@@ -12689,33 +12659,27 @@ const commentText = oneOf(
 );
 
 // `COMMENT ON object IS text`, over every kind of OBJECT_KINDS.
-const commentStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("comment"));
-    ctx.parse(kw("on"));
-    const { ref } = parseObjectRef(ctx, COMMENT_OBJECTS);
-    ctx.parse(kw("is"));
-    return { kind: "comment", ...ref, comment: ctx.parse(commentText), span: ctx.spanFrom(start) };
-  },
-  { expected: '"comment"', first: [{ type: "ident", value: "comment" }] },
-);
+const commentStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("comment"));
+  ctx.parse(kw("on"));
+  const { ref } = parseObjectRef(ctx, COMMENT_OBJECTS);
+  ctx.parse(kw("is"));
+  return { kind: "comment", ...ref, comment: ctx.parse(commentText), span: ctx.spanFrom(start) };
+}, leadWord("comment"));
 
 // `SECURITY LABEL [FOR provider] ON object IS label`, over the kinds PG labels.
-const securityLabelStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kwseq("security", "label"));
-    const provider = ctx.eat("ident", "for") !== null ? parseWordOrString(ctx) : null;
-    ctx.parse(kw("on"));
-    const { ref } = parseObjectRef(ctx, LABEL_OBJECTS);
-    ctx.parse(kw("is"));
-    const label = ctx.parse(commentText);
-    const head = provider === null ? { kind: "securityLabel" as const } : { kind: "securityLabel" as const, provider };
-    return { ...head, ...ref, label, span: ctx.spanFrom(start) };
-  },
-  { expected: '"security"', first: [{ type: "ident", value: "security" }] },
-);
+const securityLabelStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kwseq("security", "label"));
+  const provider = ctx.eat("ident", "for") !== null ? parseWordOrString(ctx) : null;
+  ctx.parse(kw("on"));
+  const { ref } = parseObjectRef(ctx, LABEL_OBJECTS);
+  ctx.parse(kw("is"));
+  const label = ctx.parse(commentText);
+  const head = provider === null ? { kind: "securityLabel" as const } : { kind: "securityLabel" as const, provider };
+  return { ...head, ...ref, label, span: ctx.spanFrom(start) };
+}, leadWord("security"));
 
 // --- Phase 9: DCL / TCL / session ---
 //
@@ -13051,16 +13015,13 @@ function alterDefaultPrivilegesRest(ctx: ParseContext<SqlTokenType>, start: Posi
 
 // `REASSIGN OWNED BY role[, …] TO role`. REASSIGN stays unreserved; nothing
 // else opens a statement with it.
-const reassignStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kwseq("reassign", "owned", "by"));
-    const roles = commaList(ctx, parseRoleSpec);
-    ctx.parse(kw("to"));
-    return { kind: "reassignOwned", roles, newRole: parseRoleSpec(ctx), span: ctx.spanFrom(start) };
-  },
-  { expected: '"reassign"', first: [{ type: "ident", value: "reassign" }] },
-);
+const reassignStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kwseq("reassign", "owned", "by"));
+  const roles = commaList(ctx, parseRoleSpec);
+  ctx.parse(kw("to"));
+  return { kind: "reassignOwned", roles, newRole: parseRoleSpec(ctx), span: ctx.spanFrom(start) };
+}, leadWord("reassign"));
 
 // One transaction characteristic: ISOLATION LEVEL …, READ WRITE|ONLY,
 // [NOT] DEFERRABLE.
@@ -13289,82 +13250,64 @@ const sessionStmt = custom<Stmt, SqlTokenType>(
   },
 );
 
-const doStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("do"));
-    // LANGUAGE and the code body may appear in either order.
-    let language: string | null = null;
-    let body: string | null = null;
-    while (true) {
-      if (ctx.is("ident", "language")) {
-        ctx.next();
-        language = ctx.is("string") ? ctx.parse(strValue) : ctx.parse(nameWord);
-      } else if (ctx.is("string")) {
-        body = ctx.parse(strValue);
-      } else break;
-    }
-    if (body === null) return croakExpected(ctx, `a code body`);
-    return { kind: "do", language, body, span: ctx.spanFrom(start) };
-  },
-  { expected: '"do"', first: [{ type: "ident", value: "do" }] },
-);
+const doStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("do"));
+  // LANGUAGE and the code body may appear in either order.
+  let language: string | null = null;
+  let body: string | null = null;
+  while (true) {
+    if (ctx.is("ident", "language")) {
+      ctx.next();
+      language = ctx.is("string") ? ctx.parse(strValue) : ctx.parse(nameWord);
+    } else if (ctx.is("string")) {
+      body = ctx.parse(strValue);
+    } else break;
+  }
+  if (body === null) return croakExpected(ctx, `a code body`);
+  return { kind: "do", language, body, span: ctx.spanFrom(start) };
+}, leadWord("do"));
 
-const deallocateStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("deallocate"));
-    ctx.eat("ident", "prepare"); // optional PREPARE noise word
-    const name = ctx.eat("ident", "all") !== null ? null : ctx.parse(nameWord);
-    return { kind: "deallocate", name, span: ctx.spanFrom(start) };
-  },
-  { expected: '"deallocate"', first: [{ type: "ident", value: "deallocate" }] },
-);
+const deallocateStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("deallocate"));
+  ctx.eat("ident", "prepare"); // optional PREPARE noise word
+  const name = ctx.eat("ident", "all") !== null ? null : ctx.parse(nameWord);
+  return { kind: "deallocate", name, span: ctx.spanFrom(start) };
+}, leadWord("deallocate"));
 
 // --- LISTEN / NOTIFY / UNLISTEN, LOAD, DISCARD ---
 //
 // Every lead word stays UNRESERVED, matched by value; so do DISCARD's targets.
 
-const listenStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("listen"));
-    return { kind: "listen", channel: ctx.parse(nameWord), span: ctx.spanFrom(start) };
-  },
-  { expected: '"listen"', first: [{ type: "ident", value: "listen" }] },
-);
+const listenStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("listen"));
+  return { kind: "listen", channel: ctx.parse(nameWord), span: ctx.spanFrom(start) };
+}, leadWord("listen"));
 
-const notifyStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("notify"));
-    const channel = ctx.parse(nameWord);
-    if (ctx.eat("punc", ",") === null) return { kind: "notify", channel, span: ctx.spanFrom(start) };
-    if (!ctx.is("string")) return croakExpected(ctx, `a payload string`);
-    return { kind: "notify", channel, payload: ctx.parse(strValue), span: ctx.spanFrom(start) };
-  },
-  { expected: '"notify"', first: [{ type: "ident", value: "notify" }] },
-);
+const notifyStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("notify"));
+  const channel = ctx.parse(nameWord);
+  if (ctx.eat("punc", ",") === null) return { kind: "notify", channel, span: ctx.spanFrom(start) };
+  if (!ctx.is("string")) return croakExpected(ctx, `a payload string`);
+  return { kind: "notify", channel, payload: ctx.parse(strValue), span: ctx.spanFrom(start) };
+}, leadWord("notify"));
 
-const unlistenStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("unlisten"));
-    const channel = ctx.eat("op", "*") !== null ? null : ctx.parse(nameWord);
-    return { kind: "unlisten", channel, span: ctx.spanFrom(start) };
-  },
-  { expected: '"unlisten"', first: [{ type: "ident", value: "unlisten" }] },
-);
+const unlistenStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("unlisten"));
+  const channel = ctx.eat("op", "*") !== null ? null : ctx.parse(nameWord);
+  return { kind: "unlisten", channel, span: ctx.spanFrom(start) };
+}, leadWord("unlisten"));
 
-const loadStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("load"));
-    if (!ctx.is("string")) return croakExpected(ctx, `a file name`);
-    return { kind: "load", file: ctx.parse(strValue), span: ctx.spanFrom(start) };
-  },
-  { expected: '"load"', first: [{ type: "ident", value: "load" }] },
-);
+const loadStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("load"));
+  if (!ctx.is("string")) return croakExpected(ctx, `a file name`);
+  return { kind: "load", file: ctx.parse(strValue), span: ctx.spanFrom(start) };
+}, leadWord("load"));
 
 const DISCARD_TARGETS: Readonly<Record<string, Discard["target"]>> = {
   all: "all",
@@ -13373,19 +13316,16 @@ const DISCARD_TARGETS: Readonly<Record<string, Discard["target"]>> = {
   temp: "temp",
   temporary: "temp",
 };
-const discardStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("discard"));
-    const tok = ctx.peek();
-    if (tok?.type !== "ident" || !Object.hasOwn(DISCARD_TARGETS, tok.value)) {
-      return ctx.croak(`Expected ${keyList(DISCARD_TARGETS)} but found ${describeFound(tok)}`);
-    }
-    ctx.next();
-    return { kind: "discard", target: DISCARD_TARGETS[tok.value]!, span: ctx.spanFrom(start) };
-  },
-  { expected: '"discard"', first: [{ type: "ident", value: "discard" }] },
-);
+const discardStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("discard"));
+  const tok = ctx.peek();
+  if (tok?.type !== "ident" || !Object.hasOwn(DISCARD_TARGETS, tok.value)) {
+    return ctx.croak(`Expected ${keyList(DISCARD_TARGETS)} but found ${describeFound(tok)}`);
+  }
+  ctx.next();
+  return { kind: "discard", target: DISCARD_TARGETS[tok.value]!, span: ctx.spanFrom(start) };
+}, leadWord("discard"));
 
 // --- DML: shared clause pieces ---
 
@@ -13580,21 +13520,18 @@ const whereClause = seq(skip(kw("where")), field("e", expression)).map((s) => s.
 // `WHERE CURRENT OF cursor`. `current` and `of` are matched by value and only
 // as a pair, so `WHERE current` still reads a column named current.
 type WhereOrCurrent = { where: Expr } | { currentOf: string };
-const whereOrCurrent = custom<WhereOrCurrent, SqlTokenType>(
-  (ctx) => {
-    ctx.parse(kw("where"));
-    if (ctx.is("ident", "current")) {
-      const after = peekOrReport(ctx, 1);
-      if (after !== null && after.type === "ident" && after.value === "of") {
-        ctx.next(); // "current"
-        ctx.next(); // "of"
-        return { currentOf: ctx.parse(nameWord) };
-      }
+const whereOrCurrent = custom<WhereOrCurrent, SqlTokenType>((ctx) => {
+  ctx.parse(kw("where"));
+  if (ctx.is("ident", "current")) {
+    const after = peekOrReport(ctx, 1);
+    if (after !== null && after.type === "ident" && after.value === "of") {
+      ctx.next(); // "current"
+      ctx.next(); // "of"
+      return { currentOf: ctx.parse(nameWord) };
     }
-    return { where: ctx.parse(expression) };
-  },
-  { expected: '"where"', first: [{ type: "ident", value: "where" }] },
-);
+  }
+  return { where: ctx.parse(expression) };
+}, leadWord("where"));
 // The `where` / `currentOf` fields an optional where_or_current_clause adds.
 function whereFields(clause: WhereOrCurrent | null): { where: Expr | null; currentOf?: string } {
   if (clause === null) return { where: null };
@@ -13736,17 +13673,14 @@ const sortOperator = custom<string, SqlTokenType>(
 // one optional slot, since PG's sortby takes either but never both. `using` is
 // reserved, so no valid input has it after a sort key for the slot to steal.
 type SortOrder = { dir: "asc" | "desc" | null; using: string | null; opSchema?: string[] };
-const sortUsing = custom<SortOrder, SqlTokenType>(
-  (ctx) => {
-    ctx.parse(kw("using"));
-    if (startsOperatorRef(ctx)) {
-      const { op, opSchema } = readOperatorSpelling(ctx);
-      return { dir: null, using: op, opSchema };
-    }
-    return { dir: null, using: ctx.parse(sortOperator) };
-  },
-  { expected: '"using"', first: [{ type: "ident", value: "using" }] },
-);
+const sortUsing = custom<SortOrder, SqlTokenType>((ctx) => {
+  ctx.parse(kw("using"));
+  if (startsOperatorRef(ctx)) {
+    const { op, opSchema } = readOperatorSpelling(ctx);
+    return { dir: null, using: op, opSchema };
+  }
+  return { dir: null, using: ctx.parse(sortOperator) };
+}, leadWord("using"));
 const sortOrder: Rule<SortOrder, SqlTokenType> = oneOf(
   kw("asc").map((): SortOrder => ({ dir: "asc", using: null })),
   kw("desc").map((): SortOrder => ({ dir: "desc", using: null })),
@@ -13802,43 +13736,40 @@ const distinctClause = custom<boolean | Expr[], SqlTokenType>(
 // grammar reduces to no clause at all (an empty list here). `for` is reserved
 // (so it never reads as an alias); the strength / wait words are matched by
 // value.
-const lockingClause = custom<LockingClause[], SqlTokenType>(
-  (ctx) => {
-    if (ctx.peekAhead(1)?.type === "ident" && ctx.peekAhead(1)?.value === "read") {
-      ctx.parse(kwseq("for", "read", "only"));
-      return [];
+const lockingClause = custom<LockingClause[], SqlTokenType>((ctx) => {
+  if (ctx.peekAhead(1)?.type === "ident" && ctx.peekAhead(1)?.value === "read") {
+    ctx.parse(kwseq("for", "read", "only"));
+    return [];
+  }
+  const clauses: LockingClause[] = [];
+  do {
+    ctx.parse(kw("for"));
+    let strength: LockingClause["strength"];
+    if (ctx.eat("ident", "update") !== null) {
+      strength = "update";
+    } else if (ctx.eat("ident", "share") !== null) {
+      strength = "share";
+    } else if (ctx.is("ident", "no")) {
+      ctx.parse(kwseq("no", "key", "update"));
+      strength = "noKeyUpdate";
+    } else if (ctx.is("ident", "key")) {
+      ctx.parse(kwseq("key", "share"));
+      strength = "keyShare";
+    } else {
+      return croakExpected(ctx, `"update", "share", "no" or "key"`);
     }
-    const clauses: LockingClause[] = [];
-    do {
-      ctx.parse(kw("for"));
-      let strength: LockingClause["strength"];
-      if (ctx.eat("ident", "update") !== null) {
-        strength = "update";
-      } else if (ctx.eat("ident", "share") !== null) {
-        strength = "share";
-      } else if (ctx.is("ident", "no")) {
-        ctx.parse(kwseq("no", "key", "update"));
-        strength = "noKeyUpdate";
-      } else if (ctx.is("ident", "key")) {
-        ctx.parse(kwseq("key", "share"));
-        strength = "keyShare";
-      } else {
-        return croakExpected(ctx, `"update", "share", "no" or "key"`);
-      }
-      const of = ctx.eat("ident", "of") !== null ? ctx.parse(sepBy(qualName, P(","))) : [];
-      let wait: LockingClause["wait"] = null;
-      if (ctx.eat("ident", "nowait") !== null) {
-        wait = "nowait";
-      } else if (ctx.is("ident", "skip")) {
-        ctx.parse(kwseq("skip", "locked"));
-        wait = "skipLocked";
-      }
-      clauses.push({ strength, of, wait });
-    } while (ctx.is("ident", "for"));
-    return clauses;
-  },
-  { expected: '"for"', first: [{ type: "ident", value: "for" }] },
-);
+    const of = ctx.eat("ident", "of") !== null ? ctx.parse(sepBy(qualName, P(","))) : [];
+    let wait: LockingClause["wait"] = null;
+    if (ctx.eat("ident", "nowait") !== null) {
+      wait = "nowait";
+    } else if (ctx.is("ident", "skip")) {
+      ctx.parse(kwseq("skip", "locked"));
+      wait = "skipLocked";
+    }
+    clauses.push({ strength, of, wait });
+  } while (ctx.is("ident", "for"));
+  return clauses;
+}, leadWord("for"));
 
 // A query-level tail as written, before it is merged into the query it
 // follows. Each clause keeps its span, so a merge conflict can point at it.
@@ -14511,31 +14442,28 @@ const startsIntoTarget = (tok: Token<SqlTokenType> | null): boolean =>
 // each shape is claimed only when a target still follows it —
 // `SELECT a INTO temp FROM t` targets a table called `temp`, and
 // `SELECT a INTO temp.t FROM x` reads a schema called `temp`.
-const intoClause = custom<SelectInto, SqlTokenType>(
-  (ctx) => {
-    ctx.parse(kw("into"));
-    const modifiers: string[] = [];
-    const head = ctx.peek();
-    const second = ctx.peekAhead(1);
-    if (
-      head?.type === "ident" &&
-      second?.type === "ident" &&
-      TEMP_SCOPE_WORDS.has(head.value) &&
-      TEMP_WORDS.has(second.value) &&
-      startsIntoTarget(ctx.peekAhead(2))
-    ) {
-      modifiers.push(head.value, second.value);
-      ctx.next(); // global / local
-      ctx.next(); // temp / temporary
-    } else if (head?.type === "ident" && TABLE_STORAGE_WORDS.has(head.value) && startsIntoTarget(second)) {
-      modifiers.push(head.value);
-      ctx.next(); // the storage word
-    }
-    ctx.eat("ident", "table"); // the optional noise word
-    return { name: ctx.parse(qualName), ...(modifiers.length > 0 && { modifiers }) };
-  },
-  { expected: '"into"', first: [{ type: "ident", value: "into" }] },
-);
+const intoClause = custom<SelectInto, SqlTokenType>((ctx) => {
+  ctx.parse(kw("into"));
+  const modifiers: string[] = [];
+  const head = ctx.peek();
+  const second = ctx.peekAhead(1);
+  if (
+    head?.type === "ident" &&
+    second?.type === "ident" &&
+    TEMP_SCOPE_WORDS.has(head.value) &&
+    TEMP_WORDS.has(second.value) &&
+    startsIntoTarget(ctx.peekAhead(2))
+  ) {
+    modifiers.push(head.value, second.value);
+    ctx.next(); // global / local
+    ctx.next(); // temp / temporary
+  } else if (head?.type === "ident" && TABLE_STORAGE_WORDS.has(head.value) && startsIntoTarget(second)) {
+    modifiers.push(head.value);
+    ctx.next(); // the storage word
+  }
+  ctx.eat("ident", "table"); // the optional noise word
+  return { name: ctx.parse(qualName), ...(modifiers.length > 0 && { modifiers }) };
+}, leadWord("into"));
 
 // PG's `opt_target_list`: after SELECT [ALL] the list may be empty —
 // `SELECT;`, `SELECT FROM t`, `SELECT 1 UNION SELECT` — while DISTINCT takes a
@@ -14747,19 +14675,16 @@ const valuesQuery = seq(skip(kw("values")), field("rows", sepBy(exprList, P(",")
 // `TABLE [ONLY] name [*]` / `TABLE ONLY (name)` — PG's `TABLE relation_expr`.
 // `table` is reserved, and no statement or clause that reaches a query reads
 // it there for anything else, so it opens this form wherever a query starts.
-const tableQuery = custom<TableQuery, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("table"));
-    const only = ctx.eat("ident", "only") !== null;
-    const parenthesised = only && ctx.eat("punc", "(") !== null;
-    const name = ctx.parse(qualName);
-    if (parenthesised) expectClose(ctx);
-    else if (!only) ctx.eat("op", "*"); // the inheritance star spells the default
-    return { kind: "tableCmd", name, ...(only && { only: true }), span: ctx.spanFrom(start) };
-  },
-  { expected: '"table"', first: [{ type: "ident", value: "table" }] },
-);
+const tableQuery = custom<TableQuery, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("table"));
+  const only = ctx.eat("ident", "only") !== null;
+  const parenthesised = only && ctx.eat("punc", "(") !== null;
+  const name = ctx.parse(qualName);
+  if (parenthesised) expectClose(ctx);
+  else if (!only) ctx.eat("op", "*"); // the inheritance star spells the default
+  return { kind: "tableCmd", name, ...(only && { only: true }), span: ctx.spanFrom(start) };
+}, leadWord("table"));
 
 // A set-op term: a plain SELECT core, a VALUES or TABLE query, or a
 // parenthesised query (which, being a full query, may carry a tail of its own
@@ -15105,22 +15030,19 @@ const mergeColumns = optional(insertColumnList);
 // PG's merge_insert: `INSERT [(cols)] [OVERRIDING … VALUE] VALUES (row)` or
 // `INSERT DEFAULT VALUES`. Unlike INSERT's, the source is one row, never a
 // query, so a `(` here is always the column list.
-const mergeInsert = custom<MergeAction, SqlTokenType>(
-  (ctx) => {
-    ctx.parse(kw("insert"));
-    if (ctx.is("ident", "default")) return { kind: "insert", columns: null, source: ctx.parse(defaultValues) };
-    const targets = ctx.parse(mergeColumns) ?? null;
-    const overriding = ctx.parse(insertOverriding) ?? null;
-    if (ctx.eat("ident", "values") === null) {
-      const open = insertRestOpen(targets !== null, overriding);
-      return croakExpected(ctx, `${open}"values"`);
-    }
-    const row = ctx.parse(insertValuesRow);
-    const named = targets === null ? { columns: null } : splitTargets(targets);
-    return { kind: "insert", ...named, ...(overriding && { overriding }), source: { kind: "values", rows: [row] } };
-  },
-  { expected: '"insert"', first: [{ type: "ident", value: "insert" }] },
-);
+const mergeInsert = custom<MergeAction, SqlTokenType>((ctx) => {
+  ctx.parse(kw("insert"));
+  if (ctx.is("ident", "default")) return { kind: "insert", columns: null, source: ctx.parse(defaultValues) };
+  const targets = ctx.parse(mergeColumns) ?? null;
+  const overriding = ctx.parse(insertOverriding) ?? null;
+  if (ctx.eat("ident", "values") === null) {
+    const open = insertRestOpen(targets !== null, overriding);
+    return croakExpected(ctx, `${open}"values"`);
+  }
+  const row = ctx.parse(insertValuesRow);
+  const named = targets === null ? { columns: null } : splitTargets(targets);
+  return { kind: "insert", ...named, ...(overriding && { overriding }), source: { kind: "values", rows: [row] } };
+}, leadWord("insert"));
 
 // The action after THEN, by the WHEN form: a NOT MATCHED row has no target row
 // to UPDATE or DELETE, and only it can INSERT one.
@@ -15138,61 +15060,55 @@ function mergeAction(ctx: ParseContext<SqlTokenType>, match: MergeWhen["match"])
   return croakExpected(ctx, `"update" or "delete" or "do nothing"`);
 }
 
-const mergeWhen = custom<MergeWhen, SqlTokenType>(
-  (ctx) => {
-    ctx.parse(kw("when"));
-    let match: MergeWhen["match"] = "matched";
-    if (ctx.eat("ident", "not") !== null) {
-      ctx.parse(kw("matched"));
-      match = "notMatched";
-      if (ctx.eat("ident", "by") !== null) {
-        if (ctx.eat("ident", "source") !== null) match = "notMatchedBySource";
-        else if (ctx.eat("ident", "target") === null) {
-          return croakExpected(ctx, `"source" or "target"`);
-        }
+const mergeWhen = custom<MergeWhen, SqlTokenType>((ctx) => {
+  ctx.parse(kw("when"));
+  let match: MergeWhen["match"] = "matched";
+  if (ctx.eat("ident", "not") !== null) {
+    ctx.parse(kw("matched"));
+    match = "notMatched";
+    if (ctx.eat("ident", "by") !== null) {
+      if (ctx.eat("ident", "source") !== null) match = "notMatchedBySource";
+      else if (ctx.eat("ident", "target") === null) {
+        return croakExpected(ctx, `"source" or "target"`);
       }
-    } else if (ctx.eat("ident", "matched") === null) {
-      return croakExpected(ctx, `"matched" or "not"`);
     }
-    const condition = ctx.eat("ident", "and") !== null ? ctx.parse(expression) : null;
-    ctx.parse(kw("then"));
-    return { match, condition, action: mergeAction(ctx, match) };
-  },
-  { expected: '"when"', first: [{ type: "ident", value: "when" }] },
-);
+  } else if (ctx.eat("ident", "matched") === null) {
+    return croakExpected(ctx, `"matched" or "not"`);
+  }
+  const condition = ctx.eat("ident", "and") !== null ? ctx.parse(expression) : null;
+  ctx.parse(kw("then"));
+  return { match, condition, action: mergeAction(ctx, match) };
+}, leadWord("when"));
 const mergeWhens = many(mergeWhen);
 const mergeReturning = optional(returningClause);
 
 // `MERGE INTO target [[AS] alias] USING source ON condition when_clause …`.
 // `using` and `on` are reserved, so neither alias reader takes them; the source
 // is a FROM item with its joins (joinTail), whose own ON belongs to a join.
-const mergeStmt = custom<Merge, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kwseq("merge", "into"));
-    const target = ctx.parse(relationExpr);
-    const alias = ctx.parse(asAlias);
-    ctx.parse(kw("using"));
-    const source = ctx.parse(joinTail);
-    ctx.parse(kw("on"));
-    const on = ctx.parse(expression);
-    if (!ctx.is("ident", "when")) return croakExpected(ctx, `"when"`);
-    const when = ctx.parse(mergeWhens);
-    const returning = ctx.parse(mergeReturning) ?? null;
-    return {
-      kind: "merge",
-      table: target.name,
-      ...(target.only && { only: true as const }),
-      alias,
-      source,
-      on,
-      when,
-      returning,
-      span: ctx.spanFrom(start),
-    };
-  },
-  { expected: '"merge"', first: [{ type: "ident", value: "merge" }] },
-);
+const mergeStmt = custom<Merge, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kwseq("merge", "into"));
+  const target = ctx.parse(relationExpr);
+  const alias = ctx.parse(asAlias);
+  ctx.parse(kw("using"));
+  const source = ctx.parse(joinTail);
+  ctx.parse(kw("on"));
+  const on = ctx.parse(expression);
+  if (!ctx.is("ident", "when")) return croakExpected(ctx, `"when"`);
+  const when = ctx.parse(mergeWhens);
+  const returning = ctx.parse(mergeReturning) ?? null;
+  return {
+    kind: "merge",
+    table: target.name,
+    ...(target.only && { only: true as const }),
+    alias,
+    source,
+    on,
+    when,
+    returning,
+    span: ctx.spanFrom(start),
+  };
+}, leadWord("merge"));
 
 // A DML statement, optionally led by a WITH prefix: `[WITH …]
 // SELECT|VALUES|TABLE|(…)|INSERT|UPDATE|DELETE|MERGE`. The CTE list can precede
@@ -15254,36 +15170,30 @@ const PREPARABLE_FIRST = dmlStatement.first();
 // `PREPARE TRANSACTION 'gid'` (two-phase commit) shares the lead word, and
 // `transaction` is unreserved, so a statement may be named it: the string after
 // the word tells the two apart, as in PG.
-const prepareStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("prepare"));
-    if (ctx.is("ident", "transaction") && peekOrReport(ctx, 1)?.type === "string") {
-      ctx.next(); // TRANSACTION
-      return { kind: "prepareTransaction", gid: sconstString(ctx), span: ctx.spanFrom(start) };
-    }
-    const name = ctx.parse(nameWord);
-    const types = optParenList(ctx, prepareTypes);
-    ctx.parse(kw("as"));
-    if (!matchesFirst(ctx.peek(), PREPARABLE_FIRST)) {
-      return croakExpected(ctx, PREPARABLE);
-    }
-    const query = ctx.parse(dmlStatement) as Prepare["query"];
-    return { kind: "prepare", name, types, query, span: ctx.spanFrom(start) };
-  },
-  { expected: '"prepare"', first: [{ type: "ident", value: "prepare" }] },
-);
+const prepareStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("prepare"));
+  if (ctx.is("ident", "transaction") && peekOrReport(ctx, 1)?.type === "string") {
+    ctx.next(); // TRANSACTION
+    return { kind: "prepareTransaction", gid: sconstString(ctx), span: ctx.spanFrom(start) };
+  }
+  const name = ctx.parse(nameWord);
+  const types = optParenList(ctx, prepareTypes);
+  ctx.parse(kw("as"));
+  if (!matchesFirst(ctx.peek(), PREPARABLE_FIRST)) {
+    return croakExpected(ctx, PREPARABLE);
+  }
+  const query = ctx.parse(dmlStatement) as Prepare["query"];
+  return { kind: "prepare", name, types, query, span: ctx.spanFrom(start) };
+}, leadWord("prepare"));
 
-const executeStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("execute"));
-    const name = ctx.parse(nameWord);
-    const args = optParenList(ctx, executeArgs);
-    return { kind: "execute", name, args, span: ctx.spanFrom(start) };
-  },
-  { expected: '"execute"', first: [{ type: "ident", value: "execute" }] },
-);
+const executeStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("execute"));
+  const name = ctx.parse(nameWord);
+  const args = optParenList(ctx, executeArgs);
+  return { kind: "execute", name, args, span: ctx.spanFrom(start) };
+}, leadWord("execute"));
 
 // --- EXPLAIN / ANALYZE / VACUUM ---
 //
@@ -15348,15 +15258,12 @@ const analyzeStmt = custom<Stmt, SqlTokenType>(
   { expected: '"analyze"', first: ANALYZE_WORDS.map((value) => ({ type: "ident" as const, value })) },
 );
 
-const vacuumStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("vacuum"));
-    const tail = maintenanceTail(ctx, [["full"], ["freeze"], ["verbose"], ANALYZE_WORDS]);
-    return { kind: "vacuum", ...tail, span: ctx.spanFrom(start) };
-  },
-  { expected: '"vacuum"', first: [{ type: "ident", value: "vacuum" }] },
-);
+const vacuumStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("vacuum"));
+  const tail = maintenanceTail(ctx, [["full"], ["freeze"], ["verbose"], ANALYZE_WORDS]);
+  return { kind: "vacuum", ...tail, span: ctx.spanFrom(start) };
+}, leadWord("vacuum"));
 
 // --- CHECKPOINT, CLUSTER and REINDEX ---
 //
@@ -15375,63 +15282,54 @@ function flagFreeName<T>(ctx: ParseContext<SqlTokenType>, rule: Rule<T, SqlToken
   return ctx.parse(rule);
 }
 
-const checkpointStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("checkpoint"));
-    return { kind: "checkpoint", span: ctx.spanFrom(start) };
-  },
-  { expected: '"checkpoint"', first: [{ type: "ident", value: "checkpoint" }] },
-);
+const checkpointStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("checkpoint"));
+  return { kind: "checkpoint", span: ctx.spanFrom(start) };
+}, leadWord("checkpoint"));
 
-const clusterStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("cluster"));
-    const parenthesised = ctx.is("punc", "(");
-    const options = parenthesised ? ctx.parse(utilityOptions) : legacyFlags(ctx, [["verbose"]]);
-    if (atStatementEnd(ctx)) return { kind: "cluster", options, span: ctx.spanFrom(start) };
-    const name = flagFreeName(ctx, qualName);
-    // The pre-8.3 `index ON table`, which only the unparenthesised form takes.
-    if (!parenthesised && name.length === 1 && ctx.eat("ident", "on") !== null) {
-      const table = flagFreeName(ctx, qualName);
-      return { kind: "cluster", options, table, index: name[0]!, span: ctx.spanFrom(start) };
-    }
-    if (ctx.eat("ident", "using") === null) return { kind: "cluster", options, table: name, span: ctx.spanFrom(start) };
-    return { kind: "cluster", options, table: name, index: flagFreeName(ctx, nameWord), span: ctx.spanFrom(start) };
-  },
-  { expected: '"cluster"', first: [{ type: "ident", value: "cluster" }] },
-);
+const clusterStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("cluster"));
+  const parenthesised = ctx.is("punc", "(");
+  const options = parenthesised ? ctx.parse(utilityOptions) : legacyFlags(ctx, [["verbose"]]);
+  if (atStatementEnd(ctx)) return { kind: "cluster", options, span: ctx.spanFrom(start) };
+  const name = flagFreeName(ctx, qualName);
+  // The pre-8.3 `index ON table`, which only the unparenthesised form takes.
+  if (!parenthesised && name.length === 1 && ctx.eat("ident", "on") !== null) {
+    const table = flagFreeName(ctx, qualName);
+    return { kind: "cluster", options, table, index: name[0]!, span: ctx.spanFrom(start) };
+  }
+  if (ctx.eat("ident", "using") === null) return { kind: "cluster", options, table: name, span: ctx.spanFrom(start) };
+  return { kind: "cluster", options, table: name, index: flagFreeName(ctx, nameWord), span: ctx.spanFrom(start) };
+}, leadWord("cluster"));
 
 const REINDEX_TARGETS = ["index", "table", "schema", "database", "system"] as const;
-const reindexStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("reindex"));
-    const options = ctx.is("punc", "(") ? ctx.parse(utilityOptions) : [];
-    const tok = ctx.peek();
-    const target = REINDEX_TARGETS.find((t) => tok?.type === "ident" && tok.value === t);
-    if (target === undefined) {
-      return ctx.croak(`Expected ${quoteList(REINDEX_TARGETS)} but found ${describeFound(tok)}`);
-    }
-    ctx.next();
-    const concurrently = ctx.eat("ident", "concurrently") !== null;
-    // INDEX and TABLE name a relation; SCHEMA names a schema; DATABASE and
-    // SYSTEM may name the current database, or leave it off.
-    let name: string[] | undefined;
-    if (target === "index" || target === "table") name = flagFreeName(ctx, qualName);
-    else if (target === "schema" || !atStatementEnd(ctx)) name = [flagFreeName(ctx, nameWord)];
-    return {
-      kind: "reindex",
-      options,
-      target,
-      ...(concurrently ? { concurrently: true as const } : {}),
-      ...(name === undefined ? {} : { name }),
-      span: ctx.spanFrom(start),
-    };
-  },
-  { expected: '"reindex"', first: [{ type: "ident", value: "reindex" }] },
-);
+const reindexStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("reindex"));
+  const options = ctx.is("punc", "(") ? ctx.parse(utilityOptions) : [];
+  const tok = ctx.peek();
+  const target = REINDEX_TARGETS.find((t) => tok?.type === "ident" && tok.value === t);
+  if (target === undefined) {
+    return ctx.croak(`Expected ${quoteList(REINDEX_TARGETS)} but found ${describeFound(tok)}`);
+  }
+  ctx.next();
+  const concurrently = ctx.eat("ident", "concurrently") !== null;
+  // INDEX and TABLE name a relation; SCHEMA names a schema; DATABASE and
+  // SYSTEM may name the current database, or leave it off.
+  let name: string[] | undefined;
+  if (target === "index" || target === "table") name = flagFreeName(ctx, qualName);
+  else if (target === "schema" || !atStatementEnd(ctx)) name = [flagFreeName(ctx, nameWord)];
+  return {
+    kind: "reindex",
+    options,
+    target,
+    ...(concurrently ? { concurrently: true as const } : {}),
+    ...(name === undefined ? {} : { name }),
+    span: ctx.spanFrom(start),
+  };
+}, leadWord("reindex"));
 
 // PG's ExplainableStmt, as far as this grammar parses it: a preparable statement
 // (the same set as PREPARE's), CREATE TABLE AS, CREATE MATERIALIZED VIEW,
@@ -15469,19 +15367,16 @@ function opensQuery(tok: Token<SqlTokenType> | null): boolean {
   return tok.type === "ident" && QUERY_WORDS.has(tok.value);
 }
 
-const explainStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("explain"));
-    const options =
-      ctx.is("punc", "(") && !opensQuery(peekOrReport(ctx, 1))
-        ? ctx.parse(utilityOptions)
-        : legacyFlags(ctx, [ANALYZE_WORDS, ["verbose"]]);
-    const statement = explainable(ctx);
-    return { kind: "explain", options, statement, span: ctx.spanFrom(start) };
-  },
-  { expected: '"explain"', first: [{ type: "ident", value: "explain" }] },
-);
+const explainStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("explain"));
+  const options =
+    ctx.is("punc", "(") && !opensQuery(peekOrReport(ctx, 1))
+      ? ctx.parse(utilityOptions)
+      : legacyFlags(ctx, [ANALYZE_WORDS, ["verbose"]]);
+  const statement = explainable(ctx);
+  return { kind: "explain", options, statement, span: ctx.spanFrom(start) };
+}, leadWord("explain"));
 
 // --- LOCK and CALL ---
 // Both lead words stay UNRESERVED, matched by value, as do the lock-mode words.
@@ -15516,35 +15411,29 @@ function parseLockMode(ctx: ParseContext<SqlTokenType>): LockMode {
   return "share";
 }
 
-const lockStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("lock"));
-    ctx.eat("ident", "table"); // optional TABLE noise word
-    const tables = ctx.parse(sepBy(relationExpr, P(",")));
-    let mode: LockMode | null = null;
-    if (ctx.eat("ident", "in") !== null) {
-      mode = parseLockMode(ctx);
-      ctx.parse(kw("mode"));
-    }
-    const nowait = ctx.eat("ident", "nowait") !== null;
-    return { kind: "lock", tables, mode, nowait, span: ctx.spanFrom(start) };
-  },
-  { expected: '"lock"', first: [{ type: "ident", value: "lock" }] },
-);
+const lockStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("lock"));
+  ctx.eat("ident", "table"); // optional TABLE noise word
+  const tables = ctx.parse(sepBy(relationExpr, P(",")));
+  let mode: LockMode | null = null;
+  if (ctx.eat("ident", "in") !== null) {
+    mode = parseLockMode(ctx);
+    ctx.parse(kw("mode"));
+  }
+  const nowait = ctx.eat("ident", "nowait") !== null;
+  return { kind: "lock", tables, mode, nowait, span: ctx.spanFrom(start) };
+}, leadWord("lock"));
 
 // CALL's arguments are a FROM call's — functionArg, not expression, so
 // `p(a => 1)` takes named arguments — and, as for a call, the list may be empty.
-const callStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("call"));
-    const name = ctx.parse(funcName);
-    const { args, variadic } = parseCallArgList(ctx);
-    return { kind: "callProcedure", name, args, ...(variadic && { variadic: true }), span: ctx.spanFrom(start) };
-  },
-  { expected: '"call"', first: [{ type: "ident", value: "call" }] },
-);
+const callStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("call"));
+  const name = ctx.parse(funcName);
+  const { args, variadic } = parseCallArgList(ctx);
+  return { kind: "callProcedure", name, args, ...(variadic && { variadic: true }), span: ctx.spanFrom(start) };
+}, leadWord("call"));
 
 // --- cursors: DECLARE / FETCH / MOVE / CLOSE ---
 //
@@ -15582,29 +15471,26 @@ function cursorOptions(ctx: ParseContext<SqlTokenType>): Pick<DeclareCursor, "bi
 }
 
 const QUERY_FIRST = query.first();
-const declareCursorStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("declare"));
-    const name = ctx.parse(nameWord);
-    const options = cursorOptions(ctx);
-    ctx.parse(kw("cursor"));
-    let hold: boolean | null = null;
-    if (ctx.is("ident", ["with", "without"])) {
-      hold = ctx.next()!.value === "with";
-      ctx.parse(kw("hold"));
-    }
-    ctx.parse(kw("for"));
-    // Checked up front, as PREPARE's body is, so a non-query body reports what
-    // DECLARE accepts rather than setOpQuery's narrower first set (no `with`).
-    if (!matchesFirst(ctx.peek(), QUERY_FIRST)) {
-      return croakExpected(ctx, `a query`);
-    }
-    const body = ctx.parse(query);
-    return { kind: "declare", name, ...options, hold, query: body, span: ctx.spanFrom(start) };
-  },
-  { expected: '"declare"', first: [{ type: "ident", value: "declare" }] },
-);
+const declareCursorStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("declare"));
+  const name = ctx.parse(nameWord);
+  const options = cursorOptions(ctx);
+  ctx.parse(kw("cursor"));
+  let hold: boolean | null = null;
+  if (ctx.is("ident", ["with", "without"])) {
+    hold = ctx.next()!.value === "with";
+    ctx.parse(kw("hold"));
+  }
+  ctx.parse(kw("for"));
+  // Checked up front, as PREPARE's body is, so a non-query body reports what
+  // DECLARE accepts rather than setOpQuery's narrower first set (no `with`).
+  if (!matchesFirst(ctx.peek(), QUERY_FIRST)) {
+    return croakExpected(ctx, `a query`);
+  }
+  const body = ctx.parse(query);
+  return { kind: "declare", name, ...options, hold, query: body, span: ctx.spanFrom(start) };
+}, leadWord("declare"));
 
 // A count: parseSignedInt's SignedIconst, as PG's fetch_args takes it.
 const startsCount = (ctx: ParseContext<SqlTokenType>): boolean =>
@@ -15667,15 +15553,12 @@ const cursorFetchStmt = (lead: "fetch" | "move") =>
 const fetchStmt = cursorFetchStmt("fetch");
 const moveStmt = cursorFetchStmt("move");
 
-const closeStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("close"));
-    const name = ctx.eat("ident", "all") !== null ? null : ctx.parse(nameWord);
-    return { kind: "close", name, span: ctx.spanFrom(start) };
-  },
-  { expected: '"close"', first: [{ type: "ident", value: "close" }] },
-);
+const closeStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("close"));
+  const name = ctx.eat("ident", "all") !== null ? null : ctx.parse(nameWord);
+  return { kind: "close", name, span: ctx.spanFrom(start) };
+}, leadWord("close"));
 
 // --- COPY ---
 //
@@ -15777,75 +15660,72 @@ function legacyCopyOption(ctx: ParseContext<SqlTokenType>): RelationOption {
   return { name, value, span: ctx.spanFrom(start) };
 }
 
-const copyStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("copy"));
-    const options: RelationOption[] = [];
-    let legacy = false;
-    // `COPY binary t` — but `COPY binary FROM …` copies a table named binary.
-    if (ctx.is("ident", "binary")) {
-      const next = peekOrReport(ctx, 1);
-      if (next?.type === "qident" || (next?.type === "ident" && !RESERVED.has(next.value))) {
-        options.push(copyWordOption(ctx, "format", "binary"));
-        legacy = true;
-      }
-    }
-    let table: string[] | null = null;
-    let columns: string[] | null = null;
-    let query: Copy["query"] = null;
-    if (ctx.eat("punc", "(") !== null) {
-      if (!matchesFirst(ctx.peek(), PREPARABLE_FIRST)) {
-        return croakExpected(ctx, PREPARABLE);
-      }
-      query = ctx.parse(dmlStatement) as Copy["query"];
-      expectClose(ctx);
-    } else {
-      table = ctx.parse(qualName);
-      columns = optParenList(ctx, aliasColumns); // non-empty, as PG's opt_column_list is
-    }
-    // A query can only be copied out.
-    let direction: Copy["direction"] = "to";
-    if (query === null && ctx.eat("ident", "from") !== null) direction = "from";
-    else if (ctx.eat("ident", "to") === null) {
-      const expected = query === null ? '"from" or "to"' : '"to"';
-      return croakExpected(ctx, expected);
-    }
-    const location = copyLocation(ctx, direction);
-    if (table !== null && (ctx.is("ident", "using") || ctx.is("ident", "delimiters"))) {
-      const at = ctx.position();
-      ctx.eat("ident", "using");
-      ctx.parse(kw("delimiters"));
-      options.push({ name: "delimiter", value: copyString(ctx), span: ctx.spanFrom(at) });
+const copyStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("copy"));
+  const options: RelationOption[] = [];
+  let legacy = false;
+  // `COPY binary t` — but `COPY binary FROM …` copies a table named binary.
+  if (ctx.is("ident", "binary")) {
+    const next = peekOrReport(ctx, 1);
+    if (next?.type === "qident" || (next?.type === "ident" && !RESERVED.has(next.value))) {
+      options.push(copyWordOption(ctx, "format", "binary"));
       legacy = true;
     }
-    const hasWith = ctx.eat("ident", "with") !== null;
-    if (ctx.is("punc", "(")) options.push(...ctx.parse(copyOptions));
-    else if (hasWith || isLegacyCopyWord(ctx.peek())) {
-      // A modern option without its parentheses lands here: point at them.
-      const tok = ctx.peek();
-      if (hasWith && tok !== null && !isLegacyCopyWord(tok) && !ctx.is("ident", "where") && !ctx.is("punc", ";")) {
-        return ctx.croak(`Expected "(" or a COPY option but found ${describeFound(tok)}`);
-      }
-      legacy = true;
-      while (isLegacyCopyWord(ctx.peek())) options.push(legacyCopyOption(ctx));
+  }
+  let table: string[] | null = null;
+  let columns: string[] | null = null;
+  let query: Copy["query"] = null;
+  if (ctx.eat("punc", "(") !== null) {
+    if (!matchesFirst(ctx.peek(), PREPARABLE_FIRST)) {
+      return croakExpected(ctx, PREPARABLE);
     }
-    const where = direction === "from" && ctx.is("ident", "where") ? ctx.parse(whereClause) : null;
-    return {
-      kind: "copy",
-      table,
-      columns,
-      query,
-      direction,
-      location,
-      options: options.length > 0 ? options : null,
-      where,
-      ...(legacy && { legacy: true as const }),
-      span: ctx.spanFrom(start),
-    };
-  },
-  { expected: '"copy"', first: [{ type: "ident", value: "copy" }] },
-);
+    query = ctx.parse(dmlStatement) as Copy["query"];
+    expectClose(ctx);
+  } else {
+    table = ctx.parse(qualName);
+    columns = optParenList(ctx, aliasColumns); // non-empty, as PG's opt_column_list is
+  }
+  // A query can only be copied out.
+  let direction: Copy["direction"] = "to";
+  if (query === null && ctx.eat("ident", "from") !== null) direction = "from";
+  else if (ctx.eat("ident", "to") === null) {
+    const expected = query === null ? '"from" or "to"' : '"to"';
+    return croakExpected(ctx, expected);
+  }
+  const location = copyLocation(ctx, direction);
+  if (table !== null && (ctx.is("ident", "using") || ctx.is("ident", "delimiters"))) {
+    const at = ctx.position();
+    ctx.eat("ident", "using");
+    ctx.parse(kw("delimiters"));
+    options.push({ name: "delimiter", value: copyString(ctx), span: ctx.spanFrom(at) });
+    legacy = true;
+  }
+  const hasWith = ctx.eat("ident", "with") !== null;
+  if (ctx.is("punc", "(")) options.push(...ctx.parse(copyOptions));
+  else if (hasWith || isLegacyCopyWord(ctx.peek())) {
+    // A modern option without its parentheses lands here: point at them.
+    const tok = ctx.peek();
+    if (hasWith && tok !== null && !isLegacyCopyWord(tok) && !ctx.is("ident", "where") && !ctx.is("punc", ";")) {
+      return ctx.croak(`Expected "(" or a COPY option but found ${describeFound(tok)}`);
+    }
+    legacy = true;
+    while (isLegacyCopyWord(ctx.peek())) options.push(legacyCopyOption(ctx));
+  }
+  const where = direction === "from" && ctx.is("ident", "where") ? ctx.parse(whereClause) : null;
+  return {
+    kind: "copy",
+    table,
+    columns,
+    query,
+    direction,
+    location,
+    options: options.length > 0 ? options : null,
+    where,
+    ...(legacy && { legacy: true as const }),
+    span: ctx.spanFrom(start),
+  };
+}, leadWord("copy"));
 
 // First-sets: the DDL and utility rules each dispatch on their own lead keyword;
 // dmlStatement owns `with`/`select`/`values`/`table`/`(`/`insert`/`update`/
