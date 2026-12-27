@@ -5,8 +5,7 @@
 // When a change fixes an item, delete its example here and move its README
 // bullet; add an example for each new parse-time bullet. An item that a
 // `PARSER_DIFFERENCES` entry already pins (a battery row, `$name`, `UESCAPE`,
-// `IGNORE NULLS`, BETWEEN's `COLLATE`, reloptions, COPY / utility options, the
-// empty aggregate signature, `COPY binary`, `VIRTUAL`) has no example here
+// `IGNORE NULLS`, BETWEEN's `COLLATE`, `COPY binary`, `VIRTUAL`) has no example here
 // unless it is a different form. The analysis-time items, the 63-byte
 // truncation, the `E'…'` error choice and the script items are left out:
 // PostgreSQL's raw parser can't tell them.
@@ -33,9 +32,6 @@ export const README_ACCEPTED_BUT_REJECTED = [
   "SELECT f(x)[1]",
   "SELECT ARRAY[1, 2][1]",
   "SELECT ARRAY(SELECT 1)[1]",
-  "SELECT f(a, *)",
-  "SELECT count(* ORDER BY a)",
-  "SELECT operator(x)",
   // The `at` and `similar` guards look only at the next token.
   "SELECT a + b at FROM t",
   "SELECT substring(a = b SIMILAR 'x' ESCAPE '#')",
@@ -45,14 +41,19 @@ export const README_ACCEPTED_BUT_REJECTED = [
   // Window frames PostgreSQL rejects.
   "SELECT sum(x) OVER (ROWS BETWEEN CURRENT ROW AND UNBOUNDED PRECEDING) FROM t",
   "SELECT sum(x) OVER (ROWS 1 FOLLOWING) FROM t",
-  // The empty USING () join list.
-  "SELECT * FROM a JOIN b USING ()",
-  // Impossible type modifiers.
+  // Type modifiers PostgreSQL's grammar doesn't take, one per sub-bullet.
   "SELECT x::int(4)",
-  // A whole-valued float where PostgreSQL wants an integer constant.
-  "CREATE TABLE p PARTITION OF t FOR VALUES WITH (MODULUS 4.0, REMAINDER 0)",
-  "CREATE TABLE p PARTITION OF t FOR VALUES WITH (MODULUS 4., REMAINDER 0)",
-  "SELECT '{1}'::int[5.]",
+  "SELECT x::boolean(1)",
+  "SELECT x::varchar(3, 4)",
+  "SELECT x::float(4, 2)",
+  "SELECT x::timestamp with time zone(3)",
+  "SELECT x::varchar(3.0)",
+  "SELECT x::numeric()",
+  // An index element that isn't a column, a call or a parenthesised expression.
+  "CREATE INDEX i ON t (d isnull)",
+  "CREATE INDEX i ON t (a + b)",
+  // UESCAPE with no string after it.
+  "SELECT U&'x' uescape FROM t",
   // Names PostgreSQL restricts.
   "SET TIME ZONE zone",
   "SET outer = 1",
@@ -61,11 +62,4 @@ export const README_ACCEPTED_BUT_REJECTED = [
   "CALL json_array()",
   "CREATE FUNCTION json_value() RETURNS int LANGUAGE sql AS 'select 1'",
   "SELECT x::xmlelement",
-  // CREATE INDEX IF NOT EXISTS with no index name.
-  "CREATE INDEX IF NOT EXISTS ON t (a)",
-  // CREATE OR REPLACE MATERIALIZED VIEW.
-  "CREATE OR REPLACE MATERIALIZED VIEW m AS SELECT 1",
-  // Publication and subscription WITH (…) lists take the general option shape.
-  "CREATE PUBLICATION p FOR ALL TABLES WITH (ns.name = 1)",
-  "CREATE SUBSCRIPTION s CONNECTION 'c' PUBLICATION p WITH (a = (1, 2))",
 ];

@@ -231,6 +231,7 @@ The tests check all three over the test corpora, both pg_dump files and a list o
 - **The generic ALTER.** `alterObject.action` is an `AlterObjectAction`: RENAME / OWNER / SET SCHEMA / DEPENDS ON EXTENSION, or a long-tail kind's own (`enable`, `disable`, `setStatistics`, `refreshVersion`, `setDefinition`, `addItems`, `dropItems`, the MAPPING forms, `definition`). `ifExists` is ALTER POLICY's and ALTER STATISTICS'.
 - **Rules and transforms.** A `createRule`'s `actions` is `[]` for `DO NOTHING`; each action is a query, `insert`, `update`, `delete` or `notify` node. `DROP TRANSFORM` is a `drop` with `names: []` and the transform's `type` and `language`, the pair a TRANSFORM `ObjectRef` holds.
 - **Action lists.** `alterTable`, `alterIndex`, `alterView`, `alterType` and `alterSequence` hold `actions`, never empty; an action that is a PostgreSQL statement of its own (a RENAME, SET SCHEMA, ATTACH PARTITION, DEPENDS ON EXTENSION, a sequence-options run, ALTER TYPE's ADD VALUE or SET (…)) stands alone there. ALTER TABLE's `addConstraint.constraint` is a `TableConstraint` or, for `UNIQUE | PRIMARY KEY USING INDEX i`, an `IndexConstraint`, which CREATE TABLE's `items` can't hold.
+- **Option lists.** An option entry is `{ namespace?, name, value }`. Each list takes what PostgreSQL's list of that kind takes: a `namespace` only in storage parameters (`WITH (toast.x = 1)`, `SET (…)`, `RESET (…)`), a value after `=` in storage parameters and in publication, subscription and constraint `WITH (…)` lists, and a value without `=` in `COPY` and utility options (`EXPLAIN (format json)`). A `star` value is `= *` in the first kinds, or a bare `*` in `COPY`; an `optionList` value (`force_null (a, 'b')`) is `COPY`'s alone, of words and strings. A `CREATE` / `ALTER DATABASE` option keeps every form.
 - **Implicit values.** A value PostgreSQL supplies for a left-out clause part is a node marked `implicit: true`, so it can be told from a written one. The only one is the count of 1 in a count-less `FETCH FIRST ROW ONLY` / `FETCH NEXT ROWS WITH TIES`: `{ kind: "number", value: 1, implicit: true }`. PostgreSQL gives that constant no location, so its span is the `ROW` / `ROWS` word, the real token standing where the count would be written. A written count, `FETCH FIRST 1 ROW ONLY` included, has no `implicit` key.
 - **Numbers.** A number is `{ kind: "number", value: number }`. It also gets a `raw?: string` holding the literal's text (`_` separators dropped, and the sign included where the grammar folds one in) when `value` alone loses something PostgreSQL reads from that text:
   - **Type and scale.** Every decimal literal except the plain digits `String(value)` gives back has `raw`. That covers every literal with a `.` or an exponent, which PostgreSQL types `numeric` rather than `integer` (`1/2` is `0` but `1.0/2` is `0.5`) and whose scale it keeps (`1.50`). So `1.0` gives `{ value: 1, raw: "1.0" }`, `5.` gives `{ value: 5, raw: "5." }`, `1e2` gives `{ value: 100, raw: "1e2" }`. Any other spelling `String(value)` doesn't give back keeps its text too, though PostgreSQL types it `integer`: `007` gives `{ value: 7, raw: "007" }`.
@@ -487,19 +488,23 @@ The grammar is deliberately more permissive than PostgreSQL in places. These inp
 - **Expression shapes PostgreSQL's grammar forbids:**
   - non-associative chains: `a LIKE b LIKE c`, `a IS DISTINCT FROM b IS NULL`;
   - `DEFAULT (a, b) OVERLAPS (c, d)` in a column `DEFAULT`;
-  - subscripting without parentheses: `f(x)[1]`, `ARRAY[1, 2][1]`, `ARRAY(SELECT …)[1]` (PostgreSQL requires `(f(x))[1]`);
-  - `f(a, *)` and `count(* ORDER BY a)`;
-  - `operator(x)` as an ordinary call in a select list.
+  - subscripting without parentheses: `f(x)[1]`, `ARRAY[1, 2][1]`, `ARRAY(SELECT …)[1]` (PostgreSQL requires `(f(x))[1]`).
 - **The `at` and `similar` guards look only at the next token**, so `SELECT a + b at FROM t` reads `at` as an alias, and `substring(a = b SIMILAR 'x' ESCAPE '#')` parses. PostgreSQL rejects both.
 - **Aliases:** AS_LABEL keywords other than `isnull` / `notnull` / `overlaps` (`day`, `over`, …) are accepted as bare aliases. `isnull`, `notnull` and `overlaps` are refused as bare aliases, but accepted as table aliases after `AS`.
 - **`IGNORE NULLS` / `RESPECT NULLS`** after a window function call (`lag(x) IGNORE NULLS OVER w`), which PostgreSQL 17's grammar doesn't have.
 - **A `COLLATE` in `BETWEEN`'s lower bound** (`a BETWEEN b COLLATE "C" AND c`), which PostgreSQL reads as a b_expr, where `COLLATE` can't appear. Parenthesise it there.
-- **Window frames PostgreSQL rejects:** `ROWS BETWEEN CURRENT ROW AND UNBOUNDED PRECEDING`, `ROWS 1 FOLLOWING`.
-- **The empty `USING ()` join list.**
-- **Impossible type modifiers:** `x::int(4)`.
-- **A whole-valued float where PostgreSQL wants an integer constant:** `MODULUS 4.0` or `MODULUS 4.` in a hash partition bound, `int[5.]`.
+- **Window frames PostgreSQL rejects** (`ROWS BETWEEN CURRENT ROW AND UNBOUNDED PRECEDING`, `ROWS 1 FOLLOWING`, and the other three cases PostgreSQL's grammar raises its own frame errors for). Kept on purpose: matching PostgreSQL's five messages costs more parser size than the check is worth, and each frame reads unambiguously.
+- **Type modifiers PostgreSQL's grammar doesn't take:**
+  - on a type that has none (`x::int(4)`, `boolean(1)`);
+  - more than one on a type that takes one (`varchar(3, 4)`, `float(4, 2)`);
+  - a precision after the zone clause (`timestamp with time zone(3)`), printed before it (`timestamp(3) with time zone`);
+  - a whole-valued float on a type that takes an integer (`varchar(3.0)`), printed as the integer (`varchar(3)`);
+  - an empty `()`, which is dropped (`x::numeric()` prints `x::numeric`).
+
+  Kept on purpose: checking modifiers type by type would cost parser size for spellings with one clear reading. They are printed as written, except in the last three cases.
+- **An index or EXCLUDE element that isn't a column, a call or a parenthesised expression** (`CREATE INDEX i ON t (d isnull)`, `CREATE INDEX i ON t (a + b)`). It is read as the expression and printed parenthesised, a spelling PostgreSQL takes. Kept on purpose: the check would cost parser size for input with one clear reading.
 - **Named parameters** such as `$name`. PostgreSQL only has positional ones (`$1`). @parser-kit/sql keeps `$name` for templated SQL.
-- **`UESCAPE` with no string after it:** `SELECT U&'x' uescape FROM t` reads `uescape` as an alias.
+- **`UESCAPE` with no string after it:** `SELECT U&'x' uescape FROM t` reads `uescape` as an alias. Kept on purpose: PostgreSQL's own message would cost parser size, and the alias reading is unambiguous.
 - **Names PostgreSQL restricts:**
   - `SET TIME ZONE` with a non-reserved keyword as the zone (`SET TIME ZONE zone`);
   - configuration parameter names that are `type_func_name` keywords (`SET outer = 1`, `SHOW authorization`);
@@ -507,12 +512,6 @@ The grammar is deliberately more permissive than PostgreSQL in places. These inp
 - **Column-name keywords as routine or type names.** PostgreSQL never takes a bare SQL/JSON or XML function name (`json_array`, `xmlelement`, …) as a `func_name` or a type name. Here those positions still take one: `CALL json_array()`, `CREATE FUNCTION json_value() …`, `x::xmlelement`. In an expression or a `FROM` item, the bare name followed by `(` is always the keyword form, as in PostgreSQL.
 - **An ordered-set aggregate's VARIADIC types that differ** (`a(VARIADIC int ORDER BY VARIADIC text)`). PostgreSQL wants the two the same type; this parser checks only that there is one VARIADIC aggregated argument.
 - **`none` as a role** in `OWNER TO`, `GRANT … TO` and the other role reads (`ALTER TABLE t OWNER TO none`). PostgreSQL's role specifier reserves it; `DROP ROLE` and `ALTER GROUP` refuse it here too.
-- **`CREATE INDEX IF NOT EXISTS ON t (…)`** with no index name.
-- **`CREATE OR REPLACE MATERIALIZED VIEW`.**
-- **An empty `()` aggregate signature** (`CREATE AGGREGATE agg () (…)`). PostgreSQL spells a zero-argument aggregate `(*)`.
-- **Publication and subscription `WITH (…)` lists** take the general option shape, so `ns.name` keys and parenthesised values parse. PostgreSQL's `definition` has neither.
-- **Storage parameter lists** (`CREATE TABLE … WITH (…)`) take the general option shape too, so `x -1`, `force_quote *` and `force_null (a, 'b')` parse. PostgreSQL's reloptions take only `name [= value]`.
-- **`COPY` and utility statement option lists** (`COPY … (…)`, `CLUSTER (…)`) take a qualified option name (`toast.x 1`) and numbers in a parenthesised value list (`list ('a', 2)`). PostgreSQL's take neither.
 - **PostgreSQL 18's `GENERATED ALWAYS AS (…) VIRTUAL`** columns parse (pagila's schema dump has one), though PostgreSQL 17 requires `STORED`. The PostgreSQL 18 spelling with neither keyword is rejected.
 
 Some errors PostgreSQL raises during analysis rather than parsing are also accepted:
@@ -537,6 +536,16 @@ Breaks since the first npm release are listed first, under the version that make
 
 - **Rejected:** a script whose `\copy … from stdin` (or `from stdout`) line isn't followed by rows ended by a `\.` line (`COPY data is not terminated`), since psql reads the rest of the script as its rows. Those lines used to parse as SQL.
 - **Printing:** `stringifyScript` prints an empty `\.` block after a `\copy … from stdin` item with no `data`, and throws a `TypeError` for `data` on any other meta-command.
+- **Rejected:** what PostgreSQL 17's grammar rejects:
+  - in an option list, what that list's PostgreSQL kind doesn't take: a value without `=` in a storage parameter list (`WITH (fillfactor 70)`) or a publication, subscription or constraint `WITH (…)`; a namespace (`ns.x`) outside storage parameters; `=` in `COPY` and utility options (`EXPLAIN (analyze = true)`); `*` and value lists outside `COPY`; numbers in a `COPY` value list (`list (1)`);
+  - a hash bound's `MODULUS` / `REMAINDER` other than an unsigned integer constant (`4.0`, `+4`, `-0`, `MODULUS = 4`), and an array bound other than an integer constant (`int[5.]`);
+  - an empty column list: `USING ()`, `PRIMARY KEY ()`, `UNIQUE ()`, `FOREIGN KEY ()`, `REFERENCES p ()`, `INCLUDE ()`, a view's, a CTE's or `GRANT`'s `()`;
+  - `CREATE INDEX IF NOT EXISTS` with no index name, and `CREATE OR REPLACE MATERIALIZED VIEW`;
+  - an empty aggregate signature (`CREATE AGGREGATE agg () (…)`);
+  - `*` in a call with another argument or an `ORDER BY` (`f(a, *)`, `f(*, a)`, `count(* ORDER BY a)`);
+  - `operator(x)` as a call where an operand starts (`SELECT operator(x)`): PostgreSQL reads `operator (` there as `OPERATOR(op)`. It stays a call in an index, exclusion, partition or statistics element and an `ON CONFLICT` target, and quoted or qualified (`"operator"(x)`, `s.operator(x)`);
+  - `()` inside `ROLLUP` / `CUBE` (it stays in `GROUPING SETS` and `GROUP BY`).
+- **Printing:** a `CREATE AGGREGATE` with no arguments and no `ORDER BY` always prints in the old style (`agg (BASETYPE = int, …)`); a hand-built one no longer prints `agg()`, which PostgreSQL has no spelling for.
 
 **In 0.3.0.**
 

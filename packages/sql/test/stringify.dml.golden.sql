@@ -262,21 +262,18 @@ COPY BINARY t FROM STDIN USING DELIMITERS ',' WITH (HEADER TRUE);
 -- COPY t FROM STDIN USING DELIMITERS ',' (format text)
 COPY t FROM STDIN USING DELIMITERS ',' WITH (FORMAT text);
 
--- COPY t TO STDOUT (format csv, "Odd" 'x', toast.x 1, list ('a', 2, -3, true), w true, n "true", s 'it''s')
+-- COPY t TO STDOUT (format csv, "Odd" 'x', n 1, list ('a', b, true), w true, n "true", s 'it''s')
 COPY t
 TO STDOUT
 WITH (
   FORMAT csv,
   "Odd" 'x',
-  TOAST.X 1,
-  LIST ('a', 2, -3, TRUE),
+  N 1,
+  LIST ('a', b, TRUE),
   W TRUE,
   N "true",
   S 'it''s'
 );
-
--- COPY binary t FROM STDIN (toast.header)
-COPY BINARY t FROM STDIN WITH (TOAST.HEADER);
 
 -- COPY binary t FROM STDIN (on_error ignore)
 COPY BINARY t FROM STDIN WITH (ON_ERROR ignore);
@@ -676,8 +673,8 @@ CLUSTER VERBOSE;
 -- CLUSTER (verbose false)
 CLUSTER (VERBOSE FALSE);
 
--- CLUSTER (x.verbose)
-CLUSTER (X.VERBOSE);
+-- CLUSTER (verbose)
+CLUSTER VERBOSE;
 
 -- CLUSTER t
 CLUSTER t;

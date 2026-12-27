@@ -89,8 +89,9 @@ ALTER VIEW v SET (security_barrier = TRUE), RESET (check_option);
 -- ALTER VIEW v SET SCHEMA s
 ALTER VIEW v SET SCHEMA s;
 
--- ALTER VIEW v SET (x = (1, 'b', on, true, -2), y = *, toast.z = "Off")
-ALTER VIEW v SET (x = (1, 'b', on, TRUE, -2), y = *, toast.z = "Off");
+-- ALTER VIEW v SET (x = 1, w = 'b', v = on, u = true, s = -2, y = *, toast.z = "Off")
+ALTER VIEW v
+  SET (x = 1, w = 'b', v = on, u = TRUE, s = -2, y = *, toast.z = "Off");
 
 -- ALTER MATERIALIZED VIEW mv ALTER COLUMN a SET STATISTICS -1, ALTER a SET STATISTICS DEFAULT, ALTER COLUMN a SET STORAGE MAIN, ALTER a SET STORAGE DEFAULT
 ALTER MATERIALIZED VIEW mv
@@ -662,8 +663,8 @@ CREATE OR REPLACE AGGREGATE agg(*) (SFUNC = f, STYPE = int8, INITCOND = 0);
 -- CREATE AGGREGATE agg (BASETYPE = int, SFUNC = f, STYPE = int)
 CREATE AGGREGATE agg (BASETYPE = int, SFUNC = f, STYPE = int);
 
--- CREATE AGGREGATE agg () (HYPOTHETICAL, SFUNC = f, STYPE = int)
-CREATE AGGREGATE agg() (HYPOTHETICAL, SFUNC = f, STYPE = int);
+-- CREATE AGGREGATE agg (int) (HYPOTHETICAL, SFUNC = f, STYPE = int)
+CREATE AGGREGATE agg(int) (HYPOTHETICAL, SFUNC = f, STYPE = int);
 
 -- CREATE AGGREGATE a(int ORDER BY int) (SFUNC = f, STYPE = int)
 CREATE AGGREGATE a(int ORDER BY int) (SFUNC = f, STYPE = int);
@@ -722,8 +723,8 @@ CREATE TRANSFORM FOR int LANGUAGE sql
 -- CREATE OPERATOR CLASS c FOR TYPE int USING btree AS FUNCTION 1 left(int, int)
 CREATE OPERATOR CLASS c FOR TYPE int USING btree AS FUNCTION 1 "left"(int, int);
 
--- CREATE AGGREGATE agg () ("Odd" = f, SFUNC = f, STYPE = int)
-CREATE AGGREGATE agg() ("Odd" = f, SFUNC = f, STYPE = int);
+-- CREATE AGGREGATE agg (SFUNC = f, STYPE = int, "Odd" = f)
+CREATE AGGREGATE agg (SFUNC = f, STYPE = int, "Odd" = f);
 
 -- ALTER AGGREGATE agg(int) RENAME TO agg2
 ALTER AGGREGATE agg(int) RENAME TO agg2;
