@@ -5428,9 +5428,9 @@ const genericPrefix = {
 // an index, exclusion, partition or statistics element (`func_expr_windowless`,
 // and an ON CONFLICT target's) or a FETCH FIRST count (a c_expr): there it is a
 // call, and since all of those reach `expression` here, each records its first
-// token in `elementLead`. The
-// one spelling read the other way round is `operator(<op>)`: always the
-// operator here, so `operator(*)` in those elements, a call to PG, is rejected.
+// token in `elementLead`. The one spelling read the other way round is
+// `operator(<op>)`: always the operator here, so `operator(*)` in those
+// elements, a call to PG, is rejected.
 // The `(` is a plain peek, which reading `operator` as an alias or a call
 // would do too; anything further goes through peekOrReport.
 //
