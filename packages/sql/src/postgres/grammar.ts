@@ -6755,24 +6755,22 @@ function parseWithData(ctx: ParseContext<SqlTokenType>): boolean | null {
   return true;
 }
 
-// `([namespace.]name [[=] value], …)` — PG's generic option list: the storage
-// parameters of `CREATE TABLE … WITH (…)`, and the same shape its index, view,
-// COPY, EXPLAIN, ALTER TABLE SET/RESET and partition-bound options take, which
-// is why it is a shared rule rather than local to CREATE TABLE. Both halves of
-// the value are optional: a bare name is a boolean option set to true
-// (`security_barrier`), and the `=` may be left out (`MODULUS 4`, `FORMAT csv`).
-// That makes `WITH (fillfactor 70)` legal here although PG's reloption grammar
-// wants the `=`; one shape for every list is the trade. The same goes for the
-// `toast.` namespace, which only reloptions take, and for COPY's `*` and list
-// values. (RESET's values-free form is PG's to police too: its grammar takes the
-// same list and rejects a value only in analysis.) A constraint's index
-// parameters refuse the namespace afterwards (see parseIndexParams).
+// `(name [value], …)` — PG's option lists, one reader for all of them, told by
+// a kind (OPT_* below) which shape its PG list has: reloptions (the storage
+// parameters of `CREATE TABLE … WITH (…)`, index, view and tablespace options,
+// ALTER … SET / RESET) take a `toast.` namespace and need `=` before a value;
+// definition lists (publications, subscriptions, a constraint's index
+// parameters) the same without the namespace; utility options (EXPLAIN,
+// VACUUM, …) and COPY's take no `=`; only COPY's take a bare `*` and a list of
+// words. A bare name is a boolean option set to true (`security_barrier`).
+// RESET's values-free form is PG's to police too: its grammar takes the same
+// list and rejects a value only in analysis, which parseResetOptions does.
 //
 // Option names are PG's ColLabel, so a reserved word is a name here too
 // (`EXPLAIN (ANALYZE)`, COPY's `NULL '…'`). A word value may also be reserved
 // (`= on`), and `true`/`false` are read as booleans, as they are everywhere.
 // A list whose entries are not parenthesised (CREATE DATABASE's `WITH OWNER = x
-// TEMPLATE t0`) can reuse `relationOption`, the single entry — all but its
+// TEMPLATE t0`) reads one entry at a time with `optionEntry` — all but its
 // two-word `CONNECTION LIMIT`, which PG's grammar special-cases too.
 function optionName(ctx: ParseContext<SqlTokenType>): string {
   const tok = ctx.peek();
@@ -7707,13 +7705,11 @@ function parseRoleSpec(ctx: ParseContext<SqlTokenType>): RoleName {
   return tok?.type === "qident" && ROLE_KEYWORDS.has(name) ? { name: name as QuotedRole["name"], quoted: true } : name;
 }
 
-// One CREATE DATABASE option: the entry `relationOption` parses inside a
-// parenthesised `WITH (…)` list, or PG's two-word `CONNECTION LIMIT [=] n`,
-// which it cannot (see optionName). Reusing the entry takes its shape whole, so
-// the namespace form and the `*` and list values pass here too, as PG's grammar
-// would not have them; one shape for every list is the trade relationOption
-// already makes. So is a lone `CONNECTION = n`, read as an ordinary option
-// named `connection`. The list has no delimiter, so it runs while a name leads:
+// One CREATE DATABASE option: an `optionEntry` of the loosest kind, or PG's
+// two-word `CONNECTION LIMIT [=] n`, which it cannot read (see optionName). The
+// loose kind lets the namespace form and the `*` and list values pass here, as
+// PG's createdb_opt_item would not have them; tightening them is left out. So is
+// a lone `CONNECTION = n`, read as an ordinary option named `connection`. The list has no delimiter, so it runs while a name leads:
 // an unreserved word or a quoted one, as PG's own option names are IDENT bar a
 // few — and bar the words that lead ALTER DATABASE's other actions, which are
 // keywords to PG and never an option's name. OWNER is an option name, but never
@@ -11282,10 +11278,8 @@ function alterPolicyRest(ctx: ParseContext<SqlTokenType>, start: Position): Stmt
   return { kind: "alterPolicy", name, table, ...parsePolicyClauses(ctx), span: ctx.spanFrom(start) };
 }
 
-// An optional `WITH (option, …)`, PG's opt_definition. It is read as a
-// relation's options are, so what PG's definition lacks (the `ns.name` form, an
-// entry with a value but no `=`, a list value) passes here too: the
-// one-shape-for-every-list trade relationOption already makes.
+// An optional `WITH (option, …)`, PG's opt_definition: `name [= value]`, with
+// no namespace and no list value (definitionOptions).
 function parseOptDefinition(ctx: ParseContext<SqlTokenType>): { options?: RelationOption[] } {
   return ctx.eat("ident", "with") !== null ? { options: ctx.parse(definitionOptions) } : {};
 }
@@ -15296,10 +15290,9 @@ const executeStmt = custom<Stmt, SqlTokenType>(
 //
 // The lead words are matched by value. `analyze` (and `analyse`) is reserved
 // already, as in PG; `explain` and `vacuum` stay names everywhere but a
-// statement's head. The parenthesised options are relationOptions as it stands:
-// PG's utility option list is `name [value]`, a shape that rule takes (along
-// with the `=`, the `namespace.` prefix and the `*` and list values this list
-// does not need, the trade that rule's comment describes).
+// statement's head. The parenthesised options are PG's utility option list,
+// `name [value]`, read by utilityOptions: no `=`, no namespace, no `*` or list
+// value.
 
 // The unparenthesised flags, in PG's fixed order: each a set of spellings, read
 // at most once, as a bare option. `verbose` and `freeze` are names elsewhere,
@@ -15688,7 +15681,7 @@ const closeStmt = custom<Stmt, SqlTokenType>(
 // --- COPY ---
 //
 // `copy`, `program`, `stdin` and `stdout` stay UNRESERVED, matched by value; so
-// do the option names, which relationOptions reads as any word. A `(` straight
+// do the option names, which copyOptions reads as any word. A `(` straight
 // after COPY opens a query (PG has no parenthesised table name here); the query
 // goes through dmlStatement, as PREPARE's body does.
 //

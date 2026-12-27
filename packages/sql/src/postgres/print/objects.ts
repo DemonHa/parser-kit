@@ -322,11 +322,9 @@ const routine = (
     body !== undefined && routineBody(body),
   );
 
-// `bare` writes the name unquoted whatever `identifierQuote` says, for the
-// legacy form's first entry, which must open with an unquoted word.
 // `bare` is the old-style form's first entry, which the grammar reads only as
-// an unquoted name: written as parsed, upper-cased only when ASCII, as the
-// lexer folds only ASCII back.
+// an unquoted name: written unquoted whatever `identifierQuote` says, as
+// parsed, and upper-cased only when ASCII, as the lexer folds only ASCII back.
 const aggregateOption = (o: AggregateOption, bare = false): Doc => {
   const name = bare ? (/^[a-z_][a-z0-9_$]*$/.test(o.name) ? kw(o.name.toUpperCase()) : o.name) : wordName(o.name);
   return o.value === null ? name : [name, " = ", o.value.kind === "type" ? typeName(o.value.type) : expr(o.value.expr)];

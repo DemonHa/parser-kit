@@ -15930,6 +15930,17 @@ describe("PostgreSQL 10a: rejecting what PostgreSQL 17's grammar rejects", () =>
     }
   });
 
+  it("prints a hand-built no-argument aggregate in the old style, never as agg()", () => {
+    const base = postgres.parse("CREATE AGGREGATE agg (int) (HYPOTHETICAL, SFUNC = f)")[0] as any;
+    const built = (options: unknown[]) => postgres.stringify({ ...base, args: [], options } as Stmt);
+    const [hypothetical, sfunc] = base.options;
+    // A first entry with no value, a reserved one and a quoted one: no PG spelling,
+    // printed as they are.
+    expect(built([hypothetical, sfunc])).toBe("CREATE AGGREGATE agg (HYPOTHETICAL, SFUNC = f);");
+    expect(built([{ ...sfunc, name: "select" }])).toBe("CREATE AGGREGATE agg (SELECT = f);");
+    expect(built([{ ...sfunc, name: "Odd" }, sfunc])).toBe("CREATE AGGREGATE agg (Odd = f, SFUNC = f);");
+  });
+
   it("takes * in a call only alone, with no other argument or ORDER BY", () => {
     for (const sql of [
       "SELECT f(a, *)",
@@ -15985,6 +15996,17 @@ describe("PostgreSQL 10a: rejecting what PostgreSQL 17's grammar rejects", () =>
       "CREATE STATISTICS s ON operator(a), b FROM t",
     ]) {
       ok(sql);
+    }
+    // The call reading is the element's first token's alone: inside the element
+    // and after it, `operator (` is the OPERATOR spelling again, as in PG.
+    for (const sql of [
+      "CREATE INDEX i ON t (lower(operator(x)))",
+      "CREATE INDEX i ON t ((operator(x)))",
+      "CREATE INDEX i ON t (a) WHERE operator(y)",
+      "CREATE TABLE t (a int) PARTITION BY RANGE ((operator(a)))",
+      "CREATE STATISTICS s ON (operator(a)), b FROM t",
+    ]) {
+      no(sql, /Expected an operator/);
     }
   });
 

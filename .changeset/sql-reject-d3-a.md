@@ -6,7 +6,7 @@ Reject more of what PostgreSQL 17's grammar rejects:
 
 - **Option lists** now take what PostgreSQL's list of each kind takes.
   - Storage parameters (`WITH (…)`, `SET (…)`, `RESET (…)`, an opclass's `(…)`) need `=` before a value and take no list value.
-  - Publication, subscription and constraint `WITH (…)` lists take no namespace either.
+  - Publication, subscription and constraint `WITH (…)` lists take the same rule, and no namespace.
   - `COPY` and utility options (`EXPLAIN`, `VACUUM`, `ANALYZE`, `CLUSTER`, `REINDEX`) take no `=` and no namespace.
   - Only `COPY` takes a bare `*` and a value list, and its list holds words and strings only.
 - **A hash partition bound's `MODULUS` / `REMAINDER`** must be an unsigned integer constant (no `4.0`, `+4`, `-0` or `MODULUS = 4`). An array bound must be an integer constant (no `int[5.]`).
