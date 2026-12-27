@@ -7225,7 +7225,7 @@ function createTableRest(ctx: ParseContext<SqlTokenType>, start: Position, modif
   ctx.parse(kw("table"));
   // attempt() so a typo'd `IF NOT EXIST` backtracks to try a table name rather
   // than hard-committing — the vector the farthest-failure test exploits.
-  const ifNotExists = ctx.parse(optional(attempt(kwseq("if", "not", "exists")))) !== null;
+  const ifNotExists = ctx.parse(ifNotExistsWords) !== null;
   const name = ctx.parse(qualName);
   // `CREATE TABLE name [storage clauses] AS query [WITH [NO] DATA]`. A storage
   // clause straight after the name can only lead into AS: the classic form
@@ -7609,7 +7609,7 @@ function parseRestartValue(ctx: ParseContext<SqlTokenType>): Extract<SequenceOpt
 const createSequenceRest = custom<Stmt, SqlTokenType>((ctx) => {
   const start = ctx.position();
   ctx.parse(kw("sequence"));
-  const ifNotExists = ctx.parse(optional(attempt(kwseq("if", "not", "exists")))) !== null;
+  const ifNotExists = ctx.parse(ifNotExistsWords) !== null;
   const name = ctx.parse(qualName);
   return { kind: "createSequence", ifNotExists, name, options: parseSequenceOptions(ctx), span: ctx.spanFrom(start) };
 }, leadWord("sequence"));
@@ -7987,7 +7987,7 @@ function parseViewBody(
   modifiers: string[] = [],
   recursive = false,
 ): Stmt {
-  const ifNotExists = materialized && ctx.parse(optional(attempt(kwseq("if", "not", "exists")))) !== null;
+  const ifNotExists = materialized && ctx.parse(ifNotExistsWords) !== null;
   const name = ctx.parse(qualName);
   const columns = recursive ? parseColumnNames(ctx) : ctx.is("punc", "(") ? ctx.parse(columnList) : null;
   const accessMethod = materialized && ctx.eat("ident", "using") !== null ? ctx.parse(nameWord) : null;
@@ -8946,7 +8946,7 @@ function parseTriggerEvent(ctx: ParseContext<SqlTokenType>): TriggerEvent {
   if (ctx.eat("ident", "delete") !== null) return { event: "delete", columns: null };
   if (ctx.eat("ident", "truncate") !== null) return { event: "truncate", columns: null };
   if (ctx.eat("ident", "update") !== null) {
-    const columns = ctx.eat("ident", "of") !== null ? ctx.parse(sepBy(nameWord, P(","))) : null;
+    const columns = ctx.eat("ident", "of") !== null ? ctx.parse(nonEmptyColumnNames) : null;
     return { event: "update", columns };
   }
   return croakExpected(ctx, `"insert", "update", "delete" or "truncate"`);
@@ -11353,7 +11353,7 @@ function alterPublicationRest(ctx: ParseContext<SqlTokenType>, start: Position):
   return { kind: "alterPublication", name, action, span: ctx.spanFrom(start) };
 }
 
-const publicationNames = sepBy(nameWord, P(","));
+const publicationNames = nonEmptyColumnNames;
 
 function createSubscriptionRest(ctx: ParseContext<SqlTokenType>): Stmt {
   const start = ctx.position();
@@ -13970,7 +13970,7 @@ function parseTableSample(ctx: ParseContext<SqlTokenType>): TableSample {
 // once an alias has been read: PG's grammar has no alias-less spelling of it,
 // and a bare `t (a, b)` is a table-function call (see tableRef). As with the
 // shared `columnList`, the list must name at least one column, as PG's does.
-const aliasColumns = sepBy(nameWord, P(","));
+const aliasColumns = nonEmptyColumnNames;
 function parseAliasClause(ctx: ParseContext<SqlTokenType>): { alias: string | null; columns: string[] | null } {
   const alias = ctx.parse(asAlias);
   if (alias === null || !ctx.is("punc", "(")) return { alias, columns: null };
@@ -14563,7 +14563,7 @@ const cteSearch = seq(
     oneOf(kw("depth"), kw("breadth")).map((n) => n.value as "depth" | "breadth"),
   ),
   skip(kwseq("first", "by")),
-  field("by", sepBy(nameWord, P(","))),
+  field("by", nonEmptyColumnNames),
   skip(kw("set")),
   field("set", nameWord),
 ).map(({ order, by, set }): CteSearch => ({ order, by, set }));
@@ -14573,7 +14573,7 @@ const cteSearch = seq(
 const cycleMarkValue = oneOf(numberLit, stringLit, bitStringLit, hexStringLit, boolLit, nullLit).describe("a constant");
 const cteCycle = seq(
   skip(kw("cycle")),
-  field("columns", sepBy(nameWord, P(","))),
+  field("columns", nonEmptyColumnNames),
   skip(kw("set")),
   field("set", nameWord),
   field(
@@ -15204,7 +15204,7 @@ function legacyFlags(ctx: ParseContext<SqlTokenType>, flags: readonly (readonly 
 
 const ANALYZE_WORDS = ["analyze", "analyse"] as const;
 // The column list may not be empty, as columnList's may not: PG's `opt_name_list`.
-const targetColumns = sepBy(nameWord, P(","));
+const targetColumns = nonEmptyColumnNames;
 const maintenanceTarget = custom<MaintenanceTarget, SqlTokenType>(
   (ctx) => ({ name: ctx.parse(qualName), columns: optParenList(ctx, targetColumns) }),
   { expected: qualName.expected(), first: qualName.first() },
