@@ -210,7 +210,7 @@ describe("prefixed literals", () => {
 
 describe("numbers", () => {
   it("read integers, decimals and exponents, and 0x / 0b literals", () => {
-    expect(lex("1 1.5 1. .5 1e3 1.5E-3 1e+3")).toEqual([
+    expect(lex("1 1.5 1. .5 1e3 1.5E-3 1e+3 1e-3 1.e3 1.e+3")).toEqual([
       "number 1",
       "number 1.5",
       "number 1.",
@@ -218,6 +218,9 @@ describe("numbers", () => {
       "number 1e3",
       "number 1.5E-3",
       "number 1e+3",
+      "number 1e-3",
+      "number 1.e3",
+      "number 1.e+3",
     ]);
     expect(lex("0x1F 0b101")).toEqual(["hexstring 1F", "bitstring 101"]);
   });
@@ -274,6 +277,7 @@ describe("numbers", () => {
     expect(lex("select .5")).toEqual(["ident select", "number .5"]);
     expect(lex("a and .5")).toEqual(["ident a", "ident and", "number .5"]);
     expect(lex("t. 1e3")).toEqual(["ident t", "punc .", "number 1e3"]);
+    // server-check
     expect(lex("(a).5")).toEqual(["punc (", "ident a", "punc )", "number .5"]);
     // server-check
     expect(lex("t .5")).toEqual(["ident t", "number .5"]);

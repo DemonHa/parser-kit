@@ -27,7 +27,7 @@ export const LEXER_CASES: string[] = [
   "select X'41' '42', b'1' '0', 'a' N'b', 'a' _utf8mb4'b'",
   "select _utf8mb4'x', _binary X'41', n'nat', x'4142', B'101'",
   // Numbers and names.
-  "select 1, 1.5, 1., .5, 1e3, 1.5E-3, 1e+3, 0x1F, 0b101",
+  "select 1, 1.5, 1., .5, 1e3, 1.5E-3, 1e+3, 1e-3, 1.e3, 1.e+3, 0x1F, 0b101",
   "select 1e, 1ea, 0X01, 0xg, 1abc, 123abc",
   "select t.1col, t.123, t.1e3, t. 1e3, (a).5",
   "select .5, a and .5",

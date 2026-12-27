@@ -267,9 +267,9 @@ const readExponent = (stream: InputStream): string => {
 // word is a name; and a `.` that touches a name is the qualifier's dot, not the
 // start of `.5`.
 //
-// Every look-ahead stops at the token being read (its run of name characters,
-// or a few characters), so lexing stays linear on long unspaced runs such as
-// `1+1+1…`.
+// Every look-ahead stops at the run of name characters starting here (or a few
+// characters), and the tokens that follow read the rest of that run, so lexing
+// stays linear on long unspaced runs such as `1+1+1…`.
 const numberReader = readers.custom<MysqlTokenType>("number", {
   startsWith: "0123456789.",
   display: "a number",
@@ -284,8 +284,9 @@ const numberReader = readers.custom<MysqlTokenType>("number", {
     if (last?.type === "punc" && last.value === "." && touches(last, stream)) {
       return { value: readWhile(stream, isNamePart), type: "ident" };
     }
-    // The run of name characters this token starts: the whole token when it is
-    // a name or a prefixed literal, and its digits (and exponent) otherwise.
+    // The run of name characters starting here. A name or a prefixed literal
+    // reads all of it; a number ends at its digits, or at its exponent, and the
+    // next token reads the rest (`1e3abc`).
     const run = lookAhead(stream, isNamePart);
     const prefixed = /^0(x[0-9a-fA-F]+|b[01]+)$/.exec(run);
     if (prefixed) {
