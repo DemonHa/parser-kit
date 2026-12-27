@@ -244,6 +244,12 @@ describe("numbers", () => {
     expect(lex("1e3.5 0x1.5")).toEqual(["number 1e3", "number .5", "hexstring 1", "number .5"]);
   });
 
+  it("croak on a fraction followed by an `e` with no exponent", () => {
+    // server-check: MySQL's scanner requires a digit after `e` there, so
+    // `SELECT 1.5e` is an error rather than `1.5 AS e`.
+    for (const sql of ["1.5e", "1.ea", "1.5e+x", ".5e", "1.5E-"]) croaks(sql, /Invalid number/);
+  });
+
   it("read what follows a name and a dot as a name, when they touch", () => {
     expect(lex("t.1col t.123 t.1e3")).toEqual([
       "ident t",
@@ -271,6 +277,8 @@ describe("numbers", () => {
     // server-check
     expect(lex("t.x'41'")).toEqual(["ident t", "punc .", "ident x", "string 41"]);
     expect(lex("t.n'a'")).toEqual(["ident t", "punc .", "ident n", "string a"]);
+    // server-check: after any dot that touches it, not only one after a name.
+    expect(lex("1 .x'41'")).toEqual(["number 1", "punc .", "ident x", "string 41"]);
   });
 
   it("keep numbers where the dot doesn't touch a name", () => {

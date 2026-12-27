@@ -216,13 +216,13 @@ const stringReader = (flags: MysqlLexFlags) =>
 
 // `N'…'` (a national string), `X'…'` (hex digits, an even count) and `b'…'`
 // (binary digits). Each falls through to a name when no quote follows, and
-// right after a name and a dot.
+// right after a dot that touches it (`t.x'41'`), as MySQL's scanner reads it.
 const prefixedLiteral = (flags: MysqlLexFlags) =>
   readers.custom<MysqlTokenType>("nstring", {
     startsWith: "NnXxBb",
     display: "a string",
     read: (stream, ctx: LexContext) => {
-      // Right after a name and a dot, the letter is a name (`t.x'41'`).
+      // Right after a dot that touches it, the letter is a name (`t.x'41'`).
       const last = ctx.lastToken;
       if (last?.type === "punc" && last.value === "." && touches(last, stream)) return null;
       const lead = lookAhead(stream, () => true, 2);
@@ -252,20 +252,27 @@ const prefixedLiteral = (flags: MysqlLexFlags) =>
 
 const readDigits = (stream: InputStream) => readWhile(stream, isDigit);
 
-/** An exponent (`e3`, `E-3`, `e+3`) if one follows, else "" with nothing read. Looks at most 3 characters ahead. */
+/**
+ * After a fraction, its exponent if one follows (`e3`, `E-3`, `e+3`), else "".
+ * An `e` with no valid exponent there is an error, as in MySQL's scanner:
+ * `1.5e` is not `1.5 AS e`. Looks at most 3 characters ahead.
+ */
 const readExponent = (stream: InputStream): string => {
   const [e, sign, digit] = lookAhead(stream, () => true, 3);
   if (e !== "e" && e !== "E") return "";
   if (isDigit(sign ?? "")) return stream.next() + readDigits(stream);
   if ((sign === "+" || sign === "-") && isDigit(digit ?? "")) return consume(stream, 2) + readDigits(stream);
-  return "";
+  const at = stream.position();
+  stream.next();
+  return stream.croak("Invalid number: an exponent needs digits", at, stream.position());
 };
 
 // Decimals (`12`, `1.5`, `1.`, `.5`, `1e3`), `0x…` and `0b…` literals (lowercase
 // prefixes only), and the digit-led names MySQL allows (`1abc`, `0X1`, `1e`).
-// Right after a name and a dot that touch it (`t.1col`, `t.123`), a digit-led
-// word is a name; and a `.` that touches a name is the qualifier's dot, not the
-// start of `.5`.
+// Right after a dot that touches it (`t.1col`, `t.123`), a digit-led word is a
+// name; and a `.` that touches a name is the qualifier's dot, not the start of
+// `.5`. (A dot before a digit is punctuation only after a name, so in practice
+// the first rule applies after a name and a dot.)
 //
 // Every look-ahead stops at the run of name characters starting here (or a few
 // characters), and the tokens that follow read the rest of that run, so lexing
