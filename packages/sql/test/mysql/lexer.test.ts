@@ -385,6 +385,19 @@ describe("operators and punctuation", () => {
   });
 });
 
+describe("lexing time", () => {
+  // SECURITY.md: time superlinear in input length is a bug. A number's
+  // look-ahead must stop at the number, not run on through `1+1+1…`.
+  it("stays linear on long unspaced runs of numbers and operators", () => {
+    for (const unit of ["1+", "1e+", "+.", "1.", "0x1+", "1e3a+"]) {
+      const text = unit.repeat(40_000);
+      const started = performance.now();
+      lex(text);
+      expect(performance.now() - started, unit).toBeLessThan(2000);
+    }
+  });
+});
+
 describe("lexer pairs", () => {
   it("are built once per pair of lexing flags", () => {
     expect(createMysqlLexer({ ansiQuotes: true, noBackslashEscapes: false })).toBe(createMysqlLexer(ANSI));

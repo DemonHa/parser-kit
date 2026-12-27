@@ -250,15 +250,26 @@ const prefixedLiteral = (flags: MysqlLexFlags) =>
 
 // --- numbers ---
 
-// The characters a number, or the digit-led name it turns out to be, can span.
-const isNumberChar = (char: string) => isNamePart(char) || char === "." || char === "+" || char === "-";
-const DECIMAL = /^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/;
+const readDigits = (stream: InputStream) => readWhile(stream, isDigit);
+
+/** An exponent (`e3`, `E-3`, `e+3`) if one follows, else "" with nothing read. Looks at most 3 characters ahead. */
+const readExponent = (stream: InputStream): string => {
+  const [e, sign, digit] = lookAhead(stream, () => true, 3);
+  if (e !== "e" && e !== "E") return "";
+  if (isDigit(sign ?? "")) return stream.next() + readDigits(stream);
+  if ((sign === "+" || sign === "-") && isDigit(digit ?? "")) return consume(stream, 2) + readDigits(stream);
+  return "";
+};
 
 // Decimals (`12`, `1.5`, `1.`, `.5`, `1e3`), `0x…` and `0b…` literals (lowercase
 // prefixes only), and the digit-led names MySQL allows (`1abc`, `0X1`, `1e`).
 // Right after a name and a dot that touch it (`t.1col`, `t.123`), a digit-led
 // word is a name; and a `.` that touches a name is the qualifier's dot, not the
 // start of `.5`.
+//
+// Every look-ahead stops at the token being read (its run of name characters,
+// or a few characters), so lexing stays linear on long unspaced runs such as
+// `1+1+1…`.
 const numberReader = readers.custom<MysqlTokenType>("number", {
   startsWith: "0123456789.",
   display: "a number",
@@ -266,28 +277,37 @@ const numberReader = readers.custom<MysqlTokenType>("number", {
     const last = ctx.lastToken;
     if (stream.peek() === ".") {
       if ((last?.type === "ident" || last?.type === "qident") && touches(last, stream)) return null;
-      const match = DECIMAL.exec(lookAhead(stream, isNumberChar));
-      return match ? consume(stream, match[0].length) : null;
+      const lead = lookAhead(stream, () => true, 2);
+      if (!isDigit(lead[1] ?? "")) return null;
+      return stream.next() + readDigits(stream) + readExponent(stream);
     }
     if (last?.type === "punc" && last.value === "." && touches(last, stream)) {
       return { value: readWhile(stream, isNamePart), type: "ident" };
     }
-    const ahead = lookAhead(stream, isNumberChar);
-    const prefixed = /^0(x[0-9a-fA-F]+|b[01]+)/.exec(ahead);
-    if (prefixed && !isNamePart(ahead[prefixed[0].length] ?? "")) {
+    // The run of name characters this token starts: the whole token when it is
+    // a name or a prefixed literal, and its digits (and exponent) otherwise.
+    const run = lookAhead(stream, isNamePart);
+    const prefixed = /^0(x[0-9a-fA-F]+|b[01]+)$/.exec(run);
+    if (prefixed) {
       consume(stream, 2);
-      return {
-        value: consume(stream, prefixed[0].length - 2),
-        type: prefixed[1]![0] === "x" ? "hexstring" : "bitstring",
-      };
+      return { value: consume(stream, run.length - 2), type: prefixed[1]![0] === "x" ? "hexstring" : "bitstring" };
     }
-    const decimal = DECIMAL.exec(ahead)![0];
-    // A run of digits followed by a name character is a name (`1abc`, `1e`);
-    // once there is a fraction or an exponent, the number ends there (`1e3abc`).
-    if (/^\d+$/.test(decimal) && isNamePart(ahead[decimal.length] ?? "")) {
-      return { value: readWhile(stream, isNamePart), type: "ident" };
+    const exponent = /^(\d+)([eE])(\d*)/.exec(run);
+    if (exponent && exponent[3] !== "") {
+      // `1e3`, and `1e3abc` (the number ends at its exponent).
+      return consume(stream, exponent[0].length);
     }
-    return consume(stream, decimal.length);
+    if (exponent && exponent[0] === run) {
+      // `1e`, a name, unless a signed exponent follows: `1e+3`.
+      const [sign, digit] = lookAhead(stream, () => true, run.length + 2).slice(run.length);
+      if ((sign === "+" || sign === "-") && isDigit(digit ?? ""))
+        return consume(stream, run.length + 1) + readDigits(stream);
+    }
+    if (!/^\d+$/.test(run)) return { value: consume(stream, run.length), type: "ident" };
+    // Digits, then a fraction and an exponent if they follow: `1.5`, `1.`, `1.e3`.
+    let value = consume(stream, run.length);
+    if (stream.peek() === ".") value += stream.next() + readDigits(stream);
+    return value + readExponent(stream);
   },
 });
 
