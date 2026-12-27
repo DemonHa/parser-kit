@@ -7707,13 +7707,14 @@ function parseRoleSpec(ctx: ParseContext<SqlTokenType>): RoleName {
 
 // One CREATE DATABASE option: an `optionEntry` of the loosest kind, or PG's
 // two-word `CONNECTION LIMIT [=] n`, which it cannot read (see optionName). The
-// loose kind lets the namespace form and the `*` and list values pass here, as
-// PG's createdb_opt_item would not have them; tightening them is left out. So is
-// a lone `CONNECTION = n`, read as an ordinary option named `connection`. The list has no delimiter, so it runs while a name leads:
-// an unreserved word or a quoted one, as PG's own option names are IDENT bar a
-// few — and bar the words that lead ALTER DATABASE's other actions, which are
-// keywords to PG and never an option's name. OWNER is an option name, but never
-// before TO, which is reserved and so no value.
+// loose kind lets the namespace form and the `*` and list values pass here,
+// though PG's createdb_opt_item would not have them, and so does a lone
+// `CONNECTION = n`, read as an ordinary option named `connection`. The list has
+// no delimiter, so it runs while a name leads: an unreserved word or a quoted
+// one, as PG's own option names are IDENT bar a few — and bar the words that
+// lead ALTER DATABASE's other actions, which are keywords to PG and never an
+// option's name. OWNER is an option name, but never before TO, which is
+// reserved and so no value.
 export const DATABASE_ACTION_WORDS: ReadonlySet<string> = new Set(["rename", "set", "reset", "refresh"]);
 function isDatabaseOptionStart(ctx: ParseContext<SqlTokenType>): boolean {
   const tok = ctx.peek();
@@ -8951,15 +8952,10 @@ const routineRef = custom<RoutineRef, SqlTokenType>(
 );
 
 // An aggregate name and its required `(*)` / `(type, …)` signature, which PG
-// never lets be empty: a zero-argument aggregate is spelled `(*)`.
+// never lets be empty (parseAggregateSignature refuses the `()`).
 const aggregateRef = custom<{ name: string[]; signature: DropSignature }, SqlTokenType>(
   (ctx) => {
     const name = ctx.parse(funcName);
-    const close = ctx.peekAhead(1);
-    if (ctx.is("punc", "(") && close?.type === "punc" && close.value === ")") {
-      ctx.next(); // "("
-      ctx.croak(`Expected "*" or a function argument but found ${describeFound(close)}`);
-    }
     return { name, signature: parseAggregateSignature(ctx, refFunctionArgs) };
   },
   { expected: "a name", first: [{ type: "ident" }, { type: "qident" }] },
