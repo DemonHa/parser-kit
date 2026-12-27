@@ -22,6 +22,8 @@ export const README_NOT_YET_SUPPORTED = [
 
 /** README "Accepted, but PostgreSQL rejects": @parser-kit/sql accepts these, PostgreSQL 17 rejects them. */
 export const README_ACCEPTED_BUT_REJECTED = [
+  // An ordered-set aggregate's VARIADIC types that differ.
+  "DROP AGGREGATE a(VARIADIC int ORDER BY VARIADIC text)",
   // `none` as a role in OWNER TO, GRANT … TO and the other role reads.
   "ALTER TABLE t OWNER TO none",
   // Expression shapes PostgreSQL's grammar forbids.

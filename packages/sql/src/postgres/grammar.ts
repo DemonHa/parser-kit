@@ -1148,7 +1148,8 @@ export type CreateTablespace = {
   span: Span;
 };
 
-// One `CREATE ROLE` option, in written order. A `flag` folds each attribute's
+// One `CREATE ROLE` option, in written order (ALTER ROLE takes them too, bar
+// IN ROLE and ADMIN; its `role` is ALTER's undocumented USER). A `flag` folds each attribute's
 // `NO`-prefixed spelling into `value: false`; `password` is null for `PASSWORD
 // NULL`, and `encrypted` marks the (PG-ignored) `ENCRYPTED` noise word.
 export type RoleOption =
@@ -8809,7 +8810,9 @@ function hasOrderByAhead(ctx: ParseContext<SqlTokenType>): boolean {
 
 // `( [arg, …] ORDER BY arg, … )`, PG's aggr_args with ORDER BY. As in PG's
 // makeOrderedSetArgs, a VARIADIC last direct argument needs exactly one
-// VARIADIC aggregated argument of the same type.
+// VARIADIC aggregated argument. PG also wants the two types equal after
+// normalising names (`int` is `integer`); this reader doesn't normalise, so it
+// leaves the type check to PG and accepts a mismatch.
 function parseOrderedSetSignature(ctx: ParseContext<SqlTokenType>, allowDefault: boolean): DropSignature {
   const start = ctx.position();
   ctx.next(); // "("
@@ -8825,12 +8828,7 @@ function parseOrderedSetSignature(ctx: ParseContext<SqlTokenType>, allowDefault:
   expectClose(ctx);
   const last = args[args.length - 1];
   if (last?.mode === "variadic") {
-    const only = orderBy[0];
-    const same =
-      orderBy.length === 1 &&
-      only?.mode === "variadic" &&
-      JSON.stringify(stripTypeSpan(only.type)) === JSON.stringify(stripTypeSpan(last.type));
-    if (!same) {
+    if (orderBy.length !== 1 || orderBy[0]!.mode !== "variadic") {
       ctx.croak(
         "an ordered-set aggregate with a VARIADIC direct argument must have one VARIADIC aggregated argument of the same data type",
         start,
@@ -8840,7 +8838,6 @@ function parseOrderedSetSignature(ctx: ParseContext<SqlTokenType>, allowDefault:
   }
   return { star: false, args, orderBy };
 }
-const stripTypeSpan = ({ span: _, ...type }: ColType): Omit<ColType, "span"> => type;
 
 type RoutineRef = { name: string[]; signature: DropSignature | null };
 

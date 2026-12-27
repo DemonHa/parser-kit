@@ -722,6 +722,7 @@ describe("PostgreSQL ALTER TABLE action lists and IF [NOT] EXISTS", () => {
     expect(() => postgres.parse("ALTER frobnicate t;")).toThrow(
       expectsKeys(
         [
+          "group",
           "table",
           "schema",
           "domain",
@@ -18750,7 +18751,14 @@ describe("PostgreSQL role and routine long tail", () => {
     const variadic =
       /an ordered-set aggregate with a VARIADIC direct argument must have one VARIADIC aggregated argument of the same data type/;
     expect(bad("CREATE AGGREGATE a(VARIADIC int ORDER BY int) (sfunc = f, stype = int);")).toThrow(variadic);
-    expect(bad("DROP AGGREGATE a(VARIADIC int ORDER BY VARIADIC text);")).toThrow(variadic);
+    // Synonyms are the same type to PostgreSQL, which compares normalised names.
+    expect(
+      plain("CREATE AGGREGATE a(VARIADIC int ORDER BY VARIADIC integer) (sfunc = f, stype = int)").orderBy,
+    ).toHaveLength(1);
+    expect(
+      plain("DROP AGGREGATE a(VARIADIC float ORDER BY VARIADIC double precision)").signatures[0].orderBy,
+    ).toHaveLength(1);
+    expect(bad("DROP AGGREGATE a(VARIADIC int ORDER BY int, int);")).toThrow(variadic);
     for (const sql of [
       "CREATE AGGREGATE a(int ORDER BY int) (SFUNC = f, STYPE = int);",
       "DROP AGGREGATE a(int, text ORDER BY int, int), b(ORDER BY int);",
@@ -18808,6 +18816,144 @@ describe("PostgreSQL role and routine long tail", () => {
     expect(postgres.stringify(postgres.parse(sql)[0]!, { width: 80 })).toBe(
       "CREATE TRANSFORM FOR int LANGUAGE sql\n  (\n    FROM SQL WITH FUNCTION some_long_function_name(internal),\n    TO SQL WITH FUNCTION another_long_name(internal)\n  );",
     );
+  });
+
+  it("reads each README example of this PR as a whole node", () => {
+    const cases: [string, unknown][] = [
+      [
+        "ALTER ROLE r USER u",
+        {
+          kind: "alterRole",
+          user: false,
+          name: "r",
+          action: { kind: "options", options: [{ kind: "role", roles: ["u"] }] },
+        },
+      ],
+      [
+        "CREATE FUNCTION f() RETURNS int LANGUAGE sql SUPPORT s AS 'select 1'",
+        {
+          kind: "createFunction",
+          orReplace: false,
+          name: ["f"],
+          args: [],
+          returns: { kind: "type", setof: false, type: { name: ["int"], args: [], array: false } },
+          options: [
+            { kind: "language", name: "sql" },
+            { kind: "support", name: ["s"] },
+            { kind: "as", parts: ["select 1"] },
+          ],
+        },
+      ],
+      [
+        "CREATE FUNCTION f() RETURNS int LANGUAGE plpgsql TRANSFORM FOR TYPE int AS 'x'",
+        {
+          kind: "createFunction",
+          orReplace: false,
+          name: ["f"],
+          args: [],
+          returns: { kind: "type", setof: false, type: { name: ["int"], args: [], array: false } },
+          options: [
+            { kind: "language", name: "plpgsql" },
+            { kind: "transform", types: [{ name: ["int"], args: [], array: false }] },
+            { kind: "as", parts: ["x"] },
+          ],
+        },
+      ],
+      [
+        "CREATE AGGREGATE a (int ORDER BY int) (sfunc = f, stype = int)",
+        {
+          kind: "createAggregate",
+          orReplace: false,
+          name: ["a"],
+          star: false,
+          args: [{ mode: null, name: null, type: { name: ["int"], args: [], array: false }, defaultValue: null }],
+          orderBy: [{ mode: null, name: null, type: { name: ["int"], args: [], array: false }, defaultValue: null }],
+          options: [
+            { name: "sfunc", value: { kind: "type", type: { name: ["f"], args: [], array: false } } },
+            { name: "stype", value: { kind: "type", type: { name: ["int"], args: [], array: false } } },
+          ],
+        },
+      ],
+      [
+        "COMMENT ON AGGREGATE a (int ORDER BY int) IS 'x'",
+        {
+          kind: "comment",
+          objectType: "aggregate",
+          name: ["a"],
+          signature: {
+            star: false,
+            args: [{ mode: null, name: null, type: { name: ["int"], args: [], array: false }, defaultValue: null }],
+            orderBy: [{ mode: null, name: null, type: { name: ["int"], args: [], array: false }, defaultValue: null }],
+          },
+          comment: "x",
+        },
+      ],
+      [
+        "ALTER EXTENSION e ADD AGGREGATE a (int ORDER BY int)",
+        {
+          kind: "alterExtension",
+          name: "e",
+          action: {
+            kind: "add",
+            object: {
+              objectType: "aggregate",
+              name: ["a"],
+              signature: {
+                star: false,
+                args: [{ mode: null, name: null, type: { name: ["int"], args: [], array: false }, defaultValue: null }],
+                orderBy: [
+                  { mode: null, name: null, type: { name: ["int"], args: [], array: false }, defaultValue: null },
+                ],
+              },
+            },
+          },
+        },
+      ],
+      [
+        "COMMENT ON FUNCTION left(text, int) IS 'x'",
+        {
+          kind: "comment",
+          objectType: "function",
+          name: ["left"],
+          signature: {
+            star: false,
+            args: [
+              { mode: null, name: null, type: { name: ["text"], args: [], array: false }, defaultValue: null },
+              { mode: null, name: null, type: { name: ["int"], args: [], array: false }, defaultValue: null },
+            ],
+          },
+          comment: "x",
+        },
+      ],
+      [
+        "GRANT EXECUTE ON FUNCTION left(text, int) TO r",
+        {
+          kind: "grant",
+          privileges: [{ name: "execute", columns: null }],
+          on: {
+            objectType: "function",
+            names: [["left"]],
+            inSchema: null,
+            signatures: [
+              {
+                star: false,
+                args: [
+                  { mode: null, name: null, type: { name: ["text"], args: [], array: false }, defaultValue: null },
+                  { mode: null, name: null, type: { name: ["int"], args: [], array: false }, defaultValue: null },
+                ],
+              },
+            ],
+          },
+          grantees: ["r"],
+          withGrantOption: false,
+        },
+      ],
+      [
+        "CREATE LANGUAGE l HANDLER s.select",
+        { kind: "createLanguage", orReplace: false, name: "l", handler: ["s", "select"] },
+      ],
+    ];
+    for (const [sql, node] of cases) expect(plain(sql)).toEqual(node);
   });
 
   it("keeps support and transform unreserved as names", () => {
