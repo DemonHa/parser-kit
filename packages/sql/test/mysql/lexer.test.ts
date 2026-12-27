@@ -190,14 +190,15 @@ describe("strings", () => {
     croaks(`"ab`, /Unterminated quoted identifier/, ANSI);
   });
 
-  it("join adjacent plain strings, across any whitespace", () => {
-    expect(lex("'a' 'b'")).toEqual(["string ab"]);
+  it("read adjacent strings as separate tokens: the grammar joins them, as MySQL's does", () => {
+    // MySQL joins adjacent strings in its grammar (`text_literal`), not its
+    // scanner, so contexts that take one string reject `'a' 'b'`.
+    expect(lex("'a' 'b'")).toEqual(["string a", "string b"]);
     // oracle: strings: adjacent strings join across a newline
-    expect(lex("'a'\n  \"c\"")).toEqual(["string ac"]);
-    // The joined string spans every piece, across lines.
-    const [joined] = all(createMysqlLexer(DEFAULT).lexer.tokenize(createInputStream("'a'\n  'c' x")));
-    expect(joined!.position).toEqual({ start: { row: 1, col: 0 }, end: { row: 2, col: 5 } });
-    expect(lex("N'a' 'b'")).toEqual(["nstring ab"]);
+    expect(lex("'a'\n  \"c\"")).toEqual(["string a", "string c"]);
+    const [first] = all(createMysqlLexer(DEFAULT).lexer.tokenize(createInputStream("'a'\n  'c' x")));
+    expect(first!.position).toEqual({ start: { row: 1, col: 0 }, end: { row: 1, col: 3 } });
+    expect(lex("N'a' 'b'")).toEqual(["nstring a", "string b"]);
   });
 
   it("join nothing else", () => {

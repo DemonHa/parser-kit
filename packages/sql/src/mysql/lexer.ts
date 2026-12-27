@@ -50,7 +50,6 @@ export interface MysqlLexFlags {
 // --- character classes ---
 
 const WHITESPACE = /[ \t\n\r\f\v]/;
-const isSpace = (char: string) => WHITESPACE.test(char);
 const isDigit = (char: string) => char >= "0" && char <= "9";
 const isHexDigit = (char: string) => /^[0-9a-fA-F]$/.test(char);
 // MySQL's unquoted name characters: ASCII letters, digits, `$` and `_`, and
@@ -196,33 +195,13 @@ const readStringBody = (stream: InputStream, quote: string, escapes: boolean, st
   }
 };
 
-/**
- * The plain strings that follow, joined on: MySQL reads `'a' 'b'` (any
- * whitespace between) as `'ab'`. Only a plain `'…'` (or `"…"` without
- * ANSI_QUOTES) continues one; a comment between ends it.
- */
-const readContinuation = (stream: InputStream, flags: MysqlLexFlags, start: Position): string => {
-  let value = "";
-  for (;;) {
-    stream.snapshot();
-    readWhile(stream, isSpace);
-    const next = stream.peek();
-    if (next !== "'" && (next !== '"' || flags.ansiQuotes)) {
-      stream.reload();
-      return value;
-    }
-    value += readStringBody(stream, next, !flags.noBackslashEscapes, start);
-  }
-};
-
 const stringReader = (flags: MysqlLexFlags) =>
   readers.custom<MysqlTokenType>("string", {
     startsWith: flags.ansiQuotes ? "'" : `'"`,
     display: "a string",
     read: (stream) => {
       const start = stream.position();
-      const value = readStringBody(stream, stream.peek(), !flags.noBackslashEscapes, start);
-      return value + readContinuation(stream, flags, start);
+      return readStringBody(stream, stream.peek(), !flags.noBackslashEscapes, start);
     },
   });
 
@@ -242,8 +221,7 @@ const prefixedLiteral = (flags: MysqlLexFlags) =>
       const start = stream.position();
       const letter = stream.next().toLowerCase();
       if (letter === "n") {
-        const value = readStringBody(stream, "'", !flags.noBackslashEscapes, start);
-        return { value: value + readContinuation(stream, flags, start), type: "nstring" };
+        return { value: readStringBody(stream, "'", !flags.noBackslashEscapes, start), type: "nstring" };
       }
       stream.next(); // opening quote
       const body = readWhile(stream, (char) => char !== "'");

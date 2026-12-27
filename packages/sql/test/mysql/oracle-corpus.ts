@@ -244,12 +244,12 @@ export const ORACLE_ROWS: OracleRow[] = [
 
   // --- Strings ---
   // MySQL joins adjacent strings in its grammar (`text_literal`), not its
-  // scanner, so its digest keeps two literals; the lexer's join reads the same.
+  // scanner, so its digest keeps two literals, as the lexer's tokens do.
   {
     sql: "SELECT 'a'\n  \"c\"",
     expect: "accepted",
     digest: "SELECT ? ?",
-    lexer: tokens("ident SELECT", "string ac"),
+    lexer: tokens("ident SELECT", "string a", "string c"),
     note: "strings: adjacent strings join across a newline",
   },
   {
