@@ -8,7 +8,7 @@ Parse the role and routine long tail:
 - `ALTER ROLE … [WITH] USER role, …` (undocumented in PostgreSQL), as the same `role` option CREATE ROLE's `ROLE` / `USER` give, printed as `USER` in ALTER.
 - `CURRENT_USER`, `SESSION_USER` and `CURRENT_ROLE` in `DROP ROLE` / `USER` / `GROUP`.
 - `SUPPORT fn` (CREATE FUNCTION, ALTER FUNCTION / PROCEDURE / ROUTINE) and `TRANSFORM FOR TYPE t, …` (CREATE FUNCTION / PROCEDURE), as new `support` and `transform` function options.
-- Ordered-set aggregate signatures, `a(int ORDER BY int)`, wherever an aggregate is named, as a new optional `orderBy` on `DropSignature`, `createAggregate` and `alterAggregate`. PostgreSQL's VARIADIC rule for them is checked.
+- Ordered-set aggregate signatures, `a(int ORDER BY int)`, wherever an aggregate is named, as a new optional `orderBy` on `DropSignature`, `createAggregate` and `alterAggregate`. A VARIADIC direct argument needs exactly one VARIADIC aggregated argument, as PostgreSQL requires; differing types are not checked.
 - A routine name PostgreSQL takes though it reserves the word elsewhere (`left`, `join`, …), and any word after a routine name's dot (`pg_catalog.left`), wherever a routine is named.
 - Any word after the dot in a `HANDLER` / `VALIDATOR` / `INLINE` name or a `SUPPORT` name (`HANDLER s.select`).
 
