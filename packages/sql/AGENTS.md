@@ -37,6 +37,16 @@ internals and grammar-authoring gotchas.
   `dispatchFirst`), each generic over the dialect's token type.
   `test/shared-lexer.test.ts`, `test/shared-print.test.ts` and
   `test/shared-grammar.test.ts` pin their contracts.
+- `src/mysql/` — the MySQL dialect, unexported until it ships; `lexer.ts` so
+  far. It reads MySQL 8.4 / 8.0 tokens for each pair of lexing flags
+  (ANSI_QUOTES, NO_BACKSLASH_ESCAPES); versioned comments (`/*!NNNNN … */`)
+  lex their content as SQL through a lexer mode. The parse stream folds unquoted
+  names' ASCII letters so keywords match exactly (quoted names keep their case), and `rawName(token)` gives a name
+  back as written (MySQL table names can be case-sensitive). `test/mysql/`
+  holds its tests: `lexer.test.ts` (one describe per reader; `// server-check`
+  marks behaviour taken from MySQL's manual or source, to confirm against a
+  server), `lexer-cases.ts` and `lexer-reference.test.ts` (the lexer on
+  the published core 0.3.1).
 - `src/postgres/` — the PostgreSQL dialect: `lexer.ts` (tokens, folding,
   strings, psql script lexers), `grammar.ts` (AST types, reserved words, the
   Pratt table, one rule per statement, the two root grammars), `ast.ts` (the
@@ -122,7 +132,9 @@ internals and grammar-authoring gotchas.
 
 Only `build/`, `src/` and the changelog are published (`files` in `package.json`), plus the files npm always adds; CI's Package
 job (`../../scripts/verify-packages.sh`) fails if tests, benches, goldens or
-fixtures reach the tarball.
+fixtures reach the tarball. `src/mysql` and `build/*/mysql` are left out of
+`files` until the MySQL dialect ships, and the same job fails if any of them
+reaches the tarball.
 
 ## Rules
 
@@ -134,7 +146,8 @@ fixtures reach the tarball.
   the root grammars) stays internal: export it from the dialect's `index.ts`
   only on purpose. A new dialect gets its own directory, a subpath in
   `package.json` `exports` and `typesVersions`, and a check in
-  `scripts/verify-packages.sh`.
+  `scripts/verify-packages.sh`. MySQL's directory exists before its subpath,
+  which is added when the dialect ships.
 - **New AST fields are optional and left out when absent**, so trees for input
   that doesn't use the construct stay byte-identical (see the README's AST
   conventions).

@@ -79,6 +79,8 @@
   "files": [
     "build",
     "src",
+    "!src/mysql",
+    "!build/*/mysql",
     "CHANGELOG.md"
   ],
   "publishConfig": {
