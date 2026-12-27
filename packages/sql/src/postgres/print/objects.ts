@@ -10,11 +10,13 @@
 //
 // CREATE FOREIGN TABLE takes CREATE TABLE's elements and partition bounds,
 // printed by the tables family's element printers.
-import { type Doc, group, indent, join, line } from "@parser-kit/core/print";
+import { type Doc, group, indent, join, line, softline } from "@parser-kit/core/print";
 import type {
   AggregateOption,
   AlterDomainAction,
+  AlterObjectAction,
   AlterPublicationAction,
+  AlterSequenceAction,
   AlterSubscriptionAction,
   AlterTypeAction,
   AlterViewAction,
@@ -32,9 +34,11 @@ import type {
   RelationOption,
   RoleName,
   RoutineBody,
+  RuleAction,
   Stmt,
+  TransformFunction,
 } from "../ast";
-import { DATABASE_ACTION_WORDS, RESERVED } from "../grammar";
+import { DATABASE_ACTION_WORDS } from "../grammar";
 import { commaList, ident, kw, lastText, parenList, parens, qualified, quoted, str, words } from "./context";
 import { bExpr, expr } from "./expr";
 import { columnDefinition, printQuery } from "./query";
@@ -43,7 +47,9 @@ import {
   alterConfig,
   alterGenericOptions,
   argName,
+  collationName,
   commonAlterAction,
+  configTarget,
   functionArg,
   genericOptions,
   objectRef,
@@ -180,12 +186,46 @@ const alterTypeAction = (a: AlterTypeAction): Doc => {
       );
     case "renameValue":
       return [kw("RENAME VALUE"), " ", str(a.from), " ", kw("TO"), " ", str(a.to)];
+    case "addAttribute":
+      return words(kw("ADD ATTRIBUTE"), ident(a.name), typeName(a.type), ...attributeTail(a));
+    case "dropAttribute":
+      return words(kw("DROP ATTRIBUTE"), a.ifExists && kw("IF EXISTS"), ident(a.name), behaviorWord(a.behavior));
+    case "alterAttributeType":
+      return words(kw("ALTER ATTRIBUTE"), ident(a.name), kw("TYPE"), typeName(a.type), ...attributeTail(a));
+    case "renameAttribute":
+      return words(kw("RENAME ATTRIBUTE"), ident(a.from), kw("TO"), ident(a.to), behaviorWord(a.behavior));
+    case "setDefinition":
+      return [kw("SET"), " ", parenList(a.definition.map(definitionElem))];
   }
 };
 
+// An attribute's `COLLATE c` and CASCADE / RESTRICT, each when present, as
+// separate words for the caller's `words` (a nested one would leave a space).
+const attributeTail = (a: { collate?: string[]; behavior?: "cascade" | "restrict" }): Doc[] => [
+  a.collate !== undefined ? [kw("COLLATE"), " ", collationName(a.collate)] : "",
+  behaviorWord(a.behavior),
+];
+const behaviorWord = (b: "cascade" | "restrict" | undefined): Doc => (b === undefined ? "" : kw(b.toUpperCase()));
+
 // --- views ---
 
-const alterViewAction = (a: AlterViewAction): Doc => (a.kind === "rename" ? commonAlterAction(a) : alterAction(a));
+const alterViewAction = (a: AlterViewAction): Doc =>
+  a.kind === "rename" || a.kind === "dependsOnExtension" ? commonAlterAction(a) : alterAction(a);
+
+// One action of an ALTER SEQUENCE list; a sequence-options run is printed by
+// the statement, as it stands alone.
+const alterSequenceAction = (a: AlterSequenceAction): Doc => {
+  switch (a.kind) {
+    case "options":
+      return join(" ", a.options.map(sequenceOption));
+    case "setLogged":
+    case "setUnlogged":
+    case "genericOptions":
+      return alterAction(a);
+    default:
+      return commonAlterAction(a);
+  }
+};
 
 // --- routines ---
 
@@ -222,14 +262,41 @@ const functionOption = (o: FunctionOption): Doc => {
       return [kw("ROWS"), " ", expr(o.value)];
     case "window":
       return kw("WINDOW");
+    case "support":
+      return [kw("SUPPORT"), " ", qualified(o.name)];
+    case "transform":
+      return join(
+        ", ",
+        o.types.map((t) => [kw("FOR TYPE"), " ", typeName(t)]).map((d, i) => (i === 0 ? [kw("TRANSFORM"), " ", d] : d)),
+      );
     case "set":
       return [
         kw("SET"),
         " ",
         parameterSet(o.parameter, o.value.kind === "list" ? o.value.values : o.value.kind, o.generic),
       ];
+    case "reset":
+      return [kw("RESET"), " ", configTarget(o.parameter, o.generic)];
   }
 };
+
+// A rule's actions: NOTHING, one bare, or several as `(a; b)`. A bare query
+// that prints starting with `(` reads back as a one-query list going on as
+// that query, the same tree.
+const ruleActions = (actions: readonly RuleAction[]): Doc => {
+  if (actions.length === 0) return kw("NOTHING");
+  if (actions.length === 1) return statementPrinter.print(actions[0]!);
+  const docs = actions.map((a) => statementPrinter.print(a));
+  return group(["(", indent([softline, join([";", line], docs)]), softline, ")"]);
+};
+
+// `{FROM | TO} SQL WITH FUNCTION fn[(args)]`.
+const transformFunction = (dir: "FROM" | "TO", f: TransformFunction): Doc => [
+  kw(`${dir} SQL WITH FUNCTION`),
+  " ",
+  qualified(f.name),
+  f.args !== null ? parenList(f.args.map(functionArg)) : "",
+];
 
 const routineBody = (b: RoutineBody): Doc => {
   if (b.kind === "return") return [kw("RETURN"), " ", expr(b.expr)];
@@ -255,10 +322,11 @@ const routine = (
     body !== undefined && routineBody(body),
   );
 
-// `bare` writes the name unquoted whatever `identifierQuote` says, for the
-// legacy form's first entry, which must open with an unquoted word.
+// `bare` is the old-style form's first entry, which the grammar reads only as
+// an unquoted name: written unquoted whatever `identifierQuote` says, as
+// parsed, and upper-cased only when ASCII, as the lexer folds only ASCII back.
 const aggregateOption = (o: AggregateOption, bare = false): Doc => {
-  const name = bare ? kw(o.name.toUpperCase()) : wordName(o.name);
+  const name = bare ? (/^[a-z_][a-z0-9_$]*$/.test(o.name) ? kw(o.name.toUpperCase()) : o.name) : wordName(o.name);
   return o.value === null ? name : [name, " = ", o.value.kind === "type" ? typeName(o.value.type) : expr(o.value.expr)];
 };
 
@@ -332,6 +400,62 @@ const userMapping = (user: RoleName, server: string): Doc => [
 ];
 
 // --- operator classes ---
+
+// The generic ALTER's action: the shared ones, and each long-tail kind's own.
+const alterObjectAction = (a: AlterObjectAction): Doc => {
+  switch (a.kind) {
+    case "enable":
+      return words(kw("ENABLE"), a.mode !== null && kw(a.mode.toUpperCase()));
+    case "disable":
+      return kw("DISABLE");
+    case "setStatistics":
+      return [kw("SET STATISTICS"), " ", a.value === null ? kw("DEFAULT") : String(a.value)];
+    case "refreshVersion":
+      return kw("REFRESH VERSION");
+    case "setDefinition":
+      return [kw("SET"), " ", definition(a.definition)];
+    case "addItems":
+      return [kw("ADD"), " ", commaList(a.items.map(opClassItem))];
+    case "dropItems":
+      return [
+        kw("DROP"),
+        " ",
+        commaList(
+          a.items.map((i) => [
+            kw(i.kind === "operator" ? "OPERATOR" : "FUNCTION"),
+            ` ${i.kind === "operator" ? i.strategy : i.support} `,
+            parenList(i.types.map((t) => typeName(t))),
+          ]),
+        ),
+      ];
+    case "addMapping":
+    case "alterMapping":
+      return [
+        kw(`${a.kind === "addMapping" ? "ADD" : "ALTER"} MAPPING FOR`),
+        " ",
+        commaList(a.tokens.map(ident)),
+        " ",
+        kw("WITH"),
+        " ",
+        commaList(a.dictionaries.map(qualified)),
+      ];
+    case "replaceMapping":
+      return words(
+        kw("ALTER MAPPING"),
+        a.tokens !== undefined && [kw("FOR"), " ", commaList(a.tokens.map(ident))],
+        kw("REPLACE"),
+        qualified(a.from),
+        kw("WITH"),
+        qualified(a.to),
+      );
+    case "dropMapping":
+      return words(kw("DROP MAPPING"), a.ifExists && kw("IF EXISTS"), kw("FOR"), commaList(a.tokens.map(ident)));
+    case "definition":
+      return definition(a.definition);
+    default:
+      return commonAlterAction(a);
+  }
+};
 
 const opClassItem = (i: OpClassItem): Doc => {
   switch (i.kind) {
@@ -428,11 +552,13 @@ export const objectsFamily = defineFamily(
     alterSequence: (n) =>
       stmt(
         words(kw("ALTER SEQUENCE"), ifExists(n.ifExists), qualified(n.name)),
-        ...(n.action.kind === "options"
-          ? n.action.options.map(sequenceOption)
-          : n.action.kind === "setLogged" || n.action.kind === "setUnlogged"
-            ? [kw(n.action.kind === "setLogged" ? "SET LOGGED" : "SET UNLOGGED")]
-            : [commonAlterAction(n.action)]),
+        // A sequence-options run stands alone and prints as CREATE's do. A
+        // hand-built empty list prints nothing, as other action lists do.
+        ...(n.actions.length === 1 && n.actions[0]!.kind === "options"
+          ? n.actions[0]!.options.map(sequenceOption)
+          : n.actions.length === 0
+            ? []
+            : [commaList(n.actions.map(alterSequenceAction))]),
       ),
     createDomain: (n) =>
       stmt(
@@ -461,37 +587,80 @@ export const objectsFamily = defineFamily(
           return [head, " ", kw("AS"), " ", parenList(n.attributes.map(columnDefinition))];
       }
     },
-    alterType: (n) => stmt([kw("ALTER TYPE"), " ", qualified(n.name)], alterTypeAction(n.action)),
+    alterType: (n) => stmt([kw("ALTER TYPE"), " ", qualified(n.name)], commaList(n.actions.map(alterTypeAction))),
     createFunction: (n) => routine(n.orReplace, "FUNCTION", n.name, n.args, n.returns, n.options, n.body),
     createProcedure: (n) => routine(n.orReplace, "PROCEDURE", n.name, n.args, null, n.options, n.body),
     alterFunction: (n) =>
       stmt(
-        [kw("ALTER FUNCTION"), " ", qualified(n.name), n.args !== null ? parenList(n.args.map(functionArg)) : ""],
+        [
+          kw(n.routine === undefined ? "ALTER FUNCTION" : `ALTER ${n.routine.toUpperCase()}`),
+          " ",
+          qualified(n.name),
+          n.args !== null ? parenList(n.args.map(functionArg)) : "",
+        ],
         ...(n.action.kind === "options" ? n.action.options.map(functionOption) : [commonAlterAction(n.action)]),
       ),
     createAggregate: (n) => {
       // PG has no empty `()` signature: an aggregate without one is the legacy
       // `name (BASETYPE = …, …)` form, which this grammar reads when an
-      // unquoted name and `=` open the list. Otherwise `()` keeps the tree.
-      const first = n.options[0];
-      const legacy =
-        !n.star &&
-        n.args.length === 0 &&
-        first?.value != null &&
-        /^[a-z_][a-z0-9_$]*$/.test(first.name) &&
-        !RESERVED.has(first.name);
+      // unquoted name and `=` open the list. An ordered-set `(ORDER BY …)` has
+      // no direct arguments either, but keeps its signature.
+      const legacy = !n.star && n.args.length === 0 && n.orderBy === undefined;
       return [
         words(kw("CREATE"), n.orReplace && kw("OR REPLACE"), kw("AGGREGATE"), qualified(n.name)),
-        legacy ? "" : signature({ star: n.star, args: n.args }),
+        legacy ? "" : signature({ star: n.star, args: n.args, ...(n.orderBy !== undefined && { orderBy: n.orderBy }) }),
         " ",
         parenList(n.options.map((o, i) => aggregateOption(o, legacy && i === 0))),
       ];
     },
     alterAggregate: (n) =>
       stmt(
-        [kw("ALTER AGGREGATE"), " ", qualified(n.name), signature({ star: n.star, args: n.args })],
+        [
+          kw("ALTER AGGREGATE"),
+          " ",
+          qualified(n.name),
+          signature({ star: n.star, args: n.args, ...(n.orderBy !== undefined && { orderBy: n.orderBy }) }),
+        ],
         commonAlterAction(n.action),
       ),
+    // Laid out by hand rather than with stmt(), whose clauses indent their own
+    // continuation: a broken action list's `)` lines up with DO.
+    createRule: (n) =>
+      group([
+        words(
+          kw("CREATE"),
+          n.orReplace && kw("OR REPLACE"),
+          kw("RULE"),
+          ident(n.name),
+          kw(`AS ON ${n.event.toUpperCase()} TO`),
+          qualified(n.table),
+        ),
+        indent([
+          n.where !== null ? [line, group(indent([kw("WHERE"), " ", expr(n.where)]))] : "",
+          line,
+          group(words(kw("DO"), n.instead && kw("INSTEAD"), ruleActions(n.actions))),
+        ]),
+      ]),
+    // By hand, as createRule: stmt()'s clause indent would push a broken list's
+    // `)` a level past the head's continuation.
+    createTransform: (n) =>
+      group([
+        words(
+          kw("CREATE"),
+          n.orReplace && kw("OR REPLACE"),
+          kw("TRANSFORM FOR"),
+          typeName(n.type),
+          kw("LANGUAGE"),
+          ident(n.language),
+        ),
+        indent([
+          line,
+          parenList([
+            ...(n.fromSql !== undefined ? [transformFunction("FROM", n.fromSql)] : []),
+            ...(n.toSql !== undefined ? [transformFunction("TO", n.toSql)] : []),
+          ]),
+        ]),
+      ]),
     createTrigger: (n) =>
       stmt(
         words(
@@ -577,6 +746,7 @@ export const objectsFamily = defineFamily(
           return stmt(head, kw("REFRESH COLLATION VERSION"));
         case "set":
         case "reset":
+        case "setTransaction":
           return stmt(head, alterConfig(n.action));
       }
     },
@@ -766,7 +936,7 @@ export const objectsFamily = defineFamily(
     alterObject: (n) =>
       stmt(
         words(kw("ALTER"), kw(n.object.objectType.toUpperCase()), ifExists(n.ifExists), objectRefName(n.object)),
-        commonAlterAction(n.action),
+        alterObjectAction(n.action),
       ),
     // PARTITION OF's element list may be left out; the plain form's may be
     // empty, `()`, but never left out.

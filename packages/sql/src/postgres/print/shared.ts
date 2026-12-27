@@ -16,6 +16,7 @@ import type {
   RelationOptionValue,
   RoleName,
   SequenceOption,
+  TransactionMode,
 } from "../ast";
 import { CONFIG_RESERVED_WORDS, CONFIG_VALUE_WORDS, RESERVED, ROLE_KEYWORDS } from "../grammar";
 import {
@@ -24,6 +25,7 @@ import {
   ident,
   isColNameKeyword,
   kw,
+  kwWords,
   parenList,
   parens,
   qualified,
@@ -235,9 +237,13 @@ export const functionArg = (a: FunctionArg): Doc => [
   a.defaultValue !== null ? [" ", kw("DEFAULT"), " ", expr(a.defaultValue)] : "",
 ];
 
-/** `(arg, …)`, or an aggregate's `(*)`. */
-export const signature = (s: DropSignature): Doc =>
-  s.star && s.args.length === 0 ? "(*)" : parenList(s.args.map(functionArg));
+/** `(arg, …)`, an aggregate's `(*)`, or an ordered-set aggregate's `(arg, … ORDER BY arg, …)`. */
+export const signature = (s: DropSignature): Doc => {
+  if (s.star && s.args.length === 0) return "(*)";
+  if (s.orderBy === undefined) return parenList(s.args.map(functionArg));
+  const direct = s.args.length > 0 ? [join(", ", s.args.map(functionArg)), " "] : "";
+  return ["(", direct, kw("ORDER BY"), " ", join(", ", s.orderBy.map(functionArg)), ")"];
+};
 
 // --- object references ---
 
@@ -303,7 +309,11 @@ export const numberText = (n: number): string =>
 export const objectRefName = (ref: ObjectRef): Doc => {
   const parts: Doc[] = [];
   if (ref.source !== undefined && ref.target !== undefined) parts.push(castTypes(ref.source, ref.target));
-  if (ref.type !== undefined) parts.push([kw("FOR"), " ", typeName(ref.type)]);
+  // A TYPE's or DOMAIN's `type` is its full type spelling; TRANSFORM's follows FOR.
+  if (ref.type !== undefined) {
+    const own = ref.objectType === "type" || ref.objectType === "domain";
+    parts.push(own ? typeName(ref.type) : [kw("FOR"), " ", typeName(ref.type)]);
+  }
   if (ref.language !== undefined) parts.push([kw("LANGUAGE"), " ", ident(ref.language)]);
   if (ref.oid !== undefined) parts.push(numberText(ref.oid));
   if (ref.name !== undefined) {
@@ -334,15 +344,25 @@ export const objectRef = (ref: ObjectRef): Doc => [kw(ref.objectType.toUpperCase
 
 // --- actions ---
 
-/** RENAME TO, OWNER TO and SET SCHEMA, the actions most ALTER targets share. */
+/** RENAME TO, OWNER TO and SET SCHEMA, the actions most ALTER targets share, and [NO] DEPENDS ON EXTENSION. */
 export const commonAlterAction = (
-  a: { kind: "rename"; to: string } | { kind: "ownerTo"; owner: RoleName } | { kind: "setSchema"; schema: string },
-): Doc =>
-  a.kind === "rename"
-    ? [kw("RENAME TO"), " ", ident(a.to)]
-    : a.kind === "ownerTo"
-      ? [kw("OWNER TO"), " ", roleSpec(a.owner)]
-      : [kw("SET SCHEMA"), " ", ident(a.schema)];
+  a:
+    | { kind: "rename"; to: string }
+    | { kind: "ownerTo"; owner: RoleName }
+    | { kind: "setSchema"; schema: string }
+    | { kind: "dependsOnExtension"; extension: string; no?: true },
+): Doc => {
+  switch (a.kind) {
+    case "rename":
+      return [kw("RENAME TO"), " ", ident(a.to)];
+    case "ownerTo":
+      return [kw("OWNER TO"), " ", roleSpec(a.owner)];
+    case "setSchema":
+      return [kw("SET SCHEMA"), " ", ident(a.schema)];
+    case "dependsOnExtension":
+      return [kw(a.no ? "NO DEPENDS ON EXTENSION" : "DEPENDS ON EXTENSION"), " ", ident(a.extension)];
+  }
+};
 
 // --- parameter defaults ---
 
@@ -428,11 +448,39 @@ export const configTarget = (name: readonly string[], generic?: true): Doc =>
     ? kw(name[0]!.toUpperCase())
     : qualified(name);
 
-/** `SET name …` or `RESET name`: the SET / RESET of a role's or database's parameter default. */
-export const alterConfig = (a: AlterConfigAction): Doc =>
-  a.kind === "set"
-    ? [kw("SET"), " ", parameterSet(a.name, a.values, a.generic)]
-    : [kw("RESET"), " ", configTarget(a.name, a.generic)];
+/** `SET name …`, `RESET name` or `SET [SESSION CHARACTERISTICS AS] TRANSACTION modes`: a role's or database's parameter default. */
+export const alterConfig = (a: AlterConfigAction): Doc => {
+  switch (a.kind) {
+    case "set":
+      return [kw("SET"), " ", parameterSet(a.name, a.values, a.generic)];
+    case "reset":
+      return [kw("RESET"), " ", configTarget(a.name, a.generic)];
+    case "setTransaction":
+      return [kw("SET"), " ", transactionHead(a.characteristics), transactionModes(a.modes)];
+  }
+};
+
+// --- transaction modes ---
+
+/** One mode of BEGIN, SET TRANSACTION and their kin. */
+export const transactionMode = (m: TransactionMode): string => {
+  switch (m.kind) {
+    case "isolation":
+      return `${kw("ISOLATION LEVEL")} ${kwWords(m.level)}`;
+    case "readWrite":
+      return kw(m.value ? "READ WRITE" : "READ ONLY");
+    case "deferrable":
+      return kw(m.value ? "DEFERRABLE" : "NOT DEFERRABLE");
+  }
+};
+
+/** A mode list, after a space; empty when there are none. */
+export const transactionModes = (list: TransactionMode[]): Doc =>
+  list.length > 0 ? group(indent([line, commaList(list.map(transactionMode))])) : "";
+
+/** SET's `TRANSACTION` or `SESSION CHARACTERISTICS AS TRANSACTION`. */
+export const transactionHead = (characteristics: boolean): string =>
+  kw(characteristics ? "SESSION CHARACTERISTICS AS TRANSACTION" : "TRANSACTION");
 
 // --- sequence options ---
 

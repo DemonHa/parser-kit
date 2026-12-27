@@ -5,6 +5,8 @@
 // queries hold expressions), so neither may use the other's exports at module
 // load (no top-level calls, spreads or `extendPrinter` of them), only inside
 // functions.
+
+import { createInputStream } from "@parser-kit/core";
 import { type Doc, definePrinter, group, indent, join, line, type NodePrinter } from "@parser-kit/core/print";
 import type {
   ColumnDefinition,
@@ -24,6 +26,7 @@ import type {
   XmlNamespace,
   XmlTableColumn,
 } from "../ast";
+import { sqlLexer } from "../lexer";
 import {
   clause,
   commaList,
@@ -262,9 +265,32 @@ const groupByItem = (g: GroupByItem): Doc => {
 // Whether the doc's first word is followed by `(`.
 const opensCall = (doc: Doc): boolean => /^[a-z]+\(/.test(flat(group(doc)) ?? "");
 
+// Whether the grammar would read the flat text as a parenthesised grouping:
+// its first token is `(` and the bracket matching it (counting `(` and `[`, as
+// the grammar's `parenEndsElement` does) is its last token. Undefined when the
+// text can't be had or lexed (a hand-built `raw`), for the caller's fallback.
+const enclosed = (text: string | null): boolean | undefined => {
+  if (text === null) return undefined;
+  try {
+    const tokens = sqlLexer.tokenize(createInputStream(text));
+    let depth = 0;
+    for (let token = tokens.next(); token !== null; token = tokens.next()) {
+      if (depth === 0 && !(token.type === "punc" && token.value === "(")) return false;
+      if (token.type !== "punc") continue;
+      if (token.value === "(" || token.value === "[") depth++;
+      else if (token.value === ")" || token.value === "]") depth--;
+      if (depth === 0) return tokens.next() === null;
+    }
+    return false;
+  } catch {
+    return undefined;
+  }
+};
+
 // One grouping inside ROLLUP / CUBE / GROUPING SETS: `a`, `(a, b)` or `()`. A
-// lone expression that itself opens with `(` is parenthesised once more, or
-// its own parentheses would read as the grouping's.
+// lone expression the grammar would read as a grouping (`enclosed`) is
+// parenthesised once more, or its own parentheses would be the grouping's;
+// when that can't be told, whenever it may open with `(`.
 // In GROUPING SETS (`sets`), so is anything that opens with a bare `rollup(` /
 // `cube(` call, a lone call included (`(rollup(a))`, `(rollup(a) + 1)`): bare,
 // it would open the ROLLUP / CUBE construct. In ROLLUP and CUBE themselves a
@@ -272,7 +298,8 @@ const opensCall = (doc: Doc): boolean => /^[a-z]+\(/.test(flat(group(doc)) ?? ""
 const grouping = (exprs: Expr[], sets?: true): Doc => {
   if (exprs.length !== 1) return parenList(exprs.map(expr));
   const doc = expr(exprs[0]!);
-  return mayOpenWithParen(doc) || (sets && /^(?:rollup|cube)$/.test(firstText(doc)) && opensCall(doc))
+  return (enclosed(flat(group(doc))) ?? mayOpenWithParen(doc)) ||
+    (sets && /^(?:rollup|cube)$/.test(firstText(doc)) && opensCall(doc))
     ? ["(", doc, ")"]
     : doc;
 };

@@ -11,10 +11,11 @@
 //   item (or ends the output), on a line of its own;
 // - a comment inside an item's span, which the canonical layout has no safe
 //   place for, is moved to just before the item, on a line of its own, in
-//   source order. So is any comment on a `COPY … FROM STDIN`'s line but the one
-//   `--` comment psql allows after its `;`: the one after the `;` in the
-//   source, which psql reads to the LF (past a bare CR), or else the last
-//   trailing one.
+//   source order. So is any comment on a `COPY … FROM STDIN`'s line, or on a
+//   later line before its `;`, but the one `--` comment psql allows after its
+//   `;`: the one after the `;` in the source, which psql reads to the LF (past
+//   a bare CR), or else the last trailing one when no comment on a later line
+//   moved ahead.
 //
 // A line break is an LF, a CRLF or a bare CR. Comments are copied verbatim
 // (each line break in a block comment written as an LF), so no comment is
@@ -117,6 +118,7 @@ export const format = (text: string, options?: FormatOptions): string => {
         copyAt?: number;
         copyLine?: number;
         copyAfter: Comment[];
+        moved: Comment[];
       }
     | undefined;
 
@@ -146,6 +148,10 @@ export const format = (text: string, options?: FormatOptions): string => {
         (previous.copyAt !== undefined ? rowOf(c.start, lineStarts) : c.row) === previous.endRow
       ) {
         previous.trailing.push(c);
+      } else if (previous?.copyAt !== undefined && c.start < previous.copyAt) {
+        // On a later line before a COPY's `;`: psql takes every line after
+        // the `;` as rows, so before the statement is the only place left.
+        previous.moved.push(c);
       } else {
         units.push({ text: c.text, row: c.row, endRow: c.endRow });
       }
@@ -157,11 +163,12 @@ export const format = (text: string, options?: FormatOptions): string => {
     inner: Comment[];
     trailing: Comment[];
     copyAfter: Comment[];
+    moved: Comment[];
     unit: Unit;
     endRow: number;
   }[] = [];
-  // Where a COPY's rows end in the source: just past the first line after its
-  // `;` that is exactly `\.`.
+  // Where a COPY's rows end in the source: the end of the first line after its
+  // `;` (or after its `\copy` line) that is exactly `\.`.
   const rowsEnd = (from: number) => {
     for (let row = rowOf(from, lineStarts) + 1; row <= lineStarts.length; row++) {
       const lineEnd = row < lineStarts.length ? lineStarts[row]! - 1 : text.length;
@@ -183,11 +190,12 @@ export const format = (text: string, options?: FormatOptions): string => {
       inner: take(end),
       trailing: [] as Comment[],
       copyAfter: [] as Comment[],
+      moved: [] as Comment[],
       unit: { text: "", row: rowOf(start), endRow: 0 },
       endRow: rowOf(end),
     };
     // Trailing comments go by the row the statement ends on.
-    previous = { item, endRow: entry.endRow, trailing: entry.trailing, copyAfter: entry.copyAfter };
+    previous = { item, endRow: entry.endRow, trailing: entry.trailing, copyAfter: entry.copyAfter, moved: entry.moved };
     pending.push(entry);
     units.push(entry.unit);
     // The item ends at its `;`, if one comes before the next item.
@@ -196,8 +204,8 @@ export const format = (text: string, options?: FormatOptions): string => {
     while (nextEnd < ends.length && ends[nextEnd]! <= end) nextEnd++;
     const semicolon = ends[nextEnd] !== undefined && ends[nextEnd]! <= limit ? ends[nextEnd] : undefined;
     boundary = semicolon ?? end;
-    if (item.kind === "copy" && item.data !== undefined) {
-      if (semicolon !== undefined) {
+    if ((item.kind === "copy" || item.kind === "psqlMeta") && item.data !== undefined) {
+      if (item.kind === "copy" && semicolon !== undefined) {
         previous.copyAt = semicolon;
         previous.copyLine = rowOf(semicolon, lineStarts);
         previous.endRow = rowOf(end, lineStarts);
@@ -208,7 +216,7 @@ export const format = (text: string, options?: FormatOptions): string => {
   });
   between(text.length + 1);
 
-  for (const { item, inner, trailing, copyAfter, unit, endRow } of pending) {
+  for (const { item, inner, trailing, copyAfter, moved, unit, endRow } of pending) {
     unit.endRow = endRow;
     if (item.kind === "psqlMeta") {
       unit.text = stringifyScript([item], options);
@@ -220,10 +228,13 @@ export const format = (text: string, options?: FormatOptions): string => {
     const copyIn = item.kind === "copy" && whole.length > statement.length;
     // psql allows only a `--` comment after a `COPY … FROM STDIN;`: the one
     // there in the source if any, else the last trailing one if it is a `--`
-    // comment. The rest move before the statement.
-    const last = trailing.slice(-1);
+    // comment and no own-line comment before the `;` moved ahead (it would
+    // then print before that one, out of order). The rest move before the
+    // statement, in source order.
+    const last = moved.length > 0 ? [] : trailing.slice(-1);
     const after = !copyIn ? trailing : copyAfter.length > 0 ? copyAfter : last.filter((c) => c.text.startsWith("--"));
-    inner.push(...trailing.filter((c) => !after.includes(c)));
+    inner.push(...trailing.filter((c) => !after.includes(c)), ...moved);
+    inner.sort((a, b) => a.start - b.start);
     for (const c of trailing) unit.endRow = Math.max(unit.endRow, c.endRow);
     const body = statement + after.map((c) => ` ${c.text}`).join("") + whole.slice(statement.length);
     unit.text = [...inner.map((c) => c.text), body].join("\n");

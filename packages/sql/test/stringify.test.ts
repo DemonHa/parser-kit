@@ -200,6 +200,40 @@ describe("stringify options", () => {
   });
 });
 
+describe("stringify of ROLLUP, CUBE and GROUPING SETS elements", () => {
+  const print = (sql: string) => stringify(postgres.parse(sql)[0]!);
+  const roundTrip = (sql: string, printed: string) => {
+    expect(print(sql), sql).toBe(printed);
+    expect(stripSpans(postgres.parse(printed)[0]!), sql).toEqual(stripSpans(postgres.parse(sql)[0]!));
+  };
+
+  it("adds a pair only where the grammar would read the element as a group", () => {
+    const q = "SELECT 1 FROM t GROUP BY ";
+    roundTrip(`${q}ROLLUP ((a + b) * c)`, `${q}ROLLUP ((a + b) * c);`);
+    roundTrip(`${q}CUBE ((a + b)::int)`, `${q}CUBE ((a + b)::int);`);
+    roundTrip(`${q}GROUPING SETS ((a + b) * c)`, `${q}GROUPING SETS ((a + b) * c);`);
+    roundTrip(`${q}ROLLUP (aaaa + bbbb IS NULL)`, `${q}ROLLUP (aaaa + bbbb IS NULL);`);
+    // A group, an implicit row and a subquery keep the parentheses they need.
+    roundTrip(`${q}ROLLUP ((a, b))`, `${q}ROLLUP ((a, b));`);
+    roundTrip(`${q}ROLLUP (((a, b)))`, `${q}ROLLUP (((a, b)));`);
+    roundTrip(`${q}ROLLUP (((SELECT 1)))`, `${q}ROLLUP (((SELECT 1)));`);
+    roundTrip(`${q}ROLLUP (ROW(a, b))`, `${q}ROLLUP (ROW(a, b));`);
+    // A ) inside a string doesn't close the row's parenthesis.
+    roundTrip(`${q}ROLLUP (((')', b)))`, `${q}ROLLUP (((')', b)));`);
+  });
+
+  it("falls back to today's rule when the element's text can't be lexed", () => {
+    const tree = postgres.parse("SELECT 1 FROM t GROUP BY ROLLUP ((a + 1) * c)")[0] as any;
+    const mul = tree.groupBy[0].args[0][0];
+    const odd = {
+      ...mul,
+      left: { ...mul.left, right: { kind: "number", value: 1, raw: "1'", span: mul.left.right.span } },
+    };
+    const built = { ...tree, groupBy: [{ ...tree.groupBy[0], args: [[odd]] }] };
+    expect(stringify(built)).toBe("SELECT 1 FROM t GROUP BY ROLLUP (((a + 1') * c));");
+  });
+});
+
 describe("stringify on hand-built trees", () => {
   const name = (...parts: string[]): Printable<Expr> => ({ kind: "name", parts });
   const num = (value: number): Printable<Expr> => ({ kind: "number", value });
@@ -271,10 +305,11 @@ describe("stringify on hand-built trees", () => {
     // A reserved-to-PG or function-only word is quoted as a column or table name.
     const names = 'SELECT "collation" FROM "similar";';
     expect(print(names)).toBe(names);
-    // The three PG reads as functions bare print bare only when they were
-    // written bare; the tree marks a quoted one, a column.
-    const valueFunctions = 'SELECT "system_user", current_schema FROM "current_catalog";';
-    expect(print(valueFunctions)).toBe(valueFunctions);
+    // The three PG reads as functions bare are value functions, printed upper
+    // case; the tree marks a quoted one, a column, which prints quoted.
+    expect(print('SELECT "system_user", current_schema FROM "current_catalog";')).toBe(
+      'SELECT "system_user", CURRENT_SCHEMA FROM "current_catalog";',
+    );
     // Quoted (marked) before a subscript or field step it prints as the column;
     // bare, PG's function, it is parenthesised, as bare `current_schema[1]` is
     // a syntax error to PG.
@@ -285,13 +320,13 @@ describe("stringify on hand-built trees", () => {
 
   it("writes a quoted spelling the tree marks as written", () => {
     const print = (sql: string) => stringify(postgres.parse(sql)[0]!);
+    expect(print('SELECT "system_user", system_user;')).toBe('SELECT "system_user", SYSTEM_USER;');
     for (const sql of [
       'GRANT SELECT ON TABLE t TO "current_user", CURRENT_USER, PUBLIC;',
       'ALTER TABLE t OWNER TO "session_user";',
       'DROP TYPE "int", int, "varchar";',
       "COMMENT ON TYPE \"int\" IS 'x';",
       'SELECT x::"varchar", x::"json", x::varchar;',
-      'SELECT "system_user", system_user;',
       'SELECT 1 FROM t GROUP BY GROUPING SETS ("rollup"(a), "cube"(b));',
       'RESET "all";',
       'SHOW "time zone";',
@@ -327,6 +362,22 @@ describe("stringify on hand-built trees", () => {
       "ALTER TABLE t ALTER COLUMN c SET STATISTICS -0;",
     ]) {
       expect(print(sql)).toBe(sql);
+    }
+  });
+
+  it("prints a hand-built ALTER SYSTEM's names as parameters, so they read back", () => {
+    const system = (action: Record<string, unknown>) => stringify({ kind: "alterSystem", action } as unknown as Stmt);
+    const utc = { kind: "string", value: "UTC" };
+    // ALTER SYSTEM has no special forms: a form's name with no `generic` marker
+    // still prints as a parameter, which is what it reads back as.
+    for (const [action, sql] of [
+      [{ kind: "set", name: ["time zone"], values: [utc] }, `ALTER SYSTEM SET "time zone" TO 'UTC';`],
+      [{ kind: "set", name: ["schema"], values: [utc] }, "ALTER SYSTEM SET schema TO 'UTC';"],
+      [{ kind: "reset", name: ["time zone"] }, 'ALTER SYSTEM RESET "time zone";'],
+      [{ kind: "reset", name: ["all"] }, "ALTER SYSTEM RESET ALL;"],
+    ] as const) {
+      expect(system(action)).toBe(sql);
+      expect(stringify(postgres.parse(sql)[0]!)).toBe(sql);
     }
   });
 
@@ -383,10 +434,14 @@ describe("stringify on hand-built trees", () => {
       'CREATE TABLE t (c text, EXCLUDE USING gist ((c COLLATE "C") WITH =));',
       "CREATE STATISTICS ON (a::int), (b) FROM t;",
       "SELECT 1 FROM t GROUP BY GROUPING SETS ((rollup(a)), ROLLUP (b));",
-      'SELECT (current_schema)[1], (current_catalog).f, "current_schema"[1];',
     ]) {
       expect(print(sql)).toBe(sql);
     }
+    // Bare, the function, upper case, keeps the parentheses PG needs before a
+    // subscript or field step.
+    expect(print('SELECT (current_schema)[1], (current_catalog).f, "current_schema"[1];')).toBe(
+      'SELECT (CURRENT_SCHEMA)[1], (CURRENT_CATALOG).f, "current_schema"[1];',
+    );
   });
 
   it("prints a hand-built tree's parens markers, and nothing without them", () => {

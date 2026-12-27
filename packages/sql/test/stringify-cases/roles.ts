@@ -22,6 +22,16 @@ export const cases: string[] = [
   'ALTER ROLE "current_user" WITH LOGIN',
   'ALTER ROLE "all" WITH LOGIN',
   "ALTER ROLE r RENAME TO s",
+  // ALTER GROUP, ALTER ROLE … USER, and DROP ROLE's pseudo-roles.
+  "ALTER GROUP g ADD USER u1, CURRENT_USER",
+  "ALTER GROUP SESSION_USER DROP USER u1, u2",
+  'ALTER GROUP "current_user" RENAME TO h',
+  "ALTER ROLE r WITH USER u, v",
+  "ALTER USER r USER u",
+  'DROP ROLE CURRENT_USER, "current_user", r',
+  "DROP USER IF EXISTS SESSION_USER",
+  "DROP GROUP CURRENT_ROLE",
+  "GRANT EXECUTE ON FUNCTION left(text, int), pg_catalog.left(text, int) TO r",
   'ALTER ROLE "in" RENAME TO "with"',
   "ALTER ROLE r SET search_path TO a, b, 'c d'",
   "ALTER ROLE r SET work_mem = '64MB'",
@@ -41,6 +51,11 @@ export const cases: string[] = [
   "ALTER ROLE r SET SESSION AUTHORIZATION 'bob'",
   "ALTER ROLE r SET XML OPTION DOCUMENT",
   "ALTER ROLE r SET TRANSACTION SNAPSHOT '00000003-0000001B-1'",
+  // SET TRANSACTION and SESSION CHARACTERISTICS as a role's defaults, and a TIME ZONE INTERVAL(p).
+  "ALTER ROLE r SET TRANSACTION ISOLATION LEVEL SERIALIZABLE, READ ONLY, NOT DEFERRABLE",
+  "ALTER ROLE ALL IN DATABASE d SET SESSION CHARACTERISTICS AS TRANSACTION READ WRITE",
+  "ALTER ROLE r SET transaction = 1",
+  "ALTER ROLE r SET TIME ZONE INTERVAL(2) '1 hour'",
   "ALTER ROLE r SET time TO 1",
   'ALTER ROLE r SET "time zone" FROM CURRENT',
   'ALTER ROLE "current_user" RENAME TO x',
@@ -203,6 +218,15 @@ export const cases: string[] = [
   'DROP DOMAIN "int", integer, "setof"',
   'DROP TYPE "concurrently"',
   'DROP TYPE "concurrently".s, "concurrently"',
+  // A full type spelling after TYPE / DOMAIN, beside dotted names.
+  'DROP TYPE int[], double precision, s.t, setof int, "concurrently"[], "int"[] CASCADE',
+  'DROP DOMAIN IF EXISTS character varying(5), timestamp(3) with time zone, "concurrently".x[]',
+  "DROP TYPE setof CASCADE",
+  "COMMENT ON TYPE int[] IS 'x'",
+  "COMMENT ON DOMAIN double precision IS 'x'",
+  "SECURITY LABEL ON DOMAIN timestamp with time zone IS 'x'",
+  "ALTER EXTENSION e DROP DOMAIN int[]",
+  "ALTER EXTENSION e ADD TYPE setof s.t",
   'DROP DOMAIN "concurrently"',
   "COMMENT ON LARGE OBJECT 1e400 IS 'x'",
   "SECURITY LABEL ON LARGE OBJECT -1e400 IS 'x'",
@@ -233,6 +257,9 @@ export const cases: string[] = [
   "DROP AGGREGATE a(*), b(int, int)",
   "DROP TRIGGER tr ON t",
   "DROP POLICY IF EXISTS p ON s.t RESTRICT",
+  "DROP RULE IF EXISTS r ON s.t CASCADE",
+  "DROP TRANSFORM FOR int LANGUAGE sql",
+  "DROP TRANSFORM IF EXISTS FOR double precision LANGUAGE plpython3u RESTRICT",
   "DROP DOMAIN d",
   "DROP EXTENSION e",
   "DROP DATABASE d",
@@ -276,6 +303,8 @@ export const cases: string[] = [
 // Variants of the nested unions the family's printer reads, so P4 reports one
 // the cases never reach.
 export const kinds: string[] = [
+  "addUser",
+  "dropUser",
   // RoleOption
   "flag",
   "connectionLimit",

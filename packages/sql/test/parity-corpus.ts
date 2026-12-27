@@ -131,8 +131,8 @@ export const SUPPLEMENTAL = [
   // LIKE as a table item and the clauses after the element list, each a key the
   // node carries only when written — against the rows above, which write none.
   "CREATE TABLE t (LIKE app.src INCLUDING DEFAULTS EXCLUDING INDEXES, id int) INHERITS (p, app.q);",
-  "CREATE TABLE t (id int) WITH (fillfactor = 70, autovacuum_enabled, x -1, y = 'z') ON COMMIT DELETE ROWS TABLESPACE ts;",
-  "CREATE TABLE t (id int) WITH (toast.autovacuum_enabled = false, force_quote *, force_null (a, 'b'));",
+  "CREATE TABLE t (id int) WITH (fillfactor = 70, autovacuum_enabled, x = -1, y = 'z') ON COMMIT DELETE ROWS TABLESPACE ts;",
+  "CREATE TABLE t (id int) WITH (toast.autovacuum_enabled = false, force_quote = *, force_null);",
   "CREATE TABLE t (a, b) WITH (fillfactor = 70) ON COMMIT DROP TABLESPACE ts AS SELECT 1, 2 WITH NO DATA;",
   // Declarative partitioning: PARTITION BY after the element list, and each
   // PARTITION OF bound, DEFAULT included, with and without an element list of
@@ -295,6 +295,53 @@ export const SUPPLEMENTAL = [
   "SELECT a FROM t ORDER BY a USING OPERATOR(pg_catalog.<) NULLS LAST;",
   "CREATE TABLE t (c int, EXCLUDE USING gist (c gist_int4_ops (siglen = 8) DESC NULLS FIRST WITH OPERATOR(pg_catalog.=)));",
   "INSERT INTO t VALUES (1) ON CONFLICT (a ops (k = v)) DO NOTHING;",
+  // ALTER SYSTEM, a routine RESET and ALTER PROCEDURE attributes, and SET
+  // TRANSACTION as a role's default.
+  "ALTER SYSTEM SET work_mem = '64MB';",
+  "ALTER SYSTEM RESET ALL;",
+  "ALTER PROCEDURE p(int) SECURITY DEFINER RESET work_mem;",
+  "ALTER ROLE r IN DATABASE d SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL SERIALIZABLE;",
+  // ALTER TYPE attributes as a list, RENAME ATTRIBUTE and SET (…), and full
+  // type spellings as TYPE / DOMAIN objects.
+  'ALTER TYPE t ADD ATTRIBUTE a int COLLATE "C", DROP ATTRIBUTE IF EXISTS b CASCADE, ALTER ATTRIBUTE c TYPE text;',
+  "ALTER TYPE t RENAME ATTRIBUTE a TO b RESTRICT;",
+  "ALTER TYPE t SET (send = NONE, storage = plain);",
+  "COMMENT ON TYPE int[] IS 'x';",
+  "DROP DOMAIN character varying(5), d;",
+  // ADD … USING INDEX, ALTER SEQUENCE lists, DEPENDS ON EXTENSION and OPTIONS.
+  "ALTER TABLE t ADD CONSTRAINT c PRIMARY KEY USING INDEX i DEFERRABLE INITIALLY DEFERRED, ADD UNIQUE USING INDEX j;",
+  "ALTER SEQUENCE s OWNER TO r, SET UNLOGGED, OPTIONS (ADD a 'b');",
+  "ALTER FUNCTION f() NO DEPENDS ON EXTENSION e;",
+  "ALTER TRIGGER tg ON t DEPENDS ON EXTENSION e;",
+  "ALTER INDEX i DEPENDS ON EXTENSION e;",
+  "ALTER MATERIALIZED VIEW m OPTIONS (DROP a), SET TABLESPACE x;",
+  // CREATE / DROP RULE and CREATE / DROP TRANSFORM.
+  "CREATE OR REPLACE RULE r AS ON INSERT TO s.t WHERE new.a > 0 DO INSTEAD (INSERT INTO u VALUES (new.a); NOTIFY t);",
+  "CREATE RULE r AS ON DELETE TO t DO NOTHING;",
+  "DROP RULE IF EXISTS r ON t;",
+  "CREATE TRANSFORM FOR int LANGUAGE sql (FROM SQL WITH FUNCTION f(internal), TO SQL WITH FUNCTION g);",
+  "DROP TRANSFORM FOR double precision LANGUAGE sql CASCADE;",
+  // The long-tail ALTER actions on the generic ALTER.
+  "ALTER EVENT TRIGGER et ENABLE REPLICA;",
+  "ALTER STATISTICS IF EXISTS s SET STATISTICS 100;",
+  "ALTER COLLATION c REFRESH VERSION;",
+  "ALTER OPERATOR + (int, int) SET (restrict = r, join = NONE);",
+  "ALTER OPERATOR FAMILY f USING btree ADD OPERATOR 1 < (int, int), FUNCTION 1 (int, int) f(int, int);",
+  "ALTER OPERATOR FAMILY f USING btree DROP OPERATOR 1 (int, int);",
+  "ALTER TEXT SEARCH CONFIGURATION c ADD MAPPING FOR word WITH simple;",
+  "ALTER TEXT SEARCH CONFIGURATION c ALTER MAPPING FOR word REPLACE a WITH b;",
+  "ALTER TEXT SEARCH CONFIGURATION c DROP MAPPING IF EXISTS FOR word;",
+  "ALTER TEXT SEARCH DICTIONARY d (stopwords = 'english');",
+  // The role and routine long tail.
+  "ALTER GROUP g ADD USER u, CURRENT_USER;",
+  "ALTER GROUP g RENAME TO h;",
+  "ALTER ROLE r USER u;",
+  'DROP ROLE CURRENT_USER, "current_user";',
+  "CREATE FUNCTION f() RETURNS int LANGUAGE sql SUPPORT s TRANSFORM FOR TYPE int AS 'x';",
+  "DROP AGGREGATE a(int ORDER BY int);",
+  "CREATE AGGREGATE a(ORDER BY int) (sfunc = f, stype = int);",
+  "DROP FUNCTION left(int), pg_catalog.left(text, int);",
+  "CREATE LANGUAGE l HANDLER s.select;",
 ];
 
 // Every span in the corpus above starts and ends on row 1, which makes it blind
@@ -414,4 +461,6 @@ export const MALFORMED = [
   // INSERT's VALUES rows that a tail goes on from are a VALUES query, which holds
   // no DEFAULT: the error is at the DEFAULT.
   "INSERT INTO t VALUES (DEFAULT) LIMIT 1;\nSELECT 17;",
+  // CREATE TABLE takes no existing index: the error is at USING.
+  "CREATE TABLE t (a int, UNIQUE USING INDEX i);\nSELECT 18;",
 ];

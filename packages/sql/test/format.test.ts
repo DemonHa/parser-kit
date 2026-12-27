@@ -177,6 +177,20 @@ describe("postgres.format", () => {
     expect(postgres.format("select 1; /* a */ \\connect db")).toBe("SELECT 1; /* a */\n\\connect db\n");
   });
 
+  it("moves a COPY's own-line comment before its ; ahead of the statement, keeping comment order", () => {
+    // psql takes every line after the ; as rows, so only before the statement is left.
+    expect(postgres.format("COPY t FROM stdin\n-- c\n;\n1\n\\.\n")).toBe("-- c\nCOPY t FROM STDIN;\n1\n\\.\n");
+    expect(postgres.format("COPY t FROM stdin\n/* c */\n;\n1\n\\.\n")).toBe("/* c */\nCOPY t FROM STDIN;\n1\n\\.\n");
+    // A trailing -- comment moves ahead with a later own-line one, in source order.
+    expect(postgres.format("COPY t FROM stdin -- a\n-- b\n;\n1\n\\.\n")).toBe(
+      "-- a\n-- b\nCOPY t FROM STDIN;\n1\n\\.\n",
+    );
+    // A comment written after the ; stays there.
+    expect(postgres.format("COPY t FROM stdin /* x */\n-- y\n; -- z\r/* not a comment */\n1\n\\.\n")).toBe(
+      "/* x */\n-- y\nCOPY t FROM STDIN; -- z\r/* not a comment */\n1\n\\.\n",
+    );
+  });
+
   it("returns an empty string for an empty script, and comments alone for a script of comments", () => {
     expect(postgres.format("")).toBe("");
     expect(postgres.format(" \n\t")).toBe("");

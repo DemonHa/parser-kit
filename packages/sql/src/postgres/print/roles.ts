@@ -3,15 +3,17 @@
 // OWNED / REASSIGN OWNED, COMMENT ON, SECURITY LABEL and DROP.
 import { type Doc, group, indent, join, line } from "@parser-kit/core/print";
 import type {
+  ColType,
   DefaultPrivilegesAction,
   GrantObject,
   Privilege,
+  QuotedRole,
   RoleGrantOption,
   RoleName,
   RoleOption,
   Stmt,
 } from "../ast";
-import { PRIVILEGE_WORDS } from "../grammar";
+import { ALL_IN_SCHEMA, DEFAULT_PRIVILEGE_OBJECTS, GRANT_KINDS, PRIVILEGE_WORDS } from "../grammar";
 import { clause, commaList, ident, kw, minimalIdent, parenList, qualified, quoted, str } from "./context";
 import { defineFamily } from "./registry";
 import {
@@ -26,6 +28,7 @@ import {
   routineWithArgs,
   typeObjectName,
 } from "./shared";
+import { typeName } from "./types";
 
 /** An object kind's keyword(s), as the tree folds them (`"foreign data wrapper"`). */
 const kwObject = (objectType: string): string => kw(objectType.toUpperCase());
@@ -43,7 +46,8 @@ const roleList = (roles: readonly RoleName[]): Doc => commaList(roles.map(roleSp
 
 // --- roles ---
 
-const roleOption = (o: RoleOption): Doc => {
+// `alter`: ALTER ROLE's spelling, whose membership option is USER (ROLE is CREATE's).
+const roleOption = (o: RoleOption, alter = false): Doc => {
   switch (o.kind) {
     case "flag":
       return kw(`${o.value ? "" : "NO"}${o.name.toUpperCase()}`);
@@ -56,14 +60,19 @@ const roleOption = (o: RoleOption): Doc => {
     case "inRole":
       return clause(kw("IN ROLE"), roleList(o.roles));
     case "role":
-      return clause(kw("ROLE"), roleList(o.roles));
+      return clause(kw(alter ? "USER" : "ROLE"), roleList(o.roles));
     case "admin":
       return clause(kw("ADMIN"), roleList(o.roles));
   }
 };
 
-const withRoleOptions = (head: Doc[], options: readonly RoleOption[]): Doc =>
-  options.length === 0 ? join(" ", head) : stmt([...head, kw("WITH")], options.map(roleOption));
+const withRoleOptions = (head: Doc[], options: readonly RoleOption[], alter = false): Doc =>
+  options.length === 0
+    ? join(" ", head)
+    : stmt(
+        [...head, kw("WITH")],
+        options.map((o) => roleOption(o, alter)),
+      );
 
 // --- privileges ---
 
@@ -81,7 +90,17 @@ const privileges = (privs: Privilege[] | "all", allColumns: string[] | undefined
     ? [kw("ALL PRIVILEGES"), allColumns !== undefined ? [" ", parenList(allColumns.map(ident))] : ""]
     : commaList(privs.map(privilege));
 
+// A hand-built tree's object type must be one the grammar reads for its form,
+// or the printed SQL wouldn't parse.
+const target = (objectType: string, known: readonly string[]): string => {
+  if (!known.includes(objectType)) {
+    throw new TypeError(`A privilege target must be one PostgreSQL has for this statement, not "${objectType}"`);
+  }
+  return objectType;
+};
+
 const grantObject = (o: GrantObject): Doc => {
+  target(o.objectType, o.inSchema !== null ? Object.values(ALL_IN_SCHEMA) : GRANT_KINDS.map((k) => k.objectType));
   if (o.inSchema !== null) {
     return clause(kw(`ALL ${o.objectType.toUpperCase()}S IN SCHEMA`), commaList(o.inSchema.map(qualified)));
   }
@@ -104,7 +123,7 @@ const roleGrantOption = (o: RoleGrantOption): string =>
   `${kw(o.name.toUpperCase())} ${o.value ? kw("OPTION") : kw("FALSE")}`;
 
 const defaultPrivilegesAction = (a: DefaultPrivilegesAction): Doc => {
-  const on = clause(kw("ON"), kw(`${a.objectType.toUpperCase()}S`));
+  const on = clause(kw("ON"), kw(`${target(a.objectType, Object.values(DEFAULT_PRIVILEGE_OBJECTS)).toUpperCase()}S`));
   if (a.kind === "grant") {
     return join(line, [
       clause(kw("GRANT"), privileges(a.privileges, a.allColumns)),
@@ -130,7 +149,21 @@ const dropItem = (d: Drop, name: string[], i: number): Doc => {
   if (d.operands !== undefined) return [operatorName(name), " ", operandTypes(d.operands[i]!)];
   const sig = d.signatures?.[i];
   if (sig !== undefined && sig !== null) return routineWithArgs(name, sig);
+  if (d.objectType === "role" || d.objectType === "user" || d.objectType === "group") {
+    // An unmarked pseudo-role's word is the pseudo-role; a marked one a name.
+    return roleSpec(d.quoted?.[i] === true ? { name: name[0] as QuotedRole["name"], quoted: true } : name[0]!);
+  }
   if (d.objectType !== "type" && d.objectType !== "domain") return qualified(name);
+  const type = d.types?.[i];
+  if (type !== undefined && type !== null) {
+    // As below: a bare leading `concurrently` would read as DROP TYPE's option.
+    if (type.name[0] !== "concurrently" || type.setof) return typeName(type);
+    // Built from the fields typeName reads, not spread: the span isn't printed.
+    const { args, array } = type;
+    return type.name.length === 1
+      ? typeName({ name: type.name, args, array, quoted: true } as ColType)
+      : [quoted("concurrently"), ".", typeName({ name: type.name.slice(1), args, array } as ColType)];
+  }
   // This grammar reads a bare `concurrently` after DROP TYPE as its option (PG
   // takes CONCURRENTLY only on DROP INDEX); quoted, it is a name to both.
   if (name[0] === "concurrently") return [quoted(name[0]), ...name.slice(1).map((p) => `.${minimalIdent(p)}`)];
@@ -144,7 +177,9 @@ const dropStmt = (d: Drop): Doc => {
   const items: Doc[] =
     d.source !== undefined && d.target !== undefined
       ? [castTypes(d.source, d.target)]
-      : d.names.map((name, i) => dropItem(d, name, i));
+      : d.type !== undefined && d.language !== undefined
+        ? [[kw("FOR"), " ", typeName(d.type), " ", kw("LANGUAGE"), " ", ident(d.language)]]
+        : d.names.map((name, i) => dropItem(d, name, i));
   const tail: Doc[] = [];
   if (d.table !== undefined) tail.push(`${kw("ON")} ${qualified(d.table)}`);
   if (d.using !== undefined) tail.push(`${kw("USING")} ${ident(d.using)}`);
@@ -160,6 +195,17 @@ export const rolesFamily = defineFamily(
         [kw(`CREATE ${n.group === true ? "GROUP" : n.user ? "USER" : "ROLE"}`), ident(n.name)],
         n.options,
       ),
+    alterGroup: (n) => {
+      const a = n.action;
+      if (a.kind === "rename") {
+        // RENAME takes a plain role name, never a pseudo-role.
+        return stmt([kw("ALTER GROUP"), ident(roleNameText(n.name))], [`${kw("RENAME TO")} ${ident(a.to)}`]);
+      }
+      return stmt(
+        [kw("ALTER GROUP"), roleSpec(n.name)],
+        [clause(kw(a.kind === "addUser" ? "ADD USER" : "DROP USER"), roleList(a.users))],
+      );
+    },
     alterRole: (n) => {
       // RENAME takes a plain role name, never a pseudo-role.
       const role =
@@ -169,7 +215,7 @@ export const rolesFamily = defineFamily(
       const a = n.action;
       switch (a.kind) {
         case "options":
-          return withRoleOptions(head, a.options);
+          return withRoleOptions(head, a.options, true);
         case "rename":
           return stmt(head, [`${kw("RENAME TO")} ${ident(a.to)}`]);
         default:

@@ -12698,15 +12698,17 @@
         "name": [
           "mood"
         ],
-        "action": {
-          "kind": "addValue",
-          "ifNotExists": true,
-          "value": "meh",
-          "position": {
-            "placement": "before",
-            "value": "sad"
+        "actions": [
+          {
+            "kind": "addValue",
+            "ifNotExists": true,
+            "value": "meh",
+            "position": {
+              "placement": "before",
+              "value": "sad"
+            }
           }
-        },
+        ],
         "span": {
           "start": {
             "row": 1,
@@ -12728,11 +12730,13 @@
         "name": [
           "mood"
         ],
-        "action": {
-          "kind": "renameValue",
-          "from": "sad",
-          "to": "blue"
-        },
+        "actions": [
+          {
+            "kind": "renameValue",
+            "from": "sad",
+            "to": "blue"
+          }
+        ],
         "span": {
           "start": {
             "row": 1,
@@ -12754,10 +12758,12 @@
         "name": [
           "mood"
         ],
-        "action": {
-          "kind": "setSchema",
-          "schema": "archive"
-        },
+        "actions": [
+          {
+            "kind": "setSchema",
+            "schema": "archive"
+          }
+        ],
         "span": {
           "start": {
             "row": 1,
@@ -13144,35 +13150,37 @@
         "name": [
           "s"
         ],
-        "action": {
-          "kind": "options",
-          "options": [
-            {
-              "kind": "restart",
-              "value": {
-                "kind": "number",
-                "value": 5,
-                "span": {
-                  "start": {
-                    "row": 1,
-                    "col": 40
-                  },
-                  "end": {
-                    "row": 1,
-                    "col": 41
+        "actions": [
+          {
+            "kind": "options",
+            "options": [
+              {
+                "kind": "restart",
+                "value": {
+                  "kind": "number",
+                  "value": 5,
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 40
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 41
+                    }
                   }
                 }
+              },
+              {
+                "kind": "ownedBy",
+                "owner": [
+                  "t",
+                  "id"
+                ]
               }
-            },
-            {
-              "kind": "ownedBy",
-              "owner": [
-                "t",
-                "id"
-              ]
-            }
-          ]
-        },
+            ]
+          }
+        ],
         "span": {
           "start": {
             "row": 1,
@@ -13195,10 +13203,12 @@
         "name": [
           "s"
         ],
-        "action": {
-          "kind": "setSchema",
-          "schema": "archive"
-        },
+        "actions": [
+          {
+            "kind": "setSchema",
+            "schema": "archive"
+          }
+        ],
         "span": {
           "start": {
             "row": 1,
@@ -13685,7 +13695,7 @@
     ]
   },
   {
-    "source": "CREATE TABLE t (id int) WITH (fillfactor = 70, autovacuum_enabled, x -1, y = 'z') ON COMMIT DELETE ROWS TABLESPACE ts;",
+    "source": "CREATE TABLE t (id int) WITH (fillfactor = 70, autovacuum_enabled, x = -1, y = 'z') ON COMMIT DELETE ROWS TABLESPACE ts;",
     "ast": [
       {
         "kind": "createTable",
@@ -13777,11 +13787,11 @@
               "span": {
                 "start": {
                   "row": 1,
-                  "col": 69
+                  "col": 71
                 },
                 "end": {
                   "row": 1,
-                  "col": 71
+                  "col": 73
                 }
               }
             },
@@ -13792,7 +13802,7 @@
               },
               "end": {
                 "row": 1,
-                "col": 71
+                "col": 73
               }
             }
           },
@@ -13804,22 +13814,22 @@
               "span": {
                 "start": {
                   "row": 1,
-                  "col": 78
+                  "col": 80
                 },
                 "end": {
                   "row": 1,
-                  "col": 79
+                  "col": 81
                 }
               }
             },
             "span": {
               "start": {
                 "row": 1,
-                "col": 73
+                "col": 75
               },
               "end": {
                 "row": 1,
-                "col": 79
+                "col": 81
               }
             }
           }
@@ -13833,14 +13843,14 @@
           },
           "end": {
             "row": 1,
-            "col": 117
+            "col": 119
           }
         }
       }
     ]
   },
   {
-    "source": "CREATE TABLE t (id int) WITH (toast.autovacuum_enabled = false, force_quote *, force_null (a, 'b'));",
+    "source": "CREATE TABLE t (id int) WITH (toast.autovacuum_enabled = false, force_quote = *, force_null);",
     "ast": [
       {
         "kind": "createTable",
@@ -13919,11 +13929,11 @@
               "span": {
                 "start": {
                   "row": 1,
-                  "col": 76
+                  "col": 78
                 },
                 "end": {
                   "row": 1,
-                  "col": 77
+                  "col": 79
                 }
               }
             },
@@ -13934,65 +13944,21 @@
               },
               "end": {
                 "row": 1,
-                "col": 77
+                "col": 79
               }
             }
           },
           {
             "name": "force_null",
-            "value": {
-              "kind": "optionList",
-              "items": [
-                {
-                  "kind": "name",
-                  "parts": [
-                    "a"
-                  ],
-                  "span": {
-                    "start": {
-                      "row": 1,
-                      "col": 91
-                    },
-                    "end": {
-                      "row": 1,
-                      "col": 92
-                    }
-                  }
-                },
-                {
-                  "kind": "string",
-                  "value": "b",
-                  "span": {
-                    "start": {
-                      "row": 1,
-                      "col": 95
-                    },
-                    "end": {
-                      "row": 1,
-                      "col": 96
-                    }
-                  }
-                }
-              ],
-              "span": {
-                "start": {
-                  "row": 1,
-                  "col": 90
-                },
-                "end": {
-                  "row": 1,
-                  "col": 98
-                }
-              }
-            },
+            "value": null,
             "span": {
               "start": {
                 "row": 1,
-                "col": 79
+                "col": 81
               },
               "end": {
                 "row": 1,
-                "col": 98
+                "col": 91
               }
             }
           }
@@ -14004,7 +13970,7 @@
           },
           "end": {
             "row": 1,
-            "col": 99
+            "col": 92
           }
         }
       }
@@ -25486,6 +25452,1999 @@
           "end": {
             "row": 1,
             "col": 63
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER SYSTEM SET work_mem = '64MB';",
+    "ast": [
+      {
+        "kind": "alterSystem",
+        "action": {
+          "kind": "set",
+          "name": [
+            "work_mem"
+          ],
+          "values": [
+            {
+              "kind": "string",
+              "value": "64MB",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 29
+                },
+                "end": {
+                  "row": 1,
+                  "col": 33
+                }
+              }
+            }
+          ]
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 33
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER SYSTEM RESET ALL;",
+    "ast": [
+      {
+        "kind": "alterSystem",
+        "action": {
+          "kind": "reset",
+          "name": [
+            "all"
+          ]
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 22
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER PROCEDURE p(int) SECURITY DEFINER RESET work_mem;",
+    "ast": [
+      {
+        "kind": "alterFunction",
+        "routine": "procedure",
+        "name": [
+          "p"
+        ],
+        "args": [
+          {
+            "mode": null,
+            "name": null,
+            "type": {
+              "name": [
+                "int"
+              ],
+              "args": [],
+              "array": false,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "defaultValue": null
+          }
+        ],
+        "action": {
+          "kind": "options",
+          "options": [
+            {
+              "kind": "security",
+              "external": false,
+              "definer": true
+            },
+            {
+              "kind": "reset",
+              "parameter": [
+                "work_mem"
+              ]
+            }
+          ]
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 54
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER ROLE r IN DATABASE d SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL SERIALIZABLE;",
+    "ast": [
+      {
+        "kind": "alterRole",
+        "user": false,
+        "name": "r",
+        "database": "d",
+        "action": {
+          "kind": "setTransaction",
+          "characteristics": true,
+          "modes": [
+            {
+              "kind": "isolation",
+              "level": "serializable"
+            }
+          ]
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 98
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER TYPE t ADD ATTRIBUTE a int COLLATE \"C\", DROP ATTRIBUTE IF EXISTS b CASCADE, ALTER ATTRIBUTE c TYPE text;",
+    "ast": [
+      {
+        "kind": "alterType",
+        "name": [
+          "t"
+        ],
+        "actions": [
+          {
+            "kind": "addAttribute",
+            "name": "a",
+            "type": {
+              "name": [
+                "int"
+              ],
+              "args": [],
+              "array": false,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 29
+                },
+                "end": {
+                  "row": 1,
+                  "col": 32
+                }
+              }
+            },
+            "collate": [
+              "C"
+            ]
+          },
+          {
+            "kind": "dropAttribute",
+            "name": "b",
+            "ifExists": true,
+            "behavior": "cascade"
+          },
+          {
+            "kind": "alterAttributeType",
+            "name": "c",
+            "type": {
+              "name": [
+                "text"
+              ],
+              "args": [],
+              "array": false,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 105
+                },
+                "end": {
+                  "row": 1,
+                  "col": 109
+                }
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 109
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER TYPE t RENAME ATTRIBUTE a TO b RESTRICT;",
+    "ast": [
+      {
+        "kind": "alterType",
+        "name": [
+          "t"
+        ],
+        "actions": [
+          {
+            "kind": "renameAttribute",
+            "from": "a",
+            "to": "b",
+            "behavior": "restrict"
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 45
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER TYPE t SET (send = NONE, storage = plain);",
+    "ast": [
+      {
+        "kind": "alterType",
+        "name": [
+          "t"
+        ],
+        "actions": [
+          {
+            "kind": "setDefinition",
+            "definition": [
+              {
+                "name": "send",
+                "value": {
+                  "kind": "none"
+                }
+              },
+              {
+                "name": "storage",
+                "value": {
+                  "kind": "type",
+                  "type": {
+                    "name": [
+                      "plain"
+                    ],
+                    "args": [],
+                    "array": false,
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 41
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 46
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 47
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "COMMENT ON TYPE int[] IS 'x';",
+    "ast": [
+      {
+        "kind": "comment",
+        "objectType": "type",
+        "type": {
+          "name": [
+            "int"
+          ],
+          "args": [],
+          "array": true,
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 16
+            },
+            "end": {
+              "row": 1,
+              "col": 21
+            }
+          }
+        },
+        "comment": "x",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 27
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP DOMAIN character varying(5), d;",
+    "ast": [
+      {
+        "kind": "drop",
+        "objectType": "domain",
+        "concurrently": false,
+        "ifExists": false,
+        "names": [
+          [],
+          [
+            "d"
+          ]
+        ],
+        "behavior": null,
+        "types": [
+          {
+            "name": [
+              "character varying"
+            ],
+            "args": [
+              5
+            ],
+            "array": false,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 12
+              },
+              "end": {
+                "row": 1,
+                "col": 32
+              }
+            }
+          },
+          null
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 35
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER TABLE t ADD CONSTRAINT c PRIMARY KEY USING INDEX i DEFERRABLE INITIALLY DEFERRED, ADD UNIQUE USING INDEX j;",
+    "ast": [
+      {
+        "kind": "alterTable",
+        "ifExists": false,
+        "name": [
+          "t"
+        ],
+        "actions": [
+          {
+            "kind": "addConstraint",
+            "name": "c",
+            "constraint": {
+              "kind": "indexConstraint",
+              "name": null,
+              "constraint": "primaryKey",
+              "index": "i",
+              "deferrable": true,
+              "initially": "deferred",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 31
+                },
+                "end": {
+                  "row": 1,
+                  "col": 86
+                }
+              }
+            }
+          },
+          {
+            "kind": "addConstraint",
+            "name": null,
+            "constraint": {
+              "kind": "indexConstraint",
+              "name": null,
+              "constraint": "unique",
+              "index": "j",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 92
+                },
+                "end": {
+                  "row": 1,
+                  "col": 112
+                }
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 112
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER SEQUENCE s OWNER TO r, SET UNLOGGED, OPTIONS (ADD a 'b');",
+    "ast": [
+      {
+        "kind": "alterSequence",
+        "ifExists": false,
+        "name": [
+          "s"
+        ],
+        "actions": [
+          {
+            "kind": "ownerTo",
+            "owner": "r"
+          },
+          {
+            "kind": "setUnlogged"
+          },
+          {
+            "kind": "genericOptions",
+            "options": [
+              {
+                "action": "add",
+                "name": "a",
+                "value": "b"
+              }
+            ]
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 62
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER FUNCTION f() NO DEPENDS ON EXTENSION e;",
+    "ast": [
+      {
+        "kind": "alterFunction",
+        "name": [
+          "f"
+        ],
+        "args": [],
+        "action": {
+          "kind": "dependsOnExtension",
+          "extension": "e",
+          "no": true
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 44
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER TRIGGER tg ON t DEPENDS ON EXTENSION e;",
+    "ast": [
+      {
+        "kind": "alterObject",
+        "object": {
+          "objectType": "trigger",
+          "name": [
+            "tg"
+          ],
+          "table": [
+            "t"
+          ]
+        },
+        "action": {
+          "kind": "dependsOnExtension",
+          "extension": "e"
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 44
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER INDEX i DEPENDS ON EXTENSION e;",
+    "ast": [
+      {
+        "kind": "alterIndex",
+        "ifExists": false,
+        "name": [
+          "i"
+        ],
+        "actions": [
+          {
+            "kind": "dependsOnExtension",
+            "extension": "e"
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 36
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER MATERIALIZED VIEW m OPTIONS (DROP a), SET TABLESPACE x;",
+    "ast": [
+      {
+        "kind": "alterView",
+        "materialized": true,
+        "ifExists": false,
+        "name": [
+          "m"
+        ],
+        "actions": [
+          {
+            "kind": "genericOptions",
+            "options": [
+              {
+                "action": "drop",
+                "name": "a"
+              }
+            ]
+          },
+          {
+            "kind": "setTablespace",
+            "tablespace": "x"
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 60
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE OR REPLACE RULE r AS ON INSERT TO s.t WHERE new.a > 0 DO INSTEAD (INSERT INTO u VALUES (new.a); NOTIFY t);",
+    "ast": [
+      {
+        "kind": "createRule",
+        "orReplace": true,
+        "name": "r",
+        "event": "insert",
+        "table": [
+          "s",
+          "t"
+        ],
+        "where": {
+          "kind": "binary",
+          "op": ">",
+          "left": {
+            "kind": "name",
+            "parts": [
+              "new",
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 51
+              },
+              "end": {
+                "row": 1,
+                "col": 56
+              }
+            }
+          },
+          "right": {
+            "kind": "number",
+            "value": 0,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 59
+              },
+              "end": {
+                "row": 1,
+                "col": 60
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 51
+            },
+            "end": {
+              "row": 1,
+              "col": 60
+            }
+          }
+        },
+        "instead": true,
+        "actions": [
+          {
+            "kind": "insert",
+            "table": [
+              "u"
+            ],
+            "columns": null,
+            "source": {
+              "kind": "values",
+              "rows": [
+                [
+                  {
+                    "kind": "name",
+                    "parts": [
+                      "new",
+                      "a"
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 95
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 100
+                      }
+                    }
+                  }
+                ]
+              ]
+            },
+            "onConflict": null,
+            "returning": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 73
+              },
+              "end": {
+                "row": 1,
+                "col": 101
+              }
+            }
+          },
+          {
+            "kind": "notify",
+            "channel": "t",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 103
+              },
+              "end": {
+                "row": 1,
+                "col": 111
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 112
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE RULE r AS ON DELETE TO t DO NOTHING;",
+    "ast": [
+      {
+        "kind": "createRule",
+        "orReplace": false,
+        "name": "r",
+        "event": "delete",
+        "table": [
+          "t"
+        ],
+        "where": null,
+        "instead": false,
+        "actions": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 42
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP RULE IF EXISTS r ON t;",
+    "ast": [
+      {
+        "kind": "drop",
+        "objectType": "rule",
+        "concurrently": false,
+        "ifExists": true,
+        "names": [
+          [
+            "r"
+          ]
+        ],
+        "behavior": null,
+        "table": [
+          "t"
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 26
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TRANSFORM FOR int LANGUAGE sql (FROM SQL WITH FUNCTION f(internal), TO SQL WITH FUNCTION g);",
+    "ast": [
+      {
+        "kind": "createTransform",
+        "orReplace": false,
+        "type": {
+          "name": [
+            "int"
+          ],
+          "args": [],
+          "array": false,
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 21
+            },
+            "end": {
+              "row": 1,
+              "col": 24
+            }
+          }
+        },
+        "language": "sql",
+        "fromSql": {
+          "name": [
+            "f"
+          ],
+          "args": [
+            {
+              "mode": null,
+              "name": null,
+              "type": {
+                "name": [
+                  "internal"
+                ],
+                "args": [],
+                "array": false,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 64
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 72
+                  }
+                }
+              },
+              "defaultValue": null
+            }
+          ]
+        },
+        "toSql": {
+          "name": [
+            "g"
+          ],
+          "args": null
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 98
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP TRANSFORM FOR double precision LANGUAGE sql CASCADE;",
+    "ast": [
+      {
+        "kind": "drop",
+        "objectType": "transform",
+        "concurrently": false,
+        "ifExists": false,
+        "names": [],
+        "behavior": "cascade",
+        "type": {
+          "name": [
+            "double precision"
+          ],
+          "args": [],
+          "array": false,
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 19
+            },
+            "end": {
+              "row": 1,
+              "col": 35
+            }
+          }
+        },
+        "language": "sql",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 56
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER EVENT TRIGGER et ENABLE REPLICA;",
+    "ast": [
+      {
+        "kind": "alterObject",
+        "object": {
+          "objectType": "event trigger",
+          "name": [
+            "et"
+          ]
+        },
+        "action": {
+          "kind": "enable",
+          "mode": "replica"
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 37
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER STATISTICS IF EXISTS s SET STATISTICS 100;",
+    "ast": [
+      {
+        "kind": "alterObject",
+        "ifExists": true,
+        "object": {
+          "objectType": "statistics",
+          "name": [
+            "s"
+          ]
+        },
+        "action": {
+          "kind": "setStatistics",
+          "value": 100
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 47
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER COLLATION c REFRESH VERSION;",
+    "ast": [
+      {
+        "kind": "alterObject",
+        "object": {
+          "objectType": "collation",
+          "name": [
+            "c"
+          ]
+        },
+        "action": {
+          "kind": "refreshVersion"
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 33
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER OPERATOR + (int, int) SET (restrict = r, join = NONE);",
+    "ast": [
+      {
+        "kind": "alterObject",
+        "object": {
+          "objectType": "operator",
+          "name": [
+            "+"
+          ],
+          "operands": [
+            {
+              "name": [
+                "int"
+              ],
+              "args": [],
+              "array": false,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            {
+              "name": [
+                "int"
+              ],
+              "args": [],
+              "array": false,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 23
+                },
+                "end": {
+                  "row": 1,
+                  "col": 26
+                }
+              }
+            }
+          ]
+        },
+        "action": {
+          "kind": "setDefinition",
+          "definition": [
+            {
+              "name": "restrict",
+              "value": {
+                "kind": "type",
+                "type": {
+                  "name": [
+                    "r"
+                  ],
+                  "args": [],
+                  "array": false,
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 44
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 45
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "join",
+              "value": {
+                "kind": "none"
+              }
+            }
+          ]
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 59
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER OPERATOR FAMILY f USING btree ADD OPERATOR 1 < (int, int), FUNCTION 1 (int, int) f(int, int);",
+    "ast": [
+      {
+        "kind": "alterObject",
+        "object": {
+          "objectType": "operator family",
+          "name": [
+            "f"
+          ],
+          "using": "btree"
+        },
+        "action": {
+          "kind": "addItems",
+          "items": [
+            {
+              "kind": "operator",
+              "strategy": 1,
+              "operator": [
+                "<"
+              ],
+              "operands": [
+                {
+                  "name": [
+                    "int"
+                  ],
+                  "args": [],
+                  "array": false,
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 54
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 57
+                    }
+                  }
+                },
+                {
+                  "name": [
+                    "int"
+                  ],
+                  "args": [],
+                  "array": false,
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 59
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 62
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "function",
+              "support": 1,
+              "types": [
+                {
+                  "name": [
+                    "int"
+                  ],
+                  "args": [],
+                  "array": false,
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 77
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 80
+                    }
+                  }
+                },
+                {
+                  "name": [
+                    "int"
+                  ],
+                  "args": [],
+                  "array": false,
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 82
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 85
+                    }
+                  }
+                }
+              ],
+              "name": [
+                "f"
+              ],
+              "signature": {
+                "star": false,
+                "args": [
+                  {
+                    "mode": null,
+                    "name": null,
+                    "type": {
+                      "name": [
+                        "int"
+                      ],
+                      "args": [],
+                      "array": false,
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 89
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 92
+                        }
+                      }
+                    },
+                    "defaultValue": null
+                  },
+                  {
+                    "mode": null,
+                    "name": null,
+                    "type": {
+                      "name": [
+                        "int"
+                      ],
+                      "args": [],
+                      "array": false,
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 94
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 97
+                        }
+                      }
+                    },
+                    "defaultValue": null
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 98
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER OPERATOR FAMILY f USING btree DROP OPERATOR 1 (int, int);",
+    "ast": [
+      {
+        "kind": "alterObject",
+        "object": {
+          "objectType": "operator family",
+          "name": [
+            "f"
+          ],
+          "using": "btree"
+        },
+        "action": {
+          "kind": "dropItems",
+          "items": [
+            {
+              "kind": "operator",
+              "strategy": 1,
+              "types": [
+                {
+                  "name": [
+                    "int"
+                  ],
+                  "args": [],
+                  "array": false,
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 53
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 56
+                    }
+                  }
+                },
+                {
+                  "name": [
+                    "int"
+                  ],
+                  "args": [],
+                  "array": false,
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 58
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 61
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 62
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER TEXT SEARCH CONFIGURATION c ADD MAPPING FOR word WITH simple;",
+    "ast": [
+      {
+        "kind": "alterObject",
+        "object": {
+          "objectType": "text search configuration",
+          "name": [
+            "c"
+          ]
+        },
+        "action": {
+          "kind": "addMapping",
+          "tokens": [
+            "word"
+          ],
+          "dictionaries": [
+            [
+              "simple"
+            ]
+          ]
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 66
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER TEXT SEARCH CONFIGURATION c ALTER MAPPING FOR word REPLACE a WITH b;",
+    "ast": [
+      {
+        "kind": "alterObject",
+        "object": {
+          "objectType": "text search configuration",
+          "name": [
+            "c"
+          ]
+        },
+        "action": {
+          "kind": "replaceMapping",
+          "tokens": [
+            "word"
+          ],
+          "from": [
+            "a"
+          ],
+          "to": [
+            "b"
+          ]
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 73
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER TEXT SEARCH CONFIGURATION c DROP MAPPING IF EXISTS FOR word;",
+    "ast": [
+      {
+        "kind": "alterObject",
+        "object": {
+          "objectType": "text search configuration",
+          "name": [
+            "c"
+          ]
+        },
+        "action": {
+          "kind": "dropMapping",
+          "ifExists": true,
+          "tokens": [
+            "word"
+          ]
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 65
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER TEXT SEARCH DICTIONARY d (stopwords = 'english');",
+    "ast": [
+      {
+        "kind": "alterObject",
+        "object": {
+          "objectType": "text search dictionary",
+          "name": [
+            "d"
+          ]
+        },
+        "action": {
+          "kind": "definition",
+          "definition": [
+            {
+              "name": "stopwords",
+              "value": {
+                "kind": "string",
+                "value": "english"
+              }
+            }
+          ]
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 54
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER GROUP g ADD USER u, CURRENT_USER;",
+    "ast": [
+      {
+        "kind": "alterGroup",
+        "name": "g",
+        "action": {
+          "kind": "addUser",
+          "users": [
+            "u",
+            "current_user"
+          ]
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 38
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER GROUP g RENAME TO h;",
+    "ast": [
+      {
+        "kind": "alterGroup",
+        "name": "g",
+        "action": {
+          "kind": "rename",
+          "to": "h"
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 25
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER ROLE r USER u;",
+    "ast": [
+      {
+        "kind": "alterRole",
+        "user": false,
+        "name": "r",
+        "action": {
+          "kind": "options",
+          "options": [
+            {
+              "kind": "role",
+              "roles": [
+                "u"
+              ]
+            }
+          ]
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 19
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP ROLE CURRENT_USER, \"current_user\";",
+    "ast": [
+      {
+        "kind": "drop",
+        "objectType": "role",
+        "concurrently": false,
+        "ifExists": false,
+        "names": [
+          [
+            "current_user"
+          ],
+          [
+            "current_user"
+          ]
+        ],
+        "behavior": null,
+        "quoted": [
+          null,
+          true
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 37
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE FUNCTION f() RETURNS int LANGUAGE sql SUPPORT s TRANSFORM FOR TYPE int AS 'x';",
+    "ast": [
+      {
+        "kind": "createFunction",
+        "orReplace": false,
+        "name": [
+          "f"
+        ],
+        "args": [],
+        "returns": {
+          "kind": "type",
+          "setof": false,
+          "type": {
+            "name": [
+              "int"
+            ],
+            "args": [],
+            "array": false,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 28
+              },
+              "end": {
+                "row": 1,
+                "col": 31
+              }
+            }
+          }
+        },
+        "options": [
+          {
+            "kind": "language",
+            "name": "sql"
+          },
+          {
+            "kind": "support",
+            "name": [
+              "s"
+            ]
+          },
+          {
+            "kind": "transform",
+            "types": [
+              {
+                "name": [
+                  "int"
+                ],
+                "args": [],
+                "array": false,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 74
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 77
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "kind": "as",
+            "parts": [
+              "x"
+            ]
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 83
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP AGGREGATE a(int ORDER BY int);",
+    "ast": [
+      {
+        "kind": "drop",
+        "objectType": "aggregate",
+        "concurrently": false,
+        "ifExists": false,
+        "names": [
+          [
+            "a"
+          ]
+        ],
+        "behavior": null,
+        "signatures": [
+          {
+            "star": false,
+            "args": [
+              {
+                "mode": null,
+                "name": null,
+                "type": {
+                  "name": [
+                    "int"
+                  ],
+                  "args": [],
+                  "array": false,
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 17
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 20
+                    }
+                  }
+                },
+                "defaultValue": null
+              }
+            ],
+            "orderBy": [
+              {
+                "mode": null,
+                "name": null,
+                "type": {
+                  "name": [
+                    "int"
+                  ],
+                  "args": [],
+                  "array": false,
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 30
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 33
+                    }
+                  }
+                },
+                "defaultValue": null
+              }
+            ]
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 34
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE AGGREGATE a(ORDER BY int) (sfunc = f, stype = int);",
+    "ast": [
+      {
+        "kind": "createAggregate",
+        "orReplace": false,
+        "name": [
+          "a"
+        ],
+        "star": false,
+        "args": [],
+        "orderBy": [
+          {
+            "mode": null,
+            "name": null,
+            "type": {
+              "name": [
+                "int"
+              ],
+              "args": [],
+              "array": false,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 28
+                },
+                "end": {
+                  "row": 1,
+                  "col": 31
+                }
+              }
+            },
+            "defaultValue": null
+          }
+        ],
+        "options": [
+          {
+            "name": "sfunc",
+            "value": {
+              "kind": "type",
+              "type": {
+                "name": [
+                  "f"
+                ],
+                "args": [],
+                "array": false,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 42
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 43
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "stype",
+            "value": {
+              "kind": "type",
+              "type": {
+                "name": [
+                  "int"
+                ],
+                "args": [],
+                "array": false,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 53
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 56
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 57
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP FUNCTION left(int), pg_catalog.left(text, int);",
+    "ast": [
+      {
+        "kind": "drop",
+        "objectType": "function",
+        "concurrently": false,
+        "ifExists": false,
+        "names": [
+          [
+            "left"
+          ],
+          [
+            "pg_catalog",
+            "left"
+          ]
+        ],
+        "behavior": null,
+        "signatures": [
+          {
+            "star": false,
+            "args": [
+              {
+                "mode": null,
+                "name": null,
+                "type": {
+                  "name": [
+                    "int"
+                  ],
+                  "args": [],
+                  "array": false,
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 19
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 22
+                    }
+                  }
+                },
+                "defaultValue": null
+              }
+            ]
+          },
+          {
+            "star": false,
+            "args": [
+              {
+                "mode": null,
+                "name": null,
+                "type": {
+                  "name": [
+                    "text"
+                  ],
+                  "args": [],
+                  "array": false,
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 41
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 45
+                    }
+                  }
+                },
+                "defaultValue": null
+              },
+              {
+                "mode": null,
+                "name": null,
+                "type": {
+                  "name": [
+                    "int"
+                  ],
+                  "args": [],
+                  "array": false,
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 47
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 50
+                    }
+                  }
+                },
+                "defaultValue": null
+              }
+            ]
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 51
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE LANGUAGE l HANDLER s.select;",
+    "ast": [
+      {
+        "kind": "createLanguage",
+        "orReplace": false,
+        "name": "l",
+        "handler": [
+          "s",
+          "select"
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 34
           }
         }
       }

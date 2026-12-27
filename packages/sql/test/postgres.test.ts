@@ -1,6 +1,6 @@
 import { createInputStream, ParseError, stripSpans } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
-import { postgres, type Stmt } from "../src/postgres/index";
+import { postgres, type ScriptItem, type Stmt } from "../src/postgres/index";
 // The parse lexers are grammar plumbing, not public API: tested from source.
 import { sqlParseLexer, sqlScriptParseLexer } from "../src/postgres/lexer";
 
@@ -721,7 +721,20 @@ describe("PostgreSQL ALTER TABLE action lists and IF [NOT] EXISTS", () => {
     );
     expect(() => postgres.parse("ALTER frobnicate t;")).toThrow(
       expectsKeys(
-        ["table", "schema", "domain", "type", "index", "function", "aggregate", "view", "materialized", "sequence"],
+        [
+          "group",
+          "table",
+          "schema",
+          "domain",
+          "type",
+          "index",
+          "function",
+          "aggregate",
+          "view",
+          "materialized",
+          "sequence",
+          "system",
+        ],
         '"frobnicate"',
       ),
     );
@@ -1171,7 +1184,7 @@ describe("PostgreSQL CREATE VIEW / MATERIALIZED VIEW", () => {
 
   it("rejects OR REPLACE before a non-replaceable object", () => {
     expect(() => postgres.parse("CREATE OR REPLACE TABLE t (id int);")).toThrow(
-      expectsKeys(["view", "materialized", "function", "procedure", "aggregate", "trigger"], '"table"'),
+      expectsKeys(["view", "function", "procedure", "aggregate", "trigger"], '"table"'),
     );
   });
 });
@@ -2364,13 +2377,13 @@ describe("PostgreSQL generic operators", () => {
       expect((firstStmt("CREATE TABLE operator (operator int);") as any).items).toEqual([
         { kind: "column", name: "operator", dataType: ct(["int"]), constraints: [] },
       ]);
-      // A call named `operator` stays a call unless its argument is exactly an
-      // operator reference — leniently in a select list, where PG rejects it,
-      // and as PG reads it in an index, exclusion or partition element.
+      // Where an operand starts, `operator (` is always the OPERATOR spelling,
+      // as in PG, so a non-operator inside is refused; a call named `operator`
+      // is read as PG reads it in an index, exclusion or partition element.
       const call = (args: unknown[]) => ({ kind: "call", name: ["operator"], args });
-      expect(colExpr("operator(1)")).toEqual(call([num(1)]));
-      expect(colExpr("operator(-1)")).toEqual(call([un("-", num(1))]));
-      expect(colExpr("operator(a.b)")).toEqual(call([name("a", "b")]));
+      expect(() => postgres.parse("SELECT operator(1)")).toThrow(/Expected an operator but found "1" \(1:16\)/);
+      expect(() => postgres.parse("SELECT operator(-1)")).toThrow(/Expected an operator but found "-"/);
+      expect(() => postgres.parse("SELECT operator(a.b)")).toThrow(/Expected an operator but found "a"/);
       expect(colExpr("s.operator(1)")).toEqual({ kind: "call", name: ["s", "operator"], args: [num(1)] });
       expect((firstStmt("CREATE INDEX ON t (operator(a));") as any).columns[0].expr).toEqual(call([name("a")]));
       expect((firstStmt("CREATE TABLE t (a int) PARTITION BY RANGE (operator(a));") as any).partitionBy).toMatchObject({
@@ -3779,9 +3792,11 @@ describe("PostgreSQL GROUP BY ROLLUP / CUBE / GROUPING SETS", () => {
     expect(groupBy("CUBE ((a) + b)")).toEqual([{ kind: "cube", args: [[plus]] }]);
     expect(groupBy("ROLLUP ((a) + b, c)")).toEqual([{ kind: "rollup", args: [[plus], [name("c")]] }]);
     expect(groupBy("GROUPING SETS ((a) + b, (c))")).toEqual([{ kind: "groupingSets", sets: [[plus], [name("c")]] }]);
-    // A group stays a group, the empty one included.
-    expect(groupBy("CUBE ((a, b), (c), ())")).toEqual([
-      { kind: "cube", args: [[name("a"), name("b")], [name("c")], []] },
+    // A group stays a group, the empty one included where GROUPING SETS takes it;
+    // PG's ROLLUP and CUBE take an expression list, with no `()`.
+    expect(groupBy("CUBE ((a, b), (c))")).toEqual([{ kind: "cube", args: [[name("a"), name("b")], [name("c")]] }]);
+    expect(groupBy("GROUPING SETS ((a, b), (c), ())")).toEqual([
+      { kind: "groupingSets", sets: [[name("a"), name("b")], [name("c")], []] },
     ]);
   });
 
@@ -6823,7 +6838,7 @@ describe("PostgreSQL keyword dispatch maps", () => {
     expect(() => postgres.parse("ALTER TABLE t constructor;")).toThrow(ParseError);
     expect(() => postgres.parse("ALTER TABLE t __proto__;")).toThrow(/Expected "add", "drop"/);
     expect(() => postgres.parse("CREATE constructor;")).toThrow(/Expected "table" or "unique"/);
-    expect(() => postgres.parse("CREATE OR REPLACE __proto__;")).toThrow(/Expected "view", "materialized"/);
+    expect(() => postgres.parse("CREATE OR REPLACE __proto__;")).toThrow(/Expected "view", "function"/);
     expect(() => postgres.parse("CREATE TABLE t (id int, constructor text);")).not.toThrow();
     expect(() => postgres.parse("CREATE TABLE t (id int REFERENCES p ON DELETE constructor);")).toThrow(
       /Expected "no action" or "restrict"/,
@@ -7617,8 +7632,8 @@ describe("PostgreSQL CREATE TABLE storage options, LIKE and INHERITS", () => {
     for (const key of ["inherits", "options", "onCommit", "tablespace"]) expect(plain).not.toHaveProperty(key);
   });
 
-  it("reads each option as a name with an optional, optionally `=`-led value", () => {
-    expect(options("a = 1, b 2, c, d = 'x', e = word, f = true, g false")).toEqual([
+  it("reads each option as a name with an optional `=`-led value", () => {
+    expect(options("a = 1, b = 2, c, d = 'x', e = word, f = true, g = false")).toEqual([
       { name: "a", value: num(1) },
       { name: "b", value: num(2) },
       { name: "c", value: null },
@@ -7629,7 +7644,7 @@ describe("PostgreSQL CREATE TABLE storage options, LIKE and INHERITS", () => {
       { name: "g", value: { kind: "bool", value: false } },
     ]);
     // A sign belongs to the number it precedes.
-    expect(options("x = -1, y +2.5")).toEqual([
+    expect(options("x = -1, y = +2.5")).toEqual([
       { name: "x", value: num(-1) },
       { name: "y", value: numRaw(2.5, "+2.5") },
     ]);
@@ -7643,13 +7658,14 @@ describe("PostgreSQL CREATE TABLE storage options, LIKE and INHERITS", () => {
 
   it("reads a reloption's namespace, and COPY's `*` and list values", () => {
     // `namespace` follows the omit-when-absent rule: only a qualified name has it.
-    expect(options("toast.autovacuum_enabled = false, toast.fillfactor 70, toast.x, plain")).toEqual([
+    expect(options("toast.autovacuum_enabled = false, toast.fillfactor = 70, toast.x, plain")).toEqual([
       { namespace: "toast", name: "autovacuum_enabled", value: { kind: "bool", value: false } },
       { namespace: "toast", name: "fillfactor", value: num(70) },
       { namespace: "toast", name: "x", value: null },
       { name: "plain", value: null },
     ]);
-    expect(options("force_quote *, force_null (a, 'b')")).toEqual([
+    // COPY's list takes no `=` and no namespace, and alone takes `*` and a list.
+    expect((firstStmt("COPY t FROM STDIN (force_quote *, force_null (a, 'b'));") as any).options).toEqual([
       { name: "force_quote", value: star() },
       { name: "force_null", value: { kind: "optionList", items: [name("a"), str("b")] } },
     ]);
@@ -7739,11 +7755,12 @@ describe("PostgreSQL CREATE TABLE storage options, LIKE and INHERITS", () => {
     const bad = (tail: string) => () => postgres.parse(`CREATE TABLE t (id int) ${tail};`);
     expect(bad("WITH ()")).toThrow(/Expected an option name but found "\)"/);
     expect(bad("WITH (a =)")).toThrow(/Expected an option value but found "\)"/);
-    expect(bad("WITH (a - b)")).toThrow(/Expected an option value but found "-"/);
-    expect(bad("WITH (a b c)")).toThrow(/Expected "\)" but found "c"/);
+    // A reloption takes a value only after `=`.
+    expect(bad("WITH (a - b)")).toThrow(/Expected "=", "," or "\)" but found "-"/);
+    expect(bad("WITH (a b c)")).toThrow(/Expected "=", "," or "\)" but found "b"/);
     expect(bad("WITH fillfactor = 70")).toThrow(/Expected "\(" but found "fillfactor"/);
-    expect(bad("WITH (a = ())")).toThrow(/Expected an option value but found "\)"/);
-    expect(bad("WITH (a = (*))")).toThrow(/Expected an option value but found "\*"/);
+    expect(bad("WITH (a = ())")).toThrow(/Expected an option value but found "\("/);
+    expect(bad("WITH (a = (*))")).toThrow(/Expected an option value but found "\("/);
     expect(bad("WITH (toast. = 1)")).toThrow(/Expected an option name but found "="/);
     expect(bad("INHERITS ()")).toThrow(/Expected a name but found "\)"/);
     expect(bad("INHERITS p")).toThrow(/Expected "\(" but found "p"/);
@@ -7822,8 +7839,11 @@ describe("PostgreSQL declarative partitioning", () => {
       to: [num(10), { kind: "maxvalue" }],
     });
     expect(bound("FOR VALUES WITH (MODULUS 4, REMAINDER 0)")).toEqual({ kind: "hash", modulus: 4, remainder: 0 });
-    // Either order, and with the `=` the shared option list allows.
-    expect(bound("FOR VALUES WITH (remainder = 3, modulus = 8)")).toEqual({ kind: "hash", modulus: 8, remainder: 3 });
+    // Either order; PG's hash_partbound takes no `=`.
+    expect(bound("FOR VALUES WITH (remainder 3, modulus 8)")).toEqual({ kind: "hash", modulus: 8, remainder: 3 });
+    expect(() => bound("FOR VALUES WITH (remainder = 3, modulus = 8)")).toThrow(
+      /remainder for hash partition must be an integer value greater than or equal to zero/,
+    );
   });
 
   it("reads MINVALUE / MAXVALUE as PG does: a one-part name, only in a range bound", () => {
@@ -8005,9 +8025,8 @@ describe("PostgreSQL declarative partitioning", () => {
     expect(hash("MODULUS 4, REMAINDER 0, fillfactor 1")).toThrow(
       /unrecognized hash partition bound specification "fillfactor"/,
     );
-    expect(hash("toast.modulus 4, REMAINDER 0")).toThrow(
-      /unrecognized hash partition bound specification "toast.modulus"/,
-    );
+    // PG's hash_partbound takes no namespace: the name is read to its dot.
+    expect(hash("toast.modulus 4, REMAINDER 0")).toThrow(/unrecognized hash partition bound specification "toast"/);
     expect(hash("MODULUS 0, REMAINDER 0")).toThrow(
       /modulus for hash partition must be an integer value greater than zero/,
     );
@@ -8023,8 +8042,11 @@ describe("PostgreSQL declarative partitioning", () => {
     );
     // A zero modulus is PG's analysis-time error, so a missing remainder wins.
     expect(hash("MODULUS 0")).toThrow(/remainder for hash partition must be specified/);
-    // `-0` is read as 0.
-    expect(Object.is(bound("FOR VALUES WITH (MODULUS 4, REMAINDER -0)").remainder, 0)).toBe(true);
+    // Each value is an unsigned integer constant (PG's Iconst): no sign, no
+    // fraction or exponent, though any of PG's radixes.
+    expect(hash("MODULUS 4, REMAINDER -0")).toThrow(/remainder for hash partition must be an integer value/);
+    expect(hash("MODULUS 4.0, REMAINDER 0")).toThrow(/modulus for hash partition must be an integer value/);
+    expect(bound("FOR VALUES WITH (MODULUS 0x4, REMAINDER 0b1)")).toEqual({ kind: "hash", modulus: 4, remainder: 1 });
     // PG's analysis-time check, made here for want of an analysis pass.
     expect(hash("MODULUS 4, REMAINDER 4")).toThrow(/remainder for hash partition must be less than modulus/);
     expect(hash("MODULUS 'four', REMAINDER 0")).toThrow(/modulus for hash partition must be an integer value/);
@@ -9372,7 +9394,11 @@ describe("PostgreSQL NATURAL joins, join qualifiers and FROM-item extras", () =>
 
 describe("PostgreSQL ALTER SCHEMA, DOMAIN, TYPE and INDEX", () => {
   const alter = (text: string) => firstStmt(text) as any;
-  const action = (text: string) => alter(text).action;
+  // ALTER TYPE and ALTER SEQUENCE hold a list of actions; the others one.
+  const action = (text: string) => {
+    const node = alter(text);
+    return node.kind === "alterType" || node.kind === "alterSequence" ? node.actions[0] : node.action;
+  };
   const fails = (text: string) => () => postgres.parse(text);
 
   it("parses ALTER SCHEMA RENAME TO and OWNER TO", () => {
@@ -9432,7 +9458,7 @@ describe("PostgreSQL ALTER SCHEMA, DOMAIN, TYPE and INDEX", () => {
     expect(alter("ALTER TYPE s.mood ADD VALUE 'meh';")).toEqual({
       kind: "alterType",
       name: ["s", "mood"],
-      action: addValue,
+      actions: [addValue],
     });
     expect(action("ALTER TYPE mood ADD VALUE IF NOT EXISTS 'meh' BEFORE 'sad';")).toEqual({
       ...addValue,
@@ -9497,8 +9523,12 @@ describe("PostgreSQL ALTER SCHEMA, DOMAIN, TYPE and INDEX", () => {
     expect(fails("ALTER DOMAIN d frobnicate;")).toThrow(
       expectsKeys(["set", "drop", "add", "rename", "owner", "validate"], '"frobnicate"'),
     );
-    expect(fails("ALTER TYPE t frobnicate;")).toThrow(expectsKeys(["add", "rename", "owner", "set"], '"frobnicate"'));
-    expect(fails("ALTER INDEX i frobnicate;")).toThrow(expectsKeys(["rename", "set", "reset"], '"frobnicate"'));
+    expect(fails("ALTER TYPE t frobnicate;")).toThrow(
+      expectsKeys(["add", "drop", "alter", "rename", "owner", "set"], '"frobnicate"'),
+    );
+    expect(fails("ALTER INDEX i frobnicate;")).toThrow(
+      expectsKeys(["rename", "set", "reset", "depends", "no", "options"], '"frobnicate"'),
+    );
     expect(fails("ALTER DOMAIN d SET frob;")).toThrow(/Expected "default", "not" or "schema" but found "frob"/);
     expect(fails("ALTER DOMAIN d DROP frob;")).toThrow(/Expected "default", "not" or "constraint" but found "frob"/);
     expect(fails("ALTER DOMAIN d ADD UNIQUE (a);")).toThrow(/Expected "check" but found "unique"/);
@@ -9513,9 +9543,10 @@ describe("PostgreSQL ALTER SCHEMA, DOMAIN, TYPE and INDEX", () => {
     expect(fails('ALTER DOMAIN d RENAME "constraint" a TO b;')).toThrow(
       /Expected "constraint" or "to" but found "constraint"/,
     );
-    expect(fails("ALTER TYPE t RENAME \"value\" 'a' TO 'b';")).toThrow(/Expected "value" or "to" but found "value"/);
-    expect(fails("ALTER TYPE t RENAME ATTRIBUTE a TO b;")).toThrow(/Expected "value" or "to" but found "attribute"/);
-    expect(fails("ALTER TYPE t SET frob;")).toThrow(/Expected "schema" but found "frob"/);
+    expect(fails("ALTER TYPE t RENAME \"value\" 'a' TO 'b';")).toThrow(
+      /Expected "value", "attribute" or "to" but found "value"/,
+    );
+    expect(fails("ALTER TYPE t SET frob;")).toThrow(/Expected "\(" or "schema" but found "frob"/);
     expect(fails("ALTER DOMAIN d ADD CHECK (VALUE > 0) NOT frob;")).toThrow(/Expected "valid" but found "frob"/);
     expect(fails("ALTER TYPE t ADD VALUE 'a' BEFORE 'b' AFTER 'c';")).toThrow(/Expected ";" but found "after"/);
     expect(fails("ALTER INDEX i RESET (a, fillfactor = 70);")).toThrow(
@@ -9528,7 +9559,11 @@ describe("PostgreSQL ALTER SCHEMA, DOMAIN, TYPE and INDEX", () => {
 
 describe("PostgreSQL ALTER FUNCTION, AGGREGATE, VIEW and SEQUENCE", () => {
   const alter = (text: string) => firstStmt(text) as any;
-  const action = (text: string) => alter(text).action;
+  // ALTER SEQUENCE holds a list of actions; the others here one.
+  const action = (text: string) => {
+    const node = alter(text);
+    return node.kind === "alterSequence" ? node.actions[0] : node.action;
+  };
   const fails = (text: string) => () => postgres.parse(text);
   const arg = (type: string, argName: string | null = null) => ({
     mode: null,
@@ -9627,14 +9662,16 @@ describe("PostgreSQL ALTER FUNCTION, AGGREGATE, VIEW and SEQUENCE", () => {
       kind: "alterSequence",
       ifExists: true,
       name: ["s", "q"],
-      action: {
-        kind: "options",
-        options: [
-          { kind: "restart", value: num(5) },
-          { kind: "increment", value: num(2) },
-          { kind: "ownedBy", owner: ["t", "id"] },
-        ],
-      },
+      actions: [
+        {
+          kind: "options",
+          options: [
+            { kind: "restart", value: num(5) },
+            { kind: "increment", value: num(2) },
+            { kind: "ownedBy", owner: ["t", "id"] },
+          ],
+        },
+      ],
     });
     expect(action("ALTER SEQUENCE q RESTART;").options).toEqual([{ kind: "restart", value: null }]);
     expect(action("ALTER SEQUENCE q RESTART 7 NO CYCLE;").options).toEqual([
@@ -9703,7 +9740,11 @@ describe("PostgreSQL ALTER FUNCTION, AGGREGATE, VIEW and SEQUENCE", () => {
 
   it("rejects an unknown action, a misplaced word and a combined RENAME or SET SCHEMA", () => {
     expect(fails("ALTER FUNCTION f frobnicate;")).toThrow(
-      expectsKeys(["rename", "owner", "set", "immutable", "cost", "rows"], '"frobnicate"'),
+      expectsKeys(["rename", "owner", "set", "reset", "immutable", "cost", "rows", "depends", "no"], '"frobnicate"'),
+    );
+    // ALTER PROCEDURE / ROUTINE take ALTER FUNCTION's actions.
+    expect(fails("ALTER PROCEDURE p frobnicate;")).toThrow(
+      expectsKeys(["rename", "owner", "set", "reset", "immutable", "security", "depends", "no"], '"frobnicate"'),
     );
     expect(fails("ALTER FUNCTION f(int) LANGUAGE sql;")).toThrow(/Expected "rename", .* but found "language"/);
     expect(fails("ALTER FUNCTION f NOT NULL;")).toThrow(/Expected "leakproof" but found "null"/);
@@ -9720,7 +9761,10 @@ describe("PostgreSQL ALTER FUNCTION, AGGREGATE, VIEW and SEQUENCE", () => {
       /Expected "rename", "owner" or "set" but found "immutable"/,
     );
     expect(fails("ALTER VIEW v frobnicate;")).toThrow(
-      expectsKeys(["rename", "owner", "set", "reset", "alter"], '"frobnicate"'),
+      expectsKeys(["rename", "owner", "set", "reset", "alter", "options"], '"frobnicate"'),
+    );
+    expect(fails("ALTER MATERIALIZED VIEW m frobnicate;")).toThrow(
+      expectsKeys(["rename", "owner", "set", "options", "depends", "no"], '"frobnicate"'),
     );
     // A materialized view has no column default to drop.
     expect(fails("ALTER MATERIALIZED VIEW m ALTER c DROP DEFAULT;")).toThrow(
@@ -9738,7 +9782,7 @@ describe("PostgreSQL ALTER FUNCTION, AGGREGATE, VIEW and SEQUENCE", () => {
       /RENAME cannot be combined with other ALTER MATERIALIZED VIEW actions/,
     );
     expect(fails("ALTER SEQUENCE s frobnicate;")).toThrow(
-      expectsKeys(["rename", "owner", "set", "as", "no", "owned"], '"frobnicate"'),
+      expectsKeys(["rename", "owner", "set", "as", "no", "owned", "options"], '"frobnicate"'),
     );
     expect(fails("ALTER SEQUENCE s NO frob;")).toThrow(/Expected "minvalue", "maxvalue" or "cycle" but found "frob"/);
     expect(fails("ALTER SEQUENCE s SET frob;")).toThrow(/Expected "schema", "logged" or "unlogged" but found "frob"/);
@@ -10311,7 +10355,6 @@ describe("PostgreSQL policies, publications and subscriptions", () => {
   it("keeps the policy, publication and subscription words unreserved as names and aliases", () => {
     const words = [
       "policy permissive restrictive publication subscription connection refresh skip enable disable tables",
-      "current_schema",
     ]
       .join(" ")
       .split(" ");
@@ -11051,7 +11094,7 @@ describe("PostgreSQL CREATE DATABASE, SCHEMA, EXTENSION and TABLESPACE", () => {
     expect(bad("CREATE TABLESPACE ts;")).toThrow(/Expected "location" but found ";"/);
     expect(bad("CREATE TABLESPACE ts LOCATION data;")).toThrow(/Expected a string but found "data"/);
     expect(bad("CREATE TABLESPACE ts LOCATION 'x' WITH seq_page_cost = 1;")).toThrow(/Expected "\(" but found/);
-    expect(bad("CREATE OR REPLACE SCHEMA s;")).toThrow(/Expected "view", "materialized"/);
+    expect(bad("CREATE OR REPLACE SCHEMA s;")).toThrow(/Expected "view", "function"/);
   });
 });
 
@@ -11702,7 +11745,7 @@ describe("PostgreSQL CREATE ROLE, USER and PROCEDURE", () => {
     expect(bad("CREATE ROLE r IN SCHEMA g;")).toThrow(/Expected "role" or "group" but found "schema"/);
     expect(bad("CREATE ROLE r ADMIN;")).toThrow(/Expected a name but found ";"/);
     expect(bad("CREATE ROLE r ROLE a,;")).toThrow(/Expected a name but found ";"/);
-    expect(bad("CREATE OR REPLACE ROLE r;")).toThrow(/Expected "view", "materialized"/);
+    expect(bad("CREATE OR REPLACE ROLE r;")).toThrow(/Expected "view", "function"/);
     expect(bad("CREATE PROCEDURE p;")).toThrow(/Expected "\(" but found ";"/);
     // A procedure returns nothing, and takes none of a function's call traits.
     expect(bad("CREATE PROCEDURE p() RETURNS int LANGUAGE sql AS '';")).toThrow(/Expected ";" but found "returns"/);
@@ -13310,15 +13353,15 @@ describe("PostgreSQL ALTER MATERIALIZED VIEW table actions and ALTER SEQUENCE SE
       kind: "alterSequence",
       ifExists: false,
       name: ["s"],
-      action: { kind: "setLogged" },
+      actions: [{ kind: "setLogged" }],
     });
     expect(stmt("ALTER SEQUENCE IF EXISTS app.s SET UNLOGGED;")).toEqual({
       kind: "alterSequence",
       ifExists: true,
       name: ["app", "s"],
-      action: { kind: "setUnlogged" },
+      actions: [{ kind: "setUnlogged" }],
     });
-    expect(stmt("ALTER SEQUENCE s SET SCHEMA t;").action).toEqual({ kind: "setSchema", schema: "t" });
+    expect(stmt("ALTER SEQUENCE s SET SCHEMA t;").actions).toEqual([{ kind: "setSchema", schema: "t" }]);
     expect(fails("ALTER SEQUENCE s SET TABLESPACE t;")).toThrow(
       /Expected "schema", "logged" or "unlogged" but found "tablespace"/,
     );
@@ -13339,7 +13382,7 @@ describe("PostgreSQL ALTER MATERIALIZED VIEW table actions and ALTER SEQUENCE SE
     });
     expect(stmt("ALTER SEQUENCE logged SET UNLOGGED;")).toMatchObject({
       name: ["logged"],
-      action: { kind: "setUnlogged" },
+      actions: [{ kind: "setUnlogged" }],
     });
   });
 });
@@ -15712,6 +15755,493 @@ describe("PostgreSQL psql scripts", () => {
 
 // --- foreign data: wrappers, servers, user mappings, foreign tables ---
 
+describe("PostgreSQL 10a: rejecting what PostgreSQL 17's grammar rejects", () => {
+  const ok = (sql: string) => expect(() => postgres.parse(sql), sql).not.toThrow();
+  const no = (sql: string, message?: RegExp | string) =>
+    expect(() => postgres.parse(sql), sql).toThrow(message ?? ParseError);
+
+  // Each option-list site, by the PG list kind it takes; OPT is replaced by
+  // each spelling. A site wired to the wrong kind fails one of these rows.
+  const SITES: Record<string, string[]> = {
+    reloptions: [
+      "CREATE TABLE t (a int) WITH (OPT)",
+      "CREATE TABLE t WITH (OPT) AS SELECT 1",
+      "CREATE INDEX i ON t (a) WITH (OPT)",
+      "CREATE INDEX i ON t (a text_ops (OPT))",
+      "CREATE TABLE t (a int, EXCLUDE USING gist (a text_ops (OPT) WITH =))",
+      "INSERT INTO t VALUES (1) ON CONFLICT (a text_ops (OPT)) DO NOTHING",
+      "CREATE VIEW v WITH (OPT) AS SELECT 1",
+      "CREATE MATERIALIZED VIEW v WITH (OPT) AS SELECT 1",
+      "CREATE TABLESPACE s LOCATION 'x' WITH (OPT)",
+      "ALTER TABLE t SET (OPT)",
+      "ALTER TABLE t ALTER COLUMN a SET (OPT)",
+      "ALTER INDEX i SET (OPT)",
+      "ALTER VIEW v SET (OPT)",
+      "ALTER MATERIALIZED VIEW v SET (OPT)",
+      "ALTER MATERIALIZED VIEW v ALTER COLUMN a SET (OPT)",
+      "ALTER TABLESPACE s SET (OPT)",
+    ],
+    reset: ["ALTER TABLE t RESET (OPT)", "ALTER TABLESPACE s RESET (OPT)"],
+    definition: [
+      "CREATE PUBLICATION p WITH (OPT)",
+      "ALTER PUBLICATION p SET (OPT)",
+      "CREATE SUBSCRIPTION s CONNECTION 'c' PUBLICATION p WITH (OPT)",
+      "ALTER SUBSCRIPTION s SET (OPT)",
+      "ALTER SUBSCRIPTION s REFRESH PUBLICATION WITH (OPT)",
+      "ALTER SUBSCRIPTION s ADD PUBLICATION p WITH (OPT)",
+      "ALTER SUBSCRIPTION s SKIP (OPT)",
+    ],
+    constraint: [
+      "CREATE TABLE t (a int UNIQUE WITH (OPT))",
+      "CREATE TABLE t (a int, PRIMARY KEY (a) WITH (OPT))",
+      "CREATE TABLE t (a int, EXCLUDE USING gist (a WITH =) WITH (OPT))",
+    ],
+    utility: [
+      "VACUUM (OPT) t",
+      "ANALYZE (OPT) t",
+      "CLUSTER (OPT) t",
+      "REINDEX (OPT) TABLE t",
+      "EXPLAIN (OPT) SELECT 1",
+    ],
+    copy: ["COPY t FROM STDIN (OPT)", "COPY t FROM STDIN WITH (OPT)"],
+  };
+  const SPELLINGS: Record<string, { ok: string[]; no: string[] }> = {
+    reloptions: {
+      ok: ["x", "x = 1", "x = -1", "ns.x = 1", "ns.x", "x = *", "x = 'b'"],
+      no: ["x 1", "x -1", "x = (1)", "x (a, 'b')", "x *", "x 'b'"],
+    },
+    reset: { ok: ["x", "ns.x"], no: ["x = 1"] },
+    definition: {
+      ok: ["x", "x = 1", "x = -1", "x = *"],
+      no: ["ns.x = 1", "ns.x", "x 1", "x = (1)", "x (a, 'b')", "x *"],
+    },
+    constraint: { ok: ["x", "x = 1"], no: ["ns.x = 1", "x 1", "x = (1)"] },
+    utility: { ok: ["x", "x 1", "x -1", "x 'b'", "x on"], no: ["x = 1", "ns.x", "x *", "x (a, 'b')", "x = (1)"] },
+    copy: {
+      ok: ["x", "x 1", "x 'b'", "x *", "x default", "x (a, 'b')"],
+      no: ["x = 1", "ns.x", "x (1)", "x (a, 2)", "x = *"],
+    },
+  };
+
+  it("reads each option list by the kind of list PostgreSQL's grammar takes there", () => {
+    for (const [kind, sites] of Object.entries(SITES)) {
+      for (const site of sites) {
+        for (const spelling of SPELLINGS[kind]!.ok) ok(site.replace("OPT", spelling));
+        for (const spelling of SPELLINGS[kind]!.no) no(site.replace("OPT", spelling));
+      }
+    }
+  });
+
+  it("keeps a constraint's namespace message, and RESET's value refusal", () => {
+    no(
+      "CREATE TABLE t (a int UNIQUE WITH (toast.x = 1))",
+      `a constraint's index parameters take no namespace, but found "toast.x"`,
+    );
+    no("ALTER TABLE t RESET (x = 1)");
+  });
+
+  it("takes a hash bound's MODULUS and REMAINDER as unsigned integer constants", () => {
+    const bound = (spec: string) => `CREATE TABLE p PARTITION OF t FOR VALUES WITH (${spec})`;
+    ok(bound("MODULUS 4, REMAINDER 0"));
+    ok(bound("MODULUS 0x4, REMAINDER 0"));
+    for (const spec of [
+      "MODULUS 4.0, REMAINDER 0",
+      "MODULUS 4., REMAINDER 0",
+      "MODULUS 4e0, REMAINDER 0",
+      "MODULUS +4, REMAINDER 0",
+      "MODULUS 4, REMAINDER -0",
+      "MODULUS = 4, REMAINDER 0",
+    ]) {
+      no(bound(spec));
+    }
+  });
+
+  it("takes an array bound only as an integer constant", () => {
+    ok("SELECT '{1}'::int[5]");
+    ok("CREATE TABLE t (a int[5][3])");
+    for (const sql of [
+      "SELECT '{1}'::int[5.]",
+      "SELECT '{1}'::int[5.0]",
+      "SELECT '{1}'::int[1e1]",
+      "CREATE TABLE t (a int[5.])",
+    ])
+      no(sql);
+  });
+
+  it("rejects an empty column list", () => {
+    for (const sql of [
+      "SELECT * FROM a JOIN b USING ()",
+      "CREATE TABLE t (a int, PRIMARY KEY ())",
+      "CREATE TABLE t (a int, UNIQUE ())",
+      "CREATE TABLE t (a int, FOREIGN KEY () REFERENCES p)",
+      "CREATE TABLE t (a int REFERENCES p ())",
+      "CREATE TABLE t (a int, FOREIGN KEY (a) REFERENCES p ())",
+      "CREATE INDEX i ON t (a) INCLUDE ()",
+      "CREATE VIEW v () AS SELECT 1",
+      "CREATE MATERIALIZED VIEW v () AS SELECT 1",
+      "GRANT SELECT () ON t TO r",
+      "GRANT ALL () ON t TO r",
+      "WITH c () AS (SELECT 1) SELECT 1",
+    ]) {
+      no(sql, /Expected a name but found "\)"/);
+    }
+    no("CREATE TABLE t () AS SELECT 1");
+    ok("CREATE TABLE t ()");
+    ok("SELECT 1 FROM t GROUP BY ()");
+    ok("SELECT 1 FROM t GROUP BY GROUPING SETS ((), a)");
+  });
+
+  it("needs an index name after IF NOT EXISTS", () => {
+    no("CREATE INDEX IF NOT EXISTS ON t (a)", /Expected a name but found "on"/);
+    no("CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS ON t (a)");
+    ok("CREATE INDEX IF NOT EXISTS i ON t (a)");
+    ok("CREATE INDEX ON t (a)");
+  });
+
+  it("refuses OR REPLACE on a materialized view, and keeps a plain one's span from CREATE", () => {
+    no("CREATE OR REPLACE MATERIALIZED VIEW v AS SELECT 1", /^Expected "view", "function".* but found "materialized"/);
+    expect(() => postgres.parse("CREATE OR REPLACE SCHEMA s")).not.toThrow(/"materialized"/);
+    const [view] = postgres.parse("CREATE MATERIALIZED VIEW v AS SELECT 1");
+    expect(view!.span.start).toEqual({ row: 1, col: 0 });
+  });
+
+  it("refuses an empty aggregate signature, and prints a no-argument aggregate in the old style", () => {
+    no("CREATE AGGREGATE agg () (SFUNC = f, STYPE = int)", /Expected .* but found "\)"/);
+    no("CREATE AGGREGATE agg (select = f, STYPE = int)");
+    for (const [sql, printed] of [
+      [
+        "CREATE AGGREGATE agg (BASETYPE = int, SFUNC = f, STYPE = int)",
+        "CREATE AGGREGATE agg (BASETYPE = int, SFUNC = f, STYPE = int);",
+      ],
+      ["CREATE AGGREGATE agg (café = f, STYPE = int)", "CREATE AGGREGATE agg (café = f, STYPE = int);"],
+      [
+        'CREATE AGGREGATE agg (SFUNC = f, STYPE = int, "Odd" = f)',
+        'CREATE AGGREGATE agg (SFUNC = f, STYPE = int, "Odd" = f);',
+      ],
+      [
+        "CREATE AGGREGATE a (ORDER BY int) (SFUNC = f, STYPE = int)",
+        "CREATE AGGREGATE a(ORDER BY int) (SFUNC = f, STYPE = int);",
+      ],
+    ] as const) {
+      const tree = postgres.parse(sql)[0]!;
+      expect(postgres.stringify(tree), sql).toBe(printed);
+      expect(stripSpans(postgres.parse(postgres.stringify(tree))[0]!), sql).toEqual(stripSpans(tree));
+    }
+  });
+
+  it("prints a hand-built no-argument aggregate in the old style, never as agg()", () => {
+    const base = postgres.parse("CREATE AGGREGATE agg (int) (HYPOTHETICAL, SFUNC = f)")[0] as any;
+    const built = (options: unknown[]) => postgres.stringify({ ...base, args: [], options } as Stmt);
+    const [hypothetical, sfunc] = base.options;
+    // A first entry with no value, a reserved one and a quoted one: no PG spelling,
+    // printed as they are.
+    expect(built([hypothetical, sfunc])).toBe("CREATE AGGREGATE agg (HYPOTHETICAL, SFUNC = f);");
+    expect(built([{ ...sfunc, name: "select" }])).toBe("CREATE AGGREGATE agg (SELECT = f);");
+    expect(built([{ ...sfunc, name: "Odd" }, sfunc])).toBe("CREATE AGGREGATE agg (Odd = f, SFUNC = f);");
+  });
+
+  it("takes * in a call only alone, with no other argument or ORDER BY", () => {
+    for (const sql of [
+      "SELECT f(a, *)",
+      "SELECT f(*, a)",
+      "SELECT f(*, *)",
+      "SELECT count(* ORDER BY a) FROM t",
+      "SELECT count(*, a ORDER BY b) FROM t",
+      "SELECT * FROM f(a, *)",
+      "CALL f(a, *)",
+      "SELECT substring(a, *)",
+      // Already refused: these arguments are read as expressions.
+      "SELECT f(DISTINCT *)",
+      "SELECT f(VARIADIC *)",
+      "SELECT f(a => *)",
+    ]) {
+      no(sql);
+    }
+    for (const sql of [
+      "SELECT count(*) FROM t",
+      "SELECT f(*) OVER () FROM t",
+      "SELECT f(*) FILTER (WHERE a) FROM t",
+      "SELECT count(*) WITHIN GROUP (ORDER BY a) FROM t",
+    ]) {
+      ok(sql);
+    }
+  });
+
+  it("reads operator( in an expression as the OPERATOR spelling, and as a call only where PostgreSQL does", () => {
+    for (const sql of [
+      "SELECT operator(x)",
+      "SELECT operator(1)",
+      "SELECT operator(-1)",
+      "SELECT operator(a.b)",
+      "SELECT operator(x)[1]",
+    ])
+      no(sql);
+    for (const sql of [
+      "SELECT a OPERATOR(+) b",
+      "SELECT OPERATOR(pg_catalog.-) 1",
+      'SELECT "operator"(x)',
+      "SELECT s.operator(x)",
+      "SELECT operator FROM t",
+      "SELECT * FROM operator(x)",
+      "CALL operator(x)",
+      "CREATE INDEX i ON t (operator(x))",
+      'CREATE INDEX i ON t (operator(x) COLLATE "C")',
+      "CREATE TABLE t (a int, EXCLUDE USING gist (operator(a) WITH =))",
+      'CREATE TABLE t (a int, EXCLUDE USING gist (operator(a) COLLATE "C" WITH =))',
+      "CREATE TABLE t (a int) PARTITION BY RANGE (operator(a))",
+      'CREATE TABLE t (a int) PARTITION BY RANGE (operator(a) COLLATE "C")',
+      "INSERT INTO t VALUES (1) ON CONFLICT (operator(a)) DO NOTHING",
+      'INSERT INTO t VALUES (1) ON CONFLICT (operator(a) COLLATE "C") DO NOTHING',
+      "CREATE STATISTICS s ON operator(a), b FROM t",
+      // A FETCH count is PG's c_expr, where OPERATOR(op) can't start.
+      "SELECT 1 FROM t FETCH FIRST operator(x) ROWS ONLY",
+      "SELECT 1 FROM t OFFSET 1 ROWS FETCH NEXT operator(x) ROW ONLY",
+      "SELECT * FROM XMLTABLE(operator(x) PASSING y COLUMNS a int)",
+    ]) {
+      ok(sql);
+    }
+    // LIMIT and OFFSET take a_expr, where it is the OPERATOR spelling again.
+    for (const sql of ["SELECT 1 FROM t LIMIT operator(x)", "SELECT 1 FROM t OFFSET operator(x) ROWS"]) {
+      no(sql, /Expected an operator/);
+    }
+    // The call reading is the element's first token's alone: inside the element
+    // and after it, `operator (` is the OPERATOR spelling again, as in PG.
+    for (const sql of [
+      "CREATE INDEX i ON t (lower(operator(x)))",
+      "CREATE INDEX i ON t ((operator(x)))",
+      "CREATE INDEX i ON t (a) WHERE operator(y)",
+      "CREATE TABLE t (a int) PARTITION BY RANGE ((operator(a)))",
+      "CREATE STATISTICS s ON (operator(a)), b FROM t",
+    ]) {
+      no(sql, /Expected an operator/);
+    }
+  });
+
+  it("refuses () inside ROLLUP and CUBE, and keeps it in GROUPING SETS and GROUP BY", () => {
+    for (const sql of [
+      "SELECT 1 FROM t GROUP BY ROLLUP (())",
+      "SELECT 1 FROM t GROUP BY CUBE (a, ())",
+      "SELECT 1 FROM t GROUP BY CUBE ((a, b), (c), ())",
+      "SELECT 1 FROM t GROUP BY rollup((), a)",
+      "SELECT 1 FROM t GROUP BY GROUPING SETS (ROLLUP (()))",
+    ]) {
+      no(sql);
+    }
+    for (const sql of [
+      "SELECT 1 FROM t GROUP BY GROUPING SETS ((), a)",
+      "SELECT 1 FROM t GROUP BY ()",
+      "SELECT 1 FROM t GROUP BY a, ()",
+    ])
+      ok(sql);
+  });
+});
+
+describe("PostgreSQL bare current_schema, current_catalog and system_user", () => {
+  const svf = (name: string) => ({ kind: "sqlValueFunction", name });
+  const exprOf = (sql: string) => stripSpans(firstStmt(sql) as any).columns[0].expr;
+  const print = (sql: string) => postgres.stringify(postgres.parse(sql)[0]!);
+
+  it("reads them bare as PostgreSQL's value functions", () => {
+    expect(
+      stripSpans(firstStmt("SELECT current_schema, current_catalog, system_user") as any).columns.map(
+        (c: any) => c.expr,
+      ),
+    ).toEqual([svf("current_schema"), svf("current_catalog"), svf("system_user")]);
+    // A bare subscript is over the function (PostgreSQL wants it parenthesised).
+    expect(exprOf("SELECT current_schema[1]")).toMatchObject({ kind: "subscript", base: svf("current_schema") });
+    expect(print("SELECT current_schema[1]")).toBe("SELECT (CURRENT_SCHEMA)[1];");
+  });
+
+  it("keeps calls, dotted names, quoted names, typed literals and SET values as they were", () => {
+    expect(exprOf("SELECT current_schema()")).toMatchObject({ kind: "call", name: ["current_schema"] });
+    expect(exprOf("SELECT current_schema.t")).toEqual({ kind: "name", parts: ["current_schema", "t"] });
+    expect(exprOf("SELECT x.current_schema")).toEqual({ kind: "name", parts: ["x", "current_schema"] });
+    expect(exprOf('SELECT "current_schema"')).toEqual({ kind: "name", parts: ["current_schema"], quoted: true });
+    expect(exprOf("SELECT current_schema 'x'")).toMatchObject({ kind: "typedLiteral" });
+    expect(exprOf("SELECT current_schema(1) 'x'")).toMatchObject({ kind: "typedLiteral" });
+    expect(stripSpans(firstStmt("SET x TO current_schema") as any).values[0]).toEqual({
+      kind: "name",
+      parts: ["current_schema"],
+    });
+    expect(stripSpans(firstStmt("ALTER ROLE r SET x TO current_schema") as any).action.values[0]).toEqual({
+      kind: "name",
+      parts: ["current_schema"],
+    });
+  });
+
+  it("reads them as functions in every expression position", () => {
+    expect(
+      stripSpans(firstStmt("CREATE TABLE t (a text DEFAULT current_schema)") as any).items[0].constraints[0].expr,
+    ).toEqual(svf("current_schema"));
+    expect(stripSpans(firstStmt("SELECT 1 FROM t WHERE a = current_catalog") as any).where.right).toEqual(
+      svf("current_catalog"),
+    );
+    expect(exprOf("SELECT f(system_user)").args[0]).toEqual(svf("system_user"));
+    expect(stripSpans(firstStmt("VALUES (current_catalog)") as any).rows[0][0]).toEqual(svf("current_catalog"));
+    expect(
+      stripSpans(firstStmt("CREATE TABLE p PARTITION OF t FOR VALUES FROM (current_schema) TO (MAXVALUE)") as any)
+        .partitionOf.bound.from[0],
+    ).toEqual(svf("current_schema"));
+  });
+
+  it("reads them as expression elements, bare or parenthesised, as PostgreSQL does", () => {
+    const conflict = (el: string) =>
+      stripSpans(firstStmt(`INSERT INTO t VALUES (1) ON CONFLICT (${el}) DO NOTHING`) as any).onConflict;
+    for (const el of ["current_schema", "(current_schema)"]) {
+      expect(conflict(el).target).toBeNull();
+      expect(conflict(el).inference.elements[0].expr).toEqual(svf("current_schema"));
+    }
+    for (const el of ["current_schema", "(current_schema)"]) {
+      expect(stripSpans(firstStmt(`CREATE INDEX ON t (${el})`) as any).columns[0]).toEqual({
+        expr: svf("current_schema"),
+      });
+      expect(
+        stripSpans(firstStmt(`CREATE TABLE t (a int, EXCLUDE (${el} WITH =))`) as any).items[1].elements[0].expr,
+      ).toEqual(svf("current_schema"));
+      expect(stripSpans(firstStmt(`CREATE STATISTICS s ON ${el}, b FROM t`) as any).on[0]).toEqual(
+        svf("current_schema"),
+      );
+    }
+    expect(
+      stripSpans(firstStmt("CREATE TABLE t (a int) PARTITION BY RANGE (current_schema)") as any).partitionBy.keys[0]
+        .expr,
+    ).toEqual(svf("current_schema"));
+    expect(print("INSERT INTO t VALUES (1) ON CONFLICT (current_schema) DO NOTHING")).toBe(
+      "INSERT INTO t VALUES (1) ON CONFLICT ((CURRENT_SCHEMA)) DO NOTHING;",
+    );
+    expect(print("CREATE INDEX ON t (current_schema)")).toBe("CREATE INDEX ON t ((CURRENT_SCHEMA));");
+    expect(print("CREATE TABLE t (a int) PARTITION BY RANGE (current_schema)")).toBe(
+      "CREATE TABLE t (a int) PARTITION BY RANGE ((CURRENT_SCHEMA));",
+    );
+    expect(print("CREATE STATISTICS s ON current_schema, b FROM t")).toBe(
+      "CREATE STATISTICS s ON (CURRENT_SCHEMA), b FROM t;",
+    );
+    expect(print("CREATE TABLE t (a int, EXCLUDE (current_schema WITH =))")).toBe(
+      "CREATE TABLE t (a int, EXCLUDE ((CURRENT_SCHEMA) WITH =));",
+    );
+  });
+
+  it("prints them upper case, and an unmarked hand-built name bare, which reads back as the function", () => {
+    expect(print("SELECT current_schema, current_catalog, system_user")).toBe(
+      "SELECT CURRENT_SCHEMA, CURRENT_CATALOG, SYSTEM_USER;",
+    );
+    const tree = firstStmt("SELECT a") as any;
+    const built = {
+      ...tree,
+      columns: [{ ...tree.columns[0], expr: { ...tree.columns[0].expr, parts: ["current_schema"] } }],
+    };
+    const printed = postgres.stringify(built);
+    expect(printed).toBe("SELECT current_schema;");
+    expect(exprOf(printed)).toEqual(svf("current_schema"));
+  });
+});
+
+describe("PostgreSQL psql \\copy rows", () => {
+  const script = (text: string) => stripSpans(postgres.parseScript(text)) as Record<string, any>[];
+  const meta = (args: string, data?: string) => ({
+    kind: "psqlMeta",
+    command: "copy",
+    args,
+    ...(data === undefined ? {} : { data }),
+  });
+  const one = firstStmt("SELECT 1;");
+  const SPAN = { start: { row: 1, col: 0 }, end: { row: 1, col: 0 } };
+
+  it("reads the rows after \\copy … from stdin as the meta-command's data", () => {
+    expect(script("\\copy t from stdin\n1\tx\n\\.\nSELECT 1;")).toEqual([meta("t from stdin", "1\tx\n"), one]);
+    const [item] = postgres.parseScript("\\copy t from stdin\n1\n\\.\n");
+    expect(item!.span).toEqual({ start: { row: 1, col: 0 }, end: { row: 1, col: 18 } });
+  });
+
+  it("takes the rows for every spelling psql reads them after", () => {
+    for (const line of [
+      "\\COPY t FROM STDIN",
+      '\\copy t (a, "b)") from stdin',
+      "\\copy s . t from stdin",
+      '\\copy "my ""t""" from stdin',
+      "\\copy binary t from stdin",
+      "\\copy t(a)from stdin",
+      "\\copy t from stdin;",
+      "\\copy t from stdin with (format csv)",
+      "\\copy from from stdin",
+      "\\copy t from stdout",
+      "\\copy t FROM STDOUT",
+    ]) {
+      expect(script(`${line}\n1\n\\.\nSELECT 1;`), line).toEqual([
+        { ...meta(line.slice(line.indexOf(" ") + 1)), command: line.slice(1, line.indexOf(" ")), data: "1\n" },
+        one,
+      ]);
+    }
+    expect(script("\\copy t from stdin\r\n1\r\n\\.\r\nSELECT 1;\r\n")).toEqual([meta("t from stdin", "1\r\n"), one]);
+  });
+
+  it("takes no rows where psql reads none from the script", () => {
+    for (const line of [
+      "\\copy t to stdout",
+      "\\copy t from 'stdin'",
+      "\\copy t from pstdin",
+      "\\copy t from pstdout",
+      "\\copy t from stdin_x",
+      "\\copy t to stdin",
+      "\\copy (select 1) to stdout",
+      "\\copy (select 1) from stdin",
+      "\\copy tfrom stdin",
+      "\\copyx t from stdin",
+      "\\copy a.b.c from stdin",
+      "\\connect db",
+    ]) {
+      const items = script(`${line}\nSELECT 1;`);
+      expect(items, line).toHaveLength(2);
+      expect("data" in items[0]!, line).toBe(false);
+      expect(items[1], line).toEqual(one);
+    }
+  });
+
+  it("reports rows with no \\. line, and resumes after a statement the \\copy ends", () => {
+    expect(() => postgres.parseScript("\\copy t from stdin\n1\n")).toThrow(
+      /COPY data is not terminated by a "\\\." line \(2:0\)/,
+    );
+    const partial = postgres.diagnoseScript("\\copy t from stdin\n1\n");
+    expect(stripSpans(partial.ast)).toEqual([meta("t from stdin", "1\n")]);
+    expect(partial.errors.map((e) => e.message)).toEqual(['COPY data is not terminated by a "\\." line (2:0)']);
+    const { ast, errors } = postgres.diagnoseScript("SELECT (1\n\\copy t from stdin\n1\n\\.\nSELECT 2;");
+    expect(errors).toHaveLength(1);
+    expect(stripSpans(ast)).toEqual([meta("t from stdin", "1\n"), firstStmt("SELECT 2;")]);
+  });
+
+  it("decides on a \\copy line in time linear in its length", () => {
+    for (const line of [
+      `\\copy t (${'"'.repeat(100_000)}`,
+      `\\copy ${'""'.repeat(50_000)}(`,
+      `\\copy (${"a".repeat(200_000)}`,
+      `\\copy "${"a".repeat(200_000)}`,
+    ]) {
+      const started = performance.now();
+      expect(script(`${line}\nSELECT 1;`)).toHaveLength(2);
+      expect(performance.now() - started).toBeLessThan(3000);
+    }
+  });
+
+  it("prints a \\copy's rows after it, and an empty block when it has none", () => {
+    const text = "\\copy t from stdin\n1\tx\n\\.\nSELECT 1;";
+    expect(postgres.stringifyScript(postgres.parseScript(text))).toBe(text);
+    const bare = (args: string): ScriptItem[] => [{ ...meta(args), span: SPAN } as ScriptItem];
+    expect(postgres.stringifyScript(bare("t from stdin"))).toBe("\\copy t from stdin\n\\.");
+    expect(postgres.stringifyScript(bare("t from stdout"))).toBe("\\copy t from stdout\n\\.");
+    expect(postgres.stringifyScript(bare("t to stdout"))).toBe("\\copy t to stdout");
+    const connect = { kind: "psqlMeta", command: "connect", args: "db", data: "1\n", span: SPAN } as ScriptItem;
+    expect(() => postgres.stringifyScript([connect])).toThrow("COPY data can only follow a COPY … FROM STDIN");
+    const early = { ...meta("t from stdin", "1\n\\.\n2\n"), span: SPAN } as ScriptItem;
+    expect(() => postgres.stringifyScript([early])).toThrow('COPY data holds a "\\." line, which would end it early');
+  });
+
+  it("formats a \\copy's rows in place, with the comments and blank line after them", () => {
+    expect(postgres.format("\\copy t from stdin\n1\t-- not a comment\n\\.\n\n-- after\nSELECT 1;")).toBe(
+      "\\copy t from stdin\n1\t-- not a comment\n\\.\n\n-- after\nSELECT 1;\n",
+    );
+  });
+});
+
 describe("PostgreSQL foreign data", () => {
   const fails = (text: string) => () => postgres.parse(text);
   const ty = (typeName: string, args: number[] = []) => ({
@@ -17344,7 +17874,8 @@ describe("PostgreSQL name quotedness markers", () => {
     const columns = stmt('SELECT "system_user", system_user, "current_catalog", "current_schema"[1], "users"').columns;
     expect(columns.map((c: any) => c.expr)).toMatchObject([
       { kind: "name", parts: ["system_user"], quoted: true },
-      { kind: "name", parts: ["system_user"] },
+      // Bare, PG's function.
+      { kind: "sqlValueFunction", name: "system_user" },
       { kind: "name", parts: ["current_catalog"], quoted: true },
       { kind: "subscript", base: { kind: "name", parts: ["current_schema"], quoted: true } },
       { kind: "name", parts: ["users"] },
@@ -17572,5 +18103,1359 @@ describe("PostgreSQL query and DML spellings", () => {
     });
     const plain = stmt("CREATE TABLE t (c int, EXCLUDE (c WITH =))").items[1].elements[0];
     for (const key of ["opclass", "opclassOptions", "dir", "nulls", "opSchema"]) expect(plain).not.toHaveProperty(key);
+  });
+});
+
+// --- SET everywhere, and ALTER SYSTEM ---
+
+describe("PostgreSQL ALTER SYSTEM, routine RESET and SET's other homes", () => {
+  const stmt = (sql: string) => firstStmt(sql) as any;
+  const bad = (sql: string) => () => postgres.parse(sql);
+
+  it("reads ALTER SYSTEM SET and RESET of a parameter", () => {
+    expect(stmt("ALTER SYSTEM SET work_mem = '64MB'")).toEqual({
+      kind: "alterSystem",
+      action: { kind: "set", name: ["work_mem"], values: [{ kind: "string", value: "64MB" }] },
+    });
+    expect(stmt("ALTER SYSTEM SET work_mem TO DEFAULT").action).toEqual({
+      kind: "set",
+      name: ["work_mem"],
+      values: "default",
+    });
+    expect(stmt("ALTER SYSTEM SET a.b = 1").action).toMatchObject({ name: ["a", "b"] });
+    expect(stmt("ALTER SYSTEM SET schema = 'x'").action).toMatchObject({ name: ["schema"], generic: true });
+    expect(stmt("ALTER SYSTEM RESET ALL").action).toEqual({ kind: "reset", name: ["all"] });
+    expect(stmt("ALTER SYSTEM RESET work_mem").action).toEqual({ kind: "reset", name: ["work_mem"] });
+    expect(stmt('ALTER SYSTEM RESET "all"').action).toEqual({ kind: "reset", name: ["all"], generic: true });
+    expect(stmt('ALTER SYSTEM RESET "time zone"').action).toEqual({
+      kind: "reset",
+      name: ["time zone"],
+      generic: true,
+    });
+  });
+
+  it("refuses ALTER SYSTEM's special forms and FROM CURRENT, as PostgreSQL does", () => {
+    for (const form of [
+      "SET TIME ZONE 'UTC'",
+      "SET ROLE x",
+      "SET NAMES 'x'",
+      "SET SCHEMA 'x'",
+      "SET XML OPTION DOCUMENT",
+      "SET TRANSACTION SNAPSHOT 'x'",
+      "SET SESSION AUTHORIZATION x",
+      "RESET TIME ZONE",
+      "RESET TRANSACTION ISOLATION LEVEL",
+      "RESET SESSION AUTHORIZATION",
+    ]) {
+      expect(bad(`ALTER SYSTEM ${form};`)).toThrow(/ALTER SYSTEM takes only a parameter name/);
+    }
+    expect(bad("ALTER SYSTEM SET work_mem FROM CURRENT;")).toThrow(/ALTER SYSTEM cannot SET a parameter FROM CURRENT/);
+    expect(bad("ALTER SYSTEM SET work_mem 5;")).toThrow(/Expected "to" or "=" but found "5"/);
+    // Both SET and RESET are open after SYSTEM.
+    expect(bad("ALTER SYSTEM foo;")).toThrow(/Expected "set" or "reset" but found "foo"/);
+    expect(bad("ALTER SYSTEM;")).toThrow(/Expected "set" or "reset" but found ";"/);
+    // The refusal spans the form, RESET's as SET's.
+    expect(postgres.diagnose("ALTER SYSTEM RESET TIME ZONE").errors[0]).toMatchObject({ end: { row: 1, col: 28 } });
+    // `system` stays a name elsewhere.
+    expect(stmt("SELECT system FROM system").columns[0].expr).toEqual(name("system"));
+    expect(stmt("CREATE TABLE system (system int)")).toMatchObject({ name: ["system"] });
+  });
+
+  it("reads SET TIME ZONE INTERVAL(p) 'value'", () => {
+    expect(stmt("SET TIME ZONE INTERVAL(2) '1 hour'").values).toEqual([
+      { kind: "interval", value: "1 hour", precision: 2 },
+    ]);
+    expect(stmt("ALTER ROLE r SET TIME ZONE INTERVAL(2) '1 hour'").action.values).toEqual([
+      { kind: "interval", value: "1 hour", precision: 2 },
+    ]);
+    // PostgreSQL takes no fields after the precision.
+    expect(bad("SET TIME ZONE INTERVAL(2) '1' HOUR;")).toThrow(/Expected ";" but found "hour"/);
+  });
+
+  it("reads RESET among a routine's options, in CREATE and ALTER", () => {
+    expect(stmt("ALTER FUNCTION f() RESET ALL").action.options).toEqual([{ kind: "reset", parameter: ["all"] }]);
+    expect(stmt("ALTER FUNCTION f() SET a = 1 RESET b").action.options.map((o: any) => o.kind)).toEqual([
+      "set",
+      "reset",
+    ]);
+    expect(stmt('ALTER FUNCTION f() RESET "time zone"').action.options).toEqual([
+      { kind: "reset", parameter: ["time zone"], generic: true },
+    ]);
+    expect(stmt("CREATE FUNCTION f() RETURNS int LANGUAGE sql RESET work_mem AS 'select 1'").options).toContainEqual({
+      kind: "reset",
+      parameter: ["work_mem"],
+    });
+    expect(stmt("CREATE PROCEDURE p() LANGUAGE sql RESET ALL AS 'select 1'").options).toContainEqual({
+      kind: "reset",
+      parameter: ["all"],
+    });
+  });
+
+  it("reads ALTER PROCEDURE and ALTER ROUTINE attributes, keeping their RENAME, OWNER and SET SCHEMA trees", () => {
+    expect(stmt("ALTER PROCEDURE p() SECURITY DEFINER SET x = 1")).toMatchObject({
+      kind: "alterFunction",
+      routine: "procedure",
+      name: ["p"],
+      args: [],
+      action: { kind: "options", options: [{ kind: "security" }, { kind: "set" }] },
+    });
+    expect(stmt("ALTER ROUTINE r(int) IMMUTABLE")).toMatchObject({ kind: "alterFunction", routine: "routine" });
+    expect(stmt("ALTER FUNCTION f() IMMUTABLE")).not.toHaveProperty("routine");
+    expect(stmt("ALTER PROCEDURE p(int) RENAME TO q")).toEqual({
+      kind: "alterObject",
+      object: { objectType: "procedure", name: ["p"], signature: { star: false, args: [expect.anything()] } },
+      action: { kind: "rename", to: "q" },
+    });
+    expect(stmt("ALTER ROUTINE r OWNER TO u")).toMatchObject({
+      kind: "alterObject",
+      object: { objectType: "routine", name: ["r"] },
+    });
+    expect(stmt("ALTER PROCEDURE p SET SCHEMA s")).toMatchObject({
+      kind: "alterObject",
+      action: { kind: "setSchema" },
+    });
+  });
+
+  it("reads SET TRANSACTION and SESSION CHARACTERISTICS in ALTER ROLE and ALTER DATABASE, and nowhere SET's routine form refuses them", () => {
+    expect(stmt("ALTER ROLE r SET TRANSACTION ISOLATION LEVEL SERIALIZABLE").action).toEqual({
+      kind: "setTransaction",
+      characteristics: false,
+      modes: [{ kind: "isolation", level: "serializable" }],
+    });
+    expect(
+      stmt(
+        "ALTER ROLE r IN DATABASE d SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY, ISOLATION LEVEL READ COMMITTED",
+      ),
+    ).toMatchObject({ database: "d", action: { kind: "setTransaction", characteristics: true } });
+    expect(stmt("ALTER DATABASE d SET TRANSACTION READ WRITE").action).toMatchObject({ kind: "setTransaction" });
+    // The forms that share their lead words keep their trees.
+    expect(stmt("ALTER ROLE r SET transaction = 1").action).toMatchObject({ kind: "set", name: ["transaction"] });
+    expect(stmt("ALTER ROLE r SET session TO 1").action).toMatchObject({ kind: "set", name: ["session"] });
+    expect(stmt("ALTER ROLE r SET SESSION AUTHORIZATION x").action).toMatchObject({
+      kind: "set",
+      name: ["session authorization"],
+    });
+    expect(bad("ALTER ROLE r SET TRANSACTION;")).toThrow(/but found ";"/);
+    expect(bad("ALTER FUNCTION f() SET TRANSACTION READ ONLY;")).toThrow(/Expected "to" or "=" but found "read"/);
+  });
+
+  it("reads and drops ALTER FUNCTION's trailing RESTRICT", () => {
+    expect(stmt("ALTER FUNCTION f() IMMUTABLE RESTRICT")).toEqual(stmt("ALTER FUNCTION f() IMMUTABLE"));
+    expect(stmt("ALTER PROCEDURE p() SECURITY INVOKER RESTRICT")).toEqual(stmt("ALTER PROCEDURE p() SECURITY INVOKER"));
+  });
+
+  it("refuses a routine with any action but an attribute list, in the type", () => {
+    const span = { start: { row: 1, col: 0 }, end: { row: 1, col: 0 } };
+    const base = { kind: "alterFunction" as const, name: ["p"], args: null, span };
+    const options = { kind: "options" as const, options: [] };
+    const rename = { kind: "rename", to: "q" } as const;
+    const taken: Stmt = { ...base, routine: "procedure", action: options };
+    // @ts-expect-error -- a procedure's RENAME is an alterObject
+    const refused: Stmt = { ...base, routine: "procedure", action: rename };
+    expect([taken.kind, refused.kind]).toEqual(["alterFunction", "alterFunction"]);
+  });
+});
+
+// --- ALTER TYPE attributes, and full type spellings as objects ---
+
+describe("PostgreSQL ALTER TYPE attributes and TYPE / DOMAIN type spellings", () => {
+  const stmt = (sql: string) => firstStmt(sql) as any;
+  const bad = (sql: string) => () => postgres.parse(sql);
+  const int = { name: ["int"], args: [], array: false };
+  const text = { name: ["text"], args: [], array: false };
+
+  it("reads ALTER TYPE's attribute actions as a list", () => {
+    expect(
+      stmt(
+        'ALTER TYPE t ADD ATTRIBUTE a int COLLATE "C" CASCADE, DROP ATTRIBUTE IF EXISTS b RESTRICT, ALTER ATTRIBUTE c SET DATA TYPE text COLLATE "C" CASCADE',
+      ),
+    ).toEqual({
+      kind: "alterType",
+      name: ["t"],
+      actions: [
+        { kind: "addAttribute", name: "a", type: int, collate: ["C"], behavior: "cascade" },
+        { kind: "dropAttribute", name: "b", ifExists: true, behavior: "restrict" },
+        { kind: "alterAttributeType", name: "c", type: text, collate: ["C"], behavior: "cascade" },
+      ],
+    });
+    // TYPE alone is SET DATA TYPE's tree; `if` alone names an attribute.
+    expect(stmt("ALTER TYPE t ALTER ATTRIBUTE c TYPE int").actions).toEqual([
+      { kind: "alterAttributeType", name: "c", type: int },
+    ]);
+    expect(stmt("ALTER TYPE t DROP ATTRIBUTE if").actions).toEqual([{ kind: "dropAttribute", name: "if" }]);
+    expect(
+      stmt("ALTER TYPE address_type ADD ATTRIBUTE country text, DROP ATTRIBUTE IF EXISTS zip").actions,
+    ).toHaveLength(2);
+  });
+
+  it("reads RENAME ATTRIBUTE and SET (…) as actions that stand alone", () => {
+    expect(stmt("ALTER TYPE t RENAME ATTRIBUTE a TO b CASCADE").actions).toEqual([
+      { kind: "renameAttribute", from: "a", to: "b", behavior: "cascade" },
+    ]);
+    expect(stmt("ALTER TYPE t SET (receive = r, send = NONE, storage)").actions).toEqual([
+      {
+        kind: "setDefinition",
+        definition: [
+          { name: "receive", value: { kind: "type", type: { name: ["r"], args: [], array: false } } },
+          { name: "send", value: { kind: "none" } },
+          { name: "storage" },
+        ],
+      },
+    ]);
+    for (const [sql, label] of [
+      ["ALTER TYPE t RENAME ATTRIBUTE a TO b, ADD ATTRIBUTE c int", "RENAME"],
+      ["ALTER TYPE t SET (storage = plain), ADD ATTRIBUTE a int", "SET"],
+      ["ALTER TYPE t OWNER TO u, ADD ATTRIBUTE a int", "OWNER TO"],
+      ["ALTER TYPE t ADD VALUE 'x', ADD ATTRIBUTE a int", "ADD VALUE"],
+      ["ALTER TYPE t ADD ATTRIBUTE a int, SET SCHEMA s", "SET SCHEMA"],
+    ]) {
+      expect(bad(`${sql};`)).toThrow(new RegExp(`${label} cannot be combined with other ALTER TYPE actions`));
+    }
+    // ADD, DROP and ALTER take ATTRIBUTE (ADD also VALUE) next.
+    expect(bad("ALTER TYPE t ADD frob;")).toThrow(/Expected "value" or "attribute" but found "frob"/);
+    expect(bad("ALTER TYPE t DROP frob;")).toThrow(/Expected "attribute" but found "frob"/);
+    expect(bad("ALTER TYPE t ALTER frob;")).toThrow(/Expected "attribute" but found "frob"/);
+    // An attribute with nothing after its type prints with nothing after it.
+    for (const sql of [
+      "ALTER TYPE t ADD ATTRIBUTE a int;",
+      "ALTER TYPE t ALTER ATTRIBUTE c TYPE int[];",
+      "ALTER TYPE t ADD ATTRIBUTE a int, DROP ATTRIBUTE b;",
+    ]) {
+      expect(postgres.stringify(postgres.parse(sql)[0]!)).toBe(sql);
+    }
+    // `attribute` stays a name elsewhere.
+    expect(stmt("SELECT attribute FROM attribute").columns[0].expr).toEqual(name("attribute"));
+  });
+
+  it("reads a full type spelling after TYPE and DOMAIN, keeping a dotted name's tree", () => {
+    const intArray = { ...int, array: true };
+    expect(stmt("COMMENT ON TYPE int[] IS 'x'")).toMatchObject({ objectType: "type", type: intArray });
+    expect(stmt("COMMENT ON DOMAIN double precision IS 'x'")).toMatchObject({
+      objectType: "domain",
+      type: { name: ["double precision"], args: [], array: false },
+    });
+    expect(stmt("SECURITY LABEL ON DOMAIN timestamp with time zone IS 'x'")).toMatchObject({
+      objectType: "domain",
+      type: {},
+    });
+    expect(stmt("ALTER EXTENSION e DROP DOMAIN int[]").action.object).toEqual({ objectType: "domain", type: intArray });
+    expect(stmt("DROP TYPE int[], double precision, t CASCADE")).toMatchObject({
+      names: [[], [], ["t"]],
+      types: [intArray, { name: ["double precision"] }, null],
+      behavior: "cascade",
+    });
+    expect(stmt("DROP DOMAIN IF EXISTS character varying(5)")).toMatchObject({ names: [[]], types: [{ args: [5] }] });
+    expect(stmt('DROP TYPE "int"[]')).toMatchObject({
+      names: [[]],
+      types: [{ name: ["int"], array: true, quoted: true }],
+    });
+    expect(stmt("COMMENT ON TYPE setof int IS 'x'")).toMatchObject({
+      objectType: "type",
+      type: { ...int, setof: true },
+    });
+    // A plain dotted name keeps today's tree.
+    expect(stmt("COMMENT ON TYPE s.t IS 'x'")).toMatchObject({ objectType: "type", name: ["s", "t"] });
+    expect(stmt("COMMENT ON TYPE s.t IS 'x'")).not.toHaveProperty("type");
+    expect(stmt('DROP TYPE t, "int"')).toEqual(
+      expect.objectContaining({ names: [["t"], ["int"]], quoted: [null, true] }),
+    );
+    expect(stmt('DROP TYPE t, "int"')).not.toHaveProperty("types");
+  });
+
+  it("keeps a bare setof a name, and reads SETOF as PostgreSQL does before a non-reserved word", () => {
+    expect(stmt("DROP TYPE setof, t")).toMatchObject({ names: [["setof"], ["t"]] });
+    expect(stmt("DROP TYPE setof, t")).not.toHaveProperty("types");
+    expect(stmt("COMMENT ON TYPE setof IS 'x'")).toMatchObject({ objectType: "type", name: ["setof"] });
+    expect(stmt("COMMENT ON TYPE setof IS 'x'")).not.toHaveProperty("type");
+    // PostgreSQL reads this as SETOF of a type named `cascade`, with no behavior.
+    expect(stmt("DROP TYPE setof CASCADE")).toMatchObject({
+      names: [[]],
+      types: [{ name: ["cascade"], setof: true }],
+      behavior: null,
+    });
+    // A multi-word spelling opens only as a bare one-part lead, so these fail as before.
+    expect(bad("DROP TYPE s.double precision;")).toThrow(/Expected ";" but found "precision"/);
+  });
+});
+
+// --- the table, index and sequence actions ---
+
+describe("PostgreSQL ADD … USING INDEX, ALTER SEQUENCE lists, DEPENDS ON EXTENSION and OPTIONS", () => {
+  const stmt = (sql: string) => firstStmt(sql) as any;
+  const bad = (sql: string) => () => postgres.parse(sql);
+  const roundTrip = (sql: string) => expect(postgres.stringify(postgres.parse(sql)[0]!)).toBe(sql);
+
+  it("reads ADD [CONSTRAINT c] UNIQUE | PRIMARY KEY USING INDEX on ALTER TABLE and ALTER FOREIGN TABLE", () => {
+    expect(stmt("ALTER TABLE t ADD CONSTRAINT c UNIQUE USING INDEX i").actions).toEqual([
+      {
+        kind: "addConstraint",
+        name: "c",
+        constraint: { kind: "indexConstraint", name: null, constraint: "unique", index: "i" },
+      },
+    ]);
+    expect(stmt("ALTER TABLE t ADD PRIMARY KEY USING INDEX i DEFERRABLE INITIALLY DEFERRED").actions).toEqual([
+      {
+        kind: "addConstraint",
+        name: null,
+        constraint: {
+          kind: "indexConstraint",
+          name: null,
+          constraint: "primaryKey",
+          index: "i",
+          deferrable: true,
+          initially: "deferred",
+        },
+      },
+    ]);
+    expect(
+      stmt(
+        "ALTER TABLE t ADD CONSTRAINT c PRIMARY KEY USING INDEX i NOT DEFERRABLE INITIALLY IMMEDIATE, ADD COLUMN b int",
+      ).actions,
+    ).toMatchObject([
+      { constraint: { kind: "indexConstraint", deferrable: false, initially: "immediate" } },
+      { kind: "addColumn" },
+    ]);
+    expect(stmt("ALTER FOREIGN TABLE f ADD CONSTRAINT c UNIQUE USING INDEX i").actions).toMatchObject([
+      { kind: "addConstraint", name: "c", constraint: { kind: "indexConstraint", index: "i" } },
+    ]);
+    roundTrip("ALTER TABLE t ADD CONSTRAINT c UNIQUE USING INDEX i DEFERRABLE;");
+    roundTrip("ALTER TABLE t ADD PRIMARY KEY USING INDEX i;");
+    roundTrip("ALTER FOREIGN TABLE f ADD UNIQUE USING INDEX i INITIALLY DEFERRED;");
+  });
+
+  it("rejects what PostgreSQL rejects around USING INDEX", () => {
+    expect(bad("ALTER TABLE t ADD UNIQUE USING frob;")).toThrow(/Expected "index" but found "frob"/);
+    expect(bad("ALTER TABLE t ADD UNIQUE USING INDEX s.i;")).toThrow(/but found "\."/);
+    expect(bad("ALTER TABLE t ADD UNIQUE USING INDEX i NOT VALID;")).toThrow(
+      /UNIQUE constraints cannot be marked NOT VALID/,
+    );
+    expect(bad("ALTER TABLE t ADD PRIMARY KEY USING INDEX i NO INHERIT;")).toThrow(
+      /PRIMARY KEY constraints cannot be marked NO INHERIT/,
+    );
+    expect(bad("ALTER TABLE t ADD UNIQUE NULLS NOT DISTINCT USING INDEX i;")).toThrow(
+      /Expected "\(" but found "using"/,
+    );
+    // CREATE TABLE takes no existing index, as PostgreSQL's analysis has it.
+    expect(bad("CREATE TABLE t (a int, UNIQUE USING INDEX i);")).toThrow(/Expected "\(" but found "using"/);
+  });
+
+  it("reads ALTER SEQUENCE's OWNER TO, SET LOGGED | UNLOGGED and OPTIONS as a list", () => {
+    expect(stmt("ALTER SEQUENCE s OWNER TO r, SET LOGGED")).toEqual({
+      kind: "alterSequence",
+      ifExists: false,
+      name: ["s"],
+      actions: [{ kind: "ownerTo", owner: "r" }, { kind: "setLogged" }],
+    });
+    expect(
+      stmt("ALTER SEQUENCE IF EXISTS s SET UNLOGGED, OPTIONS (ADD a 'b', SET c 'd', DROP e), OWNER TO q").actions,
+    ).toEqual([
+      { kind: "setUnlogged" },
+      {
+        kind: "genericOptions",
+        options: [
+          { action: "add", name: "a", value: "b" },
+          { action: "set", name: "c", value: "d" },
+          { action: "drop", name: "e" },
+        ],
+      },
+      { kind: "ownerTo", owner: "q" },
+    ]);
+    roundTrip("ALTER SEQUENCE s OWNER TO r, OWNER TO q, SET LOGGED, OPTIONS (a 'b');");
+    for (const [sql, label] of [
+      ["ALTER SEQUENCE s INCREMENT 2, OWNER TO r", "Sequence options"],
+      ["ALTER SEQUENCE s OWNER TO r, RESTART", "Sequence options"],
+      ["ALTER SEQUENCE s SET SCHEMA x, OWNER TO r", "SET SCHEMA"],
+      ["ALTER SEQUENCE s RENAME TO x, SET LOGGED", "RENAME"],
+    ]) {
+      expect(bad(`${sql};`)).toThrow(new RegExp(`${label} cannot be combined with other ALTER SEQUENCE actions`));
+    }
+  });
+
+  it("reads [NO] DEPENDS ON EXTENSION where PostgreSQL takes it", () => {
+    const depends = { kind: "dependsOnExtension", extension: "e" };
+    const no = { ...depends, no: true };
+    expect(stmt("ALTER FUNCTION f() DEPENDS ON EXTENSION e").action).toEqual(depends);
+    expect(stmt("ALTER FUNCTION f NO DEPENDS ON EXTENSION e").action).toEqual(no);
+    expect(stmt("ALTER PROCEDURE p() NO DEPENDS ON EXTENSION e")).toMatchObject({
+      kind: "alterObject",
+      object: { objectType: "procedure", name: ["p"] },
+      action: no,
+    });
+    expect(stmt("ALTER ROUTINE r DEPENDS ON EXTENSION e")).toMatchObject({ kind: "alterObject", action: depends });
+    expect(stmt('ALTER TRIGGER tg ON s.t NO DEPENDS ON EXTENSION "e"')).toEqual({
+      kind: "alterObject",
+      object: { objectType: "trigger", name: ["tg"], table: ["s", "t"] },
+      action: no,
+    });
+    expect(stmt("ALTER INDEX i NO DEPENDS ON EXTENSION e").actions).toEqual([no]);
+    expect(stmt("ALTER MATERIALIZED VIEW m DEPENDS ON EXTENSION e").actions).toEqual([depends]);
+    for (const sql of [
+      "ALTER FUNCTION f() NO DEPENDS ON EXTENSION e;",
+      "ALTER PROCEDURE p() DEPENDS ON EXTENSION e;",
+      "ALTER ROUTINE r NO DEPENDS ON EXTENSION e;",
+      "ALTER TRIGGER tg ON t DEPENDS ON EXTENSION e;",
+      "ALTER INDEX i DEPENDS ON EXTENSION e;",
+      "ALTER MATERIALIZED VIEW m NO DEPENDS ON EXTENSION e;",
+    ]) {
+      roundTrip(sql);
+    }
+  });
+
+  it("rejects DEPENDS ON EXTENSION where PostgreSQL does", () => {
+    expect(bad("ALTER INDEX IF EXISTS i DEPENDS ON EXTENSION e;")).toThrow(
+      /ALTER INDEX IF EXISTS cannot take DEPENDS ON EXTENSION/,
+    );
+    expect(bad("ALTER MATERIALIZED VIEW IF EXISTS m DEPENDS ON EXTENSION e;")).toThrow(
+      /ALTER MATERIALIZED VIEW IF EXISTS cannot take DEPENDS ON EXTENSION/,
+    );
+    expect(bad("ALTER VIEW v DEPENDS ON EXTENSION e;")).toThrow(/but found "depends"/);
+    expect(bad("ALTER TABLE t DEPENDS ON EXTENSION e;")).toThrow(/but found "depends"/);
+    expect(bad("ALTER FUNCTION f() IMMUTABLE DEPENDS ON EXTENSION e;")).toThrow(/Expected ";" but found "depends"/);
+    expect(bad("ALTER INDEX i DEPENDS ON EXTENSION e, SET (fillfactor = 1);")).toThrow(
+      /DEPENDS ON EXTENSION cannot be combined with other ALTER INDEX actions/,
+    );
+    expect(bad("ALTER INDEX i NO frob;")).toThrow(/Expected "depends" but found "frob"/);
+    expect(bad("ALTER INDEX i DEPENDS frob;")).toThrow(/Expected "on" but found "frob"/);
+    expect(bad("ALTER INDEX i DEPENDS ON EXTENSION s.e;")).toThrow(/but found "\."/);
+    expect(bad("ALTER TRIGGER tg ON t frob;")).toThrow(/Expected "rename", "depends" or "no" but found "frob"/);
+  });
+
+  it("reads OPTIONS (…) on ALTER INDEX, VIEW and MATERIALIZED VIEW, alone or in a list", () => {
+    const opts = { kind: "genericOptions", options: [{ name: "a", value: "b" }] };
+    expect(stmt("ALTER INDEX i OPTIONS (a 'b'), SET (fillfactor = 1)").actions).toMatchObject([
+      opts,
+      { kind: "setOptions" },
+    ]);
+    expect(stmt("ALTER VIEW v OPTIONS (a 'b'), OWNER TO r").actions).toEqual([opts, { kind: "ownerTo", owner: "r" }]);
+    expect(stmt("ALTER MATERIALIZED VIEW m OPTIONS (DROP a)").actions).toEqual([
+      { kind: "genericOptions", options: [{ action: "drop", name: "a" }] },
+    ]);
+    // Alone, on an index and a sequence.
+    expect(stmt("ALTER INDEX i OPTIONS (a 'b')").actions).toEqual([opts]);
+    expect(stmt("ALTER SEQUENCE s OPTIONS (a 'b')").actions).toEqual([opts]);
+    roundTrip("ALTER INDEX i OPTIONS (SET a 'b');");
+    roundTrip("ALTER SEQUENCE s OPTIONS (DROP a);");
+    roundTrip("ALTER INDEX i OPTIONS (ADD a 'b'), SET TABLESPACE x;");
+    roundTrip("ALTER VIEW v OPTIONS (SET a 'b');");
+    roundTrip("ALTER MATERIALIZED VIEW m OPTIONS (DROP a), SET TABLESPACE x;");
+  });
+
+  it("takes an IndexConstraint only on ALTER TABLE ADD, in the type", () => {
+    const span = { start: { row: 1, col: 0 }, end: { row: 1, col: 0 } };
+    const index = { kind: "indexConstraint", name: null, constraint: "unique", index: "i", span } as const;
+    const taken: Stmt = {
+      kind: "alterTable",
+      ifExists: false,
+      name: ["t"],
+      actions: [{ kind: "addConstraint", name: "c", constraint: index }],
+      span,
+    };
+    // @ts-expect-error -- CREATE TABLE takes no existing index
+    const refused: Stmt = { kind: "createTable", ifNotExists: false, name: ["t"], items: [index], span };
+    expect([taken.kind, refused.kind]).toEqual(["alterTable", "createTable"]);
+  });
+
+  it("prints a hand-built ALTER SEQUENCE with no actions rather than throwing", () => {
+    const span = { start: { row: 1, col: 0 }, end: { row: 1, col: 0 } };
+    const empty: Stmt = { kind: "alterSequence", ifExists: false, name: ["s"], actions: [], span };
+    expect(postgres.stringify(empty)).toBe("ALTER SEQUENCE s;");
+  });
+
+  it("keeps depends and options unreserved as names", () => {
+    expect(stmt("SELECT depends, options FROM depends AS options").columns.map((c: any) => c.expr)).toEqual([
+      name("depends"),
+      name("options"),
+    ]);
+    expect(stmt("ALTER INDEX options RENAME TO x")).toMatchObject({ name: ["options"] });
+    expect(stmt("ALTER SEQUENCE depends OWNER TO r")).toMatchObject({ name: ["depends"] });
+    expect(stmt("ALTER FUNCTION depends() DEPENDS ON EXTENSION e")).toMatchObject({ name: ["depends"] });
+  });
+});
+
+// --- CREATE and DROP RULE, CREATE and DROP TRANSFORM ---
+
+describe("PostgreSQL CREATE / DROP RULE and CREATE / DROP TRANSFORM", () => {
+  const stmt = (sql: string) => firstStmt(sql) as any;
+  const bad = (sql: string) => () => postgres.parse(sql);
+  const roundTrip = (sql: string) => expect(postgres.stringify(postgres.parse(sql)[0]!)).toBe(sql);
+  const plain = (sql: string) => stripSpans(postgres.parse(sql)[0]!) as any;
+
+  it("reads CREATE RULE with each event, a WHERE, ALSO / INSTEAD and an action list", () => {
+    const rule = stmt(
+      "CREATE OR REPLACE RULE r AS ON INSERT TO t WHERE new.a > 0 DO ALSO (INSERT INTO log VALUES (new.a); NOTIFY t)",
+    );
+    const newA = { kind: "name", parts: ["new", "a"] };
+    expect(stripSpans(rule)).toEqual({
+      kind: "createRule",
+      orReplace: true,
+      name: "r",
+      event: "insert",
+      table: ["t"],
+      where: { kind: "binary", op: ">", left: newA, right: { kind: "number", value: 0 } },
+      instead: false,
+      actions: [
+        {
+          kind: "insert",
+          table: ["log"],
+          columns: null,
+          source: { kind: "values", rows: [[newA]] },
+          onConflict: null,
+          returning: null,
+        },
+        { kind: "notify", channel: "t" },
+      ],
+    });
+    expect(stmt("CREATE RULE no_delete AS ON DELETE TO users DO INSTEAD NOTHING")).toEqual({
+      kind: "createRule",
+      orReplace: false,
+      name: "no_delete",
+      event: "delete",
+      table: ["users"],
+      where: null,
+      instead: true,
+      actions: [],
+    });
+    for (const event of ["select", "insert", "update", "delete"]) {
+      expect(stmt(`CREATE RULE r AS ON ${event} TO s.t DO NOTHING`)).toMatchObject({ event, table: ["s", "t"] });
+    }
+    // ALSO and no word share a tree; NOTHING, () and (;) too.
+    expect(plain("CREATE RULE r AS ON INSERT TO t DO ALSO NOTHING")).toEqual(
+      plain("CREATE RULE r AS ON INSERT TO t DO NOTHING"),
+    );
+    expect(plain("CREATE RULE r AS ON INSERT TO t DO ()")).toEqual(plain("CREATE RULE r AS ON INSERT TO t DO NOTHING"));
+    expect(plain("CREATE RULE r AS ON INSERT TO t DO (;)")).toEqual(
+      plain("CREATE RULE r AS ON INSERT TO t DO NOTHING"),
+    );
+    expect(stmt("CREATE RULE r AS ON INSERT TO t DO (NOTIFY a;;NOTIFY b;)").actions).toHaveLength(2);
+    // A single bare action, WITH, VALUES.
+    expect(stmt("CREATE RULE r AS ON SELECT TO t DO INSTEAD SELECT * FROM u").actions[0].kind).toBe("select");
+    expect(
+      stmt("CREATE RULE r AS ON INSERT TO t DO WITH x AS (SELECT 1) INSERT INTO u SELECT * FROM x").actions[0],
+    ).toMatchObject({
+      kind: "insert",
+    });
+    expect(stmt("CREATE RULE r AS ON INSERT TO t DO VALUES (1)").actions[0].kind).toBe("values");
+    // A parenthesised one-query list that goes on as a query.
+    expect(stmt("CREATE RULE r AS ON INSERT TO t DO (SELECT 1) UNION SELECT 2").actions).toMatchObject([
+      { kind: "setOp", op: "union" },
+    ]);
+    expect(stmt("CREATE RULE r AS ON INSERT TO t DO ((SELECT 1) UNION SELECT 2)").actions).toMatchObject([
+      { kind: "setOp", op: "union" },
+    ]);
+    for (const sql of [
+      "CREATE OR REPLACE RULE r AS ON INSERT TO t WHERE new.a > 0 DO (INSERT INTO log VALUES (new.a); NOTIFY t);",
+      "CREATE RULE r AS ON DELETE TO s.t DO INSTEAD NOTHING;",
+      "CREATE RULE r AS ON UPDATE TO t DO UPDATE u SET a = new.a;",
+    ]) {
+      roundTrip(sql);
+    }
+    // The list's parentheses aren't kept: the same tree prints bare, and reads back.
+    const union = "CREATE RULE r AS ON INSERT TO t DO (SELECT 1) UNION SELECT 2;";
+    const printed = postgres.stringify(postgres.parse(union)[0]!);
+    expect(printed).toBe("CREATE RULE r AS ON INSERT TO t DO SELECT 1 UNION SELECT 2;");
+    expect(plain(printed)).toEqual(plain(union));
+  });
+
+  it("rejects what PostgreSQL rejects in CREATE RULE", () => {
+    expect(bad("CREATE RULE r AS ON frob TO t DO NOTHING;")).toThrow(
+      /Expected "select", "insert", "update" or "delete" but found "frob"/,
+    );
+    expect(bad("CREATE RULE r AS ON TRUNCATE TO t DO NOTHING;")).toThrow(/but found "truncate"/);
+    expect(bad("CREATE RULE s.r AS ON INSERT TO t DO NOTHING;")).toThrow(/but found "\."/);
+    expect(bad("CREATE RULE r AS ON INSERT TO ONLY t DO NOTHING;")).toThrow(/but found "only"/);
+    expect(bad("CREATE RULE r AS ON INSERT TO t AS x DO NOTHING;")).toThrow(/but found "as"/);
+    expect(bad("CREATE RULE r AS ON INSERT TO t DO (NOTHING);")).toThrow(/but found "nothing"/);
+    expect(bad("CREATE RULE r AS ON INSERT TO t DO frob;")).toThrow(/Expected .*"nothing".* but found "frob"/);
+    expect(bad("CREATE RULE r AS ON INSERT TO t DO MERGE INTO u USING v ON true WHEN MATCHED THEN DELETE;")).toThrow(
+      /but found "merge"/,
+    );
+    expect(bad("CREATE RULE r AS ON INSERT TO t DO CREATE TABLE x ();")).toThrow(/but found "create"/);
+    // A MERGE led by WITH gets past the lead check, and is refused once read.
+    expect(
+      bad(
+        "CREATE RULE r AS ON INSERT TO t DO WITH a AS (SELECT 1) MERGE INTO u USING v ON true WHEN MATCHED THEN DELETE;",
+      ),
+    ).toThrow(/MERGE is not a rule action \(1:35\)/);
+    // Only a one-query list goes on as a query.
+    expect(bad("CREATE RULE r AS ON INSERT TO t DO (SELECT 1; SELECT 2) UNION SELECT 3;")).toThrow(
+      /Expected ";" but found "union"/,
+    );
+    expect(bad("CREATE RULE r AS ON INSERT TO t DO (NOTIFY a) UNION SELECT 2;")).toThrow(
+      /Expected ";" but found "union"/,
+    );
+  });
+
+  it("reads DROP RULE as a drop with its table", () => {
+    expect(stmt("DROP RULE IF EXISTS r ON s.t RESTRICT")).toEqual({
+      kind: "drop",
+      objectType: "rule",
+      concurrently: false,
+      ifExists: true,
+      names: [["r"]],
+      behavior: "restrict",
+      table: ["s", "t"],
+    });
+    expect(bad("DROP RULE r, q ON t;")).toThrow(/but found ","/);
+    roundTrip("DROP RULE r ON t CASCADE;");
+  });
+
+  it("reads CREATE TRANSFORM with either element order and any type spelling", () => {
+    const f = {
+      name: ["f"],
+      args: [{ mode: null, name: null, type: { name: ["internal"], args: [], array: false }, defaultValue: null }],
+    };
+    expect(
+      stmt(
+        "CREATE TRANSFORM FOR int LANGUAGE sql (TO SQL WITH FUNCTION g(internal), FROM SQL WITH FUNCTION f(internal))",
+      ),
+    ).toMatchObject({
+      kind: "createTransform",
+      orReplace: false,
+      type: { name: ["int"] },
+      language: "sql",
+      fromSql: f,
+      toSql: { ...f, name: ["g"] },
+    });
+    const one = stmt('CREATE OR REPLACE TRANSFORM FOR s.t[] LANGUAGE "plpgsql" (FROM SQL WITH FUNCTION s.f)');
+    expect(one).toMatchObject({
+      orReplace: true,
+      type: { name: ["s", "t"], array: true },
+      fromSql: { name: ["s", "f"], args: null },
+    });
+    expect(one).not.toHaveProperty("toSql");
+    // Both orders give one tree, key order included.
+    const forward = "CREATE TRANSFORM FOR int LANGUAGE sql (FROM SQL WITH FUNCTION f, TO SQL WITH FUNCTION g)";
+    const backward = "CREATE TRANSFORM FOR int LANGUAGE sql (TO SQL WITH FUNCTION g, FROM SQL WITH FUNCTION f)";
+    expect(JSON.stringify(plain(backward))).toBe(JSON.stringify(plain(forward)));
+    expect(stmt("CREATE TRANSFORM FOR double precision LANGUAGE sql (TO SQL WITH FUNCTION f())").toSql).toEqual({
+      name: ["f"],
+      args: [],
+    });
+    expect(stmt("CREATE TRANSFORM FOR setof int LANGUAGE sql (FROM SQL WITH FUNCTION f(a int))").type).toMatchObject({
+      setof: true,
+    });
+    expect(bad("CREATE TRANSFORM FOR int LANGUAGE sql ();")).toThrow(/Expected "from" or "to" but found "\)"/);
+    expect(bad("CREATE TRANSFORM FOR int LANGUAGE sql (frob);")).toThrow(/Expected "from" or "to" but found "frob"/);
+    expect(bad("CREATE TRANSFORM FOR int LANGUAGE sql (FROM SQL WITH FUNCTION f, FROM SQL WITH FUNCTION g);")).toThrow(
+      /Expected "to" but found "from"/,
+    );
+    expect(bad("CREATE TRANSFORM FOR int LANGUAGE 'sql' (FROM SQL WITH FUNCTION f);")).toThrow(
+      /Expected a name but found "sql" \(1:35\)/,
+    );
+    roundTrip(
+      "CREATE OR REPLACE TRANSFORM FOR double precision LANGUAGE plpython3u (FROM SQL WITH FUNCTION f(internal), TO SQL WITH FUNCTION s.g(internal));",
+    );
+    roundTrip("CREATE TRANSFORM FOR int LANGUAGE sql (TO SQL WITH FUNCTION g);");
+  });
+
+  it("reads DROP TRANSFORM as a drop with its type and language", () => {
+    expect(plain("DROP TRANSFORM IF EXISTS FOR double precision LANGUAGE plpython3u CASCADE")).toEqual({
+      kind: "drop",
+      objectType: "transform",
+      concurrently: false,
+      ifExists: true,
+      names: [],
+      behavior: "cascade",
+      type: { name: ["double precision"], args: [], array: false },
+      language: "plpython3u",
+    });
+    expect(bad("DROP TRANSFORM FOR int LANGUAGE sql, FOR text LANGUAGE sql;")).toThrow(/but found ","/);
+    roundTrip("DROP TRANSFORM FOR int[] LANGUAGE sql;");
+  });
+
+  it("names rule and transform after OR REPLACE and in DROP's list", () => {
+    expect(bad("CREATE OR REPLACE frob;")).toThrow(expectsKeys(["rule", "transform"], '"frob"'));
+    expect(bad("DROP frob;")).toThrow(expectsKeys(["rule", "transform"], '"frob"'));
+  });
+
+  it("keeps the new words unreserved as names", () => {
+    const words = ["rule", "transform", "also", "instead", "nothing", "sql"];
+    expect(stmt(`SELECT ${words.join(", ")} FROM rule AS transform`).columns.map((c: any) => c.expr)).toEqual(
+      words.map((word) => name(word)),
+    );
+    expect(stmt("CREATE RULE rule AS ON INSERT TO transform DO NOTHING")).toMatchObject({
+      name: "rule",
+      table: ["transform"],
+    });
+  });
+
+  it("recovers inside a rule's action list under diagnoseScript", () => {
+    const kinds = (text: string) => postgres.diagnoseScript(text).ast.map((item: any) => item.kind);
+    const errors = (text: string) => postgres.diagnoseScript(text).errors.map((e) => e.message);
+    const plainError = "CREATE RULE r AS ON INSERT TO t DO (NOTIFY 1; NOTIFY b);\nSELECT 1;";
+    expect(errors(plainError)).toHaveLength(1);
+    expect(kinds(plainError)).toEqual(["createRule", "select"]);
+    expect((postgres.diagnoseScript(plainError).ast[0] as any).actions).toMatchObject([
+      { kind: "notify", channel: "b" },
+    ]);
+    // The OR REPLACE lead is a rule's too.
+    const replace = "CREATE OR REPLACE RULE r AS ON INSERT TO t DO (NOTIFY 1; NOTIFY b);\nSELECT 1;";
+    expect(errors(replace)).toHaveLength(1);
+    expect(kinds(replace)).toEqual(["createRule", "select"]);
+    // An error inside nested parentheses resyncs at the list's own `;`.
+    const nested = "CREATE RULE r AS ON INSERT TO t DO (INSERT INTO u VALUES (1 frob); NOTIFY b);\nSELECT 1;";
+    expect(errors(nested)).toHaveLength(1);
+    expect(kinds(nested)).toEqual(["createRule", "select"]);
+    // Running out at end of input, and at a meta-command line.
+    expect(errors("CREATE RULE r AS ON INSERT TO t DO (NOTIFY a; frob")).toHaveLength(1);
+    const meta = postgres.diagnoseScript("CREATE RULE r AS ON INSERT TO t DO (NOTIFY a; frob\n\\set x 1\nSELECT 1;");
+    expect(meta.errors).toHaveLength(1);
+    expect(meta.ast.map((item: any) => item.kind)).toEqual(["createRule", "psqlMeta", "select"]);
+  });
+
+  it("leaves recovery to the enclosing body when the lexer saw no rule", () => {
+    // An unclosed BEGIN ATOMIC body reads the rule as one of its statements, and
+    // its tracker never sees the rule's lead: the list leaves the error to the
+    // body's recovery, which resyncs at the body's own `;`, not to end of input.
+    const { errors, ast } = postgres.diagnoseScript(
+      "CREATE FUNCTION f() RETURNS int BEGIN ATOMIC SELECT 1;\nCREATE RULE r AS ON INSERT TO t DO (NOTIFY 1; NOTIFY b);\nSELECT 1;",
+    );
+    expect(errors.map((e) => e.message)).toEqual([
+      'Expected a name but found "1" (2:43)',
+      'Expected ";" but found ")" (2:54)',
+      'Expected "end", "return" or a statement but found end of input (3:9)',
+    ]);
+    expect(ast.map((item: any) => item.kind)).toEqual(["createFunction"]);
+  });
+
+  it("pins an error before the action list, which resyncs at the list's first `;`", () => {
+    const { errors, ast } = postgres.diagnoseScript(
+      "CREATE RULE r AS ON frob TO t DO (NOTIFY a; NOTIFY b);\nSELECT 1;",
+    );
+    expect(errors.map((e) => e.message)).toEqual([
+      expect.stringMatching(/but found "frob"/),
+      expect.stringMatching(/but found "\)"/),
+    ]);
+    expect(ast.map((item: any) => item.kind)).toEqual(["select"]);
+  });
+
+  it("keeps a rule's inner `;` from ending it for COPY framing, as psql does", () => {
+    // psql sends the whole rule as one statement; the two lines after it are SQL.
+    const absorbed = postgres.diagnoseScript(
+      "CREATE RULE r AS ON INSERT TO t DO (NOTIFY a; COPY t FROM stdin);\n1\n\\.\n",
+    );
+    expect(absorbed.ast.map((item: any) => item.kind)).not.toContain("copy");
+    expect(absorbed.errors.some((e) => /\(2:0\)/.test(e.message))).toBe(true);
+    // A rule with an unclosed `(` takes in a later COPY's rows, as psql frames it.
+    const unclosed = postgres.diagnoseScript(
+      "CREATE RULE r AS ON INSERT TO t DO (NOTIFY a;\nCOPY t FROM stdin;\n1\n\\.\n",
+    );
+    // `\.` is then a meta-command line, as psql reads it.
+    expect(unclosed.ast.map((item: any) => item.kind)).toEqual(["createRule", "psqlMeta"]);
+    const leads = '"select", "values", "table", "with", "insert", "update", "delete", "notify" or "("';
+    expect(unclosed.errors.map((e) => e.message)).toEqual([
+      `Expected ${leads} but found "copy" (2:0)`,
+      `Expected ${leads} but found "1" (3:0)`,
+    ]);
+    // A well-formed rule before a real COPY leaves its data framed.
+    const framed = postgres.diagnoseScript(
+      "CREATE RULE r AS ON INSERT TO t DO (NOTIFY a; NOTIFY b);\nCOPY t FROM stdin;\n1\n\\.\n",
+    );
+    expect(framed.errors).toEqual([]);
+    expect(framed.ast.map((item: any) => item.kind)).toEqual(["createRule", "copy"]);
+  });
+
+  it("formats a rule with comments, the inner one before it", () => {
+    expect(
+      postgres.format(
+        "-- before\nCREATE RULE r AS ON INSERT TO t DO (NOTIFY a; /* inner */ NOTIFY b); -- trailing\n-- next\nSELECT 1;",
+      ),
+    ).toBe(
+      "-- before\n/* inner */\nCREATE RULE r AS ON INSERT TO t DO (NOTIFY a; NOTIFY b); -- trailing\n-- next\nSELECT 1;\n",
+    );
+  });
+});
+
+// --- the long-tail ALTER actions ---
+
+describe("PostgreSQL long-tail ALTER actions on the generic ALTER", () => {
+  const plain = (sql: string) => stripSpans(postgres.parse(sql)[0]!) as any;
+  const bad = (sql: string) => () => postgres.parse(sql);
+  const roundTrip = (sql: string) => expect(postgres.stringify(postgres.parse(sql)[0]!)).toBe(sql);
+  const int = { name: ["int"], args: [], array: false };
+  const obj = (objectType: string, name: string[], action: unknown, extra: object = {}) => ({
+    kind: "alterObject",
+    ...extra,
+    object: { objectType, name },
+    action,
+  });
+
+  it("reads EVENT TRIGGER ENABLE [REPLICA | ALWAYS] and DISABLE", () => {
+    expect(plain("ALTER EVENT TRIGGER et ENABLE ALWAYS")).toEqual(
+      obj("event trigger", ["et"], { kind: "enable", mode: "always" }),
+    );
+    expect(plain("ALTER EVENT TRIGGER et ENABLE REPLICA").action).toEqual({ kind: "enable", mode: "replica" });
+    expect(plain("ALTER EVENT TRIGGER et ENABLE").action).toEqual({ kind: "enable", mode: null });
+    expect(plain("ALTER EVENT TRIGGER et DISABLE").action).toEqual({ kind: "disable" });
+    expect(bad("ALTER EVENT TRIGGER et ENABLE ORIGIN;")).toThrow(/Expected ";" but found "origin"/);
+    expect(bad("ALTER EVENT TRIGGER et ENABLE, DISABLE;")).toThrow(/Expected ";" but found ","/);
+    expect(bad("ALTER EVENT TRIGGER et frob;")).toThrow(
+      /Expected "rename", "owner", "enable" or "disable" but found "frob"/,
+    );
+    for (const sql of [
+      "ALTER EVENT TRIGGER et ENABLE;",
+      "ALTER EVENT TRIGGER et ENABLE REPLICA;",
+      "ALTER EVENT TRIGGER et DISABLE;",
+    ]) {
+      roundTrip(sql);
+    }
+  });
+
+  it("reads ALTER STATISTICS [IF EXISTS] … SET STATISTICS, with `if` still a name", () => {
+    expect(plain("ALTER STATISTICS s SET STATISTICS 100")).toEqual(
+      obj("statistics", ["s"], { kind: "setStatistics", value: 100 }),
+    );
+    expect(plain("ALTER STATISTICS IF EXISTS s.x SET STATISTICS DEFAULT")).toEqual(
+      obj("statistics", ["s", "x"], { kind: "setStatistics", value: null }, { ifExists: true }),
+    );
+    expect(plain("ALTER STATISTICS s SET STATISTICS -1").action).toEqual({ kind: "setStatistics", value: -1 });
+    expect(plain("ALTER STATISTICS s SET SCHEMA t").action).toEqual({ kind: "setSchema", schema: "t" });
+    expect(plain("ALTER STATISTICS if RENAME TO x").object).toEqual({ objectType: "statistics", name: ["if"] });
+    expect(plain("ALTER STATISTICS if SET STATISTICS 1").object).toEqual({ objectType: "statistics", name: ["if"] });
+    expect(bad("ALTER STATISTICS IF EXISTS s RENAME TO q;")).toThrow(
+      /ALTER STATISTICS IF EXISTS takes only SET STATISTICS/,
+    );
+    expect(bad("ALTER STATISTICS s SET STATISTICS '5';")).toThrow(/but found "5"/);
+    expect(bad("ALTER STATISTICS s SET STATISTICS 1, OWNER TO r;")).toThrow(/Expected ";" but found ","/);
+    expect(bad("ALTER STATISTICS s SET frob;")).toThrow(/Expected "statistics" or "schema" but found "frob"/);
+    roundTrip("ALTER STATISTICS IF EXISTS s.x SET STATISTICS -1;");
+    roundTrip("ALTER STATISTICS s SET STATISTICS DEFAULT;");
+  });
+
+  it("reads ALTER COLLATION … REFRESH VERSION", () => {
+    expect(plain("ALTER COLLATION c REFRESH VERSION")).toEqual(obj("collation", ["c"], { kind: "refreshVersion" }));
+    expect(bad("ALTER COLLATION IF EXISTS c REFRESH VERSION;")).toThrow(/but found "exists"/);
+    expect(bad("ALTER COLLATION c REFRESH frob;")).toThrow(/Expected "version" but found "frob"/);
+    expect(bad("ALTER COLLATION c frob;")).toThrow(/Expected "rename", "owner", "set" or "refresh" but found "frob"/);
+    roundTrip("ALTER COLLATION s.c REFRESH VERSION;");
+  });
+
+  it("reads ALTER OPERATOR … SET (…)", () => {
+    expect(plain("ALTER OPERATOR + (int, int) SET (restrict = r, join = NONE, hashes)").action).toEqual({
+      kind: "setDefinition",
+      definition: [
+        { name: "restrict", value: { kind: "type", type: { name: ["r"], args: [], array: false } } },
+        { name: "join", value: { kind: "none" } },
+        { name: "hashes" },
+      ],
+    });
+    expect(plain("ALTER OPERATOR s.+ (NONE, int) SET (commutator = OPERATOR(s.-))").action.kind).toBe("setDefinition");
+    expect(plain("ALTER OPERATOR + (int, int) SET (restrict = r)")).toEqual({
+      kind: "alterObject",
+      object: { objectType: "operator", name: ["+"], operands: [int, int] },
+      action: {
+        kind: "setDefinition",
+        definition: [{ name: "restrict", value: { kind: "type", type: { name: ["r"], args: [], array: false } } }],
+      },
+    });
+    expect(bad("ALTER OPERATOR + (int, int) SET ();")).toThrow(/but found "\)"/);
+    expect(bad("ALTER OPERATOR + (int, int) SET frob;")).toThrow(/Expected "\(" or "schema" but found "frob"/);
+    // The lead words don't change.
+    expect(bad("ALTER OPERATOR + (int, int) RENAME TO x;")).toThrow(/Expected "owner" or "set" but found "rename"/);
+    roundTrip("ALTER OPERATOR + (int, int) SET (RESTRICT = r, JOIN = NONE);");
+  });
+
+  it("reads ALTER OPERATOR FAMILY … ADD and DROP", () => {
+    expect(
+      plain(
+        "ALTER OPERATOR FAMILY f USING btree ADD OPERATOR 1 < (int, int), FUNCTION 1 (int, int) btint4cmp(int, int)",
+      ).action,
+    ).toEqual({
+      kind: "addItems",
+      items: [
+        { kind: "operator", strategy: 1, operator: ["<"], operands: [int, int] },
+        {
+          kind: "function",
+          support: 1,
+          types: [int, int],
+          name: ["btint4cmp"],
+          signature: {
+            star: false,
+            args: [
+              { mode: null, name: null, type: int, defaultValue: null },
+              { mode: null, name: null, type: int, defaultValue: null },
+            ],
+          },
+        },
+      ],
+    });
+    expect(plain("ALTER OPERATOR FAMILY f USING btree DROP OPERATOR 1 (int, int), FUNCTION 2 (int)").action).toEqual({
+      kind: "dropItems",
+      items: [
+        { kind: "operator", strategy: 1, types: [int, int] },
+        { kind: "function", support: 2, types: [int] },
+      ],
+    });
+    // Any count, as PostgreSQL's grammar takes; its analysis wants one or two.
+    expect(
+      plain("ALTER OPERATOR FAMILY f USING btree DROP FUNCTION 1 (int, int, int)").action.items[0].types,
+    ).toHaveLength(3);
+    expect(plain("ALTER OPERATOR FAMILY f USING btree ADD STORAGE int").action).toEqual({
+      kind: "addItems",
+      items: [{ kind: "storage", type: int }],
+    });
+    expect(bad("ALTER OPERATOR FAMILY f USING btree DROP OPERATOR 1 < (int, int);")).toThrow(
+      /Expected "\(" but found "<"/,
+    );
+    expect(bad("ALTER OPERATOR FAMILY f USING btree frob;")).toThrow(
+      /Expected "rename", "owner", "set", "add" or "drop" but found "frob"/,
+    );
+    // The README example, as a whole node.
+    expect(plain("ALTER OPERATOR FAMILY f USING btree ADD OPERATOR 1 < (int, int)")).toEqual({
+      kind: "alterObject",
+      object: { objectType: "operator family", name: ["f"], using: "btree" },
+      action: { kind: "addItems", items: [{ kind: "operator", strategy: 1, operator: ["<"], operands: [int, int] }] },
+    });
+    expect(bad("ALTER OPERATOR FAMILY f USING btree DROP STORAGE int;")).toThrow(
+      /Expected "operator" or "function" but found "storage"/,
+    );
+    roundTrip(
+      "ALTER OPERATOR FAMILY f USING btree ADD OPERATOR 1 < (int, int) FOR ORDER BY s.f, FUNCTION 1 (int) f(int);",
+    );
+    roundTrip("ALTER OPERATOR FAMILY f USING btree DROP OPERATOR 1 (int, int), FUNCTION 1 (int);");
+  });
+
+  it("reads ALTER TEXT SEARCH CONFIGURATION's MAPPING forms", () => {
+    const at = (sql: string) => plain(`ALTER TEXT SEARCH CONFIGURATION c ${sql}`).action;
+    expect(at("ADD MAPPING FOR word, asciiword WITH simple, s.english_stem")).toEqual({
+      kind: "addMapping",
+      tokens: ["word", "asciiword"],
+      dictionaries: [["simple"], ["s", "english_stem"]],
+    });
+    expect(at("ALTER MAPPING FOR word WITH simple")).toEqual({
+      kind: "alterMapping",
+      tokens: ["word"],
+      dictionaries: [["simple"]],
+    });
+    expect(at("ALTER MAPPING REPLACE s.a WITH s.b")).toEqual({
+      kind: "replaceMapping",
+      from: ["s", "a"],
+      to: ["s", "b"],
+    });
+    expect(at("ALTER MAPPING FOR word REPLACE a WITH b")).toEqual({
+      kind: "replaceMapping",
+      tokens: ["word"],
+      from: ["a"],
+      to: ["b"],
+    });
+    expect(at("DROP MAPPING IF EXISTS FOR word")).toEqual({ kind: "dropMapping", ifExists: true, tokens: ["word"] });
+    expect(at("DROP MAPPING FOR a, b")).toEqual({ kind: "dropMapping", tokens: ["a", "b"] });
+    expect(bad("ALTER TEXT SEARCH CONFIGURATION c frob;")).toThrow(
+      /Expected "rename", "owner", "set", "add", "alter" or "drop" but found "frob"/,
+    );
+    expect(bad("ALTER TEXT SEARCH CONFIGURATION c ALTER MAPPING FOR a frob;")).toThrow(
+      /Expected "with" or "replace" but found "frob"/,
+    );
+    expect(plain("ALTER TEXT SEARCH CONFIGURATION c ADD MAPPING FOR word WITH simple")).toEqual(
+      obj("text search configuration", ["c"], { kind: "addMapping", tokens: ["word"], dictionaries: [["simple"]] }),
+    );
+    expect(bad("ALTER TEXT SEARCH CONFIGURATION c ALTER MAPPING frob;")).toThrow(
+      /Expected "for" or "replace" but found "frob"/,
+    );
+    for (const sql of [
+      'ALTER TEXT SEARCH CONFIGURATION c ADD MAPPING FOR "Word", b WITH simple, s.d;',
+      "ALTER TEXT SEARCH CONFIGURATION c ALTER MAPPING FOR word WITH simple;",
+      "ALTER TEXT SEARCH CONFIGURATION c ALTER MAPPING REPLACE a WITH b;",
+      "ALTER TEXT SEARCH CONFIGURATION c ALTER MAPPING FOR word REPLACE a WITH b;",
+      "ALTER TEXT SEARCH CONFIGURATION c DROP MAPPING IF EXISTS FOR a, b;",
+    ]) {
+      roundTrip(sql);
+    }
+  });
+
+  it("reads ALTER TEXT SEARCH DICTIONARY … (…)", () => {
+    expect(plain("ALTER TEXT SEARCH DICTIONARY d (stopwords = 'english', x)")).toEqual(
+      obj("text search dictionary", ["d"], {
+        kind: "definition",
+        definition: [{ name: "stopwords", value: { kind: "string", value: "english" } }, { name: "x" }],
+      }),
+    );
+    // A bare word value reads as a type name, as in any definition list.
+    expect(plain("ALTER TEXT SEARCH DICTIONARY d (stopwords = english)").action).toEqual({
+      kind: "definition",
+      definition: [{ name: "stopwords", value: { kind: "type", type: { name: ["english"], args: [], array: false } } }],
+    });
+    expect(bad("ALTER TEXT SEARCH DICTIONARY d ();")).toThrow(/but found "\)"/);
+    expect(bad("ALTER TEXT SEARCH DICTIONARY d frob;")).toThrow(
+      /Expected "\(", "rename", "owner" or "set" but found "frob"/,
+    );
+    expect(bad("ALTER TEXT SEARCH PARSER p (start = f);")).toThrow(/but found "\("/);
+    expect(bad("ALTER TEXT SEARCH TEMPLATE t (init = f);")).toThrow(/but found "\("/);
+    roundTrip("ALTER TEXT SEARCH DICTIONARY s.d (STOPWORDS = 'english', X);");
+  });
+
+  it("keeps the new words unreserved as names", () => {
+    const words = ["enable", "disable", "always", "replica", "refresh", "version", "mapping", "statistics"];
+    expect(plain(`SELECT ${words.join(", ")} FROM mapping AS version`).columns.map((c: any) => c.expr)).toEqual(
+      words.map((word) => ({ kind: "name", parts: [word] })),
+    );
+    expect(plain("ALTER EVENT TRIGGER enable DISABLE").object).toEqual({
+      objectType: "event trigger",
+      name: ["enable"],
+    });
+    expect(plain("ALTER COLLATION refresh REFRESH VERSION").object).toEqual({
+      objectType: "collation",
+      name: ["refresh"],
+    });
+  });
+});
+
+// --- the role and routine long tail ---
+
+describe("PostgreSQL role and routine long tail", () => {
+  const plain = (sql: string) => stripSpans(postgres.parse(sql)[0]!) as any;
+  const bad = (sql: string) => () => postgres.parse(sql);
+  const roundTrip = (sql: string) => expect(postgres.stringify(postgres.parse(sql)[0]!)).toBe(sql);
+  const int = { name: ["int"], args: [], array: false };
+  const arg = (type: object, mode: string | null = null) => ({ mode, name: null, type, defaultValue: null });
+  // A reserved word prints quoted (`"left"`, `s."select"`), the same name to
+  // PostgreSQL: the printed text reads back to the same tree.
+  const sameTree = (sql: string) => expect(plain(postgres.stringify(postgres.parse(sql)[0]!))).toEqual(plain(sql));
+
+  it("reads ALTER GROUP … ADD | DROP USER and RENAME", () => {
+    expect(plain("ALTER GROUP g ADD USER u1, CURRENT_USER")).toEqual({
+      kind: "alterGroup",
+      name: "g",
+      action: { kind: "addUser", users: ["u1", "current_user"] },
+    });
+    expect(plain("ALTER GROUP CURRENT_USER DROP USER u1").action).toEqual({ kind: "dropUser", users: ["u1"] });
+    expect(plain("ALTER GROUP CURRENT_USER DROP USER u1").name).toBe("current_user");
+    expect(plain("ALTER GROUP g RENAME TO h")).toEqual({
+      kind: "alterGroup",
+      name: "g",
+      action: { kind: "rename", to: "h" },
+    });
+    expect(plain('ALTER GROUP "current_user" RENAME TO h').name).toBe("current_user");
+    expect(plain("ALTER GROUP public ADD USER u").name).toBe("public");
+    expect(bad("ALTER GROUP CURRENT_USER RENAME TO h;")).toThrow(/CURRENT_USER cannot be used as a role name here/);
+    expect(bad("ALTER GROUP g RENAME TO public;")).toThrow(/Role name "public" is reserved/);
+    expect(bad("ALTER GROUP none ADD USER u;")).toThrow(/Role name "none" is reserved/);
+    expect(bad("ALTER GROUP g ADD USER none;")).toThrow(/Role name "none" is reserved/);
+    expect(bad("ALTER GROUP g ADD frob;")).toThrow(/Expected "user" but found "frob"/);
+    expect(bad("ALTER GROUP g frob;")).toThrow(/Expected "add", "drop" or "rename" but found "frob"/);
+    for (const sql of [
+      "ALTER GROUP g ADD USER u1, CURRENT_USER;",
+      "ALTER GROUP SESSION_USER DROP USER u1;",
+      "ALTER GROUP g RENAME TO h;",
+      'ALTER GROUP "current_user" RENAME TO h;',
+    ]) {
+      roundTrip(sql);
+    }
+  });
+
+  it("reads ALTER ROLE … USER role_list and prints it as USER", () => {
+    expect(plain("ALTER ROLE r USER u").action).toEqual({ kind: "options", options: [{ kind: "role", roles: ["u"] }] });
+    expect(plain("ALTER USER r WITH USER u, v").action.options).toEqual([{ kind: "role", roles: ["u", "v"] }]);
+    roundTrip("ALTER ROLE r WITH USER u, v;");
+    roundTrip("ALTER USER r WITH USER u;");
+    // CREATE keeps printing ROLE.
+    roundTrip("CREATE ROLE r WITH ROLE u;");
+  });
+
+  it("reads pseudo-roles in DROP ROLE / USER / GROUP, a quoted one marked", () => {
+    expect(plain("DROP ROLE CURRENT_USER")).toEqual({
+      kind: "drop",
+      objectType: "role",
+      concurrently: false,
+      ifExists: false,
+      names: [["current_user"]],
+      behavior: null,
+    });
+    expect(plain('DROP ROLE "current_user"')).toEqual({
+      kind: "drop",
+      objectType: "role",
+      concurrently: false,
+      ifExists: false,
+      names: [["current_user"]],
+      behavior: null,
+      quoted: [true],
+    });
+    expect(plain("DROP USER IF EXISTS SESSION_USER, r")).toMatchObject({
+      names: [["session_user"], ["r"]],
+      ifExists: true,
+    });
+    expect(plain("DROP USER IF EXISTS SESSION_USER, r")).not.toHaveProperty("quoted");
+    expect(plain("DROP ROLE public").names).toEqual([["public"]]);
+    expect(bad("DROP ROLE none;")).toThrow(/Role name "none" is reserved/);
+    expect(bad('DROP ROLE "none";')).toThrow(/Role name "none" is reserved/);
+    roundTrip('DROP ROLE "current_user";');
+    roundTrip("DROP ROLE CURRENT_USER;");
+    roundTrip("DROP USER IF EXISTS SESSION_USER, r;");
+    roundTrip('DROP GROUP CURRENT_ROLE, "session_user";');
+  });
+
+  it("reads SUPPORT and TRANSFORM FOR TYPE as routine options", () => {
+    expect(plain("CREATE FUNCTION f() RETURNS int LANGUAGE sql SUPPORT s.supp AS 'select 1'").options).toContainEqual({
+      kind: "support",
+      name: ["s", "supp"],
+    });
+    expect(plain("ALTER FUNCTION f() SUPPORT s").action).toEqual({
+      kind: "options",
+      options: [{ kind: "support", name: ["s"] }],
+    });
+    expect(plain("ALTER PROCEDURE p() SUPPORT s").action.options).toEqual([{ kind: "support", name: ["s"] }]);
+    expect(plain("CREATE FUNCTION f() RETURNS int LANGUAGE sql SUPPORT s.select AS 'x'").options).toContainEqual({
+      kind: "support",
+      name: ["s", "select"],
+    });
+    expect(
+      plain("CREATE FUNCTION f() RETURNS int LANGUAGE plpgsql TRANSFORM FOR TYPE int, FOR TYPE s.t[] AS 'x'").options,
+    ).toContainEqual({ kind: "transform", types: [int, { name: ["s", "t"], args: [], array: true }] });
+    expect(plain("CREATE PROCEDURE p() LANGUAGE plpgsql TRANSFORM FOR TYPE int AS 'x'").options).toContainEqual({
+      kind: "transform",
+      types: [int],
+    });
+    expect(bad("CREATE PROCEDURE p() SUPPORT s AS 'x';")).toThrow(/but found "support"/);
+    expect(bad("ALTER FUNCTION f() NO SUPPORT;")).toThrow(/Expected "depends" but found "support"/);
+    expect(bad("ALTER FUNCTION f() TRANSFORM FOR TYPE int;")).toThrow(/but found "transform"/);
+    expect(bad("ALTER FUNCTION f() frobnicate;")).toThrow(expectsKeys(["support"], '"frobnicate"'));
+    roundTrip(
+      "CREATE FUNCTION f() RETURNS int LANGUAGE plpgsql SUPPORT s.supp TRANSFORM FOR TYPE int, FOR TYPE s.t[] AS $$x$$;",
+    );
+    sameTree("ALTER FUNCTION f() SUPPORT s.select;");
+  });
+
+  it("reads ordered-set aggregate signatures wherever an aggregate is named", () => {
+    expect(plain("CREATE AGGREGATE a(int ORDER BY int) (sfunc = f, stype = int)")).toMatchObject({
+      kind: "createAggregate",
+      star: false,
+      args: [arg(int)],
+      orderBy: [arg(int)],
+    });
+    expect(plain("CREATE AGGREGATE a(ORDER BY int) (sfunc = f, stype = int)")).toMatchObject({
+      args: [],
+      orderBy: [arg(int)],
+    });
+    expect(plain("DROP AGGREGATE a(int, text ORDER BY int, int)").signatures).toEqual([
+      {
+        star: false,
+        args: [arg(int), arg({ name: ["text"], args: [], array: false })],
+        orderBy: [arg(int), arg(int)],
+      },
+    ]);
+    expect(plain('DROP AGGREGATE a(VARIADIC "any" ORDER BY VARIADIC "any")').signatures[0].orderBy).toHaveLength(1);
+    expect(plain("ALTER AGGREGATE a(int ORDER BY text) RENAME TO b")).toMatchObject({
+      args: [arg(int)],
+      orderBy: [{}],
+    });
+    expect(plain("COMMENT ON AGGREGATE a(int ORDER BY int) IS 'x'").signature).toMatchObject({ orderBy: [arg(int)] });
+    expect(plain("SECURITY LABEL ON AGGREGATE a(int ORDER BY int) IS 'x'").signature).toMatchObject({ orderBy: [{}] });
+    expect(plain("ALTER EXTENSION e ADD AGGREGATE a(int ORDER BY int)").action.object.signature).toMatchObject({
+      orderBy: [{}],
+    });
+    expect(plain("DROP AGGREGATE a(*)").signatures).toEqual([{ star: true, args: [] }]);
+    const variadic =
+      /an ordered-set aggregate with a VARIADIC direct argument must have one VARIADIC aggregated argument of the same data type/;
+    expect(bad("CREATE AGGREGATE a(VARIADIC int ORDER BY int) (sfunc = f, stype = int);")).toThrow(variadic);
+    // Synonyms are the same type to PostgreSQL, which compares normalised names.
+    expect(
+      plain("CREATE AGGREGATE a(VARIADIC int ORDER BY VARIADIC integer) (sfunc = f, stype = int)").orderBy,
+    ).toHaveLength(1);
+    expect(
+      plain("DROP AGGREGATE a(VARIADIC float ORDER BY VARIADIC double precision)").signatures[0].orderBy,
+    ).toHaveLength(1);
+    expect(bad("DROP AGGREGATE a(VARIADIC int ORDER BY int, int);")).toThrow(variadic);
+    for (const sql of [
+      "CREATE AGGREGATE a(int ORDER BY int) (SFUNC = f, STYPE = int);",
+      "DROP AGGREGATE a(int, text ORDER BY int, int), b(ORDER BY int);",
+      'DROP AGGREGATE a(VARIADIC "any" ORDER BY VARIADIC "any");',
+      "ALTER AGGREGATE a(int ORDER BY text) RENAME TO b;",
+      "COMMENT ON AGGREGATE a(int ORDER BY int) IS 'x';",
+    ]) {
+      roundTrip(sql);
+    }
+  });
+
+  it("takes a reserved type_func_name word as an unqualified routine name, and any word after the dot", () => {
+    expect(plain("COMMENT ON FUNCTION left(text, int) IS 'x'").name).toEqual(["left"]);
+    expect(plain("GRANT EXECUTE ON FUNCTION left(text, int) TO r").on).toMatchObject({ objectType: "function" });
+    expect(plain("GRANT EXECUTE ON FUNCTION pg_catalog.left(text, int) TO r").on).toMatchObject({
+      objectType: "function",
+    });
+    expect(plain("CREATE FUNCTION left(a int) RETURNS int LANGUAGE sql AS 'x'").name).toEqual(["left"]);
+    expect(plain("ALTER FUNCTION right(int) IMMUTABLE").name).toEqual(["right"]);
+    expect(plain("DROP PROCEDURE s.select(int)").names).toEqual([["s", "select"]]);
+    expect(plain("CREATE TRIGGER t BEFORE INSERT ON x EXECUTE FUNCTION left()").execute).toMatchObject({
+      name: ["left"],
+    });
+    expect(plain("CALL join(1)")).toMatchObject({ kind: "callProcedure", name: ["join"] });
+    expect(plain("CREATE AGGREGATE like(int) (sfunc = f, stype = int)").name).toEqual(["like"]);
+    expect(bad("DROP FUNCTION left.f();")).toThrow(/but found "left"/);
+    expect(bad("DROP FUNCTION values();")).toThrow(/but found "values"/);
+    for (const sql of [
+      "COMMENT ON FUNCTION left(text, int) IS 'x';",
+      "GRANT EXECUTE ON FUNCTION left(text, int), pg_catalog.left(text, int) TO r;",
+      "DROP FUNCTION s.select(), right(int);",
+      "ALTER EXTENSION e ADD FUNCTION left(int);",
+      "CALL join(1);",
+    ]) {
+      sameTree(sql);
+    }
+  });
+
+  it("takes a reserved word after the dot in HANDLER / VALIDATOR / INLINE names", () => {
+    expect(plain("CREATE LANGUAGE l HANDLER s.select VALIDATOR s.table")).toMatchObject({ handler: ["s", "select"] });
+    expect(plain("CREATE FOREIGN DATA WRAPPER w HANDLER s.select VALIDATOR s.table").functions).toEqual([
+      { kind: "handler", name: ["s", "select"] },
+      { kind: "validator", name: ["s", "table"] },
+    ]);
+    expect(plain("ALTER FOREIGN DATA WRAPPER w HANDLER s.select").kind).toBe("alterForeignDataWrapper");
+    expect(plain("CREATE ACCESS METHOD m TYPE TABLE HANDLER s.select").handler).toEqual(["s", "select"]);
+    expect(bad("CREATE LANGUAGE l HANDLER select;")).toThrow(/Expected a name but found "select"/);
+    sameTree("CREATE LANGUAGE l HANDLER s.select INLINE s.from VALIDATOR s.table;");
+    sameTree("CREATE ACCESS METHOD m TYPE TABLE HANDLER s.select;");
+  });
+
+  it("breaks a long CREATE TRANSFORM's list with its `)` under the head's continuation", () => {
+    const sql =
+      "CREATE TRANSFORM FOR int LANGUAGE sql (FROM SQL WITH FUNCTION some_long_function_name(internal), TO SQL WITH FUNCTION another_long_name(internal))";
+    expect(postgres.stringify(postgres.parse(sql)[0]!, { width: 80 })).toBe(
+      "CREATE TRANSFORM FOR int LANGUAGE sql\n  (\n    FROM SQL WITH FUNCTION some_long_function_name(internal),\n    TO SQL WITH FUNCTION another_long_name(internal)\n  );",
+    );
+  });
+
+  it("reads each README example of this PR as a whole node", () => {
+    const cases: [string, unknown][] = [
+      [
+        "ALTER ROLE r USER u",
+        {
+          kind: "alterRole",
+          user: false,
+          name: "r",
+          action: { kind: "options", options: [{ kind: "role", roles: ["u"] }] },
+        },
+      ],
+      [
+        "CREATE FUNCTION f() RETURNS int LANGUAGE sql SUPPORT s AS 'select 1'",
+        {
+          kind: "createFunction",
+          orReplace: false,
+          name: ["f"],
+          args: [],
+          returns: { kind: "type", setof: false, type: { name: ["int"], args: [], array: false } },
+          options: [
+            { kind: "language", name: "sql" },
+            { kind: "support", name: ["s"] },
+            { kind: "as", parts: ["select 1"] },
+          ],
+        },
+      ],
+      [
+        "CREATE FUNCTION f() RETURNS int LANGUAGE plpgsql TRANSFORM FOR TYPE int AS 'x'",
+        {
+          kind: "createFunction",
+          orReplace: false,
+          name: ["f"],
+          args: [],
+          returns: { kind: "type", setof: false, type: { name: ["int"], args: [], array: false } },
+          options: [
+            { kind: "language", name: "plpgsql" },
+            { kind: "transform", types: [{ name: ["int"], args: [], array: false }] },
+            { kind: "as", parts: ["x"] },
+          ],
+        },
+      ],
+      [
+        "CREATE AGGREGATE a (int ORDER BY int) (sfunc = f, stype = int)",
+        {
+          kind: "createAggregate",
+          orReplace: false,
+          name: ["a"],
+          star: false,
+          args: [{ mode: null, name: null, type: { name: ["int"], args: [], array: false }, defaultValue: null }],
+          orderBy: [{ mode: null, name: null, type: { name: ["int"], args: [], array: false }, defaultValue: null }],
+          options: [
+            { name: "sfunc", value: { kind: "type", type: { name: ["f"], args: [], array: false } } },
+            { name: "stype", value: { kind: "type", type: { name: ["int"], args: [], array: false } } },
+          ],
+        },
+      ],
+      [
+        "COMMENT ON AGGREGATE a (int ORDER BY int) IS 'x'",
+        {
+          kind: "comment",
+          objectType: "aggregate",
+          name: ["a"],
+          signature: {
+            star: false,
+            args: [{ mode: null, name: null, type: { name: ["int"], args: [], array: false }, defaultValue: null }],
+            orderBy: [{ mode: null, name: null, type: { name: ["int"], args: [], array: false }, defaultValue: null }],
+          },
+          comment: "x",
+        },
+      ],
+      [
+        "ALTER EXTENSION e ADD AGGREGATE a (int ORDER BY int)",
+        {
+          kind: "alterExtension",
+          name: "e",
+          action: {
+            kind: "add",
+            object: {
+              objectType: "aggregate",
+              name: ["a"],
+              signature: {
+                star: false,
+                args: [{ mode: null, name: null, type: { name: ["int"], args: [], array: false }, defaultValue: null }],
+                orderBy: [
+                  { mode: null, name: null, type: { name: ["int"], args: [], array: false }, defaultValue: null },
+                ],
+              },
+            },
+          },
+        },
+      ],
+      [
+        "COMMENT ON FUNCTION left(text, int) IS 'x'",
+        {
+          kind: "comment",
+          objectType: "function",
+          name: ["left"],
+          signature: {
+            star: false,
+            args: [
+              { mode: null, name: null, type: { name: ["text"], args: [], array: false }, defaultValue: null },
+              { mode: null, name: null, type: { name: ["int"], args: [], array: false }, defaultValue: null },
+            ],
+          },
+          comment: "x",
+        },
+      ],
+      [
+        "GRANT EXECUTE ON FUNCTION left(text, int) TO r",
+        {
+          kind: "grant",
+          privileges: [{ name: "execute", columns: null }],
+          on: {
+            objectType: "function",
+            names: [["left"]],
+            inSchema: null,
+            signatures: [
+              {
+                star: false,
+                args: [
+                  { mode: null, name: null, type: { name: ["text"], args: [], array: false }, defaultValue: null },
+                  { mode: null, name: null, type: { name: ["int"], args: [], array: false }, defaultValue: null },
+                ],
+              },
+            ],
+          },
+          grantees: ["r"],
+          withGrantOption: false,
+        },
+      ],
+      [
+        "CREATE LANGUAGE l HANDLER s.select",
+        { kind: "createLanguage", orReplace: false, name: "l", handler: ["s", "select"] },
+      ],
+    ];
+    for (const [sql, node] of cases) expect(plain(sql)).toEqual(node);
+  });
+
+  it("keeps support and transform unreserved as names", () => {
+    expect(plain("SELECT support, transform FROM support AS transform").columns.map((c: any) => c.expr)).toEqual([
+      { kind: "name", parts: ["support"] },
+      { kind: "name", parts: ["transform"] },
+    ]);
   });
 });

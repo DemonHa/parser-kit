@@ -26,6 +26,7 @@ import { definePrinter, type NodePrinter, type Printable } from "@parser-kit/cor
 import { layoutFor } from "../../shared/print/layout";
 import { handlersOf, type Shared } from "../../shared/print/registry";
 import type { ColType, Copy, Expr, PsqlMeta, ScriptItem, Stmt } from "../ast";
+import { copyMetaIn } from "../lexer";
 import { inRoutineStatement, type StringifyOptions, withOptions } from "./context";
 import { dmlFamily } from "./dml";
 import { expr } from "./expr";
@@ -120,10 +121,10 @@ const isCopyIn = (stmt: Printable<Copy>): boolean => stmt.direction === "from" &
 
 // A COPY's rows: verbatim lines, then the `\.` line that ends them (psql
 // splits them at `\n` alone). A row that is itself `\.` would end them
-// early, and rows after anything but `COPY … FROM STDIN` would be read as SQL,
-// so neither can be printed.
-const copyData = (stmt: Printable<Copy>, data: string): string => {
-  if (!isCopyIn(stmt)) throw new TypeError("COPY data can only follow a COPY … FROM STDIN");
+// early, and rows after anything but `COPY … FROM STDIN` (or a `\copy … from
+// stdin` line) would be read as SQL, so neither can be printed.
+const copyData = (copyIn: boolean, data: string): string => {
+  if (!copyIn) throw new TypeError("COPY data can only follow a COPY … FROM STDIN");
   const rows = data === "" || data.endsWith("\n") ? data : `${data}\n`;
   if (rows.split("\n").some((row) => row === "\\." || row === "\\.\r")) {
     throw new TypeError('COPY data holds a "\\." line, which would end it early');
@@ -144,8 +145,9 @@ const psqlMeta = (meta: Printable<PsqlMeta>): string => {
 /**
  * Prints `parseScript`'s items back as a psql script: each statement laid out
  * as `stringify` lays it out and ended by `;`, each meta-command on a line of
- * its own, and a COPY's rows (`Copy.data`) after it, ended by a `\.` line. A
- * `COPY … FROM STDIN` with no `data` gets an empty block, as psql reads rows
+ * its own, and a COPY's rows (`Copy.data`, or `PsqlMeta.data` after a `\copy
+ * … from stdin`) after it, ended by a `\.` line. A `COPY … FROM STDIN` or
+ * `\copy … from stdin` with no `data` gets an empty block, as psql reads rows
  * after every one.
  */
 export const stringifyScript = (items: StringifyScriptInput, options?: StringifyScriptOptions): string =>
@@ -153,12 +155,17 @@ export const stringifyScript = (items: StringifyScriptInput, options?: Stringify
     const layout = layoutFor(options);
     return items
       .map((item) => {
-        if (item.kind === "psqlMeta") return psqlMeta(item);
+        if (item.kind === "psqlMeta") {
+          const line = psqlMeta(item);
+          // psql reads rows after every `\copy … from stdin`, as after a COPY.
+          const copyIn = copyMetaIn(line);
+          return item.data === undefined && !copyIn ? line : `${line}\n${copyData(copyIn, item.data ?? "")}`;
+        }
         const text = layout([printStatement(item as Stmt), ";"]);
         // psql reads rows after every COPY … FROM STDIN, so one without
         // `data` (from `parse`, or last in a script) gets an empty block.
         if (item.kind !== "copy" || (item.data === undefined && !isCopyIn(item))) return text;
-        return `${text}\n${copyData(item, item.data ?? "")}`;
+        return `${text}\n${copyData(isCopyIn(item), item.data ?? "")}`;
       })
       .join("\n");
   });

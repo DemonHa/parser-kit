@@ -886,22 +886,61 @@ const routineDepths = new WeakMap<Token<SqlTokenType>, number>();
 /** How many routine-body blocks are open after `token`, by psql's heuristic. */
 export const routineDepth = (token: Token<SqlTokenType>): number => routineDepths.get(token) ?? 0;
 
+// --- rule action lists ---
+// A `CREATE [OR REPLACE] RULE … DO ( …; … )` action list holds `;`s that don't
+// end the statement: psql ends a statement only at a `;` outside parentheses.
+// In a statement the tracker sees led by those words, it records each token's
+// parenthesis depth (outside a `(` or `)`, inside for any other token), which
+// the grammar's recovery inside the list resyncs by, and a `;` inside
+// parentheses neither resets the tracker nor ends the statement for the script
+// lexer's COPY framing. Scoped to RULE, as the routine heuristic is to CREATE
+// FUNCTION / PROCEDURE; psql itself ignores such a `;` in every statement.
+const ruleParenDepths = new WeakMap<Token<SqlTokenType>, number>();
+/** `token`'s parenthesis depth in a statement led by CREATE [OR REPLACE] RULE; undefined in any other. */
+export const ruleParenDepth = (token: Token<SqlTokenType>): number | undefined => ruleParenDepths.get(token);
+const RULE_LEADS: readonly (readonly string[])[] = [
+  ["create", "rule"],
+  ["create", "or", "replace", "rule"],
+];
+
 // Feeds the heuristic one token at a time, recording and returning the
 // depth after each. `heads` holds the first letters of the statement's
 // leading words that are among psql's five, "" for any other.
 const routineTracker = () => {
   let heads: string[] = [];
+  // The statement's leading words in full, up to four, and whether they lead a RULE.
+  let words: string[] = [];
+  let rule = false;
   let depth = 0;
   let parens = 0;
   const observe = (token: Token<SqlTokenType>): number => {
-    if (token.type === "psqlmeta" || (token.type === "punc" && token.value === ";" && depth === 0)) {
+    const semicolon = token.type === "punc" && token.value === ";";
+    if (rule && semicolon && parens > 0 && token.type !== "psqlmeta") {
+      // Inside a rule's parentheses: the list's own `;`.
+      ruleParenDepths.set(token, parens);
+      return depth;
+    }
+    if (token.type === "psqlmeta" || (semicolon && depth === 0)) {
       heads = [];
+      words = [];
+      rule = false;
       depth = parens = 0;
       return 0;
     }
-    if (token.type === "punc" && token.value === "(") parens++;
-    else if (token.type === "punc" && token.value === ")") parens = Math.max(0, parens - 1);
-    else if (token.type === "ident") {
+    if (token.type === "punc" && token.value === "(") {
+      if (rule) ruleParenDepths.set(token, parens);
+      parens++;
+    } else if (token.type === "punc" && token.value === ")") {
+      parens = Math.max(0, parens - 1);
+      if (rule) ruleParenDepths.set(token, parens);
+    } else if (rule) ruleParenDepths.set(token, parens);
+    if (token.type === "ident") {
+      if (words.length < 4) {
+        words.push(token.value);
+        if (!rule && RULE_LEADS.some((lead) => lead.length === words.length && lead.every((w, i) => w === words[i]))) {
+          rule = true;
+        }
+      }
       if (heads.length < 4) heads.push(ROUTINE_HEAD_WORDS.has(token.value) ? token.value[0]! : "");
       const routine =
         heads[0] === "c" &&
@@ -956,8 +995,8 @@ const withRoutineDepths = (tokens: TokenStream<SqlTokenType>): TokenStream<SqlTo
 // A `BEGIN ATOMIC … END` routine body is one statement, as psql keeps it: the
 // grammar reads the `;`s inside it, and the COPY tracking below nests with
 // psql's heuristic (except that a meta-command line, which ends an unfinished
-// statement here, ends the routine too). The rows of a `\copy … from stdin`
-// meta-command are not read; they lex as SQL.
+// statement here, ends the routine too). The rows after a `\copy … from
+// stdin` (or `from stdout`) meta-command are read as COPY's are.
 
 // A backslash is a meta-command where psql would run one on its own: between
 // statements (at the start of input, after a `;` or after another meta-command
@@ -1010,7 +1049,7 @@ const copyDataErrors = new WeakMap<Token<SqlTokenType>, ParseError>();
 export const copyDataError = (token: Token<SqlTokenType>): ParseError | undefined => copyDataErrors.get(token);
 
 // Read a COPY's inline data with the stream just past the `;` that ends its
-// statement. The data starts on the next line — only whitespace or a `--`
+// statement, or at the end of a `\copy` line. The data starts on the next line — only whitespace or a `--`
 // comment may follow the `;` — and runs to a line that is exactly `\.` (a
 // trailing `\r` allowed). The token's value is the rows verbatim, newlines
 // included and the terminator line excluded; its span runs from the first row
@@ -1071,18 +1110,30 @@ const readCopyData = (stream: InputStream): Token<SqlTokenType> => {
   return finish(stream.position());
 };
 
+// Whether a `\copy` meta-command line reads rows from the script after it, as
+// psql's parse_slash_copy reads one: the command in any case, an optional
+// `binary`, a table name (quoted or not) with at most one `.` part, an optional
+// column list, then `from stdin` or `from stdout` (unquoted, any case; both
+// read from the script). `\copy (query) …` never does: the server rejects
+// `COPY (query) FROM`. Each quoted run is `"[^"]*"`, so a line splits one way
+// only and a failing match stays linear in its length (SECURITY.md).
+export const copyMetaIn = (line: string): boolean =>
+  /^\\copy\s+(?:binary\s+)?(?:(?:"[^"]*")+|[^\s.,()"]+)(?:\s*\.\s*(?:(?:"[^"]*")+|[^\s.,()"]+))?\s*(?:\((?:"[^"]*"|[^")])*\)\s*)?(?<![^\s)"])from\s+std(?:in|out)(?![^\s;])/i.test(
+    line,
+  );
+
 // The script counterpart of `sqlParseLexer`: `sqlScriptLexer`'s tokens with
-// comments dropped, plus one `copydata` token after the `;` of every
-// `COPY … FROM STDIN`. Whether a statement is one is read off its tokens as
-// they are lexed — led by `copy`, with `stdin` as the word after its first
-// `from` or `to` outside parentheses. (psql itself waits for the server to
-// accept the COPY.) Deciding in the lexer takes the rows even when the
-// grammar rejects the statement, so recovery doesn't lex them as SQL — unless
-// the statement is too broken to show its location (`COPY FROM stdin`, an
-// unclosed parenthesis before it), where psql runs them as SQL as well. The
-// token after a `;` is only lexed once the parser asks for it, so the stream
-// is just past the `;` when the data is read; positions after the block come
-// from the same stream, so spans stay true.
+// comments dropped, plus one `copydata` token after the `;` of every `COPY …
+// FROM STDIN` and after every `\copy` line `copyMetaIn` accepts. Whether a
+// statement is one is read off its tokens as they are lexed — led by `copy`,
+// with `stdin` as the word after its first `from` or `to` outside parentheses.
+// (psql itself waits for the server to accept the COPY.) Deciding in the lexer
+// takes the rows even when the grammar rejects the statement, so recovery
+// doesn't lex them as SQL — unless the statement is too broken to show its
+// location (`COPY FROM stdin`, an unclosed parenthesis before it), where psql
+// runs them as SQL as well. The token after a `;` is only lexed once the parser
+// asks for it, so the stream is just past the `;` when the data is read;
+// positions after the block come from the same stream, so spans stay true.
 export const sqlScriptParseLexer: Lexer<SqlTokenType> = {
   labels: { ...sqlScriptLexer.labels, copydata: "COPY data" },
   tokenize: (input) => {
@@ -1099,7 +1150,7 @@ export const sqlScriptParseLexer: Lexer<SqlTokenType> = {
     let located = false;
     let copyIn = false;
     let dataPending = false;
-    // A `;` inside a routine body doesn't end the statement.
+    // A `;` inside a routine body or a rule's action list doesn't end the statement.
     const routine = routineTracker();
 
     const endStatement = () => {
@@ -1110,8 +1161,13 @@ export const sqlScriptParseLexer: Lexer<SqlTokenType> = {
     };
     const track = (token: Token<SqlTokenType>) => {
       const inRoutine = routine.observe(token) > 0;
-      if (token.type === "psqlmeta") return endStatement();
-      if (token.type === "punc" && token.value === ";" && !inRoutine) {
+      if (token.type === "psqlmeta") {
+        dataPending = copyMetaIn(token.value);
+        return endStatement();
+      }
+      // A rule's list `;` is inside parentheses: it doesn't end the statement either.
+      const inRuleList = (ruleParenDepths.get(token) ?? 0) > 0;
+      if (token.type === "punc" && token.value === ";" && !inRoutine && !inRuleList) {
         dataPending = copyIn;
         return endStatement();
       }

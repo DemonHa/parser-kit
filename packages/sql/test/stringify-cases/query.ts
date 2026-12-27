@@ -142,6 +142,8 @@ export const cases = [
   "SELECT (current_schema)[1], (current_catalog).f, (system_user)[1:2]",
   // ROLLUP, CUBE and GROUPING SETS nested in GROUPING SETS: bare, `rollup(c)` is the construct; a call is parenthesised.
   "SELECT a FROM t GROUP BY GROUPING SETS ((rollup(a)), (cube(b)), rollup(c))",
+  // Only the parentheses the grammar needs: a group, an implicit row and a subquery keep theirs.
+  "SELECT a FROM t GROUP BY CUBE ((a + b)::int), GROUPING SETS ((a + b) * c), ROLLUP (((a, b)), ((SELECT 1)), ROW(a, b), ((')', b)))",
   "SELECT region, product, channel, sum(amount) FROM sales GROUP BY GROUPING SETS (ROLLUP (region, (product, channel)), CUBE (channel), GROUPING SETS (region, ()), ())",
 ];
 

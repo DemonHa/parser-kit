@@ -405,14 +405,37 @@ check_size() {
 # change how PostgreSQL reads a statement, and by 256 more for the query and
 # DML spellings PostgreSQL 17 takes (INSERT VALUES rows a set operation or tail
 # goes on from, OPERATOR(…) in ORDER BY USING and EXCLUDE, exclusion element
-# options, parameter indirection).
+# options, parameter indirection), then the parse-only line by 512 and the
+# combined lines by 512 for ALTER SYSTEM, routine RESET, ALTER PROCEDURE /
+# ROUTINE attributes and SET TRANSACTION in ALTER ROLE / DATABASE, then the
+# parse-only line by 512 and the combined lines by 768 for ALTER TYPE's attribute
+# actions and full type spellings as TYPE / DOMAIN objects.
+# Then the parse-only line by 256 and the combined lines by 512 for ADD … USING
+# INDEX, ALTER SEQUENCE action lists, DEPENDS ON EXTENSION and relation OPTIONS.
+# Then the parse-only line by 1024 and the combined lines by 1024 for CREATE / DROP
+# RULE and TRANSFORM, and the rule action list's framing in the lexer.
+# Then lowered, the parse-only line by 256 and the combined lines by 256, once a
+# shared helper spelled the grammar's `Expected … but found …` message once.
+# Then raised, the parse-only line by 256 and the combined lines by 768, for the
+# long-tail ALTER actions on the generic ALTER.
+# Then raised, the parse-only line by 1024, the combined lines by 1024 and the
+# printer line by 256, for the role and routine long tail.
+# Then raised, the parse-only line by 256 and the combined lines by 512, for the
+# option-list, column-list and call tightenings PostgreSQL 17's grammar makes.
+# Then lowered, the parse-only line by 256 and the combined lines by 512, after a
+# code-only refactor that shares repeated rule metadata and readers.
+# Then raised, the combined lines by 256, for reading a bare current_schema,
+# current_catalog or system_user as a value function.
+# Then raised, the combined lines by 256 and the printer line by 256, for
+# placing COPY comments in order, the ROLLUP / CUBE / GROUPING SETS
+# parentheses check and the privilege-target TypeError.
 PARSER_SIZE=$(size_of "@parser-kit/sql/postgres/parser")
 POSTGRES_SIZE=$(size_of "@parser-kit/sql/postgres")
 ROOT_SIZE=$(size_of "@parser-kit/sql")
-check_size "@parser-kit/sql/postgres/parser" "$PARSER_SIZE" 59392
-check_size "@parser-kit/sql/postgres" "$POSTGRES_SIZE" 85504
-check_size "@parser-kit/sql" "$ROOT_SIZE" 85504
-check_size "the PostgreSQL printer and formatter (/postgres less /postgres/parser)" $((POSTGRES_SIZE - PARSER_SIZE)) 27136
+check_size "@parser-kit/sql/postgres/parser" "$PARSER_SIZE" 62720
+check_size "@parser-kit/sql/postgres" "$POSTGRES_SIZE" 90368
+check_size "@parser-kit/sql" "$ROOT_SIZE" 90368
+check_size "the PostgreSQL printer and formatter (/postgres less /postgres/parser)" $((POSTGRES_SIZE - PARSER_SIZE)) 27648
 # @parser-kit/dbml's whole entry, @parser-kit/core included: about 13.3 KB at
 # its first release, 15,690 bytes with the DBML 13 syntax, and 16,538 bytes
 # (December 2026) with the workspace loader, which took it over the earlier

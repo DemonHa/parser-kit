@@ -70,13 +70,7 @@ type ParserDifference = { sql: string; acceptedBy: "ours" | "postgres"; reason: 
 const NOT_YET_SUPPORTED = "Not supported yet (README: Not yet supported).";
 const IGNORE_NULLS =
   "IGNORE / RESPECT NULLS on a window function (the `nullTreatment` node) is not in PostgreSQL 17's grammar; this grammar parses it.";
-const RELOPTIONS =
-  "CREATE TABLE's WITH (…) takes the general option shape COPY's options use, so `x -1`, `force_quote *` and `force_null (a, 'b')` parse there; PostgreSQL's reloptions take only `name [= value]`.";
-const QUALIFIED_OPTIONS =
-  "COPY's and utility statements' (…) option lists take the general option shape, so a qualified name (`toast.x`) and a number in a value list (`list ('a', 2)`) parse; PostgreSQL's take neither.";
 const README_PERMISSIVE = 'Listed in the README\'s "Accepted, but PostgreSQL rejects" (readme-examples.ts).';
-const EMPTY_AGGREGATE_SIGNATURE =
-  "CREATE AGGREGATE takes an empty `()` signature before its definition list; PostgreSQL has none (a zero-argument aggregate is `(*)`, and the old-style form has no signature at all).";
 
 // Each "ours" entry is in the README's "Accepted, but PostgreSQL rejects" list.
 const PARSER_DIFFERENCES: ParserDifference[] = [
@@ -103,17 +97,6 @@ const PARSER_DIFFERENCES: ParserDifference[] = [
     reason: IGNORE_NULLS,
   },
   {
-    sql: "CREATE TABLE t (id int) WITH (fillfactor = 70, autovacuum_enabled, x -1, y = 'z') ON COMMIT DELETE ROWS TABLESPACE ts;",
-    acceptedBy: "ours",
-    reason: RELOPTIONS,
-  },
-  {
-    sql: "CREATE TABLE t (id int) WITH (toast.autovacuum_enabled = false, force_quote *, force_null (a, 'b'));",
-    acceptedBy: "ours",
-    reason: RELOPTIONS,
-  },
-  { sql: "CREATE TABLE t (a int) WITH (y = (a, 'b', -0))", acceptedBy: "ours", reason: RELOPTIONS },
-  {
     sql: 'SELECT a BETWEEN b COLLATE "C" AND c, a BETWEEN SYMMETRIC 1 AND 2, a NOT BETWEEN ASYMMETRIC b + 1 AND c;',
     acceptedBy: "ours",
     reason:
@@ -132,53 +115,15 @@ const PARSER_DIFFERENCES: ParserDifference[] = [
       "PostgreSQL's raw grammar takes DEFAULT in VALUES rows a tail goes on from, and rejects it in analysis; here they are a VALUES query, whose rows hold no DEFAULT (a MALFORMED row).",
   },
   {
-    sql: `ALTER VIEW v SET (x = (1, 'b', on, true, -2), y = *, toast.z = "Off")`,
-    acceptedBy: "ours",
-    reason: RELOPTIONS,
-  },
-  {
-    sql: 'CREATE AGGREGATE agg () ("Odd" = f, SFUNC = f, STYPE = int)',
-    acceptedBy: "ours",
-    reason: EMPTY_AGGREGATE_SIGNATURE,
-  },
-  {
-    sql: "CREATE AGGREGATE agg () (HYPOTHETICAL, SFUNC = f, STYPE = int)",
-    acceptedBy: "ours",
-    reason: EMPTY_AGGREGATE_SIGNATURE,
-  },
-  { sql: "CLUSTER (x.verbose)", acceptedBy: "ours", reason: QUALIFIED_OPTIONS },
-  { sql: "COPY binary t FROM STDIN (toast.header)", acceptedBy: "ours", reason: QUALIFIED_OPTIONS },
-  {
-    sql: "COPY t TO STDOUT (format csv, \"Odd\" 'x', toast.x 1, list ('a', 2, -3, true), w true, n \"true\", s 'it''s')",
-    acceptedBy: "ours",
-    reason: QUALIFIED_OPTIONS,
+    sql: "CREATE TABLE t (a int, UNIQUE USING INDEX i);\nSELECT 18;",
+    acceptedBy: "postgres",
+    reason:
+      "PostgreSQL's raw grammar takes an existing index in any table constraint, and its analysis rejects it in CREATE TABLE; here only ALTER TABLE ADD takes one (a MALFORMED row).",
   },
   {
     sql: "COPY binary FROM STDIN",
     acceptedBy: "ours",
     reason: "`COPY binary FROM stdin` copies a table named `binary`; BINARY is a type_func_name keyword in PostgreSQL.",
-  },
-  // Battery rows recorded as rejected here: statements not supported yet.
-  { sql: "ALTER SYSTEM SET work_mem = '64MB';", acceptedBy: "postgres", reason: NOT_YET_SUPPORTED },
-  {
-    sql: "ALTER TABLE users ADD CONSTRAINT users_email_key UNIQUE USING INDEX users_email_idx;",
-    acceptedBy: "postgres",
-    reason: NOT_YET_SUPPORTED,
-  },
-  {
-    sql: "ALTER TYPE address_type ADD ATTRIBUTE country text, DROP ATTRIBUTE IF EXISTS zip;",
-    acceptedBy: "postgres",
-    reason: NOT_YET_SUPPORTED,
-  },
-  {
-    sql: "CREATE RULE no_delete AS ON DELETE TO users DO INSTEAD NOTHING;",
-    acceptedBy: "postgres",
-    reason: NOT_YET_SUPPORTED,
-  },
-  {
-    sql: "CREATE TRANSFORM FOR hstore LANGUAGE plpython3u (FROM SQL WITH FUNCTION hstore_to_plpython(internal), TO SQL WITH FUNCTION plpython_to_hstore(internal));",
-    acceptedBy: "postgres",
-    reason: NOT_YET_SUPPORTED,
   },
   // The README's parse-time examples (readme-examples.ts): delete one there when its item is fixed.
   ...README_NOT_YET_SUPPORTED.map((sql) => ({ sql, acceptedBy: "postgres" as const, reason: NOT_YET_SUPPORTED })),

@@ -733,17 +733,17 @@ SELECT a
 FROM t
 GROUP BY
   CUBE (a + b, c),
-  ROLLUP (((a + b) * c)),
+  ROLLUP ((a + b) * c),
   GROUPING SETS (a::int, (a + b, c));
 
 -- SELECT a FROM t GROUP BY GROUPING SETS (aaaa + bbbb IN (1, 2), c), ROLLUP (aaaa + bbbb IS NULL), CUBE (aaaa + bbbb = ANY (ARRAY[1, 2])), GROUPING SETS (- aaaaaaaaaaaaaaaaaaaaaa AT TIME ZONE 'utc');
 SELECT a
 FROM t
 GROUP BY
-  GROUPING SETS ((aaaa + bbbb IN (1, 2)), c),
-  ROLLUP ((aaaa + bbbb IS NULL)),
-  CUBE ((aaaa + bbbb = ANY (ARRAY[1, 2]))),
-  GROUPING SETS ((-aaaaaaaaaaaaaaaaaaaaaa AT TIME ZONE 'utc'));
+  GROUPING SETS (aaaa + bbbb IN (1, 2), c),
+  ROLLUP (aaaa + bbbb IS NULL),
+  CUBE (aaaa + bbbb = ANY (ARRAY[1, 2])),
+  GROUPING SETS (-aaaaaaaaaaaaaaaaaaaaaa AT TIME ZONE 'utc');
 
 -- SELECT x::"varchar", x::"numeric", x::"time", x::"timestamp", x::"json", x::varchar, x::json
 SELECT
@@ -770,10 +770,18 @@ SELECT 0 UNION (WITH b AS (SELECT 1) SELECT 1 INTERSECT SELECT 2);
 (WITH a AS (SELECT 1) SELECT 1) UNION SELECT 2 UNION SELECT 3;
 
 -- SELECT (current_schema)[1], (current_catalog).f, (system_user)[1:2]
-SELECT (current_schema)[1], (current_catalog).f, (system_user)[1:2];
+SELECT (CURRENT_SCHEMA)[1], (CURRENT_CATALOG).f, (SYSTEM_USER)[1:2];
 
 -- SELECT a FROM t GROUP BY GROUPING SETS ((rollup(a)), (cube(b)), rollup(c))
 SELECT a FROM t GROUP BY GROUPING SETS ((rollup(a)), (cube(b)), ROLLUP (c));
+
+-- SELECT a FROM t GROUP BY CUBE ((a + b)::int), GROUPING SETS ((a + b) * c), ROLLUP (((a, b)), ((SELECT 1)), ROW(a, b), ((')', b)))
+SELECT a
+FROM t
+GROUP BY
+  CUBE ((a + b)::int),
+  GROUPING SETS ((a + b) * c),
+  ROLLUP (((a, b)), ((SELECT 1)), ROW(a, b), ((')', b)));
 
 -- SELECT region, product, channel, sum(amount) FROM sales GROUP BY GROUPING SETS (ROLLUP (region, (product, channel)), CUBE (channel), GROUPING SETS (region, ()), ())
 SELECT region, product, channel, sum(amount)

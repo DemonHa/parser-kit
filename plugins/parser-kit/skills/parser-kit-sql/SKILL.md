@@ -4,7 +4,7 @@ description: "Parse, analyse, rewrite, print or format PostgreSQL in JavaScript/
 license: MIT
 metadata:
   package: "@parser-kit/sql"
-  package-version: "0.2.0"
+  package-version: "0.3.0"
 ---
 
 # Using @parser-kit/sql
@@ -23,7 +23,7 @@ A typed SQL parser built on `@parser-kit/core`. Its only dialect so far is **Pos
 |---|---|
 | `@parser-kit/sql/postgres` | `postgres` (parse, print, format) and every AST type unqualified (`Stmt`, `Query`, `Expr`, `ScriptItem`, …), plus `StringifyOptions`, `StringifyScriptOptions`, `StringifyInput`, `StringifyScriptInput`, `FormatOptions`, `PostgresDialect`, `PostgresParser`, `PostgresTokenType`, `Diagnosis` and `NotPrintableError`. The usual choice. |
 | `@parser-kit/sql` | The same `postgres` object, `NotPrintableError`, `PostgresDialect`, `PostgresParser`, `PostgresTokenType` and `Diagnosis`, with the AST types under the `Postgres` namespace (`Postgres.Stmt`), since each future dialect has its own `Stmt`. The printer's option and input types (`StringifyOptions`, `FormatOptions`, …) are exported from `@parser-kit/sql/postgres` only. |
-| `@parser-kit/sql/postgres/parser` | A parse-only `postgres` (a `PostgresParser`, no `stringify` / `stringifyScript` / `format`), the AST types, `Diagnosis`, `PostgresParser` and `PostgresTokenType`, but none of the printer's types, `PostgresDialect` or `NotPrintableError`. Use it in bundles that only parse: the printer and formatter add about 26 KB min+gz to the parser's 59 KB. |
+| `@parser-kit/sql/postgres/parser` | A parse-only `postgres` (a `PostgresParser`, no `stringify` / `stringifyScript` / `format`), the AST types, `Diagnosis`, `PostgresParser` and `PostgresTokenType`, but none of the printer's types, `PostgresDialect` or `NotPrintableError`. Use it in bundles that only parse: the printer and formatter add about 27 KB min+gz to the parser's 62 KB. |
 
 `ParseError` and `stripSpans` come from `@parser-kit/core`. If you import them, add `@parser-kit/core` to your own dependencies in a range that matches the one `@parser-kit/sql` declares, so both resolve to one copy; otherwise `instanceof ParseError` can fail.
 
@@ -33,7 +33,7 @@ A typed SQL parser built on `@parser-kit/core`. Its only dialect so far is **Pos
 |---|---|---|
 | `postgres.parse(sql)` | SQL as the server receives it | `Stmt[]`, or throws the first `ParseError` |
 | `postgres.diagnose(sql)` | the same, recovering at each `;` | `{ ast: Stmt[], errors: ParseError[] }` (a `Diagnosis<Stmt[]>`), never throws |
-| `postgres.parseScript(text)` | a psql script: meta-commands (`\connect`), `COPY … FROM stdin` rows, pg_dump output | `ScriptItem[]` (`Stmt` or `PsqlMeta`) |
+| `postgres.parseScript(text)` | a psql script: meta-commands (`\connect`), `COPY … FROM stdin` rows, `\copy … from stdin` rows (unreleased), pg_dump output | `ScriptItem[]` (`Stmt` or `PsqlMeta`) |
 | `postgres.diagnoseScript(text)` | the same, also recovering at meta-command lines | `{ ast: ScriptItem[], errors }` |
 | `postgres.stringify(node, options?)` | `Stmt[]`, one statement, an expression or a type, parsed or hand-built | canonical SQL |
 | `postgres.stringifyScript(items, options?)` | `parseScript`'s items | a psql script |
@@ -44,7 +44,7 @@ The methods don't use `this`, so `const { parse } = postgres` and `sources.map(p
 
 ## Workflow
 
-1. **Choose `parse` or `parseScript`.** A meta-command or COPY data is an error for `parse`, as it is for the server. Use `parseScript` for `.sql` files run by psql, migrations and dumps.
+1. **Choose `parse` or `parseScript`.** A meta-command or COPY data is an error for `parse`, as it is for the server. `parseScript` reads the rows after a `\copy … from stdin` (or `from stdout`) line into that `psqlMeta` item's `data` (unreleased). Use `parseScript` for `.sql` files run by psql, migrations and dumps.
 2. **Choose throwing or recovering.** `parse` for trusted input and CLIs; `diagnose` / `diagnoseScript` for editors and linters, to report every error and keep the rest.
 3. **Walk the tree with `switch (node.kind)`.** Every node is a member of a discriminated union, so TypeScript narrows each case. Check the type in `grammar.ts` rather than guessing a shape.
 4. **To rewrite, mutate or build a tree, then `postgres.stringify` it.** To reformat text and keep its comments, use `postgres.format` instead.
@@ -54,7 +54,7 @@ The methods don't use `this`, so `const { parse } = postgres` and `sources.map(p
 
 The full list is the README's [AST conventions](https://github.com/DemonHa/parser-kit/blob/main/packages/sql/README.md#ast-conventions) section.
 
-- **Names are `string[]`**, one element per dotted part, folded to lower case unless quoted: `MyTable` gives `["mytable"]`, `"MyTable"` gives `["MyTable"]`, `s.t` gives `["s", "t"]`. Compare against folded names. (since 0.2.0) Where a quoted word means something else to PostgreSQL, the tree marks it: a role field is a `RoleName`, a string or `{ name, quoted: true }` for a quoted `"current_user"` / `"current_role"` / `"session_user"` (a real role, not the pseudo-role), so narrow with `typeof role === "string"`; SET / SHOW / RESET carry `generic: true` for a special form's name written as a parameter (`SET "time zone" = …`); see the README's AST conventions.
+- **Names are `string[]`**, one element per dotted part, folded to lower case unless quoted: `MyTable` gives `["mytable"]`, `"MyTable"` gives `["MyTable"]`, `s.t` gives `["s", "t"]`. Compare against folded names. (since 0.2.0) Where a quoted word means something else to PostgreSQL, the tree marks it: a role field is a `RoleName`, a string or `{ name, quoted: true }` for a quoted `"current_user"` / `"current_role"` / `"session_user"` (a real role, not the pseudo-role), so narrow with `typeof role === "string"`; SET / SHOW / RESET carry `generic: true` for a special form's name written as a parameter (`SET "time zone" = …`), and so (since 0.3.0) do `ALTER SYSTEM` (a new `alterSystem` statement) and a routine's `RESET` option; see the README's AST conventions.
 - **Absent fields differ by age.** The original fields are always present, with `null` or `false` when the clause isn't written (`where: null`, `ifExists: false`). Fields added later are **left out** when absent, never `null`, and flags typed `?: true` are `true` or missing. Test them with `"field" in node` or `=== true`, not `!== null`.
 - **Only some nodes have spans:** statements, expressions, column definitions and constraints. Select items, FROM items, CTE entries and ORDER BY items don't.
 - **Numbers** are `{ kind: "number", value }`, plus `raw` (the literal's text) when `value` alone loses something: `1.50`, `1e2`, `007`, or values beyond 2^53. Use `raw` when it's there.
@@ -62,15 +62,16 @@ The full list is the README's [AST conventions](https://github.com/DemonHa/parse
 - **Comments are not in the AST.** `postgres.format` keeps them; `stringify` can't.
 - **A set operation's tail sits on the `setOp` node.** In `SELECT … UNION SELECT … ORDER BY x LIMIT 5`, `orderBy` and `limit` are on the `setOp` node, not on the right arm. On a `setOp` they're optional fields; on a `select` they're `null` when absent.
 - **Where a `WITH` lands.** A `WITH` usually lands on the leftmost `SELECT` arm (`with_`), and on the `setOp` node only when that arm has its own. (since 0.2.0) A set-operation operand written in parentheses with its own `WITH` carries `parens: true`, and its leaf's `with_` covers that operand only; index and `EXCLUDE` elements carry `parens` where the parentheses change the reading too, and `CREATE STATISTICS` a `parens` list (one `true` or `null` per `on` item).
-- **`GROUPING SETS` items** (unreleased) are an `Expr[]` grouping (`[a]`, `[a, b]`, `[]` for `()`) or a nested `rollup` / `cube` / `groupingSets` element: narrow with `Array.isArray(item)`. A bare `rollup(a)` there is the ROLLUP construct; a call is written `(rollup(a))`.
-- **Optional fields from index elements and `OPERATOR(…)`** (unreleased). An `OrderItem` (`ORDER BY a USING OPERATOR(s.<)`) and an `ExclusionElement` (`EXCLUDE (c WITH OPERATOR(s.=))`) carry `opSchema` as `binary` does. An `ExclusionElement` also carries an index column's `opclass`, `opclassOptions`, `dir` and `nulls`, and an ON CONFLICT element (a `PartitionKey`) `opclassOptions`. Each is present only when written.
+- **`GROUPING SETS` items** (since 0.3.0) are an `Expr[]` grouping (`[a]`, `[a, b]`, `[]` for `()`) or a nested `rollup` / `cube` / `groupingSets` element: narrow with `Array.isArray(item)`. A bare `rollup(a)` there is the ROLLUP construct; a call is written `(rollup(a))`.
+- **Optional fields from index elements and `OPERATOR(…)`** (since 0.3.0). An `OrderItem` (`ORDER BY a USING OPERATOR(s.<)`) and an `ExclusionElement` (`EXCLUDE (c WITH OPERATOR(s.=))`) carry `opSchema` as `binary` does. An `ExclusionElement` also carries an index column's `opclass`, `opclassOptions`, `dir` and `nulls`, and an ON CONFLICT element (a `PartitionKey`) `opclassOptions`. Each is present only when written.
+- **`alterType.actions`** (since 0.3.0) is an array: one action, or several attribute actions (`ADD ATTRIBUTE …, DROP ATTRIBUTE …`); it was `action`. So is **`alterSequence.actions`** (since 0.3.0): one action, or several of OWNER TO, SET LOGGED | UNLOGGED and OPTIONS. ALTER TABLE's `addConstraint.constraint` may be an `indexConstraint` (since 0.3.0; for `UNIQUE USING INDEX i`), and FUNCTION / PROCEDURE / ROUTINE / TRIGGER / INDEX / MATERIALIZED VIEW take a `dependsOnExtension` action (since 0.3.0). **`createRule`** and **`createTransform`** (since 0.3.0) are statements of their own: a rule's `actions` is `[]` for `DO NOTHING`, a transform holds `fromSql` / `toSql`. `DROP TRANSFORM` is a `drop` with `names: []` and its `type` and `language` (since 0.3.0). The generic `alterObject.action` is an **`AlterObjectAction`** (since 0.3.0): besides RENAME / OWNER / SET SCHEMA it holds the long-tail kinds' own actions (EVENT TRIGGER `enable` / `disable`, STATISTICS `setStatistics`, COLLATION `refreshVersion`, OPERATOR `setDefinition`, OPERATOR FAMILY `addItems` / `dropItems`, TEXT SEARCH CONFIGURATION's MAPPING forms, TEXT SEARCH DICTIONARY `definition`). New in the role and routine long tail (since 0.3.0): an `alterGroup` statement; `FunctionOption`'s `support` and `transform`; an ordered-set aggregate's `orderBy` on `DropSignature`, `createAggregate` and `alterAggregate`; and in DROP ROLE / USER / GROUP, a quoted pseudo-role word marked in `quoted`, an unmarked one being the pseudo-role. A TYPE or DOMAIN written as a full type spelling (`int[]`, `double precision`) is a `ColType`: an `ObjectRef`'s `type` (no `name`), or in DROP an entry of `types` (its `names` entry `[]`).
 - **A list still open at end of input is an error.** `INSERT INTO t VALUES (1` fails rather than closing the list.
 
 ## Printing and formatting
 
 - `stringify` output is **canonical**: keyword case, quoting, spacing and spellings come from the options and the tree, never from the original text (`cast(a as int)` prints `a::int`). Options (`StringifyOptions`): `width` (default `Infinity`, one line per statement), `indent`, `keywordCase`, `identifierQuote`, `semicolons`, `strings`.
 - **The guarantee is at tree level.** Printing a parsed tree and parsing the result gives the same tree back, spans aside. Spellings that share a tree mean the same to PostgreSQL; where quoting or parentheses change the meaning, the tree marks them (`quoted`, `generic`, `parens`) and they print as written. The README's "Known limits" lists the rest.
-- **Hand-built trees are printed as they are, not validated.** A shape the parser never produces may print SQL that doesn't parse. A number node with no `raw` and a non-finite value (`NaN`, `Infinity`) throws a `TypeError`, and `stringifyScript` throws one for COPY rows or a meta-command it can't write. `NotPrintableError` is thrown for a statement kind the printer can't print. None exist today, but catch it if you print arbitrary trees.
+- **Hand-built trees are printed as they are, not validated.** A shape the parser never produces may print SQL that doesn't parse. A number node with no `raw` and a non-finite value (`NaN`, `Infinity`) throws a `TypeError`, and `stringifyScript` throws one for COPY rows or a meta-command it can't write. Rows on a meta-command other than `\copy … from stdin` count as rows it can't write (unreleased). A GRANT, REVOKE or ALTER DEFAULT PRIVILEGES whose `objectType` PostgreSQL has no privilege target for throws one too (unreleased). `NotPrintableError` is thrown for a statement kind the printer can't print. None exist today, but catch it if you print arbitrary trees.
 - `format` places comments at statement level (a comment inside a statement moves to just before it). It **throws the first `ParseError`** on text that doesn't parse, so it can't format a broken buffer in an editor.
 
 ## Limits

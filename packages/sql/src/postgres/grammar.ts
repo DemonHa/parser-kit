@@ -39,7 +39,14 @@ import {
   type DispatchMap as SharedDispatchMap,
   type PrattTable as SharedPrattTable,
 } from "../shared/grammar/helpers";
-import { copyDataError, routineDepth, type SqlTokenType, sqlParseLexer, sqlScriptParseLexer } from "./lexer";
+import {
+  copyDataError,
+  routineDepth,
+  ruleParenDepth,
+  type SqlTokenType,
+  sqlParseLexer,
+  sqlScriptParseLexer,
+} from "./lexer";
 
 // This grammar parses a slice of PostgreSQL DDL — CREATE [TEMP | UNLOGGED] TABLE (incl. TABLE AS,
 // LIKE, INHERITS and the WITH / ON COMMIT / TABLESPACE clauses) / INDEX / TYPE
@@ -140,7 +147,8 @@ export type Expr =
   | { kind: "bool"; value: boolean; span: Span }
   | { kind: "null"; span: Span }
   // `quoted` marks a one-part quoted `"system_user"`, `"current_catalog"` or
-  // `"current_schema"`: a column, where PG reads the bare word as its function.
+  // `"current_schema"`: a column. Bare, PG reads the word as its function, a
+  // `sqlValueFunction` node.
   | { kind: "name"; parts: string[]; quoted?: true; span: Span }
   // `distinct`, `all` and `orderBy` are the aggregate modifiers that live inside
   // the argument list (`count(DISTINCT x)`, `count(ALL x)`, `array_agg(a ORDER
@@ -435,7 +443,13 @@ const SQL_VALUE_FUNCTIONS = [
   "session_user",
   "user",
 ] as const;
-export type SqlValueFunctionName = (typeof SQL_VALUE_FUNCTIONS)[number];
+// Three more, not reserved in this grammar, are read in columnRef: a bare
+// `current_schema`, `current_catalog` or `system_user` (see QUOTED_NAMES).
+export type SqlValueFunctionName =
+  | (typeof SQL_VALUE_FUNCTIONS)[number]
+  | "current_catalog"
+  | "current_schema"
+  | "system_user";
 
 // One bound of a window frame (`ROWS/RANGE/GROUPS` extent). `preceding` /
 // `following` carry the offset expression; the others are nullary.
@@ -609,6 +623,19 @@ export type ColumnDef = {
 
 export type StorageMode = "plain" | "external" | "extended" | "main";
 
+// `{UNIQUE | PRIMARY KEY} USING INDEX index`, an existing index made a
+// constraint (PG's ExistingIndex). Only ALTER TABLE ADD takes it, so it is no
+// TableConstraint: CREATE TABLE has no such form (PG's analysis rejects it).
+// As with the other constraints ADD names, the name is the action's, and
+// `name` here is null from the parser.
+export type IndexConstraint = {
+  kind: "indexConstraint";
+  name: string | null;
+  constraint: "unique" | "primaryKey";
+  index: string;
+  span: Span;
+} & ConstraintAttrs;
+
 export type TableConstraint =
   | ({ kind: "primaryKey"; name: string | null; columns: string[]; span: Span } & IndexParams & ConstraintAttrs)
   | ({ kind: "unique"; name: string | null; nulls?: NullsTreatment; columns: string[]; span: Span } & IndexParams &
@@ -768,7 +795,7 @@ export type IndexColumn = {
 export type AlterAction =
   | { kind: "addColumn"; ifNotExists: boolean; column: ColumnDef }
   | { kind: "dropColumn"; name: string; ifExists?: true; behavior?: "cascade" | "restrict" }
-  | { kind: "addConstraint"; name: string | null; constraint: TableConstraint }
+  | { kind: "addConstraint"; name: string | null; constraint: TableConstraint | IndexConstraint }
   | { kind: "setDefault"; column: string; expr: Expr }
   | { kind: "dropDefault"; column: string }
   | { kind: "setNotNull"; column: string }
@@ -785,7 +812,7 @@ export type AlterAction =
   | { kind: "setColumnOptions"; column: string; options: RelationOption[] }
   | { kind: "resetColumnOptions"; column: string; options: RelationOption[] }
   | { kind: "columnGenericOptions"; column: string; options: AlterGenericOption[] }
-  | { kind: "genericOptions"; options: AlterGenericOption[] }
+  | AlterGenericOptionsAction
   | { kind: "alterConstraint"; name: string; attrs: ConstraintAttrs }
   | { kind: "renameColumn"; from: string; to: string }
   | { kind: "renameConstraint"; from: string; to: string }
@@ -830,6 +857,46 @@ export type AlterTriggerTarget = { kind: "all" | "user" } | { kind: "name"; name
 type AlterRenameTo = { kind: "rename"; to: string };
 type AlterOwnerTo = Extract<AlterAction, { kind: "ownerTo" }>;
 type AlterSetSchema = { kind: "setSchema"; schema: string };
+// `[NO] DEPENDS ON EXTENSION e` (PG's AlterObjectDependsStmt): a function,
+// procedure, routine, trigger, index or materialized view marked as depending
+// on an extension, or with NO, no longer. `no` is present only when written.
+export type AlterDependsOnExtension = { kind: "dependsOnExtension"; extension: string; no?: true };
+// The generic ALTER's actions (see alterObject): RENAME TO, OWNER TO and SET
+// SCHEMA for the kinds OBJECT_KINDS gives them; DEPENDS ON EXTENSION for a
+// TRIGGER, PROCEDURE or ROUTINE; and each long-tail kind's own:
+// - EVENT TRIGGER: `enable` (`mode` null for plain ENABLE) and `disable`;
+// - STATISTICS: `setStatistics` (`value` null for DEFAULT);
+// - COLLATION: `refreshVersion`;
+// - OPERATOR: `setDefinition`, its `SET (…)`;
+// - OPERATOR FAMILY: `addItems` (opclass items) and `dropItems`;
+// - TEXT SEARCH CONFIGURATION: the MAPPING forms, `tokens` and `ifExists`
+//   present only when written;
+// - TEXT SEARCH DICTIONARY: `definition`, its `(…)`.
+export type AlterObjectAction =
+  | AlterRenameTo
+  | AlterOwnerTo
+  | AlterSetSchema
+  | AlterDependsOnExtension
+  | { kind: "enable"; mode: "replica" | "always" | null }
+  | { kind: "disable" }
+  | { kind: "setStatistics"; value: number | null }
+  | { kind: "refreshVersion" }
+  | { kind: "setDefinition"; definition: DefinitionElem[] }
+  | { kind: "addItems"; items: OpClassItem[] }
+  | { kind: "dropItems"; items: OpFamilyDropItem[] }
+  | { kind: "addMapping" | "alterMapping"; tokens: string[]; dictionaries: string[][] }
+  | { kind: "replaceMapping"; tokens?: string[]; from: string[]; to: string[] }
+  | { kind: "dropMapping"; ifExists?: true; tokens: string[] }
+  | { kind: "definition"; definition: DefinitionElem[] };
+// One item of ALTER OPERATOR FAMILY … DROP: a strategy's operator or a support
+// function, by its operand types (any count, as PG's grammar reads them).
+export type OpFamilyDropItem =
+  | { kind: "operator"; strategy: number; types: ColType[] }
+  | { kind: "function"; support: number; types: ColType[] };
+
+// `OPTIONS (ADD | SET | DROP …)` on a relation: ALTER [FOREIGN] TABLE's, and
+// INDEX's, [MATERIALIZED] VIEW's and SEQUENCE's, where PG's grammar takes it too.
+type AlterGenericOptionsAction = { kind: "genericOptions"; options: AlterGenericOption[] };
 // ALTER TABLE's and ALTER DOMAIN's, the same words and shape on both.
 type AlterDropConstraint = {
   kind: "dropConstraint";
@@ -852,6 +919,11 @@ export type AlterDomainAction =
   | { kind: "renameConstraint"; from: string; to: string }
   | AlterValidateConstraint;
 // `position` is the `{BEFORE | AFTER} 'existing'` placement of a new enum value.
+// The attribute actions are a composite type's (PG's alter_type_cmds): ADD,
+// DROP and ALTER ATTRIBUTE may form a list, every other action stands alone.
+// `collate`, `ifExists` and `behavior` (a trailing CASCADE / RESTRICT) are
+// present only when written; `SET DATA TYPE` and `TYPE` give the same
+// `alterAttributeType`, as in PG. `setDefinition` is `SET (property = value, …)`.
 export type AlterTypeAction =
   | AlterRenameTo
   | AlterOwnerTo
@@ -862,7 +934,12 @@ export type AlterTypeAction =
       value: string;
       position: { placement: "before" | "after"; value: string } | null;
     }
-  | { kind: "renameValue"; from: string; to: string };
+  | { kind: "renameValue"; from: string; to: string }
+  | { kind: "addAttribute"; name: string; type: ColType; collate?: string[]; behavior?: "cascade" | "restrict" }
+  | { kind: "dropAttribute"; name: string; ifExists?: true; behavior?: "cascade" | "restrict" }
+  | { kind: "alterAttributeType"; name: string; type: ColType; collate?: string[]; behavior?: "cascade" | "restrict" }
+  | { kind: "renameAttribute"; from: string; to: string; behavior?: "cascade" | "restrict" }
+  | { kind: "setDefinition"; definition: DefinitionElem[] };
 // An index's `setStatistics` names its column by position (1-based), as PG's
 // ALTER INDEX does; `null` is DEFAULT.
 export type AlterIndexAction =
@@ -871,13 +948,16 @@ export type AlterIndexAction =
   | { kind: "setOptions"; options: RelationOption[] }
   | { kind: "resetOptions"; options: RelationOption[] }
   | { kind: "attachPartition"; partition: string[] }
-  | { kind: "setStatistics"; column: number; value: number | null };
+  | { kind: "setStatistics"; column: number; value: number | null }
+  | AlterDependsOnExtension
+  | AlterGenericOptionsAction;
 // ALTER FUNCTION's and ALTER SEQUENCE's `options` hold the run of attributes or
 // sequence options written in place of a named action, in source order.
 export type AlterFunctionAction =
   | AlterRenameTo
   | AlterOwnerTo
   | AlterSetSchema
+  | AlterDependsOnExtension
   | { kind: "options"; options: FunctionOption[] };
 export type AlterAggregateAction = AlterRenameTo | AlterOwnerTo | AlterSetSchema;
 // The column and table-level actions are ALTER TABLE's shapes, the option
@@ -886,6 +966,8 @@ export type AlterAggregateAction = AlterRenameTo | AlterOwnerTo | AlterSetSchema
 // default, but takes setTablespace and the storage actions PG allows it as a
 // table: the column's statistics target, storage, compression and options,
 // CLUSTER ON, SET WITHOUT CLUSTER, SET ACCESS METHOD and REPLICA IDENTITY.
+// Both take OPTIONS (`genericOptions`), and only a materialized view DEPENDS
+// ON EXTENSION.
 export type AlterViewAction =
   | AlterRenameTo
   | AlterOwnerTo
@@ -905,15 +987,19 @@ export type AlterViewAction =
           | "clusterOn"
           | "setWithoutCluster"
           | "setAccessMethod"
-          | "replicaIdentity";
+          | "replicaIdentity"
+          | "genericOptions";
       }
     >
-  | Extract<AlterIndexAction, { kind: "setOptions" | "resetOptions" | "setTablespace" }>;
+  | Extract<AlterIndexAction, { kind: "setOptions" | "resetOptions" | "setTablespace" }>
+  | AlterDependsOnExtension;
+// RENAME, SET SCHEMA and a run of sequence options (`options`) each stand
+// alone; OWNER TO, SET LOGGED / UNLOGGED and OPTIONS form a list.
 export type AlterSequenceAction =
   | AlterRenameTo
   | AlterOwnerTo
   | AlterSetSchema
-  | Extract<AlterAction, { kind: "setLogged" | "setUnlogged" }>
+  | Extract<AlterAction, { kind: "setLogged" | "setUnlogged" | "genericOptions" }>
   | { kind: "options"; options: SequenceOption[] };
 
 // --- Phase 7: more CREATE objects ---
@@ -1069,7 +1155,8 @@ export type CreateTablespace = {
   span: Span;
 };
 
-// One `CREATE ROLE` option, in written order. A `flag` folds each attribute's
+// One `CREATE ROLE` option, in written order (ALTER ROLE takes them too, bar
+// IN ROLE and ADMIN; its `role` is ALTER's undocumented USER). A `flag` folds each attribute's
 // `NO`-prefixed spelling into `value: false`; `password` is null for `PASSWORD
 // NULL`, and `encrypted` marks the (PG-ignored) `ENCRYPTED` noise word.
 export type RoleOption =
@@ -1321,14 +1408,17 @@ export type FunctionArg = {
 
 // A routine's argument list as DROP identifies it, and an aggregate's as CREATE,
 // ALTER and DROP AGGREGATE parse it: `(*)` (aggregates only) is `star` with no args.
-export type DropSignature = { star: boolean; args: FunctionArg[] };
+// `orderBy` is an ordered-set aggregate's `ORDER BY` arguments (`a(int ORDER BY
+// int)`), present only when written.
+export type DropSignature = { star: boolean; args: FunctionArg[]; orderBy?: FunctionArg[] };
 
 // One existing object as COMMENT ON, SECURITY LABEL, ALTER EXTENSION ADD / DROP
 // and the generic ALTER name it (see OBJECT_KINDS). `objectType` is the folded
 // keyword(s): `"text search dictionary"`, `"large object"`, and `"language"`
 // with or without PROCEDURAL. `name` is dotted where PG takes a qualified name,
 // ends in the symbol for an operator (`["pg_catalog", "+"]`), and is omitted
-// for CAST, TRANSFORM and LARGE OBJECT, which other keys name. Those keys belong to
+// for CAST, TRANSFORM and LARGE OBJECT, which other keys name, and for a TYPE or
+// DOMAIN written as a full type spelling, which `type` holds. Those keys belong to
 // a few kinds each and are omitted elsewhere:
 // - `signature`: an AGGREGATE's, always; a FUNCTION's, PROCEDURE's or
 //   ROUTINE's when it writes an argument list;
@@ -1337,7 +1427,9 @@ export type DropSignature = { star: boolean; args: FunctionArg[] };
 // - `domain`: the `ON DOMAIN d` of a domain's CONSTRAINT, in place of `table`;
 // - `using`: an OPERATOR CLASS's or FAMILY's index access method;
 // - `source` and `target`: a CAST's two types;
-// - `type` and `language`: a TRANSFORM's;
+// - `type` and `language`: a TRANSFORM's; `type` also a TYPE's or DOMAIN's
+//   when it is a full type spelling no dotted name can hold (`int[]`, `double
+//   precision`, `setof int`), in place of `name`;
 // - `oid`: a LARGE OBJECT's number;
 // - `quoted`: a TYPE's or DOMAIN's quoted name that would be a keyword type
 //   unquoted (`"int"`, see ColType's `quoted`).
@@ -1373,14 +1465,22 @@ export type AlterExtensionAction =
 
 // The SET / RESET of a role's or database's parameter defaults: SET as the SET
 // statement's `name` and `values`, RESET as the RESET statement's `name`
-// (`["all"]` for RESET ALL).
+// (`["all"]` for RESET ALL), and SET TRANSACTION / SET SESSION CHARACTERISTICS
+// AS TRANSACTION as `setTransaction` (`characteristics` true for the second),
+// whose `modes` is never empty.
 // `generic` marks a special form's name written as a parameter (see ConfigSet).
 export type AlterConfigAction =
   | { kind: "set"; name: string[]; values: Expr[] | "default" | "fromCurrent"; generic?: true }
+  | { kind: "reset"; name: string[]; generic?: true }
+  | { kind: "setTransaction"; characteristics: boolean; modes: TransactionMode[] };
+// ALTER SYSTEM's: PG's generic_set and generic_reset, so a parameter name only,
+// never a special form, FROM CURRENT or SET TRANSACTION.
+export type AlterSystemAction =
+  | { kind: "set"; name: string[]; values: Expr[] | "default"; generic?: true }
   | { kind: "reset"; name: string[]; generic?: true };
-// ALTER ROLE's `options` are CREATE ROLE's, bar the membership ones (IN ROLE,
-// ROLE, ADMIN, and the undocumented USER that PG keeps for ALTER GROUP), which
-// are not taken; PG lets the run be empty.
+// ALTER ROLE's `options` are CREATE ROLE's, bar the membership ones IN ROLE,
+// ROLE and ADMIN; its undocumented USER is CREATE's `role` option (printed as
+// USER here). PG lets the run be empty.
 export type AlterRoleAction = { kind: "options"; options: RoleOption[] } | AlterRenameTo | AlterConfigAction;
 // ALTER DATABASE's `options` are CREATE DATABASE's entries; RENAME TO and
 // OWNER TO build the generic `alterObject` node instead.
@@ -1413,8 +1513,14 @@ export type FunctionOption =
   | { kind: "cost"; value: Expr }
   | { kind: "rows"; value: Expr }
   | { kind: "window" }
+  // `SUPPORT fn` (a function's planner support function) and `TRANSFORM FOR
+  // TYPE t, …` (CREATE only).
+  | { kind: "support"; name: string[] }
+  | { kind: "transform"; types: ColType[] }
   // `generic`: as ConfigSet's (a special form's name written as a parameter).
-  | { kind: "set"; parameter: string[]; value: FunctionSetValue; generic?: true };
+  | { kind: "set"; parameter: string[]; value: FunctionSetValue; generic?: true }
+  // `RESET parameter` / `RESET ALL` (`["all"]`); `generic` as on RESET's target.
+  | { kind: "reset"; parameter: string[]; generic?: true };
 
 // `RETURN expr`: a SQL-standard routine body of its own, or one statement of
 // a `BEGIN ATOMIC` body.
@@ -1466,6 +1572,8 @@ export type CreateAggregate = {
   name: string[];
   star: boolean;
   args: FunctionArg[];
+  // An ordered-set aggregate's ORDER BY arguments, present only when written.
+  orderBy?: FunctionArg[];
   options: AggregateOption[];
   span: Span;
 };
@@ -1476,6 +1584,39 @@ export type TriggerEvent = { event: "insert" | "update" | "delete" | "truncate";
 
 // One `{OLD | NEW} TABLE [AS] name` transition relation of REFERENCING.
 export type TriggerTransition = { kind: "old" | "new"; name: string };
+
+// `CREATE [OR REPLACE] RULE name AS ON event TO table [WHERE cond] DO [ALSO |
+// INSTEAD] {NOTHING | action | (action; …)}`. ALSO and no word share
+// `instead: false`; NOTHING, `()` and `(;)` share `actions: []`, as in PG's
+// tree. An action is PG's RuleActionStmt: a query, INSERT, UPDATE, DELETE or
+// NOTIFY.
+export type RuleAction = Query | Insert | Update | Delete | Notify;
+export type CreateRule = {
+  kind: "createRule";
+  orReplace: boolean;
+  name: string;
+  event: "select" | "insert" | "update" | "delete";
+  table: string[];
+  where: Expr | null;
+  instead: boolean;
+  actions: RuleAction[];
+  span: Span;
+};
+
+// `CREATE [OR REPLACE] TRANSFORM FOR type LANGUAGE lang ({FROM | TO} SQL WITH
+// FUNCTION fn[(args)][, …])`: each function present only when written, at
+// least one of them. The written order isn't kept, as in PG's tree. `args` is
+// null when no argument list is written.
+export type TransformFunction = { name: string[]; args: FunctionArg[] | null };
+export type CreateTransform = {
+  kind: "createTransform";
+  orReplace: boolean;
+  type: ColType;
+  language: string;
+  fromSql?: TransformFunction;
+  toSql?: TransformFunction;
+  span: Span;
+};
 
 // `CREATE [OR REPLACE] TRIGGER name {BEFORE|AFTER|INSTEAD OF} event [OR …] ON
 // table [REFERENCING transition …] [FOR [EACH] {ROW|STATEMENT}] [WHEN (cond)]
@@ -1962,11 +2103,15 @@ export type Copy = {
 // `postgres.parseScript` returns it. `command` is the name without its backslash, up
 // to the first space or backslash as psql reads it (`connect`, `.`, `dt+`);
 // `args` is the rest of the line, trimmed and unparsed — psql's own argument
-// syntax (quoting, `:var` interpolation, backticks) is not modelled.
+// syntax (quoting, `:var` interpolation, backticks) is not modelled. A
+// `\copy … from stdin` (or `from stdout`) line whose rows follow it gets
+// `data`, as `Copy.data`: the rows verbatim, the `\.` line excluded; the span
+// stays the line's own.
 export type PsqlMeta = {
   kind: "psqlMeta";
   command: string;
   args: string;
+  data?: string;
   span: Span;
 };
 
@@ -2043,6 +2188,8 @@ export type Stmt =
   | CreateProcedure
   | CreateAggregate
   | CreateTrigger
+  | CreateRule
+  | CreateTransform
   | CreateCast
   | CreateCollation
   | CreateConversion
@@ -2077,7 +2224,8 @@ export type Stmt =
   | DropUserMapping
   | { kind: "alterSchema"; name: string; action: AlterSchemaAction; span: Span }
   | { kind: "alterDomain"; name: string[]; action: AlterDomainAction; span: Span }
-  | { kind: "alterType"; name: string[]; action: AlterTypeAction; span: Span }
+  // `actions` is never empty; only the attribute actions form a list.
+  | { kind: "alterType"; name: string[]; actions: AlterTypeAction[]; span: Span }
   // As on alterTable, `actions` is never empty and a RENAME or ATTACH PARTITION stands alone.
   | { kind: "alterIndex"; ifExists: boolean; name: string[]; actions: AlterIndexAction[]; span: Span }
   // `ALTER {TABLE | INDEX | MATERIALIZED VIEW} ALL IN TABLESPACE from [OWNED BY
@@ -2094,12 +2242,32 @@ export type Stmt =
     }
   // `args` is null when the signature is left off, as PG allows for a name that
   // is not overloaded; an aggregate's is never optional, and `star` marks `(*)`.
-  | { kind: "alterFunction"; name: string[]; args: FunctionArg[] | null; action: AlterFunctionAction; span: Span }
+  | {
+      kind: "alterFunction";
+      name: string[];
+      args: FunctionArg[] | null;
+      action: AlterFunctionAction;
+      routine?: never;
+      span: Span;
+    }
+  // ALTER PROCEDURE / ALTER ROUTINE with an attribute list (`routine` names the
+  // spelling). Their RENAME TO, OWNER TO and SET SCHEMA are `alterObject`s, so
+  // `routine` goes only with an `options` action.
+  | {
+      kind: "alterFunction";
+      routine: "procedure" | "routine";
+      name: string[];
+      args: FunctionArg[] | null;
+      action: Extract<AlterFunctionAction, { kind: "options" }>;
+      span: Span;
+    }
+  | { kind: "alterSystem"; action: AlterSystemAction; span: Span }
   | {
       kind: "alterAggregate";
       name: string[];
       star: boolean;
       args: FunctionArg[];
+      orderBy?: FunctionArg[];
       action: AlterAggregateAction;
       span: Span;
     }
@@ -2112,7 +2280,8 @@ export type Stmt =
       actions: AlterViewAction[];
       span: Span;
     }
-  | { kind: "alterSequence"; ifExists: boolean; name: string[]; action: AlterSequenceAction; span: Span }
+  // `actions` is never empty; RENAME, SET SCHEMA and a sequence-options run stand alone.
+  | { kind: "alterSequence"; ifExists: boolean; name: string[]; actions: AlterSequenceAction[]; span: Span }
   | { kind: "alterExtension"; name: string; action: AlterExtensionAction; span: Span }
   // `ALTER {ROLE | USER} role …`; `user` marks the USER spelling. `name` is null
   // for ALL, which only SET and RESET take, and `database` is the IN DATABASE
@@ -2125,6 +2294,14 @@ export type Stmt =
       action: AlterRoleAction;
       span: Span;
     }
+  // `ALTER GROUP role {ADD | DROP} USER role, …` or `ALTER GROUP name RENAME TO
+  // new`. On RENAME, `name` is a plain role name, never a pseudo-role.
+  | {
+      kind: "alterGroup";
+      name: RoleName;
+      action: { kind: "addUser" | "dropUser"; users: RoleName[] } | AlterRenameTo;
+      span: Span;
+    }
   | { kind: "alterDatabase"; name: string; action: AlterDatabaseAction; span: Span }
   | { kind: "alterTablespace"; name: string; action: AlterTablespaceAction; span: Span }
   // `ALTER POLICY name ON table [TO role, …] [USING (expr)] [WITH CHECK (expr)]`;
@@ -2133,17 +2310,19 @@ export type Stmt =
   | ({ kind: "alterPolicy"; name: string; table: string[]; span: Span } & PolicyClauses)
   | { kind: "alterPublication"; name: string; action: AlterPublicationAction; span: Span }
   | { kind: "alterSubscription"; name: string; action: AlterSubscriptionAction; span: Span }
-  // `ALTER kind object {RENAME TO | OWNER TO | SET SCHEMA} …` for the object
-  // kinds with no ALTER target of their own; which of the three a kind takes
-  // follows PG (OBJECT_KINDS). The ALTER targets of POLICY, PUBLICATION and
-  // SUBSCRIPTION build it for RENAME TO, and PUBLICATION's and SUBSCRIPTION's
-  // for OWNER TO too. `ifExists` is
-  // ALTER POLICY IF EXISTS … RENAME's, and omitted elsewhere.
+  // `ALTER kind object action` for the object kinds with no ALTER target of
+  // their own (and PROCEDURE / ROUTINE's non-attribute actions): RENAME TO,
+  // OWNER TO, SET SCHEMA, [NO] DEPENDS ON EXTENSION, or a long-tail kind's own
+  // action (see AlterObjectAction); which a kind takes follows PG
+  // (OBJECT_KINDS). The ALTER targets of POLICY, PUBLICATION and SUBSCRIPTION
+  // build it for RENAME TO, and PUBLICATION's and SUBSCRIPTION's for OWNER TO
+  // too. `ifExists` is ALTER POLICY IF EXISTS … RENAME's and ALTER STATISTICS
+  // IF EXISTS … SET STATISTICS's, and omitted elsewhere.
   | {
       kind: "alterObject";
       ifExists?: true;
       object: ObjectRef;
-      action: AlterRenameTo | AlterOwnerTo | AlterSetSchema;
+      action: AlterObjectAction;
       span: Span;
     }
   // Generalized DROP: `DROP <object> [CONCURRENTLY] [IF EXISTS] name[, …]
@@ -2155,7 +2334,7 @@ export type Stmt =
   // - `signatures` (FUNCTION / PROCEDURE / ROUTINE / AGGREGATE): one entry per
   //   name, null where a function, procedure or routine name carries no
   //   argument list;
-  // - `table` (TRIGGER, POLICY): the `ON table` the object belongs to;
+  // - `table` (TRIGGER, POLICY, RULE): the `ON table` the object belongs to;
   // - `force` (DATABASE): present, as true, only when `(FORCE)` is written;
   // - `operands` (OPERATOR): one `(left, right)` pair per name, null where NONE
   //   stands;
@@ -2163,7 +2342,16 @@ export type Stmt =
   // - `source` and `target` (CAST): its two types, with `names` empty;
   // - `quoted` (TYPE / DOMAIN): one entry per name, true where a quoted name
   //   would be a keyword type unquoted (`"int"`, see ColType's `quoted`), null
-  //   elsewhere; present only when some name is.
+  //   elsewhere; present only when some name is. On ROLE / USER / GROUP, true
+  //   where a quoted name is a pseudo-role's word (`"current_user"`), which an
+  //   unmarked entry is the pseudo-role itself;
+  // - `types` (TYPE / DOMAIN): one entry per name, the type where it is a full
+  //   type spelling no dotted name can hold (`int[]`, `double precision`,
+  //   `setof int`), its `names` entry then empty and its `quoted` entry null
+  //   (a quoted keyword type inside it is marked on the type itself), null
+  //   elsewhere; present only when some name is one;
+  // - `type` and `language` (TRANSFORM): its `FOR type LANGUAGE lang`, with
+  //   `names` empty.
   | {
       kind: "drop";
       objectType: string;
@@ -2179,6 +2367,9 @@ export type Stmt =
       source?: ColType;
       target?: ColType;
       quoted?: (true | null)[];
+      types?: (ColType | null)[];
+      type?: ColType;
+      language?: string;
       span: Span;
     }
   // `TRUNCATE [TABLE] {[ONLY] name [*] | ONLY (name)}[, …]
@@ -2379,7 +2570,8 @@ export type SelectStmt = {
 
 // A GROUP BY entry: an ordinary expression, or one of the grouping-set
 // constructs. `args` / `sets` group their operands — each inner `Expr[]` is one
-// grouping (a bare `a` → `[a]`, a parenthesised `(a, b)` → `[a, b]`, `()` → `[]`).
+// grouping (a bare `a` → `[a]`, a parenthesised `(a, b)` → `[a, b]`, and in
+// `sets` only, the empty `()` → `[]`).
 // `sets` also holds a ROLLUP, CUBE or GROUPING SETS nested in GROUPING SETS, as
 // PG's group_by_item does: there a bare `rollup(a)` is that construct, and a
 // call needs its own parentheses (`(rollup(a))`). ROLLUP and CUBE take
@@ -2830,17 +3022,76 @@ const qidentName = token("qident").map((node) => node.value);
 const nameWord = oneOf(identName, qidentName).describe("a name");
 const qualName = sepBy(nameWord, P(".")); // schema.table.column → string[]
 
+// The parts after a dot of PG's `name attrs` (handler_name, any_name) and of a
+// qualified func_name: ColLabels, so any word, reserved ones included.
+function labelParts(ctx: ParseContext<SqlTokenType>, parts: string[]): string[] {
+  while (ctx.eat("punc", ".") !== null) {
+    const tok = ctx.peek();
+    if (tok?.type === "ident" || tok?.type === "qident") {
+      ctx.next();
+      parts.push(tok.value);
+    } else parts.push(ctx.parse(nameWord));
+  }
+  return parts;
+}
+// PG's handler_name (`name attrs`): HANDLER / VALIDATOR / INLINE, an access
+// method's HANDLER and a routine's SUPPORT.
+const handlerName = custom<string[], SqlTokenType>((ctx) => labelParts(ctx, [ctx.parse(nameWord)]), {
+  expected: "a name",
+  first: [{ type: "ident" }, { type: "qident" }],
+});
+// PG's func_name: a type_func_name keyword (`left`) unqualified, or a name
+// whose parts after a dot are ColLabels. Its first part keeps qualName's word
+// set (col_name keywords included, more loosely than PG).
+const funcName = custom<string[], SqlTokenType>(
+  (ctx) => {
+    const tok = ctx.peek();
+    if (tok?.type === "ident" && FUNC_NAME_WORDS.has(tok.value) && !isPuncToken(ctx.peekAhead(1), ".")) {
+      ctx.next();
+      return [tok.value];
+    }
+    return labelParts(ctx, [ctx.parse(nameWord)]);
+  },
+  { expected: "a name", first: [{ type: "ident" }, { type: "qident" }] },
+);
+
 // A TYPE's or DOMAIN's name as DROP, COMMENT ON, SECURITY LABEL and ALTER
 // EXTENSION read it: PG's Typename, where a quoted keyword type (`"int"`) names
 // another type than the bare word, so it is marked (see ColType's `quoted`).
-const typeObjectName = custom<{ name: string[]; quoted?: true }, SqlTokenType>(
+const typeObjectName = custom<{ name: string[]; quoted?: true } | { type: ColType }, SqlTokenType>(
   (ctx) => {
+    if (isTypeSpelling(ctx)) return { type: ctx.parse(typeRef) };
     const bare = ctx.peek()?.type === "ident";
     const name = ctx.parse(qualName);
     return isQuotedKeywordType(bare, name) ? { name, quoted: true } : { name };
   },
   { expected: "a name", first: [{ type: "ident" }, { type: "qident" }] },
 );
+// Whether a TYPE / DOMAIN object at the cursor is a full type spelling (PG
+// reads a Typename there) rather than a dotted name: SETOF before a name (as
+// typeRef takes it), a multi-word type that completes (as typeRef opens one:
+// a bare one-part lead), or a dotted name followed by `[`, `(` or ARRAY. A
+// token scan, so a plain name keeps the `name` tree.
+function isTypeSpelling(ctx: ParseContext<SqlTokenType>): boolean {
+  const lead = ctx.peek();
+  if (lead?.type === "ident" && lead.value === "setof") {
+    const after = ctx.peekAhead(1);
+    if (after !== null && (after.type === "qident" || (after.type === "ident" && !RESERVED.has(after.value)))) {
+      return true;
+    }
+  }
+  if (startsMultiWordType(ctx, lead)) return true;
+  let i = 0;
+  for (;;) {
+    const tok = peekOrReport(ctx, i);
+    if (tok === null || (tok.type !== "ident" && tok.type !== "qident")) return false;
+    i++;
+    if (!isPuncToken(peekOrReport(ctx, i), ".")) break;
+    i++;
+  }
+  const next = peekOrReport(ctx, i);
+  return isPuncToken(next, "[") || isPuncToken(next, "(") || (next?.type === "ident" && next.value === "array");
+}
 
 // --- expressions ---
 
@@ -3042,16 +3293,26 @@ function parseCallArgs(
       return;
     }
     call.integerArgs &&= isIntegerConstant(ctx.peek());
-    call.args.push(ctx.parse(functionArg));
+    // A bare `*` only as the first argument: PG's `f(*)` is a form of its own.
+    call.args.push(call.args.length > 0 ? parseCallArg(ctx, expression) : ctx.parse(functionArg));
+  };
+  // …and the only one, with no ORDER BY after it.
+  const lone = () => {
+    const first = call.args[0];
+    if (first?.kind === "star" && first.table === null) croakExpected(ctx, `")"`);
   };
   readArg();
   let taken = opts.takeOver?.(call) ?? null;
   while (taken === null && !call.variadic && ctx.is("punc", ",")) {
+    lone();
     ctx.next(); // ","
     readArg();
     taken = opts.takeOver?.(call) ?? null;
   }
-  if (taken === null && opts.aggregate && ctx.is("ident", "order")) call.orderBy = ctx.parse(orderByClause);
+  if (taken === null && opts.aggregate && ctx.is("ident", "order")) {
+    lone();
+    call.orderBy = ctx.parse(orderByClause);
+  }
   return taken === null ? call : { ...call, taken };
 }
 // Whether the arguments read so far are ordinary operands: no DISTINCT or ALL,
@@ -3074,10 +3335,18 @@ const isSinglePlainArg = (call: CallArgs | null): call is CallArgs =>
 // these unit words so it never swallows a following clause keyword like `from`.
 const INTERVAL_FIELDS: ReadonlySet<string> = new Set(["year", "month", "day", "hour", "minute", "second", "to"]);
 
-const expectClose = (ctx: ParseContext<SqlTokenType>): void => {
-  if (!ctx.is("punc", ")")) ctx.croak(`Expected ")" but found ${describeFound(ctx.peek())}`);
-  ctx.next(); // ")"
-};
+// `Expected <what> but found <the token at the cursor>`, the message most
+// hand-written croaks give, spelled once. A function declaration, so its
+// `never` narrows at the call site as ctx.croak's does.
+function croakExpected(ctx: ParseContext<SqlTokenType>, what: string): never {
+  return ctx.croak(`Expected ${what} but found ${describeFound(ctx.peek())}`);
+}
+// Consume the punctuation `p`, or croak `Expected "p"`.
+function expectPunc(ctx: ParseContext<SqlTokenType>, p: string): void {
+  if (!ctx.is("punc", p)) croakExpected(ctx, `"${p}"`);
+  ctx.next();
+}
+const expectClose = (ctx: ParseContext<SqlTokenType>): void => expectPunc(ctx, ")");
 
 // EXTRACT(field FROM source). `field` is a unit keyword (an ident) or a string.
 function parseExtract(ctx: ParseContext<SqlTokenType>, start: Position): Expr {
@@ -3213,7 +3482,8 @@ function parseSubstring(ctx: ParseContext<SqlTokenType>, start: Position): Expr 
   const args: Expr[] = [value];
   while (ctx.is("punc", ",")) {
     ctx.next(); // ","
-    args.push(ctx.parse(functionArg));
+    // No bare `*` after the first argument (see parseCallArgs).
+    args.push(parseCallArg(ctx, expression));
   }
   expectClose(ctx);
   return { kind: "call", name: ["substring"], args, span: ctx.spanFrom(start) };
@@ -3246,7 +3516,7 @@ function parseNormalize(ctx: ParseContext<SqlTokenType>, start: Position): Expr 
     return { kind: "call", name: ["normalize"], args: [value], span: ctx.spanFrom(start) };
   }
   const form = ctx.eat("ident", NORMAL_FORMS);
-  if (form === null) ctx.croak(`Expected "nfc", "nfd", "nfkc" or "nfkd" but found ${describeFound(ctx.peek())}`);
+  if (form === null) croakExpected(ctx, `"nfc", "nfd", "nfkc" or "nfkd"`);
   expectClose(ctx);
   return { kind: "normalize", value, form: form.value as NormalForm, span: ctx.spanFrom(start) };
 }
@@ -3289,7 +3559,7 @@ function parseXmlNamedValues(ctx: ParseContext<SqlTokenType>): XmlNamedValue[] {
 // `DOCUMENT` or `CONTENT`, which XMLPARSE and XMLSERIALIZE open with.
 function parseXmlOption(ctx: ParseContext<SqlTokenType>): XmlOption {
   const tok = ctx.eat("ident", ["document", "content"]);
-  if (tok === null) ctx.croak(`Expected "document" or "content" but found ${describeFound(ctx.peek())}`);
+  if (tok === null) croakExpected(ctx, `"document" or "content"`);
   return tok!.value as XmlOption;
 }
 
@@ -3388,7 +3658,7 @@ function parseXmlRoot(ctx: ParseContext<SqlTokenType>, start: Position): Expr {
       standalone = "no value";
     } else {
       const tok = ctx.eat("ident", ["yes", "no"]);
-      if (tok === null) ctx.croak(`Expected "yes" or "no" but found ${describeFound(ctx.peek())}`);
+      if (tok === null) croakExpected(ctx, `"yes" or "no"`);
       standalone = tok!.value as "yes" | "no";
     }
   }
@@ -3693,7 +3963,7 @@ const samePosition = (a: Position, b: Position): boolean => a.row === b.row && a
 const atJsonKeySeparator = (ctx: ParseContext<SqlTokenType>): boolean =>
   ctx.is("ident", "value") || ctx.is("punc", ":");
 function finishJsonKeyValue(ctx: ParseContext<SqlTokenType>, key: Expr): JsonKeyValue {
-  if (!atJsonKeySeparator(ctx)) ctx.croak(`Expected "value" or ":" but found ${describeFound(ctx.peek())}`);
+  if (!atJsonKeySeparator(ctx)) croakExpected(ctx, `"value" or ":"`);
   const end = ctx.lastEnd();
   if (
     ctx.is("ident", "value") &&
@@ -3733,7 +4003,7 @@ function parseJsonBehaviors(
   ctx.parse(kw("on"));
   if (ctx.eat("ident", "error") !== null) return { onError: first };
   if (!onEmpty || !ctx.is("ident", "empty")) {
-    return ctx.croak(`Expected ${onEmpty ? '"empty" or "error"' : '"error"'} but found ${describeFound(ctx.peek())}`);
+    return croakExpected(ctx, onEmpty ? '"empty" or "error"' : '"error"');
   }
   ctx.next(); // empty
   const second = parseJsonBehavior(ctx);
@@ -3987,14 +4257,13 @@ const jsonCall = (bare: boolean, parts: readonly string[]): JsonCallHandler | nu
 // expression.
 function parseJsonColumnPath(ctx: ParseContext<SqlTokenType>): string | null {
   if (ctx.eat("ident", "path") === null) return null;
-  if (!ctx.is("string")) ctx.croak(`Expected a string but found ${describeFound(ctx.peek())}`);
+  if (!ctx.is("string")) croakExpected(ctx, `a string`);
   return ctx.next()!.value;
 }
 
 // `( column, … )`, positioned on the `(`.
 function parseJsonTableColumns(ctx: ParseContext<SqlTokenType>): JsonTableColumn[] {
-  if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
-  ctx.next(); // "("
+  expectPunc(ctx, "(");
   const columns = [parseJsonTableColumn(ctx)];
   while (ctx.eat("punc", ",") !== null) columns.push(parseJsonTableColumn(ctx));
   expectClose(ctx);
@@ -4009,7 +4278,7 @@ function parseJsonTableColumn(ctx: ParseContext<SqlTokenType>): JsonTableColumn 
   if (ctx.is("ident", "nested") && (ctx.peekAhead(1)?.type === "string" || isWordAhead(ctx, 1, "path"))) {
     ctx.next(); // nested
     ctx.eat("ident", "path");
-    if (!ctx.is("string")) ctx.croak(`Expected a string but found ${describeFound(ctx.peek())}`);
+    if (!ctx.is("string")) croakExpected(ctx, `a string`);
     const path = ctx.next()!.value;
     const pathName = ctx.eat("ident", "as") !== null ? ctx.parse(nameWord) : null;
     ctx.parse(kw("columns"));
@@ -4179,8 +4448,7 @@ function applyCallModifiers(ctx: ParseContext<SqlTokenType>, fn: Expr, start: Po
   let result = fn;
   if (ctx.is("ident", "within") && ctx.peekAhead(1)?.value === "group") {
     ctx.parse(kwseq("within", "group"));
-    if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
-    ctx.next(); // "("
+    expectPunc(ctx, "(");
     const orderBy = ctx.parse(orderByClause);
     expectClose(ctx);
     result = { kind: "withinGroup", fn: result, orderBy, span: ctx.spanFrom(start) };
@@ -4226,7 +4494,8 @@ function applyFilterAndOver(ctx: ParseContext<SqlTokenType>, fn: Expr, start: Po
 }
 
 // The one-part names whose quoted spelling a name or call node marks `quoted`:
-// bare, PG reads each as something else (a SQL function, a grouping construct).
+// bare, PG reads each as something else (a SQL function, read here as a
+// `sqlValueFunction`; a grouping construct).
 export const QUOTED_NAMES: ReadonlySet<string> = new Set(["system_user", "current_catalog", "current_schema"]);
 const QUOTED_CALLS: ReadonlySet<string> = new Set(["rollup", "cube"]);
 
@@ -4316,7 +4585,7 @@ const columnRef = custom<Expr, SqlTokenType>(
         takeOver: overlay,
       });
       if (taken !== undefined) return taken;
-      if (!ctx.is("punc", ")")) ctx.croak(`Expected ")" but found ${describeFound(ctx.peek())}`);
+      if (!ctx.is("punc", ")")) croakExpected(ctx, `")"`);
       ctx.next(); // ")"
       // `INTERVAL(3) '…'` and `varchar(3) 'abc'`: the call was a type's
       // precision or typmod after all.
@@ -4348,12 +4617,13 @@ const columnRef = custom<Expr, SqlTokenType>(
     }
     const literal = typeNameLiteral(ctx, start, lead, parts, null);
     if (literal !== null) return literal;
-    const name: Expr = {
-      kind: "name",
-      parts,
-      ...(!bareLead && parts.length === 1 && QUOTED_NAMES.has(parts[0]!) && { quoted: true }),
-      span: ctx.spanFrom(start),
-    };
+    // Bare, PG reads `current_schema`, `current_catalog` and `system_user` as
+    // its functions (func_expr_common_subexpr); quoted, they are columns.
+    const special = parts.length === 1 && QUOTED_NAMES.has(parts[0]!);
+    const name: Expr =
+      special && bareLead
+        ? { kind: "sqlValueFunction", name: parts[0] as SqlValueFunctionName, span: ctx.spanFrom(start) }
+        : { kind: "name", parts, ...(special && { quoted: true }), span: ctx.spanFrom(start) };
     // A subscript may lead a field selection here (`a[1].f`), so the name's
     // indirection is read in full rather than left to the subscript postfix.
     return ctx.is("punc", "[") ? parseIndirection(ctx, name, start) : name;
@@ -4364,25 +4634,22 @@ const columnRef = custom<Expr, SqlTokenType>(
 // CASE [operand] (WHEN e THEN e)+ [ELSE e] END. Written as custom() because the
 // optional operand shares the `ident` first set with WHEN — a plain
 // optional(expression) would fire on `when` and croak inside nameWord.
-const caseExpr = custom<Expr, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("case"));
-    const operand = ctx.is("ident", "when") ? null : ctx.parse(expression);
-    const whens: { when: Expr; then_: Expr }[] = [];
-    do {
-      ctx.parse(kw("when"));
-      const when = ctx.parse(expression);
-      ctx.parse(kw("then"));
-      const then_ = ctx.parse(expression);
-      whens.push({ when, then_ });
-    } while (ctx.is("ident", "when"));
-    const else_ = ctx.eat("ident", "else") !== null ? ctx.parse(expression) : null;
-    ctx.parse(kw("end"));
-    return { kind: "case", operand, whens, else_, span: ctx.spanFrom(start) };
-  },
-  { expected: '"case"', first: [{ type: "ident", value: "case" }] },
-);
+const caseExpr = custom<Expr, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("case"));
+  const operand = ctx.is("ident", "when") ? null : ctx.parse(expression);
+  const whens: { when: Expr; then_: Expr }[] = [];
+  do {
+    ctx.parse(kw("when"));
+    const when = ctx.parse(expression);
+    ctx.parse(kw("then"));
+    const then_ = ctx.parse(expression);
+    whens.push({ when, then_ });
+  } while (ctx.is("ident", "when"));
+  const else_ = ctx.eat("ident", "else") !== null ? ctx.parse(expression) : null;
+  ctx.parse(kw("end"));
+  return { kind: "case", operand, whens, else_, span: ctx.spanFrom(start) };
+}, leadWord("case"));
 
 // EXISTS (query). Negation (NOT EXISTS) is folded in by the `not` prefix below,
 // so this atom only builds the positive form.
@@ -4452,22 +4719,19 @@ function parseArrayBody(ctx: ParseContext<SqlTokenType>): Expr[] {
   const rows: Expr[] = [];
   do {
     const start = ctx.position();
-    if (!ctx.is("punc", "[")) ctx.croak(`Expected "[" but found ${describeFound(ctx.peek())}`);
+    if (!ctx.is("punc", "[")) croakExpected(ctx, `"["`);
     rows.push({ kind: "array", elements: parseArrayBody(ctx), implicit: true, span: ctx.spanFrom(start) });
   } while (ctx.eat("punc", ",") !== null);
-  if (!ctx.is("punc", "]")) ctx.croak(`Expected "]" but found ${describeFound(ctx.peek())}`);
+  if (!ctx.is("punc", "]")) croakExpected(ctx, `"]"`);
   ctx.next(); // "]"
   return rows;
 }
-const arrayExpr = custom<Expr, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.next(); // array
-    if (ctx.is("punc", "(")) return { kind: "arraySubquery", query: ctx.parse(parenQuery), span: ctx.spanFrom(start) };
-    return { kind: "array", elements: parseArrayBody(ctx), span: ctx.spanFrom(start) };
-  },
-  { expected: '"array"', first: [{ type: "ident", value: "array" }] },
-);
+const arrayExpr = custom<Expr, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.next(); // array
+  if (ctx.is("punc", "(")) return { kind: "arraySubquery", query: ctx.parse(parenQuery), span: ctx.spanFrom(start) };
+  return { kind: "array", elements: parseArrayBody(ctx), span: ctx.spanFrom(start) };
+}, leadWord("array"));
 
 // CURRENT_DATE, CURRENT_TIMESTAMP[(p)], USER, … — the niladic keyword
 // functions. Each is reserved, so it can be a value-specific atom key without
@@ -4480,16 +4744,21 @@ const PRECISION_FUNCTIONS: ReadonlySet<string> = new Set([
   "localtime",
   "localtimestamp",
 ]);
+// A custom rule's metadata when one word leads it: `"word"` in messages, and
+// that word as its only first token.
+function leadWord(word: string) {
+  return { expected: `"${word}"`, first: [{ type: "ident" as const, value: word }] };
+}
+
 // An integer constant, as PG lexes one: decimal, hex, octal or binary digits
 // (the lexer has already dropped any `_` separators) that fit in an int4 — PG
 // lexes `1.5`, `5.` and `3e0` as floats, and a wider integer as a numeric, and
 // its precision slots take neither. The value itself is not range-checked: PG
-// only warns above 6, and clamps.
+// only warns above 6, and clamps. INTEGER_LITERAL is the unsigned literal in any
+// of PG's radixes.
+const INTEGER_LITERAL = /^(?:[0-9]+|0[xX][0-9a-fA-F]+|0[oO][0-7]+|0[bB][01]+)$/;
 const isIntegerConstant = (tok: Token<SqlTokenType> | null): boolean =>
-  tok !== null &&
-  tok.type === "number" &&
-  /^(?:[0-9]+|0[xX][0-9a-fA-F]+|0[oO][0-7]+|0[bB][01]+)$/.test(tok.value) &&
-  Number(tok.value) <= 2147483647;
+  tok !== null && tok.type === "number" && INTEGER_LITERAL.test(tok.value) && Number(tok.value) <= 2147483647;
 
 const sqlValueFunction = custom<Expr, SqlTokenType>(
   (ctx) => {
@@ -4539,16 +4808,18 @@ const typeArg = token("number").map((node) => Number(node.value));
 // at most one `[n]`, whose bound PG requires (`int ARRAY[]` is a syntax error).
 // The two do not combine. `array` is reserved, so it can follow a type nowhere
 // else, and is matched with ctx.is like the other reserved words.
+const arrayBound = (ctx: ParseContext<SqlTokenType>, tok: Token<SqlTokenType> | null) => {
+  if (!isIntegerConstant(tok)) ctx.croak(`Expected an integer array bound but found ${describeFound(tok)}`);
+};
 const arraySuffix = custom<boolean, SqlTokenType>(
   (ctx) => {
     if (ctx.is("ident", "array")) {
       ctx.next(); // array
       if (ctx.is("punc", "[")) {
         ctx.next(); // "["
-        const tok = ctx.peek();
-        if (!isIntegerConstant(tok)) ctx.croak(`Expected an integer array bound but found ${describeFound(tok)}`);
+        arrayBound(ctx, ctx.peek());
         ctx.next(); // the bound
-        if (!ctx.is("punc", "]")) ctx.croak(`Expected "]" but found ${describeFound(ctx.peek())}`);
+        if (!ctx.is("punc", "]")) croakExpected(ctx, `"]"`);
         ctx.next(); // "]"
         // Refused here rather than left for the caller, where a cast would
         // take it for a subscript of the cast and pass a 2-D-looking type.
@@ -4559,8 +4830,13 @@ const arraySuffix = custom<boolean, SqlTokenType>(
     let seen = false;
     while (ctx.is("punc", "[")) {
       ctx.next(); // "["
-      ctx.eat("number"); // optional dimension size, e.g. [3]
-      if (!ctx.is("punc", "]")) ctx.croak(`Expected "]" but found ${describeFound(ctx.peek())}`);
+      // An optional dimension size, e.g. [3]: PG's Iconst.
+      const size = ctx.peek();
+      if (size?.type === "number") {
+        arrayBound(ctx, size);
+        ctx.next();
+      }
+      if (!ctx.is("punc", "]")) croakExpected(ctx, `"]"`);
       ctx.next(); // "]"
       seen = true;
     }
@@ -5155,13 +5431,15 @@ const genericPrefix = {
 // PG's explicit operator spelling, `OPERATOR(op)` or `OPERATOR(a.b.op)`, which
 // always binds at the generic `Op` level, whatever the operator. `operator` is
 // unreserved, so it is taken only once the whole `( [name .]… op )` has been
-// seen: `SELECT a operator FROM t` keeps `operator` as an alias, and any other
-// `operator(x)` stays a call. That is lenient: where an operand starts, PG reads
-// every `operator (` as this spelling and rejects `SELECT operator(1)`, but in
-// an index, exclusion or partition element (`func_expr_windowless`) the same
-// text is a call there too, and all three reach `expression` here. The one
-// spelling read the other way round is `operator(<op>)`: always the operator
-// here, so `operator(*)` in those elements, a call to PG, is rejected.
+// seen: `SELECT a operator FROM t` keeps `operator` as an alias. Where an
+// operand starts, PG reads every other `operator (` as this spelling too, so
+// `SELECT operator(1)` is refused at its operand, except as the first token of
+// an index, exclusion, partition or statistics element (`func_expr_windowless`,
+// and an ON CONFLICT target's) or a FETCH FIRST count (a c_expr): there it is a
+// call, and since all of those reach `expression` here, each records its first
+// token in `elementLead`. The one spelling read the other way round is
+// `operator(<op>)`: always the operator here, so `operator(*)` in those
+// elements, a call to PG, is rejected.
 // The `(` is a plain peek, which reading `operator` as an alias or a call
 // would do too; anything further goes through peekOrReport.
 //
@@ -5169,6 +5447,7 @@ const genericPrefix = {
 // guard again for the same token, and a lex error the first lookahead reported
 // (and so consumed) must not let a second one see a different spelling.
 let operatorRefAsked: Token<SqlTokenType> | null = null;
+let elementLead: Token<SqlTokenType> | null = null;
 let operatorRefAnswer = false;
 function startsOperatorRef(ctx: ParseContext<SqlTokenType>): boolean {
   if (!ctx.is("ident", "operator")) return false;
@@ -5239,7 +5518,14 @@ const withOperatorRefPrefix = (operand: () => Rule<Expr, SqlTokenType>): Rule<Ex
   let first: readonly FirstEntry<SqlTokenType>[] | undefined;
   return makeRule<Expr, SqlTokenType>({
     parse: (ctx) => {
-      if (!startsOperatorRef(ctx)) return atom.parse(ctx);
+      if (!startsOperatorRef(ctx)) {
+        if (ctx.is("ident", "operator") && isPuncToken(ctx.peekAhead(1), "(") && ctx.peek() !== elementLead) {
+          ctx.next(); // operator
+          ctx.next(); // "("
+          croakExpected(ctx, "an operator");
+        }
+        return atom.parse(ctx);
+      }
       const start = ctx.position();
       const { op, opSchema } = readOperatorSpelling(ctx);
       const value = ctx.parse(operand());
@@ -5338,7 +5624,7 @@ function subscriptBounds(ctx: ParseContext<SqlTokenType>): { index: Expr | null;
     ctx.next(); // ":"
     upper = ctx.is("punc", "]") ? null : ctx.parse(expression);
   }
-  if (!ctx.is("punc", "]")) ctx.croak(`Expected "]" but found ${describeFound(ctx.peek())}`);
+  if (!ctx.is("punc", "]")) croakExpected(ctx, `"]"`);
   ctx.next(); // "]"
   return { index, upper };
 }
@@ -5555,9 +5841,7 @@ export const expressionTable: PrattTable = {
           ctx.next();
           return inTail(ctx, left, true);
         }
-        return ctx.croak(
-          `Expected "like", "ilike", "similar", "between" or "in" after "not" but found ${describeFound(ctx.peek())}`,
-        );
+        return croakExpected(ctx, `"like", "ilike", "similar", "between" or "in" after "not"`);
       },
     },
     // Same-precedence comparisons in one group: `a < b < c` errors, `(a < b) <
@@ -5756,7 +6040,19 @@ type DispatchMap<T, A extends unknown[] = []> = SharedDispatchMap<T, A, SqlToken
 
 // --- constraints ---
 
-const columnList = delimited(P("("), P(")"), P(","), nameWord, { interleaved: true });
+// PG's columnList / name_list: a parenthesised list of at least one name. An
+// empty `()` is refused at its `)`, as PG's syntax error is.
+const anyColumnList = delimited(P("("), P(")"), P(","), nameWord, { interleaved: true });
+const columnList = custom<string[], SqlTokenType>(
+  (ctx) => {
+    const close = ctx.peekAhead(1);
+    if (ctx.is("punc", "(") && close !== null && isPuncToken(close, ")")) {
+      ctx.croak(`Expected a name but found ${describeFound(close)}`, close.position.start, close.position.end);
+    }
+    return ctx.parse(anyColumnList);
+  },
+  { expected: anyColumnList.expected(), first: anyColumnList.first() },
+);
 
 const optColumnList = optional(columnList);
 
@@ -5835,7 +6131,7 @@ function parseForeignKeyTail(ctx: ParseContext<SqlTokenType>): ForeignKeyTail {
       }
     } else {
       const open = [...(onDelete === null ? ["delete"] : []), ...(onUpdate === null ? ["update"] : [])];
-      return ctx.croak(`Expected ${quoteList(open)} but found ${describeFound(ctx.peek())}`);
+      return croakExpected(ctx, quoteList(open));
     }
   }
   return {
@@ -5994,9 +6290,12 @@ const nullsTreatment = seq(skip(kw("nulls")), field("not", optional(kw("not"))),
 const parseNullsTreatment = (ctx: ParseContext<SqlTokenType>): NullsTreatment | null =>
   ctx.is("ident", "nulls") ? ctx.parse(nullsTreatment) : null;
 
-// A parenthesised list of at least one column, as PG's columnList: unlike
-// the shared `columnList`, an empty `()` is a syntax error. INCLUDE and the
-// ON DELETE SET NULL / SET DEFAULT list read it.
+// A comma list of at least one name, shared by every non-empty name list that
+// isn't `columnList` (`sepBy` keeps no state): a trigger's UPDATE OF, publication
+// names, alias and target columns, a CTE's SEARCH / CYCLE columns.
+// `parseColumnNames` reads it in parentheses, as PG's columnList: a
+// constraint's INCLUDE, the ON DELETE SET NULL / SET DEFAULT list and a
+// RECURSIVE view's column list.
 const nonEmptyColumnNames = sepBy(nameWord, P(","));
 
 function parseColumnNames(ctx: ParseContext<SqlTokenType>): string[] {
@@ -6012,18 +6311,9 @@ function parseColumnNames(ctx: ParseContext<SqlTokenType>): string[] {
 // constraint nothing else may follow with `include`.
 function parseIndexParams(ctx: ParseContext<SqlTokenType>, level: "column" | "table"): IndexParams {
   const include = level === "table" && ctx.eat("ident", "include") !== null ? parseColumnNames(ctx) : null;
-  const options = ctx.eat("ident", "with") !== null ? ctx.parse(relationOptions) : null;
   // PG reads these as a plain definition list, not reloptions, so an option
-  // has no `namespace.` prefix here, though relationOptions, which other lists
-  // share, accepts one. Its other leniencies (a missing `=`, list values) stay.
-  const namespaced = options?.find((option) => option.namespace !== undefined);
-  if (namespaced !== undefined) {
-    return ctx.croak(
-      `a constraint's index parameters take no namespace, but found "${namespaced.namespace}.${namespaced.name}"`,
-      namespaced.span.start,
-      namespaced.span.end,
-    );
-  }
+  // has no `namespace.` prefix here; this list names the one it finds.
+  const options = ctx.eat("ident", "with") !== null ? ctx.parse(constraintOptions) : null;
   let indexTablespace: string | null = null;
   if (ctx.is("ident", "using")) {
     ctx.parse(kwseq("using", "index", "tablespace"));
@@ -6128,7 +6418,7 @@ const COLUMN_CONSTRAINT_ELEMS: DispatchMap<ColConstraintElem> = {
         return { kind: "identity", generated, options, span: ctx.spanFrom(start) };
       }
       if (!ctx.is("punc", "(")) {
-        return ctx.croak(`Expected ${quoteList(["identity", "("])} but found ${describeFound(ctx.peek())}`);
+        return croakExpected(ctx, quoteList(["identity", "("]));
       }
       const expr = ctx.parse(parenExpr);
       const virtual = ctx.parse(generatedKind).value === "virtual";
@@ -6146,7 +6436,7 @@ const COLUMN_CONSTRAINT_ELEMS: DispatchMap<ColConstraintElem> = {
 function parseGeneratedWhen(ctx: ParseContext<SqlTokenType>): "always" | "by default" {
   if (ctx.eat("ident", "always") !== null) return "always";
   if (!ctx.is("ident", "by")) {
-    return ctx.croak(`Expected ${quoteList(["always", "by default"])} but found ${describeFound(ctx.peek())}`);
+    return croakExpected(ctx, quoteList(["always", "by default"]));
   }
   ctx.parse(kwseq("by", "default"));
   return "by default";
@@ -6157,7 +6447,7 @@ function parseGeneratedWhen(ctx: ParseContext<SqlTokenType>): "always" | "by def
 function parseIdentityOptions(ctx: ParseContext<SqlTokenType>): SequenceOption[] | null {
   if (ctx.eat("punc", "(") === null) return null;
   const options = parseSequenceOptions(ctx, true);
-  if (options.length === 0) ctx.croak(`Expected a sequence option but found ${describeFound(ctx.peek())}`);
+  if (options.length === 0) croakExpected(ctx, `a sequence option`);
   expectClose(ctx);
   return options;
 }
@@ -6321,30 +6611,27 @@ function atExcludeConstraint(ctx: ParseContext<SqlTokenType>): boolean {
 // `[WHERE (pred)]` and the attribute tail. Kept out of TABLE_CONSTRAINTS on
 // purpose: `exclude` is unreserved, and a key there would join tableItem's
 // value-specific first set and take the word away from columns (see tableItem).
-const excludeBody = custom<ExcludeConstraint, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("exclude"));
-    const using = ctx.eat("ident", "using") !== null ? ctx.parse(nameWord) : null;
-    ctx.parse(punc("("));
-    const elements = ctx.parse(exclusionElements);
-    expectClose(ctx);
-    const params = parseIndexParams(ctx, "table");
-    const where = ctx.eat("ident", "where") !== null ? ctx.parse(parenExpr) : null;
-    const attrs = parseConstraintAttrs(ctx, "table", "EXCLUDE");
-    return {
-      kind: "exclude",
-      name: null,
-      using,
-      elements,
-      ...params,
-      ...(where && { where }),
-      ...attrs,
-      span: ctx.spanFrom(start),
-    };
-  },
-  { expected: '"exclude"', first: [{ type: "ident", value: "exclude" }] },
-);
+const excludeBody = custom<ExcludeConstraint, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("exclude"));
+  const using = ctx.eat("ident", "using") !== null ? ctx.parse(nameWord) : null;
+  ctx.parse(punc("("));
+  const elements = ctx.parse(exclusionElements);
+  expectClose(ctx);
+  const params = parseIndexParams(ctx, "table");
+  const where = ctx.eat("ident", "where") !== null ? ctx.parse(parenExpr) : null;
+  const attrs = parseConstraintAttrs(ctx, "table", "EXCLUDE");
+  return {
+    kind: "exclude",
+    name: null,
+    using,
+    elements,
+    ...params,
+    ...(where && { where }),
+    ...attrs,
+    span: ctx.spanFrom(start),
+  };
+}, leadWord("exclude"));
 
 // What follows `CONSTRAINT name`: a keyword-led constraint or EXCLUDE. Both may
 // commit here, as no column definition competes after CONSTRAINT.
@@ -6400,7 +6687,7 @@ const columnDef = custom<ColumnDef, SqlTokenType>(
 const excludeOr = <T>(column: Rule<T, SqlTokenType>) =>
   custom<ExcludeConstraint | T, SqlTokenType>(
     (ctx) => (atExcludeConstraint(ctx) ? ctx.parse(excludeBody) : ctx.parse(column)),
-    { expected: '"exclude"', first: [{ type: "ident", value: "exclude" }] },
+    leadWord("exclude"),
   );
 const excludeItem = excludeOr(columnDef);
 
@@ -6426,20 +6713,17 @@ const likeProperty = token("ident", {
 // lookahead can tell them apart: in a table body, `like` always leads this
 // clause (see tableItem). The option words need no reservation: after the
 // source name only `,` or `)` could otherwise follow.
-const likeBody = custom<LikeTable, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("like"));
-    const table = ctx.parse(qualName);
-    const options: LikeOption[] = [];
-    while (ctx.is("ident", ["including", "excluding"])) {
-      const mode = ctx.next()!.value as LikeOption["mode"];
-      options.push({ mode, property: ctx.parse(likeProperty) });
-    }
-    return { kind: "likeTable", table, options, span: ctx.spanFrom(start) };
-  },
-  { expected: '"like"', first: [{ type: "ident", value: "like" }] },
-);
+const likeBody = custom<LikeTable, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("like"));
+  const table = ctx.parse(qualName);
+  const options: LikeOption[] = [];
+  while (ctx.is("ident", ["including", "excluding"])) {
+    const mode = ctx.next()!.value as LikeOption["mode"];
+    options.push({ mode, property: ctx.parse(likeProperty) });
+  }
+  return { kind: "likeTable", table, options, span: ctx.spanFrom(start) };
+}, leadWord("like"));
 
 // A table body item: a table constraint, a LIKE clause or an `exclude`-led item
 // (an EXCLUDE, or a column of that name) — all keyword-led, a value-specific
@@ -6478,24 +6762,22 @@ function parseWithData(ctx: ParseContext<SqlTokenType>): boolean | null {
   return true;
 }
 
-// `([namespace.]name [[=] value], …)` — PG's generic option list: the storage
-// parameters of `CREATE TABLE … WITH (…)`, and the same shape its index, view,
-// COPY, EXPLAIN, ALTER TABLE SET/RESET and partition-bound options take, which
-// is why it is a shared rule rather than local to CREATE TABLE. Both halves of
-// the value are optional: a bare name is a boolean option set to true
-// (`security_barrier`), and the `=` may be left out (`MODULUS 4`, `FORMAT csv`).
-// That makes `WITH (fillfactor 70)` legal here although PG's reloption grammar
-// wants the `=`; one shape for every list is the trade. The same goes for the
-// `toast.` namespace, which only reloptions take, and for COPY's `*` and list
-// values. (RESET's values-free form is PG's to police too: its grammar takes the
-// same list and rejects a value only in analysis.) A constraint's index
-// parameters refuse the namespace afterwards (see parseIndexParams).
+// `(name [value], …)` — PG's option lists, one reader for all of them, told by
+// a kind (OPT_* below) which shape its PG list has: reloptions (the storage
+// parameters of `CREATE TABLE … WITH (…)`, index, view and tablespace options,
+// ALTER … SET / RESET) take a `toast.` namespace and need `=` before a value;
+// definition lists (publications, subscriptions, a constraint's index
+// parameters) the same without the namespace; utility options (EXPLAIN,
+// VACUUM, …) and COPY's take no `=`; only COPY's take a bare `*` and a list of
+// words. A bare name is a boolean option set to true (`security_barrier`).
+// RESET's values-free form is PG's to police too: its grammar takes the same
+// list and rejects a value only in analysis, which parseResetOptions does.
 //
 // Option names are PG's ColLabel, so a reserved word is a name here too
 // (`EXPLAIN (ANALYZE)`, COPY's `NULL '…'`). A word value may also be reserved
 // (`= on`), and `true`/`false` are read as booleans, as they are everywhere.
 // A list whose entries are not parenthesised (CREATE DATABASE's `WITH OWNER = x
-// TEMPLATE t0`) can reuse `relationOption`, the single entry — all but its
+// TEMPLATE t0`) reads one entry at a time with `optionEntry` — all but its
 // two-word `CONNECTION LIMIT`, which PG's grammar special-cases too.
 function optionName(ctx: ParseContext<SqlTokenType>): string {
   const tok = ctx.peek();
@@ -6531,15 +6813,34 @@ function optionScalar(ctx: ParseContext<SqlTokenType>): RelationOptionScalar {
   return ctx.croak(`Expected an option value but found ${describeFound(tok)}`);
 }
 
-function optionValue(ctx: ParseContext<SqlTokenType>): RelationOptionValue {
+// Which list an entry belongs to, as flags. PG has a list nonterminal per
+// kind: reloptions take a `namespace.` and need `=` before a value; definition
+// lists (publications, subscriptions, a constraint's index parameters) the
+// same without the namespace; utility options (VACUUM, EXPLAIN, …) and COPY's
+// forbid the `=`; only COPY takes `*` without one and a list of words. A
+// database option keeps the loosest shape.
+const OPT_NS = 1;
+const OPT_EQ = 2;
+const OPT_NO_EQ = 4;
+const OPT_STAR = 8;
+const OPT_LIST = 16;
+const OPT_WORD_LIST = 32;
+const OPT_CONSTRAINT = 64;
+const DEFINITION = OPT_EQ | OPT_STAR;
+
+function optionValue(ctx: ParseContext<SqlTokenType>, kind: number): RelationOptionValue {
   const start = ctx.position();
-  if (ctx.is("op", "*")) {
+  if (kind & OPT_STAR && ctx.is("op", "*")) {
     ctx.next();
     return { kind: "star", table: null, span: ctx.spanFrom(start) };
   }
-  if (ctx.eat("punc", "(") !== null) {
+  if (kind & (OPT_LIST | OPT_WORD_LIST) && ctx.eat("punc", "(") !== null) {
     const items: RelationOptionScalar[] = [];
     do {
+      // COPY's list items are PG's opt_boolean_or_string: no numbers.
+      if (kind & OPT_WORD_LIST && !ctx.is("ident") && !ctx.is("qident") && !ctx.is("string")) {
+        croakExpected(ctx, "a word or string");
+      }
       items.push(optionScalar(ctx));
     } while (ctx.eat("punc", ",") !== null);
     expectClose(ctx);
@@ -6548,33 +6849,49 @@ function optionValue(ctx: ParseContext<SqlTokenType>): RelationOptionValue {
   return optionScalar(ctx);
 }
 
-const relationOption = custom<RelationOption, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    const first = optionName(ctx);
-    const namespace = ctx.eat("punc", ".") !== null ? first : null;
-    const name = namespace !== null ? optionName(ctx) : first;
-    // With `=` a value must follow; without it, one does unless the entry ends.
-    const hasEq = ctx.eat("op", "=") !== null;
-    const value = hasEq || !(ctx.is("punc", ",") || ctx.is("punc", ")")) ? optionValue(ctx) : null;
-    return { ...(namespace !== null && { namespace }), name, value, span: ctx.spanFrom(start) };
-  },
-  { expected: "an option name", first: [{ type: "ident" }, { type: "qident" }] },
-);
+function optionEntry(ctx: ParseContext<SqlTokenType>, kind: number): RelationOption {
+  const start = ctx.position();
+  const first = optionName(ctx);
+  let namespace: string | null = null;
+  let name = first;
+  if (kind & (OPT_NS | OPT_CONSTRAINT) && ctx.eat("punc", ".") !== null) {
+    namespace = first;
+    name = optionName(ctx);
+    if (kind & OPT_CONSTRAINT) {
+      ctx.croak(
+        `a constraint's index parameters take no namespace, but found "${first}.${name}"`,
+        start,
+        ctx.lastEnd(),
+      );
+    }
+  }
+  // With `=` a value must follow; without it, one does unless the entry ends
+  // (and a list that needs the `=` ends there).
+  const hasEq = !(kind & OPT_NO_EQ) && ctx.eat("op", "=") !== null;
+  const ends = ctx.is("punc", ",") || ctx.is("punc", ")");
+  if (!hasEq && !ends && kind & OPT_EQ) croakExpected(ctx, `"=", "," or ")"`);
+  const value = hasEq || !ends ? optionValue(ctx, kind) : null;
+  return { ...(namespace !== null && { namespace }), name, value, span: ctx.spanFrom(start) };
+}
 
-const relationOptions = custom<RelationOption[], SqlTokenType>(
-  (ctx) => {
-    if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
-    ctx.next(); // "("
-    const options: RelationOption[] = [];
-    do {
-      options.push(ctx.parse(relationOption));
-    } while (ctx.eat("punc", ",") !== null);
-    expectClose(ctx);
-    return options;
-  },
-  { expected: '"("', first: [{ type: "punc", value: "(" }] },
-);
+const optionList = (kind: number) =>
+  custom<RelationOption[], SqlTokenType>(
+    (ctx) => {
+      expectPunc(ctx, "(");
+      const options: RelationOption[] = [];
+      do {
+        options.push(optionEntry(ctx, kind));
+      } while (ctx.eat("punc", ",") !== null);
+      expectClose(ctx);
+      return options;
+    },
+    { expected: '"("', first: [{ type: "punc", value: "(" }] },
+  );
+const relationOptions = optionList(OPT_NS | DEFINITION);
+const definitionOptions = optionList(DEFINITION);
+const utilityOptions = optionList(OPT_NO_EQ);
+const copyOptions = optionList(OPT_NO_EQ | OPT_STAR | OPT_WORD_LIST);
+const constraintOptions = optionList(DEFINITION | OPT_CONSTRAINT);
 
 // The storage clauses, in the fixed order PG's CreateStmt gives them: `[USING
 // method] [WITH (option, …) | WITHOUT OIDS] [ON COMMIT {PRESERVE ROWS | DELETE
@@ -6693,6 +7010,7 @@ function isBareFuncExpr(expr: Expr, castCall: boolean): boolean {
 // ON CONFLICT's arbiter elements share this reader, under their own `what`.
 function partitionKey(ctx: ParseContext<SqlTokenType>, what = "a partition key"): PartitionKey {
   const start = ctx.position();
+  elementLead = ctx.peek();
   let expr: Expr;
   let collate: string[] | null = null;
   if (ctx.is("punc", "(")) {
@@ -6725,8 +7043,7 @@ function parsePartitionBy(ctx: ParseContext<SqlTokenType>): Pick<TableClauses, "
   const start = ctx.position();
   ctx.parse(kwseq("partition", "by"));
   const strategy = partitionStrategy(ctx);
-  if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
-  ctx.next(); // "("
+  expectPunc(ctx, "(");
   const keys: PartitionKey[] = [];
   do {
     keys.push(partitionKey(ctx));
@@ -6743,8 +7060,7 @@ function parsePartitionBy(ctx: ParseContext<SqlTokenType>): Pick<TableClauses, "
 // them: as a one-part column reference, recognised by name afterwards. As in
 // PG's validateInfiniteBounds, only the same word may follow either one.
 function rangeDatums(ctx: ParseContext<SqlTokenType>): PartitionRangeDatum[] {
-  if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
-  ctx.next(); // "("
+  expectPunc(ctx, "(");
   const datums: PartitionRangeDatum[] = [];
   do {
     const e = ctx.parse(expression);
@@ -6761,41 +7077,45 @@ function rangeDatums(ctx: ParseContext<SqlTokenType>): PartitionRangeDatum[] {
   return datums;
 }
 
-// `WITH (MODULUS n, REMAINDER m)` — read as a generic option list, then held to
-// what PG's PartitionBoundSpec action enforces for a hash bound: both names,
-// each once, nothing else. The value checks, `remainder < modulus` among them, are PG's
-// analysis-time ones; with no analysis pass, this is the only place they can be
-// made. PG takes each value as an unsigned int4 literal; only each number's
-// `value` is checked here, so `4.0` and `4e0` pass for 4, but the int4 range holds.
+// `WITH (MODULUS n, REMAINDER m)` — PG's hash_partbound: each entry a name and
+// an unsigned integer constant (Iconst, so no sign, fraction or exponent),
+// held to what PG's PartitionBoundSpec action enforces: both names, each once,
+// nothing else. The value checks, `remainder < modulus` among them, are PG's
+// analysis-time ones; with no analysis pass, this is the only place they can
+// be made.
 const INT4_MAX = 2 ** 31 - 1;
 
 function hashBound(ctx: ParseContext<SqlTokenType>, start: Position): PartitionBound {
-  const options = ctx.parse(relationOptions);
+  expectPunc(ctx, "(");
   const seen: { modulus?: number; remainder?: number } = {};
-  for (const opt of options) {
-    const label = opt.namespace !== undefined ? `${opt.namespace}.${opt.name}` : opt.name;
-    if (opt.namespace !== undefined || (opt.name !== "modulus" && opt.name !== "remainder")) {
-      return ctx.croak(`unrecognized hash partition bound specification "${label}"`, opt.span.start, opt.span.end);
+  do {
+    const entry = ctx.position();
+    const name = optionName(ctx);
+    if (name !== "modulus" && name !== "remainder") {
+      return ctx.croak(`unrecognized hash partition bound specification "${name}"`, entry, ctx.lastEnd());
     }
-    if (seen[opt.name] !== undefined) {
-      return ctx.croak(`${opt.name} for hash partition provided more than once`, opt.span.start, opt.span.end);
+    if (seen[name] !== undefined) {
+      return ctx.croak(`${name} for hash partition provided more than once`, entry, ctx.lastEnd());
     }
-    const value = opt.value?.kind === "number" ? opt.value.value : null;
+    const tok = ctx.peek();
     // What stands in for PG's Iconst syntax is checked here, in source order;
     // a zero modulus is an analysis-time error, so it waits for the loop's end.
-    if (value === null || !Number.isInteger(value) || value < 0) {
-      const bound = opt.name === "modulus" ? "greater than zero" : "greater than or equal to zero";
+    if (tok?.type !== "number" || !INTEGER_LITERAL.test(tok.value)) {
+      const bound = name === "modulus" ? "greater than zero" : "greater than or equal to zero";
       return ctx.croak(
-        `${opt.name} for hash partition must be an integer value ${bound}`,
-        opt.span.start,
-        opt.span.end,
+        `${name} for hash partition must be an integer value ${bound}`,
+        entry,
+        tok?.position.end ?? ctx.lastEnd(),
       );
     }
+    ctx.next();
+    const value = Number(tok.value);
     if (value > INT4_MAX) {
-      return ctx.croak(`${opt.name} for hash partition is out of range for type integer`, opt.span.start, opt.span.end);
+      return ctx.croak(`${name} for hash partition is out of range for type integer`, entry, ctx.lastEnd());
     }
-    seen[opt.name] = value + 0; // `-0` is 0
-  }
+    seen[name] = value;
+  } while (ctx.eat("punc", ",") !== null);
+  expectClose(ctx);
   for (const key of ["modulus", "remainder"] as const) {
     if (seen[key] === undefined) ctx.croak(`${key} for hash partition must be specified`, start, ctx.lastEnd());
   }
@@ -6814,12 +7134,11 @@ function parsePartitionBound(ctx: ParseContext<SqlTokenType>): PartitionBound {
   const start = ctx.position();
   if (ctx.eat("ident", "default") !== null) return { kind: "default", span: ctx.spanFrom(start) };
   if (!ctx.is("ident", "for")) {
-    return ctx.croak(`Expected ${quoteList(["for values", "default"])} but found ${describeFound(ctx.peek())}`);
+    return croakExpected(ctx, quoteList(["for values", "default"]));
   }
   ctx.parse(kwseq("for", "values"));
   if (ctx.eat("ident", "in") !== null) {
-    if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
-    ctx.next(); // "("
+    expectPunc(ctx, "(");
     const values: Expr[] = [];
     do {
       values.push(ctx.parse(expression));
@@ -6833,7 +7152,7 @@ function parsePartitionBound(ctx: ParseContext<SqlTokenType>): PartitionBound {
     return { kind: "range", from, to: rangeDatums(ctx), span: ctx.spanFrom(start) };
   }
   if (ctx.eat("ident", "with") !== null) return hashBound(ctx, start);
-  return ctx.croak(`Expected ${quoteList(["in", "from", "with"])} but found ${describeFound(ctx.peek())}`);
+  return croakExpected(ctx, quoteList(["in", "from", "with"]));
 }
 
 // A `PARTITION OF` element: a table constraint, or a column the parent already
@@ -6879,8 +7198,7 @@ function parseTableClauses(ctx: ParseContext<SqlTokenType>): TableClauses {
 // `[INHERITS (parent, …)]`, which CREATE FOREIGN TABLE takes too.
 function parseInherits(ctx: ParseContext<SqlTokenType>): Pick<TableClauses, "inherits"> {
   if (ctx.eat("ident", "inherits") === null) return {};
-  if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
-  ctx.next(); // "("
+  expectPunc(ctx, "(");
   const parents: string[][] = [];
   do {
     parents.push(ctx.parse(qualName));
@@ -6919,7 +7237,7 @@ function createTableRest(ctx: ParseContext<SqlTokenType>, start: Position, modif
   ctx.parse(kw("table"));
   // attempt() so a typo'd `IF NOT EXIST` backtracks to try a table name rather
   // than hard-committing — the vector the farthest-failure test exploits.
-  const ifNotExists = ctx.parse(optional(attempt(kwseq("if", "not", "exists")))) !== null;
+  const ifNotExists = ctx.parse(ifNotExistsWords) !== null;
   const name = ctx.parse(qualName);
   // `CREATE TABLE name [storage clauses] AS query [WITH [NO] DATA]`. A storage
   // clause straight after the name can only lead into AS: the classic form
@@ -7028,6 +7346,7 @@ const nullsPosition = oneOf(kw("first"), kw("last")).map((n) => n.value as "firs
 // `(c) COLLATE "C"` is not.
 function parseElementExpr(ctx: ParseContext<SqlTokenType>): { expr: Expr; wholly: boolean } {
   let close: Position | null = null;
+  elementLead = ctx.peek();
   if (ctx.is("punc", "(")) {
     for (let i = 0, depth = 0; ; i++) {
       const t = ctx.peekAhead(i);
@@ -7084,6 +7403,16 @@ const indexColumn = custom<IndexColumn, SqlTokenType>(
 );
 const indexColumns = delimited(P("("), P(")"), P(","), indexColumn, { interleaved: true });
 
+const ifNotExistsWords = optional(attempt(kwseq("if", "not", "exists")));
+const optionalIndexName = optional(attempt(nameWord));
+const indexHead = custom<{ ifNotExists: boolean; name: string | null }, SqlTokenType>(
+  (ctx) => {
+    const ifNotExists = ctx.parse(ifNotExistsWords) !== null;
+    return { ifNotExists, name: ifNotExists ? ctx.parse(nameWord) : ctx.parse(optionalIndexName) };
+  },
+  { expected: nameWord.expected(), first: nameWord.first() },
+);
+
 const createIndexRest = seq(
   field(
     "unique",
@@ -7094,15 +7423,12 @@ const createIndexRest = seq(
     "concurrently",
     optional(kw("concurrently")).map((x) => x !== null),
   ),
-  // `IF NOT EXISTS` precedes the (still optional) index name. attempt() so a
-  // typo'd `IF NOT EXIST` backtracks to try a name/ON instead of hard-committing.
-  field(
-    "ifNotExists",
-    optional(attempt(kwseq("if", "not", "exists"))).map((x) => x !== null),
-  ),
-  // The index name is optional; `attempt` lets it backtrack when `on` follows
-  // instead (an `on` ident matches the type-only first set but is reserved).
-  field("name", optional(attempt(nameWord))),
+  // `IF NOT EXISTS` precedes the index name, which PG then requires; without
+  // it the name is optional. attempt() so a typo'd `IF NOT EXIST` backtracks to
+  // try a name/ON instead of hard-committing, and so an optional name
+  // backtracks when `on` follows (an `on` ident matches the type-only first set
+  // but is reserved).
+  field("head", indexHead),
   skip(kw("on")),
   // PG's relation_expr: `[ONLY] name [*]` or `ONLY (name)`. lazy() because the
   // rule is defined further down.
@@ -7124,7 +7450,19 @@ const createIndexRest = seq(
   field("where", optional(seq(skip(kw("where")), field("e", expression)).map((s) => s.e))),
 ).map(
   (
-    { unique, concurrently, ifNotExists, name, table, using, columns, include, nulls, options, tablespace, where },
+    {
+      unique,
+      concurrently,
+      head: { ifNotExists, name },
+      table,
+      using,
+      columns,
+      include,
+      nulls,
+      options,
+      tablespace,
+      where,
+    },
     span,
   ): Stmt => ({
     kind: "createIndex",
@@ -7173,48 +7511,44 @@ const compositeTypeAttrs = delimited(
 // `( name = value, … )` — the option list of a RANGE type. Entered on the `(`;
 // each value is a (possibly qualified) name / type on the right of the `=`.
 function parseRangeOptions(ctx: ParseContext<SqlTokenType>): RangeOption[] {
-  if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
-  ctx.next(); // "("
+  expectPunc(ctx, "(");
   const options: RangeOption[] = [];
   do {
     const name = ctx.parse(nameWord);
-    if (ctx.eat("op", "=") === null) ctx.croak(`Expected "=" but found ${describeFound(ctx.peek())}`);
+    if (ctx.eat("op", "=") === null) croakExpected(ctx, `"="`);
     options.push({ name, value: ctx.parse(qualName) });
   } while (ctx.eat("punc", ",") !== null);
   expectClose(ctx);
   return options;
 }
 
-const createTypeRest = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("type"));
-    const name = ctx.parse(qualName);
-    // `( definition )` is a base type; nothing at all, a shell type.
-    if (ctx.is("punc", "(")) {
-      return { kind: "createType", form: "base", name, definition: parseDefinition(ctx), span: ctx.spanFrom(start) };
-    }
-    if (ctx.peek() === null || ctx.is("punc", ";")) {
-      return { kind: "createType", form: "shell", name, span: ctx.spanFrom(start) };
-    }
-    ctx.parse(kw("as"));
-    if (ctx.eat("ident", "enum") !== null) {
-      return { kind: "createType", form: "enum", name, values: ctx.parse(enumValues), span: ctx.spanFrom(start) };
-    }
-    if (ctx.eat("ident", "range") !== null) {
-      return { kind: "createType", form: "range", name, options: parseRangeOptions(ctx), span: ctx.spanFrom(start) };
-    }
-    // `AS ( field type [COLLATE collation], … )` — a composite type.
-    return {
-      kind: "createType",
-      form: "composite",
-      name,
-      attributes: ctx.parse(compositeTypeAttrs),
-      span: ctx.spanFrom(start),
-    };
-  },
-  { expected: '"type"', first: [{ type: "ident", value: "type" }] },
-);
+const createTypeRest = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("type"));
+  const name = ctx.parse(qualName);
+  // `( definition )` is a base type; nothing at all, a shell type.
+  if (ctx.is("punc", "(")) {
+    return { kind: "createType", form: "base", name, definition: parseDefinition(ctx), span: ctx.spanFrom(start) };
+  }
+  if (ctx.peek() === null || ctx.is("punc", ";")) {
+    return { kind: "createType", form: "shell", name, span: ctx.spanFrom(start) };
+  }
+  ctx.parse(kw("as"));
+  if (ctx.eat("ident", "enum") !== null) {
+    return { kind: "createType", form: "enum", name, values: ctx.parse(enumValues), span: ctx.spanFrom(start) };
+  }
+  if (ctx.eat("ident", "range") !== null) {
+    return { kind: "createType", form: "range", name, options: parseRangeOptions(ctx), span: ctx.spanFrom(start) };
+  }
+  // `AS ( field type [COLLATE collation], … )` — a composite type.
+  return {
+    kind: "createType",
+    form: "composite",
+    name,
+    attributes: ctx.parse(compositeTypeAttrs),
+    span: ctx.spanFrom(start),
+  };
+}, leadWord("type"));
 
 // CREATE SEQUENCE options: a repeatable, order-free list. Numeric operands are
 // full expressions (so `MINVALUE -100` / `INCREMENT BY -1` parse); the flag and
@@ -7284,16 +7618,13 @@ function parseRestartValue(ctx: ParseContext<SqlTokenType>): Extract<SequenceOpt
   return { kind: "restart", value: hasValue ? ctx.parse(expression) : null };
 }
 
-const createSequenceRest = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("sequence"));
-    const ifNotExists = ctx.parse(optional(attempt(kwseq("if", "not", "exists")))) !== null;
-    const name = ctx.parse(qualName);
-    return { kind: "createSequence", ifNotExists, name, options: parseSequenceOptions(ctx), span: ctx.spanFrom(start) };
-  },
-  { expected: '"sequence"', first: [{ type: "ident", value: "sequence" }] },
-);
+const createSequenceRest = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("sequence"));
+  const ifNotExists = ctx.parse(ifNotExistsWords) !== null;
+  const name = ctx.parse(qualName);
+  return { kind: "createSequence", ifNotExists, name, options: parseSequenceOptions(ctx), span: ctx.spanFrom(start) };
+}, leadWord("sequence"));
 
 // CREATE DOMAIN constraints: DEFAULT / COLLATE (never named) and the optionally
 // `CONSTRAINT name`-prefixed NOT NULL / NULL / CHECK. All words stay unreserved.
@@ -7311,7 +7642,7 @@ function parseDomainConstraints(ctx: ParseContext<SqlTokenType>): DomainConstrai
       constraints.push({ kind: "check", name, expr: ctx.parse(parenExpr) });
     } else if (name !== null) {
       // A `CONSTRAINT name` must be followed by NOT NULL / NULL / CHECK.
-      return ctx.croak(`Expected "not", "null" or "check" but found ${describeFound(ctx.peek())}`);
+      return croakExpected(ctx, `"not", "null" or "check"`);
     } else if (ctx.eat("ident", "default") !== null) {
       constraints.push({ kind: "default", expr: ctx.parse(bExpression) });
     } else if (ctx.eat("ident", "collate") !== null) {
@@ -7323,23 +7654,20 @@ function parseDomainConstraints(ctx: ParseContext<SqlTokenType>): DomainConstrai
   return constraints;
 }
 
-const createDomainRest = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("domain"));
-    const name = ctx.parse(qualName);
-    ctx.eat("ident", "as"); // optional AS
-    const dataType = ctx.parse(typeRef);
-    return {
-      kind: "createDomain",
-      name,
-      dataType,
-      constraints: parseDomainConstraints(ctx),
-      span: ctx.spanFrom(start),
-    };
-  },
-  { expected: '"domain"', first: [{ type: "ident", value: "domain" }] },
-);
+const createDomainRest = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("domain"));
+  const name = ctx.parse(qualName);
+  ctx.eat("ident", "as"); // optional AS
+  const dataType = ctx.parse(typeRef);
+  return {
+    kind: "createDomain",
+    name,
+    dataType,
+    constraints: parseDomainConstraints(ctx),
+    span: ctx.spanFrom(start),
+  };
+}, leadWord("domain"));
 
 // The handlers below parse their own lead word and span from it, as the three
 // above do. None takes `IF NOT EXISTS` by attempt(): DATABASE and TABLESPACE
@@ -7368,17 +7696,16 @@ function parseRoleSpec(ctx: ParseContext<SqlTokenType>): RoleName {
   return tok?.type === "qident" && ROLE_KEYWORDS.has(name) ? { name: name as QuotedRole["name"], quoted: true } : name;
 }
 
-// One CREATE DATABASE option: the entry `relationOption` parses inside a
-// parenthesised `WITH (…)` list, or PG's two-word `CONNECTION LIMIT [=] n`,
-// which it cannot (see optionName). Reusing the entry takes its shape whole, so
-// the namespace form and the `*` and list values pass here too, as PG's grammar
-// would not have them; one shape for every list is the trade relationOption
-// already makes. So is a lone `CONNECTION = n`, read as an ordinary option
-// named `connection`. The list has no delimiter, so it runs while a name leads:
-// an unreserved word or a quoted one, as PG's own option names are IDENT bar a
-// few — and bar the words that lead ALTER DATABASE's other actions, which are
-// keywords to PG and never an option's name. OWNER is an option name, but never
-// before TO, which is reserved and so no value.
+// One CREATE DATABASE option: an `optionEntry` of the loosest kind, or PG's
+// two-word `CONNECTION LIMIT [=] n`, which it cannot read (see optionName). The
+// loose kind lets the namespace form and the `*` and list values pass here,
+// though PG's createdb_opt_item would not have them, and so does a lone
+// `CONNECTION = n`, read as an ordinary option named `connection`. The list has
+// no delimiter, so it runs while a name leads: an unreserved word or a quoted
+// one, as PG's own option names are IDENT bar a few — and bar the words that
+// lead ALTER DATABASE's other actions, which are keywords to PG and never an
+// option's name. OWNER is an option name, but never before TO, which is
+// reserved and so no value.
 export const DATABASE_ACTION_WORDS: ReadonlySet<string> = new Set(["rename", "set", "reset", "refresh"]);
 function isDatabaseOptionStart(ctx: ParseContext<SqlTokenType>): boolean {
   const tok = ctx.peek();
@@ -7390,10 +7717,10 @@ function parseDatabaseOption(ctx: ParseContext<SqlTokenType>): RelationOption {
   const next = ctx.peekAhead(1);
   if (ctx.is("ident", "owner") && isWordAhead(ctx, 1, "to")) {
     ctx.next(); // OWNER
-    return ctx.croak(`Expected an option value but found ${describeFound(ctx.peek())}`);
+    return croakExpected(ctx, `an option value`);
   }
   if (!(ctx.is("ident", "connection") && next?.type === "ident" && next.value === "limit")) {
-    return ctx.parse(relationOption);
+    return optionEntry(ctx, OPT_NS | OPT_STAR | OPT_LIST);
   }
   const start = ctx.position();
   ctx.parse(kwseq("connection", "limit"));
@@ -7447,7 +7774,7 @@ function parseSchemaElement(ctx: ParseContext<SqlTokenType>): Stmt {
   const unloggedTarget = () => ["table", "view", "recursive"].some((word) => isWordAhead(ctx, 1, word));
   if (!orReplace && ctx.is("ident", "unlogged") && !unloggedTarget()) {
     ctx.next(); // UNLOGGED
-    return ctx.croak(`Expected "table" but found ${describeFound(ctx.peek())}`);
+    return croakExpected(ctx, `"table"`);
   }
   const element =
     createUnmappedTarget(ctx, start, orReplace) ?? parseMappedSchemaElement(ctx, start, tailStart, orReplace);
@@ -7576,12 +7903,14 @@ function parseSignedInt(ctx: ParseContext<SqlTokenType>, what = "an integer"): n
 // `null` and `user`, reserved already); the list has no delimiter, so it simply
 // runs until a word leads no option. PG's legacy spellings `IN GROUP` and
 // `USER` read as `IN ROLE` and `ROLE`; its SYSID is not taken. With `alter`,
-// the membership options (IN ROLE, ROLE, USER, ADMIN) lead none: ALTER ROLE
-// takes none of them in PG bar an undocumented USER, which is not taken here.
+// the membership options IN ROLE, ROLE and ADMIN lead none: ALTER ROLE takes
+// none of them in PG, bar an undocumented USER, read as the same `role` option.
 const MEMBERSHIP_OPTIONS: ReadonlySet<string> = new Set(["in", "role", "user", "admin"]);
 function parseRoleOption(ctx: ParseContext<SqlTokenType>, alter = false): RoleOption | null {
   const tok = ctx.peek();
-  if (tok === null || tok.type !== "ident" || (alter && MEMBERSHIP_OPTIONS.has(tok.value))) return null;
+  if (tok === null || tok.type !== "ident" || (alter && MEMBERSHIP_OPTIONS.has(tok.value) && tok.value !== "user")) {
+    return null;
+  }
   const flag = tok.value.startsWith("no") ? tok.value.slice(2) : tok.value;
   if (ROLE_FLAGS.has(flag)) {
     ctx.next();
@@ -7604,7 +7933,7 @@ function parseRoleOption(ctx: ParseContext<SqlTokenType>, alter = false): RoleOp
     case "in":
       ctx.next();
       if (ctx.eat("ident", "role") === null && ctx.eat("ident", "group") === null) {
-        return ctx.croak(`Expected ${quoteList(["role", "group"])} but found ${describeFound(ctx.peek())}`);
+        return croakExpected(ctx, quoteList(["role", "group"]));
       }
       return { kind: "inRole", roles: commaList(ctx, parseRoleSpec) };
     case "role":
@@ -7670,7 +7999,7 @@ function parseViewBody(
   modifiers: string[] = [],
   recursive = false,
 ): Stmt {
-  const ifNotExists = materialized && ctx.parse(optional(attempt(kwseq("if", "not", "exists")))) !== null;
+  const ifNotExists = materialized && ctx.parse(ifNotExistsWords) !== null;
   const name = ctx.parse(qualName);
   const columns = recursive ? parseColumnNames(ctx) : ctx.is("punc", "(") ? ctx.parse(columnList) : null;
   const accessMethod = materialized && ctx.eat("ident", "using") !== null ? ctx.parse(nameWord) : null;
@@ -7761,6 +8090,8 @@ function parseFunctionArg(ctx: ParseContext<SqlTokenType>, allowDefault = true):
     n2 !== null &&
     (n2.type === "ident" || n2.type === "qident") &&
     !(c2.type === "ident" && c2.value === "setof") &&
+    // An ordered-set signature's ORDER BY (reserved, so no type) ends the argument.
+    !(n2.type === "ident" && n2.value === "order" && isWordAhead(ctx, 2, "by")) &&
     !startsMultiWordType(ctx, c2)
   ) {
     name = ctx.parse(nameWord);
@@ -7814,7 +8145,7 @@ function parseFunctionReturns(ctx: ParseContext<SqlTokenType>): FunctionReturns 
 function parseSecurityKind(ctx: ParseContext<SqlTokenType>): boolean {
   if (ctx.eat("ident", "definer") !== null) return true;
   if (ctx.eat("ident", "invoker") !== null) return false;
-  return ctx.croak(`Expected "definer" or "invoker" but found ${describeFound(ctx.peek())}`);
+  return croakExpected(ctx, `"definer" or "invoker"`);
 }
 
 // --- configuration parameters (SET / SHOW / RESET, and a routine's SET) ---
@@ -7829,10 +8160,9 @@ const isWordAhead = (ctx: ParseContext<SqlTokenType>, n: number, value: string):
   return tok !== null && tok.type === "ident" && tok.value === value;
 };
 
-// The words RESERVED holds that PG does not reserve (its type_func_name
-// keywords, plus SET and VALUES), so PG's NonReservedWord still admits them as
-// a SET value.
-export const CONFIG_VALUE_WORDS: ReadonlySet<string> = new Set([
+// The type_func_name keywords RESERVED holds: PG takes them as a routine's
+// unqualified name (type_function_name), which funcName reads.
+const TYPE_FUNC_NAME_WORDS: readonly string[] = [
   "cross",
   "full",
   "inner",
@@ -7842,10 +8172,13 @@ export const CONFIG_VALUE_WORDS: ReadonlySet<string> = new Set([
   "like",
   "natural",
   "right",
-  "set",
   "tablesample",
-  "values",
-]);
+];
+const FUNC_NAME_WORDS: ReadonlySet<string> = new Set(TYPE_FUNC_NAME_WORDS);
+// The words RESERVED holds that PG does not reserve (its type_func_name
+// keywords, plus SET and VALUES), so PG's NonReservedWord still admits them as
+// a SET value.
+export const CONFIG_VALUE_WORDS: ReadonlySet<string> = new Set([...TYPE_FUNC_NAME_WORDS, "set", "values"]);
 
 // PG reserved words RESERVED lacks, kept out of a SET value.
 export const CONFIG_RESERVED_WORDS: ReadonlySet<string> = new Set(["current_catalog", "system_user"]);
@@ -7892,28 +8225,33 @@ function configNumber(ctx: ParseContext<SqlTokenType>): Expr | null {
 // TRUE / FALSE, or a word. Never a general expression: PG rejects `SET x = 1 +
 // 2` and `SET x = a.b`.
 const varValue = (ctx: ParseContext<SqlTokenType>): Expr =>
-  configNumber(ctx) ??
-  configWordOrString(ctx, "value") ??
-  ctx.croak(`Expected a parameter value but found ${describeFound(ctx.peek())}`);
+  configNumber(ctx) ?? configWordOrString(ctx, "value") ?? croakExpected(ctx, `a parameter value`);
 
 // The value of SET ROLE and SET SESSION AUTHORIZATION.
 const configWord = (ctx: ParseContext<SqlTokenType>): Expr =>
-  configWordOrString(ctx, "word") ?? ctx.croak(`Expected a name or a string but found ${describeFound(ctx.peek())}`);
+  configWordOrString(ctx, "word") ?? croakExpected(ctx, `a name or a string`);
 
 // A bare string, for the forms PG writes as `Sconst`.
 const configString = (ctx: ParseContext<SqlTokenType>): Expr => {
-  if (!ctx.is("string")) return ctx.croak(`Expected a string but found ${describeFound(ctx.peek())}`);
+  if (!ctx.is("string")) return croakExpected(ctx, `a string`);
   return ctx.parse(stringLit);
 };
 
 // The value of `SET TIME ZONE`, PG's zone_value: LOCAL and DEFAULT (both mean
-// the default, so both → "default"), `INTERVAL 'value' [HOUR [TO MINUTE]]`, or
-// a number, string or word. (The `INTERVAL(p) 'value'` spelling is not parsed.)
-// The interval goes through columnRef's INTERVAL-literal branch, which an
-// `interval` followed by a string always takes.
+// the default, so both → "default"), `INTERVAL 'value' [HOUR [TO MINUTE]]`,
+// `INTERVAL(p) 'value'` (no fields after it, as in PG), or a number, string or
+// word. The interval goes through columnRef's INTERVAL-literal branch, which an
+// `interval` followed by a string, or by `(p)` and a string, always takes.
 function zoneValue(ctx: ParseContext<SqlTokenType>): Expr[] | "default" {
   if (ctx.eat("ident", "local") !== null || ctx.eat("ident", "default") !== null) return "default";
-  if (ctx.is("ident", "interval") && ctx.peekAhead(1)?.type === "string") {
+  // `INTERVAL 'value' [fields]` or `INTERVAL(p) 'value'`, PG's zone_value.
+  const tok1 = ctx.peekAhead(1);
+  const precisionFirst =
+    isPuncToken(tok1, "(") && ctx.peekAhead(2)?.type === "number" && isPuncToken(ctx.peekAhead(3), ")");
+  if (
+    ctx.is("ident", "interval") &&
+    (tok1?.type === "string" || (precisionFirst && ctx.peekAhead(4)?.type === "string"))
+  ) {
     const start = ctx.position();
     const interval = ctx.parse(columnRef);
     if (interval.kind === "interval" && interval.fields !== undefined && !/^hour( to minute)?$/.test(interval.fields)) {
@@ -7925,7 +8263,7 @@ function zoneValue(ctx: ParseContext<SqlTokenType>): Expr[] | "default" {
     return [interval];
   }
   const value = configNumber(ctx) ?? configWordOrString(ctx, "zone");
-  return value !== null ? [value] : ctx.croak(`Expected a time zone but found ${describeFound(ctx.peek())}`);
+  return value !== null ? [value] : croakExpected(ctx, `a time zone`);
 }
 
 // Whether the token after the current one (or after the one `at` tokens on) is
@@ -8025,7 +8363,7 @@ function parseConfigSet(ctx: ParseContext<SqlTokenType>): ConfigSet {
     return { name, values: "fromCurrent", ...marker };
   }
   if (ctx.eat("op", "=") === null && ctx.eat("ident", "to") === null) {
-    ctx.croak(`Expected "to" or "=" but found ${describeFound(ctx.peek())}`);
+    croakExpected(ctx, `"to" or "="`);
   }
   if (ctx.eat("ident", "default") !== null) return { name, values: "default", ...marker };
   return { name, values: commaList(ctx, varValue), ...marker };
@@ -8124,7 +8462,7 @@ function parseFunctionOptions(ctx: ParseContext<SqlTokenType>, only?: ReadonlySe
             ? "restricted"
             : ctx.eat("ident", "safe")
               ? "safe"
-              : ctx.croak(`Expected "unsafe", "restricted" or "safe" but found ${describeFound(ctx.peek())}`);
+              : croakExpected(ctx, `"unsafe", "restricted" or "safe"`);
         options.push({ kind: "parallel", value });
         break;
       }
@@ -8140,12 +8478,31 @@ function parseFunctionOptions(ctx: ParseContext<SqlTokenType>, only?: ReadonlySe
         ctx.next();
         options.push({ kind: "window" });
         break;
+      case "support":
+        ctx.next();
+        options.push({ kind: "support", name: ctx.parse(handlerName) });
+        break;
+      case "transform": {
+        ctx.next();
+        const types = commaList(ctx, (c) => {
+          c.parse(kwseq("for", "type"));
+          return c.parse(typeRef);
+        });
+        options.push({ kind: "transform", types });
+        break;
+      }
       case "set": {
         ctx.next();
         const { name, values, generic } = parseConfigSet(ctx);
         const value: FunctionSetValue =
           values === "default" || values === "fromCurrent" ? { kind: values } : { kind: "list", values };
         options.push({ kind: "set", parameter: name, value, ...(generic && { generic }) });
+        break;
+      }
+      case "reset": {
+        ctx.next();
+        const { name, generic } = parseConfigTarget(ctx);
+        options.push({ kind: "reset", parameter: name, ...(generic && { generic }) });
         break;
       }
       default:
@@ -8158,7 +8515,7 @@ function parseFunctionOptions(ctx: ParseContext<SqlTokenType>, only?: ReadonlySe
 // `CREATE [OR REPLACE] FUNCTION` — the `FUNCTION` keyword is consumed by the
 // caller (like `parseViewBody`).
 function parseFunctionBody(ctx: ParseContext<SqlTokenType>, start: Position, orReplace: boolean): Stmt {
-  const name = ctx.parse(qualName);
+  const name = ctx.parse(funcName);
   const args = ctx.parse(functionArgs);
   const returns = parseFunctionReturns(ctx);
   const options = parseFunctionOptions(ctx);
@@ -8175,16 +8532,24 @@ function parseFunctionBody(ctx: ParseContext<SqlTokenType>, start: Position, orR
   };
 }
 
-// The option words of parseFunctionOptions that PG also admits on a procedure
-// (its TRANSFORM and RESET are not parsed for a function either). The rest
+// The option words of parseFunctionOptions that PG also admits on a procedure,
+// TRANSFORM included (SUPPORT is a function's only). The rest
 // (volatility, strictness, COST, ROWS, …) describe a value-returning call, so
 // the loop stops before them and the statement then croaks on the word.
-const PROCEDURE_OPTIONS: ReadonlySet<string> = new Set(["language", "as", "external", "security", "set"]);
+const PROCEDURE_OPTIONS: ReadonlySet<string> = new Set([
+  "language",
+  "as",
+  "external",
+  "security",
+  "set",
+  "reset",
+  "transform",
+]);
 
 // `CREATE [OR REPLACE] PROCEDURE` — `PROCEDURE` consumed by the caller. As
 // FUNCTION's body, with no RETURNS.
 function parseProcedureBody(ctx: ParseContext<SqlTokenType>, start: Position, orReplace: boolean): Stmt {
-  const name = ctx.parse(qualName);
+  const name = ctx.parse(funcName);
   const args = ctx.parse(functionArgs);
   const options = parseFunctionOptions(ctx, PROCEDURE_OPTIONS);
   const body = parseRoutineBody(ctx, options);
@@ -8252,7 +8617,7 @@ function parseAtomicBody(ctx: ParseContext<SqlTokenType>): RoutineBody {
       if (ctx.is("ident", "return")) statements.push(parseRoutineReturn(ctx));
       else if (!ctx.is("ident", "begin") && matchesFirst(ctx.peek(), routineBodyStatement.first())) {
         statements.push(ctx.parse(routineBodyStatement));
-      } else ctx.croak(`Expected "end", "return" or a statement but found ${describeFound(ctx.peek())}`);
+      } else croakExpected(ctx, `"end", "return" or a statement`);
       if (cutShort(ctx)) break;
       ctx.parse(SEMICOLON);
     } catch (error) {
@@ -8299,11 +8664,157 @@ function skipBodyStatement(ctx: ParseContext<SqlTokenType>, level: number): bool
   }
 }
 
+// --- CREATE RULE and CREATE TRANSFORM ---
+
+const RULE_EVENTS = ["select", "insert", "update", "delete"] as const;
+const RULE_ACTION_LEADS = ["select", "values", "table", "with", "insert", "update", "delete", "notify", "("];
+const isQueryNode = (node: Stmt): node is Query =>
+  node.kind === "select" || node.kind === "values" || node.kind === "tableCmd" || node.kind === "setOp";
+
+// The rest of CREATE [OR REPLACE] RULE once RULE is consumed (see CreateRule).
+function parseRuleBody(ctx: ParseContext<SqlTokenType>, start: Position, orReplace: boolean): Stmt {
+  const name = ctx.parse(nameWord);
+  ctx.parse(kwseq("as", "on"));
+  const at = ctx.peek();
+  const event = RULE_EVENTS.find((e) => at?.type === "ident" && at.value === e);
+  if (event === undefined) ctx.croak(`Expected ${quoteList([...RULE_EVENTS])} but found ${describeFound(at)}`);
+  ctx.next(); // the event
+  ctx.parse(kw("to"));
+  const table = ctx.parse(qualName);
+  const where = ctx.eat("ident", "where") !== null ? ctx.parse(expression) : null;
+  ctx.parse(kw("do"));
+  const instead = ctx.eat("ident", "instead") !== null;
+  if (!instead) ctx.eat("ident", "also");
+  let actions: RuleAction[];
+  if (ctx.eat("ident", "nothing") !== null) actions = [];
+  else if (ctx.is("punc", "(")) actions = parseRuleActionList(ctx);
+  else if (!isRuleActionLead(ctx.peek())) {
+    return croakExpected(ctx, quoteList(["nothing", ...RULE_ACTION_LEADS]));
+  } else actions = [parseRuleAction(ctx)];
+  return { kind: "createRule", orReplace, name, event, table, where, instead, actions, span: ctx.spanFrom(start) };
+}
+
+const isRuleActionLead = (tok: Token<SqlTokenType> | null): boolean =>
+  tok !== null &&
+  (tok.type === "ident" ? RULE_ACTION_LEADS.includes(tok.value) : tok.type === "punc" && tok.value === "(");
+
+// One action: NOTIFY, or a query, INSERT, UPDATE or DELETE (each with WITH).
+// MERGE, which dmlStatement also reads, is refused.
+function parseRuleAction(ctx: ParseContext<SqlTokenType>): RuleAction {
+  if (ctx.is("ident", "notify")) return ctx.parse(notifyStmt) as Notify;
+  if (!isRuleActionLead(ctx.peek())) {
+    croakExpected(ctx, quoteList(RULE_ACTION_LEADS));
+  }
+  const start = ctx.position();
+  const node = ctx.parse(dmlStatement);
+  if (node.kind === "merge") ctx.croak("MERGE is not a rule action", start, ctx.lastEnd());
+  return node as RuleAction;
+}
+
+// `( action; … )`: the list reads its own `;`s, empty ones dropped. Under
+// diagnose(), an error in an action is reported and reading resumes after it,
+// resynced by the depth the lexer records in a RULE statement
+// (ruleParenDepth): at the next `;` of the list's own depth, or before its
+// `)`. Without that record (the tracker didn't see the RULE lead), the error
+// is left to the statement's recovery. A one-query list that goes on as a
+// query (`(SELECT 1) UNION SELECT 2`) is that query, as in PG.
+function parseRuleActionList(ctx: ParseContext<SqlTokenType>): RuleAction[] {
+  const open = ctx.next()!; // "("
+  const depth = ruleParenDepth(open);
+  bodyCut = null;
+  const actions: RuleAction[] = [];
+  for (;;) {
+    try {
+      if (ctx.eat("punc", ")") !== null) break;
+      if (ctx.eat("punc", ";") !== null) continue;
+      actions.push(parseRuleAction(ctx));
+      if (!ctx.is("punc", ")") && ctx.eat("punc", ";") === null) {
+        croakExpected(ctx, `";" or ")"`);
+      }
+    } catch (error) {
+      if (!(error instanceof ParseError) || depth === undefined || !ctx.report(error)) throw error;
+      if (!skipRuleAction(ctx, depth)) {
+        bodyCut = ctx.peek() ?? END_OF_INPUT;
+        return actions;
+      }
+    }
+  }
+  const only = actions[0];
+  if (actions.length === 1 && only !== undefined && isQueryNode(only)) {
+    const next = ctx.peek();
+    if (next !== null && next.type === "ident" && QUERY_TAIL_WORDS.has(next.value)) {
+      const intersected = parseSetOpLevel(ctx, INTERSECT_WORDS, (c) => c.parse(selectTerm), only);
+      const body = parseSetOpLevel(ctx, UNION_EXCEPT_WORDS, intersectLevel, intersected);
+      const tail = parseQueryTail(ctx);
+      return [tail === null ? body : insertQueryTail(ctx, body, tail)];
+    }
+  }
+  return actions;
+}
+
+// Skips the rest of a broken action in a rule's list opened at `depth`:
+// through the `;` that ends it, or up to the `)` that closes the list. False
+// when the input runs out first (end of input, or a meta-command line). Lexer
+// errors on the way are reported, as recover() does.
+function skipRuleAction(ctx: ParseContext<SqlTokenType>, depth: number): boolean {
+  for (;;) {
+    let tok: Token<SqlTokenType> | null;
+    try {
+      tok = ctx.peek();
+    } catch (error) {
+      if (!(error instanceof ParseError) || !ctx.report(error)) throw error;
+      continue;
+    }
+    if (tok === null || tok.type === "psqlmeta") return false;
+    if (tok.type === "punc" && tok.value === ")" && ruleParenDepth(tok) === depth) return true;
+    ctx.next();
+    if (tok.type === "punc" && tok.value === ";" && ruleParenDepth(tok) === depth + 1) return true;
+  }
+}
+
+// The rest of CREATE [OR REPLACE] TRANSFORM once TRANSFORM is consumed (see
+// CreateTransform). The second element, if any, is the other direction.
+function parseTransformBody(ctx: ParseContext<SqlTokenType>, start: Position, orReplace: boolean): Stmt {
+  ctx.parse(kw("for"));
+  const type = ctx.parse(typeRef);
+  ctx.parse(kw("language"));
+  const language = ctx.parse(nameWord);
+  ctx.parse(punc("("));
+  const fns: { fromSql?: TransformFunction; toSql?: TransformFunction } = {};
+  let first: "from" | "to" | null = null;
+  do {
+    let dir: "from" | "to";
+    if (first === null) {
+      if (ctx.eat("ident", "from") !== null) dir = "from";
+      else if (ctx.eat("ident", "to") !== null) dir = "to";
+      else return croakExpected(ctx, `"from" or "to"`);
+      first = dir;
+    } else {
+      dir = first === "from" ? "to" : "from";
+      ctx.parse(kw(dir));
+    }
+    ctx.parse(kwseq("sql", "with", "function"));
+    const { name, signature } = ctx.parse(routineRef);
+    fns[dir === "from" ? "fromSql" : "toSql"] = { name, args: signature?.args ?? null };
+  } while (fns.fromSql === undefined || fns.toSql === undefined ? ctx.eat("punc", ",") !== null : false);
+  expectClose(ctx);
+  // FROM before TO, whatever the written order, so both orders are one tree.
+  const { fromSql, toSql } = fns;
+  return {
+    kind: "createTransform",
+    orReplace,
+    type,
+    language,
+    ...(fromSql !== undefined && { fromSql }),
+    ...(toSql !== undefined && { toSql }),
+    span: ctx.spanFrom(start),
+  };
+}
+
 // `( NAME [= value] , … )` — the aggregate definition list. `value` is a type/
 // function-name (typeRef) or a literal (string/number), or null for a bare flag.
 function parseAggregateOptions(ctx: ParseContext<SqlTokenType>): AggregateOption[] {
-  if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
-  ctx.next(); // "("
+  expectPunc(ctx, "(");
   const options: AggregateOption[] = [];
   do {
     const name = ctx.parse(nameWord);
@@ -8324,8 +8835,8 @@ function parseAggregateOptions(ctx: ParseContext<SqlTokenType>): AggregateOption
 // paren is the argument signature (`(*)`, or a type list) UNLESS it opens the
 // legacy single-paren definition list, detected by an `ident =` right after `(`.
 function parseAggregateBody(ctx: ParseContext<SqlTokenType>, start: Position, orReplace: boolean): Stmt {
-  const name = ctx.parse(qualName);
-  if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
+  const name = ctx.parse(funcName);
+  if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
   const legacy =
     ctx.peekAhead(1)?.type === "ident" && ctx.peekAhead(2)?.type === "op" && ctx.peekAhead(2)?.value === "=";
   if (legacy) {
@@ -8339,13 +8850,14 @@ function parseAggregateBody(ctx: ParseContext<SqlTokenType>, start: Position, or
       span: ctx.spanFrom(start),
     };
   }
-  const { star, args } = parseAggregateSignature(ctx);
+  const { star, args, orderBy } = parseAggregateSignature(ctx);
   return {
     kind: "createAggregate",
     orReplace,
     name,
     star,
     args,
+    ...(orderBy !== undefined && { orderBy }),
     options: parseAggregateOptions(ctx),
     span: ctx.spanFrom(start),
   };
@@ -8360,7 +8872,59 @@ function parseAggregateSignature(ctx: ParseContext<SqlTokenType>, args = functio
     expectClose(ctx);
     return { star: true, args: [] };
   }
-  return { star: false, args: ctx.parse(args) };
+  // PG's aggr_args has no empty `()`: an aggregate without arguments is `(*)`.
+  if (ctx.is("punc", "(") && isPuncToken(ctx.peekAhead(1), ")")) {
+    ctx.next(); // "("
+    croakExpected(ctx, `"*" or a function argument`);
+  }
+  if (!hasOrderByAhead(ctx)) return { star: false, args: ctx.parse(args) };
+  return parseOrderedSetSignature(ctx, args === functionArgs);
+}
+
+// Whether the `(…)` at the cursor holds an ORDER BY at its own depth: an
+// ordered-set signature. A plain signature keeps its delimited reader, and so
+// its messages. The scan stops at the list's close.
+function hasOrderByAhead(ctx: ParseContext<SqlTokenType>): boolean {
+  if (!ctx.is("punc", "(")) return false;
+  let depth = 0;
+  for (let i = 0; ; i++) {
+    const tok = ctx.peekAhead(i);
+    if (tok === null || isPuncToken(tok, ";")) return false;
+    if (isPuncToken(tok, "(")) depth++;
+    else if (isPuncToken(tok, ")") && --depth === 0) return false;
+    else if (depth === 1 && tok.type === "ident" && tok.value === "order" && isWordAhead(ctx, i + 1, "by")) return true;
+  }
+}
+
+// `( [arg, …] ORDER BY arg, … )`, PG's aggr_args with ORDER BY. As in PG's
+// makeOrderedSetArgs, a VARIADIC last direct argument needs exactly one
+// VARIADIC aggregated argument. PG also wants the two types equal after
+// normalising names (`int` is `integer`); this reader doesn't normalise, so it
+// leaves the type check to PG and accepts a mismatch.
+function parseOrderedSetSignature(ctx: ParseContext<SqlTokenType>, allowDefault: boolean): DropSignature {
+  const start = ctx.position();
+  ctx.next(); // "("
+  const args: FunctionArg[] = [];
+  if (!ctx.is("ident", "order")) {
+    do args.push(parseFunctionArg(ctx, allowDefault));
+    while (ctx.eat("punc", ",") !== null);
+  }
+  ctx.parse(kwseq("order", "by"));
+  const orderBy: FunctionArg[] = [];
+  do orderBy.push(parseFunctionArg(ctx, allowDefault));
+  while (ctx.eat("punc", ",") !== null);
+  expectClose(ctx);
+  const last = args[args.length - 1];
+  if (last?.mode === "variadic") {
+    if (orderBy.length !== 1 || orderBy[0]!.mode !== "variadic") {
+      ctx.croak(
+        "an ordered-set aggregate with a VARIADIC direct argument must have one VARIADIC aggregated argument of the same data type",
+        start,
+        ctx.lastEnd(),
+      );
+    }
+  }
+  return { star: false, args, orderBy };
 }
 
 type RoutineRef = { name: string[]; signature: DropSignature | null };
@@ -8370,7 +8934,7 @@ type RoutineRef = { name: string[]; signature: DropSignature | null };
 // defaults (see refFunctionArgs).
 const routineRef = custom<RoutineRef, SqlTokenType>(
   (ctx) => {
-    const name = ctx.parse(qualName);
+    const name = ctx.parse(funcName);
     const signature = ctx.is("punc", "(") ? { star: false, args: ctx.parse(refFunctionArgs) } : null;
     return { name, signature };
   },
@@ -8378,15 +8942,10 @@ const routineRef = custom<RoutineRef, SqlTokenType>(
 );
 
 // An aggregate name and its required `(*)` / `(type, …)` signature, which PG
-// never lets be empty: a zero-argument aggregate is spelled `(*)`.
+// never lets be empty (parseAggregateSignature refuses the `()`).
 const aggregateRef = custom<{ name: string[]; signature: DropSignature }, SqlTokenType>(
   (ctx) => {
-    const name = ctx.parse(qualName);
-    const close = ctx.peekAhead(1);
-    if (ctx.is("punc", "(") && close?.type === "punc" && close.value === ")") {
-      ctx.next(); // "("
-      ctx.croak(`Expected "*" or a function argument but found ${describeFound(close)}`);
-    }
+    const name = ctx.parse(funcName);
     return { name, signature: parseAggregateSignature(ctx, refFunctionArgs) };
   },
   { expected: "a name", first: [{ type: "ident" }, { type: "qident" }] },
@@ -8399,10 +8958,10 @@ function parseTriggerEvent(ctx: ParseContext<SqlTokenType>): TriggerEvent {
   if (ctx.eat("ident", "delete") !== null) return { event: "delete", columns: null };
   if (ctx.eat("ident", "truncate") !== null) return { event: "truncate", columns: null };
   if (ctx.eat("ident", "update") !== null) {
-    const columns = ctx.eat("ident", "of") !== null ? ctx.parse(sepBy(nameWord, P(","))) : null;
+    const columns = ctx.eat("ident", "of") !== null ? ctx.parse(nonEmptyColumnNames) : null;
     return { event: "update", columns };
   }
-  return ctx.croak(`Expected "insert", "update", "delete" or "truncate" but found ${describeFound(ctx.peek())}`);
+  return croakExpected(ctx, `"insert", "update", "delete" or "truncate"`);
 }
 
 // `{OLD | NEW} TABLE [AS] name …` once REFERENCING is consumed: at least one.
@@ -8452,7 +9011,7 @@ function parseTriggerBody(
     ctx.parse(kwseq("instead", "of"));
     timing = "insteadOf";
   } else {
-    return ctx.croak(`Expected "before", "after" or "instead" but found ${describeFound(ctx.peek())}`);
+    return croakExpected(ctx, `"before", "after" or "instead"`);
   }
   const events = [parseTriggerEvent(ctx)];
   while (ctx.eat("ident", "or") !== null) {
@@ -8484,7 +9043,7 @@ function parseTriggerBody(
     ctx.eat("ident", "each"); // optional EACH
     if (ctx.eat("ident", "row") !== null) forEach = "row";
     else if (ctx.eat("ident", "statement") !== null) forEach = "statement";
-    else return ctx.croak(`Expected "row" or "statement" but found ${describeFound(ctx.peek())}`);
+    else return croakExpected(ctx, `"row" or "statement"`);
   }
   const trigger = parseTriggerTail(ctx, start, orReplace, name, timing, events, table, forEach);
   return referencing !== null ? { ...trigger, referencing } : trigger;
@@ -8507,8 +9066,8 @@ function parseTriggerTail(
   let routine: "function" | "procedure";
   if (ctx.eat("ident", "function") !== null) routine = "function";
   else if (ctx.eat("ident", "procedure") !== null) routine = "procedure";
-  else return ctx.croak(`Expected "function" or "procedure" but found ${describeFound(ctx.peek())}`);
-  const execName = ctx.parse(qualName);
+  else return croakExpected(ctx, `"function" or "procedure"`);
+  const execName = ctx.parse(funcName);
   // PG's TriggerFuncArgs may be empty, unlike exprList's other users.
   let execArgs: Expr[] = [];
   if (ctx.is("punc", "(") && isPuncToken(ctx.peekAhead(1), ")")) {
@@ -8630,14 +9189,22 @@ const REPLACEABLE_CREATE: DispatchMap<Stmt, [Position, boolean]> = {
   language: { parse: (ctx, start, orReplace) => parseLanguageBody(ctx, start, orReplace, "language") },
   trusted: { parse: (ctx, start, orReplace) => parseLanguageBody(ctx, start, orReplace, "trusted") },
   procedural: { parse: (ctx, start, orReplace) => parseLanguageBody(ctx, start, orReplace, "procedural") },
+  rule: { parse: (ctx, start, orReplace) => parseRuleBody(ctx, start, orReplace) },
+  transform: { parse: (ctx, start, orReplace) => parseTransformBody(ctx, start, orReplace) },
 };
 
 // PLAIN_CREATE is reached through an `oneOf`-shaped message, REPLACEABLE_CREATE
 // through a hand-written croak — hence the two derivations (see joinExpected).
 const PLAIN_CREATE_EXPECTED = joinExpected(PLAIN_CREATE);
 // The words that can lead an accepted target after OR REPLACE through
-// createUnmappedTarget are listed too.
-const REPLACEABLE_CREATE_EXPECTED = quoteList([...Object.keys(REPLACEABLE_CREATE), "recursive", ...TEMP_LEAD_WORDS]);
+// createUnmappedTarget are listed too. `materialized` is in REPLACEABLE_CREATE
+// only so that a plain CREATE MATERIALIZED VIEW spans from CREATE: PG has no
+// OR REPLACE for one, so it isn't listed, and createStmt refuses it.
+const REPLACEABLE_CREATE_EXPECTED = quoteList([
+  ...Object.keys(REPLACEABLE_CREATE).filter((word) => word !== "materialized"),
+  "recursive",
+  ...TEMP_LEAD_WORDS,
+]);
 
 // PLAIN_CREATE is only consulted once the lead word has missed
 // REPLACEABLE_CREATE, so a word in both would leave the plain target
@@ -8670,7 +9237,7 @@ for (const target of SCHEMA_REPLACEABLE_TARGETS) {
 
 // After CREATE: an optional `OR REPLACE`, then one of the objects that permit it
 // (VIEW / MATERIALIZED VIEW / FUNCTION / PROCEDURE / AGGREGATE / TRIGGER /
-// [TRUSTED] [PROCEDURAL] LANGUAGE) — or, with no such prefix, one of the
+// [TRUSTED] [PROCEDURAL] LANGUAGE / RULE / TRANSFORM) — or, with no such prefix, one of the
 // remaining keyword-led targets (TABLE / [UNIQUE] INDEX / TYPE / SEQUENCE /
 // DOMAIN / DATABASE / SCHEMA / EXTENSION / TABLESPACE / ROLE / USER / POLICY /
 // PUBLICATION / SUBSCRIPTION, and CAST, COLLATION, CONVERSION, OPERATOR and the
@@ -8679,31 +9246,29 @@ for (const target of SCHEMA_REPLACEABLE_TARGETS) {
 // consulted. `OR REPLACE` before a non-replaceable object croaks, and a TEMP /
 // UNLOGGED prefix is taken only where createWithPrefix allows it — PG's TEMP
 // SEQUENCE is not parsed.
-const createStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("create"));
-    // Two starts, and the difference is visible in every span: the replaceable
-    // bodies open theirs before CREATE, the keyword-led targets after it.
-    const tailStart = ctx.position();
-    const orReplace = ctx.is("ident", "or");
-    if (orReplace) ctx.parse(kwseq("or", "replace"));
-    const special = createUnmappedTarget(ctx, start, orReplace);
-    if (special !== null) return special;
-    const replaceable = lookup(REPLACEABLE_CREATE, ctx.peek());
-    if (replaceable !== undefined) {
-      ctx.next(); // the target's lead word
-      return replaceable.parse(ctx, start, orReplace);
-    }
-    if (orReplace) {
-      return ctx.croak(`Expected ${REPLACEABLE_CREATE_EXPECTED} but found ${describeFound(ctx.peek())}`);
-    }
-    // Nothing was consumed since `tailStart` — OR REPLACE and a prefix never
-    // reach here — so every plain target spans exactly as it did before.
-    return dispatch(PLAIN_CREATE, PLAIN_CREATE_EXPECTED, ctx, tailStart);
-  },
-  { expected: '"create"', first: [{ type: "ident", value: "create" }] },
-);
+const createStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("create"));
+  // Two starts, and the difference is visible in every span: the replaceable
+  // bodies open theirs before CREATE, the keyword-led targets after it.
+  const tailStart = ctx.position();
+  const orReplace = ctx.is("ident", "or");
+  if (orReplace) ctx.parse(kwseq("or", "replace"));
+  const special = createUnmappedTarget(ctx, start, orReplace);
+  if (special !== null) return special;
+  if (orReplace && ctx.is("ident", "materialized")) return croakExpected(ctx, REPLACEABLE_CREATE_EXPECTED);
+  const replaceable = lookup(REPLACEABLE_CREATE, ctx.peek());
+  if (replaceable !== undefined) {
+    ctx.next(); // the target's lead word
+    return replaceable.parse(ctx, start, orReplace);
+  }
+  if (orReplace) {
+    return croakExpected(ctx, REPLACEABLE_CREATE_EXPECTED);
+  }
+  // Nothing was consumed since `tailStart` — OR REPLACE and a prefix never
+  // reach here — so every plain target spans exactly as it did before.
+  return dispatch(PLAIN_CREATE, PLAIN_CREATE_EXPECTED, ctx, tailStart);
+}, leadWord("create"));
 
 // The CREATE targets led by a word neither dispatch map holds — a TEMP /
 // UNLOGGED prefix (see createWithPrefix), RECURSIVE VIEW and CONSTRAINT TRIGGER
@@ -8752,7 +9317,7 @@ function createWithPrefix(
     : unlogged
       ? ["table", "materialized"]
       : ["table", "recursive", "view"];
-  return ctx.croak(`Expected ${quoteList(expected)} but found ${describeFound(ctx.peek())}`);
+  return croakExpected(ctx, quoteList(expected));
 }
 
 // `[IF NOT EXISTS] column-def`, the tail of `ADD [COLUMN]`. IF NOT EXISTS is
@@ -8856,7 +9421,7 @@ function parseAlterIdentity(ctx: ParseContext<SqlTokenType>, column: string): Al
     if (!ctx.is("ident", "set")) break;
     ctx.next(); // SET
     if (!isIdentitySetWord(ctx.peek())) {
-      ctx.croak(`Expected "generated" or a sequence option but found ${describeFound(ctx.peek())}`);
+      croakExpected(ctx, `"generated" or a sequence option`);
     }
     if (ctx.eat("ident", "generated") !== null) {
       options.push({ kind: "generated", generated: parseGeneratedWhen(ctx) });
@@ -8866,7 +9431,7 @@ function parseAlterIdentity(ctx: ParseContext<SqlTokenType>, column: string): Al
     const option = parseSequenceOption(ctx, true);
     if (option === null) {
       ctx.next(); // NO
-      ctx.croak(`Expected ${quoteList(["minvalue", "maxvalue", "cycle"])} but found ${describeFound(ctx.peek())}`);
+      croakExpected(ctx, quoteList(["minvalue", "maxvalue", "cycle"]));
     }
     const refused = IDENTITY_REFUSED[option.kind];
     if (refused !== undefined) ctx.croak(`sequence option "${refused}" not supported here`, start, ctx.lastEnd());
@@ -8973,7 +9538,7 @@ const ALTER_COLUMN_ACTIONS: DispatchMap<AlterAction, [string]> = {
       if (storage !== null) return storage;
       const words = ["(", "default", "not", "data", "expression", "statistics", "storage", "compression", "generated"];
       const expected = `${words.map((w) => `"${w}"`).join(", ")} or a sequence option`;
-      return ctx.croak(`Expected ${expected} but found ${describeFound(ctx.peek())}`);
+      return croakExpected(ctx, expected);
     },
   },
   reset: {
@@ -8995,7 +9560,7 @@ const ALTER_COLUMN_ACTIONS: DispatchMap<AlterAction, [string]> = {
       }
       if (ctx.eat("ident", "identity") === null) {
         const words = ["default", "not", "expression", "identity"];
-        ctx.croak(`Expected ${quoteList(words)} but found ${describeFound(ctx.peek())}`);
+        croakExpected(ctx, quoteList(words));
       }
       return { kind: "dropIdentity", column, ...(parseTrailingIfExists(ctx) && { ifExists: true }) };
     },
@@ -9017,6 +9582,53 @@ const ALTER_COLUMN_ACTIONS: DispatchMap<AlterAction, [string]> = {
 };
 const ALTER_COLUMN_ACTION_EXPECTED = keyList(ALTER_COLUMN_ACTIONS);
 
+// Whether `{UNIQUE | PRIMARY KEY} USING` leads at the cursor: an existing index
+// made a constraint, which only ALTER TABLE ADD takes. USING commits to it, as
+// the column list is the only other thing those words take next.
+function startsIndexConstraint(ctx: ParseContext<SqlTokenType>): boolean {
+  if (ctx.is("ident", "unique")) return isWordAhead(ctx, 1, "using");
+  return ctx.is("ident", "primary") && isWordAhead(ctx, 1, "key") && isWordAhead(ctx, 2, "using");
+}
+
+// `{UNIQUE | PRIMARY KEY} USING INDEX index [deferral]`, the index a one-part
+// name as in PG. NOT VALID and NO INHERIT are refused as on the column forms.
+function parseIndexConstraint(ctx: ParseContext<SqlTokenType>): IndexConstraint {
+  const start = ctx.position();
+  const unique = ctx.eat("ident", "unique") !== null;
+  if (!unique) ctx.parse(kwseq("primary", "key"));
+  ctx.parse(kwseq("using", "index"));
+  const index = ctx.parse(nameWord);
+  const { deferrable, initially } = parseConstraintAttrs(ctx, "table", unique ? "UNIQUE" : "PRIMARY KEY");
+  return {
+    kind: "indexConstraint",
+    name: null,
+    constraint: unique ? "unique" : "primaryKey",
+    index,
+    ...(deferrable !== undefined && { deferrable }),
+    ...(initially !== undefined && { initially }),
+    span: ctx.spanFrom(start),
+  };
+}
+
+// `OPTIONS (ADD | SET | DROP …)`, which PG's alter_table_cmds hold for every
+// relation ALTER; only foreign tables use it.
+const GENERIC_OPTIONS_ACTION = {
+  parse: (ctx: ParseContext<SqlTokenType>) => ({
+    kind: "genericOptions" as const,
+    options: parseAlterGenericOptions(ctx),
+  }),
+};
+
+// `[NO] DEPENDS ON EXTENSION name`, a solo action wherever it is taken.
+function parseDependsOnExtension(ctx: ParseContext<SqlTokenType>): AlterDependsOnExtension {
+  const no = ctx.eat("ident", "no") !== null;
+  // One word at a time, so a croak names the word that is missing.
+  for (const word of ["depends", "on", "extension"]) ctx.parse(kw(word));
+  const extension = ctx.parse(nameWord);
+  return { kind: "dependsOnExtension", extension, ...(no && { no: true }) };
+}
+const DEPENDS_ACTIONS = { depends: { parse: parseDependsOnExtension }, no: { parse: parseDependsOnExtension } };
+
 // The ALTER TABLE actions. Dispatch peeks; each handler consumes its own lead
 // word and owns whatever lookahead its own shapes need — `ADD [COLUMN] …` vs
 // `ADD [CONSTRAINT name] …` vs a bare table constraint all begin with `add`, and
@@ -9033,8 +9645,11 @@ const ALTER_ACTIONS: DispatchMap<AlterAction> = {
       if (after?.value === "constraint") {
         ctx.next(); // CONSTRAINT
         const name = ctx.parse(nameWord);
-        return { kind: "addConstraint", name, constraint: ctx.parse(constraintBody) };
+        const constraint = startsIndexConstraint(ctx) ? parseIndexConstraint(ctx) : ctx.parse(constraintBody);
+        return { kind: "addConstraint", name, constraint };
       }
+      if (startsIndexConstraint(ctx))
+        return { kind: "addConstraint", name: null, constraint: parseIndexConstraint(ctx) };
       // A bare value test, not a rule: these four are reserved, so an *unquoted*
       // one is never the name of a column being added. A quoted `"primary"` is a
       // legal column name and still lands here — a pre-existing misroute, shared
@@ -9120,11 +9735,11 @@ const ALTER_ACTIONS: DispatchMap<AlterAction> = {
       }
       if (ctx.eat("ident", "without") === null) {
         const words = ["(", "schema", "tablespace", "logged", "unlogged", "access", "without"];
-        ctx.croak(`Expected ${quoteList(words)} but found ${describeFound(ctx.peek())}`);
+        croakExpected(ctx, quoteList(words));
       }
       if (ctx.eat("ident", "oids") !== null) return { kind: "setWithoutOids" };
       if (!ctx.is("ident", "cluster")) {
-        ctx.croak(`Expected ${quoteList(["cluster", "oids"])} but found ${describeFound(ctx.peek())}`);
+        croakExpected(ctx, quoteList(["cluster", "oids"]));
       }
       ctx.next(); // CLUSTER
       return { kind: "setWithoutCluster" };
@@ -9144,7 +9759,7 @@ const ALTER_ACTIONS: DispatchMap<AlterAction> = {
           return { kind: "enableRule", mode: modeValue, rule: ctx.parse(nameWord) };
         }
         if (!ctx.is("ident", "trigger")) {
-          ctx.croak(`Expected ${quoteList(["trigger", "rule"])} but found ${describeFound(ctx.peek())}`);
+          croakExpected(ctx, quoteList(["trigger", "rule"]));
         }
         ctx.next(); // TRIGGER
         const trigger = { kind: "name" as const, name: ctx.parse(nameWord) };
@@ -9154,7 +9769,7 @@ const ALTER_ACTIONS: DispatchMap<AlterAction> = {
       if (ctx.is("ident", "row")) return parseRowSecurity(ctx, "enable");
       if (!ctx.is("ident", "trigger")) {
         const words = ["replica", "always", "trigger", "rule", "row"];
-        ctx.croak(`Expected ${quoteList(words)} but found ${describeFound(ctx.peek())}`);
+        croakExpected(ctx, quoteList(words));
       }
       return { kind: "enableTrigger", mode: null, trigger: parseTriggerTarget(ctx) };
     },
@@ -9165,7 +9780,7 @@ const ALTER_ACTIONS: DispatchMap<AlterAction> = {
       if (ctx.eat("ident", "rule") !== null) return { kind: "disableRule", rule: ctx.parse(nameWord) };
       if (ctx.is("ident", "row")) return parseRowSecurity(ctx, "disable");
       if (!ctx.is("ident", "trigger")) {
-        ctx.croak(`Expected ${quoteList(["trigger", "rule", "row"])} but found ${describeFound(ctx.peek())}`);
+        croakExpected(ctx, quoteList(["trigger", "rule", "row"]));
       }
       return { kind: "disableTrigger", trigger: parseTriggerTarget(ctx) };
     },
@@ -9182,7 +9797,7 @@ const ALTER_ACTIONS: DispatchMap<AlterAction> = {
       ctx.next(); // NO
       if (ctx.eat("ident", "force") !== null) return parseRowSecurity(ctx, "noForce");
       if (ctx.eat("ident", "inherit") === null) {
-        ctx.croak(`Expected ${quoteList(["force", "inherit"])} but found ${describeFound(ctx.peek())}`);
+        croakExpected(ctx, quoteList(["force", "inherit"]));
       }
       return { kind: "noInherit", parent: ctx.parse(qualName) };
     },
@@ -9226,7 +9841,7 @@ const ALTER_ACTIONS: DispatchMap<AlterAction> = {
   },
   // `OPTIONS (…)`, a foreign table's generic options; PG's grammar takes it on
   // any ALTER TABLE.
-  options: { parse: (ctx) => ({ kind: "genericOptions", options: parseAlterGenericOptions(ctx) }) },
+  options: GENERIC_OPTIONS_ACTION,
 };
 
 // Hand-written croak, so the comma form over the KEYS — `owner`, `cluster` and
@@ -9304,8 +9919,8 @@ function alterAllInTablespaceRest(
   };
 }
 
-// The `action[, …]` list of ALTER [FOREIGN] TABLE, INDEX and [MATERIALIZED]
-// VIEW, whose lead words are `map`'s keys. A `solo` kind is fine alone and
+// The `action[, …]` list of ALTER [FOREIGN] TABLE, INDEX, [MATERIALIZED] VIEW,
+// TYPE and SEQUENCE, whose lead words are `map`'s keys. A `solo` kind is fine alone and
 // rejected beside any other.
 function parseActionList<A extends { kind: string }>(
   ctx: ParseContext<SqlTokenType>,
@@ -9340,7 +9955,7 @@ function parseActionList<A extends { kind: string }>(
 // words the caller already tried there, named in the croak beside TO.
 function parseTo(ctx: ParseContext<SqlTokenType>, ...others: string[]): AlterRenameTo {
   if (ctx.eat("ident", "to") === null) {
-    ctx.croak(`Expected ${quoteList([...others, "to"])} but found ${describeFound(ctx.peek())}`);
+    croakExpected(ctx, quoteList([...others, "to"]));
   }
   return { kind: "rename", to: ctx.parse(nameWord) };
 }
@@ -9363,7 +9978,7 @@ function parseSetSchemaAction(ctx: ParseContext<SqlTokenType>): AlterSetSchema {
   return parseSetSchema(ctx);
 }
 
-// A map per target; only INDEX and VIEW take a list, as ALTER TABLE does. Each croak is
+// A map per target; only INDEX, VIEW, TYPE and SEQUENCE take a list, as ALTER TABLE does. Each croak is
 // the comma form over its own keys, as ALTER_ACTIONS' is.
 const SCHEMA_ACTIONS: DispatchMap<AlterSchemaAction> = {
   rename: { parse: parseRenameTo },
@@ -9382,7 +9997,7 @@ const DOMAIN_ACTIONS: DispatchMap<AlterDomainAction> = {
         return { kind: "setNotNull" };
       }
       if (!ctx.is("ident", "schema")) {
-        ctx.croak(`Expected ${quoteList(["default", "not", "schema"])} but found ${describeFound(ctx.peek())}`);
+        croakExpected(ctx, quoteList(["default", "not", "schema"]));
       }
       return parseSetSchema(ctx);
     },
@@ -9396,7 +10011,7 @@ const DOMAIN_ACTIONS: DispatchMap<AlterDomainAction> = {
         return { kind: "dropNotNull" };
       }
       if (ctx.eat("ident", "constraint") === null) {
-        ctx.croak(`Expected ${quoteList(["default", "not", "constraint"])} but found ${describeFound(ctx.peek())}`);
+        croakExpected(ctx, quoteList(["default", "not", "constraint"]));
       }
       return parseDropConstraint(ctx);
     },
@@ -9425,11 +10040,29 @@ const DOMAIN_ACTIONS: DispatchMap<AlterDomainAction> = {
   validate: { parse: parseValidateConstraint },
 };
 
+const behaviorField = (ctx: ParseContext<SqlTokenType>): { behavior?: "cascade" | "restrict" } => {
+  const behavior = ctx.parse(dropBehavior);
+  return behavior === null ? {} : { behavior };
+};
+const collateField = (ctx: ParseContext<SqlTokenType>): { collate?: string[] } =>
+  ctx.eat("ident", "collate") === null ? {} : { collate: ctx.parse(qualName) };
 // No choice after a TYPE action's lead word is against a bare name: RENAME's
-// VALUE vs TO included, since no RENAME form takes one there.
+// VALUE, ATTRIBUTE vs TO included, since no RENAME form takes one there. DROP
+// ATTRIBUTE reads IF EXISTS only when EXISTS follows `if`, so `if` alone is an
+// attribute's name.
 const TYPE_ACTIONS: DispatchMap<AlterTypeAction> = {
   add: {
     parse: (ctx) => {
+      if (isWordAhead(ctx, 1, "attribute")) {
+        ctx.parse(kwseq("add", "attribute"));
+        const name = ctx.parse(nameWord);
+        const type = ctx.parse(typeRef);
+        return { kind: "addAttribute", name, type, ...collateField(ctx), ...behaviorField(ctx) };
+      }
+      if (!isWordAhead(ctx, 1, "value")) {
+        ctx.next(); // ADD
+        croakExpected(ctx, `"value" or "attribute"`);
+      }
       ctx.parse(kwseq("add", "value"));
       const ifNotExists = ctx.is("ident", "if");
       if (ifNotExists) ctx.parse(kwseq("if", "not", "exists"));
@@ -9440,18 +10073,64 @@ const TYPE_ACTIONS: DispatchMap<AlterTypeAction> = {
       return { kind: "addValue", ifNotExists, value, position };
     },
   },
+  drop: {
+    parse: (ctx) => {
+      ctx.parse(kwseq("drop", "attribute"));
+      const ifExists = ctx.is("ident", "if") && isWordAhead(ctx, 1, "exists");
+      if (ifExists) ctx.parse(kwseq("if", "exists"));
+      const name = ctx.parse(nameWord);
+      return { kind: "dropAttribute", name, ...(ifExists && { ifExists: true }), ...behaviorField(ctx) };
+    },
+  },
+  alter: {
+    parse: (ctx) => {
+      ctx.parse(kwseq("alter", "attribute"));
+      const name = ctx.parse(nameWord);
+      if (ctx.is("ident", "set")) ctx.parse(kwseq("set", "data"));
+      ctx.parse(kw("type"));
+      const type = ctx.parse(typeRef);
+      return { kind: "alterAttributeType", name, type, ...collateField(ctx), ...behaviorField(ctx) };
+    },
+  },
   rename: {
     parse: (ctx) => {
       ctx.next(); // RENAME
-      if (ctx.eat("ident", "value") === null) return parseTo(ctx, "value");
+      if (ctx.eat("ident", "attribute") !== null) {
+        const from = ctx.parse(nameWord);
+        ctx.parse(kw("to"));
+        const to = ctx.parse(nameWord);
+        return { kind: "renameAttribute", from, to, ...behaviorField(ctx) };
+      }
+      if (ctx.eat("ident", "value") === null) return parseTo(ctx, "value", "attribute");
       const from = ctx.parse(strValue);
       ctx.parse(kw("to"));
       return { kind: "renameValue", from, to: ctx.parse(strValue) };
     },
   },
   owner: { parse: parseOwnerTo },
-  set: { parse: parseSetSchemaAction },
+  set: {
+    parse: (ctx) => {
+      if (!isPuncToken(ctx.peekAhead(1), "(")) {
+        ctx.next(); // SET
+        if (!ctx.is("ident", "schema")) croakExpected(ctx, `"(" or "schema"`);
+        return parseSetSchema(ctx);
+      }
+      ctx.next(); // SET
+      return { kind: "setDefinition", definition: parseDefinition(ctx) };
+    },
+  },
 };
+// The ALTER TYPE actions that stand alone, each PG's own statement; only the
+// attribute actions form a list.
+const TYPE_SOLO_ACTIONS = {
+  rename: "RENAME",
+  renameValue: "RENAME",
+  renameAttribute: "RENAME",
+  ownerTo: "OWNER TO",
+  setSchema: "SET SCHEMA",
+  addValue: "ADD VALUE",
+  setDefinition: "SET",
+} as const;
 
 // `RESET (name, …)`, ALTER TABLE's, INDEX's and VIEW's. It shares SET's option-list
 // rule and, as PG does, refuses a value in it.
@@ -9474,6 +10153,8 @@ function parseSetTablespace(ctx: ParseContext<SqlTokenType>): Extract<AlterIndex
 
 const INDEX_ACTIONS: DispatchMap<AlterIndexAction> = {
   rename: { parse: parseRenameTo },
+  ...DEPENDS_ACTIONS,
+  options: GENERIC_OPTIONS_ACTION,
   // `ATTACH PARTITION index`: a partition's index joins the partitioned one.
   attach: {
     parse: (ctx) => {
@@ -9501,7 +10182,7 @@ const INDEX_ACTIONS: DispatchMap<AlterIndexAction> = {
       ctx.next(); // SET
       if (ctx.is("punc", "(")) return { kind: "setOptions", options: ctx.parse(relationOptions) };
       if (!ctx.is("ident", "tablespace")) {
-        ctx.croak(`Expected ${quoteList(["(", "tablespace"])} but found ${describeFound(ctx.peek())}`);
+        croakExpected(ctx, quoteList(["(", "tablespace"]));
       }
       return parseSetTablespace(ctx);
     },
@@ -9510,7 +10191,7 @@ const INDEX_ACTIONS: DispatchMap<AlterIndexAction> = {
 };
 
 // The function attributes ALTER FUNCTION takes: CREATE FUNCTION's, bar the
-// LANGUAGE, AS and WINDOW that only a definition can carry.
+// LANGUAGE, AS, WINDOW and TRANSFORM that only a definition can carry.
 const ALTER_FUNCTION_OPTIONS: ReadonlySet<string> = new Set([
   "immutable",
   "stable",
@@ -9525,12 +10206,16 @@ const ALTER_FUNCTION_OPTIONS: ReadonlySet<string> = new Set([
   "parallel",
   "cost",
   "rows",
+  "support",
   "set",
+  "reset",
 ]);
-// Only a NOT that does not lead NOT LEAKPROOF stops the loop at once.
-function parseAlterFunctionOptions(ctx: ParseContext<SqlTokenType>): AlterFunctionAction {
+// Only a NOT that does not lead NOT LEAKPROOF stops the loop at once. A trailing
+// RESTRICT (PG's opt_restrict) is read and dropped: PG keeps nothing of it.
+function parseAlterFunctionOptions(ctx: ParseContext<SqlTokenType>): Extract<AlterFunctionAction, { kind: "options" }> {
   const options = parseFunctionOptions(ctx, ALTER_FUNCTION_OPTIONS);
   if (options.length === 0) ctx.parse(kwseq("not", "leakproof"));
+  ctx.eat("ident", "restrict");
   return { kind: "options", options };
 }
 
@@ -9540,6 +10225,7 @@ function parseAlterFunctionOptions(ctx: ParseContext<SqlTokenType>): AlterFuncti
 // are reserved, so an unquoted one is never the new schema.
 const FUNCTION_ACTIONS: DispatchMap<AlterFunctionAction> = {
   rename: { parse: parseRenameTo },
+  ...DEPENDS_ACTIONS,
   owner: { parse: parseOwnerTo },
   set: {
     parse: (ctx) => {
@@ -9582,7 +10268,7 @@ function parseViewSet(ctx: ParseContext<SqlTokenType>, materialized: boolean): A
   if (materialized && ctx.is("ident", "tablespace")) return parseSetTablespace(ctx);
   if (!ctx.is("ident", "schema")) {
     const words = materialized ? ["(", "schema", "tablespace", "without", "access"] : ["(", "schema"];
-    ctx.croak(`Expected ${quoteList(words)} but found ${describeFound(ctx.peek())}`);
+    croakExpected(ctx, quoteList(words));
   }
   return parseSetSchema(ctx);
 }
@@ -9599,18 +10285,19 @@ function parseMatviewAlterColumn(ctx: ParseContext<SqlTokenType>): AlterViewActi
     return { kind: "resetColumnOptions", column, options };
   }
   if (ctx.eat("ident", "set") === null) {
-    ctx.croak(`Expected ${quoteList(["set", "reset"])} but found ${describeFound(ctx.peek())}`);
+    croakExpected(ctx, quoteList(["set", "reset"]));
   }
   if (ctx.is("punc", "(")) return { kind: "setColumnOptions", column, options: ctx.parse(relationOptions) };
   const storage = parseColumnStorageSet(ctx, column);
   if (storage !== null) return storage;
   const words = ["(", "statistics", "storage", "compression"];
-  return ctx.croak(`Expected ${quoteList(words)} but found ${describeFound(ctx.peek())}`);
+  return croakExpected(ctx, quoteList(words));
 }
 
 // What ALTER VIEW and ALTER MATERIALIZED VIEW share. After RENAME, TO is tried
 // before a column name, as ALTER TABLE's RENAME does.
 const SHARED_VIEW_ACTIONS: DispatchMap<AlterViewAction> = {
+  options: GENERIC_OPTIONS_ACTION,
   rename: {
     parse: (ctx) => {
       ctx.next(); // RENAME
@@ -9629,6 +10316,7 @@ const SHARED_VIEW_ACTIONS: DispatchMap<AlterViewAction> = {
 // that (PG's tablecmds.c allows each on ATT_MATVIEW), but no column defaults.
 const MATERIALIZED_VIEW_ACTIONS: DispatchMap<AlterViewAction> = {
   ...SHARED_VIEW_ACTIONS,
+  ...DEPENDS_ACTIONS,
   set: { parse: (ctx) => parseViewSet(ctx, true) },
   alter: { parse: parseMatviewAlterColumn },
   cluster: { parse: parseClusterOn },
@@ -9646,7 +10334,7 @@ const VIEW_ACTIONS: DispatchMap<AlterViewAction> = {
         return { kind: "setDefault", column, expr: ctx.parse(expression) };
       }
       if (ctx.eat("ident", "drop") === null) {
-        ctx.croak(`Expected ${quoteList(["set", "drop"])} but found ${describeFound(ctx.peek())}`);
+        croakExpected(ctx, quoteList(["set", "drop"]));
       }
       ctx.parse(kw("default"));
       return { kind: "dropDefault", column };
@@ -9657,6 +10345,7 @@ const SOLO_VIEW_ACTIONS: Partial<Record<AlterViewAction["kind"], string>> = {
   rename: "RENAME",
   renameColumn: "RENAME",
   setSchema: "SET SCHEMA",
+  dependsOnExtension: "DEPENDS ON EXTENSION",
 };
 
 // Every sequence option leads an `options` action, which takes the whole run.
@@ -9665,7 +10354,7 @@ function parseAlterSequenceOptions(ctx: ParseContext<SqlTokenType>): AlterSequen
   const options = parseSequenceOptions(ctx);
   if (options.length === 0) {
     ctx.next(); // NO
-    ctx.croak(`Expected ${quoteList(["minvalue", "maxvalue", "cycle"])} but found ${describeFound(ctx.peek())}`);
+    croakExpected(ctx, quoteList(["minvalue", "maxvalue", "cycle"]));
   }
   return { kind: "options", options };
 }
@@ -9686,6 +10375,7 @@ const SEQUENCE_OPTIONS = [
 // sequence as on a table.
 const SEQUENCE_ACTIONS: DispatchMap<AlterSequenceAction> = {
   rename: { parse: parseRenameTo },
+  options: GENERIC_OPTIONS_ACTION,
   owner: { parse: parseOwnerTo },
   set: {
     parse: (ctx) => {
@@ -9693,13 +10383,16 @@ const SEQUENCE_ACTIONS: DispatchMap<AlterSequenceAction> = {
       if (ctx.eat("ident", "logged") !== null) return { kind: "setLogged" };
       if (ctx.eat("ident", "unlogged") !== null) return { kind: "setUnlogged" };
       if (!ctx.is("ident", "schema")) {
-        ctx.croak(`Expected ${quoteList(["schema", "logged", "unlogged"])} but found ${describeFound(ctx.peek())}`);
+        croakExpected(ctx, quoteList(["schema", "logged", "unlogged"]));
       }
       return parseSetSchema(ctx);
     },
   },
 };
 for (const word of SEQUENCE_OPTIONS) SEQUENCE_ACTIONS[word] = { parse: parseAlterSequenceOptions };
+// RENAME, SET SCHEMA and the options run are each PG statements of their own
+// (AlterSeqStmt for the options); the rest are its alter_table_cmds list.
+const SEQUENCE_SOLO_ACTIONS = { rename: "RENAME", setSchema: "SET SCHEMA", options: "Sequence options" } as const;
 
 const SCHEMA_ACTION_EXPECTED = keyList(SCHEMA_ACTIONS);
 const DOMAIN_ACTION_EXPECTED = keyList(DOMAIN_ACTIONS);
@@ -9721,7 +10414,12 @@ function alterViewRest(ctx: ParseContext<SqlTokenType>, start: Position, materia
     : [VIEW_ACTIONS, VIEW_ACTION_EXPECTED];
   const parseAction = (c: ParseContext<SqlTokenType>) => dispatch(map, expected, c);
   const target = materialized ? "MATERIALIZED VIEW" : "VIEW";
+  const actionStart = ctx.position();
   const actions = parseActionList(ctx, target, parseAction, map, SOLO_VIEW_ACTIONS);
+  // PG's DEPENDS ON EXTENSION form of ALTER MATERIALIZED VIEW has no IF EXISTS.
+  if (ifExists && actions[0]!.kind === "dependsOnExtension") {
+    ctx.croak(`ALTER ${target} IF EXISTS cannot take DEPENDS ON EXTENSION`, actionStart, ctx.lastEnd());
+  }
   return { kind: "alterView", materialized, ifExists, name, actions, span: ctx.spanFrom(start) };
 }
 
@@ -9737,8 +10435,10 @@ function alterViewRest(ctx: ParseContext<SqlTokenType>, start: Position, materia
 // stops being usable as a name; `table`, `column`, `constraint`, `foreign` and
 // `cast` are reserved and match here all the same.
 
-// The generic ALTER's actions, keyed by lead word: RENAME TO, OWNER TO, SET SCHEMA.
-type AlterObjectVerb = "rename" | "owner" | "set";
+// The generic ALTER's shared actions, keyed by lead word: RENAME TO, OWNER
+// TO, SET SCHEMA and [NO] DEPENDS ON EXTENSION. A long-tail kind adds its own
+// through ObjectKind's `actions`.
+type AlterObjectVerb = "rename" | "owner" | "set" | "depends" | "no";
 
 type ObjectKind = {
   objectType: string;
@@ -9749,10 +10449,119 @@ type ObjectKind = {
   label?: true;
   // ALTER EXTENSION ADD / DROP takes the kind.
   member?: true;
-  // The generic ALTER's actions on the kind, for a kind with no ALTER target of
-  // its own; absent where PG has none, a dedicated target owns the ALTER (as
-  // for TABLE, FOREIGN TABLE, POLICY or PUBLICATION).
+  // The generic ALTER's shared actions on the kind, for a kind with no ALTER
+  // target of its own; absent where PG has none, a dedicated target owns the
+  // ALTER (as for TABLE, FOREIGN TABLE, POLICY or PUBLICATION). `actions` adds
+  // the kind's own (ENABLE, SET STATISTICS, ADD MAPPING, …).
   alter?: readonly AlterObjectVerb[];
+  // The kind's own actions beyond the shared verbs, merged over them.
+  actions?: DispatchMap<AlterObjectAction>;
+};
+
+// The long-tail kinds' own ALTER actions (see AlterObjectAction).
+const EVENT_TRIGGER_ACTIONS: DispatchMap<AlterObjectAction> = {
+  enable: {
+    parse: (ctx) => {
+      ctx.next(); // ENABLE
+      const mode =
+        ctx.eat("ident", "replica") !== null ? "replica" : ctx.eat("ident", "always") !== null ? "always" : null;
+      return { kind: "enable", mode };
+    },
+  },
+  disable: {
+    parse: (ctx) => {
+      ctx.next(); // DISABLE
+      return { kind: "disable" };
+    },
+  },
+};
+const STATISTICS_ACTIONS: DispatchMap<AlterObjectAction> = {
+  set: {
+    parse: (ctx) => {
+      ctx.next(); // SET
+      if (ctx.eat("ident", "statistics") !== null) {
+        return { kind: "setStatistics", value: ctx.eat("ident", "default") !== null ? null : parseSignedInt(ctx) };
+      }
+      if (!ctx.is("ident", "schema")) croakExpected(ctx, '"statistics" or "schema"');
+      return parseSetSchema(ctx);
+    },
+  },
+};
+const COLLATION_ACTIONS: DispatchMap<AlterObjectAction> = {
+  refresh: {
+    parse: (ctx) => {
+      ctx.parse(kwseq("refresh", "version"));
+      return { kind: "refreshVersion" };
+    },
+  },
+};
+const OPERATOR_ACTIONS: DispatchMap<AlterObjectAction> = {
+  set: {
+    parse: (ctx) => {
+      ctx.next(); // SET
+      if (ctx.is("punc", "(")) return { kind: "setDefinition", definition: parseDefinition(ctx) };
+      if (!ctx.is("ident", "schema")) croakExpected(ctx, '"(" or "schema"');
+      return parseSetSchema(ctx);
+    },
+  },
+};
+const OPERATOR_FAMILY_ACTIONS: DispatchMap<AlterObjectAction> = {
+  add: {
+    parse: (ctx) => {
+      ctx.next(); // ADD
+      return { kind: "addItems", items: commaList(ctx, parseOpClassItem) };
+    },
+  },
+  drop: {
+    parse: (ctx) => {
+      ctx.next(); // DROP
+      return { kind: "dropItems", items: commaList(ctx, parseOpFamilyDropItem) };
+    },
+  },
+};
+// `{OPERATOR | FUNCTION} n (type, …)`, an ALTER OPERATOR FAMILY … DROP item.
+function parseOpFamilyDropItem(ctx: ParseContext<SqlTokenType>): OpFamilyDropItem {
+  const operator = ctx.eat("ident", "operator") !== null;
+  if (!operator && ctx.eat("ident", "function") === null) croakExpected(ctx, '"operator" or "function"');
+  const number = integerConst(ctx);
+  expectPunc(ctx, "(");
+  const types = commaList(ctx, (c) => c.parse(typeRef));
+  expectClose(ctx);
+  return operator ? { kind: "operator", strategy: number, types } : { kind: "function", support: number, types };
+}
+const TEXT_SEARCH_CONFIGURATION_ACTIONS: DispatchMap<AlterObjectAction> = {
+  add: {
+    parse: (ctx) => {
+      ctx.parse(kwseq("add", "mapping", "for"));
+      const tokens = commaList(ctx, (c) => c.parse(nameWord));
+      ctx.parse(kw("with"));
+      return { kind: "addMapping", tokens, dictionaries: commaList(ctx, (c) => c.parse(qualName)) };
+    },
+  },
+  alter: {
+    parse: (ctx) => {
+      ctx.parse(kwseq("alter", "mapping"));
+      const tokens = ctx.eat("ident", "for") !== null ? commaList(ctx, (c) => c.parse(nameWord)) : undefined;
+      if (ctx.eat("ident", "replace") !== null) {
+        const from = ctx.parse(qualName);
+        ctx.parse(kw("with"));
+        return { kind: "replaceMapping", ...(tokens !== undefined && { tokens }), from, to: ctx.parse(qualName) };
+      }
+      if (tokens === undefined) croakExpected(ctx, '"for" or "replace"');
+      if (ctx.eat("ident", "with") === null) croakExpected(ctx, '"with" or "replace"');
+      return { kind: "alterMapping", tokens, dictionaries: commaList(ctx, (c) => c.parse(qualName)) };
+    },
+  },
+  drop: {
+    parse: (ctx) => {
+      ctx.parse(kwseq("drop", "mapping"));
+      const ifExists = ctx.is("ident", "if") && isWordAhead(ctx, 1, "exists");
+      if (ifExists) ctx.parse(kwseq("if", "exists"));
+      ctx.parse(kw("for"));
+      const tokens = commaList(ctx, (c) => c.parse(nameWord));
+      return { kind: "dropMapping", ...(ifExists && { ifExists: true }), tokens };
+    },
+  },
 };
 
 const ALTER_ALL: readonly AlterObjectVerb[] = ["rename", "owner", "set"];
@@ -9771,17 +10580,45 @@ const OBJECT_KINDS: readonly ObjectKind[] = [
   { objectType: "materialized view", shape: "qualName", label: true, member: true },
   { objectType: "index", shape: "qualName", label: true, member: true },
   { objectType: "foreign table", shape: "qualName", label: true, member: true },
-  { objectType: "collation", shape: "qualName", label: true, member: true, alter: ALTER_ALL },
+  {
+    objectType: "collation",
+    shape: "qualName",
+    label: true,
+    member: true,
+    alter: ALTER_ALL,
+    actions: COLLATION_ACTIONS,
+  },
   { objectType: "conversion", shape: "qualName", label: true, member: true, alter: ALTER_ALL },
-  { objectType: "statistics", shape: "qualName", label: true, member: true, alter: ALTER_ALL },
+  {
+    objectType: "statistics",
+    shape: "qualName",
+    label: true,
+    member: true,
+    alter: ALTER_ALL,
+    actions: STATISTICS_ACTIONS,
+  },
   { objectType: "text search parser", shape: "qualName", label: true, member: true, alter: RENAME_SCHEMA },
   { objectType: "text search dictionary", shape: "qualName", label: true, member: true, alter: ALTER_ALL },
   { objectType: "text search template", shape: "qualName", label: true, member: true, alter: RENAME_SCHEMA },
-  { objectType: "text search configuration", shape: "qualName", label: true, member: true, alter: ALTER_ALL },
+  {
+    objectType: "text search configuration",
+    shape: "qualName",
+    label: true,
+    member: true,
+    alter: ALTER_ALL,
+    actions: TEXT_SEARCH_CONFIGURATION_ACTIONS,
+  },
   { objectType: "column", shape: "qualName", label: true },
   // object_type_name
   { objectType: "access method", shape: "name", label: true, member: true },
-  { objectType: "event trigger", shape: "name", label: true, member: true, alter: RENAME_OWNER },
+  {
+    objectType: "event trigger",
+    shape: "name",
+    label: true,
+    member: true,
+    alter: RENAME_OWNER,
+    actions: EVENT_TRIGGER_ACTIONS,
+  },
   // ALTER EXTENSION is a target of its own.
   { objectType: "extension", shape: "name", label: true, member: true },
   // FOREIGN DATA WRAPPER and SERVER have ALTER targets of their own, which
@@ -9810,16 +10647,16 @@ const OBJECT_KINDS: readonly ObjectKind[] = [
   { objectType: "domain", shape: "typeName", label: true, member: true },
   { objectType: "aggregate", shape: "aggregate", label: true, member: true },
   { objectType: "function", shape: "routine", label: true, member: true },
-  { objectType: "operator", shape: "operator", member: true, alter: ["owner", "set"] },
+  { objectType: "operator", shape: "operator", member: true, alter: ["owner", "set"], actions: OPERATOR_ACTIONS },
   { objectType: "constraint", shape: "constraint" },
   { objectType: "policy", shape: "onTable" },
   { objectType: "rule", shape: "onTable", alter: ["rename"] },
-  { objectType: "trigger", shape: "onTable", alter: ["rename"] },
-  { objectType: "procedure", shape: "routine", label: true, member: true, alter: ALTER_ALL },
-  { objectType: "routine", shape: "routine", label: true, member: true, alter: ALTER_ALL },
+  { objectType: "trigger", shape: "onTable", alter: ["rename", "depends", "no"] },
+  { objectType: "procedure", shape: "routine", label: true, member: true },
+  { objectType: "routine", shape: "routine", label: true, member: true },
   { objectType: "transform", shape: "transform", member: true },
   { objectType: "operator class", shape: "opClass", member: true, alter: ALTER_ALL },
-  { objectType: "operator family", shape: "opClass", member: true, alter: ALTER_ALL },
+  { objectType: "operator family", shape: "opClass", member: true, alter: ALTER_ALL, actions: OPERATOR_FAMILY_ACTIONS },
   { objectType: "large object", shape: "largeObject", label: true, alter: ["owner"] },
   { objectType: "cast", shape: "cast", member: true },
 ];
@@ -9897,7 +10734,7 @@ function parseOperatorRef(ctx: ParseContext<SqlTokenType>): Required<Pick<Object
 function parseAnyOperator(ctx: ParseContext<SqlTokenType>): string[] {
   const name: string[] = [];
   while (!ctx.is("op")) {
-    if (!isNameToken(ctx.peek())) ctx.croak(`Expected an operator but found ${describeFound(ctx.peek())}`);
+    if (!isNameToken(ctx.peek())) croakExpected(ctx, `an operator`);
     name.push(ctx.parse(nameWord));
     ctx.parse(punc("."));
   }
@@ -9974,7 +10811,7 @@ const OBJECT_REF_SHAPES = {
     // PG's NumericOnly: a number, signed or not.
     const negate = ctx.eat("op", "-") !== null;
     if (!negate) ctx.eat("op", "+");
-    if (!ctx.is("number")) ctx.croak(`Expected a number but found ${describeFound(ctx.peek())}`);
+    if (!ctx.is("number")) croakExpected(ctx, `a number`);
     const oid = Number(ctx.next()!.value);
     return { oid: negate ? -oid : oid };
   },
@@ -9989,29 +10826,44 @@ function parseObjectRef(ctx: ParseContext<SqlTokenType>, trie: ObjectKindTrie): 
   return { kind, ref: { objectType: kind.objectType, ...OBJECT_REF_SHAPES[kind.shape](ctx) } };
 }
 
-// The generic ALTER's actions; each kind takes the subset its `alter` names.
-const ALTER_OBJECT_ACTIONS: Record<
-  AlterObjectVerb,
-  DispatchEntry<AlterRenameTo | AlterOwnerTo | AlterSetSchema, []>
-> = {
+// The generic ALTER's actions; each kind takes the subset its `alter` names,
+// with its own `actions` merged over them. A TEXT SEARCH DICTIONARY's `(…)` is
+// led by a `(`, which a dispatch map can't key, so alterObjectRest reads it and
+// its message lists it by hand.
+const ALTER_OBJECT_ACTIONS: Record<AlterObjectVerb, DispatchEntry<AlterObjectAction, []>> = {
   rename: { parse: parseRenameTo },
   owner: { parse: parseOwnerTo },
   set: { parse: parseSetSchemaAction },
+  ...DEPENDS_ACTIONS,
 };
 const ALTER_OBJECT_ACTION_MAPS = new Map(
   OBJECT_KINDS.filter((k) => k.alter !== undefined).map((k) => {
-    const map = Object.fromEntries(k.alter!.map((verb) => [verb, ALTER_OBJECT_ACTIONS[verb]]));
-    return [k, { map, expected: keyList(map) }] as const;
+    const map = { ...Object.fromEntries(k.alter!.map((verb) => [verb, ALTER_OBJECT_ACTIONS[verb]])), ...k.actions };
+    const keys = Object.keys(map);
+    const expected = k.objectType === "text search dictionary" ? quoteList(["(", ...keys]) : keyList(map);
+    return [k, { map, expected }] as const;
   }),
 );
 
 // `kind reference action` — ALTER consumed by the caller, whose `start` the
 // node spans from — for a kind with no ALTER target of its own.
+// ALTER STATISTICS alone takes IF EXISTS, before its name and only with SET
+// STATISTICS, as in PG; `if` not followed by EXISTS is a name.
 function alterObjectRest(ctx: ParseContext<SqlTokenType>, start: Position): Stmt {
-  const { kind, ref } = parseObjectRef(ctx, ALTER_OBJECTS);
+  const kind = parseObjectKind(ctx, ALTER_OBJECTS);
+  const ifExists = kind.objectType === "statistics" && ctx.is("ident", "if") && isWordAhead(ctx, 1, "exists");
+  if (ifExists) ctx.parse(kwseq("if", "exists"));
+  const object: ObjectRef = { objectType: kind.objectType, ...OBJECT_REF_SHAPES[kind.shape](ctx) };
   const { map, expected } = ALTER_OBJECT_ACTION_MAPS.get(kind)!;
-  const action = dispatch(map, expected, ctx);
-  return { kind: "alterObject", object: ref, action, span: ctx.spanFrom(start) };
+  const actionStart = ctx.position();
+  const action: AlterObjectAction =
+    kind.objectType === "text search dictionary" && ctx.is("punc", "(")
+      ? { kind: "definition", definition: parseDefinition(ctx) }
+      : dispatch(map, expected, ctx);
+  if (ifExists && action.kind !== "setStatistics") {
+    ctx.croak("ALTER STATISTICS IF EXISTS takes only SET STATISTICS", actionStart, ctx.lastEnd());
+  }
+  return { kind: "alterObject", ...(ifExists && { ifExists: true }), object, action, span: ctx.spanFrom(start) };
 }
 
 // ALTER EXTENSION's actions. ADD and DROP take any member kind; UPDATE's
@@ -10035,15 +10887,88 @@ const EXTENSION_ACTIONS: DispatchMap<AlterExtensionAction> = {
 };
 const EXTENSION_ACTION_EXPECTED = keyList(EXTENSION_ACTIONS);
 
-// `SET …` (a parseConfigSet form) or `RESET target` (parseConfigTarget's), the
+// `SET …` (PG's set_rest: a parseConfigSet form, SET TRANSACTION or SESSION
+// CHARACTERISTICS AS TRANSACTION) or `RESET target` (parseConfigTarget's), the
 // parameter defaults ALTER ROLE and ALTER DATABASE set, or null when neither
-// leads. Of PG's SET forms there, only the parameter ones are taken, not SET
-// TRANSACTION or SESSION CHARACTERISTICS.
+// leads.
 function parseAlterConfig(ctx: ParseContext<SqlTokenType>): AlterConfigAction | null {
-  if (ctx.eat("ident", "set") !== null) return { kind: "set", ...parseConfigSet(ctx) };
+  if (ctx.eat("ident", "set") !== null) {
+    const rest = parseSetRest(ctx);
+    if (rest.kind === "transaction") {
+      return { kind: "setTransaction", characteristics: rest.characteristics, modes: rest.modes };
+    }
+    const { kind: _, ...set } = rest;
+    return { kind: "set", ...set };
+  }
   if (ctx.eat("ident", "reset") !== null) return { kind: "reset", ...parseConfigTarget(ctx) };
   return null;
 }
+
+// `ALTER {PROCEDURE | ROUTINE} ref action` once ALTER is consumed: ALTER
+// FUNCTION's actions (PG's AlterFunctionStmt). An attribute list builds an
+// `alterFunction` with `routine`; RENAME TO, OWNER TO, SET SCHEMA and [NO] DEPENDS ON EXTENSION build the
+// `alterObject` the generic ALTER gives every other kind, its reference read in
+// the routine shape.
+function alterRoutineRest(ctx: ParseContext<SqlTokenType>, start: Position, routine: "procedure" | "routine"): Stmt {
+  ctx.next(); // PROCEDURE / ROUTINE
+  const { name, signature } = ctx.parse(routineRef);
+  const action = dispatch(FUNCTION_ACTIONS, FUNCTION_ACTION_EXPECTED, ctx);
+  if (action.kind === "options") {
+    return { kind: "alterFunction", routine, name, args: signature?.args ?? null, action, span: ctx.spanFrom(start) };
+  }
+  const object: ObjectRef =
+    signature === null ? { objectType: routine, name } : { objectType: routine, name, signature };
+  return { kind: "alterObject", object, action, span: ctx.spanFrom(start) };
+}
+
+// `ALTER SYSTEM {SET | RESET} …` once ALTER is consumed: PG's generic_set
+// (`name {= | TO} {value, … | DEFAULT}`) and generic_reset (`name | ALL`). The
+// special forms are told from the tokens, as parseConfigSet's result can't tell
+// `SET ROLE x` from `SET role = x`.
+function alterSystemRest(ctx: ParseContext<SqlTokenType>, start: Position): Stmt {
+  ctx.next(); // SYSTEM
+  const formStart = ctx.position();
+  const refuse = (): never => ctx.croak("ALTER SYSTEM takes only a parameter name", formStart, ctx.lastEnd());
+  if (ctx.eat("ident", "reset") !== null) {
+    if (ctx.eat("ident", "all") !== null)
+      return { kind: "alterSystem", action: { kind: "reset", name: ["all"] }, span: ctx.spanFrom(start) };
+    if (isSpecialResetForm(ctx)) {
+      parseConfigTarget(ctx); // read the form, so the error spans it
+      refuse();
+    }
+    const name = ctx.parse(configName);
+    const action = { kind: "reset" as const, name, ...genericName(name, CONFIG_TARGET_NAMES) };
+    return { kind: "alterSystem", action, span: ctx.spanFrom(start) };
+  }
+  if (ctx.eat("ident", "set") === null) croakExpected(ctx, `"set" or "reset"`);
+  const lead = ctx.peek();
+  if (lead?.type === "ident" && SET_FORM_LEADS.has(lead.value) && !isGenericSet(ctx)) {
+    parseConfigSet(ctx); // read the form, so the error spans it
+    refuse();
+  }
+  const { name, values, generic } = parseConfigSet(ctx);
+  if (values === "fromCurrent") ctx.croak("ALTER SYSTEM cannot SET a parameter FROM CURRENT", formStart, ctx.lastEnd());
+  return {
+    kind: "alterSystem",
+    action: { kind: "set", name, values, ...(generic && { generic }) },
+    span: ctx.spanFrom(start),
+  };
+}
+// The words that open one of parseConfigSet's special forms (ROLE included,
+// which SET_FORM_NAMES leaves out), and RESET's.
+const SET_FORM_LEADS: ReadonlySet<string> = new Set([
+  "time",
+  "schema",
+  "names",
+  "role",
+  "session",
+  "xml",
+  "transaction",
+]);
+const isSpecialResetForm = (ctx: ParseContext<SqlTokenType>): boolean =>
+  (ctx.is("ident", "time") && isWordAhead(ctx, 1, "zone")) ||
+  (ctx.is("ident", "transaction") && isWordAhead(ctx, 1, "isolation")) ||
+  (ctx.is("ident", "session") && isWordAhead(ctx, 1, "authorization"));
 
 // `ALTER {ROLE | USER} …` once ALTER is consumed: `{role | ALL} [IN DATABASE
 // db] {SET … | RESET …}`, `role RENAME TO name`, or `role [WITH] option …`.
@@ -10073,7 +10998,7 @@ function alterRoleRest(ctx: ParseContext<SqlTokenType>, start: Position, lead: "
   if (config !== null) return node(config, database);
   if (name === null || database !== undefined) {
     const expected = database === undefined ? ["in", "set", "reset"] : ["set", "reset"];
-    return ctx.croak(`Expected ${quoteList(expected)} but found ${describeFound(ctx.peek())}`);
+    return croakExpected(ctx, quoteList(expected));
   }
   if (ctx.is("ident", "rename")) {
     if (tok?.type === "ident" && ROLE_KEYWORDS.has(tok.value)) {
@@ -10081,7 +11006,7 @@ function alterRoleRest(ctx: ParseContext<SqlTokenType>, start: Position, lead: "
     }
     checkRoleName(ctx, tok, roleStart);
     ctx.next(); // RENAME
-    if (ctx.eat("ident", "to") === null) ctx.croak(`Expected "to" but found ${describeFound(ctx.peek())}`);
+    if (ctx.eat("ident", "to") === null) croakExpected(ctx, `"to"`);
     const toStart = ctx.position();
     const toTok = ctx.peek();
     const to = ctx.parse(nameWord);
@@ -10099,11 +11024,73 @@ function alterRoleRest(ctx: ParseContext<SqlTokenType>, start: Position, lead: "
   return node({ kind: "options", options });
 }
 
+// PG's RoleSpec refuses the role name `none`, quoted or not (`public` it takes,
+// as PUBLIC): DROP ROLE's and ALTER GROUP's roles.
+function parseRoleSpecNotNone(ctx: ParseContext<SqlTokenType>): RoleName {
+  checkRoleName(ctx, ctx.peek(), ctx.position(), true);
+  return parseRoleSpec(ctx);
+}
+
+// `ALTER GROUP role {ADD | DROP} USER role, …` or `ALTER GROUP name RENAME TO
+// new`, GROUP consumed. RENAME's names get ALTER ROLE's checks.
+function alterGroupRest(ctx: ParseContext<SqlTokenType>, start: Position): Stmt {
+  const roleStart = ctx.position();
+  const tok = ctx.peek();
+  let name = parseRoleSpecNotNone(ctx);
+  if (ctx.is("ident", "rename")) {
+    if (tok?.type === "ident" && ROLE_KEYWORDS.has(tok.value)) {
+      ctx.croak(`${tok.value.toUpperCase()} cannot be used as a role name here`, roleStart);
+    }
+    checkRoleName(ctx, tok, roleStart);
+    ctx.next(); // RENAME
+    ctx.parse(kw("to"));
+    const toStart = ctx.position();
+    const toTok = ctx.peek();
+    const to = ctx.parse(nameWord);
+    checkRoleName(ctx, toTok, toStart);
+    if (typeof name === "object") name = name.name;
+    return { kind: "alterGroup", name, action: { kind: "rename", to }, span: ctx.spanFrom(start) };
+  }
+  const add = ctx.eat("ident", "add") !== null;
+  if (!add && ctx.eat("ident", "drop") === null) croakExpected(ctx, quoteList(["add", "drop", "rename"]));
+  ctx.parse(kw("user"));
+  const users = commaList(ctx, parseRoleSpecNotNone);
+  return { kind: "alterGroup", name, action: { kind: add ? "addUser" : "dropUser", users }, span: ctx.spanFrom(start) };
+}
+
+// `DROP {ROLE | USER | GROUP} [IF EXISTS] role, …`: a pseudo-role is its
+// keyword's word, a quoted one's word is marked in `quoted`, and `none` is
+// refused, as PG's RoleSpec does.
+const roleDrop = (objectType: string): DropEntry => ({
+  parse: (ctx, start) => {
+    ctx.next(); // ROLE / USER / GROUP
+    const { ifExists, items } = parseDropNames(
+      ctx,
+      custom<RoleName, SqlTokenType>(parseRoleSpecNotNone, {
+        expected: "a name",
+        first: [{ type: "ident" }, { type: "qident" }],
+      }),
+    );
+    const names = items.map((role) => [roleNameText(role)]);
+    const flag = (role: RoleName) => (typeof role === "object" ? (true as const) : null);
+    const quoted = items.some((role) => typeof role === "object") ? items.map(flag) : undefined;
+    const fields = { concurrently: false, ifExists, names, behavior: null };
+    return dropNode(ctx, start, objectType, fields, quoted && { quoted });
+  },
+});
+const roleNameText = (role: RoleName): string => (typeof role === "string" ? role : role.name);
+
 // PG reserves the role names `public` and `none`, quoted or not, wherever a
-// role is named rather than specified: RENAME's two names here.
-function checkRoleName(ctx: ParseContext<SqlTokenType>, tok: Token<SqlTokenType> | null, at: Position): void {
+// role is named rather than specified: RENAME's two names here. A RoleSpec
+// (`takesPublic`) refuses only `none`.
+function checkRoleName(
+  ctx: ParseContext<SqlTokenType>,
+  tok: Token<SqlTokenType> | null,
+  at: Position,
+  takesPublic = false,
+): void {
   const word = tok?.type === "ident" || tok?.type === "qident" ? tok.value : null;
-  if (word === "public" || word === "none") {
+  if ((word === "public" && !takesPublic) || word === "none") {
     ctx.croak(`Role name "${word}" is reserved`, at);
   }
 }
@@ -10173,7 +11160,7 @@ function alterTablespaceRest(ctx: ParseContext<SqlTokenType>, start: Position): 
   else if (ctx.is("ident", "reset")) action = parseResetOptions(ctx);
   else {
     const expected = quoteList(["rename", "owner", "set", "reset"]);
-    return ctx.croak(`Expected ${expected} but found ${describeFound(ctx.peek())}`);
+    return croakExpected(ctx, expected);
   }
   return { kind: "alterTablespace", name, action, span: ctx.spanFrom(start) };
 }
@@ -10265,7 +11252,7 @@ function alterPolicyRest(ctx: ParseContext<SqlTokenType>, start: Position): Stmt
   const ifExists = parseIfExists(ctx);
   const { name, table } = parsePolicyHead(ctx);
   if (ifExists || ctx.is("ident", "rename")) {
-    if (!ctx.is("ident", "rename")) ctx.croak(`Expected "rename" but found ${describeFound(ctx.peek())}`);
+    if (!ctx.is("ident", "rename")) croakExpected(ctx, `"rename"`);
     const action = parseRenameTo(ctx);
     const object = { objectType: "policy", name: [name], table };
     return { kind: "alterObject", ...(ifExists && { ifExists: true }), object, action, span: ctx.spanFrom(start) };
@@ -10273,12 +11260,10 @@ function alterPolicyRest(ctx: ParseContext<SqlTokenType>, start: Position): Stmt
   return { kind: "alterPolicy", name, table, ...parsePolicyClauses(ctx), span: ctx.spanFrom(start) };
 }
 
-// An optional `WITH (option, …)`, PG's opt_definition. It is read as a
-// relation's options are, so what PG's definition lacks (the `ns.name` form, an
-// entry with a value but no `=`, a list value) passes here too: the
-// one-shape-for-every-list trade relationOption already makes.
+// An optional `WITH (option, …)`, PG's opt_definition: `name [= value]`, with
+// no namespace and no list value (definitionOptions).
 function parseOptDefinition(ctx: ParseContext<SqlTokenType>): { options?: RelationOption[] } {
-  return ctx.eat("ident", "with") !== null ? { options: ctx.parse(relationOptions) } : {};
+  return ctx.eat("ident", "with") !== null ? { options: ctx.parse(definitionOptions) } : {};
 }
 
 // A publication's `object, …`. The first entry must say TABLE or TABLES IN
@@ -10297,7 +11282,7 @@ function parsePublicationObjects(ctx: ParseContext<SqlTokenType>, others: readon
       ctx.parse(kwseq("tables", "in", "schema"));
       lead = "schema";
     } else if (lead === null) {
-      return ctx.croak(`Expected ${quoteList([...others, "table", "tables"])} but found ${describeFound(ctx.peek())}`);
+      return croakExpected(ctx, quoteList([...others, "table", "tables"]));
     }
     objects.push(lead === "table" ? parsePublicationTable(ctx) : parsePublicationSchema(ctx));
   } while (ctx.eat("punc", ",") !== null);
@@ -10306,8 +11291,7 @@ function parsePublicationObjects(ctx: ParseContext<SqlTokenType>, others: readon
 
 // `[ONLY] t [*] [(cols)] [WHERE (expr)]`. PG takes CURRENT_SCHEMA for no table
 // name, so an unquoted one is refused here, after ONLY or `ONLY (` too, though
-// it is a name elsewhere. The column list may not be empty, as in PG; the
-// shared columnList takes `()`, so that is checked here.
+// it is a name elsewhere. The column list may not be empty, as in PG.
 function parsePublicationTable(ctx: ParseContext<SqlTokenType>): PublicationObject {
   let at = 0;
   if (ctx.is("ident", "only")) at = isPuncToken(ctx.peekAhead(1), "(") ? 2 : 1;
@@ -10317,13 +11301,7 @@ function parsePublicationTable(ctx: ParseContext<SqlTokenType>): PublicationObje
   }
   const { name, only } = ctx.parse(relationExpr);
   const table: PublicationObject = { kind: "table", name, ...(only && { only: true }) };
-  if (ctx.is("punc", "(")) {
-    const close = ctx.peekAhead(1);
-    if (close !== null && isPuncToken(close, ")")) {
-      ctx.croak(`Expected a name but found ${describeFound(close)}`, close.position.start, close.position.end);
-    }
-    table.columns = ctx.parse(columnList);
-  }
+  if (ctx.is("punc", "(")) table.columns = ctx.parse(columnList);
   if (ctx.eat("ident", "where") !== null) table.where = ctx.parse(parenExpr);
   return table;
 }
@@ -10361,7 +11339,7 @@ const PUBLICATION_ACTIONS: DispatchMap<AlterPublicationAction | AlterRenameTo | 
   set: {
     parse: (ctx) => {
       ctx.next(); // SET
-      if (ctx.is("punc", "(")) return { kind: "setOptions", options: ctx.parse(relationOptions) };
+      if (ctx.is("punc", "(")) return { kind: "setOptions", options: ctx.parse(definitionOptions) };
       return { kind: "set", objects: parsePublicationObjects(ctx, ["("]) };
     },
   },
@@ -10387,7 +11365,7 @@ function alterPublicationRest(ctx: ParseContext<SqlTokenType>, start: Position):
   return { kind: "alterPublication", name, action, span: ctx.spanFrom(start) };
 }
 
-const publicationNames = sepBy(nameWord, P(","));
+const publicationNames = nonEmptyColumnNames;
 
 function createSubscriptionRest(ctx: ParseContext<SqlTokenType>): Stmt {
   const start = ctx.position();
@@ -10419,9 +11397,9 @@ const SUBSCRIPTION_ACTIONS: DispatchMap<AlterSubscriptionAction | AlterRenameTo 
   set: {
     parse: (ctx) => {
       ctx.next(); // SET
-      if (ctx.is("punc", "(")) return { kind: "setOptions", options: ctx.parse(relationOptions) };
+      if (ctx.is("punc", "(")) return { kind: "setOptions", options: ctx.parse(definitionOptions) };
       if (ctx.eat("ident", "publication") === null) {
-        ctx.croak(`Expected "(" or "publication" but found ${describeFound(ctx.peek())}`);
+        croakExpected(ctx, `"(" or "publication"`);
       }
       return publicationList(ctx, "setPublication");
     },
@@ -10459,7 +11437,7 @@ const SUBSCRIPTION_ACTIONS: DispatchMap<AlterSubscriptionAction | AlterRenameTo 
   skip: {
     parse: (ctx) => {
       ctx.next(); // SKIP
-      return { kind: "skip", options: ctx.parse(relationOptions) };
+      return { kind: "skip", options: ctx.parse(definitionOptions) };
     },
   },
   rename: { parse: parseRenameTo },
@@ -10534,8 +11512,7 @@ function parseDefinitionArg(ctx: ParseContext<SqlTokenType>): DefinitionArg {
 
 // PG's `definition`, `( name [= value], … )`, entered on the `(`.
 function parseDefinition(ctx: ParseContext<SqlTokenType>): DefinitionElem[] {
-  if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
-  ctx.next(); // "("
+  expectPunc(ctx, "(");
   const elements = commaList(ctx, (c): DefinitionElem => {
     const name = optionName(c);
     return c.eat("op", "=") === null ? { name } : { name, value: parseDefinitionArg(c) };
@@ -10546,13 +11523,13 @@ function parseDefinition(ctx: ParseContext<SqlTokenType>): DefinitionElem[] {
 
 // A bare string, PG's Sconst.
 function stringConst(ctx: ParseContext<SqlTokenType>): string {
-  if (!ctx.is("string")) return ctx.croak(`Expected a string but found ${describeFound(ctx.peek())}`);
+  if (!ctx.is("string")) return croakExpected(ctx, `a string`);
   return ctx.next()!.value;
 }
 
 // A plain integer, PG's Iconst.
 function integerConst(ctx: ParseContext<SqlTokenType>): number {
-  if (!isIntegerConstant(ctx.peek())) ctx.croak(`Expected an integer but found ${describeFound(ctx.peek())}`);
+  if (!isIntegerConstant(ctx.peek())) croakExpected(ctx, `an integer`);
   return Number(ctx.next()!.value);
 }
 
@@ -10574,7 +11551,7 @@ function createCastRest(ctx: ParseContext<SqlTokenType>): Stmt {
     method = "withoutFunction";
   } else {
     if (ctx.eat("ident", "with") === null) {
-      return ctx.croak(`Expected "with" or "without" but found ${describeFound(ctx.peek())}`);
+      return croakExpected(ctx, `"with" or "without"`);
     }
     if (ctx.eat("ident", "inout") !== null) {
       method = "inout";
@@ -10582,14 +11559,14 @@ function createCastRest(ctx: ParseContext<SqlTokenType>): Stmt {
       method = "function";
       fn = routineWithArgs(ctx);
     } else {
-      return ctx.croak(`Expected "function" or "inout" but found ${describeFound(ctx.peek())}`);
+      return croakExpected(ctx, `"function" or "inout"`);
     }
   }
   let context: CreateCast["context"];
   if (ctx.eat("ident", "as") !== null) {
     if (ctx.eat("ident", "assignment") !== null) context = "assignment";
     else if (ctx.eat("ident", "implicit") !== null) context = "implicit";
-    else return ctx.croak(`Expected "assignment" or "implicit" but found ${describeFound(ctx.peek())}`);
+    else return croakExpected(ctx, `"assignment" or "implicit"`);
   }
   return {
     kind: "createCast",
@@ -10610,7 +11587,7 @@ function createCollationRest(ctx: ParseContext<SqlTokenType>): Stmt {
   if (ctx.eat("ident", "from") !== null) {
     return { kind: "createCollation", ifNotExists, name, from: ctx.parse(qualName), span: ctx.spanFrom(start) };
   }
-  if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" or "from" but found ${describeFound(ctx.peek())}`);
+  if (!ctx.is("punc", "(")) croakExpected(ctx, `"(" or "from"`);
   return { kind: "createCollation", ifNotExists, name, definition: parseDefinition(ctx), span: ctx.spanFrom(start) };
 }
 
@@ -10650,6 +11627,7 @@ function parseStatsParam(ctx: ParseContext<SqlTokenType>): { expr: Expr; parens?
   }
   const start = ctx.position();
   const castCall = ctx.is("ident", "cast");
+  elementLead = ctx.peek();
   const expr = ctx.parse(expression);
   if (isBareFuncExpr(expr, castCall)) return { expr };
   const message = "A statistics expression other than a column or a function call must be parenthesised";
@@ -10709,8 +11687,8 @@ function createEventTriggerRest(ctx: ParseContext<SqlTokenType>): Stmt {
   let routine: "function" | "procedure";
   if (ctx.eat("ident", "function") !== null) routine = "function";
   else if (ctx.eat("ident", "procedure") !== null) routine = "procedure";
-  else return ctx.croak(`Expected "function" or "procedure" but found ${describeFound(ctx.peek())}`);
-  const fn = ctx.parse(qualName);
+  else return croakExpected(ctx, `"function" or "procedure"`);
+  const fn = ctx.parse(funcName);
   ctx.parse(punc("("));
   expectClose(ctx);
   return {
@@ -10735,15 +11713,15 @@ function parseLanguageBody(
   const procedural = lead === "procedural" || (trusted && ctx.eat("ident", "procedural") !== null);
   if (lead !== "language" && ctx.eat("ident", "language") === null) {
     const expected = trusted && !procedural ? '"procedural" or "language"' : '"language"';
-    return ctx.croak(`Expected ${expected} but found ${describeFound(ctx.peek())}`);
+    return croakExpected(ctx, expected);
   }
   const name = ctx.parse(nameWord);
   const handlers: Pick<CreateLanguage, "handler" | "inline" | "validator"> = {};
   if (ctx.eat("ident", "handler") !== null) {
-    handlers.handler = ctx.parse(qualName);
-    if (ctx.eat("ident", "inline") !== null) handlers.inline = ctx.parse(qualName);
+    handlers.handler = ctx.parse(handlerName);
+    if (ctx.eat("ident", "inline") !== null) handlers.inline = ctx.parse(handlerName);
     if (ctx.eat("ident", "validator") !== null) {
-      handlers.validator = ctx.parse(qualName);
+      handlers.validator = ctx.parse(handlerName);
     } else if (ctx.is("ident", "no")) {
       ctx.parse(kwseq("no", "validator"));
       handlers.validator = null;
@@ -10768,9 +11746,9 @@ function createAccessMethodRest(ctx: ParseContext<SqlTokenType>): Stmt {
   let type: CreateAccessMethod["type"];
   if (ctx.eat("ident", "table") !== null) type = "table";
   else if (ctx.eat("ident", "index") !== null) type = "index";
-  else return ctx.croak(`Expected "table" or "index" but found ${describeFound(ctx.peek())}`);
+  else return croakExpected(ctx, `"table" or "index"`);
   ctx.parse(kw("handler"));
-  return { kind: "createAccessMethod", name, type, handler: ctx.parse(qualName), span: ctx.spanFrom(start) };
+  return { kind: "createAccessMethod", name, type, handler: ctx.parse(handlerName), span: ctx.spanFrom(start) };
 }
 
 // The word after TEXT SEARCH that names one of its four object kinds.
@@ -10816,7 +11794,7 @@ function parseOpClassItem(ctx: ParseContext<SqlTokenType>): OpClassItem {
         ctx.parse(kwseq("order", "by"));
         purpose = { kind: "orderBy", family: ctx.parse(qualName) };
       } else {
-        return ctx.croak(`Expected "search" or "order" but found ${describeFound(ctx.peek())}`);
+        return croakExpected(ctx, `"search" or "order"`);
       }
     }
     return {
@@ -10837,7 +11815,7 @@ function parseOpClassItem(ctx: ParseContext<SqlTokenType>): OpClassItem {
     return { kind: "function", support, ...(types !== undefined && { types }), ...routineWithArgs(ctx) };
   }
   if (ctx.eat("ident", "storage") !== null) return { kind: "storage", type: ctx.parse(typeRef) };
-  return ctx.croak(`Expected "operator", "function" or "storage" but found ${describeFound(ctx.peek())}`);
+  return croakExpected(ctx, `"operator", "function" or "storage"`);
 }
 
 // `OPERATOR op (definition)`, `OPERATOR CLASS …` or `OPERATOR FAMILY …`.
@@ -10889,8 +11867,7 @@ function createOperatorRest(ctx: ParseContext<SqlTokenType>): Stmt {
 // such as `user` is one, and every value is a string, as PG's Sconst.
 function parseGenericOptions(ctx: ParseContext<SqlTokenType>): GenericOption[] {
   ctx.parse(kw("options"));
-  if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
-  ctx.next(); // "("
+  expectPunc(ctx, "(");
   const options = commaList(ctx, (c) => ({ name: optionName(c), value: stringConst(c) }));
   expectClose(ctx);
   return options;
@@ -10903,8 +11880,7 @@ function parseGenericOptions(ctx: ParseContext<SqlTokenType>): GenericOption[] {
 const GENERIC_OPTION_ACTIONS: ReadonlySet<string> = new Set(["add", "set", "drop"]);
 function parseAlterGenericOptions(ctx: ParseContext<SqlTokenType>): AlterGenericOption[] {
   ctx.parse(kw("options"));
-  if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
-  ctx.next(); // "("
+  expectPunc(ctx, "(");
   const options = commaList(ctx, (c): AlterGenericOption => {
     const tok = c.peek();
     if (tok?.type === "ident" && GENERIC_OPTION_ACTIONS.has(tok.value) && c.peekAhead(1)?.type !== "string") {
@@ -10931,7 +11907,7 @@ function foreignKindAhead(ctx: ParseContext<SqlTokenType>): "table" | "data" {
   if (isWordAhead(ctx, 1, "table")) return "table";
   if (isWordAhead(ctx, 1, "data")) return "data";
   ctx.next(); // FOREIGN
-  return ctx.croak(`Expected "data" or "table" but found ${describeFound(ctx.peek())}`);
+  return croakExpected(ctx, `"data" or "table"`);
 }
 
 // Whether `USER MAPPING` leads, rather than a user called `mapping`: MAPPING
@@ -10957,7 +11933,7 @@ function parseFdwFunctions(ctx: ParseContext<SqlTokenType>): FdwFunction[] {
       return functions;
     }
     ctx.next(); // HANDLER / VALIDATOR
-    functions.push({ kind, name: no ? null : ctx.parse(qualName) });
+    functions.push({ kind, name: no ? null : ctx.parse(handlerName) });
   }
 }
 
@@ -10987,7 +11963,7 @@ function alterForeignDataWrapperRest(ctx: ParseContext<SqlTokenType>, start: Pos
   const options = ctx.is("ident", "options") ? parseAlterGenericOptions(ctx) : null;
   if (functions.length === 0 && options === null) {
     const expected = ["handler", "validator", "no", "options", "rename", "owner"];
-    ctx.croak(`Expected ${quoteList(expected)} but found ${describeFound(ctx.peek())}`);
+    croakExpected(ctx, quoteList(expected));
   }
   return {
     kind: "alterForeignDataWrapper",
@@ -11001,7 +11977,7 @@ function alterForeignDataWrapperRest(ctx: ParseContext<SqlTokenType>, start: Pos
 // A server's `VERSION {'version' | NULL}`, VERSION consumed.
 function parseServerVersion(ctx: ParseContext<SqlTokenType>): string | null {
   if (ctx.eat("ident", "null") !== null) return null;
-  if (!ctx.is("string")) ctx.croak(`Expected a string or "null" but found ${describeFound(ctx.peek())}`);
+  if (!ctx.is("string")) croakExpected(ctx, `a string or "null"`);
   return ctx.next()!.value;
 }
 
@@ -11038,9 +12014,7 @@ function alterServerRest(ctx: ParseContext<SqlTokenType>, start: Position): Stmt
   const version = ctx.eat("ident", "version") !== null ? parseServerVersion(ctx) : undefined;
   const options = ctx.is("ident", "options") ? parseAlterGenericOptions(ctx) : null;
   if (version === undefined && options === null) {
-    ctx.croak(
-      `Expected ${quoteList(["version", "options", "rename", "owner"])} but found ${describeFound(ctx.peek())}`,
-    );
+    croakExpected(ctx, quoteList(["version", "options", "rename", "owner"]));
   }
   return {
     kind: "alterServer",
@@ -11130,7 +12104,7 @@ const FOREIGN_TABLE_ACTIONS: DispatchMap<AlterAction> = {
     parse: (ctx) => {
       if (isWordAhead(ctx, 1, "constraint")) {
         ctx.next(); // RENAME
-        ctx.croak(`Expected "to", "column" or a name but found ${describeFound(ctx.peek())}`);
+        croakExpected(ctx, `"to", "column" or a name`);
       }
       return ALTER_ACTIONS.rename!.parse(ctx);
     },
@@ -11162,38 +12136,34 @@ function alterForeignTableRest(ctx: ParseContext<SqlTokenType>, start: Position)
 // neither can be read as anything else after the schema's name. The tables
 // are PG's relation_expr, whose ONLY and `*` PG takes and then ignores: only
 // each name is kept.
-const importForeignSchemaStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kwseq("import", "foreign", "schema"));
-    const remoteSchema = ctx.parse(nameWord);
-    let qualification: ImportForeignSchema["qualification"];
-    if (ctx.is("ident", "limit") || ctx.is("ident", "except")) {
-      const kind = ctx.is("ident", "limit") ? "limitTo" : "except";
-      if (kind === "limitTo") ctx.parse(kwseq("limit", "to"));
-      else ctx.next(); // EXCEPT
-      if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
-      ctx.next(); // "("
-      const tables = commaList(ctx, (c) => c.parse(relationExpr).name);
-      expectClose(ctx);
-      qualification = { kind, tables };
-    }
-    ctx.parse(kwseq("from", "server"));
-    const server = ctx.parse(nameWord);
-    ctx.parse(kw("into"));
-    const into = ctx.parse(nameWord);
-    return {
-      kind: "importForeignSchema",
-      remoteSchema,
-      ...(qualification !== undefined && { qualification }),
-      server,
-      into,
-      ...optionalGenericOptions(ctx),
-      span: ctx.spanFrom(start),
-    };
-  },
-  { expected: '"import"', first: [{ type: "ident", value: "import" }] },
-);
+const importForeignSchemaStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kwseq("import", "foreign", "schema"));
+  const remoteSchema = ctx.parse(nameWord);
+  let qualification: ImportForeignSchema["qualification"];
+  if (ctx.is("ident", "limit") || ctx.is("ident", "except")) {
+    const kind = ctx.is("ident", "limit") ? "limitTo" : "except";
+    if (kind === "limitTo") ctx.parse(kwseq("limit", "to"));
+    else ctx.next(); // EXCEPT
+    expectPunc(ctx, "(");
+    const tables = commaList(ctx, (c) => c.parse(relationExpr).name);
+    expectClose(ctx);
+    qualification = { kind, tables };
+  }
+  ctx.parse(kwseq("from", "server"));
+  const server = ctx.parse(nameWord);
+  ctx.parse(kw("into"));
+  const into = ctx.parse(nameWord);
+  return {
+    kind: "importForeignSchema",
+    remoteSchema,
+    ...(qualification !== undefined && { qualification }),
+    server,
+    into,
+    ...optionalGenericOptions(ctx),
+    span: ctx.spanFrom(start),
+  };
+}, leadWord("import"));
 
 // The ALTER targets. Dispatch peeks, as PLAIN_CREATE's does: each handler
 // consumes its own lead word, and is handed the position before ALTER so its
@@ -11221,8 +12191,9 @@ const ALTER_TARGETS: DispatchMap<Stmt, [Position]> = {
     parse: (ctx, start) => {
       ctx.next(); // TYPE
       const name = ctx.parse(qualName);
-      const action = dispatch(TYPE_ACTIONS, TYPE_ACTION_EXPECTED, ctx);
-      return { kind: "alterType", name, action, span: ctx.spanFrom(start) };
+      const parseAction = (c: ParseContext<SqlTokenType>) => dispatch(TYPE_ACTIONS, TYPE_ACTION_EXPECTED, c);
+      const actions = parseActionList(ctx, "TYPE", parseAction, TYPE_ACTIONS, TYPE_SOLO_ACTIONS);
+      return { kind: "alterType", name, actions, span: ctx.spanFrom(start) };
     },
   },
   index: {
@@ -11232,12 +12203,19 @@ const ALTER_TARGETS: DispatchMap<Stmt, [Position]> = {
       const ifExists = parseIfExists(ctx);
       const name = ctx.parse(qualName);
       const parseAction = (c: ParseContext<SqlTokenType>) => dispatch(INDEX_ACTIONS, INDEX_ACTION_EXPECTED, c);
-      const solo = { rename: "RENAME", attachPartition: "ATTACH PARTITION" } as const;
+      const solo = {
+        rename: "RENAME",
+        attachPartition: "ATTACH PARTITION",
+        dependsOnExtension: "DEPENDS ON EXTENSION",
+      } as const;
       const actionStart = ctx.position();
       const actions = parseActionList(ctx, "INDEX", parseAction, INDEX_ACTIONS, solo);
-      // PG's ATTACH PARTITION form of ALTER INDEX has no IF EXISTS.
+      // PG's ATTACH PARTITION and DEPENDS ON EXTENSION forms of ALTER INDEX have no IF EXISTS.
       if (ifExists && actions[0]!.kind === "attachPartition") {
         ctx.croak("ALTER INDEX IF EXISTS cannot ATTACH PARTITION", actionStart, ctx.lastEnd());
+      }
+      if (ifExists && actions[0]!.kind === "dependsOnExtension") {
+        ctx.croak("ALTER INDEX IF EXISTS cannot take DEPENDS ON EXTENSION", actionStart, ctx.lastEnd());
       }
       return { kind: "alterIndex", ifExists, name, actions, span: ctx.spanFrom(start) };
     },
@@ -11250,13 +12228,24 @@ const ALTER_TARGETS: DispatchMap<Stmt, [Position]> = {
       return { kind: "alterFunction", name, args: signature?.args ?? null, action, span: ctx.spanFrom(start) };
     },
   },
+  procedure: { parse: (ctx, start) => alterRoutineRest(ctx, start, "procedure") },
+  routine: { parse: (ctx, start) => alterRoutineRest(ctx, start, "routine") },
+  system: { parse: alterSystemRest },
   aggregate: {
     parse: (ctx, start) => {
       ctx.next(); // AGGREGATE
       const { name, signature } = ctx.parse(aggregateRef);
       const { star, args } = signature;
       const action = dispatch(AGGREGATE_ACTIONS, AGGREGATE_ACTION_EXPECTED, ctx);
-      return { kind: "alterAggregate", name, star, args, action, span: ctx.spanFrom(start) };
+      return {
+        kind: "alterAggregate",
+        name,
+        star,
+        args,
+        ...(signature.orderBy !== undefined && { orderBy: signature.orderBy }),
+        action,
+        span: ctx.spanFrom(start),
+      };
     },
   },
   view: {
@@ -11277,8 +12266,9 @@ const ALTER_TARGETS: DispatchMap<Stmt, [Position]> = {
       ctx.next(); // SEQUENCE
       const ifExists = parseIfExists(ctx);
       const name = ctx.parse(qualName);
-      const action = dispatch(SEQUENCE_ACTIONS, SEQUENCE_ACTION_EXPECTED, ctx);
-      return { kind: "alterSequence", ifExists, name, action, span: ctx.spanFrom(start) };
+      const parseAction = (c: ParseContext<SqlTokenType>) => dispatch(SEQUENCE_ACTIONS, SEQUENCE_ACTION_EXPECTED, c);
+      const actions = parseActionList(ctx, "SEQUENCE", parseAction, SEQUENCE_ACTIONS, SEQUENCE_SOLO_ACTIONS);
+      return { kind: "alterSequence", ifExists, name, actions, span: ctx.spanFrom(start) };
     },
   },
   extension: {
@@ -11291,6 +12281,12 @@ const ALTER_TARGETS: DispatchMap<Stmt, [Position]> = {
   },
   default: { parse: alterDefaultPrivilegesRest },
   role: { parse: (ctx, start) => alterRoleRest(ctx, start, "role") },
+  group: {
+    parse: (ctx, start) => {
+      ctx.next(); // GROUP
+      return alterGroupRest(ctx, start);
+    },
+  },
   // USER MAPPING when `mapping for` follows; otherwise a user, who may be
   // called `mapping`.
   user: {
@@ -11319,14 +12315,11 @@ for (const word of ALTER_OBJECTS.next.keys()) {
 }
 const ALTER_TARGET_EXPECTED = keyList(ALTER_TARGETS);
 
-const alterStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("alter"));
-    return dispatch(ALTER_TARGETS, ALTER_TARGET_EXPECTED, ctx, start);
-  },
-  { expected: '"alter"', first: [{ type: "ident", value: "alter" }] },
-);
+const alterStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("alter"));
+  return dispatch(ALTER_TARGETS, ALTER_TARGET_EXPECTED, ctx, start);
+}, leadWord("alter"));
 
 // CASCADE / RESTRICT drop behavior, shared by DROP, TRUNCATE and ALTER DOMAIN (null when absent).
 const dropBehavior = optional(oneOf(kw("cascade"), kw("restrict"))).map(
@@ -11353,7 +12346,20 @@ const dropNode = (
   start: Position,
   objectType: string,
   fields: Pick<DropStmt, "concurrently" | "ifExists" | "names" | "behavior">,
-  extra: Pick<DropStmt, "signatures" | "table" | "force" | "operands" | "using" | "source" | "target" | "quoted"> = {},
+  extra: Pick<
+    DropStmt,
+    | "signatures"
+    | "table"
+    | "force"
+    | "operands"
+    | "using"
+    | "source"
+    | "target"
+    | "quoted"
+    | "types"
+    | "type"
+    | "language"
+  > = {},
 ): Stmt => ({ kind: "drop", objectType, ...fields, ...extra, span: ctx.spanFrom(start) });
 
 const unqualName = nameWord.map((n) => [n]);
@@ -11378,16 +12384,26 @@ const listDrop = (
 
 // `DROP {TYPE|DOMAIN} [IF EXISTS] name[, …] [CASCADE|RESTRICT]`: PG reads each
 // name as a Typename, so a quoted keyword type (`"int"`) is marked in
-// `quoted`. TYPE keeps the CONCURRENTLY the original kinds accept.
+// `quoted`, and a full type spelling (`int[]`, `double precision`) goes in
+// `types`, its `names` entry empty. TYPE keeps the CONCURRENTLY the original
+// kinds accept.
 const typeDrop = (objectType: string): DropEntry => ({
   parse: (ctx, start) => {
     ctx.next(); // the object keyword
     const concurrently = objectType === "type" && ctx.eat("ident", "concurrently") !== null;
     const { ifExists, items } = parseDropNames(ctx, typeObjectName);
     const behavior = ctx.parse(dropBehavior);
-    const names = items.map((i) => i.name);
-    const quoted = items.some((i) => i.quoted) ? items.map((i) => i.quoted ?? null) : undefined;
-    return dropNode(ctx, start, objectType, { concurrently, ifExists, names, behavior }, quoted && { quoted });
+    const names = items.map((i) => ("name" in i ? i.name : []));
+    const flag = (i: (typeof items)[number]) => ("quoted" in i && i.quoted) || null;
+    const quoted = items.some(flag) ? items.map(flag) : undefined;
+    const types = items.some((i) => "type" in i) ? items.map((i) => ("type" in i ? i.type : null)) : undefined;
+    return dropNode(
+      ctx,
+      start,
+      objectType,
+      { concurrently, ifExists, names, behavior },
+      { ...(quoted && { quoted }), ...(types && { types }) },
+    );
   },
 });
 
@@ -11423,7 +12439,7 @@ const onTableDrop = (objectType: string): DropEntry => ({
   },
 });
 
-const USER_DROP = listDrop("user", unqualName, { behavior: false });
+const USER_DROP = roleDrop("user");
 const FOREIGN_TABLE_DROP = listDrop("foreign table", qualName, { lead: kwseq("foreign", "table") });
 const FOREIGN_DATA_WRAPPER_DROP = listDrop("foreign data wrapper", unqualName, {
   lead: kwseq("foreign", "data", "wrapper"),
@@ -11453,7 +12469,7 @@ const DROP_TARGETS: DispatchMap<Stmt, [Position]> = {
       const name = ctx.parse(nameWord);
       const force = ctx.eat("ident", "with") !== null || ctx.is("punc", "(");
       if (force) {
-        if (ctx.eat("punc", "(") === null) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
+        if (ctx.eat("punc", "(") === null) croakExpected(ctx, `"("`);
         ctx.parse(sepBy(kw("force"), P(",")));
         expectClose(ctx);
       }
@@ -11469,9 +12485,9 @@ const DROP_TARGETS: DispatchMap<Stmt, [Position]> = {
       return { kind: "dropOwned", roles, behavior: ctx.parse(dropBehavior), span: ctx.spanFrom(start) };
     },
   },
-  role: listDrop("role", unqualName, { behavior: false }),
+  role: roleDrop("role"),
   // `DROP GROUP`, PG's older spelling of DROP ROLE, kept apart in objectType.
-  group: listDrop("group", unqualName, { behavior: false }),
+  group: roleDrop("group"),
   // USER MAPPING when MAPPING is followed by FOR or IF; otherwise users, the
   // first of whom may be called `mapping`.
   user: {
@@ -11488,6 +12504,21 @@ const DROP_TARGETS: DispatchMap<Stmt, [Position]> = {
     },
   },
   policy: onTableDrop("policy"),
+  rule: onTableDrop("rule"),
+  // `DROP TRANSFORM [IF EXISTS] FOR type LANGUAGE lang [CASCADE | RESTRICT]`.
+  transform: {
+    parse: (ctx, start) => {
+      ctx.next(); // TRANSFORM
+      const ifExists = parseIfExists(ctx);
+      ctx.parse(kw("for"));
+      const type = ctx.parse(typeRef);
+      ctx.parse(kw("language"));
+      const language = ctx.parse(nameWord);
+      const behavior = ctx.parse(dropBehavior);
+      const fields = { concurrently: false, ifExists, names: [], behavior };
+      return dropNode(ctx, start, "transform", fields, { type, language });
+    },
+  },
   publication: listDrop("publication", unqualName),
   // `DROP SUBSCRIPTION [IF EXISTS] name [CASCADE|RESTRICT]` — one subscription.
   subscription: {
@@ -11557,14 +12588,11 @@ const DROP_TARGETS: DispatchMap<Stmt, [Position]> = {
 };
 const DROP_TARGET_EXPECTED = keyList(DROP_TARGETS);
 
-const dropStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("drop"));
-    return dispatch(DROP_TARGETS, DROP_TARGET_EXPECTED, ctx, start);
-  },
-  { expected: '"drop"', first: [{ type: "ident", value: "drop" }] },
-);
+const dropStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("drop"));
+  return dispatch(DROP_TARGETS, DROP_TARGET_EXPECTED, ctx, start);
+}, leadWord("drop"));
 
 // PG's relation_expr, a LOCK, MERGE, UPDATE, DELETE, TRUNCATE, ALTER TABLE or
 // CREATE INDEX target, or a publication's TABLE entry — `[ONLY] name [*]` or
@@ -11613,17 +12641,14 @@ const truncateStmt = seq(
 // is matched by value and stays a name elsewhere. CONCURRENTLY is taken whenever
 // it follows VIEW, as DROP takes it: PG ranks it a type_func_name keyword, which
 // is no table name there either.
-const refreshStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kwseq("refresh", "materialized", "view"));
-    const concurrently = ctx.eat("ident", "concurrently") !== null;
-    const name = ctx.parse(qualName);
-    const withData = parseWithData(ctx);
-    return { kind: "refreshMaterializedView", concurrently, name, withData, span: ctx.spanFrom(start) };
-  },
-  { expected: '"refresh"', first: [{ type: "ident", value: "refresh" }] },
-);
+const refreshStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kwseq("refresh", "materialized", "view"));
+  const concurrently = ctx.eat("ident", "concurrently") !== null;
+  const name = ctx.parse(qualName);
+  const withData = parseWithData(ctx);
+  return { kind: "refreshMaterializedView", concurrently, name, withData, span: ctx.spanFrom(start) };
+}, leadWord("refresh"));
 
 // A comment's or security label's text: a string — a dollar-quoted one
 // (`$tag$…$tag$`) is one `string` token too — or NULL to clear it.
@@ -11633,33 +12658,27 @@ const commentText = oneOf(
 );
 
 // `COMMENT ON object IS text`, over every kind of OBJECT_KINDS.
-const commentStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("comment"));
-    ctx.parse(kw("on"));
-    const { ref } = parseObjectRef(ctx, COMMENT_OBJECTS);
-    ctx.parse(kw("is"));
-    return { kind: "comment", ...ref, comment: ctx.parse(commentText), span: ctx.spanFrom(start) };
-  },
-  { expected: '"comment"', first: [{ type: "ident", value: "comment" }] },
-);
+const commentStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("comment"));
+  ctx.parse(kw("on"));
+  const { ref } = parseObjectRef(ctx, COMMENT_OBJECTS);
+  ctx.parse(kw("is"));
+  return { kind: "comment", ...ref, comment: ctx.parse(commentText), span: ctx.spanFrom(start) };
+}, leadWord("comment"));
 
 // `SECURITY LABEL [FOR provider] ON object IS label`, over the kinds PG labels.
-const securityLabelStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kwseq("security", "label"));
-    const provider = ctx.eat("ident", "for") !== null ? parseWordOrString(ctx) : null;
-    ctx.parse(kw("on"));
-    const { ref } = parseObjectRef(ctx, LABEL_OBJECTS);
-    ctx.parse(kw("is"));
-    const label = ctx.parse(commentText);
-    const head = provider === null ? { kind: "securityLabel" as const } : { kind: "securityLabel" as const, provider };
-    return { ...head, ...ref, label, span: ctx.spanFrom(start) };
-  },
-  { expected: '"security"', first: [{ type: "ident", value: "security" }] },
-);
+const securityLabelStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kwseq("security", "label"));
+  const provider = ctx.eat("ident", "for") !== null ? parseWordOrString(ctx) : null;
+  ctx.parse(kw("on"));
+  const { ref } = parseObjectRef(ctx, LABEL_OBJECTS);
+  ctx.parse(kw("is"));
+  const label = ctx.parse(commentText);
+  const head = provider === null ? { kind: "securityLabel" as const } : { kind: "securityLabel" as const, provider };
+  return { ...head, ...ref, label, span: ctx.spanFrom(start) };
+}, leadWord("security"));
 
 // --- Phase 9: DCL / TCL / session ---
 //
@@ -11700,7 +12719,7 @@ export const PRIVILEGE_WORDS: ReadonlySet<string> = new Set([
 // The kinds a privilege may name ahead of its objects (PG's privilege_target),
 // read through the same kind trie and reference shapes as OBJECT_KINDS. Order
 // is gram.y's. TABLE is also the kind when none is written.
-const GRANT_KINDS: readonly ObjectKind[] = [
+export const GRANT_KINDS: readonly ObjectKind[] = [
   { objectType: "table", shape: "qualName" },
   { objectType: "sequence", shape: "qualName" },
   { objectType: "foreign data wrapper", shape: "name" },
@@ -11722,7 +12741,7 @@ const GRANT_TABLE = GRANT_KINDS[0]!;
 const GRANT_OBJECTS = objectKindTrie(() => true, GRANT_KINDS);
 
 // Plural → singular for the `ALL {TABLES|…} IN SCHEMA` object form.
-const ALL_IN_SCHEMA: Record<string, string> = {
+export const ALL_IN_SCHEMA: Record<string, string> = {
   tables: "table",
   sequences: "sequence",
   functions: "function",
@@ -11731,7 +12750,7 @@ const ALL_IN_SCHEMA: Record<string, string> = {
 };
 
 // Plural → singular for the `ON {TABLES|…}` of ALTER DEFAULT PRIVILEGES.
-const DEFAULT_PRIVILEGE_OBJECTS: Record<string, string> = {
+export const DEFAULT_PRIVILEGE_OBJECTS: Record<string, string> = {
   tables: "table",
   functions: "function",
   routines: "routine",
@@ -11774,6 +12793,14 @@ function parsePrivileges(
 }
 
 // The `ON …` object target (the `ON` keyword already consumed by the caller).
+// A routine kind followed by a type_func_name keyword, which funcName takes as
+// the routine's name (`ON FUNCTION left(…)`).
+const ROUTINE_KIND_WORDS: ReadonlySet<string> = new Set(["function", "procedure", "routine"]);
+const isRoutineKindAhead = (ctx: ParseContext<SqlTokenType>, word: string): boolean => {
+  const next = ctx.peekAhead(1);
+  return ROUTINE_KIND_WORDS.has(word) && next?.type === "ident" && FUNC_NAME_WORDS.has(next.value);
+};
+
 function parseGrantObject(ctx: ParseContext<SqlTokenType>): GrantObject {
   // `ALL {TABLES|SEQUENCES|FUNCTIONS|PROCEDURES|ROUTINES} IN SCHEMA s[, …]`.
   // A bare word, checked with `Object.hasOwn`, as in `lookup`: so neither
@@ -11792,7 +12819,7 @@ function parseGrantObject(ctx: ParseContext<SqlTokenType>): GrantObject {
   const kind =
     tok?.type === "ident" &&
     GRANT_OBJECTS.next.has(tok.value) &&
-    (RESERVED.has(tok.value) || isNameToken(ctx.peekAhead(1)))
+    (RESERVED.has(tok.value) || isNameToken(ctx.peekAhead(1)) || isRoutineKindAhead(ctx, tok.value))
       ? parseObjectKind(ctx, GRANT_OBJECTS)
       : GRANT_TABLE;
   const refs = commaList<Omit<ObjectRef, "objectType">>(ctx, OBJECT_REF_SHAPES[kind.shape]);
@@ -11857,7 +12884,7 @@ function parseRoleGrantOption(ctx: ParseContext<SqlTokenType>): RoleGrantOption 
   ctx.next();
   if (ctx.eat("ident", "option") !== null || ctx.eat("ident", "true") !== null) return { name, value: true };
   if (ctx.eat("ident", "false") !== null) return { name, value: false };
-  return ctx.croak(`Expected ${quoteList(["option", "true", "false"])} but found ${describeFound(ctx.peek())}`);
+  return croakExpected(ctx, quoteList(["option", "true", "false"]));
 }
 
 // The words a REVOKE's `word OPTION FOR` may open with: GRANT for an object's
@@ -11948,7 +12975,7 @@ function alterDefaultPrivilegesRest(ctx: ParseContext<SqlTokenType>, start: Posi
   for (;;) {
     if (ctx.eat("ident", "for") !== null) {
       if (ctx.eat("ident", "role") === null && ctx.eat("ident", "user") === null) {
-        ctx.croak(`Expected ${quoteList(["role", "user"])} but found ${describeFound(ctx.peek())}`);
+        croakExpected(ctx, quoteList(["role", "user"]));
       }
       options.push({ kind: "forRole", roles: commaList(ctx, parseRoleSpec) });
     } else if (ctx.is("ident", "in")) {
@@ -11960,7 +12987,7 @@ function alterDefaultPrivilegesRest(ctx: ParseContext<SqlTokenType>, start: Posi
   }
   const revoke = ctx.eat("ident", "revoke") !== null;
   if (!revoke && ctx.eat("ident", "grant") === null) {
-    ctx.croak(`Expected ${quoteList(["for", "in", "grant", "revoke"])} but found ${describeFound(ctx.peek())}`);
+    croakExpected(ctx, quoteList(["for", "in", "grant", "revoke"]));
   }
   const grantOptionFor = revoke && ctx.is("ident", "grant") && ctx.peekAhead(1)?.value === "option";
   if (grantOptionFor) ctx.parse(kwseq("grant", "option", "for"));
@@ -11987,16 +13014,13 @@ function alterDefaultPrivilegesRest(ctx: ParseContext<SqlTokenType>, start: Posi
 
 // `REASSIGN OWNED BY role[, …] TO role`. REASSIGN stays unreserved; nothing
 // else opens a statement with it.
-const reassignStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kwseq("reassign", "owned", "by"));
-    const roles = commaList(ctx, parseRoleSpec);
-    ctx.parse(kw("to"));
-    return { kind: "reassignOwned", roles, newRole: parseRoleSpec(ctx), span: ctx.spanFrom(start) };
-  },
-  { expected: '"reassign"', first: [{ type: "ident", value: "reassign" }] },
-);
+const reassignStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kwseq("reassign", "owned", "by"));
+  const roles = commaList(ctx, parseRoleSpec);
+  ctx.parse(kw("to"));
+  return { kind: "reassignOwned", roles, newRole: parseRoleSpec(ctx), span: ctx.spanFrom(start) };
+}, leadWord("reassign"));
 
 // One transaction characteristic: ISOLATION LEVEL …, READ WRITE|ONLY,
 // [NOT] DEFERRABLE.
@@ -12051,7 +13075,7 @@ function parseTransactionModes(ctx: ParseContext<SqlTokenType>): TransactionMode
 // that must not be empty).
 function expectTransactionMode(ctx: ParseContext<SqlTokenType>): void {
   if (!isTransactionModeLead(ctx.peek())) {
-    ctx.croak(`Expected "isolation", "read", "not" or "deferrable" but found ${describeFound(ctx.peek())}`);
+    croakExpected(ctx, `"isolation", "read", "not" or "deferrable"`);
   }
 }
 
@@ -12066,7 +13090,7 @@ function parseAndChain(ctx: ParseContext<SqlTokenType>): boolean {
 // A string, PG's Sconst: a two-phase transaction's identifier, a subscription's
 // conninfo.
 function sconstString(ctx: ParseContext<SqlTokenType>): string {
-  if (!ctx.is("string")) return ctx.croak(`Expected a string but found ${describeFound(ctx.peek())}`);
+  if (!ctx.is("string")) return croakExpected(ctx, `a string`);
   return ctx.parse(strValue);
 }
 
@@ -12148,7 +13172,7 @@ function parseSetConstraints(ctx: ParseContext<SqlTokenType>, start: Position): 
       ? "deferred"
       : ctx.eat("ident", "immediate") !== null
         ? "immediate"
-        : ctx.croak(`Expected "deferred" or "immediate" but found ${describeFound(ctx.peek())}`);
+        : croakExpected(ctx, `"deferred" or "immediate"`);
   return { kind: "setConstraints", constraints, mode, span: ctx.spanFrom(start) };
 }
 
@@ -12225,82 +13249,64 @@ const sessionStmt = custom<Stmt, SqlTokenType>(
   },
 );
 
-const doStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("do"));
-    // LANGUAGE and the code body may appear in either order.
-    let language: string | null = null;
-    let body: string | null = null;
-    while (true) {
-      if (ctx.is("ident", "language")) {
-        ctx.next();
-        language = ctx.is("string") ? ctx.parse(strValue) : ctx.parse(nameWord);
-      } else if (ctx.is("string")) {
-        body = ctx.parse(strValue);
-      } else break;
-    }
-    if (body === null) return ctx.croak(`Expected a code body but found ${describeFound(ctx.peek())}`);
-    return { kind: "do", language, body, span: ctx.spanFrom(start) };
-  },
-  { expected: '"do"', first: [{ type: "ident", value: "do" }] },
-);
+const doStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("do"));
+  // LANGUAGE and the code body may appear in either order.
+  let language: string | null = null;
+  let body: string | null = null;
+  while (true) {
+    if (ctx.is("ident", "language")) {
+      ctx.next();
+      language = ctx.is("string") ? ctx.parse(strValue) : ctx.parse(nameWord);
+    } else if (ctx.is("string")) {
+      body = ctx.parse(strValue);
+    } else break;
+  }
+  if (body === null) return croakExpected(ctx, `a code body`);
+  return { kind: "do", language, body, span: ctx.spanFrom(start) };
+}, leadWord("do"));
 
-const deallocateStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("deallocate"));
-    ctx.eat("ident", "prepare"); // optional PREPARE noise word
-    const name = ctx.eat("ident", "all") !== null ? null : ctx.parse(nameWord);
-    return { kind: "deallocate", name, span: ctx.spanFrom(start) };
-  },
-  { expected: '"deallocate"', first: [{ type: "ident", value: "deallocate" }] },
-);
+const deallocateStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("deallocate"));
+  ctx.eat("ident", "prepare"); // optional PREPARE noise word
+  const name = ctx.eat("ident", "all") !== null ? null : ctx.parse(nameWord);
+  return { kind: "deallocate", name, span: ctx.spanFrom(start) };
+}, leadWord("deallocate"));
 
 // --- LISTEN / NOTIFY / UNLISTEN, LOAD, DISCARD ---
 //
 // Every lead word stays UNRESERVED, matched by value; so do DISCARD's targets.
 
-const listenStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("listen"));
-    return { kind: "listen", channel: ctx.parse(nameWord), span: ctx.spanFrom(start) };
-  },
-  { expected: '"listen"', first: [{ type: "ident", value: "listen" }] },
-);
+const listenStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("listen"));
+  return { kind: "listen", channel: ctx.parse(nameWord), span: ctx.spanFrom(start) };
+}, leadWord("listen"));
 
-const notifyStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("notify"));
-    const channel = ctx.parse(nameWord);
-    if (ctx.eat("punc", ",") === null) return { kind: "notify", channel, span: ctx.spanFrom(start) };
-    if (!ctx.is("string")) return ctx.croak(`Expected a payload string but found ${describeFound(ctx.peek())}`);
-    return { kind: "notify", channel, payload: ctx.parse(strValue), span: ctx.spanFrom(start) };
-  },
-  { expected: '"notify"', first: [{ type: "ident", value: "notify" }] },
-);
+const notifyStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("notify"));
+  const channel = ctx.parse(nameWord);
+  if (ctx.eat("punc", ",") === null) return { kind: "notify", channel, span: ctx.spanFrom(start) };
+  if (!ctx.is("string")) return croakExpected(ctx, `a payload string`);
+  return { kind: "notify", channel, payload: ctx.parse(strValue), span: ctx.spanFrom(start) };
+}, leadWord("notify"));
 
-const unlistenStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("unlisten"));
-    const channel = ctx.eat("op", "*") !== null ? null : ctx.parse(nameWord);
-    return { kind: "unlisten", channel, span: ctx.spanFrom(start) };
-  },
-  { expected: '"unlisten"', first: [{ type: "ident", value: "unlisten" }] },
-);
+const unlistenStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("unlisten"));
+  const channel = ctx.eat("op", "*") !== null ? null : ctx.parse(nameWord);
+  return { kind: "unlisten", channel, span: ctx.spanFrom(start) };
+}, leadWord("unlisten"));
 
-const loadStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("load"));
-    if (!ctx.is("string")) return ctx.croak(`Expected a file name but found ${describeFound(ctx.peek())}`);
-    return { kind: "load", file: ctx.parse(strValue), span: ctx.spanFrom(start) };
-  },
-  { expected: '"load"', first: [{ type: "ident", value: "load" }] },
-);
+const loadStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("load"));
+  if (!ctx.is("string")) return croakExpected(ctx, `a file name`);
+  return { kind: "load", file: ctx.parse(strValue), span: ctx.spanFrom(start) };
+}, leadWord("load"));
 
 const DISCARD_TARGETS: Readonly<Record<string, Discard["target"]>> = {
   all: "all",
@@ -12309,19 +13315,16 @@ const DISCARD_TARGETS: Readonly<Record<string, Discard["target"]>> = {
   temp: "temp",
   temporary: "temp",
 };
-const discardStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("discard"));
-    const tok = ctx.peek();
-    if (tok?.type !== "ident" || !Object.hasOwn(DISCARD_TARGETS, tok.value)) {
-      return ctx.croak(`Expected ${keyList(DISCARD_TARGETS)} but found ${describeFound(tok)}`);
-    }
-    ctx.next();
-    return { kind: "discard", target: DISCARD_TARGETS[tok.value]!, span: ctx.spanFrom(start) };
-  },
-  { expected: '"discard"', first: [{ type: "ident", value: "discard" }] },
-);
+const discardStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("discard"));
+  const tok = ctx.peek();
+  if (tok?.type !== "ident" || !Object.hasOwn(DISCARD_TARGETS, tok.value)) {
+    return ctx.croak(`Expected ${keyList(DISCARD_TARGETS)} but found ${describeFound(tok)}`);
+  }
+  ctx.next();
+  return { kind: "discard", target: DISCARD_TARGETS[tok.value]!, span: ctx.spanFrom(start) };
+}, leadWord("discard"));
 
 // --- DML: shared clause pieces ---
 
@@ -12359,7 +13362,7 @@ const asAlias = custom<string | null, SqlTokenType>(
           !RESERVED.has(tok.value) &&
           (hasAs || (!AS_LABEL_KEYWORDS.has(tok.value) && !startsFormatJson(ctx)))));
     if (isName) return ctx.parse(nameWord);
-    if (hasAs) return ctx.croak(`Expected an alias but found ${describeFound(ctx.peek())}`);
+    if (hasAs) return croakExpected(ctx, `an alias`);
     return null;
   },
   { expected: "an alias", first: [{ type: "ident" }, { type: "qident" }] },
@@ -12423,7 +13426,7 @@ const setTarget = custom<SetTarget, SqlTokenType>(
   { expected: nameWord.expected(), first: nameWord.first() },
 );
 // A column list of set targets, for INSERT and MERGE's INSERT: a local rule, as
-// the shared `columnList` serves DDL too, where a name takes no steps. Unlike
+// the shared `columnList` serves DDL too, where a name takes no steps. Like
 // columnList's, the list may not be empty: PG's insert_column_list.
 const insertColumnList = seq(skip(punc("(")), field("items", sepBy(setTarget, P(","))), skip(punc(")"))).map(
   (s) => s.items,
@@ -12470,7 +13473,7 @@ const multiAssignment = custom<Assignment, SqlTokenType>(
     const explicit = ctx.is("ident", "row") && after?.type === "punc" && after.value === "(";
     if (explicit) ctx.next();
     if (!ctx.is("punc", "(")) {
-      return ctx.croak(`Expected a row constructor or a subquery but found ${describeFound(ctx.peek())}`);
+      return croakExpected(ctx, `a row constructor or a subquery`);
     }
     ctx.next(); // "("
     const items: (Expr | DefaultValue)[] = [];
@@ -12516,21 +13519,18 @@ const whereClause = seq(skip(kw("where")), field("e", expression)).map((s) => s.
 // `WHERE CURRENT OF cursor`. `current` and `of` are matched by value and only
 // as a pair, so `WHERE current` still reads a column named current.
 type WhereOrCurrent = { where: Expr } | { currentOf: string };
-const whereOrCurrent = custom<WhereOrCurrent, SqlTokenType>(
-  (ctx) => {
-    ctx.parse(kw("where"));
-    if (ctx.is("ident", "current")) {
-      const after = peekOrReport(ctx, 1);
-      if (after !== null && after.type === "ident" && after.value === "of") {
-        ctx.next(); // "current"
-        ctx.next(); // "of"
-        return { currentOf: ctx.parse(nameWord) };
-      }
+const whereOrCurrent = custom<WhereOrCurrent, SqlTokenType>((ctx) => {
+  ctx.parse(kw("where"));
+  if (ctx.is("ident", "current")) {
+    const after = peekOrReport(ctx, 1);
+    if (after !== null && after.type === "ident" && after.value === "of") {
+      ctx.next(); // "current"
+      ctx.next(); // "of"
+      return { currentOf: ctx.parse(nameWord) };
     }
-    return { where: ctx.parse(expression) };
-  },
-  { expected: '"where"', first: [{ type: "ident", value: "where" }] },
-);
+  }
+  return { where: ctx.parse(expression) };
+}, leadWord("where"));
 // The `where` / `currentOf` fields an optional where_or_current_clause adds.
 function whereFields(clause: WhereOrCurrent | null): { where: Expr | null; currentOf?: string } {
   if (clause === null) return { where: null };
@@ -12538,14 +13538,15 @@ function whereFields(clause: WhereOrCurrent | null): { where: Expr | null; curre
 }
 
 // One grouping element inside ROLLUP/CUBE/GROUPING SETS: a parenthesised column
-// group `( a, b )` (possibly the empty `()`) or a bare expression (→ `[expr]`).
-// A `(` starts a group only when its `)` ends the element: `(a) + b` is one
-// expression, as in PostgreSQL.
-function parseGroupingElement(ctx: ParseContext<SqlTokenType>): Expr[] {
+// group `( a, b )` (the empty `()` only in GROUPING SETS, as PG's ROLLUP and
+// CUBE take an expr_list) or a bare expression (→ `[expr]`). A `(` starts a
+// group only when its `)` ends the element: `(a) + b` is one expression, as in
+// PostgreSQL.
+function parseGroupingElement(ctx: ParseContext<SqlTokenType>, sets: boolean): Expr[] {
   if (ctx.is("punc", "(") && parenEndsElement(ctx)) {
     ctx.next(); // "("
     const exprs: Expr[] = [];
-    if (!ctx.is("punc", ")")) {
+    if (!(sets && ctx.is("punc", ")"))) {
       exprs.push(ctx.parse(expression));
       while (ctx.eat("punc", ",") !== null) exprs.push(ctx.parse(expression));
     }
@@ -12600,10 +13601,9 @@ function parenEndsElement(ctx: ParseContext<SqlTokenType>): boolean {
 function parseGroupingList(ctx: ParseContext<SqlTokenType>): Expr[][];
 function parseGroupingList(ctx: ParseContext<SqlTokenType>, sets: true): (Expr[] | NestedElement)[];
 function parseGroupingList(ctx: ParseContext<SqlTokenType>, sets = false): (Expr[] | NestedElement)[] {
-  if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
-  ctx.next(); // "("
+  expectPunc(ctx, "(");
   const elements: (Expr[] | NestedElement)[] = [];
-  do elements.push((sets && parseGroupingConstruct(ctx)) || parseGroupingElement(ctx));
+  do elements.push((sets && parseGroupingConstruct(ctx)) || parseGroupingElement(ctx, sets));
   while (ctx.eat("punc", ",") !== null);
   expectClose(ctx);
   return elements;
@@ -12671,17 +13671,14 @@ const sortOperator = custom<string, SqlTokenType>(
 // one optional slot, since PG's sortby takes either but never both. `using` is
 // reserved, so no valid input has it after a sort key for the slot to steal.
 type SortOrder = { dir: "asc" | "desc" | null; using: string | null; opSchema?: string[] };
-const sortUsing = custom<SortOrder, SqlTokenType>(
-  (ctx) => {
-    ctx.parse(kw("using"));
-    if (startsOperatorRef(ctx)) {
-      const { op, opSchema } = readOperatorSpelling(ctx);
-      return { dir: null, using: op, opSchema };
-    }
-    return { dir: null, using: ctx.parse(sortOperator) };
-  },
-  { expected: '"using"', first: [{ type: "ident", value: "using" }] },
-);
+const sortUsing = custom<SortOrder, SqlTokenType>((ctx) => {
+  ctx.parse(kw("using"));
+  if (startsOperatorRef(ctx)) {
+    const { op, opSchema } = readOperatorSpelling(ctx);
+    return { dir: null, using: op, opSchema };
+  }
+  return { dir: null, using: ctx.parse(sortOperator) };
+}, leadWord("using"));
 const sortOrder: Rule<SortOrder, SqlTokenType> = oneOf(
   kw("asc").map((): SortOrder => ({ dir: "asc", using: null })),
   kw("desc").map((): SortOrder => ({ dir: "desc", using: null })),
@@ -12737,43 +13734,40 @@ const distinctClause = custom<boolean | Expr[], SqlTokenType>(
 // grammar reduces to no clause at all (an empty list here). `for` is reserved
 // (so it never reads as an alias); the strength / wait words are matched by
 // value.
-const lockingClause = custom<LockingClause[], SqlTokenType>(
-  (ctx) => {
-    if (ctx.peekAhead(1)?.type === "ident" && ctx.peekAhead(1)?.value === "read") {
-      ctx.parse(kwseq("for", "read", "only"));
-      return [];
+const lockingClause = custom<LockingClause[], SqlTokenType>((ctx) => {
+  if (ctx.peekAhead(1)?.type === "ident" && ctx.peekAhead(1)?.value === "read") {
+    ctx.parse(kwseq("for", "read", "only"));
+    return [];
+  }
+  const clauses: LockingClause[] = [];
+  do {
+    ctx.parse(kw("for"));
+    let strength: LockingClause["strength"];
+    if (ctx.eat("ident", "update") !== null) {
+      strength = "update";
+    } else if (ctx.eat("ident", "share") !== null) {
+      strength = "share";
+    } else if (ctx.is("ident", "no")) {
+      ctx.parse(kwseq("no", "key", "update"));
+      strength = "noKeyUpdate";
+    } else if (ctx.is("ident", "key")) {
+      ctx.parse(kwseq("key", "share"));
+      strength = "keyShare";
+    } else {
+      return croakExpected(ctx, `"update", "share", "no" or "key"`);
     }
-    const clauses: LockingClause[] = [];
-    do {
-      ctx.parse(kw("for"));
-      let strength: LockingClause["strength"];
-      if (ctx.eat("ident", "update") !== null) {
-        strength = "update";
-      } else if (ctx.eat("ident", "share") !== null) {
-        strength = "share";
-      } else if (ctx.is("ident", "no")) {
-        ctx.parse(kwseq("no", "key", "update"));
-        strength = "noKeyUpdate";
-      } else if (ctx.is("ident", "key")) {
-        ctx.parse(kwseq("key", "share"));
-        strength = "keyShare";
-      } else {
-        return ctx.croak(`Expected "update", "share", "no" or "key" but found ${describeFound(ctx.peek())}`);
-      }
-      const of = ctx.eat("ident", "of") !== null ? ctx.parse(sepBy(qualName, P(","))) : [];
-      let wait: LockingClause["wait"] = null;
-      if (ctx.eat("ident", "nowait") !== null) {
-        wait = "nowait";
-      } else if (ctx.is("ident", "skip")) {
-        ctx.parse(kwseq("skip", "locked"));
-        wait = "skipLocked";
-      }
-      clauses.push({ strength, of, wait });
-    } while (ctx.is("ident", "for"));
-    return clauses;
-  },
-  { expected: '"for"', first: [{ type: "ident", value: "for" }] },
-);
+    const of = ctx.eat("ident", "of") !== null ? ctx.parse(sepBy(qualName, P(","))) : [];
+    let wait: LockingClause["wait"] = null;
+    if (ctx.eat("ident", "nowait") !== null) {
+      wait = "nowait";
+    } else if (ctx.is("ident", "skip")) {
+      ctx.parse(kwseq("skip", "locked"));
+      wait = "skipLocked";
+    }
+    clauses.push({ strength, of, wait });
+  } while (ctx.is("ident", "for"));
+  return clauses;
+}, leadWord("for"));
 
 // A query-level tail as written, before it is merged into the query it
 // follows. Each clause keeps its span, so a merge conflict can point at it.
@@ -12801,12 +13795,14 @@ function parseLimitClause(ctx: ParseContext<SqlTokenType>): NonNullable<QueryTai
   }
   ctx.parse(kw("fetch"));
   if (ctx.eat("ident", ["first", "next"]) === null) {
-    ctx.croak(`Expected "first" or "next" but found ${describeFound(ctx.peek())}`);
+    croakExpected(ctx, `"first" or "next"`);
   }
   const countStart = ctx.position();
+  // PG's count here is a c_expr, where `operator (` is a call (see elementLead).
+  elementLead = ctx.peek();
   let value: Expr | null = ctx.is("ident", ["row", "rows"]) ? null : ctx.parse(expression);
   if (ctx.eat("ident", ["row", "rows"]) === null) {
-    ctx.croak(`Expected "row" or "rows" but found ${describeFound(ctx.peek())}`);
+    croakExpected(ctx, `"row" or "rows"`);
   }
   value ??= { kind: "number", value: 1, implicit: true, span: ctx.spanFrom(countStart) };
   let withTies = false;
@@ -12814,7 +13810,7 @@ function parseLimitClause(ctx: ParseContext<SqlTokenType>): NonNullable<QueryTai
     ctx.parse(kwseq("with", "ties"));
     withTies = true;
   } else if (ctx.eat("ident", "only") === null) {
-    ctx.croak(`Expected "only" or "with ties" but found ${describeFound(ctx.peek())}`);
+    croakExpected(ctx, `"only" or "with ties"`);
   }
   return { value, withTies, span: ctx.spanFrom(start) };
 }
@@ -12969,15 +13965,13 @@ const returningClause = seq(skip(kw("returning")), field("items", sepBy(selectIt
 function parseTableSample(ctx: ParseContext<SqlTokenType>): TableSample {
   ctx.parse(kw("tablesample"));
   const method = ctx.parse(nameWord);
-  if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
-  ctx.next(); // "("
+  expectPunc(ctx, "(");
   const args: Expr[] = [ctx.parse(expression)];
   while (ctx.eat("punc", ",") !== null) args.push(ctx.parse(expression));
   expectClose(ctx);
   let repeatable: Expr | null = null;
   if (ctx.eat("ident", "repeatable") !== null) {
-    if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
-    ctx.next(); // "("
+    expectPunc(ctx, "(");
     repeatable = ctx.parse(expression);
     expectClose(ctx);
   }
@@ -12986,9 +13980,9 @@ function parseTableSample(ctx: ParseContext<SqlTokenType>): TableSample {
 
 // `[AS] alias [(column, …)]` — PG's `alias_clause`. The column list is read only
 // once an alias has been read: PG's grammar has no alias-less spelling of it,
-// and a bare `t (a, b)` is a table-function call (see tableRef). Unlike the
+// and a bare `t (a, b)` is a table-function call (see tableRef). As with the
 // shared `columnList`, the list must name at least one column, as PG's does.
-const aliasColumns = sepBy(nameWord, P(","));
+const aliasColumns = nonEmptyColumnNames;
 function parseAliasClause(ctx: ParseContext<SqlTokenType>): { alias: string | null; columns: string[] | null } {
   const alias = ctx.parse(asAlias);
   if (alias === null || !ctx.is("punc", "(")) return { alias, columns: null };
@@ -13108,8 +14102,7 @@ function parseFromCallArgs(ctx: ParseContext<SqlTokenType>, nameParts: string[],
 // argument possibly VARIADIC, without the aggregate modifiers a SELECT-list
 // call takes. Shared by FROM calls and CALL.
 function parseCallArgList(ctx: ParseContext<SqlTokenType>): { args: Expr[]; variadic: boolean } {
-  if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
-  ctx.next(); // "("
+  expectPunc(ctx, "(");
   const { args, variadic } = parseCallArgs(ctx, { aggregate: false });
   expectClose(ctx);
   return { args, variadic };
@@ -13141,7 +14134,7 @@ function parseRowsFrom(ctx: ParseContext<SqlTokenType>, lateral: boolean): FromI
     // PG's `opt_col_def_list`: only the `AS (…)` spelling, with no alias.
     if (ctx.is("ident", "as")) {
       ctx.next(); // "as"
-      if (!ctx.is("punc", "(")) ctx.croak(`Expected "(" but found ${describeFound(ctx.peek())}`);
+      if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
       callColumnDefinitions.push(parseColumnDefinitions(ctx));
     } else {
       callColumnDefinitions.push(null);
@@ -13262,9 +14255,9 @@ function parenFromItem(ctx: ParseContext<SqlTokenType>): FromItem {
   const inner = ctx.parse(joinTail);
   // PG's `joined_table`: the parentheses must hold a join, and one that is not
   // itself aliased — `((a JOIN b) x)` is rejected, as PG rejects it.
-  if (inner.kind !== "join") ctx.croak(`Expected a join but found ${describeFound(ctx.peek())}`);
+  if (inner.kind !== "join") croakExpected(ctx, `a join`);
   if (inner.alias !== undefined) {
-    ctx.croak(`Expected a join without an alias but found ${describeFound(ctx.peek())}`);
+    croakExpected(ctx, `a join without an alias`);
   }
   expectClose(ctx);
   const { alias, columns } = parseAliasClause(ctx);
@@ -13332,7 +14325,7 @@ const tableRef = custom<FromItem, SqlTokenType>(
       };
     }
     if (lateral) {
-      return ctx.croak(`Expected a subquery or function after "lateral" but found ${describeFound(ctx.peek())}`);
+      return croakExpected(ctx, `a subquery or function after "lateral"`);
     }
     // `t *` — PG's explicit spelling of "t and its inheritance children", which
     // is what a bare `t` already means, so it records nothing.
@@ -13356,7 +14349,7 @@ const readJoin = (ctx: ParseContext<SqlTokenType>): { joinType: FromItemJoinType
   const natural = ctx.eat("ident", "natural") !== null;
   // PG's `join_type` excludes CROSS, so `NATURAL CROSS JOIN` is not a join.
   if (natural && ctx.is("ident", "cross")) {
-    ctx.croak(`Expected "join", "inner", "left", "right" or "full" but found ${describeFound(ctx.peek())}`);
+    croakExpected(ctx, `"join", "inner", "left", "right" or "full"`);
   }
   let joinType: FromItemJoinType = "inner";
   if (ctx.eat("ident", "cross") !== null) {
@@ -13401,7 +14394,7 @@ function parseJoins(ctx: ParseContext<SqlTokenType>, left: FromItem): FromItem {
         // PG's `join_using_alias`: the AS is required.
         if (ctx.is("ident", "as")) usingAlias = ctx.parse(asAlias);
       } else {
-        ctx.croak(`Expected "on" or "using" but found ${describeFound(ctx.peek())}`);
+        croakExpected(ctx, `"on" or "using"`);
       }
     }
     left = {
@@ -13444,31 +14437,28 @@ const startsIntoTarget = (tok: Token<SqlTokenType> | null): boolean =>
 // each shape is claimed only when a target still follows it —
 // `SELECT a INTO temp FROM t` targets a table called `temp`, and
 // `SELECT a INTO temp.t FROM x` reads a schema called `temp`.
-const intoClause = custom<SelectInto, SqlTokenType>(
-  (ctx) => {
-    ctx.parse(kw("into"));
-    const modifiers: string[] = [];
-    const head = ctx.peek();
-    const second = ctx.peekAhead(1);
-    if (
-      head?.type === "ident" &&
-      second?.type === "ident" &&
-      TEMP_SCOPE_WORDS.has(head.value) &&
-      TEMP_WORDS.has(second.value) &&
-      startsIntoTarget(ctx.peekAhead(2))
-    ) {
-      modifiers.push(head.value, second.value);
-      ctx.next(); // global / local
-      ctx.next(); // temp / temporary
-    } else if (head?.type === "ident" && TABLE_STORAGE_WORDS.has(head.value) && startsIntoTarget(second)) {
-      modifiers.push(head.value);
-      ctx.next(); // the storage word
-    }
-    ctx.eat("ident", "table"); // the optional noise word
-    return { name: ctx.parse(qualName), ...(modifiers.length > 0 && { modifiers }) };
-  },
-  { expected: '"into"', first: [{ type: "ident", value: "into" }] },
-);
+const intoClause = custom<SelectInto, SqlTokenType>((ctx) => {
+  ctx.parse(kw("into"));
+  const modifiers: string[] = [];
+  const head = ctx.peek();
+  const second = ctx.peekAhead(1);
+  if (
+    head?.type === "ident" &&
+    second?.type === "ident" &&
+    TEMP_SCOPE_WORDS.has(head.value) &&
+    TEMP_WORDS.has(second.value) &&
+    startsIntoTarget(ctx.peekAhead(2))
+  ) {
+    modifiers.push(head.value, second.value);
+    ctx.next(); // global / local
+    ctx.next(); // temp / temporary
+  } else if (head?.type === "ident" && TABLE_STORAGE_WORDS.has(head.value) && startsIntoTarget(second)) {
+    modifiers.push(head.value);
+    ctx.next(); // the storage word
+  }
+  ctx.eat("ident", "table"); // the optional noise word
+  return { name: ctx.parse(qualName), ...(modifiers.length > 0 && { modifiers }) };
+}, leadWord("into"));
 
 // PG's `opt_target_list`: after SELECT [ALL] the list may be empty —
 // `SELECT;`, `SELECT FROM t`, `SELECT 1 UNION SELECT` — while DISTINCT takes a
@@ -13585,7 +14575,7 @@ const cteSearch = seq(
     oneOf(kw("depth"), kw("breadth")).map((n) => n.value as "depth" | "breadth"),
   ),
   skip(kwseq("first", "by")),
-  field("by", sepBy(nameWord, P(","))),
+  field("by", nonEmptyColumnNames),
   skip(kw("set")),
   field("set", nameWord),
 ).map(({ order, by, set }): CteSearch => ({ order, by, set }));
@@ -13595,7 +14585,7 @@ const cteSearch = seq(
 const cycleMarkValue = oneOf(numberLit, stringLit, bitStringLit, hexStringLit, boolLit, nullLit).describe("a constant");
 const cteCycle = seq(
   skip(kw("cycle")),
-  field("columns", sepBy(nameWord, P(","))),
+  field("columns", nonEmptyColumnNames),
   skip(kw("set")),
   field("set", nameWord),
   field(
@@ -13680,19 +14670,16 @@ const valuesQuery = seq(skip(kw("values")), field("rows", sepBy(exprList, P(",")
 // `TABLE [ONLY] name [*]` / `TABLE ONLY (name)` — PG's `TABLE relation_expr`.
 // `table` is reserved, and no statement or clause that reaches a query reads
 // it there for anything else, so it opens this form wherever a query starts.
-const tableQuery = custom<TableQuery, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("table"));
-    const only = ctx.eat("ident", "only") !== null;
-    const parenthesised = only && ctx.eat("punc", "(") !== null;
-    const name = ctx.parse(qualName);
-    if (parenthesised) expectClose(ctx);
-    else if (!only) ctx.eat("op", "*"); // the inheritance star spells the default
-    return { kind: "tableCmd", name, ...(only && { only: true }), span: ctx.spanFrom(start) };
-  },
-  { expected: '"table"', first: [{ type: "ident", value: "table" }] },
-);
+const tableQuery = custom<TableQuery, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("table"));
+  const only = ctx.eat("ident", "only") !== null;
+  const parenthesised = only && ctx.eat("punc", "(") !== null;
+  const name = ctx.parse(qualName);
+  if (parenthesised) expectClose(ctx);
+  else if (!only) ctx.eat("op", "*"); // the inheritance star spells the default
+  return { kind: "tableCmd", name, ...(only && { only: true }), span: ctx.spanFrom(start) };
+}, leadWord("table"));
 
 // A set-op term: a plain SELECT core, a VALUES or TABLE query, or a
 // parenthesised query (which, being a full query, may carry a tail of its own
@@ -13879,7 +14866,7 @@ const insertRest = custom<InsertRest, SqlTokenType>(
     const overriding = ctx.parse(insertOverriding) ?? null;
     if (!matchesFirst(ctx.peek(), insertSourceFirst)) {
       const open = insertRestOpen(targets !== null, overriding);
-      return ctx.croak(`Expected ${open}"values" or a query but found ${describeFound(ctx.peek())}`);
+      return croakExpected(ctx, `${open}"values" or a query`);
     }
     const source = ctx.parse(insertSource);
     const named = targets === null ? { columns: null } : splitTargets(targets);
@@ -14038,22 +15025,19 @@ const mergeColumns = optional(insertColumnList);
 // PG's merge_insert: `INSERT [(cols)] [OVERRIDING … VALUE] VALUES (row)` or
 // `INSERT DEFAULT VALUES`. Unlike INSERT's, the source is one row, never a
 // query, so a `(` here is always the column list.
-const mergeInsert = custom<MergeAction, SqlTokenType>(
-  (ctx) => {
-    ctx.parse(kw("insert"));
-    if (ctx.is("ident", "default")) return { kind: "insert", columns: null, source: ctx.parse(defaultValues) };
-    const targets = ctx.parse(mergeColumns) ?? null;
-    const overriding = ctx.parse(insertOverriding) ?? null;
-    if (ctx.eat("ident", "values") === null) {
-      const open = insertRestOpen(targets !== null, overriding);
-      return ctx.croak(`Expected ${open}"values" but found ${describeFound(ctx.peek())}`);
-    }
-    const row = ctx.parse(insertValuesRow);
-    const named = targets === null ? { columns: null } : splitTargets(targets);
-    return { kind: "insert", ...named, ...(overriding && { overriding }), source: { kind: "values", rows: [row] } };
-  },
-  { expected: '"insert"', first: [{ type: "ident", value: "insert" }] },
-);
+const mergeInsert = custom<MergeAction, SqlTokenType>((ctx) => {
+  ctx.parse(kw("insert"));
+  if (ctx.is("ident", "default")) return { kind: "insert", columns: null, source: ctx.parse(defaultValues) };
+  const targets = ctx.parse(mergeColumns) ?? null;
+  const overriding = ctx.parse(insertOverriding) ?? null;
+  if (ctx.eat("ident", "values") === null) {
+    const open = insertRestOpen(targets !== null, overriding);
+    return croakExpected(ctx, `${open}"values"`);
+  }
+  const row = ctx.parse(insertValuesRow);
+  const named = targets === null ? { columns: null } : splitTargets(targets);
+  return { kind: "insert", ...named, ...(overriding && { overriding }), source: { kind: "values", rows: [row] } };
+}, leadWord("insert"));
 
 // The action after THEN, by the WHEN form: a NOT MATCHED row has no target row
 // to UPDATE or DELETE, and only it can INSERT one.
@@ -14064,68 +15048,62 @@ function mergeAction(ctx: ParseContext<SqlTokenType>, match: MergeWhen["match"])
   }
   if (match === "notMatched") {
     if (ctx.is("ident", "insert")) return ctx.parse(mergeInsert);
-    return ctx.croak(`Expected "insert" or "do nothing" but found ${describeFound(ctx.peek())}`);
+    return croakExpected(ctx, `"insert" or "do nothing"`);
   }
   if (ctx.is("ident", "update")) return ctx.parse(mergeUpdate);
   if (ctx.eat("ident", "delete") !== null) return { kind: "delete" };
-  return ctx.croak(`Expected "update" or "delete" or "do nothing" but found ${describeFound(ctx.peek())}`);
+  return croakExpected(ctx, `"update" or "delete" or "do nothing"`);
 }
 
-const mergeWhen = custom<MergeWhen, SqlTokenType>(
-  (ctx) => {
-    ctx.parse(kw("when"));
-    let match: MergeWhen["match"] = "matched";
-    if (ctx.eat("ident", "not") !== null) {
-      ctx.parse(kw("matched"));
-      match = "notMatched";
-      if (ctx.eat("ident", "by") !== null) {
-        if (ctx.eat("ident", "source") !== null) match = "notMatchedBySource";
-        else if (ctx.eat("ident", "target") === null) {
-          return ctx.croak(`Expected "source" or "target" but found ${describeFound(ctx.peek())}`);
-        }
+const mergeWhen = custom<MergeWhen, SqlTokenType>((ctx) => {
+  ctx.parse(kw("when"));
+  let match: MergeWhen["match"] = "matched";
+  if (ctx.eat("ident", "not") !== null) {
+    ctx.parse(kw("matched"));
+    match = "notMatched";
+    if (ctx.eat("ident", "by") !== null) {
+      if (ctx.eat("ident", "source") !== null) match = "notMatchedBySource";
+      else if (ctx.eat("ident", "target") === null) {
+        return croakExpected(ctx, `"source" or "target"`);
       }
-    } else if (ctx.eat("ident", "matched") === null) {
-      return ctx.croak(`Expected "matched" or "not" but found ${describeFound(ctx.peek())}`);
     }
-    const condition = ctx.eat("ident", "and") !== null ? ctx.parse(expression) : null;
-    ctx.parse(kw("then"));
-    return { match, condition, action: mergeAction(ctx, match) };
-  },
-  { expected: '"when"', first: [{ type: "ident", value: "when" }] },
-);
+  } else if (ctx.eat("ident", "matched") === null) {
+    return croakExpected(ctx, `"matched" or "not"`);
+  }
+  const condition = ctx.eat("ident", "and") !== null ? ctx.parse(expression) : null;
+  ctx.parse(kw("then"));
+  return { match, condition, action: mergeAction(ctx, match) };
+}, leadWord("when"));
 const mergeWhens = many(mergeWhen);
 const mergeReturning = optional(returningClause);
 
 // `MERGE INTO target [[AS] alias] USING source ON condition when_clause …`.
 // `using` and `on` are reserved, so neither alias reader takes them; the source
 // is a FROM item with its joins (joinTail), whose own ON belongs to a join.
-const mergeStmt = custom<Merge, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kwseq("merge", "into"));
-    const target = ctx.parse(relationExpr);
-    const alias = ctx.parse(asAlias);
-    ctx.parse(kw("using"));
-    const source = ctx.parse(joinTail);
-    ctx.parse(kw("on"));
-    const on = ctx.parse(expression);
-    if (!ctx.is("ident", "when")) return ctx.croak(`Expected "when" but found ${describeFound(ctx.peek())}`);
-    const when = ctx.parse(mergeWhens);
-    const returning = ctx.parse(mergeReturning) ?? null;
-    return {
-      kind: "merge",
-      table: target.name,
-      ...(target.only && { only: true as const }),
-      alias,
-      source,
-      on,
-      when,
-      returning,
-      span: ctx.spanFrom(start),
-    };
-  },
-  { expected: '"merge"', first: [{ type: "ident", value: "merge" }] },
-);
+const mergeStmt = custom<Merge, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kwseq("merge", "into"));
+  const target = ctx.parse(relationExpr);
+  const alias = ctx.parse(asAlias);
+  ctx.parse(kw("using"));
+  const source = ctx.parse(joinTail);
+  ctx.parse(kw("on"));
+  const on = ctx.parse(expression);
+  if (!ctx.is("ident", "when")) return croakExpected(ctx, `"when"`);
+  const when = ctx.parse(mergeWhens);
+  const returning = ctx.parse(mergeReturning) ?? null;
+  return {
+    kind: "merge",
+    table: target.name,
+    ...(target.only && { only: true as const }),
+    alias,
+    source,
+    on,
+    when,
+    returning,
+    span: ctx.spanFrom(start),
+  };
+}, leadWord("merge"));
 
 // A DML statement, optionally led by a WITH prefix: `[WITH …]
 // SELECT|VALUES|TABLE|(…)|INSERT|UPDATE|DELETE|MERGE`. The CTE list can precede
@@ -14187,45 +15165,38 @@ const PREPARABLE_FIRST = dmlStatement.first();
 // `PREPARE TRANSACTION 'gid'` (two-phase commit) shares the lead word, and
 // `transaction` is unreserved, so a statement may be named it: the string after
 // the word tells the two apart, as in PG.
-const prepareStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("prepare"));
-    if (ctx.is("ident", "transaction") && peekOrReport(ctx, 1)?.type === "string") {
-      ctx.next(); // TRANSACTION
-      return { kind: "prepareTransaction", gid: sconstString(ctx), span: ctx.spanFrom(start) };
-    }
-    const name = ctx.parse(nameWord);
-    const types = optParenList(ctx, prepareTypes);
-    ctx.parse(kw("as"));
-    if (!matchesFirst(ctx.peek(), PREPARABLE_FIRST)) {
-      return ctx.croak(`Expected ${PREPARABLE} but found ${describeFound(ctx.peek())}`);
-    }
-    const query = ctx.parse(dmlStatement) as Prepare["query"];
-    return { kind: "prepare", name, types, query, span: ctx.spanFrom(start) };
-  },
-  { expected: '"prepare"', first: [{ type: "ident", value: "prepare" }] },
-);
+const prepareStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("prepare"));
+  if (ctx.is("ident", "transaction") && peekOrReport(ctx, 1)?.type === "string") {
+    ctx.next(); // TRANSACTION
+    return { kind: "prepareTransaction", gid: sconstString(ctx), span: ctx.spanFrom(start) };
+  }
+  const name = ctx.parse(nameWord);
+  const types = optParenList(ctx, prepareTypes);
+  ctx.parse(kw("as"));
+  if (!matchesFirst(ctx.peek(), PREPARABLE_FIRST)) {
+    return croakExpected(ctx, PREPARABLE);
+  }
+  const query = ctx.parse(dmlStatement) as Prepare["query"];
+  return { kind: "prepare", name, types, query, span: ctx.spanFrom(start) };
+}, leadWord("prepare"));
 
-const executeStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("execute"));
-    const name = ctx.parse(nameWord);
-    const args = optParenList(ctx, executeArgs);
-    return { kind: "execute", name, args, span: ctx.spanFrom(start) };
-  },
-  { expected: '"execute"', first: [{ type: "ident", value: "execute" }] },
-);
+const executeStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("execute"));
+  const name = ctx.parse(nameWord);
+  const args = optParenList(ctx, executeArgs);
+  return { kind: "execute", name, args, span: ctx.spanFrom(start) };
+}, leadWord("execute"));
 
 // --- EXPLAIN / ANALYZE / VACUUM ---
 //
 // The lead words are matched by value. `analyze` (and `analyse`) is reserved
 // already, as in PG; `explain` and `vacuum` stay names everywhere but a
-// statement's head. The parenthesised options are relationOptions as it stands:
-// PG's utility option list is `name [value]`, a shape that rule takes (along
-// with the `=`, the `namespace.` prefix and the `*` and list values this list
-// does not need, the trade that rule's comment describes).
+// statement's head. The parenthesised options are PG's utility option list,
+// `name [value]`, read by utilityOptions: no `=`, no namespace, no `*` or list
+// value.
 
 // The unparenthesised flags, in PG's fixed order: each a set of spellings, read
 // at most once, as a bare option. `verbose` and `freeze` are names elsewhere,
@@ -14244,8 +15215,8 @@ function legacyFlags(ctx: ParseContext<SqlTokenType>, flags: readonly (readonly 
 }
 
 const ANALYZE_WORDS = ["analyze", "analyse"] as const;
-// The column list may not be empty, unlike columnList's: PG's `opt_name_list`.
-const targetColumns = sepBy(nameWord, P(","));
+// The column list may not be empty, as columnList's may not: PG's `opt_name_list`.
+const targetColumns = nonEmptyColumnNames;
 const maintenanceTarget = custom<MaintenanceTarget, SqlTokenType>(
   (ctx) => ({ name: ctx.parse(qualName), columns: optParenList(ctx, targetColumns) }),
   { expected: qualName.expected(), first: qualName.first() },
@@ -14264,7 +15235,7 @@ function atStatementEnd(ctx: ParseContext<SqlTokenType>): boolean {
 // quoted one, or one past the first target, is a name.
 function maintenanceTail(ctx: ParseContext<SqlTokenType>, flags: readonly (readonly string[])[]) {
   const parenthesised = ctx.is("punc", "(");
-  const options = parenthesised ? ctx.parse(relationOptions) : legacyFlags(ctx, flags);
+  const options = parenthesised ? ctx.parse(utilityOptions) : legacyFlags(ctx, flags);
   const tok = ctx.peek();
   if (!parenthesised && tok?.type === "ident" && flags.some((spellings) => spellings.includes(tok.value))) {
     return ctx.croak(`Expected a name but found ${describeFound(tok)}`);
@@ -14282,15 +15253,12 @@ const analyzeStmt = custom<Stmt, SqlTokenType>(
   { expected: '"analyze"', first: ANALYZE_WORDS.map((value) => ({ type: "ident" as const, value })) },
 );
 
-const vacuumStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("vacuum"));
-    const tail = maintenanceTail(ctx, [["full"], ["freeze"], ["verbose"], ANALYZE_WORDS]);
-    return { kind: "vacuum", ...tail, span: ctx.spanFrom(start) };
-  },
-  { expected: '"vacuum"', first: [{ type: "ident", value: "vacuum" }] },
-);
+const vacuumStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("vacuum"));
+  const tail = maintenanceTail(ctx, [["full"], ["freeze"], ["verbose"], ANALYZE_WORDS]);
+  return { kind: "vacuum", ...tail, span: ctx.spanFrom(start) };
+}, leadWord("vacuum"));
 
 // --- CHECKPOINT, CLUSTER and REINDEX ---
 //
@@ -14309,63 +15277,54 @@ function flagFreeName<T>(ctx: ParseContext<SqlTokenType>, rule: Rule<T, SqlToken
   return ctx.parse(rule);
 }
 
-const checkpointStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("checkpoint"));
-    return { kind: "checkpoint", span: ctx.spanFrom(start) };
-  },
-  { expected: '"checkpoint"', first: [{ type: "ident", value: "checkpoint" }] },
-);
+const checkpointStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("checkpoint"));
+  return { kind: "checkpoint", span: ctx.spanFrom(start) };
+}, leadWord("checkpoint"));
 
-const clusterStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("cluster"));
-    const parenthesised = ctx.is("punc", "(");
-    const options = parenthesised ? ctx.parse(relationOptions) : legacyFlags(ctx, [["verbose"]]);
-    if (atStatementEnd(ctx)) return { kind: "cluster", options, span: ctx.spanFrom(start) };
-    const name = flagFreeName(ctx, qualName);
-    // The pre-8.3 `index ON table`, which only the unparenthesised form takes.
-    if (!parenthesised && name.length === 1 && ctx.eat("ident", "on") !== null) {
-      const table = flagFreeName(ctx, qualName);
-      return { kind: "cluster", options, table, index: name[0]!, span: ctx.spanFrom(start) };
-    }
-    if (ctx.eat("ident", "using") === null) return { kind: "cluster", options, table: name, span: ctx.spanFrom(start) };
-    return { kind: "cluster", options, table: name, index: flagFreeName(ctx, nameWord), span: ctx.spanFrom(start) };
-  },
-  { expected: '"cluster"', first: [{ type: "ident", value: "cluster" }] },
-);
+const clusterStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("cluster"));
+  const parenthesised = ctx.is("punc", "(");
+  const options = parenthesised ? ctx.parse(utilityOptions) : legacyFlags(ctx, [["verbose"]]);
+  if (atStatementEnd(ctx)) return { kind: "cluster", options, span: ctx.spanFrom(start) };
+  const name = flagFreeName(ctx, qualName);
+  // The pre-8.3 `index ON table`, which only the unparenthesised form takes.
+  if (!parenthesised && name.length === 1 && ctx.eat("ident", "on") !== null) {
+    const table = flagFreeName(ctx, qualName);
+    return { kind: "cluster", options, table, index: name[0]!, span: ctx.spanFrom(start) };
+  }
+  if (ctx.eat("ident", "using") === null) return { kind: "cluster", options, table: name, span: ctx.spanFrom(start) };
+  return { kind: "cluster", options, table: name, index: flagFreeName(ctx, nameWord), span: ctx.spanFrom(start) };
+}, leadWord("cluster"));
 
 const REINDEX_TARGETS = ["index", "table", "schema", "database", "system"] as const;
-const reindexStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("reindex"));
-    const options = ctx.is("punc", "(") ? ctx.parse(relationOptions) : [];
-    const tok = ctx.peek();
-    const target = REINDEX_TARGETS.find((t) => tok?.type === "ident" && tok.value === t);
-    if (target === undefined) {
-      return ctx.croak(`Expected ${quoteList(REINDEX_TARGETS)} but found ${describeFound(tok)}`);
-    }
-    ctx.next();
-    const concurrently = ctx.eat("ident", "concurrently") !== null;
-    // INDEX and TABLE name a relation; SCHEMA names a schema; DATABASE and
-    // SYSTEM may name the current database, or leave it off.
-    let name: string[] | undefined;
-    if (target === "index" || target === "table") name = flagFreeName(ctx, qualName);
-    else if (target === "schema" || !atStatementEnd(ctx)) name = [flagFreeName(ctx, nameWord)];
-    return {
-      kind: "reindex",
-      options,
-      target,
-      ...(concurrently ? { concurrently: true as const } : {}),
-      ...(name === undefined ? {} : { name }),
-      span: ctx.spanFrom(start),
-    };
-  },
-  { expected: '"reindex"', first: [{ type: "ident", value: "reindex" }] },
-);
+const reindexStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("reindex"));
+  const options = ctx.is("punc", "(") ? ctx.parse(utilityOptions) : [];
+  const tok = ctx.peek();
+  const target = REINDEX_TARGETS.find((t) => tok?.type === "ident" && tok.value === t);
+  if (target === undefined) {
+    return ctx.croak(`Expected ${quoteList(REINDEX_TARGETS)} but found ${describeFound(tok)}`);
+  }
+  ctx.next();
+  const concurrently = ctx.eat("ident", "concurrently") !== null;
+  // INDEX and TABLE name a relation; SCHEMA names a schema; DATABASE and
+  // SYSTEM may name the current database, or leave it off.
+  let name: string[] | undefined;
+  if (target === "index" || target === "table") name = flagFreeName(ctx, qualName);
+  else if (target === "schema" || !atStatementEnd(ctx)) name = [flagFreeName(ctx, nameWord)];
+  return {
+    kind: "reindex",
+    options,
+    target,
+    ...(concurrently ? { concurrently: true as const } : {}),
+    ...(name === undefined ? {} : { name }),
+    span: ctx.spanFrom(start),
+  };
+}, leadWord("reindex"));
 
 // PG's ExplainableStmt, as far as this grammar parses it: a preparable statement
 // (the same set as PREPARE's), CREATE TABLE AS, CREATE MATERIALIZED VIEW,
@@ -14389,7 +15348,7 @@ function explainable(ctx: ParseContext<SqlTokenType>): Explain["statement"] {
     );
   }
   if (!matchesFirst(ctx.peek(), PREPARABLE_FIRST)) {
-    return ctx.croak(`Expected ${EXPLAINABLE} but found ${describeFound(ctx.peek())}`);
+    return croakExpected(ctx, EXPLAINABLE);
   }
   return ctx.parse(dmlStatement) as Preparable;
 }
@@ -14403,19 +15362,16 @@ function opensQuery(tok: Token<SqlTokenType> | null): boolean {
   return tok.type === "ident" && QUERY_WORDS.has(tok.value);
 }
 
-const explainStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("explain"));
-    const options =
-      ctx.is("punc", "(") && !opensQuery(peekOrReport(ctx, 1))
-        ? ctx.parse(relationOptions)
-        : legacyFlags(ctx, [ANALYZE_WORDS, ["verbose"]]);
-    const statement = explainable(ctx);
-    return { kind: "explain", options, statement, span: ctx.spanFrom(start) };
-  },
-  { expected: '"explain"', first: [{ type: "ident", value: "explain" }] },
-);
+const explainStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("explain"));
+  const options =
+    ctx.is("punc", "(") && !opensQuery(peekOrReport(ctx, 1))
+      ? ctx.parse(utilityOptions)
+      : legacyFlags(ctx, [ANALYZE_WORDS, ["verbose"]]);
+  const statement = explainable(ctx);
+  return { kind: "explain", options, statement, span: ctx.spanFrom(start) };
+}, leadWord("explain"));
 
 // --- LOCK and CALL ---
 // Both lead words stay UNRESERVED, matched by value, as do the lock-mode words.
@@ -14428,15 +15384,13 @@ function parseLockMode(ctx: ParseContext<SqlTokenType>): LockMode {
   const either = (share: LockMode, exclusive: LockMode): LockMode => {
     if (ctx.eat("ident", "share") !== null) return share;
     if (ctx.eat("ident", "exclusive") !== null) return exclusive;
-    return ctx.croak(`Expected ${quoteList(["share", "exclusive"])} but found ${describeFound(ctx.peek())}`);
+    return croakExpected(ctx, quoteList(["share", "exclusive"]));
   };
   if (ctx.eat("ident", "access") !== null) return either("accessShare", "accessExclusive");
   if (ctx.eat("ident", "row") !== null) return either("rowShare", "rowExclusive");
   if (ctx.eat("ident", "exclusive") !== null) return "exclusive";
   if (ctx.eat("ident", "share") === null) {
-    return ctx.croak(
-      `Expected ${quoteList(["access", "row", "share", "exclusive"])} but found ${describeFound(ctx.peek())}`,
-    );
+    return croakExpected(ctx, quoteList(["access", "row", "share", "exclusive"]));
   }
   if (ctx.eat("ident", "update") !== null) {
     ctx.parse(kw("exclusive"));
@@ -14447,40 +15401,34 @@ function parseLockMode(ctx: ParseContext<SqlTokenType>): LockMode {
     return "shareRowExclusive";
   }
   if (!ctx.is("ident", "mode")) {
-    return ctx.croak(`Expected ${quoteList(["update", "row", "mode"])} but found ${describeFound(ctx.peek())}`);
+    return croakExpected(ctx, quoteList(["update", "row", "mode"]));
   }
   return "share";
 }
 
-const lockStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("lock"));
-    ctx.eat("ident", "table"); // optional TABLE noise word
-    const tables = ctx.parse(sepBy(relationExpr, P(",")));
-    let mode: LockMode | null = null;
-    if (ctx.eat("ident", "in") !== null) {
-      mode = parseLockMode(ctx);
-      ctx.parse(kw("mode"));
-    }
-    const nowait = ctx.eat("ident", "nowait") !== null;
-    return { kind: "lock", tables, mode, nowait, span: ctx.spanFrom(start) };
-  },
-  { expected: '"lock"', first: [{ type: "ident", value: "lock" }] },
-);
+const lockStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("lock"));
+  ctx.eat("ident", "table"); // optional TABLE noise word
+  const tables = ctx.parse(sepBy(relationExpr, P(",")));
+  let mode: LockMode | null = null;
+  if (ctx.eat("ident", "in") !== null) {
+    mode = parseLockMode(ctx);
+    ctx.parse(kw("mode"));
+  }
+  const nowait = ctx.eat("ident", "nowait") !== null;
+  return { kind: "lock", tables, mode, nowait, span: ctx.spanFrom(start) };
+}, leadWord("lock"));
 
 // CALL's arguments are a FROM call's — functionArg, not expression, so
 // `p(a => 1)` takes named arguments — and, as for a call, the list may be empty.
-const callStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("call"));
-    const name = ctx.parse(qualName);
-    const { args, variadic } = parseCallArgList(ctx);
-    return { kind: "callProcedure", name, args, ...(variadic && { variadic: true }), span: ctx.spanFrom(start) };
-  },
-  { expected: '"call"', first: [{ type: "ident", value: "call" }] },
-);
+const callStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("call"));
+  const name = ctx.parse(funcName);
+  const { args, variadic } = parseCallArgList(ctx);
+  return { kind: "callProcedure", name, args, ...(variadic && { variadic: true }), span: ctx.spanFrom(start) };
+}, leadWord("call"));
 
 // --- cursors: DECLARE / FETCH / MOVE / CLOSE ---
 //
@@ -14518,29 +15466,26 @@ function cursorOptions(ctx: ParseContext<SqlTokenType>): Pick<DeclareCursor, "bi
 }
 
 const QUERY_FIRST = query.first();
-const declareCursorStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("declare"));
-    const name = ctx.parse(nameWord);
-    const options = cursorOptions(ctx);
-    ctx.parse(kw("cursor"));
-    let hold: boolean | null = null;
-    if (ctx.is("ident", ["with", "without"])) {
-      hold = ctx.next()!.value === "with";
-      ctx.parse(kw("hold"));
-    }
-    ctx.parse(kw("for"));
-    // Checked up front, as PREPARE's body is, so a non-query body reports what
-    // DECLARE accepts rather than setOpQuery's narrower first set (no `with`).
-    if (!matchesFirst(ctx.peek(), QUERY_FIRST)) {
-      return ctx.croak(`Expected a query but found ${describeFound(ctx.peek())}`);
-    }
-    const body = ctx.parse(query);
-    return { kind: "declare", name, ...options, hold, query: body, span: ctx.spanFrom(start) };
-  },
-  { expected: '"declare"', first: [{ type: "ident", value: "declare" }] },
-);
+const declareCursorStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("declare"));
+  const name = ctx.parse(nameWord);
+  const options = cursorOptions(ctx);
+  ctx.parse(kw("cursor"));
+  let hold: boolean | null = null;
+  if (ctx.is("ident", ["with", "without"])) {
+    hold = ctx.next()!.value === "with";
+    ctx.parse(kw("hold"));
+  }
+  ctx.parse(kw("for"));
+  // Checked up front, as PREPARE's body is, so a non-query body reports what
+  // DECLARE accepts rather than setOpQuery's narrower first set (no `with`).
+  if (!matchesFirst(ctx.peek(), QUERY_FIRST)) {
+    return croakExpected(ctx, `a query`);
+  }
+  const body = ctx.parse(query);
+  return { kind: "declare", name, ...options, hold, query: body, span: ctx.spanFrom(start) };
+}, leadWord("declare"));
 
 // A count: parseSignedInt's SignedIconst, as PG's fetch_args takes it.
 const startsCount = (ctx: ParseContext<SqlTokenType>): boolean =>
@@ -14603,20 +15548,17 @@ const cursorFetchStmt = (lead: "fetch" | "move") =>
 const fetchStmt = cursorFetchStmt("fetch");
 const moveStmt = cursorFetchStmt("move");
 
-const closeStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("close"));
-    const name = ctx.eat("ident", "all") !== null ? null : ctx.parse(nameWord);
-    return { kind: "close", name, span: ctx.spanFrom(start) };
-  },
-  { expected: '"close"', first: [{ type: "ident", value: "close" }] },
-);
+const closeStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("close"));
+  const name = ctx.eat("ident", "all") !== null ? null : ctx.parse(nameWord);
+  return { kind: "close", name, span: ctx.spanFrom(start) };
+}, leadWord("close"));
 
 // --- COPY ---
 //
 // `copy`, `program`, `stdin` and `stdout` stay UNRESERVED, matched by value; so
-// do the option names, which relationOptions reads as any word. A `(` straight
+// do the option names, which copyOptions reads as any word. A `(` straight
 // after COPY opens a query (PG has no parenthesised table name here); the query
 // goes through dmlStatement, as PREPARE's body does.
 //
@@ -14636,7 +15578,7 @@ function copyLocation(ctx: ParseContext<SqlTokenType>, direction: "from" | "to")
   if (ctx.eat("ident", "program") !== null) return { kind: "program", command: ctx.parse(strValue) };
   const client = direction === "from" ? "stdin" : "stdout";
   if (ctx.eat("ident", client) !== null) return { kind: client };
-  return ctx.croak(`Expected a file name, "program" or "${client}" but found ${describeFound(ctx.peek())}`);
+  return croakExpected(ctx, `a file name, "program" or "${client}"`);
 }
 
 const LEGACY_COPY_WORDS: ReadonlySet<string> = new Set([
@@ -14675,7 +15617,7 @@ function copyColumns(ctx: ParseContext<SqlTokenType>): RelationOptionValue {
   if (ctx.eat("op", "*") !== null) return { kind: "star", table: null, span: ctx.spanFrom(start) };
   const first = ctx.peek();
   if (first?.type !== "qident" && (first?.type !== "ident" || RESERVED.has(first.value)))
-    ctx.croak(`Expected "*" or a name but found ${describeFound(ctx.peek())}`);
+    croakExpected(ctx, `"*" or a name`);
   const items: RelationOptionScalar[] = [];
   do {
     const at = ctx.position();
@@ -14703,7 +15645,7 @@ function legacyCopyOption(ctx: ParseContext<SqlTokenType>): RelationOption {
       name = "force_null";
       value = copyColumns(ctx);
     } else {
-      return ctx.croak(`Expected "quote", "not" or "null" but found ${describeFound(ctx.peek())}`);
+      return croakExpected(ctx, `"quote", "not" or "null"`);
     }
   } else if (word !== "freeze" && word !== "header") {
     // DELIMITER, NULL, QUOTE and ESCAPE take an optional AS; ENCODING does not.
@@ -14713,75 +15655,72 @@ function legacyCopyOption(ctx: ParseContext<SqlTokenType>): RelationOption {
   return { name, value, span: ctx.spanFrom(start) };
 }
 
-const copyStmt = custom<Stmt, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    ctx.parse(kw("copy"));
-    const options: RelationOption[] = [];
-    let legacy = false;
-    // `COPY binary t` — but `COPY binary FROM …` copies a table named binary.
-    if (ctx.is("ident", "binary")) {
-      const next = peekOrReport(ctx, 1);
-      if (next?.type === "qident" || (next?.type === "ident" && !RESERVED.has(next.value))) {
-        options.push(copyWordOption(ctx, "format", "binary"));
-        legacy = true;
-      }
-    }
-    let table: string[] | null = null;
-    let columns: string[] | null = null;
-    let query: Copy["query"] = null;
-    if (ctx.eat("punc", "(") !== null) {
-      if (!matchesFirst(ctx.peek(), PREPARABLE_FIRST)) {
-        return ctx.croak(`Expected ${PREPARABLE} but found ${describeFound(ctx.peek())}`);
-      }
-      query = ctx.parse(dmlStatement) as Copy["query"];
-      expectClose(ctx);
-    } else {
-      table = ctx.parse(qualName);
-      columns = optParenList(ctx, aliasColumns); // non-empty, as PG's opt_column_list is
-    }
-    // A query can only be copied out.
-    let direction: Copy["direction"] = "to";
-    if (query === null && ctx.eat("ident", "from") !== null) direction = "from";
-    else if (ctx.eat("ident", "to") === null) {
-      const expected = query === null ? '"from" or "to"' : '"to"';
-      return ctx.croak(`Expected ${expected} but found ${describeFound(ctx.peek())}`);
-    }
-    const location = copyLocation(ctx, direction);
-    if (table !== null && (ctx.is("ident", "using") || ctx.is("ident", "delimiters"))) {
-      const at = ctx.position();
-      ctx.eat("ident", "using");
-      ctx.parse(kw("delimiters"));
-      options.push({ name: "delimiter", value: copyString(ctx), span: ctx.spanFrom(at) });
+const copyStmt = custom<Stmt, SqlTokenType>((ctx) => {
+  const start = ctx.position();
+  ctx.parse(kw("copy"));
+  const options: RelationOption[] = [];
+  let legacy = false;
+  // `COPY binary t` — but `COPY binary FROM …` copies a table named binary.
+  if (ctx.is("ident", "binary")) {
+    const next = peekOrReport(ctx, 1);
+    if (next?.type === "qident" || (next?.type === "ident" && !RESERVED.has(next.value))) {
+      options.push(copyWordOption(ctx, "format", "binary"));
       legacy = true;
     }
-    const hasWith = ctx.eat("ident", "with") !== null;
-    if (ctx.is("punc", "(")) options.push(...ctx.parse(relationOptions));
-    else if (hasWith || isLegacyCopyWord(ctx.peek())) {
-      // A modern option without its parentheses lands here: point at them.
-      const tok = ctx.peek();
-      if (hasWith && tok !== null && !isLegacyCopyWord(tok) && !ctx.is("ident", "where") && !ctx.is("punc", ";")) {
-        return ctx.croak(`Expected "(" or a COPY option but found ${describeFound(tok)}`);
-      }
-      legacy = true;
-      while (isLegacyCopyWord(ctx.peek())) options.push(legacyCopyOption(ctx));
+  }
+  let table: string[] | null = null;
+  let columns: string[] | null = null;
+  let query: Copy["query"] = null;
+  if (ctx.eat("punc", "(") !== null) {
+    if (!matchesFirst(ctx.peek(), PREPARABLE_FIRST)) {
+      return croakExpected(ctx, PREPARABLE);
     }
-    const where = direction === "from" && ctx.is("ident", "where") ? ctx.parse(whereClause) : null;
-    return {
-      kind: "copy",
-      table,
-      columns,
-      query,
-      direction,
-      location,
-      options: options.length > 0 ? options : null,
-      where,
-      ...(legacy && { legacy: true as const }),
-      span: ctx.spanFrom(start),
-    };
-  },
-  { expected: '"copy"', first: [{ type: "ident", value: "copy" }] },
-);
+    query = ctx.parse(dmlStatement) as Copy["query"];
+    expectClose(ctx);
+  } else {
+    table = ctx.parse(qualName);
+    columns = optParenList(ctx, aliasColumns); // non-empty, as PG's opt_column_list is
+  }
+  // A query can only be copied out.
+  let direction: Copy["direction"] = "to";
+  if (query === null && ctx.eat("ident", "from") !== null) direction = "from";
+  else if (ctx.eat("ident", "to") === null) {
+    const expected = query === null ? '"from" or "to"' : '"to"';
+    return croakExpected(ctx, expected);
+  }
+  const location = copyLocation(ctx, direction);
+  if (table !== null && (ctx.is("ident", "using") || ctx.is("ident", "delimiters"))) {
+    const at = ctx.position();
+    ctx.eat("ident", "using");
+    ctx.parse(kw("delimiters"));
+    options.push({ name: "delimiter", value: copyString(ctx), span: ctx.spanFrom(at) });
+    legacy = true;
+  }
+  const hasWith = ctx.eat("ident", "with") !== null;
+  if (ctx.is("punc", "(")) options.push(...ctx.parse(copyOptions));
+  else if (hasWith || isLegacyCopyWord(ctx.peek())) {
+    // A modern option without its parentheses lands here: point at them.
+    const tok = ctx.peek();
+    if (hasWith && tok !== null && !isLegacyCopyWord(tok) && !ctx.is("ident", "where") && !ctx.is("punc", ";")) {
+      return ctx.croak(`Expected "(" or a COPY option but found ${describeFound(tok)}`);
+    }
+    legacy = true;
+    while (isLegacyCopyWord(ctx.peek())) options.push(legacyCopyOption(ctx));
+  }
+  const where = direction === "from" && ctx.is("ident", "where") ? ctx.parse(whereClause) : null;
+  return {
+    kind: "copy",
+    table,
+    columns,
+    query,
+    direction,
+    location,
+    options: options.length > 0 ? options : null,
+    where,
+    ...(legacy && { legacy: true as const }),
+    span: ctx.spanFrom(start),
+  };
+}, leadWord("copy"));
 
 // First-sets: the DDL and utility rules each dispatch on their own lead keyword;
 // dmlStatement owns `with`/`select`/`values`/`table`/`(`/`insert`/`update`/
@@ -14885,7 +15824,17 @@ const reportCopyData = (ctx: ParseContext<SqlTokenType>, token: Token<SqlTokenTy
 const scriptItem = custom<ScriptItem | null, SqlTokenType>(
   (ctx) => {
     const meta = ctx.eat("psqlmeta");
-    if (meta !== null) return psqlMetaNode(ctx, meta);
+    if (meta !== null) {
+      const node = psqlMetaNode(ctx, meta);
+      // A `\copy … from stdin` line's rows (`psqlMetaNode` is null only for a
+      // bare `\`, which takes none).
+      const rows = ctx.eat("copydata");
+      if (rows !== null) {
+        node!.data = rows.value;
+        reportCopyData(ctx, rows);
+      }
+      return node;
+    }
     // Rows whose COPY failed to parse: diagnose() has reported the statement,
     // and the rows are no statement of their own.
     const orphan = ctx.eat("copydata");
@@ -14917,7 +15866,7 @@ const scriptRoot = custom<ScriptItem[], SqlTokenType>(
       try {
         if (ctx.eof()) break;
         if (!matchesFirst(ctx.peek(), scriptItem.first())) {
-          ctx.croak(`Expected ${scriptItem.expected()} but found ${describeFound(ctx.peek())}`);
+          croakExpected(ctx, scriptItem.expected());
         }
         const item = ctx.parse(scriptItem);
         if (item !== null) items.push(item);
@@ -14952,8 +15901,9 @@ export const postgresGrammar = defineGrammar({
 
 // `postgresGrammar` for whole psql scripts, pg_dump output included: the same
 // statements and options, plus meta-command lines (`psqlMeta` items) and COPY
-// rows (`Copy.data`). Recovery also resumes at a meta-command line, which ends
-// a statement left unfinished before it.
+// rows (`Copy.data`, and `PsqlMeta.data` after a `\copy … from stdin`).
+// Recovery also resumes at a meta-command line, which ends a statement left
+// unfinished before it.
 export const postgresScriptGrammar = defineGrammar({
   lexer: sqlScriptParseLexer,
   root: scriptRoot,
