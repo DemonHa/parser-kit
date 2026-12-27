@@ -160,8 +160,8 @@ export const format = (text: string, options?: FormatOptions): string => {
     unit: Unit;
     endRow: number;
   }[] = [];
-  // Where a COPY's rows end in the source: just past the first line after its
-  // `;` that is exactly `\.`.
+  // Where a COPY's rows end in the source: the end of the first line after its
+  // `;` (or after its `\copy` line) that is exactly `\.`.
   const rowsEnd = (from: number) => {
     for (let row = rowOf(from, lineStarts) + 1; row <= lineStarts.length; row++) {
       const lineEnd = row < lineStarts.length ? lineStarts[row]! - 1 : text.length;
@@ -196,8 +196,8 @@ export const format = (text: string, options?: FormatOptions): string => {
     while (nextEnd < ends.length && ends[nextEnd]! <= end) nextEnd++;
     const semicolon = ends[nextEnd] !== undefined && ends[nextEnd]! <= limit ? ends[nextEnd] : undefined;
     boundary = semicolon ?? end;
-    if (item.kind === "copy" && item.data !== undefined) {
-      if (semicolon !== undefined) {
+    if ((item.kind === "copy" || item.kind === "psqlMeta") && item.data !== undefined) {
+      if (item.kind === "copy" && semicolon !== undefined) {
         previous.copyAt = semicolon;
         previous.copyLine = rowOf(semicolon, lineStarts);
         previous.endRow = rowOf(end, lineStarts);

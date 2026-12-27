@@ -218,7 +218,7 @@ postgres.format("select from where"); // throws: Expected a name but found "wher
 
 ## psql scripts and pg_dump output
 
-`parseScript` reads what psql runs: meta-commands become `psqlMeta` items, and a `COPY … FROM stdin` carries its rows in `data`. `stringifyScript` prints them back.
+`parseScript` reads what psql runs: meta-commands become `psqlMeta` items, and a `COPY … FROM stdin` carries its rows in `data`, as does a `\copy … from stdin` `psqlMeta` item (unreleased). `stringifyScript` prints them back.
 
 ```ts
 import { postgres, type ScriptItem } from "@parser-kit/sql/postgres";

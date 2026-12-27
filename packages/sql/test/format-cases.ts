@@ -51,6 +51,8 @@ export const COMMENT_CASES: string[] = [
   "COPY t FROM stdin /* moved */; -- kept\n1\n\\.\n",
   "COPY t FROM stdin\n-- before the semicolon\n;\n1\n\\.\n",
   "SELECT 1; /* a */ \\connect db",
+  // A \copy's rows: data, not comments, and the blank line after them kept.
+  "\\copy t from stdin\n1\t-- not a comment\n\\.\n\n-- after\nSELECT 1;",
   // A BEGIN ATOMIC routine body with comments inside.
   "CREATE FUNCTION f() RETURNS int LANGUAGE sql BEGIN ATOMIC -- body\n SELECT 1; /* two */ SELECT 2; END; -- after",
   // Comments only, and nothing.

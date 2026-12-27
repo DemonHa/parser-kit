@@ -67,7 +67,7 @@ const { ast, errors } = postgres.diagnose("SELECT 1;\nSELECT FROM WHERE;\nDELETE
 
 ### Whole psql scripts
 
-`postgres.parse` reads SQL the way the PostgreSQL server receives it, so a psql meta-command (`\connect db`) or the rows after `COPY … FROM stdin` are errors there, as they are for the server. `postgres.parseScript` and `postgres.diagnoseScript` read a whole file the way psql runs it. That includes pg_dump and pg_dumpall output:
+`postgres.parse` reads SQL the way the PostgreSQL server receives it, so a psql meta-command (`\connect db`) or the rows after `COPY … FROM stdin` or `\copy … from stdin` are errors there, as they are for the server. `postgres.parseScript` and `postgres.diagnoseScript` read a whole file the way psql runs it. That includes pg_dump and pg_dumpall output:
 
 ```ts
 import { postgres } from "@parser-kit/sql";
@@ -134,7 +134,7 @@ Each statement starts on a line of its own. A line is longer than `width` only w
 
 ### Printing scripts
 
-`postgres.stringifyScript` prints `parseScript`'s items back as a psql script: each statement as `stringify` prints it, always ended by `;` (so it takes every option but `semicolons`), each meta-command on a line of its own, and each `COPY … FROM stdin`'s rows (`data`) after it, ended by a `\.` line:
+`postgres.stringifyScript` prints `parseScript`'s items back as a psql script: each statement as `stringify` prints it, always ended by `;` (so it takes every option but `semicolons`), each meta-command on a line of its own, and each `COPY … FROM stdin`'s or `\copy … from stdin`'s rows (`data`) after it, ended by a `\.` line:
 
 ```ts
 const items = postgres.parseScript("\\connect app\ncopy t (a, b) from stdin;\n1\tx\n\\.\nselect 1;\n");
@@ -142,7 +142,7 @@ postgres.stringifyScript(items);
 // "\\connect app\nCOPY t (a, b) FROM STDIN;\n1\tx\n\\.\nSELECT 1;"
 ```
 
-A `COPY … FROM STDIN` with no `data` (from `parse`, or one at the end of a script) gets an empty block, since psql reads rows after every one. `stringify` prints the same COPY without its rows, since the server never receives them as SQL. `stringifyScript` throws a `TypeError` for what it can't write: rows on a COPY that isn't `FROM STDIN`, a row that is exactly `\.`, or a meta-command whose name holds whitespace or a backslash, or whose arguments hold a line break.
+A `COPY … FROM STDIN` with no `data` (from `parse`, or one at the end of a script) gets an empty block, since psql reads rows after every one, and so does a `\copy … from stdin` with none. `stringify` prints the same COPY without its rows, since the server never receives them as SQL. `stringifyScript` throws a `TypeError` for what it can't write: rows on a COPY that isn't `FROM STDIN` or on a meta-command that isn't a `\copy … from stdin`, a row that is exactly `\.`, or a meta-command whose name holds whitespace or a backslash, or whose arguments hold a line break.
 
 psql counts every bare `begin` in a `CREATE FUNCTION` / `CREATE PROCEDURE` as opening a `BEGIN ATOMIC` body, so the printer quotes a name `begin` there (`"begin"`), in `stringify`'s output too.
 
@@ -212,7 +212,7 @@ The tests check all three over the test corpora, both pg_dump files and a list o
 **Limits.**
 
 - Comments are placed at statement level: one inside a statement moves out of it, ahead of the statement. Keeping comments between clauses or list items would need spans on more of the AST.
-- The text is read as a psql script, so the rows after a `COPY … FROM STDIN;` are data and must end with a `\.` line. A last `COPY … FROM STDIN` with no `;` and no rows gets an empty rows block, as in `stringifyScript`.
+- The text is read as a psql script, so the rows after a `COPY … FROM STDIN;` or a `\copy … from stdin` line are data and must end with a `\.` line. A last `COPY … FROM STDIN` with no `;` and no rows gets an empty rows block, as in `stringifyScript`.
 - SQL that doesn't parse throws the first `ParseError`. Nothing is formatted.
 - psql reads a meta-command, a COPY's rows and the `--` comment after a COPY's `;` up to the LF, past any bare CR, so a bare CR inside one of those is kept as it is. A COPY with rows places the comments between its last word and its `;` by LF lines too: those on the LF line its last word is on trail the statement or move before it, and one on a later LF line goes after the rows.
 
@@ -241,6 +241,7 @@ The tests check all three over the test corpora, both pg_dump files and a list o
 - **Strings** are decoded. `E'\x41'`, `U&'\0041'` and `'A'` all give `{ kind: "string", value: "A" }`, and `'foo'` + newline + `'bar'` gives `"foobar"`. `N'…'` is a `typedLiteral` of type `bpchar`, as PostgreSQL reads it.
 - **Script items.** `postgres.parseScript` returns `ScriptItem[]` (`Stmt | PsqlMeta`) in source order:
   - A meta-command line is `{ kind: "psqlMeta", command, args }`. `command` is the name without its backslash, up to whitespace or another backslash, as psql reads it (`connect`, `restrict`, `.`, `dt+`). `args` is the rest of the line, trimmed and unparsed. psql's own argument syntax (quoting, `:var`, backticks) is not modelled.
+  - A `\copy … from stdin` (or `from stdout`) line whose rows follow it gets `data?: string` too, as a COPY's. The meta-command's span stays its line's own. A line takes rows as psql's `\copy` reads it: an optional `binary`, a table with at most one `.` part, an optional column list, then `from stdin` or `from stdout` unquoted, in any case. `\copy (query) …` takes none, since the server rejects `COPY (query) FROM`.
   - A `COPY … FROM STDIN` whose rows follow it gets `data?: string`: the lines up to the `\.` terminator, verbatim and undecoded, newlines included and the terminator excluded. The copy node's span stays the statement's own. `postgres.parse` never sets `data`.
 - **Lists still open at end of input fail.** Because the last `;` is optional, the grammar turns on core's `strictDelimited` option. A `(…)` list that reaches end of input fails with `Expected ")" but found end of input` instead of closing there, so `INSERT INTO t VALUES (1` is an error, not a complete statement.
 - **Where a WITH lands.** A `WITH` written over a set operation whose first arm has its own `WITH` goes on the `setOp` node. Every other `WITH` goes on the leftmost `SELECT` (or `VALUES` / `TABLE`) arm, as before. A set-operation operand written in parentheses with its own `WITH` (`(WITH a … SELECT …) UNION …`, on either side) carries `parens: true`: its `WITH`, on its leftmost leaf, is scoped to that operand, not to the whole query.
@@ -400,7 +401,7 @@ The target is PostgreSQL 17's `gram.y`. The lists below are grouped the way the 
 
 **psql scripts** (`postgres.parseScript`)
 
-- psql meta-command lines and `COPY … FROM stdin` data blocks, between statements. Both pg_dump corpus files, `\restrict` lines and COPY blocks included, parse end to end.
+- psql meta-command lines and `COPY … FROM stdin` data blocks, between statements, and the rows after a `\copy … from stdin` (or `from stdout`) meta-command, which psql reads from the script too. Both pg_dump corpus files, `\restrict` lines and COPY blocks included, parse end to end.
 
 ### Compared with node-sql-parser
 
@@ -467,7 +468,6 @@ Every item here was checked against the current grammar and fails to parse.
 
 **Scripts** (`postgres.parseScript`)
 
-- Rows following a `\copy … from stdin` meta-command are not read as data.
 - A meta-command that starts a line inside an unfinished statement is reported as an error. psql would keep the statement buffer instead.
 - Text after a `COPY … FROM stdin`'s `;` on the same line, other than whitespace or a `--` comment, is an error. psql would run it after the copy. pg_dump never writes any.
 - A `BEGIN ATOMIC` body is framed by counting `begin` / `case` / `end` words, as psql does. A column named `begin` inside a body can throw recovery off, and in a script the COPY framing of later statements too. psql mis-frames such a script the same way.
@@ -542,6 +542,8 @@ Breaks since the first npm release are listed first, under the version that make
 - **Tree shape:** `DROP TYPE setof CASCADE` (and `RESTRICT`) now reads as PostgreSQL reads it, as dropping SETOF of a type named `cascade`, with no behavior; it read as dropping a type `setof` with CASCADE.
 - **Tree shape:** in `DROP ROLE` / `USER` / `GROUP`, a quoted pseudo-role word (`"current_user"`) is marked `quoted: [true]`, and an unmarked `current_user` is the pseudo-role, printed `CURRENT_USER`; it was printed quoted.
 - **Rejected:** `DROP ROLE none` (or `"none"`), which PostgreSQL rejects too.
+- **Rejected:** a script whose `\copy … from stdin` (or `from stdout`) line isn't followed by rows ended by a `\.` line (`COPY data is not terminated`), since psql reads the rest of the script as its rows. Those lines used to parse as SQL.
+- **Printing:** `stringifyScript` prints an empty `\.` block after a `\copy … from stdin` item with no `data`, and throws a `TypeError` for `data` on any other meta-command.
 
 **Before the first npm release.**
 
