@@ -1123,17 +1123,17 @@ export const copyMetaIn = (line: string): boolean =>
   );
 
 // The script counterpart of `sqlParseLexer`: `sqlScriptLexer`'s tokens with
-// comments dropped, plus one `copydata` token after the `;` of every
-// `COPY … FROM STDIN` and after every `\copy` line `copyMetaIn` accepts. Whether a statement is one is read off its tokens as
-// they are lexed — led by `copy`, with `stdin` as the word after its first
-// `from` or `to` outside parentheses. (psql itself waits for the server to
-// accept the COPY.) Deciding in the lexer takes the rows even when the
-// grammar rejects the statement, so recovery doesn't lex them as SQL — unless
-// the statement is too broken to show its location (`COPY FROM stdin`, an
-// unclosed parenthesis before it), where psql runs them as SQL as well. The
-// token after a `;` is only lexed once the parser asks for it, so the stream
-// is just past the `;` when the data is read; positions after the block come
-// from the same stream, so spans stay true.
+// comments dropped, plus one `copydata` token after the `;` of every `COPY …
+// FROM STDIN` and after every `\copy` line `copyMetaIn` accepts. Whether a
+// statement is one is read off its tokens as they are lexed — led by `copy`,
+// with `stdin` as the word after its first `from` or `to` outside parentheses.
+// (psql itself waits for the server to accept the COPY.) Deciding in the lexer
+// takes the rows even when the grammar rejects the statement, so recovery
+// doesn't lex them as SQL — unless the statement is too broken to show its
+// location (`COPY FROM stdin`, an unclosed parenthesis before it), where psql
+// runs them as SQL as well. The token after a `;` is only lexed once the parser
+// asks for it, so the stream is just past the `;` when the data is read;
+// positions after the block come from the same stream, so spans stay true.
 export const sqlScriptParseLexer: Lexer<SqlTokenType> = {
   labels: { ...sqlScriptLexer.labels, copydata: "COPY data" },
   tokenize: (input) => {

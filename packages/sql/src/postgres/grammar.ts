@@ -15935,8 +15935,9 @@ export const postgresGrammar = defineGrammar({
 
 // `postgresGrammar` for whole psql scripts, pg_dump output included: the same
 // statements and options, plus meta-command lines (`psqlMeta` items) and COPY
-// rows (`Copy.data`, and `PsqlMeta.data` after a `\copy … from stdin`). Recovery also resumes at a meta-command line, which ends
-// a statement left unfinished before it.
+// rows (`Copy.data`, and `PsqlMeta.data` after a `\copy … from stdin`).
+// Recovery also resumes at a meta-command line, which ends a statement left
+// unfinished before it.
 export const postgresScriptGrammar = defineGrammar({
   lexer: sqlScriptParseLexer,
   root: scriptRoot,
