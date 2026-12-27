@@ -1,0 +1,34 @@
+// R1 for MySQL expressions: generated text (arbitraries.ts) parses, prints back
+// to the same tree and prints the same again, at every width, under each mode
+// set in the matrix. Seeded and capped as the PostgreSQL property tests are
+// (harness/property.ts).
+
+import fc from "fast-check";
+import { describe, it } from "vitest";
+import { roundTrips, run, TIMEOUT } from "../harness/property";
+import { WIDTHS } from "../harness/round-trip";
+import { mysqlExpressions } from "../mysql-adapter";
+import { expression } from "./arbitraries";
+import { MODE_SETS, type ModeSetName } from "./expression-corpus";
+
+const OPTION_SETS = WIDTHS.map((width) => ({ width }));
+
+describe("MySQL expressions, generated", () => {
+  for (const set of Object.keys(MODE_SETS) as ModeSetName[]) {
+    const modes = MODE_SETS[set];
+    const d = mysqlExpressions(modes);
+    it(
+      `R1: print back to the same tree, ${set}`,
+      () => {
+        fc.assert(
+          fc.property(expression({ modes }), (text) => {
+            const failures = roundTrips(d, text, OPTION_SETS);
+            if (failures.length > 0) throw new Error(failures.join("\n"));
+          }),
+          run(150),
+        );
+      },
+      TIMEOUT,
+    );
+  }
+});

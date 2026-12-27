@@ -389,3 +389,16 @@ describe("mode sets", () => {
     expect(() => createMysqlGrammar(["ANSI"])).toThrow("Unknown or combined sql_mode name: ANSI");
   });
 });
+
+describe("nesting depth", () => {
+  // SECURITY.md: a stack overflow at shallow nesting is a bug. Every
+  // parenthesis passes through each of the grammar's layers, so the layers are
+  // kept to short stack frames; at the time of writing the default stack takes
+  // about 640 levels here (PostgreSQL's `SELECT ((…))`: about 850).
+  it("parses 500 nested parentheses, and 500 nested unary operators", () => {
+    const depth = 500;
+    expect(parse(`${"(".repeat(depth)}1${")".repeat(depth)}`)).toMatchObject({ kind: "number", raw: "1" });
+    expect(parse(`${"-(".repeat(depth)}1${")".repeat(depth)}`).kind).toBe("unary");
+    expect(parse(`${"NOT ".repeat(depth)}1`).kind).toBe("unary");
+  });
+});

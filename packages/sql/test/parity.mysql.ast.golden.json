@@ -1,0 +1,8698 @@
+[
+  {
+    "source": "1 XOR 0 AND 0",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "xor",
+        "left": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 1
+            }
+          }
+        },
+        "right": {
+          "kind": "binary",
+          "op": "and",
+          "left": {
+            "kind": "number",
+            "raw": "0",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          "right": {
+            "kind": "number",
+            "raw": "0",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 12
+              },
+              "end": {
+                "row": 1,
+                "col": 13
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 6
+            },
+            "end": {
+              "row": 1,
+              "col": 13
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 13
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "NOT 0 = 1",
+    "ast": [
+      {
+        "kind": "unary",
+        "op": "not",
+        "operand": {
+          "kind": "binary",
+          "op": "=",
+          "left": {
+            "kind": "number",
+            "raw": "0",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 4
+              },
+              "end": {
+                "row": 1,
+                "col": 5
+              }
+            }
+          },
+          "right": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 8
+              },
+              "end": {
+                "row": 1,
+                "col": 9
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 4
+            },
+            "end": {
+              "row": 1,
+              "col": 9
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 9
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "NOT 1 BETWEEN 2 AND 3",
+    "ast": [
+      {
+        "kind": "unary",
+        "op": "not",
+        "operand": {
+          "kind": "between",
+          "operand": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 4
+              },
+              "end": {
+                "row": 1,
+                "col": 5
+              }
+            }
+          },
+          "low": {
+            "kind": "number",
+            "raw": "2",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 15
+              }
+            }
+          },
+          "high": {
+            "kind": "number",
+            "raw": "3",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 20
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 4
+            },
+            "end": {
+              "row": 1,
+              "col": 21
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 21
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "2 = 1 = 0",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "=",
+        "left": {
+          "kind": "binary",
+          "op": "=",
+          "left": {
+            "kind": "number",
+            "raw": "2",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 1
+              }
+            }
+          },
+          "right": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 4
+              },
+              "end": {
+                "row": 1,
+                "col": 5
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 5
+            }
+          }
+        },
+        "right": {
+          "kind": "number",
+          "raw": "0",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 8
+            },
+            "end": {
+              "row": 1,
+              "col": 9
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 9
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "1 = 2 LIKE 0",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "=",
+        "left": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 1
+            }
+          }
+        },
+        "right": {
+          "kind": "like",
+          "op": "like",
+          "operand": {
+            "kind": "number",
+            "raw": "2",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 4
+              },
+              "end": {
+                "row": 1,
+                "col": 5
+              }
+            }
+          },
+          "pattern": {
+            "kind": "number",
+            "raw": "0",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 12
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 4
+            },
+            "end": {
+              "row": 1,
+              "col": 12
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 12
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "1 < 2 < 3",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "<",
+        "left": {
+          "kind": "binary",
+          "op": "<",
+          "left": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 1
+              }
+            }
+          },
+          "right": {
+            "kind": "number",
+            "raw": "2",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 4
+              },
+              "end": {
+                "row": 1,
+                "col": 5
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 5
+            }
+          }
+        },
+        "right": {
+          "kind": "number",
+          "raw": "3",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 8
+            },
+            "end": {
+              "row": 1,
+              "col": 9
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 9
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "1 = 1 IS NULL",
+    "ast": [
+      {
+        "kind": "isNull",
+        "operand": {
+          "kind": "binary",
+          "op": "=",
+          "left": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 1
+              }
+            }
+          },
+          "right": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 4
+              },
+              "end": {
+                "row": 1,
+                "col": 5
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 5
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 13
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "1 IS NULL IS NULL",
+    "ast": [
+      {
+        "kind": "isNull",
+        "operand": {
+          "kind": "isNull",
+          "operand": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 1
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 9
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 17
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "1 IS NULL = 1",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "=",
+        "left": {
+          "kind": "isNull",
+          "operand": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 1
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 9
+            }
+          }
+        },
+        "right": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 12
+            },
+            "end": {
+              "row": 1,
+              "col": 13
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 13
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "(1 IS NULL) + 1",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "+",
+        "left": {
+          "kind": "isNull",
+          "operand": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 1
+              },
+              "end": {
+                "row": 1,
+                "col": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 1
+            },
+            "end": {
+              "row": 1,
+              "col": 10
+            }
+          }
+        },
+        "right": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 14
+            },
+            "end": {
+              "row": 1,
+              "col": 15
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 1
+          },
+          "end": {
+            "row": 1,
+            "col": 15
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "1 BETWEEN 0 AND 2 BETWEEN 0 AND 1",
+    "ast": [
+      {
+        "kind": "between",
+        "operand": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 1
+            }
+          }
+        },
+        "low": {
+          "kind": "number",
+          "raw": "0",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 10
+            },
+            "end": {
+              "row": 1,
+              "col": 11
+            }
+          }
+        },
+        "high": {
+          "kind": "between",
+          "operand": {
+            "kind": "number",
+            "raw": "2",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 17
+              }
+            }
+          },
+          "low": {
+            "kind": "number",
+            "raw": "0",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 26
+              },
+              "end": {
+                "row": 1,
+                "col": 27
+              }
+            }
+          },
+          "high": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 32
+              },
+              "end": {
+                "row": 1,
+                "col": 33
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 16
+            },
+            "end": {
+              "row": 1,
+              "col": 33
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 33
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "(1 BETWEEN 0 AND 2) BETWEEN 0 AND 1",
+    "ast": [
+      {
+        "kind": "between",
+        "operand": {
+          "kind": "between",
+          "operand": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 1
+              },
+              "end": {
+                "row": 1,
+                "col": 2
+              }
+            }
+          },
+          "low": {
+            "kind": "number",
+            "raw": "0",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 12
+              }
+            }
+          },
+          "high": {
+            "kind": "number",
+            "raw": "2",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 17
+              },
+              "end": {
+                "row": 1,
+                "col": 18
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 1
+            },
+            "end": {
+              "row": 1,
+              "col": 18
+            }
+          }
+        },
+        "low": {
+          "kind": "number",
+          "raw": "0",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 28
+            },
+            "end": {
+              "row": 1,
+              "col": 29
+            }
+          }
+        },
+        "high": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 34
+            },
+            "end": {
+              "row": 1,
+              "col": 35
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 1
+          },
+          "end": {
+            "row": 1,
+            "col": 35
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "1 LIKE 'a' ESCAPE 'x'",
+    "ast": [
+      {
+        "kind": "like",
+        "op": "like",
+        "operand": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 1
+            }
+          }
+        },
+        "pattern": {
+          "kind": "string",
+          "value": "a",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 7
+            },
+            "end": {
+              "row": 1,
+              "col": 10
+            }
+          }
+        },
+        "escape": {
+          "kind": "string",
+          "value": "x",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 18
+            },
+            "end": {
+              "row": 1,
+              "col": 21
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 21
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "1 IS TRUE",
+    "ast": [
+      {
+        "kind": "isTruth",
+        "operand": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 1
+            }
+          }
+        },
+        "test": "true",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 9
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "(1 IS TRUE) IS TRUE",
+    "ast": [
+      {
+        "kind": "isTruth",
+        "operand": {
+          "kind": "isTruth",
+          "operand": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 1
+              },
+              "end": {
+                "row": 1,
+                "col": 2
+              }
+            }
+          },
+          "test": "true",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 1
+            },
+            "end": {
+              "row": 1,
+              "col": 10
+            }
+          }
+        },
+        "test": "true",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 1
+          },
+          "end": {
+            "row": 1,
+            "col": 19
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "NOT NULL IS TRUE",
+    "ast": [
+      {
+        "kind": "unary",
+        "op": "not",
+        "operand": {
+          "kind": "isTruth",
+          "operand": {
+            "kind": "null",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 4
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          },
+          "test": "true",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 4
+            },
+            "end": {
+              "row": 1,
+              "col": 16
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 16
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "NOT 1 XOR 1",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "xor",
+        "left": {
+          "kind": "unary",
+          "op": "not",
+          "operand": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 4
+              },
+              "end": {
+                "row": 1,
+                "col": 5
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 5
+            }
+          }
+        },
+        "right": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 10
+            },
+            "end": {
+              "row": 1,
+              "col": 11
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 11
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "- 2 ^ 2",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "^",
+        "left": {
+          "kind": "unary",
+          "op": "-",
+          "operand": {
+            "kind": "number",
+            "raw": "2",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 2
+              },
+              "end": {
+                "row": 1,
+                "col": 3
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 3
+            }
+          }
+        },
+        "right": {
+          "kind": "number",
+          "raw": "2",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 6
+            },
+            "end": {
+              "row": 1,
+              "col": 7
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 7
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "1 DIV 2 * 3",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "*",
+        "left": {
+          "kind": "binary",
+          "op": "div",
+          "left": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 1
+              }
+            }
+          },
+          "right": {
+            "kind": "number",
+            "raw": "2",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 7
+            }
+          }
+        },
+        "right": {
+          "kind": "number",
+          "raw": "3",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 10
+            },
+            "end": {
+              "row": 1,
+              "col": 11
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 11
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "7 MOD 3 % 2",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "%",
+        "left": {
+          "kind": "binary",
+          "op": "%",
+          "left": {
+            "kind": "number",
+            "raw": "7",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 1
+              }
+            }
+          },
+          "right": {
+            "kind": "number",
+            "raw": "3",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 7
+            }
+          }
+        },
+        "right": {
+          "kind": "number",
+          "raw": "2",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 10
+            },
+            "end": {
+              "row": 1,
+              "col": 11
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 11
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "1 << 2 + 1",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "<<",
+        "left": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 1
+            }
+          }
+        },
+        "right": {
+          "kind": "binary",
+          "op": "+",
+          "left": {
+            "kind": "number",
+            "raw": "2",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 5
+              },
+              "end": {
+                "row": 1,
+                "col": 6
+              }
+            }
+          },
+          "right": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 9
+              },
+              "end": {
+                "row": 1,
+                "col": 10
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 5
+            },
+            "end": {
+              "row": 1,
+              "col": 10
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 10
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "1 & 3 | 4",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "|",
+        "left": {
+          "kind": "binary",
+          "op": "&",
+          "left": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 1
+              }
+            }
+          },
+          "right": {
+            "kind": "number",
+            "raw": "3",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 4
+              },
+              "end": {
+                "row": 1,
+                "col": 5
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 5
+            }
+          }
+        },
+        "right": {
+          "kind": "number",
+          "raw": "4",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 8
+            },
+            "end": {
+              "row": 1,
+              "col": 9
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 9
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "~1 + 1",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "+",
+        "left": {
+          "kind": "unary",
+          "op": "~",
+          "operand": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 1
+              },
+              "end": {
+                "row": 1,
+                "col": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 2
+            }
+          }
+        },
+        "right": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 5
+            },
+            "end": {
+              "row": 1,
+              "col": 6
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 6
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "1 + + 1",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "+",
+        "left": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 1
+            }
+          }
+        },
+        "right": {
+          "kind": "unary",
+          "op": "+",
+          "operand": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 4
+            },
+            "end": {
+              "row": 1,
+              "col": 7
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 7
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "BINARY 'a' = 'A'",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "=",
+        "left": {
+          "kind": "binaryCast",
+          "operand": {
+            "kind": "string",
+            "value": "a",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 10
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 10
+            }
+          }
+        },
+        "right": {
+          "kind": "string",
+          "value": "A",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 13
+            },
+            "end": {
+              "row": 1,
+              "col": 16
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 16
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "'a' COLLATE utf8mb4_bin = 'A'",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "=",
+        "left": {
+          "kind": "collate",
+          "operand": {
+            "kind": "string",
+            "value": "a",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 3
+              }
+            }
+          },
+          "collation": "utf8mb4_bin",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 23
+            }
+          }
+        },
+        "right": {
+          "kind": "string",
+          "value": "A",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 26
+            },
+            "end": {
+              "row": 1,
+              "col": 29
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 29
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "'a' COLLATE utf8mb4_bin COLLATE utf8mb4_bin",
+    "ast": [
+      {
+        "kind": "collate",
+        "operand": {
+          "kind": "collate",
+          "operand": {
+            "kind": "string",
+            "value": "a",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 3
+              }
+            }
+          },
+          "collation": "utf8mb4_bin",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 23
+            }
+          }
+        },
+        "collation": "utf8mb4_bin",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 43
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "@a := 1 = 1",
+    "ast": [
+      {
+        "kind": "assign",
+        "target": "a",
+        "value": {
+          "kind": "binary",
+          "op": "=",
+          "left": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          "right": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 6
+            },
+            "end": {
+              "row": 1,
+              "col": 11
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 11
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "1 = @a := 2",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "=",
+        "left": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 1
+            }
+          }
+        },
+        "right": {
+          "kind": "assign",
+          "target": "a",
+          "value": {
+            "kind": "number",
+            "raw": "2",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 4
+            },
+            "end": {
+              "row": 1,
+              "col": 11
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 11
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "a || b",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "or",
+        "left": {
+          "kind": "name",
+          "parts": [
+            "a"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 1
+            }
+          }
+        },
+        "right": {
+          "kind": "name",
+          "parts": [
+            "b"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 5
+            },
+            "end": {
+              "row": 1,
+              "col": 6
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 6
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "a OR b AND c",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "or",
+        "left": {
+          "kind": "name",
+          "parts": [
+            "a"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 1
+            }
+          }
+        },
+        "right": {
+          "kind": "binary",
+          "op": "and",
+          "left": {
+            "kind": "name",
+            "parts": [
+              "b"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 5
+              },
+              "end": {
+                "row": 1,
+                "col": 6
+              }
+            }
+          },
+          "right": {
+            "kind": "name",
+            "parts": [
+              "c"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 12
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 5
+            },
+            "end": {
+              "row": 1,
+              "col": 12
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 12
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "a && b",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "and",
+        "left": {
+          "kind": "name",
+          "parts": [
+            "a"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 1
+            }
+          }
+        },
+        "right": {
+          "kind": "name",
+          "parts": [
+            "b"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 5
+            },
+            "end": {
+              "row": 1,
+              "col": 6
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 6
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "1 != 2",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "<>",
+        "left": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 1
+            }
+          }
+        },
+        "right": {
+          "kind": "number",
+          "raw": "2",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 5
+            },
+            "end": {
+              "row": 1,
+              "col": 6
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 6
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "!!1",
+    "ast": [
+      {
+        "kind": "unary",
+        "op": "!",
+        "operand": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 2
+            },
+            "end": {
+              "row": 1,
+              "col": 3
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 3
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "! !1",
+    "ast": [
+      {
+        "kind": "unary",
+        "op": "!",
+        "operand": {
+          "kind": "unary",
+          "op": "!",
+          "operand": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 3
+              },
+              "end": {
+                "row": 1,
+                "col": 4
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 2
+            },
+            "end": {
+              "row": 1,
+              "col": 4
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 4
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "!!!1",
+    "ast": [
+      {
+        "kind": "unary",
+        "op": "!",
+        "operand": {
+          "kind": "unary",
+          "op": "!",
+          "operand": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 3
+              },
+              "end": {
+                "row": 1,
+                "col": 4
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 2
+            },
+            "end": {
+              "row": 1,
+              "col": 4
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 4
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "'2020-01-01' + INTERVAL 1 DAY",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "+",
+        "left": {
+          "kind": "string",
+          "value": "2020-01-01",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 12
+            }
+          }
+        },
+        "right": {
+          "kind": "interval",
+          "value": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 24
+              },
+              "end": {
+                "row": 1,
+                "col": 25
+              }
+            }
+          },
+          "unit": "day",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 15
+            },
+            "end": {
+              "row": 1,
+              "col": 29
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 29
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "'2020-01-02' - INTERVAL 1 DAY",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "-",
+        "left": {
+          "kind": "string",
+          "value": "2020-01-02",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 12
+            }
+          }
+        },
+        "right": {
+          "kind": "interval",
+          "value": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 24
+              },
+              "end": {
+                "row": 1,
+                "col": 25
+              }
+            }
+          },
+          "unit": "day",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 15
+            },
+            "end": {
+              "row": 1,
+              "col": 29
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 29
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "INTERVAL 1 DAY + '2020-01-01'",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "+",
+        "left": {
+          "kind": "interval",
+          "value": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 9
+              },
+              "end": {
+                "row": 1,
+                "col": 10
+              }
+            }
+          },
+          "unit": "day",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 14
+            }
+          }
+        },
+        "right": {
+          "kind": "string",
+          "value": "2020-01-01",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 17
+            },
+            "end": {
+              "row": 1,
+              "col": 29
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 29
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "1 * INTERVAL 1 DAY + 2",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "*",
+        "left": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 1
+            }
+          }
+        },
+        "right": {
+          "kind": "binary",
+          "op": "+",
+          "left": {
+            "kind": "interval",
+            "value": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 13
+                },
+                "end": {
+                  "row": 1,
+                  "col": 14
+                }
+              }
+            },
+            "unit": "day",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 4
+              },
+              "end": {
+                "row": 1,
+                "col": 18
+              }
+            }
+          },
+          "right": {
+            "kind": "number",
+            "raw": "2",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 21
+              },
+              "end": {
+                "row": 1,
+                "col": 22
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 4
+            },
+            "end": {
+              "row": 1,
+              "col": 22
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 22
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "'2020-01-01' + INTERVAL 1 + 1 DAY",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "+",
+        "left": {
+          "kind": "string",
+          "value": "2020-01-01",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 12
+            }
+          }
+        },
+        "right": {
+          "kind": "interval",
+          "value": {
+            "kind": "binary",
+            "op": "+",
+            "left": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 24
+                },
+                "end": {
+                  "row": 1,
+                  "col": 25
+                }
+              }
+            },
+            "right": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 28
+                },
+                "end": {
+                  "row": 1,
+                  "col": 29
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 24
+              },
+              "end": {
+                "row": 1,
+                "col": 29
+              }
+            }
+          },
+          "unit": "day",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 15
+            },
+            "end": {
+              "row": 1,
+              "col": 33
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 33
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "INTERVAL 1 + 1 DAY + '2020-01-01'",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "+",
+        "left": {
+          "kind": "interval",
+          "value": {
+            "kind": "binary",
+            "op": "+",
+            "left": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 9
+                },
+                "end": {
+                  "row": 1,
+                  "col": 10
+                }
+              }
+            },
+            "right": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 13
+                },
+                "end": {
+                  "row": 1,
+                  "col": 14
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 9
+              },
+              "end": {
+                "row": 1,
+                "col": 14
+              }
+            }
+          },
+          "unit": "day",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 18
+            }
+          }
+        },
+        "right": {
+          "kind": "string",
+          "value": "2020-01-01",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 21
+            },
+            "end": {
+              "row": 1,
+              "col": 33
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 33
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "INTERVAL 1 DAY + '2020-01-01' = '2020-01-02'",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "+",
+        "left": {
+          "kind": "interval",
+          "value": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 9
+              },
+              "end": {
+                "row": 1,
+                "col": 10
+              }
+            }
+          },
+          "unit": "day",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 14
+            }
+          }
+        },
+        "right": {
+          "kind": "binary",
+          "op": "=",
+          "left": {
+            "kind": "string",
+            "value": "2020-01-01",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 17
+              },
+              "end": {
+                "row": 1,
+                "col": 29
+              }
+            }
+          },
+          "right": {
+            "kind": "string",
+            "value": "2020-01-02",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 32
+              },
+              "end": {
+                "row": 1,
+                "col": 44
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 17
+            },
+            "end": {
+              "row": 1,
+              "col": 44
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 44
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "INTERVAL 1 DAY + '2020-01-01' IS TRUE",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "+",
+        "left": {
+          "kind": "interval",
+          "value": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 9
+              },
+              "end": {
+                "row": 1,
+                "col": 10
+              }
+            }
+          },
+          "unit": "day",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 14
+            }
+          }
+        },
+        "right": {
+          "kind": "isTruth",
+          "operand": {
+            "kind": "string",
+            "value": "2020-01-01",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 17
+              },
+              "end": {
+                "row": 1,
+                "col": 29
+              }
+            }
+          },
+          "test": "true",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 17
+            },
+            "end": {
+              "row": 1,
+              "col": 37
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 37
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "INTERVAL 1 DAY + NOT 0",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "+",
+        "left": {
+          "kind": "interval",
+          "value": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 9
+              },
+              "end": {
+                "row": 1,
+                "col": 10
+              }
+            }
+          },
+          "unit": "day",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 14
+            }
+          }
+        },
+        "right": {
+          "kind": "unary",
+          "op": "not",
+          "operand": {
+            "kind": "number",
+            "raw": "0",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 21
+              },
+              "end": {
+                "row": 1,
+                "col": 22
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 17
+            },
+            "end": {
+              "row": 1,
+              "col": 22
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 22
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "INTERVAL 1 DAY + '2020-01-01' AND 0",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "and",
+        "left": {
+          "kind": "binary",
+          "op": "+",
+          "left": {
+            "kind": "interval",
+            "value": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 9
+                },
+                "end": {
+                  "row": 1,
+                  "col": 10
+                }
+              }
+            },
+            "unit": "day",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 14
+              }
+            }
+          },
+          "right": {
+            "kind": "string",
+            "value": "2020-01-01",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 17
+              },
+              "end": {
+                "row": 1,
+                "col": 29
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 29
+            }
+          }
+        },
+        "right": {
+          "kind": "number",
+          "raw": "0",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 34
+            },
+            "end": {
+              "row": 1,
+              "col": 35
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 35
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "'2020-01-01' + INTERVAL 1 DAY + INTERVAL 1 DAY",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "+",
+        "left": {
+          "kind": "binary",
+          "op": "+",
+          "left": {
+            "kind": "string",
+            "value": "2020-01-01",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 12
+              }
+            }
+          },
+          "right": {
+            "kind": "interval",
+            "value": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 24
+                },
+                "end": {
+                  "row": 1,
+                  "col": 25
+                }
+              }
+            },
+            "unit": "day",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 15
+              },
+              "end": {
+                "row": 1,
+                "col": 29
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 29
+            }
+          }
+        },
+        "right": {
+          "kind": "interval",
+          "value": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 41
+              },
+              "end": {
+                "row": 1,
+                "col": 42
+              }
+            }
+          },
+          "unit": "day",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 32
+            },
+            "end": {
+              "row": 1,
+              "col": 46
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 46
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "'2020-01-01' + INTERVAL 1 SQL_TSI_DAY",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "+",
+        "left": {
+          "kind": "string",
+          "value": "2020-01-01",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 12
+            }
+          }
+        },
+        "right": {
+          "kind": "interval",
+          "value": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 24
+              },
+              "end": {
+                "row": 1,
+                "col": 25
+              }
+            }
+          },
+          "unit": "sql_tsi_day",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 15
+            },
+            "end": {
+              "row": 1,
+              "col": 37
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 37
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "INTERVAL(1, 2, 3)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "INTERVAL"
+        ],
+        "args": [
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 9
+              },
+              "end": {
+                "row": 1,
+                "col": 10
+              }
+            }
+          },
+          {
+            "kind": "number",
+            "raw": "2",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 12
+              },
+              "end": {
+                "row": 1,
+                "col": 13
+              }
+            }
+          },
+          {
+            "kind": "number",
+            "raw": "3",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 15
+              },
+              "end": {
+                "row": 1,
+                "col": 16
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 17
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "'a' 'b'",
+    "ast": [
+      {
+        "kind": "string",
+        "value": "ab",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 7
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "'a' /* c */ 'b'",
+    "ast": [
+      {
+        "kind": "string",
+        "value": "ab",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 15
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "'a' -- c\n 'b'",
+    "ast": [
+      {
+        "kind": "string",
+        "value": "ab",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 2,
+            "col": 4
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "'a' /*!40101 'b' */",
+    "ast": [
+      {
+        "kind": "string",
+        "value": "ab",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 16
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "'a' 'b' 'c'",
+    "ast": [
+      {
+        "kind": "string",
+        "value": "abc",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 11
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "'a' \"b\"",
+    "ast": [
+      {
+        "kind": "string",
+        "value": "ab",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 7
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "N'a' 'b'",
+    "ast": [
+      {
+        "kind": "string",
+        "value": "ab",
+        "national": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 8
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "_utf8mb4'a' 'b'",
+    "ast": [
+      {
+        "kind": "string",
+        "value": "ab",
+        "charset": "utf8mb4",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 15
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "'a\\'b'",
+    "ast": [
+      {
+        "kind": "string",
+        "value": "a'b",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 6
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "_utf8mb4 'a'",
+    "ast": [
+      {
+        "kind": "string",
+        "value": "a",
+        "charset": "utf8mb4",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 12
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "_binary 0x41",
+    "ast": [
+      {
+        "kind": "hexString",
+        "value": "41",
+        "form": "0x",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 12
+          }
+        },
+        "charset": "binary"
+      }
+    ]
+  },
+  {
+    "source": "_utf8mb4 X'41'",
+    "ast": [
+      {
+        "kind": "hexString",
+        "value": "41",
+        "form": "x",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 14
+          }
+        },
+        "charset": "utf8mb4"
+      }
+    ]
+  },
+  {
+    "source": "_latin1 b'1'",
+    "ast": [
+      {
+        "kind": "bitString",
+        "value": "1",
+        "form": "b",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 12
+          }
+        },
+        "charset": "latin1"
+      }
+    ]
+  },
+  {
+    "source": "_nosuch",
+    "ast": [
+      {
+        "kind": "name",
+        "parts": [
+          "_nosuch"
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 7
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "X'41' + 0x41 + b'1' + 0b1",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "+",
+        "left": {
+          "kind": "binary",
+          "op": "+",
+          "left": {
+            "kind": "binary",
+            "op": "+",
+            "left": {
+              "kind": "hexString",
+              "value": "41",
+              "form": "x",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 0
+                },
+                "end": {
+                  "row": 1,
+                  "col": 5
+                }
+              }
+            },
+            "right": {
+              "kind": "hexString",
+              "value": "41",
+              "form": "0x",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 8
+                },
+                "end": {
+                  "row": 1,
+                  "col": 12
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 12
+              }
+            }
+          },
+          "right": {
+            "kind": "bitString",
+            "value": "1",
+            "form": "b",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 15
+              },
+              "end": {
+                "row": 1,
+                "col": 19
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 19
+            }
+          }
+        },
+        "right": {
+          "kind": "bitString",
+          "value": "1",
+          "form": "0b",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 22
+            },
+            "end": {
+              "row": 1,
+              "col": 25
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 25
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DATE '2020-01-01'",
+    "ast": [
+      {
+        "kind": "temporal",
+        "type": "date",
+        "value": "2020-01-01",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 17
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "TIME '10:00:00'",
+    "ast": [
+      {
+        "kind": "temporal",
+        "type": "time",
+        "value": "10:00:00",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 15
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "TIMESTAMP '2020-01-01 10:00:00'",
+    "ast": [
+      {
+        "kind": "temporal",
+        "type": "timestamp",
+        "value": "2020-01-01 10:00:00",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 31
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "{d '2020-01-01'}",
+    "ast": [
+      {
+        "kind": "temporal",
+        "type": "date",
+        "value": "2020-01-01",
+        "odbc": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 16
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "{ts '2020-01-01 10:00:00'}",
+    "ast": [
+      {
+        "kind": "temporal",
+        "type": "timestamp",
+        "value": "2020-01-01 10:00:00",
+        "odbc": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 26
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "TRUE AND FALSE",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "and",
+        "left": {
+          "kind": "bool",
+          "value": true,
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 4
+            }
+          }
+        },
+        "right": {
+          "kind": "bool",
+          "value": false,
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 9
+            },
+            "end": {
+              "row": 1,
+              "col": 14
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 14
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "NULL IS NULL",
+    "ast": [
+      {
+        "kind": "isNull",
+        "operand": {
+          "kind": "null",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 4
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 12
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "1.5e3 + .5 + 1.",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "+",
+        "left": {
+          "kind": "binary",
+          "op": "+",
+          "left": {
+            "kind": "number",
+            "raw": "1.5e3",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 5
+              }
+            }
+          },
+          "right": {
+            "kind": "number",
+            "raw": ".5",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 8
+              },
+              "end": {
+                "row": 1,
+                "col": 10
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 10
+            }
+          }
+        },
+        "right": {
+          "kind": "number",
+          "raw": "1.",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 13
+            },
+            "end": {
+              "row": 1,
+              "col": 15
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 15
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "t.select",
+    "ast": [
+      {
+        "kind": "name",
+        "parts": [
+          "t",
+          "select"
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 8
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "db.t.order",
+    "ast": [
+      {
+        "kind": "name",
+        "parts": [
+          "db",
+          "t",
+          "order"
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 10
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "`select`",
+    "ast": [
+      {
+        "kind": "name",
+        "parts": [
+          "select"
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 8
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "@a + @@global.sql_mode + @@session.sql_mode + @@sql_mode",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "+",
+        "left": {
+          "kind": "binary",
+          "op": "+",
+          "left": {
+            "kind": "binary",
+            "op": "+",
+            "left": {
+              "kind": "userVar",
+              "name": "a",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 0
+                },
+                "end": {
+                  "row": 1,
+                  "col": 2
+                }
+              }
+            },
+            "right": {
+              "kind": "sysVar",
+              "scope": "global",
+              "name": "sql_mode",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 5
+                },
+                "end": {
+                  "row": 1,
+                  "col": 22
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 22
+              }
+            }
+          },
+          "right": {
+            "kind": "sysVar",
+            "scope": "session",
+            "name": "sql_mode",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 25
+              },
+              "end": {
+                "row": 1,
+                "col": 43
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 43
+            }
+          }
+        },
+        "right": {
+          "kind": "sysVar",
+          "name": "sql_mode",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 46
+            },
+            "end": {
+              "row": 1,
+              "col": 56
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 56
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "t.c -> '$.a'",
+    "ast": [
+      {
+        "kind": "jsonExtract",
+        "op": "->",
+        "column": {
+          "kind": "name",
+          "parts": [
+            "t",
+            "c"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 3
+            }
+          }
+        },
+        "path": {
+          "kind": "string",
+          "value": "$.a",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 7
+            },
+            "end": {
+              "row": 1,
+              "col": 12
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 12
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "t.c ->> '$.a'",
+    "ast": [
+      {
+        "kind": "jsonExtract",
+        "op": "->>",
+        "column": {
+          "kind": "name",
+          "parts": [
+            "t",
+            "c"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 3
+            }
+          }
+        },
+        "path": {
+          "kind": "string",
+          "value": "$.a",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 8
+            },
+            "end": {
+              "row": 1,
+              "col": 13
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 13
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ROW(1, 2) = (1, 2)",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "=",
+        "left": {
+          "kind": "row",
+          "items": [
+            {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 4
+                },
+                "end": {
+                  "row": 1,
+                  "col": 5
+                }
+              }
+            },
+            {
+              "kind": "number",
+              "raw": "2",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "keyword": true,
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 9
+            }
+          }
+        },
+        "right": {
+          "kind": "row",
+          "items": [
+            {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 13
+                },
+                "end": {
+                  "row": 1,
+                  "col": 14
+                }
+              }
+            },
+            {
+              "kind": "number",
+              "raw": "2",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 16
+                },
+                "end": {
+                  "row": 1,
+                  "col": 17
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 12
+            },
+            "end": {
+              "row": 1,
+              "col": 18
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 18
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "(1, 2) IN ((1, 2))",
+    "ast": [
+      {
+        "kind": "in",
+        "operand": {
+          "kind": "row",
+          "items": [
+            {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 1
+                },
+                "end": {
+                  "row": 1,
+                  "col": 2
+                }
+              }
+            },
+            {
+              "kind": "number",
+              "raw": "2",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 4
+                },
+                "end": {
+                  "row": 1,
+                  "col": 5
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 6
+            }
+          }
+        },
+        "list": [
+          {
+            "kind": "row",
+            "items": [
+              {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 12
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 13
+                  }
+                }
+              },
+              {
+                "kind": "number",
+                "raw": "2",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 15
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 16
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 17
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 18
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CASE WHEN 1 THEN 2 END",
+    "ast": [
+      {
+        "kind": "case",
+        "whens": [
+          {
+            "when": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 10
+                },
+                "end": {
+                  "row": 1,
+                  "col": 11
+                }
+              }
+            },
+            "result": {
+              "kind": "number",
+              "raw": "2",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 17
+                },
+                "end": {
+                  "row": 1,
+                  "col": 18
+                }
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 22
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CASE 1 WHEN 1 THEN 'a' WHEN 2 THEN 'b' ELSE 'c' END",
+    "ast": [
+      {
+        "kind": "case",
+        "operand": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 5
+            },
+            "end": {
+              "row": 1,
+              "col": 6
+            }
+          }
+        },
+        "whens": [
+          {
+            "when": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 12
+                },
+                "end": {
+                  "row": 1,
+                  "col": 13
+                }
+              }
+            },
+            "result": {
+              "kind": "string",
+              "value": "a",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 19
+                },
+                "end": {
+                  "row": 1,
+                  "col": 22
+                }
+              }
+            }
+          },
+          {
+            "when": {
+              "kind": "number",
+              "raw": "2",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 28
+                },
+                "end": {
+                  "row": 1,
+                  "col": 29
+                }
+              }
+            },
+            "result": {
+              "kind": "string",
+              "value": "b",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 35
+                },
+                "end": {
+                  "row": 1,
+                  "col": 38
+                }
+              }
+            }
+          }
+        ],
+        "else": {
+          "kind": "string",
+          "value": "c",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 44
+            },
+            "end": {
+              "row": 1,
+              "col": 47
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 51
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CAST(1 AS CHAR)",
+    "ast": [
+      {
+        "kind": "cast",
+        "expr": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 5
+            },
+            "end": {
+              "row": 1,
+              "col": 6
+            }
+          }
+        },
+        "type": {
+          "kind": "castType",
+          "name": "char",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 10
+            },
+            "end": {
+              "row": 1,
+              "col": 14
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 15
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CAST(1 AS CHAR(10) CHARACTER SET utf8mb4)",
+    "ast": [
+      {
+        "kind": "cast",
+        "expr": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 5
+            },
+            "end": {
+              "row": 1,
+              "col": 6
+            }
+          }
+        },
+        "type": {
+          "kind": "castType",
+          "name": "char",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 10
+            },
+            "end": {
+              "row": 1,
+              "col": 40
+            }
+          },
+          "size": [
+            "10"
+          ],
+          "charset": "utf8mb4"
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 41
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CAST('1.5' AS DECIMAL(5, 2))",
+    "ast": [
+      {
+        "kind": "cast",
+        "expr": {
+          "kind": "string",
+          "value": "1.5",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 5
+            },
+            "end": {
+              "row": 1,
+              "col": 10
+            }
+          }
+        },
+        "type": {
+          "kind": "castType",
+          "name": "decimal",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 14
+            },
+            "end": {
+              "row": 1,
+              "col": 27
+            }
+          },
+          "size": [
+            "5",
+            "2"
+          ]
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 28
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CAST(-1 AS UNSIGNED INTEGER)",
+    "ast": [
+      {
+        "kind": "cast",
+        "expr": {
+          "kind": "unary",
+          "op": "-",
+          "operand": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 5
+            },
+            "end": {
+              "row": 1,
+              "col": 7
+            }
+          }
+        },
+        "type": {
+          "kind": "castType",
+          "name": "unsigned",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 11
+            },
+            "end": {
+              "row": 1,
+              "col": 27
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 28
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CAST('2020-01-01' AS DATETIME(3))",
+    "ast": [
+      {
+        "kind": "cast",
+        "expr": {
+          "kind": "string",
+          "value": "2020-01-01",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 5
+            },
+            "end": {
+              "row": 1,
+              "col": 17
+            }
+          }
+        },
+        "type": {
+          "kind": "castType",
+          "name": "datetime",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 21
+            },
+            "end": {
+              "row": 1,
+              "col": 32
+            }
+          },
+          "size": [
+            "3"
+          ]
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 33
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CAST('[1]' AS UNSIGNED ARRAY)",
+    "ast": [
+      {
+        "kind": "cast",
+        "expr": {
+          "kind": "string",
+          "value": "[1]",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 5
+            },
+            "end": {
+              "row": 1,
+              "col": 10
+            }
+          }
+        },
+        "type": {
+          "kind": "castType",
+          "name": "unsigned",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 14
+            },
+            "end": {
+              "row": 1,
+              "col": 22
+            }
+          }
+        },
+        "array": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 29
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CAST('2020-01-01 00:00:00' AT TIME ZONE '+00:00' AS DATETIME)",
+    "ast": [
+      {
+        "kind": "cast",
+        "expr": {
+          "kind": "string",
+          "value": "2020-01-01 00:00:00",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 5
+            },
+            "end": {
+              "row": 1,
+              "col": 26
+            }
+          }
+        },
+        "type": {
+          "kind": "castType",
+          "name": "datetime",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 52
+            },
+            "end": {
+              "row": 1,
+              "col": 60
+            }
+          }
+        },
+        "atTimeZone": {
+          "kind": "string",
+          "value": "+00:00",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 40
+            },
+            "end": {
+              "row": 1,
+              "col": 48
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 61
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CONVERT('a' USING utf8mb4)",
+    "ast": [
+      {
+        "kind": "convert",
+        "expr": {
+          "kind": "string",
+          "value": "a",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 8
+            },
+            "end": {
+              "row": 1,
+              "col": 11
+            }
+          }
+        },
+        "using": "utf8mb4",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 26
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CONVERT('1', SIGNED)",
+    "ast": [
+      {
+        "kind": "convert",
+        "expr": {
+          "kind": "string",
+          "value": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 8
+            },
+            "end": {
+              "row": 1,
+              "col": 11
+            }
+          }
+        },
+        "type": {
+          "kind": "castType",
+          "name": "signed",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 13
+            },
+            "end": {
+              "row": 1,
+              "col": 19
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 20
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CONCAT('a', 'b')",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "CONCAT"
+        ],
+        "args": [
+          {
+            "kind": "string",
+            "value": "a",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 10
+              }
+            }
+          },
+          {
+            "kind": "string",
+            "value": "b",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 12
+              },
+              "end": {
+                "row": 1,
+                "col": 15
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 16
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "oracle.f(1)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "oracle",
+          "f"
+        ],
+        "args": [
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 9
+              },
+              "end": {
+                "row": 1,
+                "col": 10
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 11
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "IF(1, 2, 3)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "IF"
+        ],
+        "args": [
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 3
+              },
+              "end": {
+                "row": 1,
+                "col": 4
+              }
+            }
+          },
+          {
+            "kind": "number",
+            "raw": "2",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          {
+            "kind": "number",
+            "raw": "3",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 9
+              },
+              "end": {
+                "row": 1,
+                "col": 10
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 11
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "`IF`(1, 2, 3)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "IF"
+        ],
+        "args": [
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 5
+              },
+              "end": {
+                "row": 1,
+                "col": 6
+              }
+            }
+          },
+          {
+            "kind": "number",
+            "raw": "2",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 8
+              },
+              "end": {
+                "row": 1,
+                "col": 9
+              }
+            }
+          },
+          {
+            "kind": "number",
+            "raw": "3",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 12
+              }
+            }
+          }
+        ],
+        "quoted": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 13
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "LEFT('ab', 1)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "LEFT"
+        ],
+        "args": [
+          {
+            "kind": "string",
+            "value": "ab",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 5
+              },
+              "end": {
+                "row": 1,
+                "col": 9
+              }
+            }
+          },
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 12
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 13
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "`count`(1)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "count"
+        ],
+        "args": [
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 8
+              },
+              "end": {
+                "row": 1,
+                "col": 9
+              }
+            }
+          }
+        ],
+        "quoted": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 10
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "`_utf8mb4`(1)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "_utf8mb4"
+        ],
+        "args": [
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 12
+              }
+            }
+          }
+        ],
+        "quoted": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 13
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "COUNT(*)",
+    "ast": [
+      {
+        "kind": "aggregate",
+        "name": "count",
+        "args": [],
+        "star": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 8
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "COUNT(DISTINCT 1)",
+    "ast": [
+      {
+        "kind": "aggregate",
+        "name": "count",
+        "args": [
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 15
+              },
+              "end": {
+                "row": 1,
+                "col": 16
+              }
+            }
+          }
+        ],
+        "distinct": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 17
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SUM(ALL 1)",
+    "ast": [
+      {
+        "kind": "aggregate",
+        "name": "sum",
+        "args": [
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 8
+              },
+              "end": {
+                "row": 1,
+                "col": 9
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 10
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "GROUP_CONCAT(1 ORDER BY 1 DESC SEPARATOR ',')",
+    "ast": [
+      {
+        "kind": "aggregate",
+        "name": "group_concat",
+        "args": [
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 13
+              },
+              "end": {
+                "row": 1,
+                "col": 14
+              }
+            }
+          }
+        ],
+        "orderBy": [
+          {
+            "expr": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 24
+                },
+                "end": {
+                  "row": 1,
+                  "col": 25
+                }
+              }
+            },
+            "desc": true
+          }
+        ],
+        "separator": {
+          "kind": "string",
+          "value": ",",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 41
+            },
+            "end": {
+              "row": 1,
+              "col": 44
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 45
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "TRIM(LEADING 'x' FROM 'xa')",
+    "ast": [
+      {
+        "kind": "trim",
+        "side": "leading",
+        "remove": {
+          "kind": "string",
+          "value": "x",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 13
+            },
+            "end": {
+              "row": 1,
+              "col": 16
+            }
+          }
+        },
+        "from": {
+          "kind": "string",
+          "value": "xa",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 22
+            },
+            "end": {
+              "row": 1,
+              "col": 26
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 27
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "TRIM('x' FROM 'xa')",
+    "ast": [
+      {
+        "kind": "trim",
+        "remove": {
+          "kind": "string",
+          "value": "x",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 5
+            },
+            "end": {
+              "row": 1,
+              "col": 8
+            }
+          }
+        },
+        "from": {
+          "kind": "string",
+          "value": "xa",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 14
+            },
+            "end": {
+              "row": 1,
+              "col": 18
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 19
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "TRIM(BOTH FROM ' a ')",
+    "ast": [
+      {
+        "kind": "trim",
+        "side": "both",
+        "from": {
+          "kind": "string",
+          "value": " a ",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 15
+            },
+            "end": {
+              "row": 1,
+              "col": 20
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 21
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SUBSTRING('abc' FROM 2 FOR 1)",
+    "ast": [
+      {
+        "kind": "substring",
+        "name": "substring",
+        "expr": {
+          "kind": "string",
+          "value": "abc",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 10
+            },
+            "end": {
+              "row": 1,
+              "col": 15
+            }
+          }
+        },
+        "from": {
+          "kind": "number",
+          "raw": "2",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 21
+            },
+            "end": {
+              "row": 1,
+              "col": 22
+            }
+          }
+        },
+        "for": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 27
+            },
+            "end": {
+              "row": 1,
+              "col": 28
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 29
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SUBSTRING('abc', 2)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "SUBSTRING"
+        ],
+        "args": [
+          {
+            "kind": "string",
+            "value": "abc",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 15
+              }
+            }
+          },
+          {
+            "kind": "number",
+            "raw": "2",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 17
+              },
+              "end": {
+                "row": 1,
+                "col": 18
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 19
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "POSITION('b' IN 'abc')",
+    "ast": [
+      {
+        "kind": "position",
+        "needle": {
+          "kind": "string",
+          "value": "b",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 9
+            },
+            "end": {
+              "row": 1,
+              "col": 12
+            }
+          }
+        },
+        "haystack": {
+          "kind": "string",
+          "value": "abc",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 16
+            },
+            "end": {
+              "row": 1,
+              "col": 21
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 22
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "EXTRACT(YEAR FROM '2020-01-01')",
+    "ast": [
+      {
+        "kind": "extract",
+        "unit": "year",
+        "from": {
+          "kind": "string",
+          "value": "2020-01-01",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 18
+            },
+            "end": {
+              "row": 1,
+              "col": 30
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 31
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CHAR(77, 121 USING utf8mb4)",
+    "ast": [
+      {
+        "kind": "char",
+        "args": [
+          {
+            "kind": "number",
+            "raw": "77",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 5
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          {
+            "kind": "number",
+            "raw": "121",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 9
+              },
+              "end": {
+                "row": 1,
+                "col": 12
+              }
+            }
+          }
+        ],
+        "using": "utf8mb4",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 27
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DATE_ADD('2020-01-01', INTERVAL 1 DAY)",
+    "ast": [
+      {
+        "kind": "dateAdd",
+        "name": "date_add",
+        "date": {
+          "kind": "string",
+          "value": "2020-01-01",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 9
+            },
+            "end": {
+              "row": 1,
+              "col": 21
+            }
+          }
+        },
+        "interval": {
+          "kind": "interval",
+          "value": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 32
+              },
+              "end": {
+                "row": 1,
+                "col": 33
+              }
+            }
+          },
+          "unit": "day",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 23
+            },
+            "end": {
+              "row": 1,
+              "col": 37
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 38
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ADDDATE('2020-01-01', 1)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "ADDDATE"
+        ],
+        "args": [
+          {
+            "kind": "string",
+            "value": "2020-01-01",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 8
+              },
+              "end": {
+                "row": 1,
+                "col": 20
+              }
+            }
+          },
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 22
+              },
+              "end": {
+                "row": 1,
+                "col": 23
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 24
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ADDDATE('2020-01-01', INTERVAL 1 DAY)",
+    "ast": [
+      {
+        "kind": "dateAdd",
+        "name": "adddate",
+        "date": {
+          "kind": "string",
+          "value": "2020-01-01",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 8
+            },
+            "end": {
+              "row": 1,
+              "col": 20
+            }
+          }
+        },
+        "interval": {
+          "kind": "interval",
+          "value": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 31
+              },
+              "end": {
+                "row": 1,
+                "col": 32
+              }
+            }
+          },
+          "unit": "day",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 22
+            },
+            "end": {
+              "row": 1,
+              "col": 36
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 37
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "TIMESTAMPDIFF(DAY, '2020-01-01', '2020-01-02')",
+    "ast": [
+      {
+        "kind": "timestampAdd",
+        "name": "timestampdiff",
+        "unit": "day",
+        "a": {
+          "kind": "string",
+          "value": "2020-01-01",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 19
+            },
+            "end": {
+              "row": 1,
+              "col": 31
+            }
+          }
+        },
+        "b": {
+          "kind": "string",
+          "value": "2020-01-02",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 33
+            },
+            "end": {
+              "row": 1,
+              "col": 45
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 46
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "GET_FORMAT(DATE, 'EUR')",
+    "ast": [
+      {
+        "kind": "getFormat",
+        "type": "date",
+        "format": {
+          "kind": "string",
+          "value": "EUR",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 17
+            },
+            "end": {
+              "row": 1,
+              "col": 22
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 23
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "WEIGHT_STRING('a' AS CHAR(3))",
+    "ast": [
+      {
+        "kind": "weightString",
+        "expr": {
+          "kind": "string",
+          "value": "a",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 14
+            },
+            "end": {
+              "row": 1,
+              "col": 17
+            }
+          }
+        },
+        "as": {
+          "type": "char",
+          "length": "3"
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 29
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "MATCH (a, b) AGAINST ('x' IN BOOLEAN MODE)",
+    "ast": [
+      {
+        "kind": "match",
+        "columns": [
+          {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          },
+          {
+            "kind": "name",
+            "parts": [
+              "b"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          }
+        ],
+        "against": {
+          "kind": "string",
+          "value": "x",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 22
+            },
+            "end": {
+              "row": 1,
+              "col": 25
+            }
+          }
+        },
+        "modifier": "in boolean mode",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 42
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "VALUES(a)",
+    "ast": [
+      {
+        "kind": "valuesOf",
+        "name": "values",
+        "column": {
+          "kind": "name",
+          "parts": [
+            "a"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 7
+            },
+            "end": {
+              "row": 1,
+              "col": 8
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 9
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CURRENT_TIMESTAMP(3) + CURRENT_DATE + LOCALTIME()",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "+",
+        "left": {
+          "kind": "binary",
+          "op": "+",
+          "left": {
+            "kind": "niladic",
+            "name": "current_timestamp",
+            "parens": true,
+            "precision": "3",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 20
+              }
+            }
+          },
+          "right": {
+            "kind": "niladic",
+            "name": "current_date",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 23
+              },
+              "end": {
+                "row": 1,
+                "col": 35
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 35
+            }
+          }
+        },
+        "right": {
+          "kind": "niladic",
+          "name": "localtime",
+          "parens": true,
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 38
+            },
+            "end": {
+              "row": 1,
+              "col": 49
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 49
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "COUNT (*)",
+    "ast": [
+      {
+        "kind": "aggregate",
+        "name": "count",
+        "args": [],
+        "star": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 9
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "1 MEMBER OF ('[1]')",
+    "ast": [
+      {
+        "kind": "memberOf",
+        "operand": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 1
+            }
+          }
+        },
+        "json": {
+          "kind": "string",
+          "value": "[1]",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 13
+            },
+            "end": {
+              "row": 1,
+              "col": 18
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 19
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "1 MEMBER ('[1]')",
+    "ast": [
+      {
+        "kind": "memberOf",
+        "operand": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 1
+            }
+          }
+        },
+        "json": {
+          "kind": "string",
+          "value": "[1]",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 10
+            },
+            "end": {
+              "row": 1,
+              "col": 15
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 16
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "'a' SOUNDS LIKE 'a'",
+    "ast": [
+      {
+        "kind": "like",
+        "op": "soundsLike",
+        "operand": {
+          "kind": "string",
+          "value": "a",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 3
+            }
+          }
+        },
+        "pattern": {
+          "kind": "string",
+          "value": "a",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 16
+            },
+            "end": {
+              "row": 1,
+              "col": 19
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 19
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "1 REGEXP 'a' = 0",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "=",
+        "left": {
+          "kind": "like",
+          "op": "regexp",
+          "operand": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 1
+              }
+            }
+          },
+          "pattern": {
+            "kind": "string",
+            "value": "a",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 9
+              },
+              "end": {
+                "row": 1,
+                "col": 12
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 12
+            }
+          }
+        },
+        "right": {
+          "kind": "number",
+          "raw": "0",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 15
+            },
+            "end": {
+              "row": 1,
+              "col": 16
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 16
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "1 NOT IN (1, 2)",
+    "ast": [
+      {
+        "kind": "in",
+        "operand": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 1
+            }
+          }
+        },
+        "list": [
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          {
+            "kind": "number",
+            "raw": "2",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 13
+              },
+              "end": {
+                "row": 1,
+                "col": 14
+              }
+            }
+          }
+        ],
+        "not": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 15
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "1 NOT BETWEEN 0 AND 2",
+    "ast": [
+      {
+        "kind": "between",
+        "operand": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 1
+            }
+          }
+        },
+        "low": {
+          "kind": "number",
+          "raw": "0",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 14
+            },
+            "end": {
+              "row": 1,
+              "col": 15
+            }
+          }
+        },
+        "high": {
+          "kind": "number",
+          "raw": "2",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 20
+            },
+            "end": {
+              "row": 1,
+              "col": 21
+            }
+          }
+        },
+        "not": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 21
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "'a' NOT LIKE 'b' ESCAPE 'c'",
+    "ast": [
+      {
+        "kind": "like",
+        "op": "like",
+        "operand": {
+          "kind": "string",
+          "value": "a",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 3
+            }
+          }
+        },
+        "pattern": {
+          "kind": "string",
+          "value": "b",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 13
+            },
+            "end": {
+              "row": 1,
+              "col": 16
+            }
+          }
+        },
+        "escape": {
+          "kind": "string",
+          "value": "c",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 24
+            },
+            "end": {
+              "row": 1,
+              "col": 27
+            }
+          }
+        },
+        "not": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 27
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "a = (b = c)",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "=",
+        "left": {
+          "kind": "name",
+          "parts": [
+            "a"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 1
+            }
+          }
+        },
+        "right": {
+          "kind": "binary",
+          "op": "=",
+          "left": {
+            "kind": "name",
+            "parts": [
+              "b"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 5
+              },
+              "end": {
+                "row": 1,
+                "col": 6
+              }
+            }
+          },
+          "right": {
+            "kind": "name",
+            "parts": [
+              "c"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 9
+              },
+              "end": {
+                "row": 1,
+                "col": 10
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 5
+            },
+            "end": {
+              "row": 1,
+              "col": 10
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 11
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "(a OR b) AND c",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "and",
+        "left": {
+          "kind": "binary",
+          "op": "or",
+          "left": {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 1
+              },
+              "end": {
+                "row": 1,
+                "col": 2
+              }
+            }
+          },
+          "right": {
+            "kind": "name",
+            "parts": [
+              "b"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 1
+            },
+            "end": {
+              "row": 1,
+              "col": 7
+            }
+          }
+        },
+        "right": {
+          "kind": "name",
+          "parts": [
+            "c"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 13
+            },
+            "end": {
+              "row": 1,
+              "col": 14
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 14
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "NOT (a AND b)",
+    "ast": [
+      {
+        "kind": "unary",
+        "op": "not",
+        "operand": {
+          "kind": "binary",
+          "op": "and",
+          "left": {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 5
+              },
+              "end": {
+                "row": 1,
+                "col": 6
+              }
+            }
+          },
+          "right": {
+            "kind": "name",
+            "parts": [
+              "b"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 12
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 5
+            },
+            "end": {
+              "row": 1,
+              "col": 12
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 13
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "(a LIKE b) = 1",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "=",
+        "left": {
+          "kind": "like",
+          "op": "like",
+          "operand": {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 1
+              },
+              "end": {
+                "row": 1,
+                "col": 2
+              }
+            }
+          },
+          "pattern": {
+            "kind": "name",
+            "parts": [
+              "b"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 8
+              },
+              "end": {
+                "row": 1,
+                "col": 9
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 1
+            },
+            "end": {
+              "row": 1,
+              "col": 9
+            }
+          }
+        },
+        "right": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 13
+            },
+            "end": {
+              "row": 1,
+              "col": 14
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 1
+          },
+          "end": {
+            "row": 1,
+            "col": 14
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "(a IN (1)) IS NULL",
+    "ast": [
+      {
+        "kind": "isNull",
+        "operand": {
+          "kind": "in",
+          "operand": {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 1
+              },
+              "end": {
+                "row": 1,
+                "col": 2
+              }
+            }
+          },
+          "list": [
+            {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 1
+            },
+            "end": {
+              "row": 1,
+              "col": 9
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 1
+          },
+          "end": {
+            "row": 1,
+            "col": 18
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "a BETWEEN (b BETWEEN c AND d) AND e",
+    "ast": [
+      {
+        "kind": "between",
+        "operand": {
+          "kind": "name",
+          "parts": [
+            "a"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 1
+            }
+          }
+        },
+        "low": {
+          "kind": "between",
+          "operand": {
+            "kind": "name",
+            "parts": [
+              "b"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 12
+              }
+            }
+          },
+          "low": {
+            "kind": "name",
+            "parts": [
+              "c"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 21
+              },
+              "end": {
+                "row": 1,
+                "col": 22
+              }
+            }
+          },
+          "high": {
+            "kind": "name",
+            "parts": [
+              "d"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 27
+              },
+              "end": {
+                "row": 1,
+                "col": 28
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 11
+            },
+            "end": {
+              "row": 1,
+              "col": 28
+            }
+          }
+        },
+        "high": {
+          "kind": "name",
+          "parts": [
+            "e"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 34
+            },
+            "end": {
+              "row": 1,
+              "col": 35
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 35
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "(a IS NULL) + 1",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "+",
+        "left": {
+          "kind": "isNull",
+          "operand": {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 1
+              },
+              "end": {
+                "row": 1,
+                "col": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 1
+            },
+            "end": {
+              "row": 1,
+              "col": 10
+            }
+          }
+        },
+        "right": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 14
+            },
+            "end": {
+              "row": 1,
+              "col": 15
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 1
+          },
+          "end": {
+            "row": 1,
+            "col": 15
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "(- a) COLLATE utf8mb4_bin",
+    "ast": [
+      {
+        "kind": "collate",
+        "operand": {
+          "kind": "unary",
+          "op": "-",
+          "operand": {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 3
+              },
+              "end": {
+                "row": 1,
+                "col": 4
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 1
+            },
+            "end": {
+              "row": 1,
+              "col": 4
+            }
+          }
+        },
+        "collation": "utf8mb4_bin",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 1
+          },
+          "end": {
+            "row": 1,
+            "col": 25
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "- (a * b)",
+    "ast": [
+      {
+        "kind": "unary",
+        "op": "-",
+        "operand": {
+          "kind": "binary",
+          "op": "*",
+          "left": {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 3
+              },
+              "end": {
+                "row": 1,
+                "col": 4
+              }
+            }
+          },
+          "right": {
+            "kind": "name",
+            "parts": [
+              "b"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 3
+            },
+            "end": {
+              "row": 1,
+              "col": 8
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 9
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "(a + b) * c",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "*",
+        "left": {
+          "kind": "binary",
+          "op": "+",
+          "left": {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 1
+              },
+              "end": {
+                "row": 1,
+                "col": 2
+              }
+            }
+          },
+          "right": {
+            "kind": "name",
+            "parts": [
+              "b"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 5
+              },
+              "end": {
+                "row": 1,
+                "col": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 1
+            },
+            "end": {
+              "row": 1,
+              "col": 6
+            }
+          }
+        },
+        "right": {
+          "kind": "name",
+          "parts": [
+            "c"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 10
+            },
+            "end": {
+              "row": 1,
+              "col": 11
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 11
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "a - (b - c)",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "-",
+        "left": {
+          "kind": "name",
+          "parts": [
+            "a"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 1
+            }
+          }
+        },
+        "right": {
+          "kind": "binary",
+          "op": "-",
+          "left": {
+            "kind": "name",
+            "parts": [
+              "b"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 5
+              },
+              "end": {
+                "row": 1,
+                "col": 6
+              }
+            }
+          },
+          "right": {
+            "kind": "name",
+            "parts": [
+              "c"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 9
+              },
+              "end": {
+                "row": 1,
+                "col": 10
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 5
+            },
+            "end": {
+              "row": 1,
+              "col": 10
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 11
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "(@a := 1) + 2",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "+",
+        "left": {
+          "kind": "assign",
+          "target": "a",
+          "value": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 1
+            },
+            "end": {
+              "row": 1,
+              "col": 8
+            }
+          }
+        },
+        "right": {
+          "kind": "number",
+          "raw": "2",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 12
+            },
+            "end": {
+              "row": 1,
+              "col": 13
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 1
+          },
+          "end": {
+            "row": 1,
+            "col": 13
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "(@a := 1) = 2 AND b",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "and",
+        "left": {
+          "kind": "binary",
+          "op": "=",
+          "left": {
+            "kind": "assign",
+            "target": "a",
+            "value": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 1
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          },
+          "right": {
+            "kind": "number",
+            "raw": "2",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 12
+              },
+              "end": {
+                "row": 1,
+                "col": 13
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 1
+            },
+            "end": {
+              "row": 1,
+              "col": 13
+            }
+          }
+        },
+        "right": {
+          "kind": "name",
+          "parts": [
+            "b"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 18
+            },
+            "end": {
+              "row": 1,
+              "col": 19
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 19
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "(INTERVAL 1 DAY + d) = 1",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "=",
+        "left": {
+          "kind": "binary",
+          "op": "+",
+          "left": {
+            "kind": "interval",
+            "value": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 10
+                },
+                "end": {
+                  "row": 1,
+                  "col": 11
+                }
+              }
+            },
+            "unit": "day",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 1
+              },
+              "end": {
+                "row": 1,
+                "col": 15
+              }
+            }
+          },
+          "right": {
+            "kind": "name",
+            "parts": [
+              "d"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 18
+              },
+              "end": {
+                "row": 1,
+                "col": 19
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 1
+            },
+            "end": {
+              "row": 1,
+              "col": 19
+            }
+          }
+        },
+        "right": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 23
+            },
+            "end": {
+              "row": 1,
+              "col": 24
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 1
+          },
+          "end": {
+            "row": 1,
+            "col": 24
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "(INTERVAL 1 DAY + d) AND 0",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "and",
+        "left": {
+          "kind": "binary",
+          "op": "+",
+          "left": {
+            "kind": "interval",
+            "value": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 10
+                },
+                "end": {
+                  "row": 1,
+                  "col": 11
+                }
+              }
+            },
+            "unit": "day",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 1
+              },
+              "end": {
+                "row": 1,
+                "col": 15
+              }
+            }
+          },
+          "right": {
+            "kind": "name",
+            "parts": [
+              "d"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 18
+              },
+              "end": {
+                "row": 1,
+                "col": 19
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 1
+            },
+            "end": {
+              "row": 1,
+              "col": 19
+            }
+          }
+        },
+        "right": {
+          "kind": "number",
+          "raw": "0",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 25
+            },
+            "end": {
+              "row": 1,
+              "col": 26
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 26
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "a BETWEEN (@x := 1) AND 2",
+    "ast": [
+      {
+        "kind": "between",
+        "operand": {
+          "kind": "name",
+          "parts": [
+            "a"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 1
+            }
+          }
+        },
+        "low": {
+          "kind": "assign",
+          "target": "x",
+          "value": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 17
+              },
+              "end": {
+                "row": 1,
+                "col": 18
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 11
+            },
+            "end": {
+              "row": 1,
+              "col": 18
+            }
+          }
+        },
+        "high": {
+          "kind": "number",
+          "raw": "2",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 24
+            },
+            "end": {
+              "row": 1,
+              "col": 25
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 25
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "d + INTERVAL @a := 1 DAY",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "+",
+        "left": {
+          "kind": "name",
+          "parts": [
+            "d"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 1
+            }
+          }
+        },
+        "right": {
+          "kind": "interval",
+          "value": {
+            "kind": "assign",
+            "target": "a",
+            "value": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 19
+                },
+                "end": {
+                  "row": 1,
+                  "col": 20
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 13
+              },
+              "end": {
+                "row": 1,
+                "col": 20
+              }
+            }
+          },
+          "unit": "day",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 4
+            },
+            "end": {
+              "row": 1,
+              "col": 24
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 24
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "! !a",
+    "ast": [
+      {
+        "kind": "unary",
+        "op": "!",
+        "operand": {
+          "kind": "unary",
+          "op": "!",
+          "operand": {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 3
+              },
+              "end": {
+                "row": 1,
+                "col": 4
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 2
+            },
+            "end": {
+              "row": 1,
+              "col": 4
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 4
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "!(!a)",
+    "ast": [
+      {
+        "kind": "unary",
+        "op": "!",
+        "operand": {
+          "kind": "unary",
+          "op": "!",
+          "operand": {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 3
+              },
+              "end": {
+                "row": 1,
+                "col": 4
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 2
+            },
+            "end": {
+              "row": 1,
+              "col": 4
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 5
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "- -1",
+    "ast": [
+      {
+        "kind": "unary",
+        "op": "-",
+        "operand": {
+          "kind": "unary",
+          "op": "-",
+          "operand": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 3
+              },
+              "end": {
+                "row": 1,
+                "col": 4
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 2
+            },
+            "end": {
+              "row": 1,
+              "col": 4
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 4
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "-(-a)",
+    "ast": [
+      {
+        "kind": "unary",
+        "op": "-",
+        "operand": {
+          "kind": "unary",
+          "op": "-",
+          "operand": {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 3
+              },
+              "end": {
+                "row": 1,
+                "col": 4
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 2
+            },
+            "end": {
+              "row": 1,
+              "col": 4
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 5
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "a - -b",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "-",
+        "left": {
+          "kind": "name",
+          "parts": [
+            "a"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 1
+            }
+          }
+        },
+        "right": {
+          "kind": "unary",
+          "op": "-",
+          "operand": {
+            "kind": "name",
+            "parts": [
+              "b"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 5
+              },
+              "end": {
+                "row": 1,
+                "col": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 4
+            },
+            "end": {
+              "row": 1,
+              "col": 6
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 6
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "a - (-b)",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "-",
+        "left": {
+          "kind": "name",
+          "parts": [
+            "a"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 1
+            }
+          }
+        },
+        "right": {
+          "kind": "unary",
+          "op": "-",
+          "operand": {
+            "kind": "name",
+            "parts": [
+              "b"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 5
+            },
+            "end": {
+              "row": 1,
+              "col": 7
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 8
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "`row`(1)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "row"
+        ],
+        "args": [
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          }
+        ],
+        "quoted": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 8
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "`concat`('a')",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "concat"
+        ],
+        "args": [
+          {
+            "kind": "string",
+            "value": "a",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 9
+              },
+              "end": {
+                "row": 1,
+                "col": 12
+              }
+            }
+          }
+        ],
+        "quoted": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 13
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "my_func(1)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "my_func"
+        ],
+        "args": [
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 8
+              },
+              "end": {
+                "row": 1,
+                "col": 9
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 10
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "db.f(1)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "db",
+          "f"
+        ],
+        "args": [
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 5
+              },
+              "end": {
+                "row": 1,
+                "col": 6
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 7
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "INTERVAL(1, 2)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "INTERVAL"
+        ],
+        "args": [
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 9
+              },
+              "end": {
+                "row": 1,
+                "col": 10
+              }
+            }
+          },
+          {
+            "kind": "number",
+            "raw": "2",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 12
+              },
+              "end": {
+                "row": 1,
+                "col": 13
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 14
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "? + 1",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "+",
+        "left": {
+          "kind": "param",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 1
+            }
+          }
+        },
+        "right": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 4
+            },
+            "end": {
+              "row": 1,
+              "col": 5
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 5
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "t.*",
+    "ast": [
+      {
+        "kind": "star",
+        "parts": [
+          "t"
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 3
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "'it''s \\\\ \\n \\0'",
+    "ast": [
+      {
+        "kind": "string",
+        "value": "it's \\ \n \u0000",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 16
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "@`a b` + @@`x``y`",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "+",
+        "left": {
+          "kind": "userVar",
+          "name": "a b",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 6
+            }
+          }
+        },
+        "right": {
+          "kind": "sysVar",
+          "name": "x`y",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 9
+            },
+            "end": {
+              "row": 1,
+              "col": 17
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 17
+          }
+        }
+      }
+    ]
+  }
+]
