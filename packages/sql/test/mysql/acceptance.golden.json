@@ -573,6 +573,90 @@
     }
   },
   {
+    "sql": "SELECT `t`.5 FROM t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "sql": "SELECT \"t\".5 FROM t",
+    "modes": [
+      "ANSI_QUOTES"
+    ],
+    "v84": {
+      "ANSI_QUOTES": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "ANSI_QUOTES": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "sql": "SELECT `t`.1col FROM t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "sql": "SELECT `t`.x, `t`.`x` FROM t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT `t` . `x` , `t` . `x` FROM `t`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT `t` . `x` , `t` . `x` FROM `t`"
+      }
+    }
+  },
+  {
+    "sql": "SELECT \"t\".x FROM t",
+    "modes": [
+      "ANSI_QUOTES"
+    ],
+    "v84": {
+      "ANSI_QUOTES": {
+        "status": "accepted",
+        "digest": "SELECT `t` . `x` FROM `t`"
+      }
+    },
+    "v80": {
+      "ANSI_QUOTES": {
+        "status": "accepted",
+        "digest": "SELECT `t` . `x` FROM `t`"
+      }
+    }
+  },
+  {
     "sql": "SELECT (a).5 FROM t",
     "modes": [
       "DEFAULT"

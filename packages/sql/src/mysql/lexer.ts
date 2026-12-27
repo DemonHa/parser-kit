@@ -270,9 +270,11 @@ const readExponent = (stream: InputStream): string => {
 // Decimals (`12`, `1.5`, `1.`, `.5`, `1e3`), `0x…` and `0b…` literals (lowercase
 // prefixes only), and the digit-led names MySQL allows (`1abc`, `0X1`, `1e`).
 // Right after a dot that touches it (`t.1col`, `t.123`), a digit-led word is a
-// name; and a `.` that touches a name is the qualifier's dot, not the start of
-// `.5`. (A dot before a digit is punctuation only after a name, so in practice
-// the first rule applies after a name and a dot.)
+// name; and a `.` that touches an unquoted name is the qualifier's dot, not the
+// start of `.5`. After a quoted name it is: `` `t`.5 `` is the name and `.5`,
+// and `` `t`.1col `` the name, `.1` and `col`, as MySQL reads them. (A dot
+// before a digit is punctuation only after an unquoted name, so in practice the
+// first rule applies after such a name and a dot.)
 //
 // Every look-ahead stops at the run of name characters starting here (or a few
 // characters), and the tokens that follow read the rest of that run, so lexing
@@ -283,7 +285,7 @@ const numberReader = readers.custom<MysqlTokenType>("number", {
   read: (stream, ctx: LexContext) => {
     const last = ctx.lastToken;
     if (stream.peek() === ".") {
-      if ((last?.type === "ident" || last?.type === "qident") && touches(last, stream)) return null;
+      if (last?.type === "ident" && touches(last, stream)) return null;
       const lead = lookAhead(stream, () => true, 2);
       if (!isDigit(lead[1] ?? "")) return null;
       return stream.next() + readDigits(stream) + readExponent(stream);

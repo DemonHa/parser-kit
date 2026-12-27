@@ -349,6 +349,51 @@ export const ORACLE_ROWS: OracleRow[] = [
     lexer: tokens("ident SELECT", "ident a", "ident and", "number .5", "ident FROM", "ident t"),
     note: "dots: a dot after a keyword starts a number",
   },
+  {
+    sql: "SELECT `t`.5 FROM t",
+    expect: "rejected",
+    lexer: tokens("ident SELECT", "qident t", "number .5", "ident FROM", "ident t"),
+    note: "dots: after a quoted name a touching dot starts a number",
+  },
+  {
+    sql: 'SELECT "t".5 FROM t',
+    modes: ["ANSI_QUOTES"],
+    expect: "rejected",
+    lexer: tokens("ident SELECT", "qident t", "number .5", "ident FROM", "ident t"),
+    note: "dots: after an ANSI-quoted name a touching dot starts a number",
+  },
+  {
+    sql: "SELECT `t`.1col FROM t",
+    expect: "rejected",
+    lexer: tokens("ident SELECT", "qident t", "number .1", "ident col", "ident FROM", "ident t"),
+    note: "dots: after a quoted name a digit-led word splits into a number and a name",
+  },
+  {
+    sql: "SELECT `t`.x, `t`.`x` FROM t",
+    expect: "accepted",
+    digest: "SELECT `t` . `x` , `t` . `x` FROM `t`",
+    lexer: tokens(
+      "ident SELECT",
+      "qident t",
+      "punc .",
+      "ident x",
+      "punc ,",
+      "qident t",
+      "punc .",
+      "qident x",
+      "ident FROM",
+      "ident t",
+    ),
+    note: "dots: a quoted name and a touching dot qualify a name",
+  },
+  {
+    sql: 'SELECT "t".x FROM t',
+    modes: ["ANSI_QUOTES"],
+    expect: "accepted",
+    digest: "SELECT `t` . `x` FROM `t`",
+    lexer: tokens("ident SELECT", "qident t", "punc .", "ident x", "ident FROM", "ident t"),
+    note: "dots: an ANSI-quoted name and a touching dot qualify a name",
+  },
   // Rejected under either reading (`(a)` and the number `.5`, or `(a)` and the
   // qualifier `.5`), so the server can't tell them apart; the row pins that.
   {

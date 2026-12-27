@@ -268,15 +268,24 @@ describe("numbers", () => {
       "punc .",
       "ident 1e3",
     ]);
-    // server-check: MySQL's scanner may end a quoted name without this rule,
-    // reading `` `t`.5 `` as the name and the number `.5`.
-    expect(lex("`t`.5")).toEqual(["qident t", "punc .", "ident 5"]);
+  });
+
+  it("read a touching dot and digits after a quoted name as a number", () => {
+    // Only an unquoted name takes the rule above.
+    // oracle: dots: after a quoted name a touching dot starts a number
+    expect(lex("`t`.5")).toEqual(["qident t", "number .5"]);
+    // oracle: dots: after an ANSI-quoted name a touching dot starts a number
+    expect(lex('"t".5', ANSI)).toEqual(["qident t", "number .5"]);
+    // oracle: dots: after a quoted name a digit-led word splits into a number and a name
     const tokens = all(createMysqlLexer(DEFAULT).lexer.tokenize(createInputStream("`t`.1col")));
+    expect(tokens.map((t) => `${t.type} ${t.value}`)).toEqual(["qident t", "number .1", "ident col"]);
     expect(tokens.map((t) => [t.position.start.col, t.position.end.col])).toEqual([
       [0, 3],
-      [3, 4],
-      [4, 8],
+      [3, 5],
+      [5, 8],
     ]);
+    // A name after the dot still qualifies. // oracle: dots: a quoted name and a touching dot qualify a name
+    expect(lex("`t`.x `t`.`x`")).toEqual(["qident t", "punc .", "ident x", "qident t", "punc .", "qident x"]);
   });
 
   it("read a literal prefix after a name and a dot as a name too", () => {

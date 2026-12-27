@@ -57,6 +57,7 @@ export const LEXER_CASES: string[] = [
   // literals, the trivia that breaks adjacency, and each error on its own
   // (lexing stops at the first).
   "select `t`.5, `t`.1col, 1 .x'41', t.n'a', 1e3.5, 0x1.5",
+  "select \"t\".5, `t`.x, `t`.`x`, t .x'41'",
   "/*!40101SET x=1*/",
   "select 1 -- a\rb",
   "select 'a' /* c */ 'b'",
