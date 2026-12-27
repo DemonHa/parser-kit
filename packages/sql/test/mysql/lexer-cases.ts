@@ -47,7 +47,10 @@ export const LEXER_CASES: string[] = [
   "/*!40101 /*+ h */ a */",
   "/*!40101 a -- x */ b",
   "select 'abc",
-  "select x'1', b'2', `a\u0000b`",
+  "select x'1'",
+  "select b'2'",
+  "select x'zz'",
+  "select `a\u0000b`",
   "select a😀b",
   'select "a""b", \'a\\n\'',
   // Forms the later review rounds pinned: dots touching quoted names and
@@ -69,4 +72,11 @@ export const LEXER_CASES: string[] = [
   "select b'1",
   "select N'a",
   "select 'a\\",
+  "select 1 /* x",
+  "select /*+ x",
+  "select `ab",
+  "select `a😀`",
+  'select "ab',
+  "/*!40101 a -- x\n */ b",
+  "/*!40101 x",
 ];
