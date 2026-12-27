@@ -254,6 +254,7 @@ export const cases: string[] = [
   "LOCK t IN ACCESS EXCLUSIVE MODE NOWAIT",
   'LOCK "table"',
   "CALL p()",
+  "CALL join(1)",
   "CALL s.p(1, a => 2, b := 'x')",
   "CALL p(VARIADIC ARRAY[1, 2])",
   'CALL "coalesce"(1)',

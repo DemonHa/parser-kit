@@ -237,9 +237,13 @@ export const functionArg = (a: FunctionArg): Doc => [
   a.defaultValue !== null ? [" ", kw("DEFAULT"), " ", expr(a.defaultValue)] : "",
 ];
 
-/** `(arg, …)`, or an aggregate's `(*)`. */
-export const signature = (s: DropSignature): Doc =>
-  s.star && s.args.length === 0 ? "(*)" : parenList(s.args.map(functionArg));
+/** `(arg, …)`, an aggregate's `(*)`, or an ordered-set aggregate's `(arg, … ORDER BY arg, …)`. */
+export const signature = (s: DropSignature): Doc => {
+  if (s.star && s.args.length === 0) return "(*)";
+  if (s.orderBy === undefined) return parenList(s.args.map(functionArg));
+  const direct = s.args.length > 0 ? [join(", ", s.args.map(functionArg)), " "] : "";
+  return ["(", direct, kw("ORDER BY"), " ", join(", ", s.orderBy.map(functionArg)), ")"];
+};
 
 // --- object references ---
 

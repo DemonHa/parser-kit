@@ -332,6 +332,16 @@ export const SUPPLEMENTAL = [
   "ALTER TEXT SEARCH CONFIGURATION c ALTER MAPPING FOR word REPLACE a WITH b;",
   "ALTER TEXT SEARCH CONFIGURATION c DROP MAPPING IF EXISTS FOR word;",
   "ALTER TEXT SEARCH DICTIONARY d (stopwords = 'english');",
+  // The role and routine long tail.
+  "ALTER GROUP g ADD USER u, CURRENT_USER;",
+  "ALTER GROUP g RENAME TO h;",
+  "ALTER ROLE r USER u;",
+  'DROP ROLE CURRENT_USER, "current_user";',
+  "CREATE FUNCTION f() RETURNS int LANGUAGE sql SUPPORT s TRANSFORM FOR TYPE int AS 'x';",
+  "DROP AGGREGATE a(int ORDER BY int);",
+  "CREATE AGGREGATE a(ORDER BY int) (sfunc = f, stype = int);",
+  "DROP FUNCTION left(int), pg_catalog.left(text, int);",
+  "CREATE LANGUAGE l HANDLER s.select;",
 ];
 
 // Every span in the corpus above starts and ends on row 1, which makes it blind

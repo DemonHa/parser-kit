@@ -418,13 +418,15 @@ check_size() {
 # shared helper spelled the grammar's `Expected … but found …` message once.
 # Then raised, the parse-only line by 256 and the combined lines by 768, for the
 # long-tail ALTER actions on the generic ALTER.
+# Then raised, the parse-only line by 1024, the combined lines by 1024 and the
+# printer line by 256, for the role and routine long tail.
 PARSER_SIZE=$(size_of "@parser-kit/sql/postgres/parser")
 POSTGRES_SIZE=$(size_of "@parser-kit/sql/postgres")
 ROOT_SIZE=$(size_of "@parser-kit/sql")
-check_size "@parser-kit/sql/postgres/parser" "$PARSER_SIZE" 61696
-check_size "@parser-kit/sql/postgres" "$POSTGRES_SIZE" 88832
-check_size "@parser-kit/sql" "$ROOT_SIZE" 88832
-check_size "the PostgreSQL printer and formatter (/postgres less /postgres/parser)" $((POSTGRES_SIZE - PARSER_SIZE)) 27136
+check_size "@parser-kit/sql/postgres/parser" "$PARSER_SIZE" 62720
+check_size "@parser-kit/sql/postgres" "$POSTGRES_SIZE" 89856
+check_size "@parser-kit/sql" "$ROOT_SIZE" 89856
+check_size "the PostgreSQL printer and formatter (/postgres less /postgres/parser)" $((POSTGRES_SIZE - PARSER_SIZE)) 27392
 # @parser-kit/dbml's whole entry, @parser-kit/core included: about 13.3 KB at
 # its first release, 15,690 bytes with the DBML 13 syntax, and 16,538 bytes
 # (December 2026) with the workspace loader, which took it over the earlier

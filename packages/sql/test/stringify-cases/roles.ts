@@ -22,6 +22,16 @@ export const cases: string[] = [
   'ALTER ROLE "current_user" WITH LOGIN',
   'ALTER ROLE "all" WITH LOGIN',
   "ALTER ROLE r RENAME TO s",
+  // ALTER GROUP, ALTER ROLE … USER, and DROP ROLE's pseudo-roles.
+  "ALTER GROUP g ADD USER u1, CURRENT_USER",
+  "ALTER GROUP SESSION_USER DROP USER u1, u2",
+  'ALTER GROUP "current_user" RENAME TO h',
+  "ALTER ROLE r WITH USER u, v",
+  "ALTER USER r USER u",
+  'DROP ROLE CURRENT_USER, "current_user", r',
+  "DROP USER IF EXISTS SESSION_USER",
+  "DROP GROUP CURRENT_ROLE",
+  "GRANT EXECUTE ON FUNCTION left(text, int), pg_catalog.left(text, int) TO r",
   'ALTER ROLE "in" RENAME TO "with"',
   "ALTER ROLE r SET search_path TO a, b, 'c d'",
   "ALTER ROLE r SET work_mem = '64MB'",
@@ -293,6 +303,8 @@ export const cases: string[] = [
 // Variants of the nested unions the family's printer reads, so P4 reports one
 // the cases never reach.
 export const kinds: string[] = [
+  "addUser",
+  "dropUser",
   // RoleOption
   "flag",
   "connectionLimit",

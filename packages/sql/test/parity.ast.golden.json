@@ -26988,6 +26988,513 @@
     ]
   },
   {
+    "source": "ALTER GROUP g ADD USER u, CURRENT_USER;",
+    "ast": [
+      {
+        "kind": "alterGroup",
+        "name": "g",
+        "action": {
+          "kind": "addUser",
+          "users": [
+            "u",
+            "current_user"
+          ]
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 38
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER GROUP g RENAME TO h;",
+    "ast": [
+      {
+        "kind": "alterGroup",
+        "name": "g",
+        "action": {
+          "kind": "rename",
+          "to": "h"
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 25
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER ROLE r USER u;",
+    "ast": [
+      {
+        "kind": "alterRole",
+        "user": false,
+        "name": "r",
+        "action": {
+          "kind": "options",
+          "options": [
+            {
+              "kind": "role",
+              "roles": [
+                "u"
+              ]
+            }
+          ]
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 19
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP ROLE CURRENT_USER, \"current_user\";",
+    "ast": [
+      {
+        "kind": "drop",
+        "objectType": "role",
+        "concurrently": false,
+        "ifExists": false,
+        "names": [
+          [
+            "current_user"
+          ],
+          [
+            "current_user"
+          ]
+        ],
+        "behavior": null,
+        "quoted": [
+          null,
+          true
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 37
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE FUNCTION f() RETURNS int LANGUAGE sql SUPPORT s TRANSFORM FOR TYPE int AS 'x';",
+    "ast": [
+      {
+        "kind": "createFunction",
+        "orReplace": false,
+        "name": [
+          "f"
+        ],
+        "args": [],
+        "returns": {
+          "kind": "type",
+          "setof": false,
+          "type": {
+            "name": [
+              "int"
+            ],
+            "args": [],
+            "array": false,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 28
+              },
+              "end": {
+                "row": 1,
+                "col": 31
+              }
+            }
+          }
+        },
+        "options": [
+          {
+            "kind": "language",
+            "name": "sql"
+          },
+          {
+            "kind": "support",
+            "name": [
+              "s"
+            ]
+          },
+          {
+            "kind": "transform",
+            "types": [
+              {
+                "name": [
+                  "int"
+                ],
+                "args": [],
+                "array": false,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 74
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 77
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "kind": "as",
+            "parts": [
+              "x"
+            ]
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 83
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP AGGREGATE a(int ORDER BY int);",
+    "ast": [
+      {
+        "kind": "drop",
+        "objectType": "aggregate",
+        "concurrently": false,
+        "ifExists": false,
+        "names": [
+          [
+            "a"
+          ]
+        ],
+        "behavior": null,
+        "signatures": [
+          {
+            "star": false,
+            "args": [
+              {
+                "mode": null,
+                "name": null,
+                "type": {
+                  "name": [
+                    "int"
+                  ],
+                  "args": [],
+                  "array": false,
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 17
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 20
+                    }
+                  }
+                },
+                "defaultValue": null
+              }
+            ],
+            "orderBy": [
+              {
+                "mode": null,
+                "name": null,
+                "type": {
+                  "name": [
+                    "int"
+                  ],
+                  "args": [],
+                  "array": false,
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 30
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 33
+                    }
+                  }
+                },
+                "defaultValue": null
+              }
+            ]
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 34
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE AGGREGATE a(ORDER BY int) (sfunc = f, stype = int);",
+    "ast": [
+      {
+        "kind": "createAggregate",
+        "orReplace": false,
+        "name": [
+          "a"
+        ],
+        "star": false,
+        "args": [],
+        "orderBy": [
+          {
+            "mode": null,
+            "name": null,
+            "type": {
+              "name": [
+                "int"
+              ],
+              "args": [],
+              "array": false,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 28
+                },
+                "end": {
+                  "row": 1,
+                  "col": 31
+                }
+              }
+            },
+            "defaultValue": null
+          }
+        ],
+        "options": [
+          {
+            "name": "sfunc",
+            "value": {
+              "kind": "type",
+              "type": {
+                "name": [
+                  "f"
+                ],
+                "args": [],
+                "array": false,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 42
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 43
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "stype",
+            "value": {
+              "kind": "type",
+              "type": {
+                "name": [
+                  "int"
+                ],
+                "args": [],
+                "array": false,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 53
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 56
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 57
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP FUNCTION left(int), pg_catalog.left(text, int);",
+    "ast": [
+      {
+        "kind": "drop",
+        "objectType": "function",
+        "concurrently": false,
+        "ifExists": false,
+        "names": [
+          [
+            "left"
+          ],
+          [
+            "pg_catalog",
+            "left"
+          ]
+        ],
+        "behavior": null,
+        "signatures": [
+          {
+            "star": false,
+            "args": [
+              {
+                "mode": null,
+                "name": null,
+                "type": {
+                  "name": [
+                    "int"
+                  ],
+                  "args": [],
+                  "array": false,
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 19
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 22
+                    }
+                  }
+                },
+                "defaultValue": null
+              }
+            ]
+          },
+          {
+            "star": false,
+            "args": [
+              {
+                "mode": null,
+                "name": null,
+                "type": {
+                  "name": [
+                    "text"
+                  ],
+                  "args": [],
+                  "array": false,
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 41
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 45
+                    }
+                  }
+                },
+                "defaultValue": null
+              },
+              {
+                "mode": null,
+                "name": null,
+                "type": {
+                  "name": [
+                    "int"
+                  ],
+                  "args": [],
+                  "array": false,
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 47
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 50
+                    }
+                  }
+                },
+                "defaultValue": null
+              }
+            ]
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 51
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE LANGUAGE l HANDLER s.select;",
+    "ast": [
+      {
+        "kind": "createLanguage",
+        "orReplace": false,
+        "name": "l",
+        "handler": [
+          "s",
+          "select"
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 34
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "CREATE OR REPLACE FUNCTION add(a integer, b integer)\nRETURNS integer\nLANGUAGE sql AS $$\n  SELECT a + b;\n$$;\nSELECT 1;",
     "ast": [
       {

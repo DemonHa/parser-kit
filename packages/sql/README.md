@@ -161,7 +161,7 @@ The same tree is not the same meaning if both spellings parse to one tree, so th
 
 ### Bundles that only parse
 
-The `postgres` object's methods can't be tree-shaken apart, so importing it brings the printer and the formatter along (about 26 KB minified and gzipped, on top of the parser's 61 KB). Code that only parses can import `@parser-kit/sql/postgres/parser` instead: the same object without `stringify`, `stringifyScript` and `format` (its type is `PostgresParser`), with the same AST types, and without the printer.
+The `postgres` object's methods can't be tree-shaken apart, so importing it brings the printer and the formatter along (about 27 KB minified and gzipped, on top of the parser's 62 KB). Code that only parses can import `@parser-kit/sql/postgres/parser` instead: the same object without `stringify`, `stringifyScript` and `format` (its type is `PostgresParser`), with the same AST types, and without the printer.
 
 ```ts
 import { postgres, type Stmt } from "@parser-kit/sql/postgres/parser";
@@ -223,7 +223,8 @@ The tests check all three over the test corpora, both pg_dump files and a list o
 - **Names.** A dotted name is a `string[]` with one element per part, folded to lower case unless quoted: `pg_catalog.int4` gives `["pg_catalog", "int4"]` and `"MySchema".f` gives `["MySchema", "f"]`. A quoted part that holds a dot stays one element, so `"a.b"(1)` (one function named `a.b`) gives `name: ["a.b"]` while `a.b(1)` (function `b` in schema `a`) gives `["a", "b"]`. This holds for every name: tables, columns (`{ kind: "name", parts }`), calls, type names (`ColType.name`, including a cast's and a typed literal's type), `RANGE` type option values, and configuration parameters in `SET`, `SHOW`, `RESET`, a routine's `SET` and `RESET`, `ALTER ROLE` / `ALTER DATABASE … SET | RESET`, and `ALTER SYSTEM`. A multi-word keyword spelling is a single element: `x::double precision` gives `["double precision"]`, `timestamp(3) with time zone` gives `name: ["timestamp with time zone"], args: [3]`, and `SHOW TIME ZONE` gives `name: ["time zone"]`. A quoted type name that spells one of these (`x::"double precision"`) carries `quoted: true`, as `"char"` and `"int"` do, and as `"varchar"`, `"numeric"`, `"time"`, `"timestamp"`, `"interval"` and `"json"` do (bare, each is pg_catalog's; quoted, it is looked up on the search path).
 - **Parentheses PostgreSQL reads differently.** Like quoting, parentheses are recorded only where they change the reading, as `parens: true`: on a set-operation operand with its own `WITH` (see "Where a WITH lands"); on an index or `EXCLUDE` element written wholly in parentheses around a one-part name or a `COLLATE` (`(x)`, `(c COLLATE "C")`, an expression element, where `x` is the column and `c COLLATE "C"` the column with its own collation); and on `CREATE STATISTICS`, as `parens`, one `true` or `null` per `on` item, for a parenthesised one-part name.
 - **Quoted spellings PostgreSQL reads differently.** Quoting is recorded only where the quoted word means something other than the bare one, so every other tree is unchanged.
-  - A role field (`grantees`, `owner`, `authorization`, `grantedBy`, the role lists of DROP OWNED, REASSIGN OWNED (and its `newRole`), policies, role options and ALTER DEFAULT PRIVILEGES, the `ownedBy` of ALTER … ALL IN TABLESPACE, ALTER ROLE's `name`, a user mapping's `user`) is a `RoleName`: a string, or `{ name, quoted: true }` for a role written `"current_user"`, `"current_role"` or `"session_user"`, which PostgreSQL reads as a role of that name rather than the pseudo-role. The bare keyword stays the string `"current_user"`. RENAME's role is always a string.
+  - A role field (`grantees`, `owner`, `authorization`, `grantedBy`, the role lists of DROP OWNED, REASSIGN OWNED (and its `newRole`), policies, role options and ALTER DEFAULT PRIVILEGES, the `ownedBy` of ALTER … ALL IN TABLESPACE, ALTER ROLE's `name`, ALTER GROUP's `name` and `users`, a user mapping's `user`) is a `RoleName`: a string, or `{ name, quoted: true }` for a role written `"current_user"`, `"current_role"` or `"session_user"`, which PostgreSQL reads as a role of that name rather than the pseudo-role. The bare keyword stays the string `"current_user"`. RENAME's role is always a string.
+  - `DROP ROLE` / `USER` / `GROUP` carry `quoted`, one `true` or `null` per name, when some name is a quoted pseudo-role word (`DROP ROLE "current_user", CURRENT_USER` gives `names: [["current_user"], ["current_user"]]`, `quoted: [true, null]`); an unmarked pseudo-role word is the pseudo-role.
   - `DROP TYPE` / `DROP DOMAIN` carry `quoted`, one `true` or `null` per name, when some name is a quoted keyword type (`DROP TYPE "int", int` gives `quoted: [true, null]`). An `ObjectRef` naming a TYPE or DOMAIN (COMMENT ON, SECURITY LABEL, ALTER EXTENSION ADD / DROP) carries `quoted: true` the same way. A TYPE or DOMAIN written as a full type spelling no dotted name can hold (`int[]`, `double precision`, `setof int`) is a `ColType`: an `ObjectRef`'s `type`, with no `name`, and in DROP an entry of `types`, one per name and `null` for a plain one, whose `names` entry is `[]` and `quoted` entry `null`. A plain name is always `name`.
   - `generic: true` on `SET`, `SHOW`, `RESET`, a routine's `SET` and `RESET`, `ALTER ROLE` / `ALTER DATABASE … SET | RESET` and `ALTER SYSTEM` marks a special form's name written as an ordinary parameter: `SET "time zone" = 'UTC'`, `SET schema = 'x'`, `RESET "all"`, `SHOW "time zone"`. PostgreSQL reads each as a parameter of that literal name (which doesn't exist), not as the form. `SHOW "all"` and `SET role = …` read as the form, and carry nothing.
   - `quoted: true` on a one-part name node marks a quoted `"system_user"`, `"current_catalog"` or `"current_schema"` (a column; bare, PostgreSQL's function), and on a one-part call a quoted `"rollup"` or `"cube"` (a user function; bare inside `GROUPING SETS`, the construct). These two are set wherever the spelling stands.
@@ -367,7 +368,7 @@ The target is PostgreSQL 17's `gram.y`. The lists below are grouped the way the 
 - Sequences, domains, schemas (with schema elements), databases, extensions and tablespaces: `CREATE`, `ALTER` and `DROP`. `ALTER SEQUENCE` also takes `OWNER TO`, `SET LOGGED | UNLOGGED` and `OPTIONS (…)` as a list (`OWNER TO r, SET LOGGED`); RENAME, `SET SCHEMA` and a run of sequence options each stand alone, as in PostgreSQL. `ALTER EXTENSION` covers `ADD` / `DROP` member, `SET SCHEMA` and `UPDATE`.
 - Types: enum, composite (with a per-attribute `COLLATE`), range, base (`CREATE TYPE t (INPUT = …)`) and shell (`CREATE TYPE t`). `ALTER TYPE` supports `ADD VALUE`, `RENAME VALUE`, `RENAME`, `OWNER TO`, `SET SCHEMA`, a composite type's `ADD | DROP | ALTER ATTRIBUTE` as a list and `RENAME ATTRIBUTE`, and `SET (property = value, …)`; its `actions` hold one action or, for the attribute actions, several. A TYPE or DOMAIN object (DROP, COMMENT ON, SECURITY LABEL, ALTER EXTENSION) may be any type spelling: `int[]`, `double precision`, `setof int`.
 - Rules: `CREATE [OR REPLACE] RULE … AS ON event TO table [WHERE …] DO [ALSO | INSTEAD] {NOTHING | action | (action; …)}`, where an action is a query, `INSERT`, `UPDATE`, `DELETE` or `NOTIFY`. Transforms: `CREATE [OR REPLACE] TRANSFORM FOR type LANGUAGE lang (FROM SQL WITH FUNCTION …, TO SQL WITH FUNCTION …)`.
-- Routines: functions, procedures and aggregates, with SQL-standard bodies (`RETURN expr`, `BEGIN ATOMIC … END`). A routine's options take `SET` and `RESET`, and `ALTER PROCEDURE` / `ALTER ROUTINE` take `ALTER FUNCTION`'s attributes (and its trailing `RESTRICT`, which PostgreSQL ignores). Functions, procedures, routines and triggers take `[NO] DEPENDS ON EXTENSION`. Also triggers, including `CREATE CONSTRAINT TRIGGER`, `REFERENCING OLD | NEW TABLE` and `WHEN`.
+- Routines: functions, procedures and aggregates, with SQL-standard bodies (`RETURN expr`, `BEGIN ATOMIC … END`). A routine's options take `SET` and `RESET`, and `ALTER PROCEDURE` / `ALTER ROUTINE` take `ALTER FUNCTION`'s attributes (and its trailing `RESTRICT`, which PostgreSQL ignores). Functions, procedures, routines and triggers take `[NO] DEPENDS ON EXTENSION`. Also triggers, including `CREATE CONSTRAINT TRIGGER`, `REFERENCING OLD | NEW TABLE` and `WHEN`. A routine takes `SUPPORT fn` (a function) and `TRANSFORM FOR TYPE t, …` (CREATE only), and an aggregate's signature may be ordered-set (`a(int ORDER BY int)`) wherever an aggregate is named. A routine's name may be a word PostgreSQL takes as one though it is reserved elsewhere (`left`, `join`, …), and any word after its dot (`pg_catalog.left`). A `HANDLER` / `VALIDATOR` / `INLINE` or `SUPPORT` name takes any word after its dot (`s.select`), but no reserved word unqualified, as in PostgreSQL.
 - Policies, publications and subscriptions: `CREATE`, `ALTER` and `DROP`.
 - The long tail: `CAST`, `COLLATION`, `CONVERSION`, `STATISTICS`, `EVENT TRIGGER`, `LANGUAGE`, `ACCESS METHOD`, `TEXT SEARCH {PARSER | DICTIONARY | TEMPLATE | CONFIGURATION}`, and `OPERATOR [CLASS | FAMILY]` (`CREATE` and `DROP`). Generic `ALTER … RENAME TO | OWNER TO | SET SCHEMA` covers those kinds, plus procedures, routines, rules, triggers and large objects, as far as PostgreSQL allows each. The long-tail kinds also take their own actions: `ALTER EVENT TRIGGER … ENABLE [REPLICA | ALWAYS] | DISABLE`, `ALTER STATISTICS [IF EXISTS] … SET STATISTICS`, `ALTER COLLATION … REFRESH VERSION`, `ALTER OPERATOR … SET (…)`, `ALTER OPERATOR FAMILY … ADD | DROP`, `ALTER TEXT SEARCH CONFIGURATION … ADD | ALTER | DROP MAPPING` and `ALTER TEXT SEARCH DICTIONARY … (…)`.
 - `COMMENT ON` every object kind, and `SECURITY LABEL [FOR provider] ON` the kinds PostgreSQL labels.
@@ -375,7 +376,7 @@ The target is PostgreSQL 17's `gram.y`. The lists below are grouped the way the 
 
 **Roles and privileges**
 
-- `CREATE` / `ALTER` / `DROP ROLE` and `USER`, and `CREATE` / `DROP GROUP`. `ALTER ROLE` covers options, `RENAME` and `[IN DATABASE] SET` / `RESET`, `SET TRANSACTION` and `SET SESSION CHARACTERISTICS` included (as in `ALTER DATABASE`).
+- `CREATE` / `ALTER` / `DROP ROLE` and `USER`, and `CREATE` / `ALTER` / `DROP GROUP` (`ALTER GROUP … ADD | DROP USER`, `RENAME`). `DROP ROLE` takes the `CURRENT_USER` / `SESSION_USER` / `CURRENT_ROLE` pseudo-roles. `ALTER ROLE` covers options (its undocumented `USER role_list` included), `RENAME` and `[IN DATABASE] SET` / `RESET`, `SET TRANSACTION` and `SET SESSION CHARACTERISTICS` included (as in `ALTER DATABASE`).
 - `GRANT` / `REVOKE` on every object kind, routines with argument lists included (`ON FUNCTION f(int)`), `ALL … IN SCHEMA`, column privileges, `GRANTED BY`, and role membership with `WITH ADMIN | INHERIT | SET`.
 - `ALTER DEFAULT PRIVILEGES`, `DROP OWNED`, `REASSIGN OWNED`.
 
@@ -454,20 +455,15 @@ Every item here was checked against the current grammar and fails to parse.
 
 **Statements**
 
-- `ALTER GROUP … ADD | DROP USER`.
 - `USE db` is a MySQL-ism with no PostgreSQL equivalent. It is rejected **on purpose**, and `pg-coverage.test.ts` pins that.
 
 **Actions on objects that are otherwise supported**
 
-- `ALTER ROLE … USER role_list` (undocumented).
-- `CREATE FUNCTION … SUPPORT fn` and `… TRANSFORM FOR TYPE t`.
-- Ordered-set aggregate signatures, `a(int ORDER BY int)`, in `CREATE AGGREGATE`, `COMMENT ON` and `ALTER EXTENSION`.
 
 **Clauses and expressions**
 
-- A reserved word after the dot in an expression's dotted name or field selection (`a.from`, `(a).from`). Quote it (`a."from"`). An assignment target's field step takes one (`SET c.from = …`).
-- A routine name that @parser-kit/sql reserves, such as `left`, after `ON FUNCTION` / `COMMENT ON FUNCTION`.
-- A reserved word after the dot in a qualified `HANDLER` / `VALIDATOR` name (`HANDLER s.select`).
+- A reserved word after the dot in an expression's dotted name, field selection or call (`a.from`, `(a).from`, `pg_catalog.left('a', 1)`). Quote it (`a."from"`). An assignment target's field step takes one (`SET c.from = …`).
+- A reserved word after the dot in other qualified names (`CREATE TABLE s.select`). Routine names, `HANDLER` / `VALIDATOR` / `INLINE` names and `SUPPORT` take one.
 
 **Scripts** (`postgres.parseScript`)
 
@@ -509,6 +505,8 @@ The grammar is deliberately more permissive than PostgreSQL in places. These inp
   - configuration parameter names that are `type_func_name` keywords (`SET outer = 1`, `SHOW authorization`);
   - `COPY binary FROM stdin` copies a table named `binary`, where `BINARY` is a `type_func_name` keyword in PostgreSQL.
 - **Column-name keywords as routine or type names.** PostgreSQL never takes a bare SQL/JSON or XML function name (`json_array`, `xmlelement`, …) as a `func_name` or a type name. Here those positions still take one: `CALL json_array()`, `CREATE FUNCTION json_value() …`, `x::xmlelement`. In an expression or a `FROM` item, the bare name followed by `(` is always the keyword form, as in PostgreSQL.
+- **An ordered-set aggregate's VARIADIC types that differ** (`a(VARIADIC int ORDER BY VARIADIC text)`). PostgreSQL wants the two the same type; this parser checks only that there is one VARIADIC aggregated argument.
+- **`none` as a role** in `OWNER TO`, `GRANT … TO` and the other role reads (`ALTER TABLE t OWNER TO none`). PostgreSQL's role specifier reserves it; `DROP ROLE` and `ALTER GROUP` refuse it here too.
 - **`CREATE INDEX IF NOT EXISTS ON t (…)`** with no index name.
 - **`CREATE OR REPLACE MATERIALIZED VIEW`.**
 - **An empty `()` aggregate signature** (`CREATE AGGREGATE agg () (…)`). PostgreSQL spells a zero-argument aggregate `(*)`.
@@ -519,6 +517,8 @@ The grammar is deliberately more permissive than PostgreSQL in places. These inp
 
 Some errors PostgreSQL raises during analysis rather than parsing are also accepted:
 
+- a pseudo-role (`CURRENT_USER`, …) in `DROP ROLE` / `USER` / `GROUP`;
+- `ALTER PROCEDURE … SUPPORT fn`;
 - `VALUES` rows of different lengths;
 - `ON CONFLICT DO UPDATE` without a conflict target;
 - four-part names like `a.b.c.d` (a cross-database reference);
@@ -540,6 +540,8 @@ Breaks since the first npm release are listed first, under the version that make
 - **Tree shape:** `alterType.action` is now `actions`, an array: one action, or several attribute actions (`ADD ATTRIBUTE …, DROP ATTRIBUTE …`).
 - **Tree shape:** `alterSequence.action` is now `actions`, an array: one action, or several of OWNER TO, SET LOGGED | UNLOGGED and OPTIONS. `addConstraint.constraint` may be an `indexConstraint` (`UNIQUE | PRIMARY KEY USING INDEX`).
 - **Tree shape:** `DROP TYPE setof CASCADE` (and `RESTRICT`) now reads as PostgreSQL reads it, as dropping SETOF of a type named `cascade`, with no behavior; it read as dropping a type `setof` with CASCADE.
+- **Tree shape:** in `DROP ROLE` / `USER` / `GROUP`, a quoted pseudo-role word (`"current_user"`) is marked `quoted: [true]`, and an unmarked `current_user` is the pseudo-role, printed `CURRENT_USER`; it was printed quoted.
+- **Rejected:** `DROP ROLE none` (or `"none"`), which PostgreSQL rejects too.
 
 **Before the first npm release.**
 

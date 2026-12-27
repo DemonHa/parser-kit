@@ -262,6 +262,13 @@ const functionOption = (o: FunctionOption): Doc => {
       return [kw("ROWS"), " ", expr(o.value)];
     case "window":
       return kw("WINDOW");
+    case "support":
+      return [kw("SUPPORT"), " ", qualified(o.name)];
+    case "transform":
+      return join(
+        ", ",
+        o.types.map((t) => [kw("FOR TYPE"), " ", typeName(t)]).map((d, i) => (i === 0 ? [kw("TRANSFORM"), " ", d] : d)),
+      );
     case "set":
       return [
         kw("SET"),
@@ -600,19 +607,25 @@ export const objectsFamily = defineFamily(
       const legacy =
         !n.star &&
         n.args.length === 0 &&
+        n.orderBy === undefined &&
         first?.value != null &&
         /^[a-z_][a-z0-9_$]*$/.test(first.name) &&
         !RESERVED.has(first.name);
       return [
         words(kw("CREATE"), n.orReplace && kw("OR REPLACE"), kw("AGGREGATE"), qualified(n.name)),
-        legacy ? "" : signature({ star: n.star, args: n.args }),
+        legacy ? "" : signature({ star: n.star, args: n.args, ...(n.orderBy !== undefined && { orderBy: n.orderBy }) }),
         " ",
         parenList(n.options.map((o, i) => aggregateOption(o, legacy && i === 0))),
       ];
     },
     alterAggregate: (n) =>
       stmt(
-        [kw("ALTER AGGREGATE"), " ", qualified(n.name), signature({ star: n.star, args: n.args })],
+        [
+          kw("ALTER AGGREGATE"),
+          " ",
+          qualified(n.name),
+          signature({ star: n.star, args: n.args, ...(n.orderBy !== undefined && { orderBy: n.orderBy }) }),
+        ],
         commonAlterAction(n.action),
       ),
     // Laid out by hand rather than with stmt(), whose clauses indent their own
@@ -633,8 +646,10 @@ export const objectsFamily = defineFamily(
           group(words(kw("DO"), n.instead && kw("INSTEAD"), ruleActions(n.actions))),
         ]),
       ]),
+    // By hand, as createRule: stmt()'s clause indent would push a broken list's
+    // `)` a level past the head's continuation.
     createTransform: (n) =>
-      stmt(
+      group([
         words(
           kw("CREATE"),
           n.orReplace && kw("OR REPLACE"),
@@ -643,11 +658,14 @@ export const objectsFamily = defineFamily(
           kw("LANGUAGE"),
           ident(n.language),
         ),
-        parenList([
-          ...(n.fromSql !== undefined ? [transformFunction("FROM", n.fromSql)] : []),
-          ...(n.toSql !== undefined ? [transformFunction("TO", n.toSql)] : []),
+        indent([
+          line,
+          parenList([
+            ...(n.fromSql !== undefined ? [transformFunction("FROM", n.fromSql)] : []),
+            ...(n.toSql !== undefined ? [transformFunction("TO", n.toSql)] : []),
+          ]),
         ]),
-      ),
+      ]),
     createTrigger: (n) =>
       stmt(
         words(
