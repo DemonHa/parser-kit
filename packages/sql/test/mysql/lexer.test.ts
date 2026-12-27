@@ -11,6 +11,7 @@ import { collectComments } from "../../src/shared/lexer/comments";
 const DEFAULT: MysqlLexFlags = { ansiQuotes: false, noBackslashEscapes: false };
 const ANSI: MysqlLexFlags = { ansiQuotes: true, noBackslashEscapes: false };
 const NO_BACKSLASH: MysqlLexFlags = { ansiQuotes: false, noBackslashEscapes: true };
+const BOTH: MysqlLexFlags = { ansiQuotes: true, noBackslashEscapes: true };
 
 const all = (stream: { next(): Token<MysqlTokenType> | null }): Token<MysqlTokenType>[] => {
   const out: Token<MysqlTokenType>[] = [];
@@ -60,6 +61,20 @@ describe("versioned comments", () => {
       "vclose */",
     ]);
     expect(values("/*!40101 a /* c */ b */")).toEqual(["a", "b"]);
+    // server-check
+    expect(lex("/*!40101 /*+ h */ a */")).toEqual(["vopen /*!40101", "comment /*+ h */", "ident a", "vclose */"]);
+  });
+
+  it("let a line comment inside one run past its `*/`", () => {
+    // server-check: the `--` comment swallows the `*/`, so the comment never closes.
+    croaks("/*!40101 a -- x */ b", /Unterminated versioned comment/);
+    expect(lex("/*!40101 a -- x\n */ b")).toEqual([
+      "vopen /*!40101",
+      "ident a",
+      "comment -- x",
+      "vclose */",
+      "ident b",
+    ]);
   });
 
   it("are set aside by the parse lexer, and reported as comments", () => {
@@ -73,6 +88,11 @@ describe("versioned comments", () => {
 
   it("croak when input ends inside one", () => {
     croaks("/*!40101 x", /Unterminated versioned comment/);
+    // Through `eof()` as well as `next()`.
+    const stream = createMysqlLexer(DEFAULT).lexer.tokenize(createInputStream("/*!40101 x"));
+    expect(() => {
+      while (!stream.eof()) stream.next();
+    }).toThrow(/Unterminated versioned comment/);
     expect(() => values("select /*!40101 x")).toThrow(/Unterminated versioned comment/);
   });
 });
@@ -88,6 +108,8 @@ describe("comments", () => {
     expect(lex("1 -- rest\n, 2")).toEqual(["number 1", "comment -- rest", "punc ,", "number 2"]);
     expect(lex("1 --\ty")).toEqual(["number 1", "comment --\ty"]);
     expect(lex("1 --")).toEqual(["number 1", "comment --"]);
+    // A control character after `--` counts, DEL included.
+    expect(lex("1 --\x7fy")).toEqual(["number 1", "comment --\x7fy"]);
     // server-check: a bare CR doesn't end a line comment.
     expect(lex("1 -- a\rb")).toEqual(["number 1", "comment -- a\rb"]);
   });
@@ -122,6 +144,7 @@ describe("strings", () => {
 
   it("read double quotes as a quoted name under ANSI_QUOTES", () => {
     expect(lex(`"a""b"`, ANSI)).toEqual(['qident a"b']);
+    expect(lex(`"a\\n", 'b\\n'`, BOTH)).toEqual(["qident a\\n", "punc ,", "string b\\n"]);
     croaks(`"ab`, /Unterminated quoted identifier/, ANSI);
   });
 
@@ -129,6 +152,9 @@ describe("strings", () => {
     expect(lex("'a' 'b'")).toEqual(["string ab"]);
     // server-check
     expect(lex("'a'\n  \"c\"")).toEqual(["string ac"]);
+    // The joined string spans every piece, across lines.
+    const [joined] = all(createMysqlLexer(DEFAULT).lexer.tokenize(createInputStream("'a'\n  'c' x")));
+    expect(joined!.position).toEqual({ start: { row: 1, col: 0 }, end: { row: 2, col: 5 } });
     expect(lex("N'a' 'b'")).toEqual(["nstring ab"]);
   });
 
@@ -186,15 +212,19 @@ describe("numbers", () => {
 
   it("read a digit-led word as a name", () => {
     // server-check
-    expect(lex("1e 1ea 0X01 0xg 1abc 123abc 1e3abc")).toEqual([
+    expect(lex("1e 1ea 0X01 0xg 1abc 123abc")).toEqual([
       "ident 1e",
       "ident 1ea",
       "ident 0X01",
       "ident 0xg",
       "ident 1abc",
       "ident 123abc",
-      "ident 1e3abc",
     ]);
+  });
+
+  it("end a number with a fraction or an exponent before a name", () => {
+    // server-check: MySQL's scanner returns the number once it has a fraction or an exponent.
+    expect(lex("1e3abc 1.5abc")).toEqual(["number 1e3", "ident abc", "number 1.5", "ident abc"]);
   });
 
   it("read what follows a name and a dot as a name, when they touch", () => {
@@ -210,6 +240,18 @@ describe("numbers", () => {
       "ident 1e3",
     ]);
     expect(lex("`t`.5")).toEqual(["qident t", "punc .", "ident 5"]);
+    const tokens = all(createMysqlLexer(DEFAULT).lexer.tokenize(createInputStream("`t`.1col")));
+    expect(tokens.map((t) => [t.position.start.col, t.position.end.col])).toEqual([
+      [0, 3],
+      [3, 4],
+      [4, 8],
+    ]);
+  });
+
+  it("read a literal prefix after a name and a dot as a name too", () => {
+    // server-check
+    expect(lex("t.x'41'")).toEqual(["ident t", "punc .", "ident x", "string 41"]);
+    expect(lex("t.n'a'")).toEqual(["ident t", "punc .", "ident n", "string a"]);
   });
 
   it("keep numbers where the dot doesn't touch a name", () => {
@@ -236,6 +278,12 @@ describe("variables", () => {
     expect(lex("@ x")).toEqual(["uservar ", "ident x"]);
   });
 
+  it("read a quoted user variable or host as a string, backslash escapes and all", () => {
+    expect(lex("@'a\\'b' 'u'@'h\\'x' @\"d\\\"q\"")).toEqual(["uservar a'b", "string u", "uservar h'x", 'uservar d"q']);
+    expect(lex("@'a\\'", NO_BACKSLASH)).toEqual(["uservar a\\"]);
+    croaks("@'x", /Unterminated string/);
+  });
+
   it("read system variables, scoped, dotted or backticked", () => {
     expect(lex("@@x @@global.validate_password.policy @@session.sql_mode @@`sql_mode`")).toEqual([
       "sysvar x",
@@ -243,6 +291,7 @@ describe("variables", () => {
       "sysvar session.sql_mode",
       "sysvar sql_mode",
     ]);
+    expect(lex("@@global.`sql_mode` @@SESSION.`x``y`")).toEqual(["sysvar global.sql_mode", "sysvar SESSION.x`y"]);
   });
 
   it("lex an account as a name or string followed by a user variable", () => {
@@ -262,6 +311,8 @@ describe("names", () => {
     expect(lex("`a``b` `select`")).toEqual(["qident a`b", "qident select"]);
     // The grammar decides where an empty name is allowed. // server-check
     expect(lex("``")).toEqual(["qident "]);
+    const [name] = all(createMysqlLexer(DEFAULT).lexer.tokenize(createInputStream("`a``b`")));
+    expect(name!.position).toEqual({ start: { row: 1, col: 0 }, end: { row: 1, col: 6 } });
   });
 
   it("take non-ASCII letters, but no supplementary character", () => {

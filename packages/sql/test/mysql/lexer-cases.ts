@@ -1,6 +1,7 @@
-// MySQL sources the lexer tests read, and the lexer differential against the
-// published @parser-kit/core runs (`lexer-reference.test.ts`). Later slices
-// add their corpora here.
+// MySQL sources the lexer differential runs against the published
+// @parser-kit/core (`lexer-reference.test.ts`), under every pair of lexing
+// flags: the forms `lexer.test.ts` covers, valid and not (an error is compared
+// too). Later slices add their corpora here.
 
 export const LEXER_CASES: string[] = [
   // Versioned comments.
@@ -40,4 +41,13 @@ export const LEXER_CASES: string[] = [
   "select a <=> b, c := 1, j->>'$.a', j->'$', a && b || c, a != b, a <> b, a << 2 >> 1, ~a ^ b & c | d, !a, 5 % 2",
   "lbl: begin end lbl; select {oj t}, ?, ?",
   "SELECT MyCol FROM MyTable WHERE Id = 1",
+  // Edge forms and errors.
+  "select 1e3abc, 1.5abc, t .5, t.x'41', @ x, café",
+  "select @'a\\'b', @@global.`sql_mode`, 1 --\x7fy",
+  "/*!40101 /*+ h */ a */",
+  "/*!40101 a -- x */ b",
+  "select 'abc",
+  "select x'1', b'2', `a\u0000b`",
+  "select a😀b",
+  'select "a""b", \'a\\n\'',
 ];

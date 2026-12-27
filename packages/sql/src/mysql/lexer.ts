@@ -142,7 +142,9 @@ const lineComment = readers.custom<MysqlTokenType>("comment", {
       const lead = lookAhead(stream, () => true, 3);
       if (!lead.startsWith("--")) return null;
       const after = lead.slice(2);
-      if (after !== "" && after.charCodeAt(0) > 32) return null;
+      // Whitespace or a control character (DEL included) makes it a comment.
+      const code = after === "" ? 0 : after.charCodeAt(0);
+      if (code > 32 && code !== 127) return null;
     }
     return readWhile(stream, (char) => char !== "\n");
   },
@@ -213,12 +215,16 @@ const stringReader = (flags: MysqlLexFlags) =>
   });
 
 // `N'…'` (a national string), `X'…'` (hex digits, an even count) and `b'…'`
-// (binary digits). Each falls through to a name when no quote follows.
+// (binary digits). Each falls through to a name when no quote follows, and
+// right after a name and a dot.
 const prefixedLiteral = (flags: MysqlLexFlags) =>
   readers.custom<MysqlTokenType>("nstring", {
     startsWith: "NnXxBb",
     display: "a string",
-    read: (stream) => {
+    read: (stream, ctx: LexContext) => {
+      // Right after a name and a dot, the letter is a name (`t.x'41'`).
+      const last = ctx.lastToken;
+      if (last?.type === "punc" && last.value === "." && touches(last, stream)) return null;
       const lead = lookAhead(stream, () => true, 2);
       if (lead.length < 2 || lead[1] !== "'") return null;
       const start = stream.position();
@@ -276,7 +282,9 @@ const numberReader = readers.custom<MysqlTokenType>("number", {
       };
     }
     const decimal = DECIMAL.exec(ahead)![0];
-    if (!decimal.includes(".") && isNamePart(ahead[decimal.length] ?? "")) {
+    // A run of digits followed by a name character is a name (`1abc`, `1e`);
+    // once there is a fraction or an exponent, the number ends there (`1e3abc`).
+    if (/^\d+$/.test(decimal) && isNamePart(ahead[decimal.length] ?? "")) {
       return { value: readWhile(stream, isNamePart), type: "ident" };
     }
     return consume(stream, decimal.length);
@@ -313,26 +321,33 @@ const nameReader = readers.custom<MysqlTokenType>("ident", {
 
 // `@name` (dots allowed: `@a.b`, and the host in `'u'@127.0.0.1`), `@'name'`,
 // `@"name"` and `` @`name` ``; `@@name`, `@@global.name` and `` @@`name` ``.
-const variableReader = readers.custom<MysqlTokenType>("uservar", {
-  startsWith: "@",
-  display: "a variable",
-  read: (stream) => {
-    const start = stream.position();
-    stream.next(); // @
-    const system = stream.peek() === "@";
-    if (system) stream.next();
-    const quote = stream.peek();
-    if (quote === "`" || (!system && (quote === "'" || quote === '"'))) {
-      const { value } = readQuotedBody(
-        stream,
-        { quote, doubling: true, unterminated: "Unterminated quoted identifier" },
-        start,
-      );
-      return { value, type: system ? "sysvar" : "uservar" };
-    }
-    return { value: readWhile(stream, isVariablePart), type: system ? "sysvar" : "uservar" };
-  },
-});
+//
+// A quoted user variable or host is read as MySQL reads it there: `'…'` (and
+// `"…"` without ANSI_QUOTES) as a string, backslash escapes included, and a
+// backticked or ANSI-quoted one as a quoted name. A system variable's name may
+// be backticked after its scope (`` @@global.`sql_mode` ``).
+const variableReader = (flags: MysqlLexFlags) =>
+  readers.custom<MysqlTokenType>("uservar", {
+    startsWith: "@",
+    display: "a variable",
+    read: (stream) => {
+      const start = stream.position();
+      stream.next(); // @
+      const system = stream.peek() === "@";
+      if (system) stream.next();
+      const type = system ? "sysvar" : "uservar";
+      const quotedName = (quote: string) =>
+        readQuotedBody(stream, { quote, doubling: true, unterminated: "Unterminated quoted identifier" }, start).value;
+      const quote = stream.peek();
+      if (!system && (quote === "'" || (quote === '"' && !flags.ansiQuotes))) {
+        return { value: readStringBody(stream, quote, !flags.noBackslashEscapes, start), type };
+      }
+      if (quote === "`" || (!system && quote === '"')) return { value: quotedName(quote), type };
+      const value = readWhile(stream, isVariablePart);
+      if (system && value.endsWith(".") && stream.peek() === "`") return { value: value + quotedName("`"), type };
+      return { value, type };
+    },
+  });
 
 // --- operators ---
 
@@ -391,7 +406,7 @@ export const mysqlLexerDef = (flags: MysqlLexFlags): LexerDef<MysqlTokenType> =>
     numberReader,
     stringReader(flags),
     prefixedLiteral(flags),
-    variableReader,
+    variableReader(flags),
     quotedName("`"),
     ...(flags.ansiQuotes ? [quotedName('"')] : []),
     nameReader,
@@ -448,6 +463,11 @@ const checkingVersioned = (tokens: TokenStream<MysqlTokenType>): TokenStream<Mys
       const token = tokens.peek();
       if (token === null && open !== null) fail();
       return token;
+    },
+    eof: () => {
+      const token = tokens.peek();
+      if (token === null && open !== null) fail();
+      return token === null;
     },
   };
 };
