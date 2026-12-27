@@ -3334,10 +3334,12 @@ const INTERVAL_FIELDS: ReadonlySet<string> = new Set(["year", "month", "day", "h
 function croakExpected(ctx: ParseContext<SqlTokenType>, what: string): never {
   return ctx.croak(`Expected ${what} but found ${describeFound(ctx.peek())}`);
 }
-const expectClose = (ctx: ParseContext<SqlTokenType>): void => {
-  if (!ctx.is("punc", ")")) croakExpected(ctx, `")"`);
-  ctx.next(); // ")"
-};
+// Consume the punctuation `p`, or croak `Expected "p"`.
+function expectPunc(ctx: ParseContext<SqlTokenType>, p: string): void {
+  if (!ctx.is("punc", p)) croakExpected(ctx, `"${p}"`);
+  ctx.next();
+}
+const expectClose = (ctx: ParseContext<SqlTokenType>): void => expectPunc(ctx, ")");
 
 // EXTRACT(field FROM source). `field` is a unit keyword (an ident) or a string.
 function parseExtract(ctx: ParseContext<SqlTokenType>, start: Position): Expr {
@@ -4254,8 +4256,7 @@ function parseJsonColumnPath(ctx: ParseContext<SqlTokenType>): string | null {
 
 // `( column, … )`, positioned on the `(`.
 function parseJsonTableColumns(ctx: ParseContext<SqlTokenType>): JsonTableColumn[] {
-  if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
-  ctx.next(); // "("
+  expectPunc(ctx, "(");
   const columns = [parseJsonTableColumn(ctx)];
   while (ctx.eat("punc", ",") !== null) columns.push(parseJsonTableColumn(ctx));
   expectClose(ctx);
@@ -4440,8 +4441,7 @@ function applyCallModifiers(ctx: ParseContext<SqlTokenType>, fn: Expr, start: Po
   let result = fn;
   if (ctx.is("ident", "within") && ctx.peekAhead(1)?.value === "group") {
     ctx.parse(kwseq("within", "group"));
-    if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
-    ctx.next(); // "("
+    expectPunc(ctx, "(");
     const orderBy = ctx.parse(orderByClause);
     expectClose(ctx);
     result = { kind: "withinGroup", fn: result, orderBy, span: ctx.spanFrom(start) };
@@ -6865,8 +6865,7 @@ function optionEntry(ctx: ParseContext<SqlTokenType>, kind: number): RelationOpt
 const optionList = (kind: number) =>
   custom<RelationOption[], SqlTokenType>(
     (ctx) => {
-      if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
-      ctx.next(); // "("
+      expectPunc(ctx, "(");
       const options: RelationOption[] = [];
       do {
         options.push(optionEntry(ctx, kind));
@@ -7032,8 +7031,7 @@ function parsePartitionBy(ctx: ParseContext<SqlTokenType>): Pick<TableClauses, "
   const start = ctx.position();
   ctx.parse(kwseq("partition", "by"));
   const strategy = partitionStrategy(ctx);
-  if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
-  ctx.next(); // "("
+  expectPunc(ctx, "(");
   const keys: PartitionKey[] = [];
   do {
     keys.push(partitionKey(ctx));
@@ -7050,8 +7048,7 @@ function parsePartitionBy(ctx: ParseContext<SqlTokenType>): Pick<TableClauses, "
 // them: as a one-part column reference, recognised by name afterwards. As in
 // PG's validateInfiniteBounds, only the same word may follow either one.
 function rangeDatums(ctx: ParseContext<SqlTokenType>): PartitionRangeDatum[] {
-  if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
-  ctx.next(); // "("
+  expectPunc(ctx, "(");
   const datums: PartitionRangeDatum[] = [];
   do {
     const e = ctx.parse(expression);
@@ -7077,8 +7074,7 @@ function rangeDatums(ctx: ParseContext<SqlTokenType>): PartitionRangeDatum[] {
 const INT4_MAX = 2 ** 31 - 1;
 
 function hashBound(ctx: ParseContext<SqlTokenType>, start: Position): PartitionBound {
-  if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
-  ctx.next(); // "("
+  expectPunc(ctx, "(");
   const seen: { modulus?: number; remainder?: number } = {};
   do {
     const entry = ctx.position();
@@ -7130,8 +7126,7 @@ function parsePartitionBound(ctx: ParseContext<SqlTokenType>): PartitionBound {
   }
   ctx.parse(kwseq("for", "values"));
   if (ctx.eat("ident", "in") !== null) {
-    if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
-    ctx.next(); // "("
+    expectPunc(ctx, "(");
     const values: Expr[] = [];
     do {
       values.push(ctx.parse(expression));
@@ -7191,8 +7186,7 @@ function parseTableClauses(ctx: ParseContext<SqlTokenType>): TableClauses {
 // `[INHERITS (parent, …)]`, which CREATE FOREIGN TABLE takes too.
 function parseInherits(ctx: ParseContext<SqlTokenType>): Pick<TableClauses, "inherits"> {
   if (ctx.eat("ident", "inherits") === null) return {};
-  if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
-  ctx.next(); // "("
+  expectPunc(ctx, "(");
   const parents: string[][] = [];
   do {
     parents.push(ctx.parse(qualName));
@@ -7505,8 +7499,7 @@ const compositeTypeAttrs = delimited(
 // `( name = value, … )` — the option list of a RANGE type. Entered on the `(`;
 // each value is a (possibly qualified) name / type on the right of the `=`.
 function parseRangeOptions(ctx: ParseContext<SqlTokenType>): RangeOption[] {
-  if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
-  ctx.next(); // "("
+  expectPunc(ctx, "(");
   const options: RangeOption[] = [];
   do {
     const name = ctx.parse(nameWord);
@@ -8809,8 +8802,7 @@ function parseTransformBody(ctx: ParseContext<SqlTokenType>, start: Position, or
 // `( NAME [= value] , … )` — the aggregate definition list. `value` is a type/
 // function-name (typeRef) or a literal (string/number), or null for a bare flag.
 function parseAggregateOptions(ctx: ParseContext<SqlTokenType>): AggregateOption[] {
-  if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
-  ctx.next(); // "("
+  expectPunc(ctx, "(");
   const options: AggregateOption[] = [];
   do {
     const name = ctx.parse(nameWord);
@@ -10520,8 +10512,7 @@ function parseOpFamilyDropItem(ctx: ParseContext<SqlTokenType>): OpFamilyDropIte
   const operator = ctx.eat("ident", "operator") !== null;
   if (!operator && ctx.eat("ident", "function") === null) croakExpected(ctx, '"operator" or "function"');
   const number = integerConst(ctx);
-  if (!ctx.is("punc", "(")) croakExpected(ctx, '"("');
-  ctx.next(); // "("
+  expectPunc(ctx, "(");
   const types = commaList(ctx, (c) => c.parse(typeRef));
   expectClose(ctx);
   return operator ? { kind: "operator", strategy: number, types } : { kind: "function", support: number, types };
@@ -11509,8 +11500,7 @@ function parseDefinitionArg(ctx: ParseContext<SqlTokenType>): DefinitionArg {
 
 // PG's `definition`, `( name [= value], … )`, entered on the `(`.
 function parseDefinition(ctx: ParseContext<SqlTokenType>): DefinitionElem[] {
-  if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
-  ctx.next(); // "("
+  expectPunc(ctx, "(");
   const elements = commaList(ctx, (c): DefinitionElem => {
     const name = optionName(c);
     return c.eat("op", "=") === null ? { name } : { name, value: parseDefinitionArg(c) };
@@ -11865,8 +11855,7 @@ function createOperatorRest(ctx: ParseContext<SqlTokenType>): Stmt {
 // such as `user` is one, and every value is a string, as PG's Sconst.
 function parseGenericOptions(ctx: ParseContext<SqlTokenType>): GenericOption[] {
   ctx.parse(kw("options"));
-  if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
-  ctx.next(); // "("
+  expectPunc(ctx, "(");
   const options = commaList(ctx, (c) => ({ name: optionName(c), value: stringConst(c) }));
   expectClose(ctx);
   return options;
@@ -11879,8 +11868,7 @@ function parseGenericOptions(ctx: ParseContext<SqlTokenType>): GenericOption[] {
 const GENERIC_OPTION_ACTIONS: ReadonlySet<string> = new Set(["add", "set", "drop"]);
 function parseAlterGenericOptions(ctx: ParseContext<SqlTokenType>): AlterGenericOption[] {
   ctx.parse(kw("options"));
-  if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
-  ctx.next(); // "("
+  expectPunc(ctx, "(");
   const options = commaList(ctx, (c): AlterGenericOption => {
     const tok = c.peek();
     if (tok?.type === "ident" && GENERIC_OPTION_ACTIONS.has(tok.value) && c.peekAhead(1)?.type !== "string") {
@@ -12145,8 +12133,7 @@ const importForeignSchemaStmt = custom<Stmt, SqlTokenType>((ctx) => {
     const kind = ctx.is("ident", "limit") ? "limitTo" : "except";
     if (kind === "limitTo") ctx.parse(kwseq("limit", "to"));
     else ctx.next(); // EXCEPT
-    if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
-    ctx.next(); // "("
+    expectPunc(ctx, "(");
     const tables = commaList(ctx, (c) => c.parse(relationExpr).name);
     expectClose(ctx);
     qualification = { kind, tables };
@@ -13602,8 +13589,7 @@ function parenEndsElement(ctx: ParseContext<SqlTokenType>): boolean {
 function parseGroupingList(ctx: ParseContext<SqlTokenType>): Expr[][];
 function parseGroupingList(ctx: ParseContext<SqlTokenType>, sets: true): (Expr[] | NestedElement)[];
 function parseGroupingList(ctx: ParseContext<SqlTokenType>, sets = false): (Expr[] | NestedElement)[] {
-  if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
-  ctx.next(); // "("
+  expectPunc(ctx, "(");
   const elements: (Expr[] | NestedElement)[] = [];
   do elements.push((sets && parseGroupingConstruct(ctx)) || parseGroupingElement(ctx, sets));
   while (ctx.eat("punc", ",") !== null);
@@ -13967,15 +13953,13 @@ const returningClause = seq(skip(kw("returning")), field("items", sepBy(selectIt
 function parseTableSample(ctx: ParseContext<SqlTokenType>): TableSample {
   ctx.parse(kw("tablesample"));
   const method = ctx.parse(nameWord);
-  if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
-  ctx.next(); // "("
+  expectPunc(ctx, "(");
   const args: Expr[] = [ctx.parse(expression)];
   while (ctx.eat("punc", ",") !== null) args.push(ctx.parse(expression));
   expectClose(ctx);
   let repeatable: Expr | null = null;
   if (ctx.eat("ident", "repeatable") !== null) {
-    if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
-    ctx.next(); // "("
+    expectPunc(ctx, "(");
     repeatable = ctx.parse(expression);
     expectClose(ctx);
   }
@@ -14106,8 +14090,7 @@ function parseFromCallArgs(ctx: ParseContext<SqlTokenType>, nameParts: string[],
 // argument possibly VARIADIC, without the aggregate modifiers a SELECT-list
 // call takes. Shared by FROM calls and CALL.
 function parseCallArgList(ctx: ParseContext<SqlTokenType>): { args: Expr[]; variadic: boolean } {
-  if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
-  ctx.next(); // "("
+  expectPunc(ctx, "(");
   const { args, variadic } = parseCallArgs(ctx, { aggregate: false });
   expectClose(ctx);
   return { args, variadic };
