@@ -1,0 +1,645 @@
+[
+  {
+    "sql": "SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ?"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ?"
+      }
+    }
+  },
+  {
+    "sql": "SELEC 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "sql": "SELECT x FROM t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT `x` FROM `t`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT `x` FROM `t`"
+      }
+    }
+  },
+  {
+    "sql": "SELECT 'a\\'",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "sql": "SELECT 'a\\'",
+    "modes": [
+      "NO_BACKSLASH_ESCAPES"
+    ],
+    "v84": {
+      "NO_BACKSLASH_ESCAPES": {
+        "status": "accepted",
+        "digest": "SELECT ?"
+      }
+    },
+    "v80": {
+      "NO_BACKSLASH_ESCAPES": {
+        "status": "accepted",
+        "digest": "SELECT ?"
+      }
+    }
+  },
+  {
+    "sql": "SELECT /*!080034 1 */",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ?"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "sql": "/*!40101SET @a = 1*/",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SET @? = ?"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SET @? = ?"
+      }
+    }
+  },
+  {
+    "sql": "SELECT /*!0000001 */",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ?"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ?"
+      }
+    }
+  },
+  {
+    "sql": "SELECT /*!40101 /*+ h */ 7 */",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ?"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ?"
+      }
+    }
+  },
+  {
+    "sql": "SELECT 1 /*!40101 -- x */",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "sql": "SELECT 1 /*!40101 -- x\n */, 2",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ?, ..."
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ?, ..."
+      }
+    }
+  },
+  {
+    "sql": "SELECT 1 -- a\r, 2",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ?"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ?"
+      }
+    }
+  },
+  {
+    "sql": "SELECT 1 --, 2",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ?"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ?"
+      }
+    }
+  },
+  {
+    "sql": "SELECT 1--2",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? - ?"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? - ?"
+      }
+    }
+  },
+  {
+    "sql": "SELECT 1 # x\n, 2",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ?, ..."
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ?, ..."
+      }
+    }
+  },
+  {
+    "sql": "SELECT 'a'\n  \"c\"",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? ?"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? ?"
+      }
+    }
+  },
+  {
+    "sql": "SELECT 'a'\n  \"c\"",
+    "modes": [
+      "ANSI_QUOTES"
+    ],
+    "v84": {
+      "ANSI_QUOTES": {
+        "status": "accepted",
+        "digest": "SELECT ? `c`"
+      }
+    },
+    "v80": {
+      "ANSI_QUOTES": {
+        "status": "accepted",
+        "digest": "SELECT ? `c`"
+      }
+    }
+  },
+  {
+    "sql": "SELECT 'a' /* c */ 'b'",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? ?"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? ?"
+      }
+    }
+  },
+  {
+    "sql": "SELECT 1e, 1ea, 0X01, 0xg, 1abc, 123abc FROM t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT `1e` , `1ea` , `0X01` , `0xg` , `1abc` , `123abc` FROM `t`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT `1e` , `1ea` , `0X01` , `0xg` , `1abc` , `123abc` FROM `t`"
+      }
+    }
+  },
+  {
+    "sql": "SELECT 1e3abc, 1.5abc",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? `abc` , ? `abc`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? `abc` , ? `abc`"
+      }
+    }
+  },
+  {
+    "sql": "SELECT 1e3.5",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "sql": "SELECT 0x1.5",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "sql": "SELECT 1.5e",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "sql": "SELECT 1.ea",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "sql": "SELECT .5e",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "sql": "SELECT 1.e3, 1.e+3, .5, 1.",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ?, ..."
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ?, ..."
+      }
+    }
+  },
+  {
+    "sql": "SELECT t.1col, t.123, t.1e3 FROM t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT `t` . `1col` , `t` . `123` , `t` . `1e3` FROM `t`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT `t` . `1col` , `t` . `123` , `t` . `1e3` FROM `t`"
+      }
+    }
+  },
+  {
+    "sql": "SELECT t.x'41' FROM t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT `t` . `x` ? FROM `t`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT `t` . `x` ? FROM `t`"
+      }
+    }
+  },
+  {
+    "sql": "SELECT t.n'a' FROM t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT `t` . `n` ? FROM `t`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT `t` . `n` ? FROM `t`"
+      }
+    }
+  },
+  {
+    "sql": "SELECT t .x'41' FROM t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT `t` . `x` ? FROM `t`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT `t` . `x` ? FROM `t`"
+      }
+    }
+  },
+  {
+    "sql": "SELECT t .5 FROM t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "sql": "SELECT t. 1e3 FROM t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "sql": "SELECT a and .5 FROM t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT `a` AND ? FROM `t`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT `a` AND ? FROM `t`"
+      }
+    }
+  },
+  {
+    "sql": "SELECT (a).5 FROM t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "sql": "SELECT @ x",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT @? `x`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT @? `x`"
+      }
+    }
+  },
+  {
+    "sql": "SELECT @@global.sql_mode, @@global.`sql_mode`",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT @@GLOBAL . `sql_mode` , @@GLOBAL . `sql_mode`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT @@GLOBAL . `sql_mode` , @@GLOBAL . `sql_mode`"
+      }
+    }
+  },
+  {
+    "sql": "SELECT `` FROM t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT FROM `t`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT FROM `t`"
+      }
+    }
+  }
+]
