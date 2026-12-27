@@ -1,3 +1,23 @@
+-- DROP AGGREGATE a(int, text ORDER BY int, int), b(VARIADIC "any" ORDER BY VARIADIC "any")
+DROP AGGREGATE
+  a(int, text ORDER BY int, int),
+  b(VARIADIC "any" ORDER BY VARIADIC "any");
+
+-- COMMENT ON AGGREGATE a(int ORDER BY int) IS 'x'
+COMMENT ON AGGREGATE a(int ORDER BY int) IS 'x';
+
+-- SECURITY LABEL ON AGGREGATE a(ORDER BY int) IS 'x'
+SECURITY LABEL ON AGGREGATE a(ORDER BY int) IS 'x';
+
+-- DROP FUNCTION s.select(), join(int)
+DROP FUNCTION s."select"(), "join"(int);
+
+-- COMMENT ON FUNCTION left(text, int) IS 'x'
+COMMENT ON FUNCTION "left"(text, int) IS 'x';
+
+-- SECURITY LABEL ON FUNCTION left(int) IS 'x'
+SECURITY LABEL ON FUNCTION "left"(int) IS 'x';
+
 -- COMMENT ON TYPE "int" IS 'x'
 COMMENT ON TYPE "int" IS 'x';
 
@@ -84,6 +104,33 @@ ALTER ROLE "all" WITH LOGIN;
 
 -- ALTER ROLE r RENAME TO s
 ALTER ROLE r RENAME TO s;
+
+-- ALTER GROUP g ADD USER u1, CURRENT_USER
+ALTER GROUP g ADD USER u1, CURRENT_USER;
+
+-- ALTER GROUP SESSION_USER DROP USER u1, u2
+ALTER GROUP SESSION_USER DROP USER u1, u2;
+
+-- ALTER GROUP "current_user" RENAME TO h
+ALTER GROUP "current_user" RENAME TO h;
+
+-- ALTER ROLE r WITH USER u, v
+ALTER ROLE r WITH USER u, v;
+
+-- ALTER USER r USER u
+ALTER USER r WITH USER u;
+
+-- DROP ROLE CURRENT_USER, "current_user", r
+DROP ROLE CURRENT_USER, "current_user", r;
+
+-- DROP USER IF EXISTS SESSION_USER
+DROP USER IF EXISTS SESSION_USER;
+
+-- DROP GROUP CURRENT_ROLE
+DROP GROUP CURRENT_ROLE;
+
+-- GRANT EXECUTE ON FUNCTION left(text, int), pg_catalog.left(text, int) TO r
+GRANT EXECUTE ON FUNCTION "left"(text, int), pg_catalog."left"(text, int) TO r;
 
 -- ALTER ROLE "in" RENAME TO "with"
 ALTER ROLE "in" RENAME TO "with";
@@ -953,3 +1000,21 @@ DROP RULE IF EXISTS r ON t;
 
 -- DROP TRANSFORM FOR double precision LANGUAGE sql CASCADE;
 DROP TRANSFORM FOR double precision LANGUAGE sql CASCADE;
+
+-- ALTER GROUP g ADD USER u, CURRENT_USER;
+ALTER GROUP g ADD USER u, CURRENT_USER;
+
+-- ALTER GROUP g RENAME TO h;
+ALTER GROUP g RENAME TO h;
+
+-- ALTER ROLE r USER u;
+ALTER ROLE r WITH USER u;
+
+-- DROP ROLE CURRENT_USER, "current_user";
+DROP ROLE CURRENT_USER, "current_user";
+
+-- DROP AGGREGATE a(int ORDER BY int);
+DROP AGGREGATE a(int ORDER BY int);
+
+-- DROP FUNCTION left(int), pg_catalog.left(text, int);
+DROP FUNCTION "left"(int), pg_catalog."left"(text, int);

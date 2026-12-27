@@ -1400,7 +1400,9 @@ export type FunctionArg = {
 
 // A routine's argument list as DROP identifies it, and an aggregate's as CREATE,
 // ALTER and DROP AGGREGATE parse it: `(*)` (aggregates only) is `star` with no args.
-export type DropSignature = { star: boolean; args: FunctionArg[] };
+// `orderBy` is an ordered-set aggregate's `ORDER BY` arguments (`a(int ORDER BY
+// int)`), present only when written.
+export type DropSignature = { star: boolean; args: FunctionArg[]; orderBy?: FunctionArg[] };
 
 // One existing object as COMMENT ON, SECURITY LABEL, ALTER EXTENSION ADD / DROP
 // and the generic ALTER name it (see OBJECT_KINDS). `objectType` is the folded
@@ -1468,9 +1470,9 @@ export type AlterConfigAction =
 export type AlterSystemAction =
   | { kind: "set"; name: string[]; values: Expr[] | "default"; generic?: true }
   | { kind: "reset"; name: string[]; generic?: true };
-// ALTER ROLE's `options` are CREATE ROLE's, bar the membership ones (IN ROLE,
-// ROLE, ADMIN, and the undocumented USER that PG keeps for ALTER GROUP), which
-// are not taken; PG lets the run be empty.
+// ALTER ROLE's `options` are CREATE ROLE's, bar the membership ones IN ROLE,
+// ROLE and ADMIN; its undocumented USER is CREATE's `role` option (printed as
+// USER here). PG lets the run be empty.
 export type AlterRoleAction = { kind: "options"; options: RoleOption[] } | AlterRenameTo | AlterConfigAction;
 // ALTER DATABASE's `options` are CREATE DATABASE's entries; RENAME TO and
 // OWNER TO build the generic `alterObject` node instead.
@@ -1503,6 +1505,10 @@ export type FunctionOption =
   | { kind: "cost"; value: Expr }
   | { kind: "rows"; value: Expr }
   | { kind: "window" }
+  // `SUPPORT fn` (a function's planner support function) and `TRANSFORM FOR
+  // TYPE t, …` (CREATE only).
+  | { kind: "support"; name: string[] }
+  | { kind: "transform"; types: ColType[] }
   // `generic`: as ConfigSet's (a special form's name written as a parameter).
   | { kind: "set"; parameter: string[]; value: FunctionSetValue; generic?: true }
   // `RESET parameter` / `RESET ALL` (`["all"]`); `generic` as on RESET's target.
@@ -1558,6 +1564,8 @@ export type CreateAggregate = {
   name: string[];
   star: boolean;
   args: FunctionArg[];
+  // An ordered-set aggregate's ORDER BY arguments, present only when written.
+  orderBy?: FunctionArg[];
   options: AggregateOption[];
   span: Span;
 };
@@ -2247,6 +2255,7 @@ export type Stmt =
       name: string[];
       star: boolean;
       args: FunctionArg[];
+      orderBy?: FunctionArg[];
       action: AlterAggregateAction;
       span: Span;
     }
@@ -2271,6 +2280,14 @@ export type Stmt =
       name: RoleName | null;
       database?: string;
       action: AlterRoleAction;
+      span: Span;
+    }
+  // `ALTER GROUP role {ADD | DROP} USER role, …` or `ALTER GROUP name RENAME TO
+  // new`. On RENAME, `name` is a plain role name, never a pseudo-role.
+  | {
+      kind: "alterGroup";
+      name: RoleName;
+      action: { kind: "addUser" | "dropUser"; users: RoleName[] } | AlterRenameTo;
       span: Span;
     }
   | { kind: "alterDatabase"; name: string; action: AlterDatabaseAction; span: Span }
@@ -2313,7 +2330,9 @@ export type Stmt =
   // - `source` and `target` (CAST): its two types, with `names` empty;
   // - `quoted` (TYPE / DOMAIN): one entry per name, true where a quoted name
   //   would be a keyword type unquoted (`"int"`, see ColType's `quoted`), null
-  //   elsewhere; present only when some name is;
+  //   elsewhere; present only when some name is. On ROLE / USER / GROUP, true
+  //   where a quoted name is a pseudo-role's word (`"current_user"`), which an
+  //   unmarked entry is the pseudo-role itself;
   // - `types` (TYPE / DOMAIN): one entry per name, the type where it is a full
   //   type spelling no dotted name can hold (`int[]`, `double precision`,
   //   `setof int`), its `names` entry then empty and its `quoted` entry null
@@ -2989,6 +3008,39 @@ const identName = identifierLike("ident", { exclude: RESERVED, display: "a name"
 const qidentName = token("qident").map((node) => node.value);
 const nameWord = oneOf(identName, qidentName).describe("a name");
 const qualName = sepBy(nameWord, P(".")); // schema.table.column → string[]
+
+// The parts after a dot of PG's `name attrs` (handler_name, any_name) and of a
+// qualified func_name: ColLabels, so any word, reserved ones included.
+function labelParts(ctx: ParseContext<SqlTokenType>, parts: string[]): string[] {
+  while (ctx.eat("punc", ".") !== null) {
+    const tok = ctx.peek();
+    if (tok?.type === "ident" || tok?.type === "qident") {
+      ctx.next();
+      parts.push(tok.value);
+    } else parts.push(ctx.parse(nameWord));
+  }
+  return parts;
+}
+// PG's handler_name (`name attrs`): HANDLER / VALIDATOR / INLINE, an access
+// method's HANDLER and a routine's SUPPORT.
+const handlerName = custom<string[], SqlTokenType>((ctx) => labelParts(ctx, [ctx.parse(nameWord)]), {
+  expected: "a name",
+  first: [{ type: "ident" }, { type: "qident" }],
+});
+// PG's func_name: a type_func_name keyword (`left`) unqualified, or a name
+// whose parts after a dot are ColLabels. Its first part keeps qualName's word
+// set (col_name keywords included, more loosely than PG).
+const funcName = custom<string[], SqlTokenType>(
+  (ctx) => {
+    const tok = ctx.peek();
+    if (tok?.type === "ident" && FUNC_NAME_WORDS.has(tok.value) && !isPuncToken(ctx.peekAhead(1), ".")) {
+      ctx.next();
+      return [tok.value];
+    }
+    return labelParts(ctx, [ctx.parse(nameWord)]);
+  },
+  { expected: "a name", first: [{ type: "ident" }, { type: "qident" }] },
+);
 
 // A TYPE's or DOMAIN's name as DROP, COMMENT ON, SECURITY LABEL and ALTER
 // EXTENSION read it: PG's Typename, where a quoted keyword type (`"int"`) names
@@ -7766,12 +7818,14 @@ function parseSignedInt(ctx: ParseContext<SqlTokenType>, what = "an integer"): n
 // `null` and `user`, reserved already); the list has no delimiter, so it simply
 // runs until a word leads no option. PG's legacy spellings `IN GROUP` and
 // `USER` read as `IN ROLE` and `ROLE`; its SYSID is not taken. With `alter`,
-// the membership options (IN ROLE, ROLE, USER, ADMIN) lead none: ALTER ROLE
-// takes none of them in PG bar an undocumented USER, which is not taken here.
+// the membership options IN ROLE, ROLE and ADMIN lead none: ALTER ROLE takes
+// none of them in PG, bar an undocumented USER, read as the same `role` option.
 const MEMBERSHIP_OPTIONS: ReadonlySet<string> = new Set(["in", "role", "user", "admin"]);
 function parseRoleOption(ctx: ParseContext<SqlTokenType>, alter = false): RoleOption | null {
   const tok = ctx.peek();
-  if (tok === null || tok.type !== "ident" || (alter && MEMBERSHIP_OPTIONS.has(tok.value))) return null;
+  if (tok === null || tok.type !== "ident" || (alter && MEMBERSHIP_OPTIONS.has(tok.value) && tok.value !== "user")) {
+    return null;
+  }
   const flag = tok.value.startsWith("no") ? tok.value.slice(2) : tok.value;
   if (ROLE_FLAGS.has(flag)) {
     ctx.next();
@@ -7951,6 +8005,8 @@ function parseFunctionArg(ctx: ParseContext<SqlTokenType>, allowDefault = true):
     n2 !== null &&
     (n2.type === "ident" || n2.type === "qident") &&
     !(c2.type === "ident" && c2.value === "setof") &&
+    // An ordered-set signature's ORDER BY (reserved, so no type) ends the argument.
+    !(n2.type === "ident" && n2.value === "order" && isWordAhead(ctx, 2, "by")) &&
     !startsMultiWordType(ctx, c2)
   ) {
     name = ctx.parse(nameWord);
@@ -8019,10 +8075,9 @@ const isWordAhead = (ctx: ParseContext<SqlTokenType>, n: number, value: string):
   return tok !== null && tok.type === "ident" && tok.value === value;
 };
 
-// The words RESERVED holds that PG does not reserve (its type_func_name
-// keywords, plus SET and VALUES), so PG's NonReservedWord still admits them as
-// a SET value.
-export const CONFIG_VALUE_WORDS: ReadonlySet<string> = new Set([
+// The type_func_name keywords RESERVED holds: PG takes them as a routine's
+// unqualified name (type_function_name), which funcName reads.
+const TYPE_FUNC_NAME_WORDS: readonly string[] = [
   "cross",
   "full",
   "inner",
@@ -8032,10 +8087,13 @@ export const CONFIG_VALUE_WORDS: ReadonlySet<string> = new Set([
   "like",
   "natural",
   "right",
-  "set",
   "tablesample",
-  "values",
-]);
+];
+const FUNC_NAME_WORDS: ReadonlySet<string> = new Set(TYPE_FUNC_NAME_WORDS);
+// The words RESERVED holds that PG does not reserve (its type_func_name
+// keywords, plus SET and VALUES), so PG's NonReservedWord still admits them as
+// a SET value.
+export const CONFIG_VALUE_WORDS: ReadonlySet<string> = new Set([...TYPE_FUNC_NAME_WORDS, "set", "values"]);
 
 // PG reserved words RESERVED lacks, kept out of a SET value.
 export const CONFIG_RESERVED_WORDS: ReadonlySet<string> = new Set(["current_catalog", "system_user"]);
@@ -8335,6 +8393,19 @@ function parseFunctionOptions(ctx: ParseContext<SqlTokenType>, only?: ReadonlySe
         ctx.next();
         options.push({ kind: "window" });
         break;
+      case "support":
+        ctx.next();
+        options.push({ kind: "support", name: ctx.parse(handlerName) });
+        break;
+      case "transform": {
+        ctx.next();
+        const types = commaList(ctx, (c) => {
+          c.parse(kwseq("for", "type"));
+          return c.parse(typeRef);
+        });
+        options.push({ kind: "transform", types });
+        break;
+      }
       case "set": {
         ctx.next();
         const { name, values, generic } = parseConfigSet(ctx);
@@ -8359,7 +8430,7 @@ function parseFunctionOptions(ctx: ParseContext<SqlTokenType>, only?: ReadonlySe
 // `CREATE [OR REPLACE] FUNCTION` — the `FUNCTION` keyword is consumed by the
 // caller (like `parseViewBody`).
 function parseFunctionBody(ctx: ParseContext<SqlTokenType>, start: Position, orReplace: boolean): Stmt {
-  const name = ctx.parse(qualName);
+  const name = ctx.parse(funcName);
   const args = ctx.parse(functionArgs);
   const returns = parseFunctionReturns(ctx);
   const options = parseFunctionOptions(ctx);
@@ -8376,16 +8447,24 @@ function parseFunctionBody(ctx: ParseContext<SqlTokenType>, start: Position, orR
   };
 }
 
-// The option words of parseFunctionOptions that PG also admits on a procedure
-// (its TRANSFORM is not parsed for a function either). The rest
+// The option words of parseFunctionOptions that PG also admits on a procedure,
+// TRANSFORM included (SUPPORT is a function's only). The rest
 // (volatility, strictness, COST, ROWS, …) describe a value-returning call, so
 // the loop stops before them and the statement then croaks on the word.
-const PROCEDURE_OPTIONS: ReadonlySet<string> = new Set(["language", "as", "external", "security", "set", "reset"]);
+const PROCEDURE_OPTIONS: ReadonlySet<string> = new Set([
+  "language",
+  "as",
+  "external",
+  "security",
+  "set",
+  "reset",
+  "transform",
+]);
 
 // `CREATE [OR REPLACE] PROCEDURE` — `PROCEDURE` consumed by the caller. As
 // FUNCTION's body, with no RETURNS.
 function parseProcedureBody(ctx: ParseContext<SqlTokenType>, start: Position, orReplace: boolean): Stmt {
-  const name = ctx.parse(qualName);
+  const name = ctx.parse(funcName);
   const args = ctx.parse(functionArgs);
   const options = parseFunctionOptions(ctx, PROCEDURE_OPTIONS);
   const body = parseRoutineBody(ctx, options);
@@ -8672,7 +8751,7 @@ function parseAggregateOptions(ctx: ParseContext<SqlTokenType>): AggregateOption
 // paren is the argument signature (`(*)`, or a type list) UNLESS it opens the
 // legacy single-paren definition list, detected by an `ident =` right after `(`.
 function parseAggregateBody(ctx: ParseContext<SqlTokenType>, start: Position, orReplace: boolean): Stmt {
-  const name = ctx.parse(qualName);
+  const name = ctx.parse(funcName);
   if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
   const legacy =
     ctx.peekAhead(1)?.type === "ident" && ctx.peekAhead(2)?.type === "op" && ctx.peekAhead(2)?.value === "=";
@@ -8687,13 +8766,14 @@ function parseAggregateBody(ctx: ParseContext<SqlTokenType>, start: Position, or
       span: ctx.spanFrom(start),
     };
   }
-  const { star, args } = parseAggregateSignature(ctx);
+  const { star, args, orderBy } = parseAggregateSignature(ctx);
   return {
     kind: "createAggregate",
     orReplace,
     name,
     star,
     args,
+    ...(orderBy !== undefined && { orderBy }),
     options: parseAggregateOptions(ctx),
     span: ctx.spanFrom(start),
   };
@@ -8708,8 +8788,59 @@ function parseAggregateSignature(ctx: ParseContext<SqlTokenType>, args = functio
     expectClose(ctx);
     return { star: true, args: [] };
   }
-  return { star: false, args: ctx.parse(args) };
+  if (!hasOrderByAhead(ctx)) return { star: false, args: ctx.parse(args) };
+  return parseOrderedSetSignature(ctx, args === functionArgs);
 }
+
+// Whether the `(…)` at the cursor holds an ORDER BY at its own depth: an
+// ordered-set signature. A plain signature keeps its delimited reader, and so
+// its messages. The scan stops at the list's close.
+function hasOrderByAhead(ctx: ParseContext<SqlTokenType>): boolean {
+  if (!ctx.is("punc", "(")) return false;
+  let depth = 0;
+  for (let i = 0; ; i++) {
+    const tok = ctx.peekAhead(i);
+    if (tok === null || isPuncToken(tok, ";")) return false;
+    if (isPuncToken(tok, "(")) depth++;
+    else if (isPuncToken(tok, ")") && --depth === 0) return false;
+    else if (depth === 1 && tok.type === "ident" && tok.value === "order" && isWordAhead(ctx, i + 1, "by")) return true;
+  }
+}
+
+// `( [arg, …] ORDER BY arg, … )`, PG's aggr_args with ORDER BY. As in PG's
+// makeOrderedSetArgs, a VARIADIC last direct argument needs exactly one
+// VARIADIC aggregated argument of the same type.
+function parseOrderedSetSignature(ctx: ParseContext<SqlTokenType>, allowDefault: boolean): DropSignature {
+  const start = ctx.position();
+  ctx.next(); // "("
+  const args: FunctionArg[] = [];
+  if (!ctx.is("ident", "order")) {
+    do args.push(parseFunctionArg(ctx, allowDefault));
+    while (ctx.eat("punc", ",") !== null);
+  }
+  ctx.parse(kwseq("order", "by"));
+  const orderBy: FunctionArg[] = [];
+  do orderBy.push(parseFunctionArg(ctx, allowDefault));
+  while (ctx.eat("punc", ",") !== null);
+  expectClose(ctx);
+  const last = args[args.length - 1];
+  if (last?.mode === "variadic") {
+    const only = orderBy[0];
+    const same =
+      orderBy.length === 1 &&
+      only?.mode === "variadic" &&
+      JSON.stringify(stripTypeSpan(only.type)) === JSON.stringify(stripTypeSpan(last.type));
+    if (!same) {
+      ctx.croak(
+        "an ordered-set aggregate with a VARIADIC direct argument must have one VARIADIC aggregated argument of the same data type",
+        start,
+        ctx.lastEnd(),
+      );
+    }
+  }
+  return { star: false, args, orderBy };
+}
+const stripTypeSpan = ({ span: _, ...type }: ColType): Omit<ColType, "span"> => type;
 
 type RoutineRef = { name: string[]; signature: DropSignature | null };
 
@@ -8718,7 +8849,7 @@ type RoutineRef = { name: string[]; signature: DropSignature | null };
 // defaults (see refFunctionArgs).
 const routineRef = custom<RoutineRef, SqlTokenType>(
   (ctx) => {
-    const name = ctx.parse(qualName);
+    const name = ctx.parse(funcName);
     const signature = ctx.is("punc", "(") ? { star: false, args: ctx.parse(refFunctionArgs) } : null;
     return { name, signature };
   },
@@ -8729,7 +8860,7 @@ const routineRef = custom<RoutineRef, SqlTokenType>(
 // never lets be empty: a zero-argument aggregate is spelled `(*)`.
 const aggregateRef = custom<{ name: string[]; signature: DropSignature }, SqlTokenType>(
   (ctx) => {
-    const name = ctx.parse(qualName);
+    const name = ctx.parse(funcName);
     const close = ctx.peekAhead(1);
     if (ctx.is("punc", "(") && close?.type === "punc" && close.value === ")") {
       ctx.next(); // "("
@@ -8856,7 +8987,7 @@ function parseTriggerTail(
   if (ctx.eat("ident", "function") !== null) routine = "function";
   else if (ctx.eat("ident", "procedure") !== null) routine = "procedure";
   else return croakExpected(ctx, `"function" or "procedure"`);
-  const execName = ctx.parse(qualName);
+  const execName = ctx.parse(funcName);
   // PG's TriggerFuncArgs may be empty, unlike exprList's other users.
   let execArgs: Expr[] = [];
   if (ctx.is("punc", "(") && isPuncToken(ctx.peekAhead(1), ")")) {
@@ -9976,7 +10107,7 @@ const INDEX_ACTIONS: DispatchMap<AlterIndexAction> = {
 };
 
 // The function attributes ALTER FUNCTION takes: CREATE FUNCTION's, bar the
-// LANGUAGE, AS and WINDOW that only a definition can carry.
+// LANGUAGE, AS, WINDOW and TRANSFORM that only a definition can carry.
 const ALTER_FUNCTION_OPTIONS: ReadonlySet<string> = new Set([
   "immutable",
   "stable",
@@ -9991,6 +10122,7 @@ const ALTER_FUNCTION_OPTIONS: ReadonlySet<string> = new Set([
   "parallel",
   "cost",
   "rows",
+  "support",
   "set",
   "reset",
 ]);
@@ -10809,6 +10941,68 @@ function alterRoleRest(ctx: ParseContext<SqlTokenType>, start: Position, lead: "
   return node({ kind: "options", options });
 }
 
+// PG's RoleSpec refuses the role name `none`, quoted or not (`public` it takes,
+// as PUBLIC): DROP ROLE's and ALTER GROUP's roles.
+function refuseNone(ctx: ParseContext<SqlTokenType>): void {
+  const tok = ctx.peek();
+  if ((tok?.type === "ident" || tok?.type === "qident") && tok.value === "none") {
+    ctx.croak('Role name "none" is reserved', ctx.position());
+  }
+}
+function parseRoleSpecNotNone(ctx: ParseContext<SqlTokenType>): RoleName {
+  refuseNone(ctx);
+  return parseRoleSpec(ctx);
+}
+
+// `ALTER GROUP role {ADD | DROP} USER role, …` or `ALTER GROUP name RENAME TO
+// new`, GROUP consumed. RENAME's names get ALTER ROLE's checks.
+function alterGroupRest(ctx: ParseContext<SqlTokenType>, start: Position): Stmt {
+  const roleStart = ctx.position();
+  const tok = ctx.peek();
+  let name = parseRoleSpecNotNone(ctx);
+  if (ctx.is("ident", "rename")) {
+    if (tok?.type === "ident" && ROLE_KEYWORDS.has(tok.value)) {
+      ctx.croak(`${tok.value.toUpperCase()} cannot be used as a role name here`, roleStart);
+    }
+    checkRoleName(ctx, tok, roleStart);
+    ctx.next(); // RENAME
+    ctx.parse(kw("to"));
+    const toStart = ctx.position();
+    const toTok = ctx.peek();
+    const to = ctx.parse(nameWord);
+    checkRoleName(ctx, toTok, toStart);
+    if (typeof name === "object") name = name.name;
+    return { kind: "alterGroup", name, action: { kind: "rename", to }, span: ctx.spanFrom(start) };
+  }
+  const add = ctx.eat("ident", "add") !== null;
+  if (!add && ctx.eat("ident", "drop") === null) croakExpected(ctx, quoteList(["add", "drop", "rename"]));
+  ctx.parse(kw("user"));
+  const users = commaList(ctx, parseRoleSpecNotNone);
+  return { kind: "alterGroup", name, action: { kind: add ? "addUser" : "dropUser", users }, span: ctx.spanFrom(start) };
+}
+
+// `DROP {ROLE | USER | GROUP} [IF EXISTS] role, …`: a pseudo-role is its
+// keyword's word, a quoted one's word is marked in `quoted`, and `none` is
+// refused, as PG's RoleSpec does.
+const roleDrop = (objectType: string): DropEntry => ({
+  parse: (ctx, start) => {
+    ctx.next(); // ROLE / USER / GROUP
+    const { ifExists, items } = parseDropNames(
+      ctx,
+      custom<RoleName, SqlTokenType>(parseRoleSpecNotNone, {
+        expected: "a name",
+        first: [{ type: "ident" }, { type: "qident" }],
+      }),
+    );
+    const names = items.map((role) => [roleNameText(role)]);
+    const flag = (role: RoleName) => (typeof role === "object" ? (true as const) : null);
+    const quoted = items.some((role) => typeof role === "object") ? items.map(flag) : undefined;
+    const fields = { concurrently: false, ifExists, names, behavior: null };
+    return dropNode(ctx, start, objectType, fields, quoted && { quoted });
+  },
+});
+const roleNameText = (role: RoleName): string => (typeof role === "string" ? role : role.name);
+
 // PG reserves the role names `public` and `none`, quoted or not, wherever a
 // role is named rather than specified: RENAME's two names here.
 function checkRoleName(ctx: ParseContext<SqlTokenType>, tok: Token<SqlTokenType> | null, at: Position): void {
@@ -11420,7 +11614,7 @@ function createEventTriggerRest(ctx: ParseContext<SqlTokenType>): Stmt {
   if (ctx.eat("ident", "function") !== null) routine = "function";
   else if (ctx.eat("ident", "procedure") !== null) routine = "procedure";
   else return croakExpected(ctx, `"function" or "procedure"`);
-  const fn = ctx.parse(qualName);
+  const fn = ctx.parse(funcName);
   ctx.parse(punc("("));
   expectClose(ctx);
   return {
@@ -11450,10 +11644,10 @@ function parseLanguageBody(
   const name = ctx.parse(nameWord);
   const handlers: Pick<CreateLanguage, "handler" | "inline" | "validator"> = {};
   if (ctx.eat("ident", "handler") !== null) {
-    handlers.handler = ctx.parse(qualName);
-    if (ctx.eat("ident", "inline") !== null) handlers.inline = ctx.parse(qualName);
+    handlers.handler = ctx.parse(handlerName);
+    if (ctx.eat("ident", "inline") !== null) handlers.inline = ctx.parse(handlerName);
     if (ctx.eat("ident", "validator") !== null) {
-      handlers.validator = ctx.parse(qualName);
+      handlers.validator = ctx.parse(handlerName);
     } else if (ctx.is("ident", "no")) {
       ctx.parse(kwseq("no", "validator"));
       handlers.validator = null;
@@ -11480,7 +11674,7 @@ function createAccessMethodRest(ctx: ParseContext<SqlTokenType>): Stmt {
   else if (ctx.eat("ident", "index") !== null) type = "index";
   else return croakExpected(ctx, `"table" or "index"`);
   ctx.parse(kw("handler"));
-  return { kind: "createAccessMethod", name, type, handler: ctx.parse(qualName), span: ctx.spanFrom(start) };
+  return { kind: "createAccessMethod", name, type, handler: ctx.parse(handlerName), span: ctx.spanFrom(start) };
 }
 
 // The word after TEXT SEARCH that names one of its four object kinds.
@@ -11667,7 +11861,7 @@ function parseFdwFunctions(ctx: ParseContext<SqlTokenType>): FdwFunction[] {
       return functions;
     }
     ctx.next(); // HANDLER / VALIDATOR
-    functions.push({ kind, name: no ? null : ctx.parse(qualName) });
+    functions.push({ kind, name: no ? null : ctx.parse(handlerName) });
   }
 }
 
@@ -11975,7 +12169,15 @@ const ALTER_TARGETS: DispatchMap<Stmt, [Position]> = {
       const { name, signature } = ctx.parse(aggregateRef);
       const { star, args } = signature;
       const action = dispatch(AGGREGATE_ACTIONS, AGGREGATE_ACTION_EXPECTED, ctx);
-      return { kind: "alterAggregate", name, star, args, action, span: ctx.spanFrom(start) };
+      return {
+        kind: "alterAggregate",
+        name,
+        star,
+        args,
+        ...(signature.orderBy !== undefined && { orderBy: signature.orderBy }),
+        action,
+        span: ctx.spanFrom(start),
+      };
     },
   },
   view: {
@@ -12011,6 +12213,12 @@ const ALTER_TARGETS: DispatchMap<Stmt, [Position]> = {
   },
   default: { parse: alterDefaultPrivilegesRest },
   role: { parse: (ctx, start) => alterRoleRest(ctx, start, "role") },
+  group: {
+    parse: (ctx, start) => {
+      ctx.next(); // GROUP
+      return alterGroupRest(ctx, start);
+    },
+  },
   // USER MAPPING when `mapping for` follows; otherwise a user, who may be
   // called `mapping`.
   user: {
@@ -12166,7 +12374,7 @@ const onTableDrop = (objectType: string): DropEntry => ({
   },
 });
 
-const USER_DROP = listDrop("user", unqualName, { behavior: false });
+const USER_DROP = roleDrop("user");
 const FOREIGN_TABLE_DROP = listDrop("foreign table", qualName, { lead: kwseq("foreign", "table") });
 const FOREIGN_DATA_WRAPPER_DROP = listDrop("foreign data wrapper", unqualName, {
   lead: kwseq("foreign", "data", "wrapper"),
@@ -12212,9 +12420,9 @@ const DROP_TARGETS: DispatchMap<Stmt, [Position]> = {
       return { kind: "dropOwned", roles, behavior: ctx.parse(dropBehavior), span: ctx.spanFrom(start) };
     },
   },
-  role: listDrop("role", unqualName, { behavior: false }),
+  role: roleDrop("role"),
   // `DROP GROUP`, PG's older spelling of DROP ROLE, kept apart in objectType.
-  group: listDrop("group", unqualName, { behavior: false }),
+  group: roleDrop("group"),
   // USER MAPPING when MAPPING is followed by FOR or IF; otherwise users, the
   // first of whom may be called `mapping`.
   user: {
@@ -12532,6 +12740,14 @@ function parsePrivileges(
 }
 
 // The `ON …` object target (the `ON` keyword already consumed by the caller).
+// A routine kind followed by a type_func_name keyword, which funcName takes as
+// the routine's name (`ON FUNCTION left(…)`).
+const ROUTINE_KIND_WORDS: ReadonlySet<string> = new Set(["function", "procedure", "routine"]);
+const isRoutineKindAhead = (ctx: ParseContext<SqlTokenType>, word: string): boolean => {
+  const next = ctx.peekAhead(1);
+  return ROUTINE_KIND_WORDS.has(word) && next?.type === "ident" && FUNC_NAME_WORDS.has(next.value);
+};
+
 function parseGrantObject(ctx: ParseContext<SqlTokenType>): GrantObject {
   // `ALL {TABLES|SEQUENCES|FUNCTIONS|PROCEDURES|ROUTINES} IN SCHEMA s[, …]`.
   // A bare word, checked with `Object.hasOwn`, as in `lookup`: so neither
@@ -12550,7 +12766,7 @@ function parseGrantObject(ctx: ParseContext<SqlTokenType>): GrantObject {
   const kind =
     tok?.type === "ident" &&
     GRANT_OBJECTS.next.has(tok.value) &&
-    (RESERVED.has(tok.value) || isNameToken(ctx.peekAhead(1)))
+    (RESERVED.has(tok.value) || isNameToken(ctx.peekAhead(1)) || isRoutineKindAhead(ctx, tok.value))
       ? parseObjectKind(ctx, GRANT_OBJECTS)
       : GRANT_TABLE;
   const refs = commaList<Omit<ObjectRef, "objectType">>(ctx, OBJECT_REF_SHAPES[kind.shape]);
@@ -15231,7 +15447,7 @@ const callStmt = custom<Stmt, SqlTokenType>(
   (ctx) => {
     const start = ctx.position();
     ctx.parse(kw("call"));
-    const name = ctx.parse(qualName);
+    const name = ctx.parse(funcName);
     const { args, variadic } = parseCallArgList(ctx);
     return { kind: "callProcedure", name, args, ...(variadic && { variadic: true }), span: ctx.spanFrom(start) };
   },

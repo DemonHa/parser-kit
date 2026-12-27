@@ -781,6 +781,9 @@ LOCK TABLE "table";
 -- CALL p()
 CALL p();
 
+-- CALL join(1)
+CALL "join"(1);
+
 -- CALL s.p(1, a => 2, b := 'x')
 CALL s.p(1, a => 2, b => 'x');
 

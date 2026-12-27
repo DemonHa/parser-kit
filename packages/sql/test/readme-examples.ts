@@ -13,29 +13,17 @@
 
 /** README "Not yet supported": PostgreSQL 17 accepts these, @parser-kit/sql rejects them. */
 export const README_NOT_YET_SUPPORTED = [
-  // ALTER GROUP … ADD | DROP USER.
-  "ALTER GROUP g ADD USER u1, u2",
-  "ALTER GROUP g DROP USER u1",
-  // ALTER ROLE … USER role_list.
-  "ALTER ROLE r USER u",
-  // CREATE FUNCTION … SUPPORT fn and … TRANSFORM FOR TYPE t.
-  "CREATE FUNCTION f() RETURNS int LANGUAGE sql SUPPORT s AS 'select 1'",
-  "CREATE FUNCTION f() RETURNS int LANGUAGE plpgsql TRANSFORM FOR TYPE int AS 'x'",
-  // Ordered-set aggregate signatures in CREATE AGGREGATE, COMMENT ON and ALTER EXTENSION.
-  "CREATE AGGREGATE a (int ORDER BY int) (sfunc = f, stype = int)",
-  "COMMENT ON AGGREGATE a (int ORDER BY int) IS 'x'",
-  "ALTER EXTENSION e ADD AGGREGATE a (int ORDER BY int)",
-  // A reserved word after the dot in an expression's dotted name or field selection.
+  // A reserved word after the dot in an expression's dotted name, field selection or call.
   "SELECT a.from, (b).select FROM t",
-  // A routine name @parser-kit/sql reserves after ON FUNCTION / COMMENT ON FUNCTION.
-  "COMMENT ON FUNCTION left(text, int) IS 'x'",
-  "GRANT EXECUTE ON FUNCTION left(text, int) TO r",
-  // A reserved word after the dot in a qualified HANDLER / VALIDATOR name.
-  "CREATE LANGUAGE l HANDLER s.select",
+  "SELECT pg_catalog.left('abc', 1)",
+  // A reserved word after the dot in other qualified names.
+  "CREATE TABLE s.select (a int)",
 ];
 
 /** README "Accepted, but PostgreSQL rejects": @parser-kit/sql accepts these, PostgreSQL 17 rejects them. */
 export const README_ACCEPTED_BUT_REJECTED = [
+  // `none` as a role in OWNER TO, GRANT … TO and the other role reads.
+  "ALTER TABLE t OWNER TO none",
   // Expression shapes PostgreSQL's grammar forbids.
   "SELECT a LIKE b LIKE c",
   "SELECT a IS DISTINCT FROM b IS NULL",

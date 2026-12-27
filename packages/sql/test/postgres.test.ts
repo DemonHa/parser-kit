@@ -18602,3 +18602,218 @@ describe("PostgreSQL long-tail ALTER actions on the generic ALTER", () => {
     });
   });
 });
+
+// --- the role and routine long tail ---
+
+describe("PostgreSQL role and routine long tail", () => {
+  const plain = (sql: string) => stripSpans(postgres.parse(sql)[0]!) as any;
+  const bad = (sql: string) => () => postgres.parse(sql);
+  const roundTrip = (sql: string) => expect(postgres.stringify(postgres.parse(sql)[0]!)).toBe(sql);
+  const int = { name: ["int"], args: [], array: false };
+  const arg = (type: object, mode: string | null = null) => ({ mode, name: null, type, defaultValue: null });
+  // A reserved word prints quoted (`"left"`, `s."select"`), the same name to
+  // PostgreSQL: the printed text reads back to the same tree.
+  const sameTree = (sql: string) => expect(plain(postgres.stringify(postgres.parse(sql)[0]!))).toEqual(plain(sql));
+
+  it("reads ALTER GROUP … ADD | DROP USER and RENAME", () => {
+    expect(plain("ALTER GROUP g ADD USER u1, CURRENT_USER")).toEqual({
+      kind: "alterGroup",
+      name: "g",
+      action: { kind: "addUser", users: ["u1", "current_user"] },
+    });
+    expect(plain("ALTER GROUP CURRENT_USER DROP USER u1").action).toEqual({ kind: "dropUser", users: ["u1"] });
+    expect(plain("ALTER GROUP CURRENT_USER DROP USER u1").name).toBe("current_user");
+    expect(plain("ALTER GROUP g RENAME TO h")).toEqual({
+      kind: "alterGroup",
+      name: "g",
+      action: { kind: "rename", to: "h" },
+    });
+    expect(plain('ALTER GROUP "current_user" RENAME TO h').name).toBe("current_user");
+    expect(plain("ALTER GROUP public ADD USER u").name).toBe("public");
+    expect(bad("ALTER GROUP CURRENT_USER RENAME TO h;")).toThrow(/CURRENT_USER cannot be used as a role name here/);
+    expect(bad("ALTER GROUP g RENAME TO public;")).toThrow(/Role name "public" is reserved/);
+    expect(bad("ALTER GROUP none ADD USER u;")).toThrow(/Role name "none" is reserved/);
+    expect(bad("ALTER GROUP g ADD USER none;")).toThrow(/Role name "none" is reserved/);
+    expect(bad("ALTER GROUP g ADD frob;")).toThrow(/Expected "user" but found "frob"/);
+    expect(bad("ALTER GROUP g frob;")).toThrow(/Expected "add", "drop" or "rename" but found "frob"/);
+    for (const sql of [
+      "ALTER GROUP g ADD USER u1, CURRENT_USER;",
+      "ALTER GROUP SESSION_USER DROP USER u1;",
+      "ALTER GROUP g RENAME TO h;",
+      'ALTER GROUP "current_user" RENAME TO h;',
+    ]) {
+      roundTrip(sql);
+    }
+  });
+
+  it("reads ALTER ROLE … USER role_list and prints it as USER", () => {
+    expect(plain("ALTER ROLE r USER u").action).toEqual({ kind: "options", options: [{ kind: "role", roles: ["u"] }] });
+    expect(plain("ALTER USER r WITH USER u, v").action.options).toEqual([{ kind: "role", roles: ["u", "v"] }]);
+    roundTrip("ALTER ROLE r WITH USER u, v;");
+    roundTrip("ALTER USER r WITH USER u;");
+    // CREATE keeps printing ROLE.
+    roundTrip("CREATE ROLE r WITH ROLE u;");
+  });
+
+  it("reads pseudo-roles in DROP ROLE / USER / GROUP, a quoted one marked", () => {
+    expect(plain("DROP ROLE CURRENT_USER")).toEqual({
+      kind: "drop",
+      objectType: "role",
+      concurrently: false,
+      ifExists: false,
+      names: [["current_user"]],
+      behavior: null,
+    });
+    expect(plain('DROP ROLE "current_user"')).toEqual({
+      kind: "drop",
+      objectType: "role",
+      concurrently: false,
+      ifExists: false,
+      names: [["current_user"]],
+      behavior: null,
+      quoted: [true],
+    });
+    expect(plain("DROP USER IF EXISTS SESSION_USER, r")).toMatchObject({
+      names: [["session_user"], ["r"]],
+      ifExists: true,
+    });
+    expect(plain("DROP USER IF EXISTS SESSION_USER, r")).not.toHaveProperty("quoted");
+    expect(plain("DROP ROLE public").names).toEqual([["public"]]);
+    expect(bad("DROP ROLE none;")).toThrow(/Role name "none" is reserved/);
+    expect(bad('DROP ROLE "none";')).toThrow(/Role name "none" is reserved/);
+    roundTrip('DROP ROLE "current_user";');
+    roundTrip("DROP ROLE CURRENT_USER;");
+    roundTrip("DROP USER IF EXISTS SESSION_USER, r;");
+    roundTrip('DROP GROUP CURRENT_ROLE, "session_user";');
+  });
+
+  it("reads SUPPORT and TRANSFORM FOR TYPE as routine options", () => {
+    expect(plain("CREATE FUNCTION f() RETURNS int LANGUAGE sql SUPPORT s.supp AS 'select 1'").options).toContainEqual({
+      kind: "support",
+      name: ["s", "supp"],
+    });
+    expect(plain("ALTER FUNCTION f() SUPPORT s").action).toEqual({
+      kind: "options",
+      options: [{ kind: "support", name: ["s"] }],
+    });
+    expect(plain("ALTER PROCEDURE p() SUPPORT s").action.options).toEqual([{ kind: "support", name: ["s"] }]);
+    expect(plain("CREATE FUNCTION f() RETURNS int LANGUAGE sql SUPPORT s.select AS 'x'").options).toContainEqual({
+      kind: "support",
+      name: ["s", "select"],
+    });
+    expect(
+      plain("CREATE FUNCTION f() RETURNS int LANGUAGE plpgsql TRANSFORM FOR TYPE int, FOR TYPE s.t[] AS 'x'").options,
+    ).toContainEqual({ kind: "transform", types: [int, { name: ["s", "t"], args: [], array: true }] });
+    expect(plain("CREATE PROCEDURE p() LANGUAGE plpgsql TRANSFORM FOR TYPE int AS 'x'").options).toContainEqual({
+      kind: "transform",
+      types: [int],
+    });
+    expect(bad("CREATE PROCEDURE p() SUPPORT s AS 'x';")).toThrow(/but found "support"/);
+    expect(bad("ALTER FUNCTION f() NO SUPPORT;")).toThrow(/Expected "depends" but found "support"/);
+    expect(bad("ALTER FUNCTION f() TRANSFORM FOR TYPE int;")).toThrow(/but found "transform"/);
+    expect(bad("ALTER FUNCTION f() frobnicate;")).toThrow(expectsKeys(["support"], '"frobnicate"'));
+    roundTrip(
+      "CREATE FUNCTION f() RETURNS int LANGUAGE plpgsql SUPPORT s.supp TRANSFORM FOR TYPE int, FOR TYPE s.t[] AS $$x$$;",
+    );
+    sameTree("ALTER FUNCTION f() SUPPORT s.select;");
+  });
+
+  it("reads ordered-set aggregate signatures wherever an aggregate is named", () => {
+    expect(plain("CREATE AGGREGATE a(int ORDER BY int) (sfunc = f, stype = int)")).toMatchObject({
+      kind: "createAggregate",
+      star: false,
+      args: [arg(int)],
+      orderBy: [arg(int)],
+    });
+    expect(plain("CREATE AGGREGATE a(ORDER BY int) (sfunc = f, stype = int)")).toMatchObject({
+      args: [],
+      orderBy: [arg(int)],
+    });
+    expect(plain("DROP AGGREGATE a(int, text ORDER BY int, int)").signatures).toEqual([
+      {
+        star: false,
+        args: [arg(int), arg({ name: ["text"], args: [], array: false })],
+        orderBy: [arg(int), arg(int)],
+      },
+    ]);
+    expect(plain('DROP AGGREGATE a(VARIADIC "any" ORDER BY VARIADIC "any")').signatures[0].orderBy).toHaveLength(1);
+    expect(plain("ALTER AGGREGATE a(int ORDER BY text) RENAME TO b")).toMatchObject({
+      args: [arg(int)],
+      orderBy: [{}],
+    });
+    expect(plain("COMMENT ON AGGREGATE a(int ORDER BY int) IS 'x'").signature).toMatchObject({ orderBy: [arg(int)] });
+    expect(plain("SECURITY LABEL ON AGGREGATE a(int ORDER BY int) IS 'x'").signature).toMatchObject({ orderBy: [{}] });
+    expect(plain("ALTER EXTENSION e ADD AGGREGATE a(int ORDER BY int)").action.object.signature).toMatchObject({
+      orderBy: [{}],
+    });
+    expect(plain("DROP AGGREGATE a(*)").signatures).toEqual([{ star: true, args: [] }]);
+    const variadic =
+      /an ordered-set aggregate with a VARIADIC direct argument must have one VARIADIC aggregated argument of the same data type/;
+    expect(bad("CREATE AGGREGATE a(VARIADIC int ORDER BY int) (sfunc = f, stype = int);")).toThrow(variadic);
+    expect(bad("DROP AGGREGATE a(VARIADIC int ORDER BY VARIADIC text);")).toThrow(variadic);
+    for (const sql of [
+      "CREATE AGGREGATE a(int ORDER BY int) (SFUNC = f, STYPE = int);",
+      "DROP AGGREGATE a(int, text ORDER BY int, int), b(ORDER BY int);",
+      'DROP AGGREGATE a(VARIADIC "any" ORDER BY VARIADIC "any");',
+      "ALTER AGGREGATE a(int ORDER BY text) RENAME TO b;",
+      "COMMENT ON AGGREGATE a(int ORDER BY int) IS 'x';",
+    ]) {
+      roundTrip(sql);
+    }
+  });
+
+  it("takes a reserved type_func_name word as an unqualified routine name, and any word after the dot", () => {
+    expect(plain("COMMENT ON FUNCTION left(text, int) IS 'x'").name).toEqual(["left"]);
+    expect(plain("GRANT EXECUTE ON FUNCTION left(text, int) TO r").on).toMatchObject({ objectType: "function" });
+    expect(plain("GRANT EXECUTE ON FUNCTION pg_catalog.left(text, int) TO r").on).toMatchObject({
+      objectType: "function",
+    });
+    expect(plain("CREATE FUNCTION left(a int) RETURNS int LANGUAGE sql AS 'x'").name).toEqual(["left"]);
+    expect(plain("ALTER FUNCTION right(int) IMMUTABLE").name).toEqual(["right"]);
+    expect(plain("DROP PROCEDURE s.select(int)").names).toEqual([["s", "select"]]);
+    expect(plain("CREATE TRIGGER t BEFORE INSERT ON x EXECUTE FUNCTION left()").execute).toMatchObject({
+      name: ["left"],
+    });
+    expect(plain("CALL join(1)")).toMatchObject({ kind: "callProcedure", name: ["join"] });
+    expect(plain("CREATE AGGREGATE like(int) (sfunc = f, stype = int)").name).toEqual(["like"]);
+    expect(bad("DROP FUNCTION left.f();")).toThrow(/but found "left"/);
+    expect(bad("DROP FUNCTION values();")).toThrow(/but found "values"/);
+    for (const sql of [
+      "COMMENT ON FUNCTION left(text, int) IS 'x';",
+      "GRANT EXECUTE ON FUNCTION left(text, int), pg_catalog.left(text, int) TO r;",
+      "DROP FUNCTION s.select(), right(int);",
+      "ALTER EXTENSION e ADD FUNCTION left(int);",
+      "CALL join(1);",
+    ]) {
+      sameTree(sql);
+    }
+  });
+
+  it("takes a reserved word after the dot in HANDLER / VALIDATOR / INLINE names", () => {
+    expect(plain("CREATE LANGUAGE l HANDLER s.select VALIDATOR s.table")).toMatchObject({ handler: ["s", "select"] });
+    expect(plain("CREATE FOREIGN DATA WRAPPER w HANDLER s.select VALIDATOR s.table").functions).toEqual([
+      { kind: "handler", name: ["s", "select"] },
+      { kind: "validator", name: ["s", "table"] },
+    ]);
+    expect(plain("ALTER FOREIGN DATA WRAPPER w HANDLER s.select").kind).toBe("alterForeignDataWrapper");
+    expect(plain("CREATE ACCESS METHOD m TYPE TABLE HANDLER s.select").handler).toEqual(["s", "select"]);
+    expect(bad("CREATE LANGUAGE l HANDLER select;")).toThrow(/Expected a name but found "select"/);
+    sameTree("CREATE LANGUAGE l HANDLER s.select INLINE s.from VALIDATOR s.table;");
+    sameTree("CREATE ACCESS METHOD m TYPE TABLE HANDLER s.select;");
+  });
+
+  it("breaks a long CREATE TRANSFORM's list with its `)` under the head's continuation", () => {
+    const sql =
+      "CREATE TRANSFORM FOR int LANGUAGE sql (FROM SQL WITH FUNCTION some_long_function_name(internal), TO SQL WITH FUNCTION another_long_name(internal))";
+    expect(postgres.stringify(postgres.parse(sql)[0]!, { width: 80 })).toBe(
+      "CREATE TRANSFORM FOR int LANGUAGE sql\n  (\n    FROM SQL WITH FUNCTION some_long_function_name(internal),\n    TO SQL WITH FUNCTION another_long_name(internal)\n  );",
+    );
+  });
+
+  it("keeps support and transform unreserved as names", () => {
+    expect(plain("SELECT support, transform FROM support AS transform").columns.map((c: any) => c.expr)).toEqual([
+      { kind: "name", parts: ["support"] },
+      { kind: "name", parts: ["transform"] },
+    ]);
+  });
+});

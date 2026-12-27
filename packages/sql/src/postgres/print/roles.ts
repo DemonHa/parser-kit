@@ -7,6 +7,7 @@ import type {
   DefaultPrivilegesAction,
   GrantObject,
   Privilege,
+  QuotedRole,
   RoleGrantOption,
   RoleName,
   RoleOption,
@@ -45,7 +46,8 @@ const roleList = (roles: readonly RoleName[]): Doc => commaList(roles.map(roleSp
 
 // --- roles ---
 
-const roleOption = (o: RoleOption): Doc => {
+// `alter`: ALTER ROLE's spelling, whose membership option is USER (ROLE is CREATE's).
+const roleOption = (o: RoleOption, alter = false): Doc => {
   switch (o.kind) {
     case "flag":
       return kw(`${o.value ? "" : "NO"}${o.name.toUpperCase()}`);
@@ -58,14 +60,19 @@ const roleOption = (o: RoleOption): Doc => {
     case "inRole":
       return clause(kw("IN ROLE"), roleList(o.roles));
     case "role":
-      return clause(kw("ROLE"), roleList(o.roles));
+      return clause(kw(alter ? "USER" : "ROLE"), roleList(o.roles));
     case "admin":
       return clause(kw("ADMIN"), roleList(o.roles));
   }
 };
 
-const withRoleOptions = (head: Doc[], options: readonly RoleOption[]): Doc =>
-  options.length === 0 ? join(" ", head) : stmt([...head, kw("WITH")], options.map(roleOption));
+const withRoleOptions = (head: Doc[], options: readonly RoleOption[], alter = false): Doc =>
+  options.length === 0
+    ? join(" ", head)
+    : stmt(
+        [...head, kw("WITH")],
+        options.map((o) => roleOption(o, alter)),
+      );
 
 // --- privileges ---
 
@@ -132,6 +139,10 @@ const dropItem = (d: Drop, name: string[], i: number): Doc => {
   if (d.operands !== undefined) return [operatorName(name), " ", operandTypes(d.operands[i]!)];
   const sig = d.signatures?.[i];
   if (sig !== undefined && sig !== null) return routineWithArgs(name, sig);
+  if (d.objectType === "role" || d.objectType === "user" || d.objectType === "group") {
+    // An unmarked pseudo-role's word is the pseudo-role; a marked one a name.
+    return roleSpec(d.quoted?.[i] === true ? { name: name[0] as QuotedRole["name"], quoted: true } : name[0]!);
+  }
   if (d.objectType !== "type" && d.objectType !== "domain") return qualified(name);
   const type = d.types?.[i];
   if (type !== undefined && type !== null) {
@@ -174,6 +185,17 @@ export const rolesFamily = defineFamily(
         [kw(`CREATE ${n.group === true ? "GROUP" : n.user ? "USER" : "ROLE"}`), ident(n.name)],
         n.options,
       ),
+    alterGroup: (n) => {
+      const a = n.action;
+      if (a.kind === "rename") {
+        // RENAME takes a plain role name, never a pseudo-role.
+        return stmt([kw("ALTER GROUP"), ident(roleNameText(n.name))], [`${kw("RENAME TO")} ${ident(a.to)}`]);
+      }
+      return stmt(
+        [kw("ALTER GROUP"), roleSpec(n.name)],
+        [clause(kw(a.kind === "addUser" ? "ADD USER" : "DROP USER"), roleList(a.users))],
+      );
+    },
     alterRole: (n) => {
       // RENAME takes a plain role name, never a pseudo-role.
       const role =
@@ -183,7 +205,7 @@ export const rolesFamily = defineFamily(
       const a = n.action;
       switch (a.kind) {
         case "options":
-          return withRoleOptions(head, a.options);
+          return withRoleOptions(head, a.options, true);
         case "rename":
           return stmt(head, [`${kw("RENAME TO")} ${ident(a.to)}`]);
         default:
