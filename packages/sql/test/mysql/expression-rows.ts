@@ -101,6 +101,9 @@ export const HAND_ROWS: ExprRow[] = [
   ok("'2020-01-01' + INTERVAL 1 DAY + INTERVAL 1 DAY", "interval: chains"),
   ok("'2020-01-01' + INTERVAL 1 SQL_TSI_DAY", "interval: SQL_TSI units"),
   ok("INTERVAL(1, 2, 3)", "interval: the INTERVAL() function"),
+  ok("1 + INTERVAL(1, 2)", "interval: the INTERVAL() function after +"),
+  ok("1 - INTERVAL(5, 2)", "interval: the INTERVAL() function after -"),
+  ok("'2020-01-01' + INTERVAL(1) DAY", "interval: a parenthesised value after +"),
 
   // --- Strings ---
   ok("'a' 'b'", "strings: adjacent strings join (join, not alias)"),
@@ -203,6 +206,7 @@ export const HAND_ROWS: ExprRow[] = [
   no("JSON_OBJECTAGG(1)", "calls: JSON_OBJECTAGG takes two arguments"),
   ok("JSON_OBJECTAGG('k', 1)", "calls: JSON_OBJECTAGG with two arguments"),
   no("STD(DISTINCT 1)", "calls: STD doesn't take DISTINCT"),
+  no("GROUP_CONCAT(ALL 1)", "calls: GROUP_CONCAT doesn't take ALL"),
   ok("AVG(DISTINCT 1) + MIN(DISTINCT 1) + MAX(DISTINCT 1)", "calls: AVG, MIN and MAX take DISTINCT"),
   no("IF(1, 2)", "calls: IF takes three arguments"),
   no("LEFT('abc')", "calls: LEFT takes two arguments"),

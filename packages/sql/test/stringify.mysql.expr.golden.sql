@@ -106,6 +106,9 @@ my_func(1)
 -- INTERVAL(1, 2)
 INTERVAL(1, 2)
 
+-- 1 + (INTERVAL(1, 2))
+1 + INTERVAL(1, 2)
+
 -- ? + 1
 ? + 1
 

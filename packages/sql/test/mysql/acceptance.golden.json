@@ -2180,6 +2180,63 @@
   },
   {
     "kind": "expr",
+    "sql": "SELECT 0, 1 + INTERVAL(1, 2) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ?, ... + INTERVAL (...) AS `v`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ?, ... + INTERVAL (...) AS `v`"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0, 1 - INTERVAL(5, 2) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ?, ... - INTERVAL (...) AS `v`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ?, ... - INTERVAL (...) AS `v`"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0, '2020-01-01' + INTERVAL(1) DAY AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ?, ... + INTERVAL (?) SQL_TSI_DAY AS `v`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ?, ... + INTERVAL (?) SQL_TSI_DAY AS `v`"
+      }
+    }
+  },
+  {
+    "kind": "expr",
     "sql": "SELECT 0, 'a' 'b' AS v",
     "modes": [
       "DEFAULT"
@@ -3844,6 +3901,23 @@
   {
     "kind": "expr",
     "sql": "SELECT 0, STD(DISTINCT 1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0, GROUP_CONCAT(ALL 1) AS v",
     "modes": [
       "DEFAULT"
     ],

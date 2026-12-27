@@ -55,6 +55,7 @@ export const PRINTER_CASES: readonly string[] = [
   "db.f(1)",
   "SUBSTRING('abc', 2)",
   "INTERVAL(1, 2)",
+  "1 + (INTERVAL(1, 2))",
   // Parameters and `t.*` (not oracle rows: a select list's `t.*` takes no alias).
   "? + 1",
   "t.*",

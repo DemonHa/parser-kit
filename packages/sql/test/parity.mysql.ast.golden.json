@@ -3247,6 +3247,225 @@
     ]
   },
   {
+    "source": "1 + INTERVAL(1, 2)",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "+",
+        "left": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 1
+            }
+          }
+        },
+        "right": {
+          "kind": "call",
+          "name": [
+            "INTERVAL"
+          ],
+          "args": [
+            {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 13
+                },
+                "end": {
+                  "row": 1,
+                  "col": 14
+                }
+              }
+            },
+            {
+              "kind": "number",
+              "raw": "2",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 16
+                },
+                "end": {
+                  "row": 1,
+                  "col": 17
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 4
+            },
+            "end": {
+              "row": 1,
+              "col": 18
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 18
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "1 - INTERVAL(5, 2)",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "-",
+        "left": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 1
+            }
+          }
+        },
+        "right": {
+          "kind": "call",
+          "name": [
+            "INTERVAL"
+          ],
+          "args": [
+            {
+              "kind": "number",
+              "raw": "5",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 13
+                },
+                "end": {
+                  "row": 1,
+                  "col": 14
+                }
+              }
+            },
+            {
+              "kind": "number",
+              "raw": "2",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 16
+                },
+                "end": {
+                  "row": 1,
+                  "col": 17
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 4
+            },
+            "end": {
+              "row": 1,
+              "col": 18
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 18
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "'2020-01-01' + INTERVAL(1) DAY",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "+",
+        "left": {
+          "kind": "string",
+          "value": "2020-01-01",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 12
+            }
+          }
+        },
+        "right": {
+          "kind": "interval",
+          "value": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 24
+              },
+              "end": {
+                "row": 1,
+                "col": 25
+              }
+            }
+          },
+          "unit": "day",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 15
+            },
+            "end": {
+              "row": 1,
+              "col": 30
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 30
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "'a' 'b'",
     "ast": [
       {
@@ -8992,6 +9211,85 @@
           "end": {
             "row": 1,
             "col": 14
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "1 + (INTERVAL(1, 2))",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "+",
+        "left": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 1
+            }
+          }
+        },
+        "right": {
+          "kind": "call",
+          "name": [
+            "INTERVAL"
+          ],
+          "args": [
+            {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            },
+            {
+              "kind": "number",
+              "raw": "2",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 17
+                },
+                "end": {
+                  "row": 1,
+                  "col": 18
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 5
+            },
+            "end": {
+              "row": 1,
+              "col": 19
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 20
           }
         }
       }

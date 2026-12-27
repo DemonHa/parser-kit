@@ -431,6 +431,20 @@ describe("argument counts and single strings, as the servers take them", () => {
     expect(tree("my_func(1, 2, 3, 4, 5)")).toMatchObject({ kind: "call" });
   });
 
+  it("read INTERVAL(…) after + and - as the function, INTERVAL e unit otherwise", () => {
+    // oracle: interval: the INTERVAL() function after +
+    expect(tree("1 + INTERVAL(1, 2)")).toEqual(
+      bin("+", n("1"), { kind: "call", name: ["INTERVAL"], args: [n("1"), n("2")] }),
+    );
+    expect(tree("1 + INTERVAL(1) DAY")).toEqual(bin("+", n("1"), { kind: "interval", value: n("1"), unit: "day" }));
+  });
+
+  it("take ALL in every aggregate but GROUP_CONCAT", () => {
+    // oracle: calls: GROUP_CONCAT doesn't take ALL
+    fails("GROUP_CONCAT(ALL 1)", /GROUP_CONCAT doesn't take ALL/);
+    expect(tree("SUM(ALL 1)")).toMatchObject({ kind: "aggregate", name: "sum" });
+  });
+
   it("take exactly one string where MySQL does, and join where it does", () => {
     // oracle: strings: a JSON path is one string
     fails("t.c -> '$' ''", /found/);

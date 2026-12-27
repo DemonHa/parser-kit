@@ -670,7 +670,10 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
     if (distinct && !AGGREGATE_DISTINCT.has(name)) {
       ctx.croak(`${name.toUpperCase()} doesn't take DISTINCT`, start, ctx.position());
     }
-    if (!distinct) eatWord(ctx, "all");
+    if (!distinct && isWord(ctx.peek(), "all")) {
+      if (name === "group_concat") ctx.croak("GROUP_CONCAT doesn't take ALL", start, ctx.position());
+      ctx.next();
+    }
     const args = exprList(ctx);
     const arity: readonly [number, number] =
       AGGREGATE_ARITY[name] ?? (name === "count" && distinct ? [1, Number.POSITIVE_INFINITY] : [1, 1]);
@@ -1001,6 +1004,27 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
     return null;
   };
 
+  /**
+   * Whether `INTERVAL(n, n1, …)`, the function, comes next, read without
+   * consuming: the probe reads the call, notes it, and then always fails, so
+   * tryParse rolls back.
+   */
+  let intervalFunctionAhead = false;
+  const intervalFunctionProbe = makeRule<never, MysqlTokenType>({
+    parse: (ctx) => {
+      intervalFunction.parse(ctx);
+      intervalFunctionAhead = true;
+      return ctx.croak("(probe)");
+    },
+    first: () => [{ type: "ident", value: "interval" }],
+    expected: () => "INTERVAL",
+  });
+  const isIntervalFunction = (ctx: Ctx): boolean => {
+    intervalFunctionAhead = false;
+    ctx.tryParse(intervalFunctionProbe);
+    return intervalFunctionAhead;
+  };
+
   /** INTERVAL(n, n1, …): two or more arguments. */
   const intervalFunction = makeRule<Expr, MysqlTokenType>({
     parse: (ctx) => {
@@ -1230,7 +1254,13 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
         rhs: BP.bitExpr.additive + 1,
         parse: (ctx, left, helpers) => {
           const op = ctx.next()!.value;
-          const right = isWord(ctx.peek(), "interval") ? intervalValue(ctx) : helpers.parseRhs(BP.bitExpr.additive + 1);
+          // `INTERVAL(n, n1, …)` is the function, an ordinary operand; otherwise
+          // INTERVAL starts an interval value (`1 + INTERVAL(1) DAY` included).
+          let right: Expr;
+          if (!isWord(ctx.peek(), "interval")) right = helpers.parseRhs(BP.bitExpr.additive + 1);
+          else if (isPunc(ctx.peekAhead(1), "(") && isIntervalFunction(ctx)) {
+            right = helpers.parseRhs(BP.bitExpr.additive + 1);
+          } else right = intervalValue(ctx);
           return { kind: "binary", op, left, right, span: spanJoin(left.span, ctx.lastEnd()) };
         },
       },
