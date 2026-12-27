@@ -1,0 +1,28 @@
+{
+  "servers": {
+    "v84": {
+      "version": "8.4.7",
+      "image": "mysql:8.4.7@sha256:0426ec38c7a10aa45ba383887df7878f74ee70e2fd589c7b69207f3577901903",
+      "env": "MYSQL_ORACLE_84",
+      "container": "parser-kit-oracle-84"
+    },
+    "v80": {
+      "version": "8.0.46",
+      "image": "mysql:8.0.46@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b",
+      "env": "MYSQL_ORACLE_80",
+      "container": "parser-kit-oracle-80"
+    }
+  },
+  "serverFlags": [
+    "--max-digest-length=1048576",
+    "--performance-schema=OFF",
+    "--innodb-buffer-pool-size=32M",
+    "--lc-messages=en_US"
+  ],
+  "maxDigestLength": 1048576,
+  "lcMessages": "en_US",
+  "database": "oracle",
+  "user": "oracle",
+  "password": "oracle",
+  "defaultMode": "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION"
+}

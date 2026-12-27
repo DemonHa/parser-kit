@@ -1,7 +1,8 @@
-// The MySQL lexer (src/mysql/lexer.ts), one describe per reader. Cases marked
-// `// server-check` state MySQL's behaviour from its manual or its source
-// (`sql_lex.cc`, `sql_yacc.yy`) rather than from a server run; a MySQL server
-// oracle is to confirm each, or turn it into a bug with a failing test.
+// The MySQL lexer (src/mysql/lexer.ts), one describe per reader. A test marked
+// `// oracle: <note>` is confirmed by the row with that note in oracle-corpus.ts,
+// which MySQL 8.4 and 8.0 answer (see oracle.test.ts). A case stated from
+// MySQL's manual or source (`sql_lex.cc`) rather than a server is marked
+// `// server-check` until its row is added.
 
 import { createInputStream, ParseError, type Token } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
@@ -40,9 +41,10 @@ describe("versioned comments", () => {
       "number 1",
       "vclose */",
     ]);
-    // 8.4 reads a 6-digit version. // server-check
+    // 8.4 reads a 6-digit version, and 8.0 five. // oracle: versioned: a 6-digit version
     expect(lex("/*!080034 SET x=1 */")[0]).toBe("vopen /*!080034");
-    // A version followed directly by the content (8.0.34+ warns). // server-check
+    // A version followed directly by the content (8.0.34+ warns).
+    // oracle: versioned: the version runs straight into the content
     expect(lex("/*!40101SET x=1*/")).toEqual([
       "vopen /*!40101",
       "ident SET",
@@ -56,26 +58,54 @@ describe("versioned comments", () => {
   it("take fewer than 5 digits as content, and digits past the version too", () => {
     expect(lex("/*!123 x */")).toEqual(["vopen /*!", "number 123", "ident x", "vclose */"]);
     expect(lex("/*! x */")).toEqual(["vopen /*!", "ident x", "vclose */"]);
-    // server-check (8.0 reads the version differently)
+    // oracle: versioned: a 7th digit is content
     expect(lex("/*!1234567 x */")).toEqual(["vopen /*!123456", "number 7", "ident x", "vclose */"]);
   });
 
-  it("read a comment nested inside one as an ordinary comment", () => {
-    // server-check
+  it("read a nested `/*!` as a marker only, the first `*/` closing both", () => {
+    // MySQL reads the nested marker's content too, and doesn't nest: its `*/`
+    // ends the versioned comment.
+    // oracle: versioned: a nested marker's content is read and its `*/` closes both
     expect(lex("/*!40101 a /*!50000 b */ c */")).toEqual([
       "vopen /*!40101",
       "ident a",
-      "comment /*!50000 b */",
+      "vnest /*!50000",
+      "ident b",
+      "vclose */",
       "ident c",
+      "op *",
+      "op /",
+    ]);
+    // oracle: versioned: a nested bare marker
+    expect(lex("/*! a /*! b */")).toEqual(["vopen /*!", "ident a", "vnest /*!", "ident b", "vclose */"]);
+    // Read as the opening marker is: fewer than 5 digits are content.
+    expect(lex("/*!40101 a /*!123 4 */")).toEqual([
+      "vopen /*!40101",
+      "ident a",
+      "vnest /*!",
+      "number 123",
+      "number 4",
       "vclose */",
     ]);
+    // The parse lexer sets it aside and reports it as a comment.
+    expect(values("/*!40101 a /*!50000 b */")).toEqual(["a", "b"]);
+    const { comments } = collectComments(() => parse("/*!40101 a /*!50000 b */"));
+    expect(comments.map((c) => [c.start.col, c.end.col])).toEqual([
+      [0, 8],
+      [11, 19],
+      [22, 24],
+    ]);
+  });
+
+  it("read a plain comment or a hint inside one as a comment", () => {
     expect(values("/*!40101 a /* c */ b */")).toEqual(["a", "b"]);
-    // server-check
+    // oracle: versioned: a hint inside is a comment
     expect(lex("/*!40101 /*+ h */ a */")).toEqual(["vopen /*!40101", "comment /*+ h */", "ident a", "vclose */"]);
   });
 
   it("let a line comment inside one run past its `*/`", () => {
-    // server-check: the `--` comment swallows the `*/`, so the comment never closes.
+    // The `--` comment swallows the `*/`, so the comment never closes.
+    // oracle: versioned: a line comment inside swallows the `*/`
     croaks("/*!40101 a -- x */ b", /Unterminated versioned comment/);
     expect(lex("/*!40101 a -- x\n */ b")).toEqual([
       "vopen /*!40101",
@@ -120,7 +150,7 @@ describe("comments", () => {
     expect(lex("1 --")).toEqual(["number 1", "comment --"]);
     // A control character after `--` counts, DEL included.
     expect(lex("1 --\x7fy")).toEqual(["number 1", "comment --\x7fy"]);
-    // server-check: a bare CR doesn't end a line comment.
+    // A bare CR doesn't end a line comment. // oracle: comments: a bare CR doesn't end a line comment
     expect(lex("1 -- a\rb")).toEqual(["number 1", "comment -- a\rb"]);
   });
 
@@ -162,7 +192,7 @@ describe("strings", () => {
 
   it("join adjacent plain strings, across any whitespace", () => {
     expect(lex("'a' 'b'")).toEqual(["string ab"]);
-    // server-check
+    // oracle: strings: adjacent strings join across a newline
     expect(lex("'a'\n  \"c\"")).toEqual(["string ac"]);
     // The joined string spans every piece, across lines.
     const [joined] = all(createMysqlLexer(DEFAULT).lexer.tokenize(createInputStream("'a'\n  'c' x")));
@@ -175,7 +205,8 @@ describe("strings", () => {
     expect(lex("b'1' '0'")).toEqual(["bitstring 1", "string 0"]);
     expect(lex("'a' N'b'")).toEqual(["string a", "nstring b"]);
     expect(lex("'a' _utf8mb4'b'")).toEqual(["string a", "ident _utf8mb4", "string b"]);
-    // server-check: the server joins across a comment in the grammar.
+    // The server joins across a comment in its grammar, so the grammar joins these.
+    // oracle: strings: adjacent strings join across a comment, in the grammar
     expect(lex("'a' /* c */ 'b'")).toEqual(["string a", "comment /* c */", "string b"]);
   });
 
@@ -226,7 +257,7 @@ describe("numbers", () => {
   });
 
   it("read a digit-led word as a name", () => {
-    // server-check
+    // oracle: numbers: a digit-led word is a name
     expect(lex("1e 1ea 0X01 0xg 1abc 123abc")).toEqual([
       "ident 1e",
       "ident 1ea",
@@ -238,15 +269,17 @@ describe("numbers", () => {
   });
 
   it("end a number with a fraction or an exponent before a name", () => {
-    // server-check: MySQL's scanner returns the number once it has a fraction or an exponent.
+    // MySQL's scanner returns the number once it has a fraction or an exponent.
+    // oracle: numbers: a number with an exponent or a fraction ends before a name
     expect(lex("1e3abc 1.5abc")).toEqual(["number 1e3", "ident abc", "number 1.5", "ident abc"]);
-    // server-check
+    // oracle: numbers: an exponent ends the number before a fraction
     expect(lex("1e3.5 0x1.5")).toEqual(["number 1e3", "number .5", "hexstring 1", "number .5"]);
   });
 
   it("croak on a fraction followed by an `e` with no exponent", () => {
-    // server-check: MySQL's scanner requires a digit after `e` there, so
+    // MySQL's scanner requires a digit after `e` there, so
     // `SELECT 1.5e` is an error rather than `1.5 AS e`.
+    // oracle: numbers: a fraction and an `e` with no exponent is an error
     for (const sql of ["1.5e", "1.ea", "1.5e+x", ".5e", "1.5E-"]) croaks(sql, /Invalid number/);
   });
 
@@ -262,22 +295,32 @@ describe("numbers", () => {
       "punc .",
       "ident 1e3",
     ]);
-    // server-check: MySQL's scanner may end a quoted name without this rule,
-    // reading `` `t`.5 `` as the name and the number `.5`.
-    expect(lex("`t`.5")).toEqual(["qident t", "punc .", "ident 5"]);
+  });
+
+  it("read a touching dot and digits after a quoted name as a number", () => {
+    // Only an unquoted name takes the rule above.
+    // oracle: dots: after a quoted name a touching dot starts a number
+    expect(lex("`t`.5")).toEqual(["qident t", "number .5"]);
+    // oracle: dots: after an ANSI-quoted name a touching dot starts a number
+    expect(lex('"t".5', ANSI)).toEqual(["qident t", "number .5"]);
+    // oracle: dots: after a quoted name a digit-led word splits into a number and a name
     const tokens = all(createMysqlLexer(DEFAULT).lexer.tokenize(createInputStream("`t`.1col")));
+    expect(tokens.map((t) => `${t.type} ${t.value}`)).toEqual(["qident t", "number .1", "ident col"]);
     expect(tokens.map((t) => [t.position.start.col, t.position.end.col])).toEqual([
       [0, 3],
-      [3, 4],
-      [4, 8],
+      [3, 5],
+      [5, 8],
     ]);
+    // A name after the dot still qualifies. // oracle: dots: a quoted name and a touching dot qualify a name
+    expect(lex("`t`.x `t`.`x`")).toEqual(["qident t", "punc .", "ident x", "qident t", "punc .", "qident x"]);
   });
 
   it("read a literal prefix after a name and a dot as a name too", () => {
-    // server-check
+    // oracle: dots: a literal prefix after a touching dot is a name
     expect(lex("t.x'41'")).toEqual(["ident t", "punc .", "ident x", "string 41"]);
     expect(lex("t.n'a'")).toEqual(["ident t", "punc .", "ident n", "string a"]);
-    // server-check: after any dot that touches it, not only one after a name.
+    // After any dot that touches it, not only one after a name.
+    // oracle: dots: a literal prefix after any touching dot is a name
     expect(lex("1 .x'41'")).toEqual(["number 1", "punc .", "ident x", "string 41"]);
   });
 
@@ -285,9 +328,9 @@ describe("numbers", () => {
     expect(lex("select .5")).toEqual(["ident select", "number .5"]);
     expect(lex("a and .5")).toEqual(["ident a", "ident and", "number .5"]);
     expect(lex("t. 1e3")).toEqual(["ident t", "punc .", "number 1e3"]);
-    // server-check
+    // oracle: dots: a dot after a parenthesis (rejected either way)
     expect(lex("(a).5")).toEqual(["punc (", "ident a", "punc )", "number .5"]);
-    // server-check
+    // oracle: dots: a dot apart from the name starts a number
     expect(lex("t .5")).toEqual(["ident t", "number .5"]);
   });
 });
@@ -302,7 +345,7 @@ describe("variables", () => {
       "uservar b",
       "uservar 127.0.0.1",
     ]);
-    // server-check
+    // oracle: variables: a bare `@` is a user variable
     expect(lex("@ x")).toEqual(["uservar ", "ident x"]);
   });
 
@@ -337,7 +380,7 @@ describe("variables", () => {
 describe("names", () => {
   it("read backticked names, doubled backticks and keywords included", () => {
     expect(lex("`a``b` `select`")).toEqual(["qident a`b", "qident select"]);
-    // The grammar decides where an empty name is allowed. // server-check
+    // The grammar decides where an empty name is allowed. // oracle: names: an empty backticked name
     expect(lex("``")).toEqual(["qident "]);
     const [name] = all(createMysqlLexer(DEFAULT).lexer.tokenize(createInputStream("`a``b`")));
     expect(name!.position).toEqual({ start: { row: 1, col: 0 }, end: { row: 1, col: 6 } });

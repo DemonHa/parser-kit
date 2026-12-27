@@ -40,6 +40,7 @@ pnpm lint          # biome
 pnpm lint:fix
 pnpm build         # tsc → packages/{core,sql,dbml}/build/{esm,cjs}
 pnpm bench         # @parser-kit/sql vs node-sql-parser, @parser-kit/dbml vs @dbml/core
+pnpm oracle:mysql  # the MySQL server oracle; needs docker, or MYSQL_ORACLE_84 / MYSQL_ORACLE_80
 ```
 
 `pre-commit` runs `pnpm lint && pnpm test`, and `commit-msg` runs commitlint.
@@ -79,6 +80,16 @@ pnpm bench:save      # refresh it after an intentional change
 Keep bench group names free of counts and sizes taken from the data (`whole corpus`, not `whole corpus (120 documents)`); code constants and generator targets are fine (`bulk INSERT (10000 rows)`, `generated schema: ~1000 lines`): `bench:compare` matches rows by name, so a name that changes with the corpus loses its baseline row.
 
 Absolute numbers drift with machine load — trust the ratios against the incumbents (node-sql-parser, @dbml/core) and the compare deltas over raw `hz`. Benchmarks don't run in CI.
+
+## MySQL oracle
+
+The MySQL dialect is checked against real servers, MySQL 8.4 and 8.0. `packages/sql/test/mysql/oracle-corpus.ts` lists whole statements, each with what this package's reading of MySQL says the server does and how the lexer reads it. `oracle.test.ts` asks both servers (`STATEMENT_DIGEST_TEXT`, under each row's sql_modes) and pins their answers in `acceptance.golden.json`. `acceptance.test.ts` holds the corpus to that golden and checks each row's lexer reading on every `pnpm test`, with no server.
+
+```sh
+pnpm oracle:mysql   # starts both pinned images with docker, runs the oracle, rewrites the golden
+```
+
+Without docker, start the servers yourself and set `MYSQL_ORACLE_84` and `MYSQL_ORACLE_80` to their URLs (`mysql://user:password@host:port/database`); they must match the versions and flags in `scripts/mysql-oracle.json`, which the oracle checks first. The golden is regenerated only this way: while those two variables are exported, `pnpm test -- -u` would rewrite it too, so unset them before regenerating other goldens. The `mysql-oracle` workflow runs the oracle on PRs that touch the SQL package; it is advisory, and when the golden is stale it uploads the regenerated one as an artifact.
 
 ## Releases
 

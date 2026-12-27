@@ -43,10 +43,16 @@ internals and grammar-authoring gotchas.
   lex their content as SQL through a lexer mode. The parse stream folds unquoted
   names' ASCII letters so keywords match exactly (quoted names keep their case), and `rawName(token)` gives a name
   back as written (MySQL table names can be case-sensitive). `test/mysql/`
-  holds its tests: `lexer.test.ts` (one describe per reader; `// server-check`
-  marks behaviour taken from MySQL's manual or source, to confirm against a
-  server), `lexer-cases.ts` and `lexer-reference.test.ts` (the lexer on
-  the published core 0.3.1).
+  holds its tests: `lexer.test.ts` (one describe per reader), `lexer-cases.ts`
+  and `lexer-reference.test.ts` (the lexer on the published core 0.3.1), and
+  the server oracle. `oracle-corpus.ts` lists whole statements; `oracle.test.ts`
+  asks MySQL 8.4 and 8.0 about each (`pnpm oracle:mysql`) and pins the answers
+  in `acceptance.golden.json`; `acceptance.test.ts` holds the rows to them and
+  checks each row's lexer reading, without a server. A row's `expect` is
+  what this package's reading of MySQL says 8.4 answers, `v80` records where 8.0 differs, and `lax` marks where this
+  package is deliberately laxer. A lexer test marked `// oracle: <note>` is
+  confirmed by the row with that note; `// server-check` marks a case stated
+  from MySQL's manual or source until its row is added.
 - `src/postgres/` — the PostgreSQL dialect: `lexer.ts` (tokens, folding,
   strings, psql script lexers), `grammar.ts` (AST types, reserved words, the
   Pratt table, one rule per statement, the two root grammars), `ast.ts` (the
