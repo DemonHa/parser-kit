@@ -200,6 +200,40 @@ describe("stringify options", () => {
   });
 });
 
+describe("stringify of ROLLUP, CUBE and GROUPING SETS elements", () => {
+  const print = (sql: string) => stringify(postgres.parse(sql)[0]!);
+  const roundTrip = (sql: string, printed: string) => {
+    expect(print(sql), sql).toBe(printed);
+    expect(stripSpans(postgres.parse(printed)[0]!), sql).toEqual(stripSpans(postgres.parse(sql)[0]!));
+  };
+
+  it("adds a pair only where the grammar would read the element as a group", () => {
+    const q = "SELECT 1 FROM t GROUP BY ";
+    roundTrip(`${q}ROLLUP ((a + b) * c)`, `${q}ROLLUP ((a + b) * c);`);
+    roundTrip(`${q}CUBE ((a + b)::int)`, `${q}CUBE ((a + b)::int);`);
+    roundTrip(`${q}GROUPING SETS ((a + b) * c)`, `${q}GROUPING SETS ((a + b) * c);`);
+    roundTrip(`${q}ROLLUP (aaaa + bbbb IS NULL)`, `${q}ROLLUP (aaaa + bbbb IS NULL);`);
+    // A group, an implicit row and a subquery keep the parentheses they need.
+    roundTrip(`${q}ROLLUP ((a, b))`, `${q}ROLLUP ((a, b));`);
+    roundTrip(`${q}ROLLUP (((a, b)))`, `${q}ROLLUP (((a, b)));`);
+    roundTrip(`${q}ROLLUP (((SELECT 1)))`, `${q}ROLLUP (((SELECT 1)));`);
+    roundTrip(`${q}ROLLUP (ROW(a, b))`, `${q}ROLLUP (ROW(a, b));`);
+    // A ) inside a string doesn't close the row's parenthesis.
+    roundTrip(`${q}ROLLUP (((')', b)))`, `${q}ROLLUP (((')', b)));`);
+  });
+
+  it("falls back to today's rule when the element's text can't be lexed", () => {
+    const tree = postgres.parse("SELECT 1 FROM t GROUP BY ROLLUP ((a + 1) * c)")[0] as any;
+    const mul = tree.groupBy[0].args[0][0];
+    const odd = {
+      ...mul,
+      left: { ...mul.left, right: { kind: "number", value: 1, raw: "1'", span: mul.left.right.span } },
+    };
+    const built = { ...tree, groupBy: [{ ...tree.groupBy[0], args: [[odd]] }] };
+    expect(stringify(built)).toBe("SELECT 1 FROM t GROUP BY ROLLUP (((a + 1') * c));");
+  });
+});
+
 describe("stringify on hand-built trees", () => {
   const name = (...parts: string[]): Printable<Expr> => ({ kind: "name", parts });
   const num = (value: number): Printable<Expr> => ({ kind: "number", value });

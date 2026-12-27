@@ -13,7 +13,7 @@ import type {
   RoleOption,
   Stmt,
 } from "../ast";
-import { PRIVILEGE_WORDS } from "../grammar";
+import { ALL_IN_SCHEMA, DEFAULT_PRIVILEGE_OBJECTS, GRANT_KINDS, PRIVILEGE_WORDS } from "../grammar";
 import { clause, commaList, ident, kw, minimalIdent, parenList, qualified, quoted, str } from "./context";
 import { defineFamily } from "./registry";
 import {
@@ -90,7 +90,17 @@ const privileges = (privs: Privilege[] | "all", allColumns: string[] | undefined
     ? [kw("ALL PRIVILEGES"), allColumns !== undefined ? [" ", parenList(allColumns.map(ident))] : ""]
     : commaList(privs.map(privilege));
 
+// A hand-built tree's object type must be one the grammar reads for its form,
+// or the printed SQL wouldn't parse.
+const target = (objectType: string, known: readonly string[]): string => {
+  if (!known.includes(objectType)) {
+    throw new TypeError(`A privilege target must be one PostgreSQL has for this statement, not "${objectType}"`);
+  }
+  return objectType;
+};
+
 const grantObject = (o: GrantObject): Doc => {
+  target(o.objectType, o.inSchema !== null ? Object.values(ALL_IN_SCHEMA) : GRANT_KINDS.map((k) => k.objectType));
   if (o.inSchema !== null) {
     return clause(kw(`ALL ${o.objectType.toUpperCase()}S IN SCHEMA`), commaList(o.inSchema.map(qualified)));
   }
@@ -113,7 +123,7 @@ const roleGrantOption = (o: RoleGrantOption): string =>
   `${kw(o.name.toUpperCase())} ${o.value ? kw("OPTION") : kw("FALSE")}`;
 
 const defaultPrivilegesAction = (a: DefaultPrivilegesAction): Doc => {
-  const on = clause(kw("ON"), kw(`${a.objectType.toUpperCase()}S`));
+  const on = clause(kw("ON"), kw(`${target(a.objectType, Object.values(DEFAULT_PRIVILEGE_OBJECTS)).toUpperCase()}S`));
   if (a.kind === "grant") {
     return join(line, [
       clause(kw("GRANT"), privileges(a.privileges, a.allColumns)),

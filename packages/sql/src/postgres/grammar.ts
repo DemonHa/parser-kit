@@ -12719,7 +12719,7 @@ export const PRIVILEGE_WORDS: ReadonlySet<string> = new Set([
 // The kinds a privilege may name ahead of its objects (PG's privilege_target),
 // read through the same kind trie and reference shapes as OBJECT_KINDS. Order
 // is gram.y's. TABLE is also the kind when none is written.
-const GRANT_KINDS: readonly ObjectKind[] = [
+export const GRANT_KINDS: readonly ObjectKind[] = [
   { objectType: "table", shape: "qualName" },
   { objectType: "sequence", shape: "qualName" },
   { objectType: "foreign data wrapper", shape: "name" },
@@ -12741,7 +12741,7 @@ const GRANT_TABLE = GRANT_KINDS[0]!;
 const GRANT_OBJECTS = objectKindTrie(() => true, GRANT_KINDS);
 
 // Plural → singular for the `ALL {TABLES|…} IN SCHEMA` object form.
-const ALL_IN_SCHEMA: Record<string, string> = {
+export const ALL_IN_SCHEMA: Record<string, string> = {
   tables: "table",
   sequences: "sequence",
   functions: "function",
@@ -12750,7 +12750,7 @@ const ALL_IN_SCHEMA: Record<string, string> = {
 };
 
 // Plural → singular for the `ON {TABLES|…}` of ALTER DEFAULT PRIVILEGES.
-const DEFAULT_PRIVILEGE_OBJECTS: Record<string, string> = {
+export const DEFAULT_PRIVILEGE_OBJECTS: Record<string, string> = {
   tables: "table",
   functions: "function",
   routines: "routine",
