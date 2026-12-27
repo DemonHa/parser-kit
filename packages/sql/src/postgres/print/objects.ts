@@ -38,7 +38,7 @@ import type {
   Stmt,
   TransformFunction,
 } from "../ast";
-import { DATABASE_ACTION_WORDS, RESERVED } from "../grammar";
+import { DATABASE_ACTION_WORDS } from "../grammar";
 import { commaList, ident, kw, lastText, parenList, parens, qualified, quoted, str, words } from "./context";
 import { bExpr, expr } from "./expr";
 import { columnDefinition, printQuery } from "./query";
@@ -322,10 +322,11 @@ const routine = (
     body !== undefined && routineBody(body),
   );
 
-// `bare` writes the name unquoted whatever `identifierQuote` says, for the
-// legacy form's first entry, which must open with an unquoted word.
+// `bare` is the old-style form's first entry, which the grammar reads only as
+// an unquoted name: written unquoted whatever `identifierQuote` says, as
+// parsed, and upper-cased only when ASCII, as the lexer folds only ASCII back.
 const aggregateOption = (o: AggregateOption, bare = false): Doc => {
-  const name = bare ? kw(o.name.toUpperCase()) : wordName(o.name);
+  const name = bare ? (/^[a-z_][a-z0-9_$]*$/.test(o.name) ? kw(o.name.toUpperCase()) : o.name) : wordName(o.name);
   return o.value === null ? name : [name, " = ", o.value.kind === "type" ? typeName(o.value.type) : expr(o.value.expr)];
 };
 
@@ -602,15 +603,9 @@ export const objectsFamily = defineFamily(
     createAggregate: (n) => {
       // PG has no empty `()` signature: an aggregate without one is the legacy
       // `name (BASETYPE = …, …)` form, which this grammar reads when an
-      // unquoted name and `=` open the list. Otherwise `()` keeps the tree.
-      const first = n.options[0];
-      const legacy =
-        !n.star &&
-        n.args.length === 0 &&
-        n.orderBy === undefined &&
-        first?.value != null &&
-        /^[a-z_][a-z0-9_$]*$/.test(first.name) &&
-        !RESERVED.has(first.name);
+      // unquoted name and `=` open the list. An ordered-set `(ORDER BY …)` has
+      // no direct arguments either, but keeps its signature.
+      const legacy = !n.star && n.args.length === 0 && n.orderBy === undefined;
       return [
         words(kw("CREATE"), n.orReplace && kw("OR REPLACE"), kw("AGGREGATE"), qualified(n.name)),
         legacy ? "" : signature({ star: n.star, args: n.args, ...(n.orderBy !== undefined && { orderBy: n.orderBy }) }),

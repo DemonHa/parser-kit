@@ -96,7 +96,7 @@ export const cases: string[] = [
   "ALTER TABLE t ALTER a SET STATISTICS 100, ALTER b SET STATISTICS -1, ALTER c SET STATISTICS DEFAULT, ALTER d SET STATISTICS -0",
   "ALTER INDEX i ALTER 1 SET STATISTICS -0",
   "CREATE TABLE t (a int) WITH (x = -0, z = -0.0)",
-  "CREATE TABLE t (a int) WITH (y = (a, 'b', -0))",
+  "CREATE TABLE t (a int) WITH (y = 'b', z = -0)",
   "ALTER TABLE t ALTER a SET STORAGE MAIN, ALTER b SET STORAGE DEFAULT, ALTER c SET COMPRESSION lz4, ALTER d SET COMPRESSION DEFAULT",
   "ALTER TABLE t ALTER a SET (n_distinct = -1, n_distinct_inherited = 0.5), ALTER b RESET (n_distinct)",
   "ALTER FOREIGN TABLE t ALTER a OPTIONS (ADD x 'y', SET \"z\" 'w', DROP v, u 'v', \"add\" 'q'), OPTIONS (DROP a, ADD b 'c')",

@@ -1184,7 +1184,7 @@ describe("PostgreSQL CREATE VIEW / MATERIALIZED VIEW", () => {
 
   it("rejects OR REPLACE before a non-replaceable object", () => {
     expect(() => postgres.parse("CREATE OR REPLACE TABLE t (id int);")).toThrow(
-      expectsKeys(["view", "materialized", "function", "procedure", "aggregate", "trigger"], '"table"'),
+      expectsKeys(["view", "function", "procedure", "aggregate", "trigger"], '"table"'),
     );
   });
 });
@@ -2377,13 +2377,13 @@ describe("PostgreSQL generic operators", () => {
       expect((firstStmt("CREATE TABLE operator (operator int);") as any).items).toEqual([
         { kind: "column", name: "operator", dataType: ct(["int"]), constraints: [] },
       ]);
-      // A call named `operator` stays a call unless its argument is exactly an
-      // operator reference — leniently in a select list, where PG rejects it,
-      // and as PG reads it in an index, exclusion or partition element.
+      // Where an operand starts, `operator (` is always the OPERATOR spelling,
+      // as in PG, so a non-operator inside is refused; a call named `operator`
+      // is read as PG reads it in an index, exclusion or partition element.
       const call = (args: unknown[]) => ({ kind: "call", name: ["operator"], args });
-      expect(colExpr("operator(1)")).toEqual(call([num(1)]));
-      expect(colExpr("operator(-1)")).toEqual(call([un("-", num(1))]));
-      expect(colExpr("operator(a.b)")).toEqual(call([name("a", "b")]));
+      expect(() => postgres.parse("SELECT operator(1)")).toThrow(/Expected an operator but found "1" \(1:16\)/);
+      expect(() => postgres.parse("SELECT operator(-1)")).toThrow(/Expected an operator but found "-"/);
+      expect(() => postgres.parse("SELECT operator(a.b)")).toThrow(/Expected an operator but found "a"/);
       expect(colExpr("s.operator(1)")).toEqual({ kind: "call", name: ["s", "operator"], args: [num(1)] });
       expect((firstStmt("CREATE INDEX ON t (operator(a));") as any).columns[0].expr).toEqual(call([name("a")]));
       expect((firstStmt("CREATE TABLE t (a int) PARTITION BY RANGE (operator(a));") as any).partitionBy).toMatchObject({
@@ -3792,9 +3792,11 @@ describe("PostgreSQL GROUP BY ROLLUP / CUBE / GROUPING SETS", () => {
     expect(groupBy("CUBE ((a) + b)")).toEqual([{ kind: "cube", args: [[plus]] }]);
     expect(groupBy("ROLLUP ((a) + b, c)")).toEqual([{ kind: "rollup", args: [[plus], [name("c")]] }]);
     expect(groupBy("GROUPING SETS ((a) + b, (c))")).toEqual([{ kind: "groupingSets", sets: [[plus], [name("c")]] }]);
-    // A group stays a group, the empty one included.
-    expect(groupBy("CUBE ((a, b), (c), ())")).toEqual([
-      { kind: "cube", args: [[name("a"), name("b")], [name("c")], []] },
+    // A group stays a group, the empty one included where GROUPING SETS takes it;
+    // PG's ROLLUP and CUBE take an expression list, with no `()`.
+    expect(groupBy("CUBE ((a, b), (c))")).toEqual([{ kind: "cube", args: [[name("a"), name("b")], [name("c")]] }]);
+    expect(groupBy("GROUPING SETS ((a, b), (c), ())")).toEqual([
+      { kind: "groupingSets", sets: [[name("a"), name("b")], [name("c")], []] },
     ]);
   });
 
@@ -6836,7 +6838,7 @@ describe("PostgreSQL keyword dispatch maps", () => {
     expect(() => postgres.parse("ALTER TABLE t constructor;")).toThrow(ParseError);
     expect(() => postgres.parse("ALTER TABLE t __proto__;")).toThrow(/Expected "add", "drop"/);
     expect(() => postgres.parse("CREATE constructor;")).toThrow(/Expected "table" or "unique"/);
-    expect(() => postgres.parse("CREATE OR REPLACE __proto__;")).toThrow(/Expected "view", "materialized"/);
+    expect(() => postgres.parse("CREATE OR REPLACE __proto__;")).toThrow(/Expected "view", "function"/);
     expect(() => postgres.parse("CREATE TABLE t (id int, constructor text);")).not.toThrow();
     expect(() => postgres.parse("CREATE TABLE t (id int REFERENCES p ON DELETE constructor);")).toThrow(
       /Expected "no action" or "restrict"/,
@@ -7630,8 +7632,8 @@ describe("PostgreSQL CREATE TABLE storage options, LIKE and INHERITS", () => {
     for (const key of ["inherits", "options", "onCommit", "tablespace"]) expect(plain).not.toHaveProperty(key);
   });
 
-  it("reads each option as a name with an optional, optionally `=`-led value", () => {
-    expect(options("a = 1, b 2, c, d = 'x', e = word, f = true, g false")).toEqual([
+  it("reads each option as a name with an optional `=`-led value", () => {
+    expect(options("a = 1, b = 2, c, d = 'x', e = word, f = true, g = false")).toEqual([
       { name: "a", value: num(1) },
       { name: "b", value: num(2) },
       { name: "c", value: null },
@@ -7642,7 +7644,7 @@ describe("PostgreSQL CREATE TABLE storage options, LIKE and INHERITS", () => {
       { name: "g", value: { kind: "bool", value: false } },
     ]);
     // A sign belongs to the number it precedes.
-    expect(options("x = -1, y +2.5")).toEqual([
+    expect(options("x = -1, y = +2.5")).toEqual([
       { name: "x", value: num(-1) },
       { name: "y", value: numRaw(2.5, "+2.5") },
     ]);
@@ -7656,13 +7658,14 @@ describe("PostgreSQL CREATE TABLE storage options, LIKE and INHERITS", () => {
 
   it("reads a reloption's namespace, and COPY's `*` and list values", () => {
     // `namespace` follows the omit-when-absent rule: only a qualified name has it.
-    expect(options("toast.autovacuum_enabled = false, toast.fillfactor 70, toast.x, plain")).toEqual([
+    expect(options("toast.autovacuum_enabled = false, toast.fillfactor = 70, toast.x, plain")).toEqual([
       { namespace: "toast", name: "autovacuum_enabled", value: { kind: "bool", value: false } },
       { namespace: "toast", name: "fillfactor", value: num(70) },
       { namespace: "toast", name: "x", value: null },
       { name: "plain", value: null },
     ]);
-    expect(options("force_quote *, force_null (a, 'b')")).toEqual([
+    // COPY's list takes no `=` and no namespace, and alone takes `*` and a list.
+    expect((firstStmt("COPY t FROM STDIN (force_quote *, force_null (a, 'b'));") as any).options).toEqual([
       { name: "force_quote", value: star() },
       { name: "force_null", value: { kind: "optionList", items: [name("a"), str("b")] } },
     ]);
@@ -7752,11 +7755,12 @@ describe("PostgreSQL CREATE TABLE storage options, LIKE and INHERITS", () => {
     const bad = (tail: string) => () => postgres.parse(`CREATE TABLE t (id int) ${tail};`);
     expect(bad("WITH ()")).toThrow(/Expected an option name but found "\)"/);
     expect(bad("WITH (a =)")).toThrow(/Expected an option value but found "\)"/);
-    expect(bad("WITH (a - b)")).toThrow(/Expected an option value but found "-"/);
-    expect(bad("WITH (a b c)")).toThrow(/Expected "\)" but found "c"/);
+    // A reloption takes a value only after `=`.
+    expect(bad("WITH (a - b)")).toThrow(/Expected "=", "," or "\)" but found "-"/);
+    expect(bad("WITH (a b c)")).toThrow(/Expected "=", "," or "\)" but found "b"/);
     expect(bad("WITH fillfactor = 70")).toThrow(/Expected "\(" but found "fillfactor"/);
-    expect(bad("WITH (a = ())")).toThrow(/Expected an option value but found "\)"/);
-    expect(bad("WITH (a = (*))")).toThrow(/Expected an option value but found "\*"/);
+    expect(bad("WITH (a = ())")).toThrow(/Expected an option value but found "\("/);
+    expect(bad("WITH (a = (*))")).toThrow(/Expected an option value but found "\("/);
     expect(bad("WITH (toast. = 1)")).toThrow(/Expected an option name but found "="/);
     expect(bad("INHERITS ()")).toThrow(/Expected a name but found "\)"/);
     expect(bad("INHERITS p")).toThrow(/Expected "\(" but found "p"/);
@@ -7835,8 +7839,11 @@ describe("PostgreSQL declarative partitioning", () => {
       to: [num(10), { kind: "maxvalue" }],
     });
     expect(bound("FOR VALUES WITH (MODULUS 4, REMAINDER 0)")).toEqual({ kind: "hash", modulus: 4, remainder: 0 });
-    // Either order, and with the `=` the shared option list allows.
-    expect(bound("FOR VALUES WITH (remainder = 3, modulus = 8)")).toEqual({ kind: "hash", modulus: 8, remainder: 3 });
+    // Either order; PG's hash_partbound takes no `=`.
+    expect(bound("FOR VALUES WITH (remainder 3, modulus 8)")).toEqual({ kind: "hash", modulus: 8, remainder: 3 });
+    expect(() => bound("FOR VALUES WITH (remainder = 3, modulus = 8)")).toThrow(
+      /remainder for hash partition must be an integer value greater than or equal to zero/,
+    );
   });
 
   it("reads MINVALUE / MAXVALUE as PG does: a one-part name, only in a range bound", () => {
@@ -8018,9 +8025,8 @@ describe("PostgreSQL declarative partitioning", () => {
     expect(hash("MODULUS 4, REMAINDER 0, fillfactor 1")).toThrow(
       /unrecognized hash partition bound specification "fillfactor"/,
     );
-    expect(hash("toast.modulus 4, REMAINDER 0")).toThrow(
-      /unrecognized hash partition bound specification "toast.modulus"/,
-    );
+    // PG's hash_partbound takes no namespace: the name is read to its dot.
+    expect(hash("toast.modulus 4, REMAINDER 0")).toThrow(/unrecognized hash partition bound specification "toast"/);
     expect(hash("MODULUS 0, REMAINDER 0")).toThrow(
       /modulus for hash partition must be an integer value greater than zero/,
     );
@@ -8036,8 +8042,11 @@ describe("PostgreSQL declarative partitioning", () => {
     );
     // A zero modulus is PG's analysis-time error, so a missing remainder wins.
     expect(hash("MODULUS 0")).toThrow(/remainder for hash partition must be specified/);
-    // `-0` is read as 0.
-    expect(Object.is(bound("FOR VALUES WITH (MODULUS 4, REMAINDER -0)").remainder, 0)).toBe(true);
+    // Each value is an unsigned integer constant (PG's Iconst): no sign, no
+    // fraction or exponent, though any of PG's radixes.
+    expect(hash("MODULUS 4, REMAINDER -0")).toThrow(/remainder for hash partition must be an integer value/);
+    expect(hash("MODULUS 4.0, REMAINDER 0")).toThrow(/modulus for hash partition must be an integer value/);
+    expect(bound("FOR VALUES WITH (MODULUS 0x4, REMAINDER 0b1)")).toEqual({ kind: "hash", modulus: 4, remainder: 1 });
     // PG's analysis-time check, made here for want of an analysis pass.
     expect(hash("MODULUS 4, REMAINDER 4")).toThrow(/remainder for hash partition must be less than modulus/);
     expect(hash("MODULUS 'four', REMAINDER 0")).toThrow(/modulus for hash partition must be an integer value/);
@@ -11086,7 +11095,7 @@ describe("PostgreSQL CREATE DATABASE, SCHEMA, EXTENSION and TABLESPACE", () => {
     expect(bad("CREATE TABLESPACE ts;")).toThrow(/Expected "location" but found ";"/);
     expect(bad("CREATE TABLESPACE ts LOCATION data;")).toThrow(/Expected a string but found "data"/);
     expect(bad("CREATE TABLESPACE ts LOCATION 'x' WITH seq_page_cost = 1;")).toThrow(/Expected "\(" but found/);
-    expect(bad("CREATE OR REPLACE SCHEMA s;")).toThrow(/Expected "view", "materialized"/);
+    expect(bad("CREATE OR REPLACE SCHEMA s;")).toThrow(/Expected "view", "function"/);
   });
 });
 
@@ -11737,7 +11746,7 @@ describe("PostgreSQL CREATE ROLE, USER and PROCEDURE", () => {
     expect(bad("CREATE ROLE r IN SCHEMA g;")).toThrow(/Expected "role" or "group" but found "schema"/);
     expect(bad("CREATE ROLE r ADMIN;")).toThrow(/Expected a name but found ";"/);
     expect(bad("CREATE ROLE r ROLE a,;")).toThrow(/Expected a name but found ";"/);
-    expect(bad("CREATE OR REPLACE ROLE r;")).toThrow(/Expected "view", "materialized"/);
+    expect(bad("CREATE OR REPLACE ROLE r;")).toThrow(/Expected "view", "function"/);
     expect(bad("CREATE PROCEDURE p;")).toThrow(/Expected "\(" but found ";"/);
     // A procedure returns nothing, and takes none of a function's call traits.
     expect(bad("CREATE PROCEDURE p() RETURNS int LANGUAGE sql AS '';")).toThrow(/Expected ";" but found "returns"/);
@@ -15746,6 +15755,287 @@ describe("PostgreSQL psql scripts", () => {
 });
 
 // --- foreign data: wrappers, servers, user mappings, foreign tables ---
+
+describe("PostgreSQL 10a: rejecting what PostgreSQL 17's grammar rejects", () => {
+  const ok = (sql: string) => expect(() => postgres.parse(sql), sql).not.toThrow();
+  const no = (sql: string, message?: RegExp | string) =>
+    expect(() => postgres.parse(sql), sql).toThrow(message ?? ParseError);
+
+  // Each option-list site, by the PG list kind it takes; OPT is replaced by
+  // each spelling. A site wired to the wrong kind fails one of these rows.
+  const SITES: Record<string, string[]> = {
+    reloptions: [
+      "CREATE TABLE t (a int) WITH (OPT)",
+      "CREATE TABLE t WITH (OPT) AS SELECT 1",
+      "CREATE INDEX i ON t (a) WITH (OPT)",
+      "CREATE INDEX i ON t (a text_ops (OPT))",
+      "CREATE TABLE t (a int, EXCLUDE USING gist (a text_ops (OPT) WITH =))",
+      "INSERT INTO t VALUES (1) ON CONFLICT (a text_ops (OPT)) DO NOTHING",
+      "CREATE VIEW v WITH (OPT) AS SELECT 1",
+      "CREATE MATERIALIZED VIEW v WITH (OPT) AS SELECT 1",
+      "CREATE TABLESPACE s LOCATION 'x' WITH (OPT)",
+      "ALTER TABLE t SET (OPT)",
+      "ALTER TABLE t ALTER COLUMN a SET (OPT)",
+      "ALTER INDEX i SET (OPT)",
+      "ALTER VIEW v SET (OPT)",
+      "ALTER MATERIALIZED VIEW v SET (OPT)",
+      "ALTER MATERIALIZED VIEW v ALTER COLUMN a SET (OPT)",
+      "ALTER TABLESPACE s SET (OPT)",
+    ],
+    reset: ["ALTER TABLE t RESET (OPT)", "ALTER TABLESPACE s RESET (OPT)"],
+    definition: [
+      "CREATE PUBLICATION p WITH (OPT)",
+      "ALTER PUBLICATION p SET (OPT)",
+      "CREATE SUBSCRIPTION s CONNECTION 'c' PUBLICATION p WITH (OPT)",
+      "ALTER SUBSCRIPTION s SET (OPT)",
+      "ALTER SUBSCRIPTION s REFRESH PUBLICATION WITH (OPT)",
+      "ALTER SUBSCRIPTION s ADD PUBLICATION p WITH (OPT)",
+      "ALTER SUBSCRIPTION s SKIP (OPT)",
+    ],
+    constraint: [
+      "CREATE TABLE t (a int UNIQUE WITH (OPT))",
+      "CREATE TABLE t (a int, PRIMARY KEY (a) WITH (OPT))",
+      "CREATE TABLE t (a int, EXCLUDE USING gist (a WITH =) WITH (OPT))",
+    ],
+    utility: [
+      "VACUUM (OPT) t",
+      "ANALYZE (OPT) t",
+      "CLUSTER (OPT) t",
+      "REINDEX (OPT) TABLE t",
+      "EXPLAIN (OPT) SELECT 1",
+    ],
+    copy: ["COPY t FROM STDIN (OPT)", "COPY t FROM STDIN WITH (OPT)"],
+  };
+  const SPELLINGS: Record<string, { ok: string[]; no: string[] }> = {
+    reloptions: {
+      ok: ["x", "x = 1", "x = -1", "ns.x = 1", "ns.x", "x = *", "x = 'b'"],
+      no: ["x 1", "x -1", "x = (1)", "x (a, 'b')", "x *", "x 'b'"],
+    },
+    reset: { ok: ["x", "ns.x"], no: ["x = 1"] },
+    definition: {
+      ok: ["x", "x = 1", "x = -1", "x = *"],
+      no: ["ns.x = 1", "ns.x", "x 1", "x = (1)", "x (a, 'b')", "x *"],
+    },
+    constraint: { ok: ["x", "x = 1"], no: ["ns.x = 1", "x 1", "x = (1)"] },
+    utility: { ok: ["x", "x 1", "x -1", "x 'b'", "x on"], no: ["x = 1", "ns.x", "x *", "x (a, 'b')", "x = (1)"] },
+    copy: {
+      ok: ["x", "x 1", "x 'b'", "x *", "x default", "x (a, 'b')"],
+      no: ["x = 1", "ns.x", "x (1)", "x (a, 2)", "x = *"],
+    },
+  };
+
+  it("reads each option list by the kind of list PostgreSQL's grammar takes there", () => {
+    for (const [kind, sites] of Object.entries(SITES)) {
+      for (const site of sites) {
+        for (const spelling of SPELLINGS[kind]!.ok) ok(site.replace("OPT", spelling));
+        for (const spelling of SPELLINGS[kind]!.no) no(site.replace("OPT", spelling));
+      }
+    }
+  });
+
+  it("keeps a constraint's namespace message, and RESET's value refusal", () => {
+    no(
+      "CREATE TABLE t (a int UNIQUE WITH (toast.x = 1))",
+      `a constraint's index parameters take no namespace, but found "toast.x"`,
+    );
+    no("ALTER TABLE t RESET (x = 1)");
+  });
+
+  it("takes a hash bound's MODULUS and REMAINDER as unsigned integer constants", () => {
+    const bound = (spec: string) => `CREATE TABLE p PARTITION OF t FOR VALUES WITH (${spec})`;
+    ok(bound("MODULUS 4, REMAINDER 0"));
+    ok(bound("MODULUS 0x4, REMAINDER 0"));
+    for (const spec of [
+      "MODULUS 4.0, REMAINDER 0",
+      "MODULUS 4., REMAINDER 0",
+      "MODULUS 4e0, REMAINDER 0",
+      "MODULUS +4, REMAINDER 0",
+      "MODULUS 4, REMAINDER -0",
+      "MODULUS = 4, REMAINDER 0",
+    ]) {
+      no(bound(spec));
+    }
+  });
+
+  it("takes an array bound only as an integer constant", () => {
+    ok("SELECT '{1}'::int[5]");
+    ok("CREATE TABLE t (a int[5][3])");
+    for (const sql of [
+      "SELECT '{1}'::int[5.]",
+      "SELECT '{1}'::int[5.0]",
+      "SELECT '{1}'::int[1e1]",
+      "CREATE TABLE t (a int[5.])",
+    ])
+      no(sql);
+  });
+
+  it("rejects an empty column list", () => {
+    for (const sql of [
+      "SELECT * FROM a JOIN b USING ()",
+      "CREATE TABLE t (a int, PRIMARY KEY ())",
+      "CREATE TABLE t (a int, UNIQUE ())",
+      "CREATE TABLE t (a int, FOREIGN KEY () REFERENCES p)",
+      "CREATE TABLE t (a int REFERENCES p ())",
+      "CREATE TABLE t (a int, FOREIGN KEY (a) REFERENCES p ())",
+      "CREATE INDEX i ON t (a) INCLUDE ()",
+      "CREATE VIEW v () AS SELECT 1",
+      "CREATE MATERIALIZED VIEW v () AS SELECT 1",
+      "GRANT SELECT () ON t TO r",
+      "GRANT ALL () ON t TO r",
+      "WITH c () AS (SELECT 1) SELECT 1",
+    ]) {
+      no(sql, /Expected a name but found "\)"/);
+    }
+    no("CREATE TABLE t () AS SELECT 1");
+    ok("CREATE TABLE t ()");
+    ok("SELECT 1 FROM t GROUP BY ()");
+    ok("SELECT 1 FROM t GROUP BY GROUPING SETS ((), a)");
+  });
+
+  it("needs an index name after IF NOT EXISTS", () => {
+    no("CREATE INDEX IF NOT EXISTS ON t (a)", /Expected a name but found "on"/);
+    no("CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS ON t (a)");
+    ok("CREATE INDEX IF NOT EXISTS i ON t (a)");
+    ok("CREATE INDEX ON t (a)");
+  });
+
+  it("refuses OR REPLACE on a materialized view, and keeps a plain one's span from CREATE", () => {
+    no("CREATE OR REPLACE MATERIALIZED VIEW v AS SELECT 1", /^Expected "view", "function".* but found "materialized"/);
+    expect(() => postgres.parse("CREATE OR REPLACE SCHEMA s")).not.toThrow(/"materialized"/);
+    const [view] = postgres.parse("CREATE MATERIALIZED VIEW v AS SELECT 1");
+    expect(view!.span.start).toEqual({ row: 1, col: 0 });
+  });
+
+  it("refuses an empty aggregate signature, and prints a no-argument aggregate in the old style", () => {
+    no("CREATE AGGREGATE agg () (SFUNC = f, STYPE = int)", /Expected .* but found "\)"/);
+    no("CREATE AGGREGATE agg (select = f, STYPE = int)");
+    for (const [sql, printed] of [
+      [
+        "CREATE AGGREGATE agg (BASETYPE = int, SFUNC = f, STYPE = int)",
+        "CREATE AGGREGATE agg (BASETYPE = int, SFUNC = f, STYPE = int);",
+      ],
+      ["CREATE AGGREGATE agg (café = f, STYPE = int)", "CREATE AGGREGATE agg (café = f, STYPE = int);"],
+      [
+        'CREATE AGGREGATE agg (SFUNC = f, STYPE = int, "Odd" = f)',
+        'CREATE AGGREGATE agg (SFUNC = f, STYPE = int, "Odd" = f);',
+      ],
+      [
+        "CREATE AGGREGATE a (ORDER BY int) (SFUNC = f, STYPE = int)",
+        "CREATE AGGREGATE a(ORDER BY int) (SFUNC = f, STYPE = int);",
+      ],
+    ] as const) {
+      const tree = postgres.parse(sql)[0]!;
+      expect(postgres.stringify(tree), sql).toBe(printed);
+      expect(stripSpans(postgres.parse(postgres.stringify(tree))[0]!), sql).toEqual(stripSpans(tree));
+    }
+  });
+
+  it("prints a hand-built no-argument aggregate in the old style, never as agg()", () => {
+    const base = postgres.parse("CREATE AGGREGATE agg (int) (HYPOTHETICAL, SFUNC = f)")[0] as any;
+    const built = (options: unknown[]) => postgres.stringify({ ...base, args: [], options } as Stmt);
+    const [hypothetical, sfunc] = base.options;
+    // A first entry with no value, a reserved one and a quoted one: no PG spelling,
+    // printed as they are.
+    expect(built([hypothetical, sfunc])).toBe("CREATE AGGREGATE agg (HYPOTHETICAL, SFUNC = f);");
+    expect(built([{ ...sfunc, name: "select" }])).toBe("CREATE AGGREGATE agg (SELECT = f);");
+    expect(built([{ ...sfunc, name: "Odd" }, sfunc])).toBe("CREATE AGGREGATE agg (Odd = f, SFUNC = f);");
+  });
+
+  it("takes * in a call only alone, with no other argument or ORDER BY", () => {
+    for (const sql of [
+      "SELECT f(a, *)",
+      "SELECT f(*, a)",
+      "SELECT f(*, *)",
+      "SELECT count(* ORDER BY a) FROM t",
+      "SELECT count(*, a ORDER BY b) FROM t",
+      "SELECT * FROM f(a, *)",
+      "CALL f(a, *)",
+      "SELECT substring(a, *)",
+      // Already refused: these arguments are read as expressions.
+      "SELECT f(DISTINCT *)",
+      "SELECT f(VARIADIC *)",
+      "SELECT f(a => *)",
+    ]) {
+      no(sql);
+    }
+    for (const sql of [
+      "SELECT count(*) FROM t",
+      "SELECT f(*) OVER () FROM t",
+      "SELECT f(*) FILTER (WHERE a) FROM t",
+      "SELECT count(*) WITHIN GROUP (ORDER BY a) FROM t",
+    ]) {
+      ok(sql);
+    }
+  });
+
+  it("reads operator( in an expression as the OPERATOR spelling, and as a call only where PostgreSQL does", () => {
+    for (const sql of [
+      "SELECT operator(x)",
+      "SELECT operator(1)",
+      "SELECT operator(-1)",
+      "SELECT operator(a.b)",
+      "SELECT operator(x)[1]",
+    ])
+      no(sql);
+    for (const sql of [
+      "SELECT a OPERATOR(+) b",
+      "SELECT OPERATOR(pg_catalog.-) 1",
+      'SELECT "operator"(x)',
+      "SELECT s.operator(x)",
+      "SELECT operator FROM t",
+      "SELECT * FROM operator(x)",
+      "CALL operator(x)",
+      "CREATE INDEX i ON t (operator(x))",
+      'CREATE INDEX i ON t (operator(x) COLLATE "C")',
+      "CREATE TABLE t (a int, EXCLUDE USING gist (operator(a) WITH =))",
+      'CREATE TABLE t (a int, EXCLUDE USING gist (operator(a) COLLATE "C" WITH =))',
+      "CREATE TABLE t (a int) PARTITION BY RANGE (operator(a))",
+      'CREATE TABLE t (a int) PARTITION BY RANGE (operator(a) COLLATE "C")',
+      "INSERT INTO t VALUES (1) ON CONFLICT (operator(a)) DO NOTHING",
+      'INSERT INTO t VALUES (1) ON CONFLICT (operator(a) COLLATE "C") DO NOTHING',
+      "CREATE STATISTICS s ON operator(a), b FROM t",
+      // A FETCH count is PG's c_expr, where OPERATOR(op) can't start.
+      "SELECT 1 FROM t FETCH FIRST operator(x) ROWS ONLY",
+      "SELECT 1 FROM t OFFSET 1 ROWS FETCH NEXT operator(x) ROW ONLY",
+      "SELECT * FROM XMLTABLE(operator(x) PASSING y COLUMNS a int)",
+    ]) {
+      ok(sql);
+    }
+    // LIMIT and OFFSET take a_expr, where it is the OPERATOR spelling again.
+    for (const sql of ["SELECT 1 FROM t LIMIT operator(x)", "SELECT 1 FROM t OFFSET operator(x) ROWS"]) {
+      no(sql, /Expected an operator/);
+    }
+    // The call reading is the element's first token's alone: inside the element
+    // and after it, `operator (` is the OPERATOR spelling again, as in PG.
+    for (const sql of [
+      "CREATE INDEX i ON t (lower(operator(x)))",
+      "CREATE INDEX i ON t ((operator(x)))",
+      "CREATE INDEX i ON t (a) WHERE operator(y)",
+      "CREATE TABLE t (a int) PARTITION BY RANGE ((operator(a)))",
+      "CREATE STATISTICS s ON (operator(a)), b FROM t",
+    ]) {
+      no(sql, /Expected an operator/);
+    }
+  });
+
+  it("refuses () inside ROLLUP and CUBE, and keeps it in GROUPING SETS and GROUP BY", () => {
+    for (const sql of [
+      "SELECT 1 FROM t GROUP BY ROLLUP (())",
+      "SELECT 1 FROM t GROUP BY CUBE (a, ())",
+      "SELECT 1 FROM t GROUP BY CUBE ((a, b), (c), ())",
+      "SELECT 1 FROM t GROUP BY rollup((), a)",
+      "SELECT 1 FROM t GROUP BY GROUPING SETS (ROLLUP (()))",
+    ]) {
+      no(sql);
+    }
+    for (const sql of [
+      "SELECT 1 FROM t GROUP BY GROUPING SETS ((), a)",
+      "SELECT 1 FROM t GROUP BY ()",
+      "SELECT 1 FROM t GROUP BY a, ()",
+    ])
+      ok(sql);
+  });
+});
 
 describe("PostgreSQL psql \\copy rows", () => {
   const script = (text: string) => stripSpans(postgres.parseScript(text)) as Record<string, any>[];

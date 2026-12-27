@@ -131,8 +131,8 @@ export const SUPPLEMENTAL = [
   // LIKE as a table item and the clauses after the element list, each a key the
   // node carries only when written — against the rows above, which write none.
   "CREATE TABLE t (LIKE app.src INCLUDING DEFAULTS EXCLUDING INDEXES, id int) INHERITS (p, app.q);",
-  "CREATE TABLE t (id int) WITH (fillfactor = 70, autovacuum_enabled, x -1, y = 'z') ON COMMIT DELETE ROWS TABLESPACE ts;",
-  "CREATE TABLE t (id int) WITH (toast.autovacuum_enabled = false, force_quote *, force_null (a, 'b'));",
+  "CREATE TABLE t (id int) WITH (fillfactor = 70, autovacuum_enabled, x = -1, y = 'z') ON COMMIT DELETE ROWS TABLESPACE ts;",
+  "CREATE TABLE t (id int) WITH (toast.autovacuum_enabled = false, force_quote = *, force_null);",
   "CREATE TABLE t (a, b) WITH (fillfactor = 70) ON COMMIT DROP TABLESPACE ts AS SELECT 1, 2 WITH NO DATA;",
   // Declarative partitioning: PARTITION BY after the element list, and each
   // PARTITION OF bound, DEFAULT included, with and without an element list of

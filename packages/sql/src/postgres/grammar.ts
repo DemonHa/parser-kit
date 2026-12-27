@@ -2563,7 +2563,8 @@ export type SelectStmt = {
 
 // A GROUP BY entry: an ordinary expression, or one of the grouping-set
 // constructs. `args` / `sets` group their operands — each inner `Expr[]` is one
-// grouping (a bare `a` → `[a]`, a parenthesised `(a, b)` → `[a, b]`, `()` → `[]`).
+// grouping (a bare `a` → `[a]`, a parenthesised `(a, b)` → `[a, b]`, and in
+// `sets` only, the empty `()` → `[]`).
 // `sets` also holds a ROLLUP, CUBE or GROUPING SETS nested in GROUPING SETS, as
 // PG's group_by_item does: there a bare `rollup(a)` is that construct, and a
 // call needs its own parentheses (`(rollup(a))`). ROLLUP and CUBE take
@@ -3285,16 +3286,26 @@ function parseCallArgs(
       return;
     }
     call.integerArgs &&= isIntegerConstant(ctx.peek());
-    call.args.push(ctx.parse(functionArg));
+    // A bare `*` only as the first argument: PG's `f(*)` is a form of its own.
+    call.args.push(call.args.length > 0 ? parseCallArg(ctx, expression) : ctx.parse(functionArg));
+  };
+  // …and the only one, with no ORDER BY after it.
+  const lone = () => {
+    const first = call.args[0];
+    if (first?.kind === "star" && first.table === null) croakExpected(ctx, `")"`);
   };
   readArg();
   let taken = opts.takeOver?.(call) ?? null;
   while (taken === null && !call.variadic && ctx.is("punc", ",")) {
+    lone();
     ctx.next(); // ","
     readArg();
     taken = opts.takeOver?.(call) ?? null;
   }
-  if (taken === null && opts.aggregate && ctx.is("ident", "order")) call.orderBy = ctx.parse(orderByClause);
+  if (taken === null && opts.aggregate && ctx.is("ident", "order")) {
+    lone();
+    call.orderBy = ctx.parse(orderByClause);
+  }
   return taken === null ? call : { ...call, taken };
 }
 // Whether the arguments read so far are ordinary operands: no DISTINCT or ALL,
@@ -3462,7 +3473,8 @@ function parseSubstring(ctx: ParseContext<SqlTokenType>, start: Position): Expr 
   const args: Expr[] = [value];
   while (ctx.is("punc", ",")) {
     ctx.next(); // ","
-    args.push(ctx.parse(functionArg));
+    // No bare `*` after the first argument (see parseCallArgs).
+    args.push(parseCallArg(ctx, expression));
   }
   expectClose(ctx);
   return { kind: "call", name: ["substring"], args, span: ctx.spanFrom(start) };
@@ -4734,11 +4746,10 @@ const PRECISION_FUNCTIONS: ReadonlySet<string> = new Set([
 // lexes `1.5`, `5.` and `3e0` as floats, and a wider integer as a numeric, and
 // its precision slots take neither. The value itself is not range-checked: PG
 // only warns above 6, and clamps.
+// An unsigned integer literal in any of PG's radixes.
+const INTEGER_LITERAL = /^(?:[0-9]+|0[xX][0-9a-fA-F]+|0[oO][0-7]+|0[bB][01]+)$/;
 const isIntegerConstant = (tok: Token<SqlTokenType> | null): boolean =>
-  tok !== null &&
-  tok.type === "number" &&
-  /^(?:[0-9]+|0[xX][0-9a-fA-F]+|0[oO][0-7]+|0[bB][01]+)$/.test(tok.value) &&
-  Number(tok.value) <= 2147483647;
+  tok !== null && tok.type === "number" && INTEGER_LITERAL.test(tok.value) && Number(tok.value) <= 2147483647;
 
 const sqlValueFunction = custom<Expr, SqlTokenType>(
   (ctx) => {
@@ -4788,14 +4799,16 @@ const typeArg = token("number").map((node) => Number(node.value));
 // at most one `[n]`, whose bound PG requires (`int ARRAY[]` is a syntax error).
 // The two do not combine. `array` is reserved, so it can follow a type nowhere
 // else, and is matched with ctx.is like the other reserved words.
+const arrayBound = (ctx: ParseContext<SqlTokenType>, tok: Token<SqlTokenType> | null) => {
+  if (!isIntegerConstant(tok)) ctx.croak(`Expected an integer array bound but found ${describeFound(tok)}`);
+};
 const arraySuffix = custom<boolean, SqlTokenType>(
   (ctx) => {
     if (ctx.is("ident", "array")) {
       ctx.next(); // array
       if (ctx.is("punc", "[")) {
         ctx.next(); // "["
-        const tok = ctx.peek();
-        if (!isIntegerConstant(tok)) ctx.croak(`Expected an integer array bound but found ${describeFound(tok)}`);
+        arrayBound(ctx, ctx.peek());
         ctx.next(); // the bound
         if (!ctx.is("punc", "]")) croakExpected(ctx, `"]"`);
         ctx.next(); // "]"
@@ -4808,7 +4821,12 @@ const arraySuffix = custom<boolean, SqlTokenType>(
     let seen = false;
     while (ctx.is("punc", "[")) {
       ctx.next(); // "["
-      ctx.eat("number"); // optional dimension size, e.g. [3]
+      // An optional dimension size, e.g. [3]: PG's Iconst.
+      const size = ctx.peek();
+      if (size?.type === "number") {
+        arrayBound(ctx, size);
+        ctx.next();
+      }
       if (!ctx.is("punc", "]")) croakExpected(ctx, `"]"`);
       ctx.next(); // "]"
       seen = true;
@@ -5404,13 +5422,15 @@ const genericPrefix = {
 // PG's explicit operator spelling, `OPERATOR(op)` or `OPERATOR(a.b.op)`, which
 // always binds at the generic `Op` level, whatever the operator. `operator` is
 // unreserved, so it is taken only once the whole `( [name .]… op )` has been
-// seen: `SELECT a operator FROM t` keeps `operator` as an alias, and any other
-// `operator(x)` stays a call. That is lenient: where an operand starts, PG reads
-// every `operator (` as this spelling and rejects `SELECT operator(1)`, but in
-// an index, exclusion or partition element (`func_expr_windowless`) the same
-// text is a call there too, and all three reach `expression` here. The one
-// spelling read the other way round is `operator(<op>)`: always the operator
-// here, so `operator(*)` in those elements, a call to PG, is rejected.
+// seen: `SELECT a operator FROM t` keeps `operator` as an alias. Where an
+// operand starts, PG reads every other `operator (` as this spelling too, so
+// `SELECT operator(1)` is refused at its operand, except as the first token of
+// an index, exclusion, partition or statistics element (`func_expr_windowless`,
+// and an ON CONFLICT target's) or a FETCH FIRST count (a c_expr): there it is a
+// call, and since all of those reach `expression` here, each records its first
+// token in `elementLead`. The one spelling read the other way round is
+// `operator(<op>)`: always the operator here, so `operator(*)` in those
+// elements, a call to PG, is rejected.
 // The `(` is a plain peek, which reading `operator` as an alias or a call
 // would do too; anything further goes through peekOrReport.
 //
@@ -5418,6 +5438,7 @@ const genericPrefix = {
 // guard again for the same token, and a lex error the first lookahead reported
 // (and so consumed) must not let a second one see a different spelling.
 let operatorRefAsked: Token<SqlTokenType> | null = null;
+let elementLead: Token<SqlTokenType> | null = null;
 let operatorRefAnswer = false;
 function startsOperatorRef(ctx: ParseContext<SqlTokenType>): boolean {
   if (!ctx.is("ident", "operator")) return false;
@@ -5488,7 +5509,14 @@ const withOperatorRefPrefix = (operand: () => Rule<Expr, SqlTokenType>): Rule<Ex
   let first: readonly FirstEntry<SqlTokenType>[] | undefined;
   return makeRule<Expr, SqlTokenType>({
     parse: (ctx) => {
-      if (!startsOperatorRef(ctx)) return atom.parse(ctx);
+      if (!startsOperatorRef(ctx)) {
+        if (ctx.is("ident", "operator") && isPuncToken(ctx.peekAhead(1), "(") && ctx.peek() !== elementLead) {
+          ctx.next(); // operator
+          ctx.next(); // "("
+          croakExpected(ctx, "an operator");
+        }
+        return atom.parse(ctx);
+      }
       const start = ctx.position();
       const { op, opSchema } = readOperatorSpelling(ctx);
       const value = ctx.parse(operand());
@@ -6003,7 +6031,19 @@ type DispatchMap<T, A extends unknown[] = []> = SharedDispatchMap<T, A, SqlToken
 
 // --- constraints ---
 
-const columnList = delimited(P("("), P(")"), P(","), nameWord, { interleaved: true });
+// PG's columnList / name_list: a parenthesised list of at least one name. An
+// empty `()` is refused at its `)`, as PG's syntax error is.
+const anyColumnList = delimited(P("("), P(")"), P(","), nameWord, { interleaved: true });
+const columnList = custom<string[], SqlTokenType>(
+  (ctx) => {
+    const close = ctx.peekAhead(1);
+    if (ctx.is("punc", "(") && close !== null && isPuncToken(close, ")")) {
+      ctx.croak(`Expected a name but found ${describeFound(close)}`, close.position.start, close.position.end);
+    }
+    return ctx.parse(anyColumnList);
+  },
+  { expected: anyColumnList.expected(), first: anyColumnList.first() },
+);
 
 const optColumnList = optional(columnList);
 
@@ -6241,9 +6281,9 @@ const nullsTreatment = seq(skip(kw("nulls")), field("not", optional(kw("not"))),
 const parseNullsTreatment = (ctx: ParseContext<SqlTokenType>): NullsTreatment | null =>
   ctx.is("ident", "nulls") ? ctx.parse(nullsTreatment) : null;
 
-// A parenthesised list of at least one column, as PG's columnList: unlike
-// the shared `columnList`, an empty `()` is a syntax error. INCLUDE and the
-// ON DELETE SET NULL / SET DEFAULT list read it.
+// A parenthesised list of at least one column, as PG's columnList, read with
+// `sepBy`: a constraint's INCLUDE, the ON DELETE SET NULL / SET DEFAULT list
+// and a RECURSIVE view's column list read it.
 const nonEmptyColumnNames = sepBy(nameWord, P(","));
 
 function parseColumnNames(ctx: ParseContext<SqlTokenType>): string[] {
@@ -6259,18 +6299,9 @@ function parseColumnNames(ctx: ParseContext<SqlTokenType>): string[] {
 // constraint nothing else may follow with `include`.
 function parseIndexParams(ctx: ParseContext<SqlTokenType>, level: "column" | "table"): IndexParams {
   const include = level === "table" && ctx.eat("ident", "include") !== null ? parseColumnNames(ctx) : null;
-  const options = ctx.eat("ident", "with") !== null ? ctx.parse(relationOptions) : null;
   // PG reads these as a plain definition list, not reloptions, so an option
-  // has no `namespace.` prefix here, though relationOptions, which other lists
-  // share, accepts one. Its other leniencies (a missing `=`, list values) stay.
-  const namespaced = options?.find((option) => option.namespace !== undefined);
-  if (namespaced !== undefined) {
-    return ctx.croak(
-      `a constraint's index parameters take no namespace, but found "${namespaced.namespace}.${namespaced.name}"`,
-      namespaced.span.start,
-      namespaced.span.end,
-    );
-  }
+  // has no `namespace.` prefix here; this list names the one it finds.
+  const options = ctx.eat("ident", "with") !== null ? ctx.parse(constraintOptions) : null;
   let indexTablespace: string | null = null;
   if (ctx.is("ident", "using")) {
     ctx.parse(kwseq("using", "index", "tablespace"));
@@ -6725,24 +6756,22 @@ function parseWithData(ctx: ParseContext<SqlTokenType>): boolean | null {
   return true;
 }
 
-// `([namespace.]name [[=] value], …)` — PG's generic option list: the storage
-// parameters of `CREATE TABLE … WITH (…)`, and the same shape its index, view,
-// COPY, EXPLAIN, ALTER TABLE SET/RESET and partition-bound options take, which
-// is why it is a shared rule rather than local to CREATE TABLE. Both halves of
-// the value are optional: a bare name is a boolean option set to true
-// (`security_barrier`), and the `=` may be left out (`MODULUS 4`, `FORMAT csv`).
-// That makes `WITH (fillfactor 70)` legal here although PG's reloption grammar
-// wants the `=`; one shape for every list is the trade. The same goes for the
-// `toast.` namespace, which only reloptions take, and for COPY's `*` and list
-// values. (RESET's values-free form is PG's to police too: its grammar takes the
-// same list and rejects a value only in analysis.) A constraint's index
-// parameters refuse the namespace afterwards (see parseIndexParams).
+// `(name [value], …)` — PG's option lists, one reader for all of them, told by
+// a kind (OPT_* below) which shape its PG list has: reloptions (the storage
+// parameters of `CREATE TABLE … WITH (…)`, index, view and tablespace options,
+// ALTER … SET / RESET) take a `toast.` namespace and need `=` before a value;
+// definition lists (publications, subscriptions, a constraint's index
+// parameters) the same without the namespace; utility options (EXPLAIN,
+// VACUUM, …) and COPY's take no `=`; only COPY's take a bare `*` and a list of
+// words. A bare name is a boolean option set to true (`security_barrier`).
+// RESET's values-free form is PG's to police too: its grammar takes the same
+// list and rejects a value only in analysis, which parseResetOptions does.
 //
 // Option names are PG's ColLabel, so a reserved word is a name here too
 // (`EXPLAIN (ANALYZE)`, COPY's `NULL '…'`). A word value may also be reserved
 // (`= on`), and `true`/`false` are read as booleans, as they are everywhere.
 // A list whose entries are not parenthesised (CREATE DATABASE's `WITH OWNER = x
-// TEMPLATE t0`) can reuse `relationOption`, the single entry — all but its
+// TEMPLATE t0`) reads one entry at a time with `optionEntry` — all but its
 // two-word `CONNECTION LIMIT`, which PG's grammar special-cases too.
 function optionName(ctx: ParseContext<SqlTokenType>): string {
   const tok = ctx.peek();
@@ -6778,15 +6807,34 @@ function optionScalar(ctx: ParseContext<SqlTokenType>): RelationOptionScalar {
   return ctx.croak(`Expected an option value but found ${describeFound(tok)}`);
 }
 
-function optionValue(ctx: ParseContext<SqlTokenType>): RelationOptionValue {
+// Which list an entry belongs to, as flags. PG has a list nonterminal per
+// kind: reloptions take a `namespace.` and need `=` before a value; definition
+// lists (publications, subscriptions, a constraint's index parameters) the
+// same without the namespace; utility options (VACUUM, EXPLAIN, …) and COPY's
+// forbid the `=`; only COPY takes `*` without one and a list of words. A
+// database option keeps the loosest shape.
+const OPT_NS = 1;
+const OPT_EQ = 2;
+const OPT_NO_EQ = 4;
+const OPT_STAR = 8;
+const OPT_LIST = 16;
+const OPT_WORD_LIST = 32;
+const OPT_CONSTRAINT = 64;
+const DEFINITION = OPT_EQ | OPT_STAR;
+
+function optionValue(ctx: ParseContext<SqlTokenType>, kind: number): RelationOptionValue {
   const start = ctx.position();
-  if (ctx.is("op", "*")) {
+  if (kind & OPT_STAR && ctx.is("op", "*")) {
     ctx.next();
     return { kind: "star", table: null, span: ctx.spanFrom(start) };
   }
-  if (ctx.eat("punc", "(") !== null) {
+  if (kind & (OPT_LIST | OPT_WORD_LIST) && ctx.eat("punc", "(") !== null) {
     const items: RelationOptionScalar[] = [];
     do {
+      // COPY's list items are PG's opt_boolean_or_string: no numbers.
+      if (kind & OPT_WORD_LIST && !ctx.is("ident") && !ctx.is("qident") && !ctx.is("string")) {
+        croakExpected(ctx, "a word or string");
+      }
       items.push(optionScalar(ctx));
     } while (ctx.eat("punc", ",") !== null);
     expectClose(ctx);
@@ -6795,33 +6843,50 @@ function optionValue(ctx: ParseContext<SqlTokenType>): RelationOptionValue {
   return optionScalar(ctx);
 }
 
-const relationOption = custom<RelationOption, SqlTokenType>(
-  (ctx) => {
-    const start = ctx.position();
-    const first = optionName(ctx);
-    const namespace = ctx.eat("punc", ".") !== null ? first : null;
-    const name = namespace !== null ? optionName(ctx) : first;
-    // With `=` a value must follow; without it, one does unless the entry ends.
-    const hasEq = ctx.eat("op", "=") !== null;
-    const value = hasEq || !(ctx.is("punc", ",") || ctx.is("punc", ")")) ? optionValue(ctx) : null;
-    return { ...(namespace !== null && { namespace }), name, value, span: ctx.spanFrom(start) };
-  },
-  { expected: "an option name", first: [{ type: "ident" }, { type: "qident" }] },
-);
+function optionEntry(ctx: ParseContext<SqlTokenType>, kind: number): RelationOption {
+  const start = ctx.position();
+  const first = optionName(ctx);
+  let namespace: string | null = null;
+  let name = first;
+  if (kind & (OPT_NS | OPT_CONSTRAINT) && ctx.eat("punc", ".") !== null) {
+    namespace = first;
+    name = optionName(ctx);
+    if (kind & OPT_CONSTRAINT) {
+      ctx.croak(
+        `a constraint's index parameters take no namespace, but found "${first}.${name}"`,
+        start,
+        ctx.lastEnd(),
+      );
+    }
+  }
+  // With `=` a value must follow; without it, one does unless the entry ends
+  // (and a list that needs the `=` ends there).
+  const hasEq = !(kind & OPT_NO_EQ) && ctx.eat("op", "=") !== null;
+  const ends = ctx.is("punc", ",") || ctx.is("punc", ")");
+  if (!hasEq && !ends && kind & OPT_EQ) croakExpected(ctx, `"=", "," or ")"`);
+  const value = hasEq || !ends ? optionValue(ctx, kind) : null;
+  return { ...(namespace !== null && { namespace }), name, value, span: ctx.spanFrom(start) };
+}
 
-const relationOptions = custom<RelationOption[], SqlTokenType>(
-  (ctx) => {
-    if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
-    ctx.next(); // "("
-    const options: RelationOption[] = [];
-    do {
-      options.push(ctx.parse(relationOption));
-    } while (ctx.eat("punc", ",") !== null);
-    expectClose(ctx);
-    return options;
-  },
-  { expected: '"("', first: [{ type: "punc", value: "(" }] },
-);
+const optionList = (kind: number) =>
+  custom<RelationOption[], SqlTokenType>(
+    (ctx) => {
+      if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
+      ctx.next(); // "("
+      const options: RelationOption[] = [];
+      do {
+        options.push(optionEntry(ctx, kind));
+      } while (ctx.eat("punc", ",") !== null);
+      expectClose(ctx);
+      return options;
+    },
+    { expected: '"("', first: [{ type: "punc", value: "(" }] },
+  );
+const relationOptions = optionList(OPT_NS | DEFINITION);
+const definitionOptions = optionList(DEFINITION);
+const utilityOptions = optionList(OPT_NO_EQ);
+const copyOptions = optionList(OPT_NO_EQ | OPT_STAR | OPT_WORD_LIST);
+const constraintOptions = optionList(DEFINITION | OPT_CONSTRAINT);
 
 // The storage clauses, in the fixed order PG's CreateStmt gives them: `[USING
 // method] [WITH (option, …) | WITHOUT OIDS] [ON COMMIT {PRESERVE ROWS | DELETE
@@ -6940,6 +7005,7 @@ function isBareFuncExpr(expr: Expr, castCall: boolean): boolean {
 // ON CONFLICT's arbiter elements share this reader, under their own `what`.
 function partitionKey(ctx: ParseContext<SqlTokenType>, what = "a partition key"): PartitionKey {
   const start = ctx.position();
+  elementLead = ctx.peek();
   let expr: Expr;
   let collate: string[] | null = null;
   if (ctx.is("punc", "(")) {
@@ -7008,41 +7074,46 @@ function rangeDatums(ctx: ParseContext<SqlTokenType>): PartitionRangeDatum[] {
   return datums;
 }
 
-// `WITH (MODULUS n, REMAINDER m)` — read as a generic option list, then held to
-// what PG's PartitionBoundSpec action enforces for a hash bound: both names,
-// each once, nothing else. The value checks, `remainder < modulus` among them, are PG's
-// analysis-time ones; with no analysis pass, this is the only place they can be
-// made. PG takes each value as an unsigned int4 literal; only each number's
-// `value` is checked here, so `4.0` and `4e0` pass for 4, but the int4 range holds.
+// `WITH (MODULUS n, REMAINDER m)` — PG's hash_partbound: each entry a name and
+// an unsigned integer constant (Iconst, so no sign, fraction or exponent),
+// held to what PG's PartitionBoundSpec action enforces: both names, each once,
+// nothing else. The value checks, `remainder < modulus` among them, are PG's
+// analysis-time ones; with no analysis pass, this is the only place they can
+// be made.
 const INT4_MAX = 2 ** 31 - 1;
 
 function hashBound(ctx: ParseContext<SqlTokenType>, start: Position): PartitionBound {
-  const options = ctx.parse(relationOptions);
+  if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
+  ctx.next(); // "("
   const seen: { modulus?: number; remainder?: number } = {};
-  for (const opt of options) {
-    const label = opt.namespace !== undefined ? `${opt.namespace}.${opt.name}` : opt.name;
-    if (opt.namespace !== undefined || (opt.name !== "modulus" && opt.name !== "remainder")) {
-      return ctx.croak(`unrecognized hash partition bound specification "${label}"`, opt.span.start, opt.span.end);
+  do {
+    const entry = ctx.position();
+    const name = optionName(ctx);
+    if (name !== "modulus" && name !== "remainder") {
+      return ctx.croak(`unrecognized hash partition bound specification "${name}"`, entry, ctx.lastEnd());
     }
-    if (seen[opt.name] !== undefined) {
-      return ctx.croak(`${opt.name} for hash partition provided more than once`, opt.span.start, opt.span.end);
+    if (seen[name] !== undefined) {
+      return ctx.croak(`${name} for hash partition provided more than once`, entry, ctx.lastEnd());
     }
-    const value = opt.value?.kind === "number" ? opt.value.value : null;
+    const tok = ctx.peek();
     // What stands in for PG's Iconst syntax is checked here, in source order;
     // a zero modulus is an analysis-time error, so it waits for the loop's end.
-    if (value === null || !Number.isInteger(value) || value < 0) {
-      const bound = opt.name === "modulus" ? "greater than zero" : "greater than or equal to zero";
+    if (tok?.type !== "number" || !INTEGER_LITERAL.test(tok.value)) {
+      const bound = name === "modulus" ? "greater than zero" : "greater than or equal to zero";
       return ctx.croak(
-        `${opt.name} for hash partition must be an integer value ${bound}`,
-        opt.span.start,
-        opt.span.end,
+        `${name} for hash partition must be an integer value ${bound}`,
+        entry,
+        tok?.position.end ?? ctx.lastEnd(),
       );
     }
+    ctx.next();
+    const value = Number(tok.value);
     if (value > INT4_MAX) {
-      return ctx.croak(`${opt.name} for hash partition is out of range for type integer`, opt.span.start, opt.span.end);
+      return ctx.croak(`${name} for hash partition is out of range for type integer`, entry, ctx.lastEnd());
     }
-    seen[opt.name] = value + 0; // `-0` is 0
-  }
+    seen[name] = value;
+  } while (ctx.eat("punc", ",") !== null);
+  expectClose(ctx);
   for (const key of ["modulus", "remainder"] as const) {
     if (seen[key] === undefined) ctx.croak(`${key} for hash partition must be specified`, start, ctx.lastEnd());
   }
@@ -7275,6 +7346,7 @@ const nullsPosition = oneOf(kw("first"), kw("last")).map((n) => n.value as "firs
 // `(c) COLLATE "C"` is not.
 function parseElementExpr(ctx: ParseContext<SqlTokenType>): { expr: Expr; wholly: boolean } {
   let close: Position | null = null;
+  elementLead = ctx.peek();
   if (ctx.is("punc", "(")) {
     for (let i = 0, depth = 0; ; i++) {
       const t = ctx.peekAhead(i);
@@ -7331,6 +7403,16 @@ const indexColumn = custom<IndexColumn, SqlTokenType>(
 );
 const indexColumns = delimited(P("("), P(")"), P(","), indexColumn, { interleaved: true });
 
+const ifNotExistsWords = optional(attempt(kwseq("if", "not", "exists")));
+const optionalIndexName = optional(attempt(nameWord));
+const indexHead = custom<{ ifNotExists: boolean; name: string | null }, SqlTokenType>(
+  (ctx) => {
+    const ifNotExists = ctx.parse(ifNotExistsWords) !== null;
+    return { ifNotExists, name: ifNotExists ? ctx.parse(nameWord) : ctx.parse(optionalIndexName) };
+  },
+  { expected: nameWord.expected(), first: nameWord.first() },
+);
+
 const createIndexRest = seq(
   field(
     "unique",
@@ -7341,15 +7423,12 @@ const createIndexRest = seq(
     "concurrently",
     optional(kw("concurrently")).map((x) => x !== null),
   ),
-  // `IF NOT EXISTS` precedes the (still optional) index name. attempt() so a
-  // typo'd `IF NOT EXIST` backtracks to try a name/ON instead of hard-committing.
-  field(
-    "ifNotExists",
-    optional(attempt(kwseq("if", "not", "exists"))).map((x) => x !== null),
-  ),
-  // The index name is optional; `attempt` lets it backtrack when `on` follows
-  // instead (an `on` ident matches the type-only first set but is reserved).
-  field("name", optional(attempt(nameWord))),
+  // `IF NOT EXISTS` precedes the index name, which PG then requires; without
+  // it the name is optional. attempt() so a typo'd `IF NOT EXIST` backtracks to
+  // try a name/ON instead of hard-committing, and so an optional name
+  // backtracks when `on` follows (an `on` ident matches the type-only first set
+  // but is reserved).
+  field("head", indexHead),
   skip(kw("on")),
   // PG's relation_expr: `[ONLY] name [*]` or `ONLY (name)`. lazy() because the
   // rule is defined further down.
@@ -7371,7 +7450,19 @@ const createIndexRest = seq(
   field("where", optional(seq(skip(kw("where")), field("e", expression)).map((s) => s.e))),
 ).map(
   (
-    { unique, concurrently, ifNotExists, name, table, using, columns, include, nulls, options, tablespace, where },
+    {
+      unique,
+      concurrently,
+      head: { ifNotExists, name },
+      table,
+      using,
+      columns,
+      include,
+      nulls,
+      options,
+      tablespace,
+      where,
+    },
     span,
   ): Stmt => ({
     kind: "createIndex",
@@ -7615,17 +7706,16 @@ function parseRoleSpec(ctx: ParseContext<SqlTokenType>): RoleName {
   return tok?.type === "qident" && ROLE_KEYWORDS.has(name) ? { name: name as QuotedRole["name"], quoted: true } : name;
 }
 
-// One CREATE DATABASE option: the entry `relationOption` parses inside a
-// parenthesised `WITH (…)` list, or PG's two-word `CONNECTION LIMIT [=] n`,
-// which it cannot (see optionName). Reusing the entry takes its shape whole, so
-// the namespace form and the `*` and list values pass here too, as PG's grammar
-// would not have them; one shape for every list is the trade relationOption
-// already makes. So is a lone `CONNECTION = n`, read as an ordinary option
-// named `connection`. The list has no delimiter, so it runs while a name leads:
-// an unreserved word or a quoted one, as PG's own option names are IDENT bar a
-// few — and bar the words that lead ALTER DATABASE's other actions, which are
-// keywords to PG and never an option's name. OWNER is an option name, but never
-// before TO, which is reserved and so no value.
+// One CREATE DATABASE option: an `optionEntry` of the loosest kind, or PG's
+// two-word `CONNECTION LIMIT [=] n`, which it cannot read (see optionName). The
+// loose kind lets the namespace form and the `*` and list values pass here,
+// though PG's createdb_opt_item would not have them, and so does a lone
+// `CONNECTION = n`, read as an ordinary option named `connection`. The list has
+// no delimiter, so it runs while a name leads: an unreserved word or a quoted
+// one, as PG's own option names are IDENT bar a few — and bar the words that
+// lead ALTER DATABASE's other actions, which are keywords to PG and never an
+// option's name. OWNER is an option name, but never before TO, which is
+// reserved and so no value.
 export const DATABASE_ACTION_WORDS: ReadonlySet<string> = new Set(["rename", "set", "reset", "refresh"]);
 function isDatabaseOptionStart(ctx: ParseContext<SqlTokenType>): boolean {
   const tok = ctx.peek();
@@ -7640,7 +7730,7 @@ function parseDatabaseOption(ctx: ParseContext<SqlTokenType>): RelationOption {
     return croakExpected(ctx, `an option value`);
   }
   if (!(ctx.is("ident", "connection") && next?.type === "ident" && next.value === "limit")) {
-    return ctx.parse(relationOption);
+    return optionEntry(ctx, OPT_NS | OPT_STAR | OPT_LIST);
   }
   const start = ctx.position();
   ctx.parse(kwseq("connection", "limit"));
@@ -8793,6 +8883,11 @@ function parseAggregateSignature(ctx: ParseContext<SqlTokenType>, args = functio
     expectClose(ctx);
     return { star: true, args: [] };
   }
+  // PG's aggr_args has no empty `()`: an aggregate without arguments is `(*)`.
+  if (ctx.is("punc", "(") && isPuncToken(ctx.peekAhead(1), ")")) {
+    ctx.next(); // "("
+    croakExpected(ctx, `"*" or a function argument`);
+  }
   if (!hasOrderByAhead(ctx)) return { star: false, args: ctx.parse(args) };
   return parseOrderedSetSignature(ctx, args === functionArgs);
 }
@@ -8858,15 +8953,10 @@ const routineRef = custom<RoutineRef, SqlTokenType>(
 );
 
 // An aggregate name and its required `(*)` / `(type, …)` signature, which PG
-// never lets be empty: a zero-argument aggregate is spelled `(*)`.
+// never lets be empty (parseAggregateSignature refuses the `()`).
 const aggregateRef = custom<{ name: string[]; signature: DropSignature }, SqlTokenType>(
   (ctx) => {
     const name = ctx.parse(funcName);
-    const close = ctx.peekAhead(1);
-    if (ctx.is("punc", "(") && close?.type === "punc" && close.value === ")") {
-      ctx.next(); // "("
-      ctx.croak(`Expected "*" or a function argument but found ${describeFound(close)}`);
-    }
     return { name, signature: parseAggregateSignature(ctx, refFunctionArgs) };
   },
   { expected: "a name", first: [{ type: "ident" }, { type: "qident" }] },
@@ -9118,8 +9208,14 @@ const REPLACEABLE_CREATE: DispatchMap<Stmt, [Position, boolean]> = {
 // through a hand-written croak — hence the two derivations (see joinExpected).
 const PLAIN_CREATE_EXPECTED = joinExpected(PLAIN_CREATE);
 // The words that can lead an accepted target after OR REPLACE through
-// createUnmappedTarget are listed too.
-const REPLACEABLE_CREATE_EXPECTED = quoteList([...Object.keys(REPLACEABLE_CREATE), "recursive", ...TEMP_LEAD_WORDS]);
+// createUnmappedTarget are listed too. `materialized` is in REPLACEABLE_CREATE
+// only so that a plain CREATE MATERIALIZED VIEW spans from CREATE: PG has no
+// OR REPLACE for one, so it isn't listed, and createStmt refuses it.
+const REPLACEABLE_CREATE_EXPECTED = quoteList([
+  ...Object.keys(REPLACEABLE_CREATE).filter((word) => word !== "materialized"),
+  "recursive",
+  ...TEMP_LEAD_WORDS,
+]);
 
 // PLAIN_CREATE is only consulted once the lead word has missed
 // REPLACEABLE_CREATE, so a word in both would leave the plain target
@@ -9172,6 +9268,7 @@ const createStmt = custom<Stmt, SqlTokenType>(
     if (orReplace) ctx.parse(kwseq("or", "replace"));
     const special = createUnmappedTarget(ctx, start, orReplace);
     if (special !== null) return special;
+    if (orReplace && ctx.is("ident", "materialized")) return croakExpected(ctx, REPLACEABLE_CREATE_EXPECTED);
     const replaceable = lookup(REPLACEABLE_CREATE, ctx.peek());
     if (replaceable !== undefined) {
       ctx.next(); // the target's lead word
@@ -11178,12 +11275,10 @@ function alterPolicyRest(ctx: ParseContext<SqlTokenType>, start: Position): Stmt
   return { kind: "alterPolicy", name, table, ...parsePolicyClauses(ctx), span: ctx.spanFrom(start) };
 }
 
-// An optional `WITH (option, …)`, PG's opt_definition. It is read as a
-// relation's options are, so what PG's definition lacks (the `ns.name` form, an
-// entry with a value but no `=`, a list value) passes here too: the
-// one-shape-for-every-list trade relationOption already makes.
+// An optional `WITH (option, …)`, PG's opt_definition: `name [= value]`, with
+// no namespace and no list value (definitionOptions).
 function parseOptDefinition(ctx: ParseContext<SqlTokenType>): { options?: RelationOption[] } {
-  return ctx.eat("ident", "with") !== null ? { options: ctx.parse(relationOptions) } : {};
+  return ctx.eat("ident", "with") !== null ? { options: ctx.parse(definitionOptions) } : {};
 }
 
 // A publication's `object, …`. The first entry must say TABLE or TABLES IN
@@ -11211,8 +11306,7 @@ function parsePublicationObjects(ctx: ParseContext<SqlTokenType>, others: readon
 
 // `[ONLY] t [*] [(cols)] [WHERE (expr)]`. PG takes CURRENT_SCHEMA for no table
 // name, so an unquoted one is refused here, after ONLY or `ONLY (` too, though
-// it is a name elsewhere. The column list may not be empty, as in PG; the
-// shared columnList takes `()`, so that is checked here.
+// it is a name elsewhere. The column list may not be empty, as in PG.
 function parsePublicationTable(ctx: ParseContext<SqlTokenType>): PublicationObject {
   let at = 0;
   if (ctx.is("ident", "only")) at = isPuncToken(ctx.peekAhead(1), "(") ? 2 : 1;
@@ -11222,13 +11316,7 @@ function parsePublicationTable(ctx: ParseContext<SqlTokenType>): PublicationObje
   }
   const { name, only } = ctx.parse(relationExpr);
   const table: PublicationObject = { kind: "table", name, ...(only && { only: true }) };
-  if (ctx.is("punc", "(")) {
-    const close = ctx.peekAhead(1);
-    if (close !== null && isPuncToken(close, ")")) {
-      ctx.croak(`Expected a name but found ${describeFound(close)}`, close.position.start, close.position.end);
-    }
-    table.columns = ctx.parse(columnList);
-  }
+  if (ctx.is("punc", "(")) table.columns = ctx.parse(columnList);
   if (ctx.eat("ident", "where") !== null) table.where = ctx.parse(parenExpr);
   return table;
 }
@@ -11266,7 +11354,7 @@ const PUBLICATION_ACTIONS: DispatchMap<AlterPublicationAction | AlterRenameTo | 
   set: {
     parse: (ctx) => {
       ctx.next(); // SET
-      if (ctx.is("punc", "(")) return { kind: "setOptions", options: ctx.parse(relationOptions) };
+      if (ctx.is("punc", "(")) return { kind: "setOptions", options: ctx.parse(definitionOptions) };
       return { kind: "set", objects: parsePublicationObjects(ctx, ["("]) };
     },
   },
@@ -11324,7 +11412,7 @@ const SUBSCRIPTION_ACTIONS: DispatchMap<AlterSubscriptionAction | AlterRenameTo 
   set: {
     parse: (ctx) => {
       ctx.next(); // SET
-      if (ctx.is("punc", "(")) return { kind: "setOptions", options: ctx.parse(relationOptions) };
+      if (ctx.is("punc", "(")) return { kind: "setOptions", options: ctx.parse(definitionOptions) };
       if (ctx.eat("ident", "publication") === null) {
         croakExpected(ctx, `"(" or "publication"`);
       }
@@ -11364,7 +11452,7 @@ const SUBSCRIPTION_ACTIONS: DispatchMap<AlterSubscriptionAction | AlterRenameTo 
   skip: {
     parse: (ctx) => {
       ctx.next(); // SKIP
-      return { kind: "skip", options: ctx.parse(relationOptions) };
+      return { kind: "skip", options: ctx.parse(definitionOptions) };
     },
   },
   rename: { parse: parseRenameTo },
@@ -11555,6 +11643,7 @@ function parseStatsParam(ctx: ParseContext<SqlTokenType>): { expr: Expr; parens?
   }
   const start = ctx.position();
   const castCall = ctx.is("ident", "cast");
+  elementLead = ctx.peek();
   const expr = ctx.parse(expression);
   if (isBareFuncExpr(expr, castCall)) return { expr };
   const message = "A statistics expression other than a column or a function call must be parenthesised";
@@ -13398,7 +13487,7 @@ const setTarget = custom<SetTarget, SqlTokenType>(
   { expected: nameWord.expected(), first: nameWord.first() },
 );
 // A column list of set targets, for INSERT and MERGE's INSERT: a local rule, as
-// the shared `columnList` serves DDL too, where a name takes no steps. Unlike
+// the shared `columnList` serves DDL too, where a name takes no steps. Like
 // columnList's, the list may not be empty: PG's insert_column_list.
 const insertColumnList = seq(skip(punc("(")), field("items", sepBy(setTarget, P(","))), skip(punc(")"))).map(
   (s) => s.items,
@@ -13513,14 +13602,15 @@ function whereFields(clause: WhereOrCurrent | null): { where: Expr | null; curre
 }
 
 // One grouping element inside ROLLUP/CUBE/GROUPING SETS: a parenthesised column
-// group `( a, b )` (possibly the empty `()`) or a bare expression (→ `[expr]`).
-// A `(` starts a group only when its `)` ends the element: `(a) + b` is one
-// expression, as in PostgreSQL.
-function parseGroupingElement(ctx: ParseContext<SqlTokenType>): Expr[] {
+// group `( a, b )` (the empty `()` only in GROUPING SETS, as PG's ROLLUP and
+// CUBE take an expr_list) or a bare expression (→ `[expr]`). A `(` starts a
+// group only when its `)` ends the element: `(a) + b` is one expression, as in
+// PostgreSQL.
+function parseGroupingElement(ctx: ParseContext<SqlTokenType>, sets: boolean): Expr[] {
   if (ctx.is("punc", "(") && parenEndsElement(ctx)) {
     ctx.next(); // "("
     const exprs: Expr[] = [];
-    if (!ctx.is("punc", ")")) {
+    if (!(sets && ctx.is("punc", ")"))) {
       exprs.push(ctx.parse(expression));
       while (ctx.eat("punc", ",") !== null) exprs.push(ctx.parse(expression));
     }
@@ -13578,7 +13668,7 @@ function parseGroupingList(ctx: ParseContext<SqlTokenType>, sets = false): (Expr
   if (!ctx.is("punc", "(")) croakExpected(ctx, `"("`);
   ctx.next(); // "("
   const elements: (Expr[] | NestedElement)[] = [];
-  do elements.push((sets && parseGroupingConstruct(ctx)) || parseGroupingElement(ctx));
+  do elements.push((sets && parseGroupingConstruct(ctx)) || parseGroupingElement(ctx, sets));
   while (ctx.eat("punc", ",") !== null);
   expectClose(ctx);
   return elements;
@@ -13779,6 +13869,8 @@ function parseLimitClause(ctx: ParseContext<SqlTokenType>): NonNullable<QueryTai
     croakExpected(ctx, `"first" or "next"`);
   }
   const countStart = ctx.position();
+  // PG's count here is a c_expr, where `operator (` is a call (see elementLead).
+  elementLead = ctx.peek();
   let value: Expr | null = ctx.is("ident", ["row", "rows"]) ? null : ctx.parse(expression);
   if (ctx.eat("ident", ["row", "rows"]) === null) {
     croakExpected(ctx, `"row" or "rows"`);
@@ -13961,7 +14053,7 @@ function parseTableSample(ctx: ParseContext<SqlTokenType>): TableSample {
 
 // `[AS] alias [(column, …)]` — PG's `alias_clause`. The column list is read only
 // once an alias has been read: PG's grammar has no alias-less spelling of it,
-// and a bare `t (a, b)` is a table-function call (see tableRef). Unlike the
+// and a bare `t (a, b)` is a table-function call (see tableRef). As with the
 // shared `columnList`, the list must name at least one column, as PG's does.
 const aliasColumns = sepBy(nameWord, P(","));
 function parseAliasClause(ctx: ParseContext<SqlTokenType>): { alias: string | null; columns: string[] | null } {
@@ -15197,10 +15289,9 @@ const executeStmt = custom<Stmt, SqlTokenType>(
 //
 // The lead words are matched by value. `analyze` (and `analyse`) is reserved
 // already, as in PG; `explain` and `vacuum` stay names everywhere but a
-// statement's head. The parenthesised options are relationOptions as it stands:
-// PG's utility option list is `name [value]`, a shape that rule takes (along
-// with the `=`, the `namespace.` prefix and the `*` and list values this list
-// does not need, the trade that rule's comment describes).
+// statement's head. The parenthesised options are PG's utility option list,
+// `name [value]`, read by utilityOptions: no `=`, no namespace, no `*` or list
+// value.
 
 // The unparenthesised flags, in PG's fixed order: each a set of spellings, read
 // at most once, as a bare option. `verbose` and `freeze` are names elsewhere,
@@ -15219,7 +15310,7 @@ function legacyFlags(ctx: ParseContext<SqlTokenType>, flags: readonly (readonly 
 }
 
 const ANALYZE_WORDS = ["analyze", "analyse"] as const;
-// The column list may not be empty, unlike columnList's: PG's `opt_name_list`.
+// The column list may not be empty, as columnList's may not: PG's `opt_name_list`.
 const targetColumns = sepBy(nameWord, P(","));
 const maintenanceTarget = custom<MaintenanceTarget, SqlTokenType>(
   (ctx) => ({ name: ctx.parse(qualName), columns: optParenList(ctx, targetColumns) }),
@@ -15239,7 +15330,7 @@ function atStatementEnd(ctx: ParseContext<SqlTokenType>): boolean {
 // quoted one, or one past the first target, is a name.
 function maintenanceTail(ctx: ParseContext<SqlTokenType>, flags: readonly (readonly string[])[]) {
   const parenthesised = ctx.is("punc", "(");
-  const options = parenthesised ? ctx.parse(relationOptions) : legacyFlags(ctx, flags);
+  const options = parenthesised ? ctx.parse(utilityOptions) : legacyFlags(ctx, flags);
   const tok = ctx.peek();
   if (!parenthesised && tok?.type === "ident" && flags.some((spellings) => spellings.includes(tok.value))) {
     return ctx.croak(`Expected a name but found ${describeFound(tok)}`);
@@ -15298,7 +15389,7 @@ const clusterStmt = custom<Stmt, SqlTokenType>(
     const start = ctx.position();
     ctx.parse(kw("cluster"));
     const parenthesised = ctx.is("punc", "(");
-    const options = parenthesised ? ctx.parse(relationOptions) : legacyFlags(ctx, [["verbose"]]);
+    const options = parenthesised ? ctx.parse(utilityOptions) : legacyFlags(ctx, [["verbose"]]);
     if (atStatementEnd(ctx)) return { kind: "cluster", options, span: ctx.spanFrom(start) };
     const name = flagFreeName(ctx, qualName);
     // The pre-8.3 `index ON table`, which only the unparenthesised form takes.
@@ -15317,7 +15408,7 @@ const reindexStmt = custom<Stmt, SqlTokenType>(
   (ctx) => {
     const start = ctx.position();
     ctx.parse(kw("reindex"));
-    const options = ctx.is("punc", "(") ? ctx.parse(relationOptions) : [];
+    const options = ctx.is("punc", "(") ? ctx.parse(utilityOptions) : [];
     const tok = ctx.peek();
     const target = REINDEX_TARGETS.find((t) => tok?.type === "ident" && tok.value === t);
     if (target === undefined) {
@@ -15384,7 +15475,7 @@ const explainStmt = custom<Stmt, SqlTokenType>(
     ctx.parse(kw("explain"));
     const options =
       ctx.is("punc", "(") && !opensQuery(peekOrReport(ctx, 1))
-        ? ctx.parse(relationOptions)
+        ? ctx.parse(utilityOptions)
         : legacyFlags(ctx, [ANALYZE_WORDS, ["verbose"]]);
     const statement = explainable(ctx);
     return { kind: "explain", options, statement, span: ctx.spanFrom(start) };
@@ -15589,7 +15680,7 @@ const closeStmt = custom<Stmt, SqlTokenType>(
 // --- COPY ---
 //
 // `copy`, `program`, `stdin` and `stdout` stay UNRESERVED, matched by value; so
-// do the option names, which relationOptions reads as any word. A `(` straight
+// do the option names, which copyOptions reads as any word. A `(` straight
 // after COPY opens a query (PG has no parenthesised table name here); the query
 // goes through dmlStatement, as PREPARE's body does.
 //
@@ -15729,7 +15820,7 @@ const copyStmt = custom<Stmt, SqlTokenType>(
       legacy = true;
     }
     const hasWith = ctx.eat("ident", "with") !== null;
-    if (ctx.is("punc", "(")) options.push(...ctx.parse(relationOptions));
+    if (ctx.is("punc", "(")) options.push(...ctx.parse(copyOptions));
     else if (hasWith || isLegacyCopyWord(ctx.peek())) {
       // A modern option without its parentheses lands here: point at them.
       const tok = ctx.peek();

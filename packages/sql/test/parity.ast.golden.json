@@ -13695,7 +13695,7 @@
     ]
   },
   {
-    "source": "CREATE TABLE t (id int) WITH (fillfactor = 70, autovacuum_enabled, x -1, y = 'z') ON COMMIT DELETE ROWS TABLESPACE ts;",
+    "source": "CREATE TABLE t (id int) WITH (fillfactor = 70, autovacuum_enabled, x = -1, y = 'z') ON COMMIT DELETE ROWS TABLESPACE ts;",
     "ast": [
       {
         "kind": "createTable",
@@ -13787,11 +13787,11 @@
               "span": {
                 "start": {
                   "row": 1,
-                  "col": 69
+                  "col": 71
                 },
                 "end": {
                   "row": 1,
-                  "col": 71
+                  "col": 73
                 }
               }
             },
@@ -13802,7 +13802,7 @@
               },
               "end": {
                 "row": 1,
-                "col": 71
+                "col": 73
               }
             }
           },
@@ -13814,22 +13814,22 @@
               "span": {
                 "start": {
                   "row": 1,
-                  "col": 78
+                  "col": 80
                 },
                 "end": {
                   "row": 1,
-                  "col": 79
+                  "col": 81
                 }
               }
             },
             "span": {
               "start": {
                 "row": 1,
-                "col": 73
+                "col": 75
               },
               "end": {
                 "row": 1,
-                "col": 79
+                "col": 81
               }
             }
           }
@@ -13843,14 +13843,14 @@
           },
           "end": {
             "row": 1,
-            "col": 117
+            "col": 119
           }
         }
       }
     ]
   },
   {
-    "source": "CREATE TABLE t (id int) WITH (toast.autovacuum_enabled = false, force_quote *, force_null (a, 'b'));",
+    "source": "CREATE TABLE t (id int) WITH (toast.autovacuum_enabled = false, force_quote = *, force_null);",
     "ast": [
       {
         "kind": "createTable",
@@ -13929,11 +13929,11 @@
               "span": {
                 "start": {
                   "row": 1,
-                  "col": 76
+                  "col": 78
                 },
                 "end": {
                   "row": 1,
-                  "col": 77
+                  "col": 79
                 }
               }
             },
@@ -13944,65 +13944,21 @@
               },
               "end": {
                 "row": 1,
-                "col": 77
+                "col": 79
               }
             }
           },
           {
             "name": "force_null",
-            "value": {
-              "kind": "optionList",
-              "items": [
-                {
-                  "kind": "name",
-                  "parts": [
-                    "a"
-                  ],
-                  "span": {
-                    "start": {
-                      "row": 1,
-                      "col": 91
-                    },
-                    "end": {
-                      "row": 1,
-                      "col": 92
-                    }
-                  }
-                },
-                {
-                  "kind": "string",
-                  "value": "b",
-                  "span": {
-                    "start": {
-                      "row": 1,
-                      "col": 95
-                    },
-                    "end": {
-                      "row": 1,
-                      "col": 96
-                    }
-                  }
-                }
-              ],
-              "span": {
-                "start": {
-                  "row": 1,
-                  "col": 90
-                },
-                "end": {
-                  "row": 1,
-                  "col": 98
-                }
-              }
-            },
+            "value": null,
             "span": {
               "start": {
                 "row": 1,
-                "col": 79
+                "col": 81
               },
               "end": {
                 "row": 1,
-                "col": 98
+                "col": 91
               }
             }
           }
@@ -14014,7 +13970,7 @@
           },
           "end": {
             "row": 1,
-            "col": 99
+            "col": 92
           }
         }
       }
