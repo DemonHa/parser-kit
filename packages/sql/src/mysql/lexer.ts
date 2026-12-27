@@ -34,7 +34,8 @@ export type MysqlTokenType =
   | "uservar"
   | "sysvar"
   | "comment"
-  // A versioned comment's opening `/*!NNNNN` and its closing `*/`. Trivia, and
+  // A versioned comment's opening `/*!NNNNN`, a nested `/*!` inside one (a
+  // marker only: it doesn't push a mode), and its closing `*/`. Trivia, and
   // re-typed as `comment` in the parse stream (see `createMysqlLexer`).
   | "vopen"
   | "vnest"

@@ -49,7 +49,7 @@ internals and grammar-authoring gotchas.
   asks MySQL 8.4 and 8.0 about each (`pnpm oracle:mysql`) and pins the answers
   in `acceptance.golden.json`; `acceptance.test.ts` holds the rows to them and
   checks each row's lexer reading, without a server. A row's `expect` is
-  8.4's answer, `v80` records where 8.0 differs, and `lax` marks where this
+  what this package's reading of MySQL says 8.4 answers, `v80` records where 8.0 differs, and `lax` marks where this
   package is deliberately laxer. A lexer test marked `// oracle: <note>` is
   confirmed by the row with that note; `// server-check` marks a case stated
   from MySQL's manual or source until its row is added.
