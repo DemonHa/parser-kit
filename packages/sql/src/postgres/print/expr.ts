@@ -380,7 +380,8 @@ const chain = (e: Expr): Doc => {
     root.kind === "subquery";
   // A name root is a column reference, whether bare or parenthesised (before a
   // field step), unless it is one of the functions a lone unquoted name reads
-  // as (`current_schema`): parenthesised, it stays the function.
+  // as (`current_schema`): the parser gives those a sqlValueFunction node, so
+  // this is for a hand-built tree, and parenthesised it stays the function.
   const head =
     root.kind === "name"
       ? root.parts.length === 1 && QUOTED_NAMES.has(root.parts[0]!) && !root.quoted
@@ -566,7 +567,9 @@ export const printExpr: NodePrinter<Expr, "kind"> = definePrinter<Expr>()("kind"
   bool: (e) => kw(e.value ? "TRUE" : "FALSE"),
   null: () => kw("NULL"),
   // `current_schema`, `current_catalog` and `system_user` bare are PG's
-  // functions; quoted (`quoted` in the tree), columns.
+  // functions, which the parser gives a sqlValueFunction node: an unmarked name
+  // of them is a hand-built tree's, printed bare, and reads back as the
+  // function. Quoted (`quoted` in the tree), they are columns.
   name: (e) => (e.parts.length === 1 && QUOTED_NAMES.has(e.parts[0]!) && !e.quoted ? e.parts[0]! : qualified(e.parts)),
   param: (e) => `$${e.name}`,
   star: (e) => (e.table === null ? "*" : [qualified(e.table), ".*"]),

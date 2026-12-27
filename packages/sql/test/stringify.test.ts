@@ -271,10 +271,11 @@ describe("stringify on hand-built trees", () => {
     // A reserved-to-PG or function-only word is quoted as a column or table name.
     const names = 'SELECT "collation" FROM "similar";';
     expect(print(names)).toBe(names);
-    // The three PG reads as functions bare print bare only when they were
-    // written bare; the tree marks a quoted one, a column.
-    const valueFunctions = 'SELECT "system_user", current_schema FROM "current_catalog";';
-    expect(print(valueFunctions)).toBe(valueFunctions);
+    // The three PG reads as functions bare are value functions, printed upper
+    // case; the tree marks a quoted one, a column, which prints quoted.
+    expect(print('SELECT "system_user", current_schema FROM "current_catalog";')).toBe(
+      'SELECT "system_user", CURRENT_SCHEMA FROM "current_catalog";',
+    );
     // Quoted (marked) before a subscript or field step it prints as the column;
     // bare, PG's function, it is parenthesised, as bare `current_schema[1]` is
     // a syntax error to PG.
@@ -285,13 +286,13 @@ describe("stringify on hand-built trees", () => {
 
   it("writes a quoted spelling the tree marks as written", () => {
     const print = (sql: string) => stringify(postgres.parse(sql)[0]!);
+    expect(print('SELECT "system_user", system_user;')).toBe('SELECT "system_user", SYSTEM_USER;');
     for (const sql of [
       'GRANT SELECT ON TABLE t TO "current_user", CURRENT_USER, PUBLIC;',
       'ALTER TABLE t OWNER TO "session_user";',
       'DROP TYPE "int", int, "varchar";',
       "COMMENT ON TYPE \"int\" IS 'x';",
       'SELECT x::"varchar", x::"json", x::varchar;',
-      'SELECT "system_user", system_user;',
       'SELECT 1 FROM t GROUP BY GROUPING SETS ("rollup"(a), "cube"(b));',
       'RESET "all";',
       'SHOW "time zone";',
@@ -399,10 +400,14 @@ describe("stringify on hand-built trees", () => {
       'CREATE TABLE t (c text, EXCLUDE USING gist ((c COLLATE "C") WITH =));',
       "CREATE STATISTICS ON (a::int), (b) FROM t;",
       "SELECT 1 FROM t GROUP BY GROUPING SETS ((rollup(a)), ROLLUP (b));",
-      'SELECT (current_schema)[1], (current_catalog).f, "current_schema"[1];',
     ]) {
       expect(print(sql)).toBe(sql);
     }
+    // Bare, the function, upper case, keeps the parentheses PG needs before a
+    // subscript or field step.
+    expect(print('SELECT (current_schema)[1], (current_catalog).f, "current_schema"[1];')).toBe(
+      'SELECT (CURRENT_SCHEMA)[1], (CURRENT_CATALOG).f, "current_schema"[1];',
+    );
   });
 
   it("prints a hand-built tree's parens markers, and nothing without them", () => {

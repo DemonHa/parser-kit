@@ -10355,7 +10355,6 @@ describe("PostgreSQL policies, publications and subscriptions", () => {
   it("keeps the policy, publication and subscription words unreserved as names and aliases", () => {
     const words = [
       "policy permissive restrictive publication subscription connection refresh skip enable disable tables",
-      "current_schema",
     ]
       .join(" ")
       .split(" ");
@@ -16037,6 +16036,96 @@ describe("PostgreSQL 10a: rejecting what PostgreSQL 17's grammar rejects", () =>
   });
 });
 
+describe("PostgreSQL bare current_schema, current_catalog and system_user", () => {
+  const svf = (name: string) => ({ kind: "sqlValueFunction", name });
+  const exprOf = (sql: string) => stripSpans(firstStmt(sql) as any).columns[0].expr;
+  const print = (sql: string) => postgres.stringify(postgres.parse(sql)[0]!);
+
+  it("reads them bare as PostgreSQL's value functions", () => {
+    expect(
+      stripSpans(firstStmt("SELECT current_schema, current_catalog, system_user") as any).columns.map(
+        (c: any) => c.expr,
+      ),
+    ).toEqual([svf("current_schema"), svf("current_catalog"), svf("system_user")]);
+    // A bare subscript is over the function (PostgreSQL wants it parenthesised).
+    expect(exprOf("SELECT current_schema[1]")).toMatchObject({ kind: "subscript", base: svf("current_schema") });
+    expect(print("SELECT current_schema[1]")).toBe("SELECT (CURRENT_SCHEMA)[1];");
+  });
+
+  it("keeps calls, dotted names, quoted names, typed literals and SET values as they were", () => {
+    expect(exprOf("SELECT current_schema()")).toMatchObject({ kind: "call", name: ["current_schema"] });
+    expect(exprOf("SELECT current_schema.t")).toEqual({ kind: "name", parts: ["current_schema", "t"] });
+    expect(exprOf("SELECT x.current_schema")).toEqual({ kind: "name", parts: ["x", "current_schema"] });
+    expect(exprOf('SELECT "current_schema"')).toEqual({ kind: "name", parts: ["current_schema"], quoted: true });
+    expect(exprOf("SELECT current_schema 'x'")).toMatchObject({ kind: "typedLiteral" });
+    expect(stripSpans(firstStmt("SET x TO current_schema") as any).values[0]).toEqual({
+      kind: "name",
+      parts: ["current_schema"],
+    });
+    expect(stripSpans(firstStmt("ALTER ROLE r SET x TO current_schema") as any).action.values[0]).toEqual({
+      kind: "name",
+      parts: ["current_schema"],
+    });
+  });
+
+  it("reads them as functions in every expression position", () => {
+    expect(
+      stripSpans(firstStmt("CREATE TABLE t (a text DEFAULT current_schema)") as any).items[0].constraints[0].expr,
+    ).toEqual(svf("current_schema"));
+    expect(stripSpans(firstStmt("SELECT 1 FROM t WHERE a = current_catalog") as any).where.right).toEqual(
+      svf("current_catalog"),
+    );
+    expect(exprOf("SELECT f(system_user)").args[0]).toEqual(svf("system_user"));
+    expect(stripSpans(firstStmt("VALUES (current_catalog)") as any).rows[0][0]).toEqual(svf("current_catalog"));
+    expect(
+      stripSpans(firstStmt("CREATE TABLE p PARTITION OF t FOR VALUES FROM (current_schema) TO (MAXVALUE)") as any)
+        .partitionOf.bound.from[0],
+    ).toEqual(svf("current_schema"));
+  });
+
+  it("reads them as expression elements, bare or parenthesised, as PostgreSQL does", () => {
+    const conflict = (el: string) =>
+      stripSpans(firstStmt(`INSERT INTO t VALUES (1) ON CONFLICT (${el}) DO NOTHING`) as any).onConflict;
+    for (const el of ["current_schema", "(current_schema)"]) {
+      expect(conflict(el).target).toBeNull();
+      expect(conflict(el).inference.elements[0].expr).toEqual(svf("current_schema"));
+    }
+    for (const el of ["current_schema", "(current_schema)"]) {
+      expect(stripSpans(firstStmt(`CREATE INDEX ON t (${el})`) as any).columns[0]).toEqual({
+        expr: svf("current_schema"),
+      });
+      expect(
+        stripSpans(firstStmt(`CREATE TABLE t (a int, EXCLUDE (${el} WITH =))`) as any).items[1].elements[0].expr,
+      ).toEqual(svf("current_schema"));
+      expect(stripSpans(firstStmt(`CREATE STATISTICS s ON ${el}, b FROM t`) as any).on[0]).toEqual(
+        svf("current_schema"),
+      );
+    }
+    expect(
+      stripSpans(firstStmt("CREATE TABLE t (a int) PARTITION BY RANGE (current_schema)") as any).partitionBy.keys[0]
+        .expr,
+    ).toEqual(svf("current_schema"));
+    expect(print("INSERT INTO t VALUES (1) ON CONFLICT (current_schema) DO NOTHING")).toBe(
+      "INSERT INTO t VALUES (1) ON CONFLICT ((CURRENT_SCHEMA)) DO NOTHING;",
+    );
+    expect(print("CREATE INDEX ON t (current_schema)")).toBe("CREATE INDEX ON t ((CURRENT_SCHEMA));");
+  });
+
+  it("prints them upper case, and an unmarked hand-built name bare, which reads back as the function", () => {
+    expect(print("SELECT current_schema, current_catalog, system_user")).toBe(
+      "SELECT CURRENT_SCHEMA, CURRENT_CATALOG, SYSTEM_USER;",
+    );
+    const tree = firstStmt("SELECT a") as any;
+    const built = {
+      ...tree,
+      columns: [{ ...tree.columns[0], expr: { ...tree.columns[0].expr, parts: ["current_schema"] } }],
+    };
+    const printed = postgres.stringify(built);
+    expect(printed).toBe("SELECT current_schema;");
+    expect(exprOf(printed)).toEqual(svf("current_schema"));
+  });
+});
+
 describe("PostgreSQL psql \\copy rows", () => {
   const script = (text: string) => stripSpans(postgres.parseScript(text)) as Record<string, any>[];
   const meta = (args: string, data?: string) => ({
@@ -17775,7 +17864,8 @@ describe("PostgreSQL name quotedness markers", () => {
     const columns = stmt('SELECT "system_user", system_user, "current_catalog", "current_schema"[1], "users"').columns;
     expect(columns.map((c: any) => c.expr)).toMatchObject([
       { kind: "name", parts: ["system_user"], quoted: true },
-      { kind: "name", parts: ["system_user"] },
+      // Bare, PG's function.
+      { kind: "sqlValueFunction", name: "system_user" },
       { kind: "name", parts: ["current_catalog"], quoted: true },
       { kind: "subscript", base: { kind: "name", parts: ["current_schema"], quoted: true } },
       { kind: "name", parts: ["users"] },
