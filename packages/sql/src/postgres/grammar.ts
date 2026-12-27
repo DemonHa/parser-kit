@@ -11041,14 +11041,8 @@ function alterRoleRest(ctx: ParseContext<SqlTokenType>, start: Position, lead: "
 
 // PG's RoleSpec refuses the role name `none`, quoted or not (`public` it takes,
 // as PUBLIC): DROP ROLE's and ALTER GROUP's roles.
-function refuseNone(ctx: ParseContext<SqlTokenType>): void {
-  const tok = ctx.peek();
-  if ((tok?.type === "ident" || tok?.type === "qident") && tok.value === "none") {
-    ctx.croak('Role name "none" is reserved', ctx.position());
-  }
-}
 function parseRoleSpecNotNone(ctx: ParseContext<SqlTokenType>): RoleName {
-  refuseNone(ctx);
+  checkRoleName(ctx, ctx.peek(), ctx.position(), true);
   return parseRoleSpec(ctx);
 }
 
@@ -11102,10 +11096,16 @@ const roleDrop = (objectType: string): DropEntry => ({
 const roleNameText = (role: RoleName): string => (typeof role === "string" ? role : role.name);
 
 // PG reserves the role names `public` and `none`, quoted or not, wherever a
-// role is named rather than specified: RENAME's two names here.
-function checkRoleName(ctx: ParseContext<SqlTokenType>, tok: Token<SqlTokenType> | null, at: Position): void {
+// role is named rather than specified: RENAME's two names here. A RoleSpec
+// (`takesPublic`) refuses only `none`.
+function checkRoleName(
+  ctx: ParseContext<SqlTokenType>,
+  tok: Token<SqlTokenType> | null,
+  at: Position,
+  takesPublic = false,
+): void {
   const word = tok?.type === "ident" || tok?.type === "qident" ? tok.value : null;
-  if (word === "public" || word === "none") {
+  if ((word === "public" && !takesPublic) || word === "none") {
     ctx.croak(`Role name "${word}" is reserved`, at);
   }
 }
