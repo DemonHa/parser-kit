@@ -1,6 +1,6 @@
 import { createInputStream, ParseError, stripSpans } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
-import { postgres, type Stmt } from "../src/postgres/index";
+import { postgres, type ScriptItem, type Stmt } from "../src/postgres/index";
 // The parse lexers are grammar plumbing, not public API: tested from source.
 import { sqlParseLexer, sqlScriptParseLexer } from "../src/postgres/lexer";
 
@@ -15746,6 +15746,112 @@ describe("PostgreSQL psql scripts", () => {
 });
 
 // --- foreign data: wrappers, servers, user mappings, foreign tables ---
+
+describe("PostgreSQL psql \\copy rows", () => {
+  const script = (text: string) => stripSpans(postgres.parseScript(text)) as Record<string, any>[];
+  const meta = (args: string, data?: string) => ({
+    kind: "psqlMeta",
+    command: "copy",
+    args,
+    ...(data === undefined ? {} : { data }),
+  });
+  const one = firstStmt("SELECT 1;");
+  const SPAN = { start: { row: 1, col: 0 }, end: { row: 1, col: 0 } };
+
+  it("reads the rows after \\copy … from stdin as the meta-command's data", () => {
+    expect(script("\\copy t from stdin\n1\tx\n\\.\nSELECT 1;")).toEqual([meta("t from stdin", "1\tx\n"), one]);
+    const [item] = postgres.parseScript("\\copy t from stdin\n1\n\\.\n");
+    expect(item!.span).toEqual({ start: { row: 1, col: 0 }, end: { row: 1, col: 18 } });
+  });
+
+  it("takes the rows for every spelling psql reads them after", () => {
+    for (const line of [
+      "\\COPY t FROM STDIN",
+      '\\copy t (a, "b)") from stdin',
+      "\\copy s . t from stdin",
+      '\\copy "my ""t""" from stdin',
+      "\\copy binary t from stdin",
+      "\\copy t(a)from stdin",
+      "\\copy t from stdin;",
+      "\\copy t from stdin with (format csv)",
+      "\\copy from from stdin",
+      "\\copy t from stdout",
+      "\\copy t FROM STDOUT",
+    ]) {
+      expect(script(`${line}\n1\n\\.\nSELECT 1;`), line).toEqual([
+        { ...meta(line.slice(line.indexOf(" ") + 1)), command: line.slice(1, line.indexOf(" ")), data: "1\n" },
+        one,
+      ]);
+    }
+    expect(script("\\copy t from stdin\r\n1\r\n\\.\r\nSELECT 1;\r\n")).toEqual([meta("t from stdin", "1\r\n"), one]);
+  });
+
+  it("takes no rows where psql reads none from the script", () => {
+    for (const line of [
+      "\\copy t to stdout",
+      "\\copy t from 'stdin'",
+      "\\copy t from pstdin",
+      "\\copy t from pstdout",
+      "\\copy t from stdin_x",
+      "\\copy t to stdin",
+      "\\copy (select 1) to stdout",
+      "\\copy (select 1) from stdin",
+      "\\copy tfrom stdin",
+      "\\copyx t from stdin",
+      "\\copy a.b.c from stdin",
+      "\\connect db",
+    ]) {
+      const items = script(`${line}\nSELECT 1;`);
+      expect(items, line).toHaveLength(2);
+      expect("data" in items[0]!, line).toBe(false);
+      expect(items[1], line).toEqual(one);
+    }
+  });
+
+  it("reports rows with no \\. line, and resumes after a statement the \\copy ends", () => {
+    expect(() => postgres.parseScript("\\copy t from stdin\n1\n")).toThrow(
+      /COPY data is not terminated by a "\\\." line \(2:0\)/,
+    );
+    const partial = postgres.diagnoseScript("\\copy t from stdin\n1\n");
+    expect(stripSpans(partial.ast)).toEqual([meta("t from stdin", "1\n")]);
+    expect(partial.errors.map((e) => e.message)).toEqual(['COPY data is not terminated by a "\\." line (2:0)']);
+    const { ast, errors } = postgres.diagnoseScript("SELECT (1\n\\copy t from stdin\n1\n\\.\nSELECT 2;");
+    expect(errors).toHaveLength(1);
+    expect(stripSpans(ast)).toEqual([meta("t from stdin", "1\n"), firstStmt("SELECT 2;")]);
+  });
+
+  it("decides on a \\copy line in time linear in its length", () => {
+    for (const line of [
+      `\\copy t (${'"'.repeat(100_000)}`,
+      `\\copy ${'""'.repeat(50_000)}(`,
+      `\\copy (${"a".repeat(200_000)}`,
+      `\\copy "${"a".repeat(200_000)}`,
+    ]) {
+      const started = performance.now();
+      expect(script(`${line}\nSELECT 1;`)).toHaveLength(2);
+      expect(performance.now() - started).toBeLessThan(3000);
+    }
+  });
+
+  it("prints a \\copy's rows after it, and an empty block when it has none", () => {
+    const text = "\\copy t from stdin\n1\tx\n\\.\nSELECT 1;";
+    expect(postgres.stringifyScript(postgres.parseScript(text))).toBe(text);
+    const bare = (args: string): ScriptItem[] => [{ ...meta(args), span: SPAN } as ScriptItem];
+    expect(postgres.stringifyScript(bare("t from stdin"))).toBe("\\copy t from stdin\n\\.");
+    expect(postgres.stringifyScript(bare("t from stdout"))).toBe("\\copy t from stdout\n\\.");
+    expect(postgres.stringifyScript(bare("t to stdout"))).toBe("\\copy t to stdout");
+    const connect = { kind: "psqlMeta", command: "connect", args: "db", data: "1\n", span: SPAN } as ScriptItem;
+    expect(() => postgres.stringifyScript([connect])).toThrow("COPY data can only follow a COPY … FROM STDIN");
+    const early = { ...meta("t from stdin", "1\n\\.\n2\n"), span: SPAN } as ScriptItem;
+    expect(() => postgres.stringifyScript([early])).toThrow('COPY data holds a "\\." line, which would end it early');
+  });
+
+  it("formats a \\copy's rows in place, with the comments and blank line after them", () => {
+    expect(postgres.format("\\copy t from stdin\n1\t-- not a comment\n\\.\n\n-- after\nSELECT 1;")).toBe(
+      "\\copy t from stdin\n1\t-- not a comment\n\\.\n\n-- after\nSELECT 1;\n",
+    );
+  });
+});
 
 describe("PostgreSQL foreign data", () => {
   const fails = (text: string) => () => postgres.parse(text);

@@ -2096,11 +2096,15 @@ export type Copy = {
 // `postgres.parseScript` returns it. `command` is the name without its backslash, up
 // to the first space or backslash as psql reads it (`connect`, `.`, `dt+`);
 // `args` is the rest of the line, trimmed and unparsed — psql's own argument
-// syntax (quoting, `:var` interpolation, backticks) is not modelled.
+// syntax (quoting, `:var` interpolation, backticks) is not modelled. A
+// `\copy … from stdin` (or `from stdout`) line whose rows follow it gets
+// `data`, as `Copy.data`: the rows verbatim, the `\.` line excluded; the span
+// stays the line's own.
 export type PsqlMeta = {
   kind: "psqlMeta";
   command: string;
   args: string;
+  data?: string;
   span: Span;
 };
 
@@ -15854,7 +15858,17 @@ const reportCopyData = (ctx: ParseContext<SqlTokenType>, token: Token<SqlTokenTy
 const scriptItem = custom<ScriptItem | null, SqlTokenType>(
   (ctx) => {
     const meta = ctx.eat("psqlmeta");
-    if (meta !== null) return psqlMetaNode(ctx, meta);
+    if (meta !== null) {
+      const node = psqlMetaNode(ctx, meta);
+      // A `\copy … from stdin` line's rows (`psqlMetaNode` is null only for a
+      // bare `\`, which takes none).
+      const rows = ctx.eat("copydata");
+      if (rows !== null) {
+        node!.data = rows.value;
+        reportCopyData(ctx, rows);
+      }
+      return node;
+    }
     // Rows whose COPY failed to parse: diagnose() has reported the statement,
     // and the rows are no statement of their own.
     const orphan = ctx.eat("copydata");
@@ -15921,8 +15935,9 @@ export const postgresGrammar = defineGrammar({
 
 // `postgresGrammar` for whole psql scripts, pg_dump output included: the same
 // statements and options, plus meta-command lines (`psqlMeta` items) and COPY
-// rows (`Copy.data`). Recovery also resumes at a meta-command line, which ends
-// a statement left unfinished before it.
+// rows (`Copy.data`, and `PsqlMeta.data` after a `\copy … from stdin`).
+// Recovery also resumes at a meta-command line, which ends a statement left
+// unfinished before it.
 export const postgresScriptGrammar = defineGrammar({
   lexer: sqlScriptParseLexer,
   root: scriptRoot,

@@ -995,8 +995,8 @@ const withRoutineDepths = (tokens: TokenStream<SqlTokenType>): TokenStream<SqlTo
 // A `BEGIN ATOMIC … END` routine body is one statement, as psql keeps it: the
 // grammar reads the `;`s inside it, and the COPY tracking below nests with
 // psql's heuristic (except that a meta-command line, which ends an unfinished
-// statement here, ends the routine too). The rows of a `\copy … from stdin`
-// meta-command are not read; they lex as SQL.
+// statement here, ends the routine too). The rows after a `\copy … from
+// stdin` (or `from stdout`) meta-command are read as COPY's are.
 
 // A backslash is a meta-command where psql would run one on its own: between
 // statements (at the start of input, after a `;` or after another meta-command
@@ -1049,7 +1049,7 @@ const copyDataErrors = new WeakMap<Token<SqlTokenType>, ParseError>();
 export const copyDataError = (token: Token<SqlTokenType>): ParseError | undefined => copyDataErrors.get(token);
 
 // Read a COPY's inline data with the stream just past the `;` that ends its
-// statement. The data starts on the next line — only whitespace or a `--`
+// statement, or at the end of a `\copy` line. The data starts on the next line — only whitespace or a `--`
 // comment may follow the `;` — and runs to a line that is exactly `\.` (a
 // trailing `\r` allowed). The token's value is the rows verbatim, newlines
 // included and the terminator line excluded; its span runs from the first row
@@ -1110,18 +1110,30 @@ const readCopyData = (stream: InputStream): Token<SqlTokenType> => {
   return finish(stream.position());
 };
 
+// Whether a `\copy` meta-command line reads rows from the script after it, as
+// psql's parse_slash_copy reads one: the command in any case, an optional
+// `binary`, a table name (quoted or not) with at most one `.` part, an optional
+// column list, then `from stdin` or `from stdout` (unquoted, any case; both
+// read from the script). `\copy (query) …` never does: the server rejects
+// `COPY (query) FROM`. Each quoted run is `"[^"]*"`, so a line splits one way
+// only and a failing match stays linear in its length (SECURITY.md).
+export const copyMetaIn = (line: string): boolean =>
+  /^\\copy\s+(?:binary\s+)?(?:(?:"[^"]*")+|[^\s.,()"]+)(?:\s*\.\s*(?:(?:"[^"]*")+|[^\s.,()"]+))?\s*(?:\((?:"[^"]*"|[^")])*\)\s*)?(?<![^\s)"])from\s+std(?:in|out)(?![^\s;])/i.test(
+    line,
+  );
+
 // The script counterpart of `sqlParseLexer`: `sqlScriptLexer`'s tokens with
-// comments dropped, plus one `copydata` token after the `;` of every
-// `COPY … FROM STDIN`. Whether a statement is one is read off its tokens as
-// they are lexed — led by `copy`, with `stdin` as the word after its first
-// `from` or `to` outside parentheses. (psql itself waits for the server to
-// accept the COPY.) Deciding in the lexer takes the rows even when the
-// grammar rejects the statement, so recovery doesn't lex them as SQL — unless
-// the statement is too broken to show its location (`COPY FROM stdin`, an
-// unclosed parenthesis before it), where psql runs them as SQL as well. The
-// token after a `;` is only lexed once the parser asks for it, so the stream
-// is just past the `;` when the data is read; positions after the block come
-// from the same stream, so spans stay true.
+// comments dropped, plus one `copydata` token after the `;` of every `COPY …
+// FROM STDIN` and after every `\copy` line `copyMetaIn` accepts. Whether a
+// statement is one is read off its tokens as they are lexed — led by `copy`,
+// with `stdin` as the word after its first `from` or `to` outside parentheses.
+// (psql itself waits for the server to accept the COPY.) Deciding in the lexer
+// takes the rows even when the grammar rejects the statement, so recovery
+// doesn't lex them as SQL — unless the statement is too broken to show its
+// location (`COPY FROM stdin`, an unclosed parenthesis before it), where psql
+// runs them as SQL as well. The token after a `;` is only lexed once the parser
+// asks for it, so the stream is just past the `;` when the data is read;
+// positions after the block come from the same stream, so spans stay true.
 export const sqlScriptParseLexer: Lexer<SqlTokenType> = {
   labels: { ...sqlScriptLexer.labels, copydata: "COPY data" },
   tokenize: (input) => {
@@ -1149,7 +1161,10 @@ export const sqlScriptParseLexer: Lexer<SqlTokenType> = {
     };
     const track = (token: Token<SqlTokenType>) => {
       const inRoutine = routine.observe(token) > 0;
-      if (token.type === "psqlmeta") return endStatement();
+      if (token.type === "psqlmeta") {
+        dataPending = copyMetaIn(token.value);
+        return endStatement();
+      }
       // A rule's list `;` is inside parentheses: it doesn't end the statement either.
       const inRuleList = (ruleParenDepths.get(token) ?? 0) > 0;
       if (token.type === "punc" && token.value === ";" && !inRoutine && !inRuleList) {
