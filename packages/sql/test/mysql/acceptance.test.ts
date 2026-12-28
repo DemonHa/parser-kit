@@ -5,7 +5,7 @@
 // `pnpm oracle:mysql` (never with a bare `pnpm test -- -u`), then
 // `node scripts/mysql-keywords.mjs` if the server lists moved.
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { createInputStream, type Token } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
 import { render } from "../../../../scripts/mysql-keywords.mjs";
@@ -155,16 +155,28 @@ describe("the MySQL oracle corpus", () => {
     }
   });
 
-  // Waits for the statement grammar, which comes in the next commit.
-  it.skip("is parsed as each `stmt` row says: one statement, as the digest takes it", () => {
+  it("is parsed as each `stmt` row says: one statement, as the digest takes it", () => {
     for (const row of stmtRows) {
       let status: "accepted" | "rejected" = "accepted";
       try {
-        (grammarOf(row) as unknown as { statement: { parse: (s: string) => unknown } }).statement.parse(row.stmt);
+        grammarOf(row).statement.parse(row.stmt);
       } catch {
         status = "rejected";
       }
       expect(status, label(row)).toBe(row.expect);
+    }
+  });
+
+  it("is what every `// oracle: <note>` pointer in the tests names", () => {
+    const notes = new Set(ORACLE_ROWS.map((row) => row.note));
+    const dir = new URL("./", import.meta.url);
+    for (const file of readdirSync(dir).filter((name) => name.endsWith(".test.ts"))) {
+      const text = readFileSync(new URL(file, dir), "utf8");
+      for (const match of text.matchAll(/\/\/ (?:[^\n]*?\. )?oracle: ([^\n]+)/g)) {
+        const note = match[1]!.trim();
+        if (note.startsWith("<note>")) continue;
+        expect(notes.has(note), `${file}: no oracle row has the note ${JSON.stringify(note)}`).toBe(true);
+      }
     }
   });
 

@@ -21,26 +21,42 @@
 // builds them, memoised by `modeKey`.
 
 import {
+  custom,
   defineGrammar,
-  describeFound,
   type FirstEntry,
   type Grammar,
   makeRule,
-  type ParseContext,
   type PrattInfix,
   pratt,
   type Rule,
+  repeat,
   type Span,
-  type Token,
 } from "@parser-kit/core";
-import { INTRODUCER_CHARSETS, NEVER_NAMES } from "./keywords";
 import { createMysqlLexer, followsComment, type MysqlTokenType, rawName } from "./lexer";
 import { lexFlags, type MysqlMode, modeKey, parsingModes } from "./modes";
+import { type Stmt, tableRules } from "./tables";
+import {
+  type Ctx,
+  eatPunc,
+  eatWord,
+  expected,
+  expectPunc,
+  expectWord,
+  isIntroducer,
+  isNameToken,
+  isOp,
+  isPunc,
+  isWord,
+  literalForm,
+  readCharsetName,
+  readName,
+  readNumber,
+  readPartAfterDot,
+  type Tok,
+} from "./tokens";
 
-type Ctx = ParseContext<MysqlTokenType>;
 /** `Omit` over each member of a union. */
 type Without<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
-type Tok = Token<MysqlTokenType>;
 
 // --- the AST ---
 
@@ -416,77 +432,6 @@ const MATCH_MODIFIERS = [
   ["with", "query", "expansion"],
 ] as const;
 
-// --- token helpers ---
-
-const isWord = (tok: Tok | null, ...words: string[]): tok is Tok =>
-  tok !== null && tok.type === "ident" && words.includes(tok.value);
-const isPunc = (tok: Tok | null, value: string): tok is Tok =>
-  tok !== null && tok.type === "punc" && tok.value === value;
-const isOp = (tok: Tok | null, ...ops: string[]): tok is Tok =>
-  tok !== null && tok.type === "op" && ops.includes(tok.value);
-
-const expected = (ctx: Ctx, what: string): never =>
-  ctx.croak(`Expected ${what} but found ${describeFound(ctx.peek())}`);
-const expectWord = (ctx: Ctx, word: string): Tok => {
-  const tok = ctx.peek();
-  if (!isWord(tok, word)) return expected(ctx, word.toUpperCase());
-  return ctx.next()!;
-};
-const expectPunc = (ctx: Ctx, value: string): Tok => {
-  const tok = ctx.peek();
-  if (!isPunc(tok, value)) return expected(ctx, `"${value}"`);
-  return ctx.next()!;
-};
-const eatWord = (ctx: Ctx, word: string): boolean => {
-  if (!isWord(ctx.peek(), word)) return false;
-  ctx.next();
-  return true;
-};
-const eatPunc = (ctx: Ctx, value: string): boolean => {
-  if (!isPunc(ctx.peek(), value)) return false;
-  ctx.next();
-  return true;
-};
-
-/** A name: a backticked name, or a word no version of MySQL refuses as one. */
-const isNameToken = (tok: Tok | null): tok is Tok =>
-  tok !== null && (tok.type === "qident" || (tok.type === "ident" && !NEVER_NAMES.has(tok.value.toUpperCase())));
-/** The text a name token stands for, as written. */
-const nameText = (tok: Tok): string => (tok.type === "ident" ? rawName(tok) : tok.value);
-const readName = (ctx: Ctx, what = "a name"): string => {
-  const tok = ctx.peek();
-  if (!isNameToken(tok)) return expected(ctx, what);
-  return nameText(ctx.next()!);
-};
-/** After a dot every word is a name, reserved or not (`t.select`). */
-const readPartAfterDot = (ctx: Ctx): string => {
-  const tok = ctx.peek();
-  if (tok === null || (tok.type !== "ident" && tok.type !== "qident")) return expected(ctx, "a name");
-  return nameText(ctx.next()!);
-};
-/** A charset or collation name: a name or a string (`utf8mb4`, `'utf8mb4'`). */
-const readCharsetName = (ctx: Ctx): string => {
-  const tok = ctx.peek();
-  if (tok !== null && (tok.type === "ident" || tok.type === "qident" || tok.type === "string")) {
-    ctx.next();
-    return tok.type === "ident" ? rawName(tok) : tok.value;
-  }
-  return expected(ctx, "a character set or collation name");
-};
-const readNumber = (ctx: Ctx): string => {
-  const tok = ctx.peek();
-  if (tok === null || tok.type !== "number") return expected(ctx, "a number");
-  return ctx.next()!.value;
-};
-
-/** Whether an ident token is a character-set introducer (`_utf8mb4`), which is never a name. */
-const isIntroducer = (tok: Tok | null): boolean =>
-  tok !== null && tok.type === "ident" && tok.value.startsWith("_") && INTRODUCER_CHARSETS.has(tok.value.slice(1));
-
-/** `X'41'` against `0x41` (and `b'1'` against `0b1`): the token's width tells them apart. */
-const literalForm = (tok: Tok): "quoted" | "prefixed" =>
-  tok.position.end.col - tok.position.start.col === tok.value.length + 3 ? "quoted" : "prefixed";
-
 const STRING_LEADS: readonly FirstEntry<MysqlTokenType>[] = [{ type: "string" }, { type: "nstring" }];
 
 // --- the grammar factory ---
@@ -496,6 +441,14 @@ export interface MysqlGrammar {
   expression: Grammar<Expr, MysqlTokenType>;
   /** The expression rule itself, for statement rules built on it. */
   expr: Rule<Expr, MysqlTokenType>;
+  /** One statement, an optional `;`, and the end of input: what the server's digest takes. */
+  statement: Grammar<Stmt, MysqlTokenType>;
+  /**
+   * Statements separated by `;`, as `parse` will read them: a trailing `;` is
+   * optional, an empty statement yields nothing, and `diagnose` recovers at
+   * each `;`.
+   */
+  statements: Grammar<Stmt[], MysqlTokenType>;
 }
 
 const built = new Map<string, MysqlGrammar>();
@@ -1565,7 +1518,63 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
     errorReporting: { propagateLexerErrors: true },
     strictDelimited: true,
   });
-  return { expression, expr };
+
+  /** Literals as a column DEFAULT takes them: what the atom rule reads for a literal token, and nothing else. */
+  const LITERAL_KINDS = new Set(["number", "string", "hexString", "bitString", "bool", "null", "temporal"]);
+  const literal = (ctx: Ctx): Expr | null => {
+    const tok = ctx.peek();
+    const leads =
+      tok !== null &&
+      (["number", "string", "nstring", "hexstring", "bitstring"].includes(tok.type) ||
+        isIntroducer(tok) ||
+        isWord(tok, "true", "false", "null") ||
+        (isWord(tok, "date", "time", "timestamp") && ctx.peekAhead(1)?.type === "string"));
+    if (!leads) return null;
+    const value = atomRest(ctx);
+    return LITERAL_KINDS.has(value.kind) && !(value.kind === "temporal" && value.odbc) ? value : null;
+  };
+  const tables = tableRules({ expr: exprRule, bitExpr: bitExprRule, literal, spacedCall });
+
+  const statement = defineGrammar<MysqlTokenType, Rule<Stmt, MysqlTokenType>>({
+    lexer: lexers.parseLexer,
+    root: makeRule<Stmt, MysqlTokenType>({
+      parse: (ctx) => {
+        const value = tables.statement.parse(ctx);
+        eatPunc(ctx, ";");
+        if (!ctx.eof()) return expected(ctx, "the end of the statement");
+        return value;
+      },
+      first: () => tables.statement.first(),
+      expected: (labels) => tables.statement.expected(labels),
+    }),
+    errorReporting: { propagateLexerErrors: true },
+    strictDelimited: true,
+  });
+
+  // MySQL's statements as PostgreSQL's stmtmulti reads them: `;` separates, an
+  // empty statement (`;;`, a leading `;`) yields nothing, and anything else
+  // after a statement is an error at that token. `;` is the recovery point.
+  const oneOrEmpty = custom<Stmt | null, MysqlTokenType>(
+    (ctx) => {
+      if (eatPunc(ctx, ";")) return null;
+      const value = tables.statement.parse(ctx);
+      if (!ctx.eof()) expectPunc(ctx, ";");
+      return value;
+    },
+    { expected: "a statement", first: [...tables.statement.first(), { type: "punc", value: ";" }] },
+  );
+  const list = repeat(oneOrEmpty);
+  const statements = defineGrammar<MysqlTokenType, Rule<Stmt[], MysqlTokenType>>({
+    lexer: lexers.parseLexer,
+    root: custom<Stmt[], MysqlTokenType>((ctx) => ctx.parse(list).filter((stmt) => stmt !== null), {
+      expected: list.expected(),
+      first: list.first(),
+    }),
+    recovery: { sync: [{ type: "punc", value: ";", consume: true }] },
+    errorReporting: { propagateLexerErrors: true },
+    strictDelimited: true,
+  });
+  return { expression, expr, statement, statements };
 };
 
 const spanJoin = (start: Span, end: Span["end"]): Span => ({ start: start.start, end });

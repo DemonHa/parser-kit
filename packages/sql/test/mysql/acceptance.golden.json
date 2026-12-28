@@ -25884,6 +25884,1390 @@
   },
   {
     "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT, KEY k TYPE BTREE (a))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER , KEY `k` TYPE BTREE ( `a` ) )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER , KEY `k` TYPE BTREE ( `a` ) )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT, KEY k (a) TYPE BTREE)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER , KEY `k` ( `a` ) TYPE BTREE )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER , KEY `k` ( `a` ) TYPE BTREE )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE INDEX i TYPE BTREE ON t (a)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE INDEX `i` TYPE BTREE ON `t` ( `a` )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE INDEX `i` TYPE BTREE ON `t` ( `a` )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT, KEY ((a = 1)))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER , KEY ( ( `a` = ? ) ) )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER , KEY ( ( `a` = ? ) ) )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT) PARTITION BY HASH (a = 1)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT) PARTITION BY LIST (a) (PARTITION p VALUES IN (a = 1))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT DEFAULT 'a' COLLATE utf8mb4_bin)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER DEFAULT ? COLLATE `utf8mb4_bin` )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER DEFAULT ? COLLATE `utf8mb4_bin` )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT DEFAULT X'41', b INT DEFAULT _utf8mb4 X'41', c INT DEFAULT _utf8mb4 0x41)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER DEFAULT ? , `b` INTEGER DEFAULT (_charset) ? , `c` INTEGER DEFAULT (_charset) ? )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER DEFAULT ? , `b` INTEGER DEFAULT (_charset) ? , `c` INTEGER DEFAULT (_charset) ? )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT DEFAULT -1e3)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER DEFAULT ? )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER DEFAULT ? )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT DEFAULT - 0x1)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT DEFAULT +'1')",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT DEFAULT {d '2020-01-01'})",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a DATETIME DEFAULT TIMESTAMP '2020-01-01 00:00:00')",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1067
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1067
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a DATETIME DEFAULT CURRENT_TIMESTAMP ())",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` DATETIME DEFAULT NOW ( ) )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` DATETIME DEFAULT NOW ( ) )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a DATETIME DEFAULT LOCALTIME ())",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` DATETIME DEFAULT NOW ( ) )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` DATETIME DEFAULT NOW ( ) )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a DATETIME DEFAULT NOW/**/())",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE NOW(3))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` DATETIME (?) DEFAULT NOW (?) ON UPDATE NOW (?) )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` DATETIME (?) DEFAULT NOW (?) ON UPDATE NOW (?) )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT COMMENT \"x\")",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER COMMENT ? )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER COMMENT ? )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a VARCHAR(3) CHARACTER SET 'latin1')",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` VARCHARACTER (?) CHARACTER SET ? )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` VARCHARACTER (?) CHARACTER SET ? )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a VARCHAR(3) CHARSET binary BINARY)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` VARCHARACTER (?) CHARSET BINARY BINARY )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` VARCHARACTER (?) CHARSET BINARY BINARY )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a VARCHAR(3) BINARY BINARY)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a VARCHAR(3) ASCII ASCII)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a VARCHAR(3) BYTE BINARY)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a VARCHAR(3) BINARY UNICODE)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` VARCHARACTER (?) BINARY UNICODE )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` VARCHARACTER (?) BINARY UNICODE )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a NCHAR(3) BINARY)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` NCHAR (?) BINARY )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` NCHAR (?) BINARY )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a NVARCHAR(3) BINARY)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` NVARCHAR (?) BINARY )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` NVARCHAR (?) BINARY )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a LONG VARCHAR CHARSET latin1)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` LONG VARCHARACTER CHARSET `latin1` )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` LONG VARCHARACTER CHARSET `latin1` )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a LONG CHARSET latin1 BINARY)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` LONG CHARSET `latin1` BINARY )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` LONG CHARSET `latin1` BINARY )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a TEXT(10) CHARSET latin1)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` TEXT (?) CHARSET `latin1` )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` TEXT (?) CHARSET `latin1` )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a TINYTEXT BINARY)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` TINYTEXT BINARY )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` TINYTEXT BINARY )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a SET('a') BINARY)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` SET (?) BINARY )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` SET (?) BINARY )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a ENUM('a') ASCII)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` ENUM (?) ASCII )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` ENUM (?) ASCII )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT UNSIGNED UNSIGNED)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER UNSIGNED UNSIGNED )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER UNSIGNED UNSIGNED )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a DECIMAL ZEROFILL)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` DECIMAL ZEROFILL )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` DECIMAL ZEROFILL )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a FLOAT(7) UNSIGNED)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` FLOAT4 (?) UNSIGNED )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` FLOAT4 (?) UNSIGNED )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a YEAR UNSIGNED)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` YEAR UNSIGNED )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` YEAR UNSIGNED )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a YEAR(4) ZEROFILL)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` YEAR (?) ZEROFILL )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` YEAR (?) ZEROFILL )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a DOUBLE PRECISION UNSIGNED)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` FLOAT8 PRECISION UNSIGNED )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` FLOAT8 PRECISION UNSIGNED )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a BINARY(3) BINARY)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a CHAR BYTE)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` CHARACTER BYTE )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` CHARACTER BYTE )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a VARBINARY)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a NATIONAL VARCHAR)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a TIME(3.5))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a DECIMAL(5.5,2))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a FLOAT(7.5))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` FLOAT4 (?) )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` FLOAT4 (?) )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT(11.0))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER (?) )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER (?) )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a BIT(1.5))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` BIT (?) )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` BIT (?) )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT SERIAL DEFAULT VALUE SERIAL DEFAULT VALUE)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER SERIAL DEFAULT VALUE SERIAL DEFAULT VALUE )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER SERIAL DEFAULT VALUE SERIAL DEFAULT VALUE )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT PRIMARY KEY KEY)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER PRIMARY KEY KEY )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER PRIMARY KEY KEY )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT NOT NULL NOT SECONDARY)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER NOT NULL NOT SECONDARY )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER NOT NULL NOT SECONDARY )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT COLUMN_FORMAT NOSUCH)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT ENGINE_ATTRIBUTE = '{}' '{}')",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT ENGINE_ATTRIBUTE = N'x')",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a POINT SRID -1)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a POINT SRID 0x10)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` POINT SRID ? )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` POINT SRID ? )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT CHECK (a > 0) CHECK (a < 9))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER CHECK ( `a` > ? ) CHECK ( `a` < ? ) )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER CHECK ( `a` > ? ) CHECK ( `a` < ? ) )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT CONSTRAINT `c` CHECK (a > 0) NOT ENFORCED ENFORCED)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER CONSTRAINT `c` CHECK ( `a` > ? ) NOT ENFORCED ENFORCED )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER CONSTRAINT `c` CHECK ( `a` > ? ) NOT ENFORCED ENFORCED )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT ENFORCED)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT NOT NULL NOT ENFORCED)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT CHECK (a > 0) NOT NULL ENFORCED)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT REFERENCES db.u (b))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER REFERENCES `db` . `u` ( `b` ) )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER REFERENCES `db` . `u` ( `b` ) )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT REFERENCES u ())",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT REFERENCES u (b) ON DELETE SET DEFAULT ON UPDATE SET NULL)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER REFERENCES `u` ( `b` ) ON DELETE SET DEFAULT ON UPDATE SET NULL )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER REFERENCES `u` ( `b` ) ON DELETE SET DEFAULT ON UPDATE SET NULL )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT REFERENCES u (b) MATCH FULL MATCH FULL)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT REFERENCES u (b) ON UPDATE CASCADE ON UPDATE CASCADE)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT REFERENCES u (b) REFERENCES v (c))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT AS (1) STORED REFERENCES u (b))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER AS (?) STORED REFERENCES `u` ( `b` ) )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER AS (?) STORED REFERENCES `u` ( `b` ) )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT GENERATED ALWAYS AS (1) VIRTUAL NOT NULL REFERENCES u (b))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER GENERATED ALWAYS AS (?) VIRTUAL NOT NULL REFERENCES `u` ( `b` ) )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER GENERATED ALWAYS AS (?) VIRTUAL NOT NULL REFERENCES `u` ( `b` ) )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a DATETIME DEFAULT NOW)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT) PARTITION BY KEY ALGORITHM 2 (a)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE SPATIAL INDEX i USING BTREE ON t (a)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT, KEY (a(1.5)))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT) TABLE_CHECKSUM=1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER ) TABLE_CHECKSUM = ?"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER ) TABLE_CHECKSUM = ?"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT, KEY k USING RTREE (a))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER , KEY `k` USING RTREE ( `a` ) )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER , KEY `k` USING RTREE ( `a` ) )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT) PARTITION BY KEY (a) (PARTITION p STORAGE ENGINE=InnoDB)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER ) PARTITION BY KEY ( `a` ) ( PARTITION `p` STORAGE ENGINE = `InnoDB` )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER ) PARTITION BY KEY ( `a` ) ( PARTITION `p` STORAGE ENGINE = `InnoDB` )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT) PARTITION BY LIST (a) (PARTITION p0)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "CREATE TABLE status (comment INT, data INT, key_block_size INT, engine INT, `primary` INT)",
     "modes": [
       "DEFAULT"
