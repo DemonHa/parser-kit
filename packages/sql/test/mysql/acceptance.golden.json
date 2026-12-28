@@ -3756,6 +3756,57 @@
   },
   {
     "kind": "expr",
+    "sql": "SELECT 0, VALUES(f(1)) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0, DEFAULT(a.*) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0, MATCH (f(1)) AGAINST ('x') AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "expr",
     "sql": "SELECT 0, CURRENT_TIMESTAMP(3) + CURRENT_DATE + LOCALTIME() AS v",
     "modes": [
       "DEFAULT"

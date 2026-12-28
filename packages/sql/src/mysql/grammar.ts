@@ -686,6 +686,14 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
     return { kind: "jsonExtract", op: arrow.value as "->" | "->>", column, path, span: ctx.spanFrom(start) };
   };
 
+  /** A column name, dotted or not, and nothing more: where MySQL's grammar takes only that (MATCH, VALUES(), DEFAULT()). */
+  const columnName = (ctx: Ctx): Expr => {
+    const start = ctx.position();
+    const parts = [readName(ctx)];
+    while (eatPunc(ctx, ".")) parts.push(readPartAfterDot(ctx));
+    return { kind: "name", parts, span: ctx.spanFrom(start) };
+  };
+
   /** A name and what may follow it: dotted parts (any word after a dot), `.*`, a call, `->` / `->>`. */
   const nameOrCall = (ctx: Ctx, start = ctx.position(), parts: string[] = [], lastQuoted = false): Expr => {
     if (parts.length === 0) {
@@ -1046,8 +1054,8 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
       case "match": {
         ctx.next();
         expectPunc(ctx, "(");
-        const columns = [nameOrCall(ctx)];
-        while (eatPunc(ctx, ",")) columns.push(nameOrCall(ctx));
+        const columns = [columnName(ctx)];
+        while (eatPunc(ctx, ",")) columns.push(columnName(ctx));
         expectPunc(ctx, ")");
         expectWord(ctx, "against");
         expectPunc(ctx, "(");
@@ -1073,7 +1081,7 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
       case "default": {
         ctx.next();
         expectPunc(ctx, "(");
-        const column = nameOrCall(ctx);
+        const column = columnName(ctx);
         expectPunc(ctx, ")");
         return { kind: "valuesOf", name: word, column, span: ctx.spanFrom(start) };
       }

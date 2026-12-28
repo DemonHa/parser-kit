@@ -195,6 +195,9 @@ export const HAND_ROWS: ExprRow[] = [
   ok("WEIGHT_STRING('a' AS CHAR(3))", "calls: WEIGHT_STRING AS"),
   ok("MATCH (a, b) AGAINST ('x' IN BOOLEAN MODE)", "calls: MATCH AGAINST"),
   ok("VALUES(a)", "calls: VALUES(column)"),
+  no("VALUES(f(1))", "calls: VALUES() takes a column only"),
+  no("DEFAULT(a.*)", "calls: DEFAULT() takes a column only"),
+  no("MATCH (f(1)) AGAINST ('x')", "calls: MATCH takes columns only"),
   ok("CURRENT_TIMESTAMP(3) + CURRENT_DATE + LOCALTIME()", "calls: the niladic words"),
   // A space before a space-sensitive builtin's ( makes a stored-function call,
   // unless IGNORE_SPACE is on; other builtins don't care.

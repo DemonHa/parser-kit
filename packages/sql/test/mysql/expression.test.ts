@@ -370,6 +370,18 @@ describe("calls and keyword forms", () => {
     expect(tree("CURRENT_DATE")).toEqual({ kind: "niladic", name: "current_date" });
   });
 
+  it("take only a column name in MATCH, VALUES() and DEFAULT(), as MySQL does", () => {
+    // oracle: calls: VALUES() takes a column only
+    fails("VALUES(f(1))", /found "\("/);
+    fails("VALUES(a.*)", /found "\*"/);
+    fails("VALUES(c -> '$.a')", /found "->"/);
+    fails("DEFAULT(f(1))", /found "\("/);
+    // oracle: calls: MATCH takes columns only
+    fails("MATCH(f(1)) AGAINST('x')", /found "\("/);
+    fails("MATCH(a.*) AGAINST('x')", /found "\*"/);
+    expect(tree("VALUES(t.a)")).toEqual({ kind: "valuesOf", name: "values", column: name("t", "a") });
+  });
+
   it("report subqueries and windows as not supported yet", () => {
     fails("(SELECT 1)", "SELECT subqueries are not supported yet in MySQL expressions");
     fails("EXISTS (SELECT 1)", "SELECT subqueries are not supported yet");
