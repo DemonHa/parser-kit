@@ -4001,6 +4001,192 @@
   },
   {
     "kind": "expr",
+    "sql": "SELECT 0, MID ('abc', 2) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? , `MID` (...) AS `v`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? , `MID` (...) AS `v`"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0, MID ('abc', 2) AS v",
+    "modes": [
+      "IGNORE_SPACE"
+    ],
+    "v84": {
+      "IGNORE_SPACE": {
+        "status": "accepted",
+        "digest": "SELECT ? , SUBSTRING (...) AS `v`"
+      }
+    },
+    "v80": {
+      "IGNORE_SPACE": {
+        "status": "accepted",
+        "digest": "SELECT ? , SUBSTRING (...) AS `v`"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0, SESSION_USER () AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? , `SESSION_USER` ( ) AS `v`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? , `SESSION_USER` ( ) AS `v`"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0, SYSTEM_USER () AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? , `SYSTEM_USER` ( ) AS `v`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? , `SYSTEM_USER` ( ) AS `v`"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0, MID('abc') AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0, NOW /**/ () AS v",
+    "modes": [
+      "IGNORE_SPACE"
+    ],
+    "v84": {
+      "IGNORE_SPACE": {
+        "status": "accepted",
+        "digest": "SELECT ? , `NOW` ( ) AS `v`"
+      }
+    },
+    "v80": {
+      "IGNORE_SPACE": {
+        "status": "accepted",
+        "digest": "SELECT ? , `NOW` ( ) AS `v`"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0, NOW/**/() AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? , `NOW` ( ) AS `v`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? , `NOW` ( ) AS `v`"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0, COUNT /* c */ (*) AS v",
+    "modes": [
+      "IGNORE_SPACE"
+    ],
+    "v84": {
+      "IGNORE_SPACE": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "IGNORE_SPACE": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0, NOW\n() AS v",
+    "modes": [
+      "IGNORE_SPACE"
+    ],
+    "v84": {
+      "IGNORE_SPACE": {
+        "status": "accepted",
+        "digest": "SELECT ? , NOW ( ) AS `v`"
+      }
+    },
+    "v80": {
+      "IGNORE_SPACE": {
+        "status": "accepted",
+        "digest": "SELECT ? , NOW ( ) AS `v`"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0, MID('abc', 2) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? , SUBSTRING (...) AS `v`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? , SUBSTRING (...) AS `v`"
+      }
+    }
+  },
+  {
+    "kind": "expr",
     "sql": "SELECT 0, CONCAT ('a') AS v",
     "modes": [
       "DEFAULT"

@@ -416,6 +416,30 @@ describe("a space before a builtin's parenthesis", () => {
     expect(tree("AVG (1)")).toMatchObject({ kind: "aggregate", name: "avg" });
   });
 
+  it("covers the builtins' aliases: MID, SESSION_USER, SYSTEM_USER", () => {
+    // oracle: spacing: MID () without IGNORE_SPACE
+    expect(tree("MID ('abc', 2)")).toMatchObject({ kind: "call", name: ["MID"], quoted: true });
+    expect(tree("SESSION_USER ()")).toMatchObject({ kind: "call", name: ["SESSION_USER"], quoted: true });
+    expect(tree("MID ('abc', 2)", ["IGNORE_SPACE"])).toEqual({
+      kind: "call",
+      name: ["MID"],
+      args: [{ kind: "string", value: "abc" }, n("2")],
+    });
+    fails("MID('abc')", /MID takes 2 or 3 arguments/);
+    fails("SESSION_USER(1)", /SESSION_USER takes 0 arguments/);
+  });
+
+  it("makes a stored-function call when a comment comes before (, in any mode", () => {
+    // MySQL skips only whitespace there under IGNORE_SPACE.
+    // oracle: spacing: a comment before ( under IGNORE_SPACE
+    expect(tree("NOW /**/ ()", ["IGNORE_SPACE"])).toMatchObject({ kind: "call", name: ["NOW"], quoted: true });
+    expect(tree("NOW/**/()")).toMatchObject({ kind: "call", name: ["NOW"], quoted: true });
+    // oracle: spacing: COUNT with a comment before (* under IGNORE_SPACE
+    fails("COUNT /* c */ (*)", /Expected an expression/, ["IGNORE_SPACE"]);
+    // oracle: spacing: a newline before ( under IGNORE_SPACE
+    expect(tree("NOW\n()", ["IGNORE_SPACE"])).toEqual({ kind: "call", name: ["NOW"], args: [] });
+  });
+
   it("builds a grammar per IGNORE_SPACE setting", () => {
     expect(createMysqlGrammar(["IGNORE_SPACE"])).not.toBe(createMysqlGrammar());
   });

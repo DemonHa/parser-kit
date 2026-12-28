@@ -525,6 +525,33 @@ const fold = (token: Token<MysqlTokenType>): Token<MysqlTokenType> => {
   return copy;
 };
 
+const afterComment = new WeakSet<Token<MysqlTokenType>>();
+/**
+ * Whether a comment came right before this token of the parse stream. The
+ * grammar can't see comments, and MySQL reads NOW with a comment between it
+ * and `(` as a stored function, even under IGNORE_SPACE, which skips only
+ * whitespace.
+ */
+export const followsComment = (token: Token<MysqlTokenType>): boolean => afterComment.has(token);
+
+/** Marks each token that follows a comment, before the comments are set aside. */
+const markingComments = (tokens: TokenStream<MysqlTokenType>): TokenStream<MysqlTokenType> => {
+  let previousWasComment = false;
+  const mark = (token: Token<MysqlTokenType> | null) => {
+    if (token !== null && token.type !== "comment" && previousWasComment) afterComment.add(token);
+    return token;
+  };
+  return {
+    ...tokens,
+    peek: () => mark(tokens.peek()),
+    next: () => {
+      const token = mark(tokens.next());
+      if (token !== null) previousWasComment = token.type === "comment";
+      return token;
+    },
+  };
+};
+
 const asComment = (token: Token<MysqlTokenType>): Token<MysqlTokenType> =>
   token.type === "vopen" || token.type === "vnest" || token.type === "vclose" ? { ...token, type: "comment" } : token;
 
@@ -548,7 +575,7 @@ export const createMysqlLexer = (flags: MysqlLexFlags): MysqlLexers => {
       lexer: { labels: base.labels, tokenize },
       parseLexer: {
         labels: base.labels,
-        tokenize: (input) => mapped(withoutComments(mapped(tokenize(input), asComment)), fold),
+        tokenize: (input) => mapped(withoutComments(markingComments(mapped(tokenize(input), asComment))), fold),
       },
     };
     built.set(key, lexers);

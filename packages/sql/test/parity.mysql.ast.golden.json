@@ -6704,6 +6704,178 @@
     ]
   },
   {
+    "source": "MID ('abc', 2)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "MID"
+        ],
+        "args": [
+          {
+            "kind": "string",
+            "value": "abc",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 5
+              },
+              "end": {
+                "row": 1,
+                "col": 10
+              }
+            }
+          },
+          {
+            "kind": "number",
+            "raw": "2",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 12
+              },
+              "end": {
+                "row": 1,
+                "col": 13
+              }
+            }
+          }
+        ],
+        "quoted": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 14
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SESSION_USER ()",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "SESSION_USER"
+        ],
+        "args": [],
+        "quoted": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 15
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SYSTEM_USER ()",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "SYSTEM_USER"
+        ],
+        "args": [],
+        "quoted": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 14
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "NOW/**/()",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "NOW"
+        ],
+        "args": [],
+        "quoted": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 9
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "MID('abc', 2)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "MID"
+        ],
+        "args": [
+          {
+            "kind": "string",
+            "value": "abc",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 4
+              },
+              "end": {
+                "row": 1,
+                "col": 9
+              }
+            }
+          },
+          {
+            "kind": "number",
+            "raw": "2",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 12
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 13
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "CONCAT ('a')",
     "ast": [
       {

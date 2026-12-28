@@ -34,7 +34,7 @@ import {
   type Token,
 } from "@parser-kit/core";
 import { INTRODUCER_CHARSETS, NEVER_NAMES } from "./keywords";
-import { createMysqlLexer, type MysqlTokenType, rawName } from "./lexer";
+import { createMysqlLexer, followsComment, type MysqlTokenType, rawName } from "./lexer";
 import { lexFlags, type MysqlMode, modeKey, parsingModes } from "./modes";
 
 type Ctx = ParseContext<MysqlTokenType>;
@@ -287,6 +287,10 @@ export const CALL_ARITY: Readonly<Record<string, readonly [number, number]>> = {
   user: [0, 0],
   week: [1, 2],
   year: [1, 1],
+  // Aliases (MID is SUBSTRING; SESSION_USER and SYSTEM_USER are USER).
+  mid: [2, 3],
+  session_user: [0, 0],
+  system_user: [0, 0],
   // The comma forms of the words with a form of their own.
   adddate: [2, 2],
   subdate: [2, 2],
@@ -310,6 +314,10 @@ export const AGGREGATE_DISTINCT: ReadonlySet<string> = new Set(["avg", "count", 
  */
 export const SPACE_SENSITIVE: ReadonlySet<string> = new Set([
   "adddate",
+  "mid",
+  "session_user",
+  "st_collect",
+  "system_user",
   "bit_and",
   "bit_or",
   "bit_xor",
@@ -553,9 +561,15 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
   };
 
   /** Whether `(` follows a name with something between them (a space, a comment). */
+  /**
+   * Whether `(` follows a name such that MySQL reads a stored-function call: a
+   * comment between them always; a space only without IGNORE_SPACE.
+   */
   const spacedCall = (name: Tok, next: Tok | null): boolean =>
     isPunc(next, "(") &&
-    (next.position.start.row !== name.position.end.row || next.position.start.col !== name.position.end.col);
+    (followsComment(next) ||
+      (!ignoreSpace &&
+        (next.position.start.row !== name.position.end.row || next.position.start.col !== name.position.end.col)));
   /** `name (args)`: a stored function of that name, as MySQL reads a spaced space-sensitive builtin. */
   const storedCall = (ctx: Ctx): Expr => {
     const start = ctx.position();
@@ -1203,7 +1217,7 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
         break;
       case "ident": {
         if (isIntroducer(tok)) return introduced(ctx);
-        if (!ignoreSpace && SPACE_SENSITIVE.has(tok.value) && spacedCall(tok, ctx.peekAhead(1))) {
+        if (SPACE_SENSITIVE.has(tok.value) && spacedCall(tok, ctx.peekAhead(1))) {
           return storedCall(ctx);
         }
         const form = keywordForm(ctx);

@@ -217,7 +217,7 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
 /** What a statement gave: its value, or the error number. */
 type Outcome = { value: unknown; errno?: undefined } | { errno: number; value?: undefined };
 
-/** Expressions this package accepts on purpose though the servers don't (IGNORE_SPACE): not evaluated. */
+/** Expressions this package accepts on purpose though the servers don't (none today): not evaluated. */
 const LAX = new Set(
   ORACLE_ROWS.filter((row): row is ExprRow => "expr" in row && row.lax !== undefined).map((row) => row.expr),
 );
