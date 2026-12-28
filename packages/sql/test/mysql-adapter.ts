@@ -4,11 +4,13 @@ import type { MysqlTokenType } from "../src/mysql/lexer";
 import { createMysqlLexer } from "../src/mysql/lexer";
 import { lexFlags } from "../src/mysql/modes";
 import { createMysqlPrinter, type MysqlPrintOptions } from "../src/mysql/print";
+import type { Stmt } from "../src/mysql/tables";
 import type { DialectUnderTest } from "./harness/dialect";
 
-// MySQL as the runners in `harness/` see it, while it parses expressions only:
-// one adapter per mode set, whose `parse` reads one expression. `parseScript`
-// and `format` arrive with statements; no expression runner calls them.
+// MySQL as the runners in `harness/` see it, one adapter per mode set: one
+// whose `parse` reads one expression, and one whose `parse` reads statements
+// (CREATE TABLE and CREATE INDEX so far). `parseScript` and `format` come with
+// scripts; no runner these adapters serve calls them.
 
 /** Token types whose span starts where the token does, so a comment may go right before one. */
 export const PLAIN: ReadonlySet<MysqlTokenType> = new Set([
@@ -23,7 +25,7 @@ export const PLAIN: ReadonlySet<MysqlTokenType> = new Set([
 ]);
 
 const notYet = (what: string) => () => {
-  throw new Error(`${what} is not available while the MySQL grammar reads expressions only`);
+  throw new Error(`${what} is not available until the MySQL grammar reads scripts`);
 };
 
 export const mysqlExpressions = (
@@ -49,6 +51,23 @@ export const mysqlExpressions = (
       if (list.length !== 1) throw new Error("an expression adapter prints one expression");
       return printer.expr(list[0]!, options);
     },
+    format: notYet("format"),
+    lexer: createMysqlLexer(lexFlags(modes)).lexer,
+    plain: PLAIN,
+  };
+};
+
+export const mysqlStatements = (
+  modes: readonly string[],
+): DialectUnderTest<Stmt, never, MysqlPrintOptions, never, MysqlTokenType> => {
+  const grammar = createMysqlGrammar(modes);
+  const printer = createMysqlPrinter(modes);
+  return {
+    name: `MySQL statements (${modes.length === 0 ? "default mode" : modes.join(",")})`,
+    parse: (text) => grammar.statements.parse(text),
+    diagnose: (text) => grammar.statements.diagnose(text),
+    parseScript: notYet("parseScript"),
+    stringify: (stmts, options) => printer.statements(Array.isArray(stmts) ? stmts : [stmts as Stmt], options),
     format: notYet("format"),
     lexer: createMysqlLexer(lexFlags(modes)).lexer,
     plain: PLAIN,

@@ -284,5 +284,433 @@
       }
     ],
     "ast": null
+  },
+  {
+    "source": "SELECT 1",
+    "errors": [
+      {
+        "message": "Expected a statement but found \"select\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 6
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE VIEW v AS SELECT 1",
+    "errors": [
+      {
+        "message": "Expected TABLE or INDEX but found \"view\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t ()",
+    "errors": [
+      {
+        "message": "Expected a column or a key but found \")\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a INT,)",
+    "errors": [
+      {
+        "message": "Expected a column or a key but found \")\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a NOPE)",
+    "errors": [
+      {
+        "message": "Expected a data type but found \"nope\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a VARCHAR)",
+    "errors": [
+      {
+        "message": "Expected \"(\" but found \")\" (1:25)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a DOUBLE(7))",
+    "errors": [
+      {
+        "message": "Expected \",\" but found \")\" (1:26)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a TIME(3.5))",
+    "errors": [
+      {
+        "message": "Expected a whole number but found \"3.5\" (1:23)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a ENUM(1))",
+    "errors": [
+      {
+        "message": "Expected a string but found \"1\" (1:23)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a INT DEFAULT @v)",
+    "errors": [
+      {
+        "message": "Expected a default value but found \"v\" (1:30)",
+        "end": {
+          "row": 1,
+          "col": 32
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a INT DEFAULT +NULL)",
+    "errors": [
+      {
+        "message": "Expected a number but found \"null\" (1:31)",
+        "end": {
+          "row": 1,
+          "col": 35
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a DATETIME ON UPDATE 1)",
+    "errors": [
+      {
+        "message": "Expected CURRENT_TIMESTAMP, NOW(), LOCALTIME or LOCALTIMESTAMP but found \"1\" (1:37)",
+        "end": {
+          "row": 1,
+          "col": 38
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a INT CONSTRAINT c NOT NULL)",
+    "errors": [
+      {
+        "message": "Expected CHECK but found \"not\" (1:35)",
+        "end": {
+          "row": 1,
+          "col": 38
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a INT COLLATE x COLLATE y)",
+    "errors": [
+      {
+        "message": "Only one COLLATE is allowed for a column (1:32)",
+        "end": {
+          "row": 1,
+          "col": 39
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a INT REFERENCES u (b) ON DELETE CASCADE ON DELETE CASCADE)",
+    "errors": [
+      {
+        "message": "Only one ON DELETE is allowed (1:57)",
+        "end": {
+          "row": 1,
+          "col": 67
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a INT GENERATED AS (1))",
+    "errors": [
+      {
+        "message": "Expected ALWAYS but found \"as\" (1:32)",
+        "end": {
+          "row": 1,
+          "col": 34
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a INT, CONSTRAINT c KEY (a))",
+    "errors": [
+      {
+        "message": "Expected PRIMARY KEY, UNIQUE, FOREIGN KEY or CHECK but found \"key\" (1:36)",
+        "end": {
+          "row": 1,
+          "col": 39
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a INT, KEY (a + 1))",
+    "errors": [
+      {
+        "message": "Expected \",\" or \")\" but found \"+\" (1:30)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a INT) ROW_FORMAT='DYNAMIC'",
+    "errors": [
+      {
+        "message": "Expected a row format but found \"DYNAMIC\" (1:34)",
+        "end": {
+          "row": 1,
+          "col": 43
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a INT) PACK_KEYS=2",
+    "errors": [
+      {
+        "message": "Expected 0, 1 or DEFAULT but found \"2\" (1:33)",
+        "end": {
+          "row": 1,
+          "col": 34
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a INT) STATS_SAMPLE_PAGES=0",
+    "errors": [
+      {
+        "message": "STATS_SAMPLE_PAGES takes 1 to 65535 (1:42)",
+        "end": {
+          "row": 1,
+          "col": 43
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a INT) ENGINE=InnoDB,,CHARSET=latin1",
+    "errors": [
+      {
+        "message": "Expected a table option but found \",\" (1:37)",
+        "end": {
+          "row": 1,
+          "col": 38
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a INT) PARTITION BY KEY ALGORITHM=3 (a)",
+    "errors": [
+      {
+        "message": "ALGORITHM takes 1 or 2 (1:40)",
+        "end": {
+          "row": 1,
+          "col": 52
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a INT) PARTITION BY RANGE (a) (PARTITION p0)",
+    "errors": [
+      {
+        "message": "RANGE partitions need VALUES LESS THAN (1:47)",
+        "end": {
+          "row": 1,
+          "col": 59
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a INT) PARTITION BY HASH (a = 1)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"=\" (1:44)",
+        "end": {
+          "row": 1,
+          "col": 45
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE INDEX ON t (a)",
+    "errors": [
+      {
+        "message": "Expected an index name but found \"on\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE INDEX i ON t (a) ALGORITHM=INPLACE ALGORITHM=COPY",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"algorithm\" (1:42)",
+        "end": {
+          "row": 1,
+          "col": 51
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t AS SELECT 1",
+    "errors": [
+      {
+        "message": "CREATE TABLE … AS SELECT is not supported yet in MySQL statements (1:15)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a INT); CREATE TABLE u (",
+    "errors": [
+      {
+        "message": "Expected a column or a key but found end of input (1:40)",
+        "end": {
+          "row": 1,
+          "col": 40
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 22
+          }
+        }
+      }
+    ]
   }
 ]
