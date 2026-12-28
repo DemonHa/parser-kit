@@ -136,6 +136,20 @@ describe("statements", () => {
   });
 });
 
+describe("NOT ENFORCED under HIGH_NOT_PRECEDENCE", () => {
+  it("is refused, as that mode's NOT is no NOT for MySQL's enforcement clause", () => {
+    const highNot = ["HIGH_NOT_PRECEDENCE"];
+    // oracle: checks: NOT ENFORCED under HIGH_NOT_PRECEDENCE
+    fails("CREATE TABLE t (a INT, CHECK (a > 0) NOT ENFORCED)", /Expected "\)" but found "not"/, highNot);
+    // oracle: attributes: NOT ENFORCED under HIGH_NOT_PRECEDENCE
+    fails("CREATE TABLE t (a INT CHECK (a > 0) NOT ENFORCED)", /Expected NULL or SECONDARY/, highNot);
+    // oracle: attributes: NOT NULL and NOT SECONDARY under HIGH_NOT_PRECEDENCE
+    expect(column("a INT NOT NULL NOT SECONDARY CHECK (a > 0) ENFORCED", highNot)).toMatchObject({
+      attributes: [{ kind: "notNull" }, { kind: "notSecondary" }, { kind: "check", enforcement: ["enforced"] }],
+    });
+  });
+});
+
 describe("CREATE TABLE … LIKE", () => {
   it("copies a table, bare or in parentheses", () => {
     // oracle: like: LIKE

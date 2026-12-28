@@ -45,6 +45,8 @@ export interface TablePrintBase {
   str: (value: string) => string;
   /** A name, backticked. */
   name: (name: string) => string;
+  /** HIGH_NOT_PRECEDENCE: the target can't read `NOT ENFORCED`. */
+  highNot: boolean;
 }
 
 const kw = (word: string) => word.toUpperCase();
@@ -53,6 +55,11 @@ const PLAIN = /^[A-Za-z0-9_]+$/;
 
 export const tablesFamily = (base: TablePrintBase) => {
   const { expr, bitOperand, str, name } = base;
+  /** `ENFORCED` or `NOT ENFORCED`; the latter has no spelling a HIGH_NOT_PRECEDENCE target reads. */
+  const enforcement = (e: "enforced" | "not enforced"): string => {
+    if (e === "not enforced" && base.highNot) throw new NotPrintableError("check");
+    return ` ${kw(e)}`;
+  };
   const qualified = (parts: readonly string[]) => parts.map(name).join(".");
   /** A word an option takes, bare when plain and no reserved word, else backticked. */
   const word = (text: string) => (PLAIN.test(text) && !NEVER_NAMES.has(text.toUpperCase()) ? text : name(text));
@@ -133,7 +140,7 @@ export const tablesFamily = (base: TablePrintBase) => {
           constraintName(a.constraint),
           "CHECK ",
           parens(expr(a.expr)),
-          ...(a.enforcement ?? []).map((e) => ` ${kw(e)}`),
+          ...(a.enforcement ?? []).map(enforcement),
         ];
       default: {
         const never: never = a;
@@ -235,7 +242,7 @@ export const tablesFamily = (base: TablePrintBase) => {
           constraintName(k.constraint),
           "CHECK ",
           parens(expr(k.expr)),
-          k.enforced === undefined ? "" : k.enforced ? " ENFORCED" : " NOT ENFORCED",
+          k.enforced === undefined ? "" : enforcement(k.enforced ? "enforced" : "not enforced"),
         ];
       default: {
         const never: never = k;

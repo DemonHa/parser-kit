@@ -1533,7 +1533,7 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
     const value = atomRest(ctx);
     return LITERAL_KINDS.has(value.kind) && !(value.kind === "temporal" && value.odbc) ? value : null;
   };
-  const tables = tableRules({ expr: exprRule, bitExpr: bitExprRule, literal, spacedCall });
+  const tables = tableRules({ expr: exprRule, bitExpr: bitExprRule, literal, spacedCall, highNot });
 
   const statement = defineGrammar<MysqlTokenType, Rule<Stmt, MysqlTokenType>>({
     lexer: lexers.parseLexer,

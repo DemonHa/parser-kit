@@ -376,7 +376,7 @@ const buildPrinter = (modes: readonly MysqlMode[]): MysqlPrinter => {
   };
 
   // Statements, through the shared family registry: one family today.
-  const tables = tablesFamily({ expr: print, bitOperand: (e) => operand(e, BIT), str, name: quoteName });
+  const tables = tablesFamily({ expr: print, bitOperand: (e) => operand(e, BIT), str, name: quoteName, highNot });
   const printStatement = definePrinter<Stmt>()("kind", { ...handlersOf(tables) });
 
   return {

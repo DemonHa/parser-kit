@@ -294,6 +294,8 @@ export interface TableBase {
   literal: (ctx: Ctx) => Expr | null;
   /** Whether `(` after this name makes a stored-function call (a space without IGNORE_SPACE, or a comment). */
   spacedCall: (name: Tok, next: Tok | null) => boolean;
+  /** HIGH_NOT_PRECEDENCE: its NOT is no NOT for the enforcement clause, so `NOT ENFORCED` is a syntax error. */
+  highNot: boolean;
 }
 
 export interface TableRules {
@@ -754,8 +756,8 @@ export const tableRules = (base: TableBase): TableRules => {
         ctx.next();
         return done({ kind: "null" });
       case "not": {
-        // `[NOT] ENFORCED` belongs to the CHECK just before it.
-        if (previous?.kind === "check" && isWord(ctx.peekAhead(1), "enforced")) return null;
+        // `[NOT] ENFORCED` belongs to the CHECK just before it (and under HIGH_NOT_PRECEDENCE, NOT ENFORCED is refused).
+        if (previous?.kind === "check" && !base.highNot && isWord(ctx.peekAhead(1), "enforced")) return null;
         ctx.next();
         if (eatWord(ctx, "null")) return done({ kind: "notNull" });
         if (eatWord(ctx, "secondary")) return done({ kind: "notSecondary" });
@@ -857,7 +859,7 @@ export const tableRules = (base: TableBase): TableRules => {
   const readEnforcement = (ctx: Ctx, check: Extract<ColumnAttribute, { kind: "check" }>): void => {
     for (;;) {
       if (eatWord(ctx, "enforced")) (check.enforcement ??= []).push("enforced");
-      else if (isWord(ctx.peek(), "not") && isWord(ctx.peekAhead(1), "enforced")) {
+      else if (!base.highNot && isWord(ctx.peek(), "not") && isWord(ctx.peekAhead(1), "enforced")) {
         ctx.next();
         ctx.next();
         (check.enforcement ??= []).push("not enforced");
@@ -1037,7 +1039,7 @@ export const tableRules = (base: TableBase): TableRules => {
         const checkExpr = parenExpr(ctx);
         const node: { kind: "check"; expr: Expr; enforced?: boolean } = { kind: "check", expr: checkExpr };
         if (eatWord(ctx, "enforced")) node.enforced = true;
-        else if (isWord(ctx.peek(), "not") && isWord(ctx.peekAhead(1), "enforced")) {
+        else if (!base.highNot && isWord(ctx.peek(), "not") && isWord(ctx.peekAhead(1), "enforced")) {
           ctx.next();
           ctx.next();
           node.enforced = false;

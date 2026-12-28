@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { createMysqlGrammar } from "../../src/mysql/grammar";
 import { createMysqlPrinter } from "../../src/mysql/print";
 import type { ColumnAttribute, IndexOption, Stmt, TableKey } from "../../src/mysql/tables";
+import { NotPrintableError } from "../../src/shared/print/errors";
 import { familyGolden, idempotent, parsesBack, printedCoverage, WIDTHS } from "../harness/round-trip";
 import { mysqlStatements } from "../mysql-adapter";
 import { MODE_SETS, type ModeSetName } from "./expression-corpus";
@@ -129,6 +130,12 @@ describe("the MySQL statement printer, default mode", () => {
       "CREATE TABLE `t` (`a` INT)\nCREATE INDEX `i` ON `t` (`a`)",
     );
     expect(printer.stmt(list[0]!)).toBe("CREATE TABLE `t` (`a` INT)");
+  });
+
+  it("refuses to print NOT ENFORCED for a HIGH_NOT_PRECEDENCE target, which can't read it", () => {
+    const tree = createMysqlGrammar().statement.parse("CREATE TABLE t (a INT, CHECK (a > 0) NOT ENFORCED)");
+    expect(() => createMysqlPrinter(["HIGH_NOT_PRECEDENCE"]).stmt(tree)).toThrow(NotPrintableError);
+    expect(createMysqlPrinter().stmt(tree)).toBe("CREATE TABLE `t` (`a` INT, CHECK (`a` > 0) NOT ENFORCED)");
   });
 
   it("prints a generated column's storage only when written", () => {
