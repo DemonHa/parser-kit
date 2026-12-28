@@ -3680,6 +3680,57 @@
   },
   {
     "kind": "expr",
+    "sql": "SELECT 0, ADDDATE('2020-01-01', 1, 2) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0, ROW(1) = ROW(1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0, ST_COLLECT(1, 2) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "expr",
     "sql": "SELECT 0, TIMESTAMPDIFF(DAY, '2020-01-01', '2020-01-02') AS v",
     "modes": [
       "DEFAULT"

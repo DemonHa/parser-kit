@@ -293,6 +293,7 @@ export const CALL_ARITY: Readonly<Record<string, readonly [number, number]>> = {
   // Aliases (MID is SUBSTRING; SESSION_USER and SYSTEM_USER are USER).
   mid: [2, 3],
   session_user: [0, 0],
+  st_collect: [1, 1],
   system_user: [0, 0],
   // The comma forms of the words with a form of their own.
   adddate: [2, 2],
@@ -875,7 +876,10 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
     switch (word) {
       case "row": {
         ctx.next();
-        return { kind: "row", items: parenList(ctx), keyword: true, span: ctx.spanFrom(start) };
+        const items = parenList(ctx);
+        // MySQL's grammar is ROW '(' expr ',' expr_list ')': two values or more.
+        if (items.length < 2) ctx.croak("ROW takes at least 2 values", start, ctx.position());
+        return { kind: "row", items, keyword: true, span: ctx.spanFrom(start) };
       }
       case "cast": {
         ctx.next();
@@ -1003,6 +1007,7 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
         if ((word === "adddate" || word === "subdate") && !intervalNext) {
           const args = [date, ...exprList(ctx)];
           expectPunc(ctx, ")");
+          checkArity(ctx, start, word, args.length, CALL_ARITY[word]);
           noWindow(ctx);
           return { kind: "call", name: [rawName(tok)], args, span: ctx.spanFrom(start) };
         }

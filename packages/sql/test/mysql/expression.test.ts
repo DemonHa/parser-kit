@@ -370,6 +370,16 @@ describe("calls and keyword forms", () => {
     expect(tree("CURRENT_DATE")).toEqual({ kind: "niladic", name: "current_date" });
   });
 
+  it("hold ADDDATE's plain form, ROW() and ST_COLLECT to their counts", () => {
+    // oracle: calls: ADDDATE's plain form takes two arguments
+    fails("ADDDATE('2020-01-01', 1, 2)", /ADDDATE takes 2 arguments/);
+    // oracle: calls: ROW takes at least two values
+    fails("ROW(1) = ROW(1)", /ROW takes at least 2 values/);
+    // oracle: calls: ST_COLLECT takes one argument
+    fails("ST_COLLECT(1, 2)", /ST_COLLECT takes 1 argument/);
+    expect(tree("`ST_COLLECT`(1, 2)")).toMatchObject({ kind: "call", quoted: true });
+  });
+
   it("take only a column name in MATCH, VALUES() and DEFAULT(), as MySQL does", () => {
     // oracle: calls: VALUES() takes a column only
     fails("VALUES(f(1))", /found "\("/);
