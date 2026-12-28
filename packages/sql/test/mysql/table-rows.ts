@@ -919,6 +919,54 @@ export const TABLE_ROWS: StmtRow[] = [
     "CREATE TABLE t (a INT, b INT) PARTITION BY LIST COLUMNS (a, b) (PARTITION p0 VALUES IN (((1,2))), PARTITION p1 VALUES IN (1))",
     "a row inside a VALUES IN row before a value list",
   ),
+  ok(
+    "CREATE TABLE t (a INT) PARTITION BY HASH (a) PARTITIONS 4294967297 (PARTITION p0)",
+    "partitions: PARTITIONS counts in 32 bits",
+  ),
+  ok(
+    "CREATE TABLE t (a INT) PARTITION BY RANGE (a) SUBPARTITION BY HASH (a) SUBPARTITIONS 4294967296 (PARTITION p0 VALUES LESS THAN (1) (SUBPARTITION s0))",
+    "partitions: SUBPARTITIONS 2^32 is 0, which skips the count",
+  ),
+  no(
+    "CREATE TABLE t (a INT) PARTITION BY HASH (RAND()) PARTITIONS 4294967296",
+    "partitions: RAND() after PARTITIONS 2^32",
+  ),
+  check(
+    "CREATE TABLE t (a INT) PARTITION BY HASH (RAND()) PARTITIONS 0",
+    "PARTITIONS 0 before RAND() in the expression",
+  ),
+  check(
+    "CREATE TABLE t (a INT) PARTITION BY RANGE (a) SUBPARTITION BY HASH (a) SUBPARTITIONS 0 (PARTITION p0 VALUES LESS THAN (RAND()))",
+    "SUBPARTITIONS 0 before RAND() in a value",
+  ),
+  check(
+    "CREATE TABLE t (a INT) PARTITION BY RANGE (a) SUBPARTITION BY HASH (a) SUBPARTITIONS 0 (PARTITION p0 VALUES LESS THAN (1), PARTITION p1)",
+    "SUBPARTITIONS 0 before a partition without VALUES",
+  ),
+  no(
+    "CREATE TABLE t (a INT) PARTITION BY HASH (RAND()) (PARTITION p0 VALUES IN (1))",
+    "partitions: the expression is checked before the definitions",
+  ),
+  check(
+    "CREATE TABLE t (a INT) PARTITION BY RANGE (a) (PARTITION p0 VALUES LESS THAN (a), PARTITION p1 VALUES LESS THAN (RAND()))",
+    "a column as a partition value before RAND()",
+  ),
+  check(
+    "CREATE TABLE t (a INT) PARTITION BY LIST (a) (PARTITION p0 VALUES IN (DEFAULT(a)), PARTITION p1 VALUES IN (RAND()))",
+    "DEFAULT(a) in VALUES IN before RAND()",
+  ),
+  check(
+    "CREATE TABLE t (a INT) PARTITION BY RANGE (a) (PARTITION p0 VALUES LESS THAN (?), PARTITION p1)",
+    "a ? as a partition value before a partition without VALUES",
+  ),
+  check(
+    "CREATE TABLE t (a INT) PARTITION BY HASH (a) PARTITIONS 3 (PARTITION p0 VALUES LESS THAN (t.a))",
+    "a qualified column as a partition value before a PARTITIONS mismatch",
+  ),
+  no(
+    "CREATE TABLE t (a INT) PARTITION BY RANGE (a) (PARTITION p0 VALUES LESS THAN (a + RAND()))",
+    "partitions: RAND() beside a column",
+  ),
   no(
     "CREATE TABLE t (a INT, b INT) PARTITION BY RANGE COLUMNS (a, b) (PARTITION p0 VALUES LESS THAN (RAND(), (1,2)))",
     "partitions: RAND() before a row value",

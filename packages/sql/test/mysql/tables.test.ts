@@ -871,10 +871,33 @@ describe("partitioning, against MySQL's grammar in detail", () => {
     ).toMatchObject({ definitions: [{ values: { lessThan: [{ kind: "row" }] } }] });
   });
 
+  it("reads counts in 32 bits, stops after a column value, and stops everything at PARTITIONS 0", () => {
+    // oracle: partitions: PARTITIONS counts in 32 bits
+    expect(partition("PARTITION BY HASH (a) PARTITIONS 4294967297 (PARTITION p0)")).toMatchObject({
+      partitions: "4294967297",
+    });
+    // oracle: check: a column as a partition value before RAND()
+    expect(
+      partition("PARTITION BY RANGE (a) (PARTITION p0 VALUES LESS THAN (a), PARTITION p1 VALUES LESS THAN (RAND()))"),
+    ).toMatchObject({ by: "range" });
+    // oracle: check: PARTITIONS 0 before RAND() in the expression
+    expect(partition("PARTITION BY HASH (RAND()) PARTITIONS 0")).toMatchObject({ partitions: "0" });
+    // oracle: partitions: the expression is checked before the definitions
+    fails(
+      "CREATE TABLE t (a INT) PARTITION BY HASH (RAND()) (PARTITION p0 VALUES IN (1))",
+      /RAND\(\) is not permitted/,
+    );
+  });
+
   it("takes an unqualified stored function in a partitioning expression, which MySQL refuses", () => {
     // The one place the parser is laxer than MySQL's grammar: it has no list of native functions, so
     // `f(a)` may be one. Both servers answer 1064; no oracle row can pin this, so this test does.
     expect(partition("PARTITION BY HASH (f(a))")).toMatchObject({ expr: { kind: "call", name: ["f"] } });
+  });
+
+  it("needs the text after PARTITIONS 0 well formed, where MySQL stops reading", () => {
+    // MySQL ends its parse at PARTITIONS 0 (1504) and so takes any text after; the parser can't.
+    fails("CREATE TABLE t (a INT) PARTITION BY HASH (a) PARTITIONS 0 )))", /Expected the end of the statement/);
   });
 
   it("reads numbers as MySQL's number rules do: hex where it takes hex, decimals where it takes decimals", () => {

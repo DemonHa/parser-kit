@@ -299,20 +299,27 @@ interface DefChecks {
   by: Partitioning["by"];
   /** The COLUMNS list's length, for RANGE COLUMNS and LIST COLUMNS. */
   columns: number | undefined;
-  /** SUBPARTITIONS n's value, if written. */
+  /** SUBPARTITIONS n's value as MySQL keeps it (32 bits), if written. */
   subpartitions: bigint | undefined;
   /** The first definition's subpartition count (0 without a list), which the others must match. */
   firstSubpartitions?: number;
   done: boolean;
 }
 
-/** Whether a partition value holds a row (`(1, 2)`, `ROW(1, 2)`), which a later check refuses (1564). */
-const holdsRow = (node: unknown): boolean => {
-  if (Array.isArray(node)) return node.some(holdsRow);
+/**
+ * Whether a partition value holds what a later check refuses, stopping the rest: a row (`(1, 2)`,
+ * `ROW(1, 2)`) or a `?` (1564), or a column (1054, 1109).
+ */
+const stopsChecks = (node: unknown): boolean => {
+  if (Array.isArray(node)) return node.some(stopsChecks);
   if (typeof node !== "object" || node === null || !("kind" in node)) return false;
-  if ((node as Expr).kind === "row") return true;
-  return Object.entries(node).some(([key, value]) => key !== "span" && holdsRow(value));
+  const kind = (node as Expr).kind;
+  if (kind === "row" || kind === "param" || kind === "name") return true;
+  return Object.entries(node).some(([key, value]) => key !== "span" && stopsChecks(value));
 };
+
+/** A count as MySQL keeps it: in 32 bits, so 4294967297 is 1 and 4294967296 is 0 (no check). */
+const asUint = (value: bigint): bigint => value & 0xffffffffn;
 
 /**
  * Functions MySQL refuses as a syntax error in a partitioning expression or value ("Constant, random or
@@ -1419,7 +1426,7 @@ export const tableRules = (base: TableBase): TableRules => {
     if (eatWord(ctx, "hash")) {
       node.by = "hash";
       expectPunc(ctx, "(");
-      node.expr = partitionExpr(ctx);
+      node.expr = bitExpr.parse(ctx);
       expectPunc(ctx, ")");
       return;
     }
@@ -1500,8 +1507,7 @@ export const tableRules = (base: TableBase): TableRules => {
     }
     if (checks.done) return bitExpr.parse(ctx);
     const value = partitionExpr(ctx);
-    // A row value: a later check (1564), which stops the rest.
-    if (holdsRow(value)) checks.done = true;
+    if (stopsChecks(value)) checks.done = true;
     return value;
   };
 
@@ -1639,7 +1645,7 @@ export const tableRules = (base: TableBase): TableRules => {
       if (eatWord(ctx, "columns")) node.columns = readNameList(ctx);
       else {
         expectPunc(ctx, "(");
-        node.expr = partitionExpr(ctx);
+        node.expr = bitExpr.parse(ctx);
         expectPunc(ctx, ")");
       }
     } else if (isWord(ctx.peek(), "linear", "hash", "key")) {
@@ -1667,20 +1673,32 @@ export const tableRules = (base: TableBase): TableRules => {
       }
       node.sub = { ...sub, span: ctx.spanFrom(at) };
     }
+    // PARTITIONS 0 or SUBPARTITIONS 0 ends MySQL's parse (1504): nothing after it is checked, nor the
+    // partitioning expressions, which MySQL checks here, before the definitions. (It takes any text
+    // after; the parser still needs it well formed.)
+    const aborted = count === 0n || subCount === 0n;
+    if (!aborted) {
+      for (const expr of [node.expr, node.sub?.expr]) {
+        const bad = expr === undefined ? undefined : uncacheable(expr);
+        if (bad !== undefined) {
+          return ctx.croak(`${bad.what} is not permitted in partitioning`, bad.span.start, bad.span.end);
+        }
+      }
+    }
     if (isPunc(ctx.peek(), "(")) {
       const checks: DefChecks = {
         by: node.by,
         columns: node.columns?.length,
-        subpartitions: subCount,
-        done: false,
+        subpartitions: subCount === undefined ? undefined : asUint(subCount),
+        done: aborted,
       };
       const at = ctx.position();
       ctx.next();
       const definitions = [readPartitionDef(ctx, checks)];
       while (eatPunc(ctx, ",")) definitions.push(readPartitionDef(ctx, checks));
       expectPunc(ctx, ")");
-      // PARTITIONS n must count the definitions (0 is a later check of its own).
-      if (count !== undefined && count !== 0n && count !== BigInt(definitions.length)) {
+      // PARTITIONS n must count the definitions, in 32 bits (0 there skips this).
+      if (count !== undefined && asUint(count) !== 0n && asUint(count) !== BigInt(definitions.length)) {
         refuse(ctx, checks, "Wrong number of partitions defined", at);
       }
       node.definitions = definitions;
