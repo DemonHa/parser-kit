@@ -384,9 +384,40 @@ describe("mode sets", () => {
     expect(createMysqlGrammar(["PIPES_AS_CONCAT", "STRICT_TRANS_TABLES"])).toBe(
       createMysqlGrammar(["PIPES_AS_CONCAT"]),
     );
-    expect(createMysqlGrammar(["IGNORE_SPACE"])).toBe(createMysqlGrammar());
     expect(createMysqlGrammar(["PIPES_AS_CONCAT"])).not.toBe(createMysqlGrammar());
     expect(() => createMysqlGrammar(["ANSI"])).toThrow("Unknown or combined sql_mode name: ANSI");
+  });
+});
+
+describe("a space before a builtin's parenthesis", () => {
+  // Without IGNORE_SPACE, MySQL reads a space-sensitive builtin followed by a
+  // space as a call to a stored function of that name (errno 1630 when none
+  // exists); under IGNORE_SPACE, as the builtin.
+  it("makes a stored-function call without IGNORE_SPACE", () => {
+    // oracle: spacing: NOW () without IGNORE_SPACE
+    expect(tree("NOW ()")).toEqual({ kind: "call", name: ["NOW"], args: [], quoted: true });
+    expect(tree("MAX (1, 2)")).toEqual({ kind: "call", name: ["MAX"], args: [n("1"), n("2")], quoted: true });
+    // oracle: spacing: COUNT (*) without IGNORE_SPACE
+    fails("COUNT (*)", /Expected an expression/);
+    fails("TRIM (LEADING 'a' FROM 'b')", /found/);
+    expect(tree("NOW()")).toEqual({ kind: "call", name: ["NOW"], args: [] });
+  });
+
+  it("reads the builtin under IGNORE_SPACE", () => {
+    // oracle: spacing: NOW () under IGNORE_SPACE
+    expect(tree("NOW ()", ["IGNORE_SPACE"])).toEqual({ kind: "call", name: ["NOW"], args: [] });
+    // oracle: spacing: COUNT (*) under IGNORE_SPACE
+    expect(tree("COUNT (*)", ["IGNORE_SPACE"])).toEqual({ kind: "aggregate", name: "count", args: [], star: true });
+  });
+
+  it("leaves the other builtins alone", () => {
+    // oracle: spacing: CONCAT () is the same call either way
+    expect(tree("CONCAT ('a')")).toEqual({ kind: "call", name: ["CONCAT"], args: [{ kind: "string", value: "a" }] });
+    expect(tree("AVG (1)")).toMatchObject({ kind: "aggregate", name: "avg" });
+  });
+
+  it("builds a grammar per IGNORE_SPACE setting", () => {
+    expect(createMysqlGrammar(["IGNORE_SPACE"])).not.toBe(createMysqlGrammar());
   });
 });
 

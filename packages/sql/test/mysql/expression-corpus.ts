@@ -12,6 +12,7 @@ export const MODE_SETS = {
   "ANSI_QUOTES,PIPES_AS_CONCAT": ["ANSI_QUOTES", "PIPES_AS_CONCAT"],
   NO_BACKSLASH_ESCAPES: ["NO_BACKSLASH_ESCAPES"],
   HIGH_NOT_PRECEDENCE: ["HIGH_NOT_PRECEDENCE"],
+  IGNORE_SPACE: ["IGNORE_SPACE"],
 } as const satisfies Record<string, readonly string[]>;
 export type ModeSetName = keyof typeof MODE_SETS;
 
@@ -107,6 +108,7 @@ const SET_OF_ROW: Readonly<Record<string, ModeSetName>> = {
   ANSI_QUOTES: "ANSI_QUOTES,PIPES_AS_CONCAT",
   NO_BACKSLASH_ESCAPES: "NO_BACKSLASH_ESCAPES",
   HIGH_NOT_PRECEDENCE: "HIGH_NOT_PRECEDENCE",
+  IGNORE_SPACE: "IGNORE_SPACE",
 };
 
 /** Each mode set's sources: the default rows and printer cases that parse under it, and its own rows. */
@@ -114,9 +116,7 @@ export const EXPRESSIONS: Readonly<Record<ModeSetName, readonly string[]>> = Obj
   (Object.keys(MODE_SETS) as ModeSetName[]).map((set) => {
     const modes = MODE_SETS[set];
     const own = HAND_ROWS.filter((row) => row.expect === "accepted" && SET_OF_ROW[rowModes(row)] === set);
-    const shared = HAND_ROWS.filter(
-      (row) => row.expect === "accepted" && ["DEFAULT", "IGNORE_SPACE"].includes(rowModes(row)),
-    );
+    const shared = HAND_ROWS.filter((row) => row.expect === "accepted" && rowModes(row) === "DEFAULT");
     const sources = [...shared.map((row) => row.expr), ...PRINTER_CASES, ...own.map((row) => row.expr)];
     return [set, [...new Set(sources)].filter((source) => parses(source, modes))];
   }),

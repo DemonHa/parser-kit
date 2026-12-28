@@ -3775,6 +3775,213 @@
   },
   {
     "kind": "expr",
+    "sql": "SELECT 0, NOW () AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? , `NOW` ( ) AS `v`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? , `NOW` ( ) AS `v`"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0, NOW () AS v",
+    "modes": [
+      "IGNORE_SPACE"
+    ],
+    "v84": {
+      "IGNORE_SPACE": {
+        "status": "accepted",
+        "digest": "SELECT ? , NOW ( ) AS `v`"
+      }
+    },
+    "v80": {
+      "IGNORE_SPACE": {
+        "status": "accepted",
+        "digest": "SELECT ? , NOW ( ) AS `v`"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0, CURDATE () AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? , `CURDATE` ( ) AS `v`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? , `CURDATE` ( ) AS `v`"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0, CURDATE () AS v",
+    "modes": [
+      "IGNORE_SPACE"
+    ],
+    "v84": {
+      "IGNORE_SPACE": {
+        "status": "accepted",
+        "digest": "SELECT ? , CURDATE ( ) AS `v`"
+      }
+    },
+    "v80": {
+      "IGNORE_SPACE": {
+        "status": "accepted",
+        "digest": "SELECT ? , CURDATE ( ) AS `v`"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0, SUBSTRING ('abc', 2) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? , `SUBSTRING` (...) AS `v`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? , `SUBSTRING` (...) AS `v`"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0, SUBSTRING ('abc', 2) AS v",
+    "modes": [
+      "IGNORE_SPACE"
+    ],
+    "v84": {
+      "IGNORE_SPACE": {
+        "status": "accepted",
+        "digest": "SELECT ? , SUBSTRING (...) AS `v`"
+      }
+    },
+    "v80": {
+      "IGNORE_SPACE": {
+        "status": "accepted",
+        "digest": "SELECT ? , SUBSTRING (...) AS `v`"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0, MAX (1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? , `MAX` (?) AS `v`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? , `MAX` (?) AS `v`"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0, MAX (1) AS v",
+    "modes": [
+      "IGNORE_SPACE"
+    ],
+    "v84": {
+      "IGNORE_SPACE": {
+        "status": "accepted",
+        "digest": "SELECT ? , MAX (?) AS `v`"
+      }
+    },
+    "v80": {
+      "IGNORE_SPACE": {
+        "status": "accepted",
+        "digest": "SELECT ? , MAX (?) AS `v`"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0, TRIM ('a') AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? , `TRIM` (?) AS `v`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? , `TRIM` (?) AS `v`"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0, TRIM ('a') AS v",
+    "modes": [
+      "IGNORE_SPACE"
+    ],
+    "v84": {
+      "IGNORE_SPACE": {
+        "status": "accepted",
+        "digest": "SELECT ? , TRIM (?) AS `v`"
+      }
+    },
+    "v80": {
+      "IGNORE_SPACE": {
+        "status": "accepted",
+        "digest": "SELECT ? , TRIM (?) AS `v`"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0, COUNT (*) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "expr",
     "sql": "SELECT 0, COUNT (*) AS v",
     "modes": [
       "IGNORE_SPACE"
@@ -3794,18 +4001,39 @@
   },
   {
     "kind": "expr",
-    "sql": "SELECT 0, COUNT (*) AS v",
+    "sql": "SELECT 0, CONCAT ('a') AS v",
     "modes": [
       "DEFAULT"
     ],
     "v84": {
       "DEFAULT": {
-        "status": "rejected"
+        "status": "accepted",
+        "digest": "SELECT ? , `CONCAT` (?) AS `v`"
       }
     },
     "v80": {
       "DEFAULT": {
-        "status": "rejected"
+        "status": "accepted",
+        "digest": "SELECT ? , `CONCAT` (?) AS `v`"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0, CONCAT ('a') AS v",
+    "modes": [
+      "IGNORE_SPACE"
+    ],
+    "v84": {
+      "IGNORE_SPACE": {
+        "status": "accepted",
+        "digest": "SELECT ? , `CONCAT` (?) AS `v`"
+      }
+    },
+    "v80": {
+      "IGNORE_SPACE": {
+        "status": "accepted",
+        "digest": "SELECT ? , `CONCAT` (?) AS `v`"
       }
     }
   },

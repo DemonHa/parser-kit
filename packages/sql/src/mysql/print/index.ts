@@ -31,7 +31,7 @@ export interface MysqlPrinter {
 
 const built = new Map<string, MysqlPrinter>();
 
-/** The printer for one set of sql_mode names, built on first use and kept (at most 16 mode sets). */
+/** The printer for one set of sql_mode names, built on first use and kept (at most 32 mode sets). */
 export const createMysqlPrinter = (modes: Iterable<string> = []): MysqlPrinter => {
   const names = [...modes];
   const key = modeKey(names);

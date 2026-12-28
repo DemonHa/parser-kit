@@ -46,9 +46,11 @@ internals and grammar-authoring gotchas.
     `rawName(token)` gives a name back as written (MySQL table names can be
     case-sensitive). Adjacent strings stay separate tokens: the grammar joins
     them, where MySQL does.
-  - `modes.ts` maps sql_mode names to the four that change parsing (ANSI_QUOTES,
-    NO_BACKSLASH_ESCAPES, PIPES_AS_CONCAT, HIGH_NOT_PRECEDENCE); the other
-    individual modes are accepted and ignored, combined ones refused.
+  - `modes.ts` maps sql_mode names to the five that change parsing (ANSI_QUOTES,
+    NO_BACKSLASH_ESCAPES, PIPES_AS_CONCAT, HIGH_NOT_PRECEDENCE, IGNORE_SPACE:
+    without it, a space-sensitive builtin followed by a space before `(` is a
+    stored-function call, as on the server); the other individual modes are
+    accepted and ignored, combined ones refused.
   - `server-lists.ts` is generated (`scripts/mysql-keywords.mjs`) from the
     servers' own keyword and character-set lists; `keywords.ts` derives the
     name rule from it (a word is a name unless every version refuses it).

@@ -95,7 +95,11 @@ export type Expr =
   | { kind: "case"; operand?: Expr; whens: { when: Expr; result: Expr }[]; else?: Expr; span: Span }
   | { kind: "cast"; expr: Expr; type: CastType; atTimeZone?: Expr; array?: true; span: Span }
   | { kind: "convert"; expr: Expr; type?: CastType; using?: string; span: Span }
-  /** `quoted`: a one-part name written backticked, a stored function rather than the builtin of that name. */
+  /**
+   * `quoted`: a stored function rather than the builtin of that name: a
+   * one-part name written backticked, or a space-sensitive builtin's name
+   * followed by a space without IGNORE_SPACE.
+   */
   | { kind: "call"; name: string[]; args: Expr[]; quoted?: true; span: Span }
   | { kind: "niladic"; name: string; parens?: true; precision?: string; span: Span }
   | {
@@ -297,6 +301,47 @@ export const AGGREGATE_ARITY: Readonly<Record<string, readonly [number, number]>
 };
 export const AGGREGATE_DISTINCT: ReadonlySet<string> = new Set(["avg", "count", "group_concat", "max", "min", "sum"]);
 
+/**
+ * Builtins whose name, followed by a space before `(`, makes a call to a
+ * stored function of that name unless IGNORE_SPACE is on (MySQL's scanner
+ * reads them as keywords only when `(` touches them). Found by sending each
+ * builtin to both servers, spaced, with and without IGNORE_SPACE; the rest
+ * (AVG, CONCAT, IF, …) read the same either way.
+ */
+export const SPACE_SENSITIVE: ReadonlySet<string> = new Set([
+  "adddate",
+  "bit_and",
+  "bit_or",
+  "bit_xor",
+  "cast",
+  "count",
+  "curdate",
+  "curtime",
+  "date_add",
+  "date_sub",
+  "extract",
+  "group_concat",
+  "json_arrayagg",
+  "json_objectagg",
+  "max",
+  "min",
+  "now",
+  "position",
+  "std",
+  "stddev",
+  "stddev_pop",
+  "stddev_samp",
+  "subdate",
+  "substr",
+  "substring",
+  "sum",
+  "sysdate",
+  "trim",
+  "var_pop",
+  "var_samp",
+  "variance",
+]);
+
 /** Words the expression grammar dispatches on before `(` to a node other than a plain call. */
 export const CALL_FORMS: ReadonlySet<string> = new Set([
   ...AGGREGATES,
@@ -443,7 +488,7 @@ export interface MysqlGrammar {
 
 const built = new Map<string, MysqlGrammar>();
 
-/** The grammar for one set of sql_mode names, built on first use and kept (at most 16 mode sets). */
+/** The grammar for one set of sql_mode names, built on first use and kept (at most 32 mode sets). */
 export const createMysqlGrammar = (modes: Iterable<string> = []): MysqlGrammar => {
   const names = [...modes];
   const key = modeKey(names);
@@ -458,6 +503,7 @@ export const createMysqlGrammar = (modes: Iterable<string> = []): MysqlGrammar =
 const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
   const pipesAsConcat = modes.includes("PIPES_AS_CONCAT");
   const highNot = modes.includes("HIGH_NOT_PRECEDENCE");
+  const ignoreSpace = modes.includes("IGNORE_SPACE");
 
   // The layers refer to each other through these, bound once all are built
   // (below). Plain variables rather than `lazy()` rules and direct
@@ -504,6 +550,21 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
       start,
       ctx.position(),
     );
+  };
+
+  /** Whether `(` follows a name with something between them (a space, a comment). */
+  const spacedCall = (name: Tok, next: Tok | null): boolean =>
+    isPunc(next, "(") &&
+    (next.position.start.row !== name.position.end.row || next.position.start.col !== name.position.end.col);
+  /** `name (args)`: a stored function of that name, as MySQL reads a spaced space-sensitive builtin. */
+  const storedCall = (ctx: Ctx): Expr => {
+    const start = ctx.position();
+    const name = ctx.next()!;
+    ctx.next();
+    const args = isPunc(ctx.peek(), ")") ? [] : exprList(ctx);
+    expectPunc(ctx, ")");
+    noWindow(ctx);
+    return { kind: "call", name: [rawName(name)], args, quoted: true, span: ctx.spanFrom(start) };
   };
 
   /** `OVER (…)` after a call: window functions come with SELECT. */
@@ -1142,6 +1203,9 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
         break;
       case "ident": {
         if (isIntroducer(tok)) return introduced(ctx);
+        if (!ignoreSpace && SPACE_SENSITIVE.has(tok.value) && spacedCall(tok, ctx.peekAhead(1))) {
+          return storedCall(ctx);
+        }
         const form = keywordForm(ctx);
         if (form !== null) return form;
         if (isPunc(ctx.peekAhead(1), "(") && RESERVED_CALLS.has(tok.value)) {

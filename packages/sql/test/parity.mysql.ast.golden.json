@@ -6530,13 +6530,15 @@
     ]
   },
   {
-    "source": "COUNT (*)",
+    "source": "NOW ()",
     "ast": [
       {
-        "kind": "aggregate",
-        "name": "count",
+        "kind": "call",
+        "name": [
+          "NOW"
+        ],
         "args": [],
-        "star": true,
+        "quoted": true,
         "span": {
           "start": {
             "row": 1,
@@ -6544,7 +6546,195 @@
           },
           "end": {
             "row": 1,
-            "col": 9
+            "col": 6
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CURDATE ()",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "CURDATE"
+        ],
+        "args": [],
+        "quoted": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 10
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SUBSTRING ('abc', 2)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "SUBSTRING"
+        ],
+        "args": [
+          {
+            "kind": "string",
+            "value": "abc",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 16
+              }
+            }
+          },
+          {
+            "kind": "number",
+            "raw": "2",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 18
+              },
+              "end": {
+                "row": 1,
+                "col": 19
+              }
+            }
+          }
+        ],
+        "quoted": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 20
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "MAX (1)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "MAX"
+        ],
+        "args": [
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 5
+              },
+              "end": {
+                "row": 1,
+                "col": 6
+              }
+            }
+          }
+        ],
+        "quoted": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 7
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "TRIM ('a')",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "TRIM"
+        ],
+        "args": [
+          {
+            "kind": "string",
+            "value": "a",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 9
+              }
+            }
+          }
+        ],
+        "quoted": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 10
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CONCAT ('a')",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "CONCAT"
+        ],
+        "args": [
+          {
+            "kind": "string",
+            "value": "a",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 8
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 12
           }
         }
       }
