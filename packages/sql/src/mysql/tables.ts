@@ -273,10 +273,17 @@ export interface Subpartitioning {
 /** A RANGE bound's MAXVALUE. */
 export type PartitionValue = Expr | { kind: "maxvalue"; span: Span };
 
+/** A row of VALUES IN: `(1, 2)` for LIST COLUMNS over several columns (and, outside LIST, any row). */
+export interface ValuesRow {
+  kind: "valuesRow";
+  items: PartitionValue[];
+  span: Span;
+}
+
 export interface PartitionDef {
   name: string;
   /** `VALUES LESS THAN (…)` or `VALUES LESS THAN MAXVALUE`, or `VALUES IN (…)`. */
-  values?: { lessThan: PartitionValue[] | "maxvalue" } | { in: Expr[] };
+  values?: { lessThan: PartitionValue[] | "maxvalue" } | { in: (PartitionValue | ValuesRow)[] };
   options: TableOption[];
   subpartitions?: { name: string; options: TableOption[]; span: Span }[];
   span: Span;
@@ -1350,10 +1357,16 @@ export const tableRules = (base: TableBase): TableRules => {
    * `VALUES IN (…)`'s list, the cursor after IN. A `(` first starts a list of rows (then every value is a
    * row); otherwise the values are bit expressions, a later one parenthesised or not. Under LIST, MySQL's
    * grammar takes rows only over several columns (LIST COLUMNS), and needs them there; under any other
-   * partitioning it takes either, and a later check refuses VALUES IN itself.
+   * partitioning it takes either, with MAXVALUE as an item too, and a later check refuses VALUES IN itself.
    */
-  const readValuesIn = (ctx: Ctx, by: Partitioning["by"], columns: number | undefined): Expr[] => {
+  const readValuesIn = (
+    ctx: Ctx,
+    by: Partitioning["by"],
+    columns: number | undefined,
+  ): (PartitionValue | ValuesRow)[] => {
     const start = ctx.position();
+    // Outside LIST, MAXVALUE is an item too; under LIST it is a syntax error.
+    const item = (c: Ctx): PartitionValue => (by === "list" ? bitExpr.parse(c) : readPartitionValue(c));
     expectPunc(ctx, "(");
     const rows = by === "list" && columns !== undefined && columns > 1;
     if (isPunc(ctx.peek(), "(")) {
@@ -1364,15 +1377,15 @@ export const tableRules = (base: TableBase): TableRules => {
           ctx.position(),
         );
       }
-      const values: Expr[] = [];
+      const values: ValuesRow[] = [];
       do {
         const at = ctx.position();
         if (!isPunc(ctx.peek(), "(")) return expected(ctx, "a row");
         ctx.next();
-        const items = [bitExpr.parse(ctx)];
-        while (eatPunc(ctx, ",")) items.push(bitExpr.parse(ctx));
+        const items = [item(ctx)];
+        while (eatPunc(ctx, ",")) items.push(item(ctx));
         expectPunc(ctx, ")");
-        values.push({ kind: "row", items, span: ctx.spanFrom(at) });
+        values.push({ kind: "valuesRow", items, span: ctx.spanFrom(at) });
         if (!isPunc(ctx.peek(), ",") && !isPunc(ctx.peek(), ")")) return expected(ctx, '"," or ")"');
       } while (eatPunc(ctx, ","));
       expectPunc(ctx, ")");
@@ -1380,8 +1393,8 @@ export const tableRules = (base: TableBase): TableRules => {
     }
     if (rows) return ctx.croak("LIST COLUMNS over several columns needs rows in VALUES IN", start, ctx.position());
     // Outside LIST, a value list is the server's check to refuse.
-    const values = [bitExpr.parse(ctx)];
-    while (eatPunc(ctx, ",")) values.push(bitExpr.parse(ctx));
+    const values = [item(ctx)];
+    while (eatPunc(ctx, ",")) values.push(item(ctx));
     expectPunc(ctx, ")");
     return values;
   };

@@ -584,6 +584,18 @@ export const TABLE_ROWS: StmtRow[] = [
     "CREATE TABLE t (a INT) PARTITION BY HASH (a) (PARTITION p0 VALUES IN ((1),(2)))",
     "rows in VALUES IN under HASH",
   ),
+  check(
+    "CREATE TABLE t (a INT) PARTITION BY RANGE (a) (PARTITION p0 VALUES IN (MAXVALUE))",
+    "MAXVALUE in VALUES IN under RANGE",
+  ),
+  check(
+    "CREATE TABLE t (a INT) PARTITION BY RANGE (a) (PARTITION p0 VALUES IN ((1, MAXVALUE)))",
+    "MAXVALUE in a VALUES IN row under RANGE",
+  ),
+  no(
+    "CREATE TABLE t (a INT) PARTITION BY LIST (a) (PARTITION p0 VALUES IN (MAXVALUE))",
+    "partitions: no MAXVALUE in VALUES IN under LIST",
+  ),
   no(
     "CREATE TABLE t (a INT, b INT) PARTITION BY RANGE (a) (PARTITION p0 VALUES IN ((1),2))",
     "partitions: VALUES IN mixing a row and a value outside LIST",

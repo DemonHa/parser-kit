@@ -31,6 +31,7 @@ import type {
   TableItem,
   TableKey,
   TableOption,
+  ValuesRow,
 } from "../tables";
 
 const defineFamily = defineAnyFamily as DefineFamily<Stmt>;
@@ -311,8 +312,11 @@ export const tablesFamily = (base: TablePrintBase) => {
   const partitionDef = (d: PartitionDef): Doc => {
     const parts: Doc[] = [`PARTITION ${name(d.name)}`];
     if (d.values !== undefined) {
-      if ("in" in d.values) parts.push(["VALUES IN ", parenList(d.values.in.map(bitOperand))]);
-      else if (d.values.lessThan === "maxvalue") parts.push("VALUES LESS THAN MAXVALUE");
+      if ("in" in d.values) {
+        const item = (v: PartitionValue | ValuesRow): Doc =>
+          v.kind === "valuesRow" ? parenList(v.items.map(partitionValue)) : partitionValue(v);
+        parts.push(["VALUES IN ", parenList(d.values.in.map(item))]);
+      } else if (d.values.lessThan === "maxvalue") parts.push("VALUES LESS THAN MAXVALUE");
       else parts.push(["VALUES LESS THAN ", parenList(d.values.lessThan.map(partitionValue))]);
     }
     parts.push(...d.options.map(option));

@@ -32711,7 +32711,7 @@
               "values": {
                 "in": [
                   {
-                    "kind": "row",
+                    "kind": "valuesRow",
                     "items": [
                       {
                         "kind": "number",
@@ -32754,7 +32754,7 @@
                     }
                   },
                   {
-                    "kind": "row",
+                    "kind": "valuesRow",
                     "items": [
                       {
                         "kind": "number",
@@ -34802,7 +34802,7 @@
               "values": {
                 "in": [
                   {
-                    "kind": "row",
+                    "kind": "valuesRow",
                     "items": [
                       {
                         "kind": "number",
@@ -34831,7 +34831,7 @@
                     }
                   },
                   {
-                    "kind": "row",
+                    "kind": "valuesRow",
                     "items": [
                       {
                         "kind": "number",
@@ -34981,7 +34981,7 @@
               "values": {
                 "in": [
                   {
-                    "kind": "row",
+                    "kind": "valuesRow",
                     "items": [
                       {
                         "kind": "number",
@@ -35128,7 +35128,7 @@
               "values": {
                 "in": [
                   {
-                    "kind": "row",
+                    "kind": "valuesRow",
                     "items": [
                       {
                         "kind": "number",
@@ -35157,7 +35157,7 @@
                     }
                   },
                   {
-                    "kind": "row",
+                    "kind": "valuesRow",
                     "items": [
                       {
                         "kind": "number",
@@ -35218,6 +35218,269 @@
           "end": {
             "row": 1,
             "col": 79
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a INT) PARTITION BY RANGE (a) (PARTITION p0 VALUES IN (MAXVALUE))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "options": [],
+        "partition": {
+          "by": "range",
+          "expr": {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 43
+              },
+              "end": {
+                "row": 1,
+                "col": 44
+              }
+            }
+          },
+          "definitions": [
+            {
+              "name": "p0",
+              "options": [],
+              "values": {
+                "in": [
+                  {
+                    "kind": "maxvalue",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 71
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 79
+                      }
+                    }
+                  }
+                ]
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 47
+                },
+                "end": {
+                  "row": 1,
+                  "col": 80
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 23
+            },
+            "end": {
+              "row": 1,
+              "col": 81
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 81
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a INT) PARTITION BY RANGE (a) (PARTITION p0 VALUES IN ((1, MAXVALUE)))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "options": [],
+        "partition": {
+          "by": "range",
+          "expr": {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 43
+              },
+              "end": {
+                "row": 1,
+                "col": 44
+              }
+            }
+          },
+          "definitions": [
+            {
+              "name": "p0",
+              "options": [],
+              "values": {
+                "in": [
+                  {
+                    "kind": "valuesRow",
+                    "items": [
+                      {
+                        "kind": "number",
+                        "raw": "1",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 72
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 73
+                          }
+                        }
+                      },
+                      {
+                        "kind": "maxvalue",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 75
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 83
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 71
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 84
+                      }
+                    }
+                  }
+                ]
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 47
+                },
+                "end": {
+                  "row": 1,
+                  "col": 85
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 23
+            },
+            "end": {
+              "row": 1,
+              "col": 86
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 86
           }
         }
       }
@@ -35307,7 +35570,7 @@
               "values": {
                 "in": [
                   {
-                    "kind": "row",
+                    "kind": "valuesRow",
                     "items": [
                       {
                         "kind": "number",
@@ -35350,7 +35613,7 @@
                     }
                   },
                   {
-                    "kind": "row",
+                    "kind": "valuesRow",
                     "items": [
                       {
                         "kind": "number",
@@ -43545,7 +43808,7 @@
               "values": {
                 "in": [
                   {
-                    "kind": "row",
+                    "kind": "valuesRow",
                     "items": [
                       {
                         "kind": "number",
@@ -43588,7 +43851,7 @@
                     }
                   },
                   {
-                    "kind": "row",
+                    "kind": "valuesRow",
                     "items": [
                       {
                         "kind": "number",
@@ -43649,7 +43912,7 @@
               "values": {
                 "in": [
                   {
-                    "kind": "row",
+                    "kind": "valuesRow",
                     "items": [
                       {
                         "kind": "number",

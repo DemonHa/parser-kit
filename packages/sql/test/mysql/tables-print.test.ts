@@ -24,6 +24,7 @@ type TableKind =
   | "now"
   | "exprDefault"
   | "maxvalue"
+  | "valuesRow"
   | "algorithm"
   | "lock";
 
@@ -37,6 +38,7 @@ const KINDS: Record<TableKind, true> = {
   now: true,
   exprDefault: true,
   maxvalue: true,
+  valuesRow: true,
   algorithm: true,
   lock: true,
   null: true,
