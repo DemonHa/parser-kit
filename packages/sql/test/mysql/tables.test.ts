@@ -842,13 +842,39 @@ describe("partitioning, against MySQL's grammar in detail", () => {
     fails("CREATE TABLE t (a INT) PARTITION BY HASH (RAND())", /not permitted in partitioning/);
     // oracle: partitions: no user variable in a partition expression
     fails("CREATE TABLE t (a INT) PARTITION BY HASH (a + @x)", /not permitted in partitioning/);
-    // oracle: partitions: no CURRENT_TIMESTAMP in a partition value
+    // oracle: partitions: no UNIX_TIMESTAMP() in a partition value
     fails(
       "CREATE TABLE t (a INT) PARTITION BY RANGE (a) (PARTITION p0 VALUES LESS THAN (UNIX_TIMESTAMP()))",
       /not permitted in partitioning/,
     );
     // oracle: partitions: UNIX_TIMESTAMP of a column
     expect(partition("PARTITION BY HASH (UNIX_TIMESTAMP(a))")).toMatchObject({ by: "hash" });
+  });
+
+  it("counts partitions and subpartitions as MySQL does, and stops at a row value", () => {
+    // oracle: partitions: PARTITIONS counts the definitions
+    fails("CREATE TABLE t (a INT) PARTITION BY HASH (a) PARTITIONS 2 (PARTITION p0)", /Wrong number of partitions/);
+    // oracle: partitions: a definition without the first's subpartitions
+    fails(
+      "CREATE TABLE t (a INT) PARTITION BY RANGE (a) SUBPARTITION BY HASH (a) (PARTITION p0 VALUES LESS THAN (1) (SUBPARTITION s0), PARTITION p1 VALUES LESS THAN (2))",
+      /Wrong number of subpartitions/,
+    );
+    // oracle: check: a row as a partition value
+    expect(
+      (
+        tree(
+          "CREATE TABLE t (a INT, b INT) PARTITION BY RANGE COLUMNS (a, b) (PARTITION p0 VALUES LESS THAN ((1,2)))",
+        ) as {
+          partition: unknown;
+        }
+      ).partition,
+    ).toMatchObject({ definitions: [{ values: { lessThan: [{ kind: "row" }] } }] });
+  });
+
+  it("takes an unqualified stored function in a partitioning expression, which MySQL refuses", () => {
+    // The one place the parser is laxer than MySQL's grammar: it has no list of native functions, so
+    // `f(a)` may be one. Both servers answer 1064; no oracle row can pin this, so this test does.
+    expect(partition("PARTITION BY HASH (f(a))")).toMatchObject({ expr: { kind: "call", name: ["f"] } });
   });
 
   it("reads numbers as MySQL's number rules do: hex where it takes hex, decimals where it takes decimals", () => {

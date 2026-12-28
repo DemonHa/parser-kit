@@ -67,7 +67,11 @@ internals and grammar-authoring gotchas.
     INDEX, with their types, built by `grammar.ts` over its expression rules.
     The parser checks syntax only: what MySQL refuses while building its tree
     (a default its type doesn't allow, a length over the limit, an unknown
-    collation) parses. Type names follow the server's lexer (`int4` is `int`);
+    collation) parses. MySQL also reports some checks it makes while parsing
+    as syntax errors (partition definitions and counts, partitioning
+    expressions, option values), and the parser mirrors those, in MySQL's
+    order; the one it can't: an unqualified stored function in a partitioning
+    expression parses, as the parser has no list of native functions. Type names follow the server's lexer (`int4` is `int`);
     keyword-only variants fold; what MySQL takes repeated or in either order
     keeps its order. `tokens.ts` holds the token helpers both rule files use.
   - `print/`: `createMysqlPrinter(modes)` prints a mode-neutral tree for its own
@@ -101,7 +105,9 @@ internals and grammar-authoring gotchas.
   this package's reading of MySQL says 8.4 answers (`accepted`, `rejected` or
   `invalid`), with `v80` where 8.0 differs; an `expr` or `stmt` row's `expect`
   is what the parser does: it parses exactly when either server's grammar took
-  the text (`accepted` or `invalid`), with `only` where just one accepts, and an
+  the text (`accepted` or `invalid`), with `only` where just one accepts (the
+  one exception, pinned in `tables.test.ts`: an unqualified stored function in a
+  partitioning expression), and an
   `invalid` answer needs a `check:` note naming the check. `lax` marks where
   this package is deliberately laxer (never on `stmt` rows).
   `../mysql-coverage.ts` is the MySQL coverage battery against node-sql-parser.

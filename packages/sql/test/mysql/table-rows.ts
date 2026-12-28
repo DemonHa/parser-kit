@@ -819,7 +819,7 @@ export const TABLE_ROWS: StmtRow[] = [
   ),
   no(
     "CREATE TABLE t (a INT) PARTITION BY RANGE (a) (PARTITION p0 VALUES LESS THAN (UNIX_TIMESTAMP()))",
-    "partitions: no CURRENT_TIMESTAMP in a partition value",
+    "partitions: no UNIX_TIMESTAMP() in a partition value",
   ),
   ok("CREATE TABLE t (a INT) PARTITION BY HASH (UNIX_TIMESTAMP(a))", "partitions: UNIX_TIMESTAMP of a column"),
   ok("CREATE TABLE t (a INT) PARTITION BY HASH (VERSION() + a)", "partitions: a deterministic function"),
@@ -870,6 +870,59 @@ export const TABLE_ROWS: StmtRow[] = [
     "VALUES IN under RANGE before RAND() in a value",
   ),
   no("CREATE TABLE t (a INT) PARTITION BY HASH (`now`())", "partitions: a stored function named NOW"),
+  no(
+    "CREATE TABLE t (a INT) PARTITION BY HASH (a) PARTITIONS 2 (PARTITION p0)",
+    "partitions: PARTITIONS counts the definitions",
+  ),
+  no(
+    "CREATE TABLE t (a INT) PARTITION BY HASH (a) PARTITIONS 0x1 (PARTITION p0, PARTITION p1)",
+    "partitions: PARTITIONS in hex counts the definitions",
+  ),
+  check("CREATE TABLE t (a INT) PARTITION BY HASH (a) PARTITIONS 0 (PARTITION p0)", "no PARTITIONS 0"),
+  check(
+    "CREATE TABLE t (a INT) PARTITION BY HASH (a) PARTITIONS 2 (PARTITION p0 VALUES IN (1))",
+    "VALUES IN under HASH before a PARTITIONS mismatch",
+  ),
+  no(
+    "CREATE TABLE t (a INT) PARTITION BY RANGE (a) SUBPARTITION BY HASH (a) SUBPARTITIONS 2 (PARTITION p0 VALUES LESS THAN (1) (SUBPARTITION s0))",
+    "partitions: SUBPARTITIONS counts each list",
+  ),
+  no(
+    "CREATE TABLE t (a INT) PARTITION BY RANGE (a) SUBPARTITION BY HASH (a) (PARTITION p0 VALUES LESS THAN (1) (SUBPARTITION s0), PARTITION p1 VALUES LESS THAN (2))",
+    "partitions: a definition without the first's subpartitions",
+  ),
+  no(
+    "CREATE TABLE t (a INT) PARTITION BY RANGE (a) SUBPARTITION BY HASH (a) (PARTITION p0 VALUES LESS THAN (1), PARTITION p1 VALUES LESS THAN (2) (SUBPARTITION s0))",
+    "partitions: subpartitions after a definition without them",
+  ),
+  no(
+    "CREATE TABLE t (a INT) PARTITION BY RANGE (a) SUBPARTITION BY HASH (a) (PARTITION p0 VALUES LESS THAN (1) (SUBPARTITION s0), PARTITION p1 VALUES LESS THAN (2) (SUBPARTITION s1, SUBPARTITION s2))",
+    "partitions: definitions with different subpartition counts",
+  ),
+  check(
+    "CREATE TABLE t (a INT) PARTITION BY RANGE (a) SUBPARTITION BY HASH (a) SUBPARTITIONS 2 (PARTITION p1 VALUES IN (1), PARTITION p0 VALUES LESS THAN (1) (SUBPARTITION s0))",
+    "VALUES IN under RANGE before a SUBPARTITIONS mismatch",
+  ),
+  check(
+    "CREATE TABLE t (a INT, b INT) PARTITION BY RANGE COLUMNS (a, b) (PARTITION p0 VALUES LESS THAN ((1,2)))",
+    "a row as a partition value",
+  ),
+  check(
+    "CREATE TABLE t (a INT, b INT) PARTITION BY RANGE COLUMNS (a, b) (PARTITION p0 VALUES LESS THAN (ROW(1,2) + 1))",
+    "a ROW() inside a partition value",
+  ),
+  check(
+    "CREATE TABLE t (a INT) PARTITION BY RANGE (a) (PARTITION p0 VALUES LESS THAN ((1,2)), PARTITION p1 VALUES LESS THAN (RAND()))",
+    "a row value before RAND() in a value",
+  ),
+  check(
+    "CREATE TABLE t (a INT, b INT) PARTITION BY LIST COLUMNS (a, b) (PARTITION p0 VALUES IN (((1,2))), PARTITION p1 VALUES IN (1))",
+    "a row inside a VALUES IN row before a value list",
+  ),
+  no(
+    "CREATE TABLE t (a INT, b INT) PARTITION BY RANGE COLUMNS (a, b) (PARTITION p0 VALUES LESS THAN (RAND(), (1,2)))",
+    "partitions: RAND() before a row value",
+  ),
   no("CREATE TABLE t (a INT) PARTITION BY HASH (db.f(a))", "partitions: a qualified stored function"),
   no("CREATE TABLE t (a INT) PARTITION BY KEY ALGORITHM=0x03 (a)", "partitions: ALGORITHM in hex out of range"),
   no("CREATE TABLE t (a INT) PARTITION BY KEY ALGORITHM=2.0 (a)", "partitions: ALGORITHM as a decimal"),

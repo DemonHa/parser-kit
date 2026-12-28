@@ -292,15 +292,27 @@ export interface PartitionDef {
 
 /**
  * What MySQL checks as it builds the partition definitions, in order, stopping at the first refusal:
- * one it reports as a syntax error the parser refuses too, and once a later check (another errno) has
- * refused one (`done`), the rest go unchecked, so the parser takes them.
+ * one it reports as a syntax error the parser refuses too, and once a later check (another errno: 1480,
+ * 1564, 1653, 1657) has refused one (`done`), the rest go unchecked, so the parser takes them.
  */
 interface DefChecks {
   by: Partitioning["by"];
   /** The COLUMNS list's length, for RANGE COLUMNS and LIST COLUMNS. */
   columns: number | undefined;
+  /** SUBPARTITIONS n's value, if written. */
+  subpartitions: bigint | undefined;
+  /** The first definition's subpartition count (0 without a list), which the others must match. */
+  firstSubpartitions?: number;
   done: boolean;
 }
+
+/** Whether a partition value holds a row (`(1, 2)`, `ROW(1, 2)`), which a later check refuses (1564). */
+const holdsRow = (node: unknown): boolean => {
+  if (Array.isArray(node)) return node.some(holdsRow);
+  if (typeof node !== "object" || node === null || !("kind" in node)) return false;
+  if ((node as Expr).kind === "row") return true;
+  return Object.entries(node).some(([key, value]) => key !== "span" && holdsRow(value));
+};
 
 /**
  * Functions MySQL refuses as a syntax error in a partitioning expression or value ("Constant, random or
@@ -1486,7 +1498,11 @@ export const tableRules = (base: TableBase): TableRules => {
       ctx.next();
       return { kind: "maxvalue", span: tok!.position };
     }
-    return checks.done ? bitExpr.parse(ctx) : partitionExpr(ctx);
+    if (checks.done) return bitExpr.parse(ctx);
+    const value = partitionExpr(ctx);
+    // A row value: a later check (1564), which stops the rest.
+    if (holdsRow(value)) checks.done = true;
+    return value;
   };
 
   /** One of the checks MySQL makes in order as it builds the definitions: a syntax error unless one stopped them. */
@@ -1599,6 +1615,17 @@ export const tableRules = (base: TableBase): TableRules => {
       expectPunc(ctx, ")");
       node.subpartitions = subpartitions;
     }
+    // Every definition has as many subpartitions as the first (none without a list), and a list as many
+    // as SUBPARTITIONS says (MySQL: "Wrong number of subpartitions defined").
+    const count = node.subpartitions?.length ?? 0;
+    checks.firstSubpartitions ??= count;
+    const wanted = checks.subpartitions;
+    if (
+      count !== checks.firstSubpartitions ||
+      (count > 0 && wanted !== undefined && wanted !== 0n && BigInt(count) !== wanted)
+    ) {
+      refuse(ctx, checks, "Wrong number of subpartitions defined", start);
+    }
     return { ...node, span: ctx.spanFrom(start) };
   };
 
@@ -1620,22 +1647,42 @@ export const tableRules = (base: TableBase): TableRules => {
     } else {
       return expected(ctx, "HASH, KEY, RANGE or LIST");
     }
-    if (eatWord(ctx, "partitions")) node.partitions = readOptionNumber(ctx, "real").text;
+    let count: bigint | undefined;
+    let subCount: bigint | undefined;
+    if (eatWord(ctx, "partitions")) {
+      const n = readOptionNumber(ctx, "real");
+      node.partitions = n.text;
+      count = n.value;
+    }
     if (isWord(ctx.peek(), "subpartition")) {
       const at = ctx.position();
       ctx.next();
       expectWord(ctx, "by");
       const sub = {} as Omit<Subpartitioning, "span">;
       readHashOrKey(ctx, sub, true);
-      if (eatWord(ctx, "subpartitions")) sub.partitions = readOptionNumber(ctx, "real").text;
+      if (eatWord(ctx, "subpartitions")) {
+        const n = readOptionNumber(ctx, "real");
+        sub.partitions = n.text;
+        subCount = n.value;
+      }
       node.sub = { ...sub, span: ctx.spanFrom(at) };
     }
     if (isPunc(ctx.peek(), "(")) {
+      const checks: DefChecks = {
+        by: node.by,
+        columns: node.columns?.length,
+        subpartitions: subCount,
+        done: false,
+      };
+      const at = ctx.position();
       ctx.next();
-      const checks: DefChecks = { by: node.by, columns: node.columns?.length, done: false };
       const definitions = [readPartitionDef(ctx, checks)];
       while (eatPunc(ctx, ",")) definitions.push(readPartitionDef(ctx, checks));
       expectPunc(ctx, ")");
+      // PARTITIONS n must count the definitions (0 is a later check of its own).
+      if (count !== undefined && count !== 0n && count !== BigInt(definitions.length)) {
+        refuse(ctx, checks, "Wrong number of partitions defined", at);
+      }
       node.definitions = definitions;
     }
     return { ...node, span: ctx.spanFrom(start) };
