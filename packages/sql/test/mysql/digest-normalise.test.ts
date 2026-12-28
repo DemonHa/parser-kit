@@ -22,6 +22,12 @@ describe("the digest normalisation", () => {
     same("CHECK ( `a` IN ( ? ?, ... ) )", "CHECK ( `a` IN (...) )");
   });
 
+  it("reads a column's KEY as PRIMARY KEY, but not PARTITION BY KEY", () => {
+    same("`a` INTEGER KEY", "`a` INTEGER PRIMARY KEY");
+    differ("PARTITION BY KEY ( `a` )", "PARTITION BY PRIMARY KEY ( `a` )");
+    differ("PARTITION BY LINEAR KEY ( `a` )", "PARTITION BY LINEAR PRIMARY KEY ( `a` )");
+  });
+
   it("keeps a reference's actions apart", () => {
     differ("REFERENCES `u` ( `b` ) ON DELETE SET NULL", "REFERENCES `u` ( `b` ) ON DELETE SET DEFAULT");
   });

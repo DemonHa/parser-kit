@@ -93,7 +93,8 @@ internals and grammar-authoring gotchas.
   1149) or `invalid` (a check MySQL makes while building its tree, with its
   errno). It also checks the printer against the servers: expressions evaluate
   alike; statements digest alike (after a declared normalisation of the
-  spellings the printer folds); and tables created from a statement and from
+  spellings the printer folds: `digest-normalise.ts`, held to cases by
+  `digest-normalise.test.ts` without a server); and tables created from a statement and from
   its printed form show alike in a scratch database, whose SHOW CREATE TABLE
   text must itself parse and re-create the table. `acceptance.test.ts` holds
   the rows to the goldens without a server. An `sql` row's `expect` is what

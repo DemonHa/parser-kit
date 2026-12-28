@@ -280,7 +280,7 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
   });
 
   // The digest check: a statement and its printed form digest alike on the servers,
-  // once the declared normalisation (normaliseDigest, below) has removed the spellings the printer folds.
+  // once the declared normalisation (normaliseDigest, in digest-normalise.ts) has removed the spellings the printer folds.
   it("digests each statement and its printed form alike", { timeout: 600_000 }, async () => {
     const { default: mysql } = await import("mysql2/promise");
     const connections = await Promise.all(

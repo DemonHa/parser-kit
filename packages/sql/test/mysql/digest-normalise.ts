@@ -81,7 +81,7 @@ export const REWRITES: readonly Rewrite[] = [
       t === "KEY" &&
       b !== undefined &&
       !ELEMENT_START.has(b) &&
-      !["PRIMARY", "UNIQUE", "FULLTEXT", "SPATIAL", "FOREIGN"].includes(b)
+      !["PRIMARY", "UNIQUE", "FULLTEXT", "SPATIAL", "FOREIGN", "BY", "LINEAR"].includes(b)
         ? ["PRIMARY", "KEY"]
         : null,
     ),
