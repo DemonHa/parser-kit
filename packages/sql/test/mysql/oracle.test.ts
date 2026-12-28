@@ -28,6 +28,7 @@ import { createMysqlPrinter } from "../../src/mysql/print";
 import type { Stmt } from "../../src/mysql/tables";
 import { SEED } from "../harness/property";
 import { expression } from "./arbitraries";
+import { FIRED, normaliseDigest, REWRITES } from "./digest-normalise";
 import { CROSS_MODE, EXPRESSIONS, MODE_SETS, type ModeSetName } from "./expression-corpus";
 import {
   type ExprRow,
@@ -327,7 +328,10 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
         for (const set of Object.keys(MODE_SETS) as ModeSetName[]) {
           const modes = MODE_SETS[set];
           const mode = modes.length === 0 ? "DEFAULT" : modes.join(",");
-          for (const text of fc.sample(createTable(), { numRuns: GENERATED_TABLES, seed: SEED })) {
+          for (const text of fc.sample(createTable({ highNot: modes.includes("HIGH_NOT_PRECEDENCE" as never) }), {
+            numRuns: GENERATED_TABLES,
+            seed: SEED,
+          })) {
             await compare(`generated, ${set}`, text, mode);
           }
         }
@@ -351,6 +355,7 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
     );
     try {
       const failures: string[] = [];
+      const skipped: string[] = [];
       let created = 0;
       for (const [i, connection] of connections.entries()) {
         const version = i === 0 ? "8.4" : "8.0";
@@ -431,10 +436,16 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
           }
           const outputFixtures = fixtures.filter((f) => !f.startsWith("CREATE TABLE t "));
           const again = await show(reprinted, outputMode, outputFixtures, table);
-          // Where the server's own text, run as it is, doesn't make the same table either (a foreign key over a
-          // DESC key part gains an index), the printer can't be held to it.
+          // Where the server's own text, run as it is, doesn't make the same table either, the printer can't
+          // be held to it: only the rows NOT_FIXPOINT names, and each is reported.
           const raw = again.show === before.show ? again : await show(before.show, outputMode, outputFixtures, table);
-          if (again.show !== before.show && raw.show === before.show) {
+          if (again.show !== before.show && raw.show !== before.show) {
+            if (NOT_FIXPOINT.has(label)) skipped.push(`${version} ${label}`);
+            else
+              failures.push(
+                `${version} ${label}: the server's own output doesn't re-create the table:\n  ${before.show}\n  ${JSON.stringify(raw)}`,
+              );
+          } else if (again.show !== before.show) {
             failures.push(
               `${version} ${label}: the server's output, printed, makes another table:\n  ${before.show}\n  ${reprinted}\n  ${JSON.stringify(again)}`,
             );
@@ -452,7 +463,10 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
           const modes = MODE_SETS[set];
           const mode = modes.length === 0 ? "DEFAULT" : modes.join(",");
           let executed = 0;
-          const texts = fc.sample(createTable(), { numRuns: GENERATED_TABLES, seed: SEED });
+          const texts = fc.sample(createTable({ highNot: modes.includes("HIGH_NOT_PRECEDENCE" as never) }), {
+            numRuns: GENERATED_TABLES,
+            seed: SEED,
+          });
           for (const text of texts) if (await check(`generated, ${set}`, text, mode)) executed++;
           if (executed < texts.length * 0.9) {
             failures.push(`${version} generated, ${set}: only ${executed} of ${texts.length} tables could be created`);
@@ -460,7 +474,9 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
         }
         await query(`DROP DATABASE ${SCRATCH}`);
       }
-      console.log(`[oracle] created ${created} tables and their printed forms`);
+      console.log(
+        `[oracle] created ${created} tables and their printed forms; output not a fixpoint: ${skipped.join(", ") || "none"}`,
+      );
       expect(failures).toEqual([]);
     } finally {
       await Promise.all(connections.map((connection) => connection.end()));
@@ -472,6 +488,11 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
 const SCRATCH = config.scratchDatabase;
 /** Generated CREATE TABLE texts per mode set and server, for the digest and execution checks. */
 const GENERATED_TABLES = 100;
+/**
+ * Rows whose SHOW CREATE TABLE text, run again as it is, makes another table on the server itself: a
+ * foreign key over a DESC key part gains an index of its own. The server-output check skips only these.
+ */
+const NOT_FIXPOINT = new Set(['row "foreign keys: a part order"']);
 /** Errors that mean a fixture the statement needs is missing: a failure, never a match. */
 const MISSING_FIXTURE = new Set([1146, 1049, 1824]);
 
@@ -493,160 +514,6 @@ const fixturesOf = (stmt: Stmt): { fixtures: string[]; table: string } => {
     return { fixtures, table: stmt.table.at(-1)! };
   }
   return { fixtures, table: stmt.name.at(-1)! };
-};
-
-// --- the digest normalisation ---
-//
-// The printer folds spellings the digest keeps apart (INDEX and KEY, CHARSET and
-// CHARACTER SET, …), and joins adjacent strings the digest keeps as `? ?`. Each
-// rewrite below maps such a spelling to one form, on both digests, in the
-// context where the printer folds it: never a global deletion, which would hide
-// the dropped keyword the check exists to catch. Then `(`, `)`, `,`, `=` and `;`
-// go. Every rewrite must fire on some statement (the digest test checks it).
-
-interface Rewrite {
-  name: string;
-  /** The tokens rewritten, or null when the rewrite doesn't apply. */
-  apply: (tokens: readonly string[], pipes: boolean) => string[] | null;
-}
-
-/** A rewrite of each token `match` accepts, given its neighbours. */
-const each =
-  (match: (token: string, before: string | undefined, after: string | undefined, pipes: boolean) => string[] | null) =>
-  (tokens: readonly string[], pipes: boolean): string[] | null => {
-    let changed = false;
-    const out: string[] = [];
-    tokens.forEach((token, i) => {
-      const replaced = match(token, out.at(-1), tokens[i + 1], pipes);
-      if (replaced === null) out.push(token);
-      else {
-        changed = true;
-        out.push(...replaced);
-      }
-    });
-    return changed ? out : null;
-  };
-
-const ELEMENT_START = new Set(["(", ","]);
-const INDEX_TYPES = new Set(["BTREE", "HASH", "RTREE"]);
-
-const REWRITES: readonly Rewrite[] = [
-  { name: "CHARSET is CHARACTER SET", apply: each((t) => (t === "CHARSET" ? ["CHARACTER", "SET"] : null)) },
-  {
-    name: "a table option's DEFAULT before CHARACTER SET or COLLATE",
-    apply: each((t, _b, a) => (t === "DEFAULT" && (a === "CHARACTER" || a === "COLLATE") ? [] : null)),
-  },
-  {
-    name: "INDEX is KEY in a table or after UNIQUE, FULLTEXT, SPATIAL",
-    apply: each((t, b) =>
-      t === "INDEX" && b !== undefined && (ELEMENT_START.has(b) || ["UNIQUE", "FULLTEXT", "SPATIAL"].includes(b))
-        ? ["KEY"]
-        : null,
-    ),
-  },
-  {
-    name: "FULLTEXT and SPATIAL are FULLTEXT KEY and SPATIAL KEY",
-    apply: each((t, _b, a) =>
-      (t === "FULLTEXT" || t === "SPATIAL") && a !== "KEY" && a !== "INDEX" ? [t, "KEY"] : null,
-    ),
-  },
-  {
-    name: "UNIQUE is UNIQUE KEY",
-    apply: each((t, _b, a) => (t === "UNIQUE" && a !== "KEY" && a !== "INDEX" ? ["UNIQUE", "KEY"] : null)),
-  },
-  {
-    name: "a column's KEY is PRIMARY KEY",
-    apply: each((t, b) =>
-      t === "KEY" &&
-      b !== undefined &&
-      !ELEMENT_START.has(b) &&
-      !["PRIMARY", "UNIQUE", "FULLTEXT", "SPATIAL", "FOREIGN"].includes(b)
-        ? ["PRIMARY", "KEY"]
-        : null,
-    ),
-  },
-  { name: "STORAGE ENGINE is ENGINE", apply: each((t, _b, a) => (t === "STORAGE" && a === "ENGINE" ? [] : null)) },
-  { name: "SIGNED changes nothing after a type", apply: each((t, b) => (t === "SIGNED" && b !== "AS" ? [] : null)) },
-  {
-    name: "a generated column's AS is GENERATED ALWAYS AS",
-    apply: each((t, b, a) => (t === "AS" && a === "(" && b !== "ALWAYS" ? ["GENERATED", "ALWAYS", "AS"] : null)),
-  },
-  {
-    name: "an index's TYPE is USING",
-    apply: each((t, _b, a) => (t === "TYPE" && a !== undefined && INDEX_TYPES.has(a) ? ["USING"] : null)),
-  },
-  { name: "TABLE_CHECKSUM is CHECKSUM", apply: each((t) => (t === "TABLE_CHECKSUM" ? ["CHECKSUM"] : null)) },
-  { name: "&& is AND", apply: each((t) => (t === "&&" ? ["AND"] : null)) },
-  {
-    name: "|| is OR outside PIPES_AS_CONCAT",
-    apply: each((t, _b, _a, pipes) => (t === "||" && !pipes ? ["OR"] : null)),
-  },
-  { name: "the MOD operator is %", apply: each((t, _b, a) => (t === "MOD" && a !== "(" ? ["%"] : null)) },
-  { name: "RLIKE is REGEXP", apply: each((t) => (t === "RLIKE" ? ["REGEXP"] : null)) },
-  {
-    // The tree keeps the name, not whether it was written as a string; the execution check sees the set.
-    name: "a character set or collation is a name, written as a string or not",
-    apply: each((t, b) =>
-      (b === "SET" || b === "COLLATE") && (t === "?" || t.startsWith("`") || /^\w+$/.test(t)) ? ["<charset>"] : null,
-    ),
-  },
-  {
-    // MySQL compares column and index names without case; the digest prints a bare name that is a
-    // keyword as that keyword, and a backticked one with its backticks.
-    name: "a name is the same backticked or not, in any case",
-    apply: each((t) => (t.startsWith("`") ? [t.slice(1, -1).replace(/``/g, "`").toUpperCase()] : null)),
-  },
-  {
-    name: "adjacent strings are one string",
-    apply: (tokens) => {
-      const out = tokens.filter((t, i) => !(t === "?" && tokens[i - 1] === "?"));
-      return out.length === tokens.length ? null : out;
-    },
-  },
-  {
-    name: "a literal list is (...)",
-    apply: (tokens) => {
-      const out: string[] = [];
-      let changed = false;
-      for (let i = 0; i < tokens.length; i++) {
-        if (
-          tokens[i] === "(" &&
-          tokens[i + 1] === "?" &&
-          tokens[i + 2] === "," &&
-          tokens[i + 3] === "..." &&
-          tokens[i + 4] === ")"
-        ) {
-          out.push("(", "...", ")");
-          i += 4;
-          changed = true;
-        } else {
-          out.push(tokens[i]!);
-        }
-      }
-      return changed ? out : null;
-    },
-  },
-];
-
-/** A digest's tokens: words, names, `?`, `...` and each parenthesis and comma on its own. */
-const tokenise = (digest: string): string[] => digest.match(/`(?:[^`]|``)*`|\.\.\.|[(),]|[^\s(),]+/g) ?? [];
-
-/** The rewrites that changed some digest in this run. */
-const FIRED = new Set<string>();
-
-/** A digest as the check compares it: the rewrites applied in order, then the punctuation dropped. */
-export const normaliseDigest = (digest: string, pipes: boolean): string => {
-  // `=` carries no meaning in the clauses the printer spells with or without it; it goes first, so the
-  // rewrites see the words around it.
-  let tokens = tokenise(digest).filter((t) => t !== "=");
-  for (const rewrite of REWRITES) {
-    const out = rewrite.apply(tokens, pipes);
-    if (out !== null) {
-      FIRED.add(rewrite.name);
-      tokens = out;
-    }
-  }
-  return tokens.filter((t) => !["(", ")", ",", "=", ";", ""].includes(t)).join(" ");
 };
 
 /** What a statement gave: its value, or the error number. */

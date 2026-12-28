@@ -24209,6 +24209,25 @@
   },
   {
     "kind": "stmt",
+    "sql": "CREATE TABLE t (a VARCHAR(5) DEFAULT 'a\\b' COMMENT 'c\\d')",
+    "modes": [
+      "NO_BACKSLASH_ESCAPES"
+    ],
+    "v84": {
+      "NO_BACKSLASH_ESCAPES": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` VARCHARACTER (?) DEFAULT ? COMMENT ? )"
+      }
+    },
+    "v80": {
+      "NO_BACKSLASH_ESCAPES": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` VARCHARACTER (?) DEFAULT ? COMMENT ? )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "CREATE TABLE t (a INT) TYPE=InnoDB",
     "modes": [
       "DEFAULT"
@@ -27282,6 +27301,59 @@
     "v80": {
       "DEFAULT": {
         "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT, CHECK (a > 0) NOT ENFORCED)",
+    "modes": [
+      "HIGH_NOT_PRECEDENCE"
+    ],
+    "v84": {
+      "HIGH_NOT_PRECEDENCE": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "HIGH_NOT_PRECEDENCE": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT CHECK (a > 0) NOT ENFORCED)",
+    "modes": [
+      "HIGH_NOT_PRECEDENCE"
+    ],
+    "v84": {
+      "HIGH_NOT_PRECEDENCE": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "HIGH_NOT_PRECEDENCE": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE IF NOT EXISTS t (a INT NOT NULL NOT SECONDARY CHECK (a > 0) ENFORCED)",
+    "modes": [
+      "HIGH_NOT_PRECEDENCE"
+    ],
+    "v84": {
+      "HIGH_NOT_PRECEDENCE": {
+        "status": "accepted",
+        "digest": "CREATE TABLE IF ! EXISTS `t` ( `a` INTEGER ! NULL ! SECONDARY CHECK ( `a` > ? ) ENFORCED )"
+      }
+    },
+    "v80": {
+      "HIGH_NOT_PRECEDENCE": {
+        "status": "accepted",
+        "digest": "CREATE TABLE IF ! EXISTS `t` ( `a` INTEGER ! NULL ! SECONDARY CHECK ( `a` > ? ) ENFORCED )"
       }
     }
   },

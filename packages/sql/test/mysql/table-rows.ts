@@ -426,6 +426,11 @@ export const TABLE_ROWS: StmtRow[] = [
   ok('CREATE TABLE t (a INT) CONNECTION="c"', "options: a double-quoted string"),
   ok("CREATE TABLE t (a INT) COMMENT 'a\\\\b'", "options: a backslash in a comment"),
   ok("CREATE TABLE t (a INT) COMMENT 'a\\b'", "options: a backslash kept under NO_BACKSLASH_ESCAPES", NO_BACKSLASH),
+  ok(
+    "CREATE TABLE t (a VARCHAR(5) DEFAULT 'a\\b' COMMENT 'c\\d')",
+    "attributes: backslashes in a default and a comment under NO_BACKSLASH_ESCAPES",
+    NO_BACKSLASH,
+  ),
   no("CREATE TABLE t (a INT) TYPE=InnoDB", "options: no TYPE"),
   no("CREATE TABLE t (a INT) DEFAULT CHARSET DEFAULT", "options: CHARSET takes no DEFAULT"),
   no("CREATE TABLE t (a INT) COLLATE DEFAULT", "options: COLLATE takes no DEFAULT"),
@@ -682,6 +687,18 @@ export const TABLE_ROWS: StmtRow[] = [
   ok("CREATE TABLE t (a INT, KEY k USING RTREE (a))", "keys: RTREE"),
   ok("CREATE TABLE t (a INT) PARTITION BY KEY (a) (PARTITION p STORAGE ENGINE=InnoDB)", "partitions: STORAGE ENGINE ="),
   no("CREATE TABLE t (a INT) PARTITION BY LIST (a) (PARTITION p0)", "partitions: a LIST partition needs values"),
+
+  no("CREATE TABLE t (a INT, CHECK (a > 0) NOT ENFORCED)", "checks: NOT ENFORCED under HIGH_NOT_PRECEDENCE", {
+    modes: ["HIGH_NOT_PRECEDENCE"],
+  }),
+  no("CREATE TABLE t (a INT CHECK (a > 0) NOT ENFORCED)", "attributes: NOT ENFORCED under HIGH_NOT_PRECEDENCE", {
+    modes: ["HIGH_NOT_PRECEDENCE"],
+  }),
+  ok(
+    "CREATE TABLE IF NOT EXISTS t (a INT NOT NULL NOT SECONDARY CHECK (a > 0) ENFORCED)",
+    "attributes: NOT NULL and NOT SECONDARY under HIGH_NOT_PRECEDENCE",
+    { modes: ["HIGH_NOT_PRECEDENCE"] },
+  ),
 
   // --- Names ---
   ok(

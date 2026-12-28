@@ -1,0 +1,45 @@
+// The oracle digest check's normalisation (digest-normalise.ts), on digests as
+// MySQL 8.4 and 8.0 print them: spellings the printer folds normalise alike,
+// and differences it must catch don't.
+
+import { describe, expect, it } from "vitest";
+import { normaliseDigest } from "./digest-normalise";
+
+const same = (a: string, b: string) => expect(normaliseDigest(a, false)).toBe(normaliseDigest(b, false));
+const differ = (a: string, b: string) => expect(normaliseDigest(a, false)).not.toBe(normaliseDigest(b, false));
+
+describe("the digest normalisation", () => {
+  it("merges adjacent strings, but not across an operator", () => {
+    same("CREATE TABLE `t` ( `a` INTEGER DEFAULT ? ? )", "CREATE TABLE `t` ( `a` INTEGER DEFAULT ? )");
+    differ("CREATE TABLE `t` ( `a` INTEGER CHECK ( ? = ? ) )", "CREATE TABLE `t` ( `a` INTEGER CHECK ( ? ) )");
+  });
+
+  it("folds a literal list wherever its joined strings sit", () => {
+    // Probed: the digest folds a list of literals to (...), except where adjacent strings break its pattern.
+    same("CHECK ( `a` IN ( ? ? ) )", "CHECK ( `a` IN (...) )");
+    same("CHECK ( `a` IN ( ?, ... ? ) )", "CHECK ( `a` IN (...) )");
+    same("CHECK ( `a` IN ( ? ?, ... ? ) )", "CHECK ( `a` IN (...) )");
+    same("CHECK ( `a` IN ( ? ?, ... ) )", "CHECK ( `a` IN (...) )");
+  });
+
+  it("keeps a reference's actions apart", () => {
+    differ("REFERENCES `u` ( `b` ) ON DELETE SET NULL", "REFERENCES `u` ( `b` ) ON DELETE SET DEFAULT");
+  });
+
+  it("folds a character set or collation written as a string, with or without =", () => {
+    same("DEFAULT CHARSET = ?", "DEFAULT CHARSET = `utf8mb4`");
+    same("`a` VARCHARACTER (?) CHARACTER SET ?", "`a` VARCHARACTER (?) CHARACTER SET `latin1`");
+    same("COLLATE = ?", "COLLATE `utf8mb4_bin`");
+  });
+
+  it("drops SIGNED only after a type or a number option", () => {
+    same("`a` INTEGER SIGNED", "`a` INTEGER");
+    same("`a` INTEGER UNSIGNED SIGNED", "`a` INTEGER UNSIGNED");
+    differ("CHECK ( CONVERT ( `a` , SIGNED ) )", "CHECK ( CONVERT ( `a` ) )");
+  });
+
+  it("drops DEFAULT before a character set or collation only among the table options", () => {
+    same("CREATE TABLE `t` ( `a` INTEGER ) DEFAULT CHARSET = `x`", "CREATE TABLE `t` ( `a` INTEGER ) CHARSET = `x`");
+    differ("CREATE TABLE `t` ( `a` INTEGER DEFAULT COLLATE `x` )", "CREATE TABLE `t` ( `a` INTEGER COLLATE `x` )");
+  });
+});

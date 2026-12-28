@@ -103,7 +103,8 @@ internals and grammar-authoring gotchas.
   the text (`accepted` or `invalid`), with `only` where just one accepts, and an
   `invalid` answer needs a `check:` note naming the check. `lax` marks where
   this package is deliberately laxer (never on `stmt` rows).
-  `../mysql-coverage.ts` is the MySQL coverage battery against node-sql-parser. A test marked `// oracle: <note>` is confirmed by the row with that
+  `../mysql-coverage.ts` is the MySQL coverage battery against node-sql-parser.
+  A test marked `// oracle: <note>` is confirmed by the row with that
   note; `// server-check` marks a case stated from MySQL's manual or source
   until its row is added. The MySQL parity and family goldens sit with
   PostgreSQL's (`test/parity.mysql.*.golden.json`,

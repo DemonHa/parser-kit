@@ -41,7 +41,7 @@ describe("MySQL CREATE TABLE statements, generated", () => {
       `R1: print back to the same tree, ${set}`,
       () => {
         fc.assert(
-          fc.property(createTable(), (text) => {
+          fc.property(createTable({ highNot: MODE_SETS[set].includes("HIGH_NOT_PRECEDENCE" as never) }), (text) => {
             const failures = roundTrips(d, text, OPTION_SETS);
             if (failures.length > 0) throw new Error(failures.join("\n"));
           }),

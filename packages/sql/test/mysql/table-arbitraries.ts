@@ -164,13 +164,36 @@ const column = (name: string): fc.Arbitrary<Column> =>
       ),
   );
 
+/** The optional keys, constraints and attributes a table may add, in their spellings. */
+const extras = fc.record({
+  unique: fc.boolean(),
+  uniqueWord: pick("", "KEY", "INDEX"),
+  constraint: pick("", "CONSTRAINT ", "CONSTRAINT uq "),
+  uniqueType: pick("", " USING BTREE", " TYPE BTREE"),
+  indexOption: pick("", " COMMENT 'unique'", " USING HASH", " VISIBLE", " INVISIBLE COMMENT 'off'"),
+  fulltext: fc.boolean(),
+  fulltextWord: pick("", "KEY", "INDEX"),
+  parser: fc.boolean(),
+  spatial: fc.boolean(),
+  spatialWord: pick("KEY", "INDEX"),
+  check: fc.option(
+    pick("CHECK (1 = 1)", "CONSTRAINT chk CHECK (1 < 2) NOT ENFORCED", "CONSTRAINT CHECK (TRUE) ENFORCED"),
+    { nil: null },
+  ),
+  columnReferences: fc.boolean(),
+  visible: fc.boolean(),
+  subpartitions: fc.boolean(),
+});
+
 export interface TableOptions {
   /** Whether to emit foreign keys to the oracle's `u (b)` fixture. */
   foreignKeys?: boolean;
+  /** HIGH_NOT_PRECEDENCE, where `NOT ENFORCED` is a syntax error. */
+  highNot?: boolean;
 }
 
 /** CREATE TABLE text, valid on the servers, in varied spellings. */
-export const createTable = ({ foreignKeys = true }: TableOptions = {}): fc.Arbitrary<string> =>
+export const createTable = ({ foreignKeys = true, highNot = false }: TableOptions = {}): fc.Arbitrary<string> =>
   fc.tuple(fc.integer({ min: 1, max: 4 }), fc.boolean(), fc.boolean()).chain(([count, withId, partitioned]) =>
     fc
       .tuple(
@@ -186,21 +209,41 @@ export const createTable = ({ foreignKeys = true }: TableOptions = {}): fc.Arbit
         pick("HASH", "LINEAR HASH", "KEY", "RANGE", "LIST"),
         // A generated INT column over an earlier integer column: its spellings.
         fc.tuple(pick("AS", "GENERATED ALWAYS AS"), pick("", " VIRTUAL", " STORED"), pick("+ 1", "* 2")),
+        extras,
       )
-      .map(([columns, id, withKey, withGenerated, keyWord, engine, charset, other, separator, partitionBy, gen]) => {
+      .map(([columns, id, withKey, withGenerated, keyWord, engine, charset, other, separator, partitionBy, gen, x]) => {
         const items: string[] = [];
         const ints = columns.filter((c) => c.family === "integer");
-        // A primary key, a unique key or a foreign key rules partitioning out (MySQL needs every unique key
-        // to cover the partitioning columns, and partitioned tables take no foreign keys).
-        const partition = partitioned && id === null && ints.length > 0 && !withKey;
+        const texts = columns.filter((c) => (c.family === "text" || c.family === "string") && c.charset !== undefined);
+        // A primary, unique, FULLTEXT or SPATIAL key, or a foreign key, rules partitioning out: MySQL needs
+        // every unique key to cover the partitioning columns, and partitioned tables take none of the others.
+        const partition =
+          partitioned && id === null && ints.length > 0 && !withKey && !x.unique && !x.fulltext && !x.spatial;
         if (id !== null) items.push(`id INT ${id}`);
-        for (const c of columns) items.push(c.text);
+        for (const c of columns) {
+          // A column REFERENCES, which the server takes and ignores, and VISIBLE.
+          let text = c.text;
+          if (x.visible) text += " VISIBLE";
+          if (x.columnReferences && c.family === "integer") text += " REFERENCES u (b) ON DELETE CASCADE";
+          items.push(text);
+        }
+        if (x.spatial) items.push("sp POINT NOT NULL SRID 0", `SPATIAL ${x.spatialWord} sp_i (sp) COMMENT 'geo'`);
         if (withGenerated && ints.length > 0) {
           const [as, storage, op] = gen;
           items.push(`g INT ${as} (${ints[0]!.name} ${op})${storage}`);
         }
         const keyable = columns.find((c) => c.family === "integer" || c.family === "string");
         if (withKey && keyable !== undefined) items.push(`${keyWord} k_${keyable.name} (${keyable.name})`);
+        const uniqueable = ints[0] ?? columns.find((c) => c.family === "string");
+        if (x.unique && uniqueable !== undefined) {
+          items.push(
+            `${x.constraint}UNIQUE ${x.uniqueWord} u_${uniqueable.name}${x.uniqueType} (${uniqueable.name})${x.indexOption}`,
+          );
+        }
+        if (x.fulltext && texts.length > 0) {
+          items.push(`FULLTEXT ${x.fulltextWord} ft (${texts[0]!.name})${x.parser ? " WITH PARSER ngram" : ""}`);
+        }
+        if (x.check !== null) items.push(highNot ? x.check.replace(" NOT ENFORCED", " ENFORCED") : x.check);
         const plain = columns.find((c) => c.plainInt);
         if (foreignKeys && !partition && plain !== undefined) {
           items.push(`CONSTRAINT fk_${plain.name} FOREIGN KEY (${plain.name}) REFERENCES u (b)`);
@@ -209,7 +252,9 @@ export const createTable = ({ foreignKeys = true }: TableOptions = {}): fc.Arbit
         let text = `CREATE TABLE t (${items.join(", ")})${options === "" ? "" : ` ${options}`}`;
         if (partition) {
           const col = ints[0]!.name;
-          if (partitionBy === "RANGE") {
+          if (partitionBy === "RANGE" && x.subpartitions) {
+            text += ` PARTITION BY RANGE (${col}) SUBPARTITION BY HASH (${col}) SUBPARTITIONS 2 (PARTITION p0 VALUES LESS THAN (10) ENGINE=InnoDB COMMENT='low' (SUBPARTITION s0, SUBPARTITION s1), PARTITION p1 VALUES LESS THAN MAXVALUE STORAGE ENGINE InnoDB (SUBPARTITION s2, SUBPARTITION s3 COMMENT 'last'))`;
+          } else if (partitionBy === "RANGE") {
             text += ` PARTITION BY RANGE (${col}) (PARTITION p0 VALUES LESS THAN (10), PARTITION p1 VALUES LESS THAN MAXVALUE)`;
           } else if (partitionBy === "LIST") {
             text += ` PARTITION BY LIST (${col}) (PARTITION p0 VALUES IN (1, 2), PARTITION p1 VALUES IN (3, NULL))`;
