@@ -733,6 +733,29 @@ describe("partitioning", () => {
     });
   });
 
+  it("reads VALUES IN's rows only where MySQL does: LIST COLUMNS over several columns", () => {
+    const list = "CREATE TABLE t (a INT, b INT) PARTITION BY";
+    // oracle: partitions: rows in VALUES IN need LIST COLUMNS over several columns
+    fails(`${list} LIST (a) (PARTITION p0 VALUES IN ((1), (2)))`, /Row expressions in VALUES IN/);
+    // oracle: partitions: a row in VALUES IN over one column
+    fails(`${list} LIST COLUMNS (a) (PARTITION p0 VALUES IN ((1), (2)))`, /Row expressions in VALUES IN/);
+    // oracle: partitions: VALUES IN starting with a row takes only rows
+    fails(`${list} LIST COLUMNS (a, b) (PARTITION p0 VALUES IN ((1, 2), 3))`, /Expected a row/);
+    // oracle: partitions: a row is not an operand in VALUES IN
+    fails(`${list} LIST COLUMNS (a, b) (PARTITION p0 VALUES IN ((1, 2) + 1))`, /Expected "," or "\)" but found "\+"/);
+    // oracle: partitions: LIST COLUMNS over several columns needs rows
+    fails(`${list} LIST COLUMNS (a, b) (PARTITION p0 VALUES IN (1, 2))`, /needs rows in VALUES IN/);
+    // oracle: partitions: a parenthesised value after the first
+    expect(partition("PARTITION BY LIST (a) (PARTITION p0 VALUES IN (1, (2)))")).toMatchObject({
+      definitions: [{ values: { in: [n("1"), n("2")] } }],
+    });
+    // oracle: check: a VALUES IN row of another width than the columns
+    expect(
+      (tree(`${list} LIST COLUMNS (a, b) (PARTITION p0 VALUES IN ((1, 2), (3, 4, 5)))`) as { partition: unknown })
+        .partition,
+    ).toMatchObject({ definitions: [{ values: { in: [{ kind: "row" }, { kind: "row" }] } }] });
+  });
+
   it("takes bit expressions, not comparisons, as MySQL's grammar does", () => {
     // oracle: partitions: HASH takes no comparison
     fails("CREATE TABLE t (a INT) PARTITION BY HASH (a = 1)", /Expected "\)" but found "="/);

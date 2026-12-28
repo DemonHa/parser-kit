@@ -543,6 +543,43 @@ export const TABLE_ROWS: StmtRow[] = [
     "partitions: RANGE COLUMNS needs columns",
   ),
   no("CREATE TABLE t (a INT) PARTITION BY LIST (a) (PARTITION p0 VALUES IN ())", "partitions: VALUES IN needs values"),
+  no(
+    "CREATE TABLE t (a INT) PARTITION BY LIST (a) (PARTITION p0 VALUES IN ((1),(2)))",
+    "partitions: rows in VALUES IN need LIST COLUMNS over several columns",
+  ),
+  no("CREATE TABLE t (a INT) PARTITION BY LIST (a) (PARTITION p0 VALUES IN ((1)))", "partitions: one row in VALUES IN"),
+  no(
+    "CREATE TABLE t (a INT) PARTITION BY LIST (a) (PARTITION p0 VALUES IN ((1)+1, 2))",
+    "partitions: VALUES IN can't start with a parenthesised operand",
+  ),
+  no(
+    "CREATE TABLE t (a INT) PARTITION BY LIST COLUMNS (a) (PARTITION p0 VALUES IN ((1),(2)))",
+    "partitions: a row in VALUES IN over one column",
+  ),
+  no(
+    "CREATE TABLE t (a INT, b INT) PARTITION BY LIST COLUMNS (a, b) (PARTITION p0 VALUES IN ((1,2), 3))",
+    "partitions: VALUES IN starting with a row takes only rows",
+  ),
+  no(
+    "CREATE TABLE t (a INT, b INT) PARTITION BY LIST COLUMNS (a, b) (PARTITION p0 VALUES IN ((1,2) + 1))",
+    "partitions: a row is not an operand in VALUES IN",
+  ),
+  no(
+    "CREATE TABLE t (a INT, b INT) PARTITION BY LIST COLUMNS (a, b) (PARTITION p0 VALUES IN (1, 2))",
+    "partitions: LIST COLUMNS over several columns needs rows",
+  ),
+  ok(
+    "CREATE TABLE t (a INT) PARTITION BY LIST (a) (PARTITION p0 VALUES IN (1, (2)))",
+    "partitions: a parenthesised value after the first",
+  ),
+  check(
+    "CREATE TABLE t (a INT, b INT) PARTITION BY LIST COLUMNS (a, b) (PARTITION p0 VALUES IN ((1,2), (3,4,5)))",
+    "a VALUES IN row of another width than the columns",
+  ),
+  ok(
+    "CREATE TABLE t (a INT) PARTITION BY RANGE (a) (PARTITION p0 VALUES LESS THAN ((1)+1))",
+    "partitions: a parenthesised LESS THAN operand",
+  ),
   no("CREATE TABLE t (a INT) PARTITION BY LIST (a) (PARTITION p0 DEFAULT)", "partitions: no DEFAULT partition"),
   no(
     "CREATE TABLE t (a INT) PARTITION BY KEY (a) PARTITIONS 2 SUBPARTITIONS 2",

@@ -1346,7 +1346,45 @@ export const tableRules = (base: TableBase): TableRules => {
     return bitExpr.parse(ctx);
   };
 
-  const readPartitionDef = (ctx: Ctx, by: Partitioning["by"]): PartitionDef => {
+  /**
+   * `VALUES IN (…)`'s list, the cursor after IN. A `(` first starts a list of rows, which MySQL takes only
+   * for LIST COLUMNS over several columns, and which that partitioning needs; otherwise the values are
+   * bit expressions, a later one parenthesised or not.
+   */
+  const readValuesIn = (ctx: Ctx, columns: number | undefined): Expr[] => {
+    const start = ctx.position();
+    expectPunc(ctx, "(");
+    const rows = columns !== undefined && columns > 1;
+    if (isPunc(ctx.peek(), "(")) {
+      if (!rows) {
+        return ctx.croak(
+          "Row expressions in VALUES IN are only for LIST COLUMNS over several columns",
+          start,
+          ctx.position(),
+        );
+      }
+      const values: Expr[] = [];
+      do {
+        const at = ctx.position();
+        if (!isPunc(ctx.peek(), "(")) return expected(ctx, "a row");
+        ctx.next();
+        const items = [bitExpr.parse(ctx)];
+        while (eatPunc(ctx, ",")) items.push(bitExpr.parse(ctx));
+        expectPunc(ctx, ")");
+        values.push({ kind: "row", items, span: ctx.spanFrom(at) });
+        if (!isPunc(ctx.peek(), ",") && !isPunc(ctx.peek(), ")")) return expected(ctx, '"," or ")"');
+      } while (eatPunc(ctx, ","));
+      expectPunc(ctx, ")");
+      return values;
+    }
+    if (rows) return ctx.croak("LIST COLUMNS over several columns needs rows in VALUES IN", start, ctx.position());
+    const values = [bitExpr.parse(ctx)];
+    while (eatPunc(ctx, ",")) values.push(bitExpr.parse(ctx));
+    expectPunc(ctx, ")");
+    return values;
+  };
+
+  const readPartitionDef = (ctx: Ctx, by: Partitioning["by"], columns?: number): PartitionDef => {
     const start = ctx.position();
     expectWord(ctx, "partition");
     const name = readName(ctx, "a partition name");
@@ -1365,11 +1403,7 @@ export const tableRules = (base: TableBase): TableRules => {
           node.values = { lessThan: values };
         }
       } else if (eatWord(ctx, "in")) {
-        expectPunc(ctx, "(");
-        const values = [bitExpr.parse(ctx)];
-        while (eatPunc(ctx, ",")) values.push(bitExpr.parse(ctx));
-        expectPunc(ctx, ")");
-        node.values = { in: values };
+        node.values = { in: readValuesIn(ctx, by === "list" ? columns : undefined) };
       } else {
         return ctx.croak("Expected LESS THAN or IN", at, ctx.position());
       }
@@ -1424,8 +1458,8 @@ export const tableRules = (base: TableBase): TableRules => {
     }
     if (isPunc(ctx.peek(), "(")) {
       ctx.next();
-      const definitions = [readPartitionDef(ctx, node.by)];
-      while (eatPunc(ctx, ",")) definitions.push(readPartitionDef(ctx, node.by));
+      const definitions = [readPartitionDef(ctx, node.by, node.columns?.length)];
+      while (eatPunc(ctx, ",")) definitions.push(readPartitionDef(ctx, node.by, node.columns?.length));
       expectPunc(ctx, ")");
       node.definitions = definitions;
     }
