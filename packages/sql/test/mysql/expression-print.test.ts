@@ -1,0 +1,166 @@
+// The MySQL expression printer through the shared runners (harness/): P1 (parses
+// back to the same tree) and P2 (idempotent) at every width under each mode set
+// in the matrix, P3 (the width-80 family golden), P4 (every variant and field
+// read), and the parity goldens (every AST, spans included, and every
+// diagnostic). Cross-mode printing has its own test (cross-mode.test.ts).
+
+import { stripSpans } from "@parser-kit/core";
+import { describe, expect, it } from "vitest";
+import type { ExprKind } from "../../src/mysql/grammar";
+import { createMysqlGrammar } from "../../src/mysql/grammar";
+import { createMysqlPrinter } from "../../src/mysql/print";
+import { parityAst, parityDiagnostics } from "../harness/parity";
+import { type Case, familyGolden, idempotent, parsesBack, printedCoverage, WIDTHS } from "../harness/round-trip";
+import { mysqlExpressions } from "../mysql-adapter";
+import { EXPRESSIONS, MALFORMED, MODE_SETS, type ModeSetName, PRINTER_CASES } from "./expression-corpus";
+
+/** Every expression variant; the type checker keeps the list complete. */
+const KINDS: Record<ExprKind, true> = {
+  name: true,
+  star: true,
+  number: true,
+  string: true,
+  hexString: true,
+  bitString: true,
+  bool: true,
+  null: true,
+  temporal: true,
+  param: true,
+  userVar: true,
+  sysVar: true,
+  assign: true,
+  binary: true,
+  unary: true,
+  binaryCast: true,
+  collate: true,
+  concat: true,
+  between: true,
+  in: true,
+  like: true,
+  memberOf: true,
+  isNull: true,
+  isTruth: true,
+  jsonExtract: true,
+  interval: true,
+  row: true,
+  case: true,
+  cast: true,
+  convert: true,
+  call: true,
+  niladic: true,
+  aggregate: true,
+  trim: true,
+  substring: true,
+  position: true,
+  extract: true,
+  char: true,
+  dateAdd: true,
+  timestampAdd: true,
+  getFormat: true,
+  weightString: true,
+  match: true,
+  valuesOf: true,
+};
+
+const casesOf = (set: ModeSetName) => {
+  const d = mysqlExpressions(MODE_SETS[set]);
+  return { d, cases: EXPRESSIONS[set].map((source) => ({ source, stmt: d.parse(source)[0]! })) };
+};
+
+for (const set of Object.keys(MODE_SETS) as ModeSetName[]) {
+  describe(`the MySQL expression printer, ${set}`, () => {
+    const { d, cases } = casesOf(set);
+
+    it("has cases", () => {
+      expect(cases.length).toBeGreaterThan(100);
+    });
+
+    for (const width of WIDTHS) {
+      it(`P1: parses back to the same tree at width ${width}`, () => {
+        expect(parsesBack(d, cases, { width })).toEqual([]);
+      });
+    }
+
+    it("P2: printing what it printed gives the same text", () => {
+      expect(idempotent(d, cases, WIDTHS)).toEqual([]);
+    });
+
+    it("P4: reads every variant and field of the trees it prints", () => {
+      // `concat` exists only where `||` concatenates; the cross-mode test prints it elsewhere.
+      const kinds = [
+        ...Object.keys(KINDS).filter((kind) => kind !== "concat" || set === "ANSI_QUOTES,PIPES_AS_CONCAT"),
+        "castType",
+      ];
+      expect(printedCoverage(d, cases, kinds)).toEqual({ kinds: [], fields: [] });
+    });
+  });
+}
+
+describe("the MySQL expression printer, default mode", () => {
+  const { d, cases } = casesOf("default");
+
+  it("P3: pins the width-80 output of the printer cases", async () => {
+    const pinned = cases.filter(({ source }) => PRINTER_CASES.includes(source));
+    await expect(familyGolden(d, pinned)).toMatchFileSnapshot("../stringify.mysql.expr.golden.sql");
+  });
+
+  it("pins every AST, spans included", async () => {
+    const { failures, text } = parityAst(d, EXPRESSIONS.default);
+    expect(failures).toEqual([]);
+    await expect(text).toMatchFileSnapshot("../parity.mysql.ast.golden.json");
+  });
+
+  it("pins every diagnostic", async () => {
+    const { failures, text } = parityDiagnostics(d, MALFORMED);
+    expect(failures).toEqual([]);
+    await expect(text).toMatchFileSnapshot("../parity.mysql.diagnostics.golden.json");
+  });
+
+  it("refuses every malformed case", () => {
+    const parsed = MALFORMED.filter((source) => {
+      try {
+        createMysqlGrammar().expression.parse(source);
+        return true;
+      } catch {
+        return false;
+      }
+    });
+    expect(parsed).toEqual([]);
+  });
+
+  it("prints DATE(…), TIME(…) and TIMESTAMP(…) bare: written so, they read back as the same calls", () => {
+    // Backticked, `DATE`(…) would be a stored function (errno 1630 on the servers).
+    const printer = createMysqlPrinter();
+    for (const text of ["DATE('2020-01-01 10:00')", "TIME('10:00:00')", "TIMESTAMP('2020-01-01', '10:00')"]) {
+      expect(printer.expr(createMysqlGrammar().expression.parse(text))).toBe(text);
+    }
+  });
+
+  it("prints a call bare wherever the grammar reads the bare name back as the same call", () => {
+    // MASTER_BIND is reserved only in 8.0, so it is a name; digit-led and non-ASCII names are names too.
+    const printer = createMysqlPrinter();
+    for (const text of ["master_bind(1)", "1abc(1)", "é(1)"]) {
+      expect(printer.expr(createMysqlGrammar().expression.parse(text))).toBe(text);
+    }
+  });
+
+  it("prints CHAR(…) on one line where it fits", () => {
+    const printer = createMysqlPrinter();
+    expect(printer.expr(createMysqlGrammar().expression.parse("CHAR(65, 66 USING utf8mb4)"))).toBe(
+      "CHAR(65, 66 USING utf8mb4)",
+    );
+  });
+
+  it("keeps a call's quoting: `IF`(…) is a stored function, IF(…) the builtin", () => {
+    // Q7 of the plan: the flag survives printing, so the meaning does.
+    const printer = createMysqlPrinter();
+    const parse = (text: string) => createMysqlGrammar().expression.parse(text);
+    expect(printer.expr(parse("`IF`(1, 2, 3)"))).toBe("`IF`(1, 2, 3)");
+    expect(printer.expr(parse("IF(1, 2, 3)"))).toBe("IF(1, 2, 3)");
+    expect(printer.expr(parse("if(1, 2, 3)"))).toBe("if(1, 2, 3)");
+    expect(stripSpans(parse("`IF`(1, 2, 3)"))).not.toEqual(stripSpans(parse("IF(1, 2, 3)")));
+  });
+});
+
+/** Case is exported for the type of `cases` above; keep the import used. */
+export type { Case };

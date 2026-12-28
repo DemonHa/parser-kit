@@ -83,13 +83,18 @@ Absolute numbers drift with machine load — trust the ratios against the incumb
 
 ## MySQL oracle
 
-The MySQL dialect is checked against real servers, MySQL 8.4 and 8.0. `packages/sql/test/mysql/oracle-corpus.ts` lists whole statements, each with what this package's reading of MySQL says the server does and how the lexer reads it. `oracle.test.ts` asks both servers (`STATEMENT_DIGEST_TEXT`, under each row's sql_modes) and pins their answers in `acceptance.golden.json`. `acceptance.test.ts` holds the corpus to that golden and checks each row's lexer reading on every `pnpm test`, with no server.
+The MySQL dialect is checked against real servers, MySQL 8.4 and 8.0.
+
+- **Corpus.** `packages/sql/test/mysql/oracle-corpus.ts` lists whole statements (`sql` rows: what this package's reading of MySQL says the server does, and how the lexer reads it), and `expression-rows.ts` lists expressions (`expr` rows, sent as `SELECT 0, <expr> AS v`, whose `expect` is what the parser does). The keyword rows are generated from the servers' own keyword lists.
+- **Oracle.** `oracle.test.ts` asks both servers about every row (`STATEMENT_DIGEST_TEXT`, under each row's sql_modes) and pins their answers in `acceptance.golden.json`, and their keyword and character-set lists in `server-lists.golden.json`. It also evaluates expressions (the corpus, the round-trip sources, generated ones and the cross-mode table) and their printed form on both servers, which must give the same value.
+- **Ordinary suite.** `acceptance.test.ts` holds the corpus to those goldens on every `pnpm test`, with no server: an `expr` row must parse exactly when either server accepts it.
 
 ```sh
-pnpm oracle:mysql   # starts both pinned images with docker, runs the oracle, rewrites the golden
+pnpm oracle:mysql                # starts both pinned images with docker, runs the oracle, rewrites the goldens
+node scripts/mysql-keywords.mjs  # after server-lists.golden.json moves: regenerates src/mysql/server-lists.ts
 ```
 
-Without docker, start the servers yourself and set `MYSQL_ORACLE_84` and `MYSQL_ORACLE_80` to their URLs (`mysql://user:password@host:port/database`); they must match the versions and flags in `scripts/mysql-oracle.json`, which the oracle checks first. The golden is regenerated only this way: while those two variables are exported, `pnpm test -- -u` would rewrite it too, so unset them before regenerating other goldens. The `mysql-oracle` workflow runs the oracle on PRs that touch the SQL package; it is advisory, and when the golden is stale it uploads the regenerated one as an artifact.
+Without docker, start the servers yourself and set `MYSQL_ORACLE_84` and `MYSQL_ORACLE_80` to their URLs (`mysql://user:password@host:port/database`); they must match the versions and flags in `scripts/mysql-oracle.json`, which the oracle checks first. The goldens are regenerated only this way: while those two variables are exported, `pnpm test -- -u` would rewrite them too, so unset them before regenerating other goldens. The `mysql-oracle` workflow runs the oracle on PRs that touch the SQL package; it is advisory. When only a golden is stale it uploads the regenerated goldens as an artifact; an evaluation mismatch is never answered that way.
 
 ## Releases
 

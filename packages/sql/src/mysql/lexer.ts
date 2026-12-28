@@ -50,7 +50,6 @@ export interface MysqlLexFlags {
 // --- character classes ---
 
 const WHITESPACE = /[ \t\n\r\f\v]/;
-const isSpace = (char: string) => WHITESPACE.test(char);
 const isDigit = (char: string) => char >= "0" && char <= "9";
 const isHexDigit = (char: string) => /^[0-9a-fA-F]$/.test(char);
 // MySQL's unquoted name characters: ASCII letters, digits, `$` and `_`, and
@@ -196,33 +195,13 @@ const readStringBody = (stream: InputStream, quote: string, escapes: boolean, st
   }
 };
 
-/**
- * The plain strings that follow, joined on: MySQL reads `'a' 'b'` (any
- * whitespace between) as `'ab'`. Only a plain `'…'` (or `"…"` without
- * ANSI_QUOTES) continues one; a comment between ends it.
- */
-const readContinuation = (stream: InputStream, flags: MysqlLexFlags, start: Position): string => {
-  let value = "";
-  for (;;) {
-    stream.snapshot();
-    readWhile(stream, isSpace);
-    const next = stream.peek();
-    if (next !== "'" && (next !== '"' || flags.ansiQuotes)) {
-      stream.reload();
-      return value;
-    }
-    value += readStringBody(stream, next, !flags.noBackslashEscapes, start);
-  }
-};
-
 const stringReader = (flags: MysqlLexFlags) =>
   readers.custom<MysqlTokenType>("string", {
     startsWith: flags.ansiQuotes ? "'" : `'"`,
     display: "a string",
     read: (stream) => {
       const start = stream.position();
-      const value = readStringBody(stream, stream.peek(), !flags.noBackslashEscapes, start);
-      return value + readContinuation(stream, flags, start);
+      return readStringBody(stream, stream.peek(), !flags.noBackslashEscapes, start);
     },
   });
 
@@ -242,8 +221,7 @@ const prefixedLiteral = (flags: MysqlLexFlags) =>
       const start = stream.position();
       const letter = stream.next().toLowerCase();
       if (letter === "n") {
-        const value = readStringBody(stream, "'", !flags.noBackslashEscapes, start);
-        return { value: value + readContinuation(stream, flags, start), type: "nstring" };
+        return { value: readStringBody(stream, "'", !flags.noBackslashEscapes, start), type: "nstring" };
       }
       stream.next(); // opening quote
       const body = readWhile(stream, (char) => char !== "'");
@@ -400,6 +378,10 @@ const OPERATORS = [
   "->",
   "&&",
   "||",
+  // A touching `!!` is one `!` on the server (`!!1` is 0), so it is one token,
+  // which the grammar reads as one `!`. Listed before `!=`: `1 !!= 2` is `!!`
+  // and `=`, a syntax error there too.
+  "!!",
   "!=",
   "<>",
   "<=",
@@ -543,6 +525,33 @@ const fold = (token: Token<MysqlTokenType>): Token<MysqlTokenType> => {
   return copy;
 };
 
+const afterComment = new WeakSet<Token<MysqlTokenType>>();
+/**
+ * Whether a comment came right before this token of the parse stream. The
+ * grammar can't see comments, and MySQL reads NOW with a comment between it
+ * and `(` as a stored function, even under IGNORE_SPACE, which skips only
+ * whitespace.
+ */
+export const followsComment = (token: Token<MysqlTokenType>): boolean => afterComment.has(token);
+
+/** Marks each token that follows a comment, before the comments are set aside. */
+const markingComments = (tokens: TokenStream<MysqlTokenType>): TokenStream<MysqlTokenType> => {
+  let previousWasComment = false;
+  const mark = (token: Token<MysqlTokenType> | null) => {
+    if (token !== null && token.type !== "comment" && previousWasComment) afterComment.add(token);
+    return token;
+  };
+  return {
+    ...tokens,
+    peek: () => mark(tokens.peek()),
+    next: () => {
+      const token = mark(tokens.next());
+      if (token !== null) previousWasComment = token.type === "comment";
+      return token;
+    },
+  };
+};
+
 const asComment = (token: Token<MysqlTokenType>): Token<MysqlTokenType> =>
   token.type === "vopen" || token.type === "vnest" || token.type === "vclose" ? { ...token, type: "comment" } : token;
 
@@ -566,7 +575,7 @@ export const createMysqlLexer = (flags: MysqlLexFlags): MysqlLexers => {
       lexer: { labels: base.labels, tokenize },
       parseLexer: {
         labels: base.labels,
-        tokenize: (input) => mapped(withoutComments(mapped(tokenize(input), asComment)), fold),
+        tokenize: (input) => mapped(withoutComments(markingComments(mapped(tokenize(input), asComment))), fold),
       },
     };
     built.set(key, lexers);

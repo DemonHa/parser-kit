@@ -37,22 +37,52 @@ internals and grammar-authoring gotchas.
   `dispatchFirst`), each generic over the dialect's token type.
   `test/shared-lexer.test.ts`, `test/shared-print.test.ts` and
   `test/shared-grammar.test.ts` pin their contracts.
-- `src/mysql/` — the MySQL dialect, unexported until it ships; `lexer.ts` so
-  far. It reads MySQL 8.4 / 8.0 tokens for each pair of lexing flags
-  (ANSI_QUOTES, NO_BACKSLASH_ESCAPES); versioned comments (`/*!NNNNN … */`)
-  lex their content as SQL through a lexer mode. The parse stream folds unquoted
-  names' ASCII letters so keywords match exactly (quoted names keep their case), and `rawName(token)` gives a name
-  back as written (MySQL table names can be case-sensitive). `test/mysql/`
-  holds its tests: `lexer.test.ts` (one describe per reader), `lexer-cases.ts`
-  and `lexer-reference.test.ts` (the lexer on the published core 0.3.1), and
-  the server oracle. `oracle-corpus.ts` lists whole statements; `oracle.test.ts`
-  asks MySQL 8.4 and 8.0 about each (`pnpm oracle:mysql`) and pins the answers
-  in `acceptance.golden.json`; `acceptance.test.ts` holds the rows to them and
-  checks each row's lexer reading, without a server. A row's `expect` is
-  what this package's reading of MySQL says 8.4 answers, `v80` records where 8.0 differs, and `lax` marks where this
-  package is deliberately laxer. A lexer test marked `// oracle: <note>` is
-  confirmed by the row with that note; `// server-check` marks a case stated
-  from MySQL's manual or source until its row is added.
+- `src/mysql/` — the MySQL dialect, unexported until it ships: the lexer and
+  the expression grammar and printer so far.
+  - `lexer.ts` reads MySQL 8.4 / 8.0 tokens for each pair of lexing flags
+    (ANSI_QUOTES, NO_BACKSLASH_ESCAPES); versioned comments (`/*!NNNNN … */`)
+    lex their content as SQL through a lexer mode. The parse stream folds
+    unquoted names' ASCII letters so keywords match exactly, and
+    `rawName(token)` gives a name back as written (MySQL table names can be
+    case-sensitive). Adjacent strings stay separate tokens: the grammar joins
+    them, where MySQL does.
+  - `modes.ts` maps sql_mode names to the five that change parsing (ANSI_QUOTES,
+    NO_BACKSLASH_ESCAPES, PIPES_AS_CONCAT, HIGH_NOT_PRECEDENCE, IGNORE_SPACE:
+    without it, a space-sensitive builtin followed by a space before `(` is a
+    stored-function call, as on the server); the other individual modes are
+    accepted and ignored, combined ones refused.
+  - `server-lists.ts` is generated (`scripts/mysql-keywords.mjs`) from the
+    servers' own keyword and character-set lists; `keywords.ts` derives the
+    name rule from it (a word is a name unless every version refuses it).
+  - `grammar.ts`: `createMysqlGrammar(modes)` builds the expression grammar for
+    one mode set (memoised), with the `Expr` types (`ast.ts`, the export list,
+    comes with the exports). Its rules follow `sql_yacc.yy`'s layers, so
+    constructs appear only where the server allows them; the upper layers are
+    short climbing loops to keep deep nesting off the stack's limit.
+  - `print/`: `createMysqlPrinter(modes)` prints a mode-neutral tree for its own
+    mode set; `levels.ts` is the layer ladder its parentheses (and the test
+    generator) follow.
+
+  `test/mysql/` holds its tests: `lexer.test.ts`, `lexer-cases.ts` and
+  `lexer-reference.test.ts` (the lexer on the published core 0.3.1);
+  `expression.test.ts` (trees, spans, messages); `expression-print.test.ts`,
+  `property.test.ts` and `cross-mode.test.ts` (the round trips through
+  `harness/`, with `../mysql-adapter.ts`, and printing for another mode); and the
+  server oracle. `oracle-corpus.ts` lists whole statements (`sql` rows) and
+  `expression-rows.ts` expressions (`expr` rows, sent as `SELECT 0, <expr> AS
+  v`); `oracle.test.ts` asks MySQL 8.4 and 8.0 about each (`pnpm oracle:mysql`),
+  pins the answers in `acceptance.golden.json` and the servers' lists in
+  `server-lists.golden.json`, and evaluates expressions against their printed
+  form; `acceptance.test.ts` holds the rows to the goldens without a server. An
+  `sql` row's `expect` is what this package's reading of MySQL says 8.4
+  answers, with `v80` where 8.0 differs, until statements parse; an `expr`
+  row's `expect` is what the parser does, the union of the servers' answers,
+  with `only` where they differ. `lax` marks where this package is deliberately
+  laxer. A test marked `// oracle: <note>` is confirmed by the row with that
+  note; `// server-check` marks a case stated from MySQL's manual or source
+  until its row is added. The MySQL parity and family goldens sit with
+  PostgreSQL's (`test/parity.mysql.*.golden.json`,
+  `test/stringify.mysql.*.golden.sql`).
 - `src/postgres/` — the PostgreSQL dialect: `lexer.ts` (tokens, folding,
   strings, psql script lexers), `grammar.ts` (AST types, reserved words, the
   Pratt table, one rule per statement, the two root grammars), `ast.ts` (the

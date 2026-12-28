@@ -190,14 +190,15 @@ describe("strings", () => {
     croaks(`"ab`, /Unterminated quoted identifier/, ANSI);
   });
 
-  it("join adjacent plain strings, across any whitespace", () => {
-    expect(lex("'a' 'b'")).toEqual(["string ab"]);
+  it("read adjacent strings as separate tokens: the grammar joins them, as MySQL's does", () => {
+    // MySQL joins adjacent strings in its grammar (`text_literal`), not its
+    // scanner, so contexts that take one string reject `'a' 'b'`.
+    expect(lex("'a' 'b'")).toEqual(["string a", "string b"]);
     // oracle: strings: adjacent strings join across a newline
-    expect(lex("'a'\n  \"c\"")).toEqual(["string ac"]);
-    // The joined string spans every piece, across lines.
-    const [joined] = all(createMysqlLexer(DEFAULT).lexer.tokenize(createInputStream("'a'\n  'c' x")));
-    expect(joined!.position).toEqual({ start: { row: 1, col: 0 }, end: { row: 2, col: 5 } });
-    expect(lex("N'a' 'b'")).toEqual(["nstring ab"]);
+    expect(lex("'a'\n  \"c\"")).toEqual(["string a", "string c"]);
+    const [first] = all(createMysqlLexer(DEFAULT).lexer.tokenize(createInputStream("'a'\n  'c' x")));
+    expect(first!.position).toEqual({ start: { row: 1, col: 0 }, end: { row: 1, col: 3 } });
+    expect(lex("N'a' 'b'")).toEqual(["nstring a", "string b"]);
   });
 
   it("join nothing else", () => {
@@ -418,6 +419,16 @@ describe("operators and punctuation", () => {
     expect(lex("<=> := ->> -> && || != <> <= >= << >> = < > ! ~ ^ & | + - * / %").map((t) => t.slice(3))).toEqual(
       "<=> := ->> -> && || != <> <= >= << >> = < > ! ~ ^ & | + - * / %".split(" "),
     );
+  });
+
+  it("read a touching `!!` as one operator, which MySQL reads as one `!`", () => {
+    // oracle: operators: a touching `!!` is one `!`
+    expect(lex("!!1")).toEqual(["op !!", "number 1"]);
+    expect(lex("! !1")).toEqual(["op !", "op !", "number 1"]);
+    expect(lex("!!!1")).toEqual(["op !!", "op !", "number 1"]);
+    // oracle: operators: `!!=` is `!!` and `=`
+    expect(lex("1 !!= 2")).toEqual(["number 1", "op !!", "op =", "number 2"]);
+    expect(lex("1 != 2")).toEqual(["number 1", "op !=", "number 2"]);
   });
 
   it("read ? as a parameter, and the punctuation", () => {

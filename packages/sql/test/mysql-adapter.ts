@@ -1,0 +1,56 @@
+import { ParseError } from "@parser-kit/core";
+import { createMysqlGrammar, type Expr } from "../src/mysql/grammar";
+import type { MysqlTokenType } from "../src/mysql/lexer";
+import { createMysqlLexer } from "../src/mysql/lexer";
+import { lexFlags } from "../src/mysql/modes";
+import { createMysqlPrinter, type MysqlPrintOptions } from "../src/mysql/print";
+import type { DialectUnderTest } from "./harness/dialect";
+
+// MySQL as the runners in `harness/` see it, while it parses expressions only:
+// one adapter per mode set, whose `parse` reads one expression. `parseScript`
+// and `format` arrive with statements; no expression runner calls them.
+
+/** Token types whose span starts where the token does, so a comment may go right before one. */
+export const PLAIN: ReadonlySet<MysqlTokenType> = new Set([
+  "ident",
+  "qident",
+  "number",
+  "op",
+  "punc",
+  "param",
+  "uservar",
+  "sysvar",
+]);
+
+const notYet = (what: string) => () => {
+  throw new Error(`${what} is not available while the MySQL grammar reads expressions only`);
+};
+
+export const mysqlExpressions = (
+  modes: readonly string[],
+): DialectUnderTest<Expr, never, MysqlPrintOptions, never, MysqlTokenType> => {
+  const grammar = createMysqlGrammar(modes);
+  const printer = createMysqlPrinter(modes);
+  return {
+    name: `MySQL expressions (${modes.length === 0 ? "default mode" : modes.join(",")})`,
+    parse: (text) => [grammar.expression.parse(text)],
+    // One expression has no sync point to recover at: its error ends the parse.
+    diagnose: (text) => {
+      try {
+        return grammar.expression.diagnose(text);
+      } catch (error) {
+        if (error instanceof ParseError) return { ast: null, errors: [error] };
+        throw error;
+      }
+    },
+    parseScript: notYet("parseScript"),
+    stringify: (exprs, options) => {
+      const list: readonly Expr[] = Array.isArray(exprs) ? exprs : [exprs as Expr];
+      if (list.length !== 1) throw new Error("an expression adapter prints one expression");
+      return printer.expr(list[0]!, options);
+    },
+    format: notYet("format"),
+    lexer: createMysqlLexer(lexFlags(modes)).lexer,
+    plain: PLAIN,
+  };
+};

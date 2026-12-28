@@ -1,0 +1,288 @@
+[
+  {
+    "source": "1 = NOT 0",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"not\" (1:4)",
+        "end": {
+          "row": 1,
+          "col": 7
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 + NOT 0",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"not\" (1:4)",
+        "end": {
+          "row": 1,
+          "col": 7
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "0 LIKE 0 LIKE 1",
+    "errors": [
+      {
+        "message": "Expected the end of the expression but found \"like\" (1:9)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 IN (1) LIKE 1",
+    "errors": [
+      {
+        "message": "Expected the end of the expression but found \"like\" (1:9)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 IS TRUE IS TRUE",
+    "errors": [
+      {
+        "message": "Expected the end of the expression but found \"is\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 IS NULL + 1",
+    "errors": [
+      {
+        "message": "Expected the end of the expression but found \"+\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "INTERVAL 1 DAY - d",
+    "errors": [
+      {
+        "message": "Expected \"+\" after an INTERVAL value written first but found \"-\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "INTERVAL 1 DAY",
+    "errors": [
+      {
+        "message": "Expected \"+\" after an INTERVAL value written first but found end of input (1:14)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 * INTERVAL 1 DAY",
+    "errors": [
+      {
+        "message": "Expected \"+\" after an INTERVAL value written first but found end of input (1:18)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "(c) -> '$.a'",
+    "errors": [
+      {
+        "message": "Expected the end of the expression but found \"->\" (1:4)",
+        "end": {
+          "row": 1,
+          "col": 6
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "_utf8mb4",
+    "errors": [
+      {
+        "message": "Expected a string after the character set introducer _utf8mb4 but found end of input (1:8)",
+        "end": {
+          "row": 1,
+          "col": 8
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "'abc",
+    "errors": [
+      {
+        "message": "Unterminated string (1:0)",
+        "end": {
+          "row": 1,
+          "col": 4
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CAST(1 AS)",
+    "errors": [
+      {
+        "message": "Expected a type but found \")\" (1:9)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CASE END",
+    "errors": [
+      {
+        "message": "Expected WHEN but found end of input (1:8)",
+        "end": {
+          "row": 1,
+          "col": 8
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "f(1,",
+    "errors": [
+      {
+        "message": "Expected an expression but found end of input (1:4)",
+        "end": {
+          "row": 1,
+          "col": 4
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 +",
+    "errors": [
+      {
+        "message": "Expected an expression but found end of input (1:3)",
+        "end": {
+          "row": 1,
+          "col": 3
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 1",
+    "errors": [
+      {
+        "message": "Expected the end of the expression but found \"1\" (1:2)",
+        "end": {
+          "row": 1,
+          "col": 3
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"select\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 6
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "(SELECT 1)",
+    "errors": [
+      {
+        "message": "SELECT subqueries are not supported yet in MySQL expressions (1:1)",
+        "end": {
+          "row": 1,
+          "col": 7
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "EXISTS (SELECT 1)",
+    "errors": [
+      {
+        "message": "SELECT subqueries are not supported yet in MySQL expressions (1:0)",
+        "end": {
+          "row": 1,
+          "col": 6
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "COUNT(*) OVER ()",
+    "errors": [
+      {
+        "message": "Window functions (OVER) are not supported yet in MySQL expressions (1:9)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "`COUNT`(*)",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"*\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": null
+  }
+]

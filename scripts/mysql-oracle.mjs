@@ -1,7 +1,9 @@
 // The MySQL server oracle's runner: `pnpm oracle:mysql`.
 //
 // It runs packages/sql/test/mysql/oracle.test.ts against MySQL 8.4 and 8.0 and
-// rewrites packages/sql/test/mysql/acceptance.golden.json from their answers.
+// rewrites its goldens from their answers: acceptance.golden.json (each corpus
+// row's status) and server-lists.golden.json (the servers' keyword and
+// character-set lists; run scripts/mysql-keywords.mjs after it moves).
 // The servers, their pinned images and their flags live in mysql-oracle.json,
 // which the oracle test checks each server against.
 //
@@ -14,8 +16,9 @@
 //       MYSQL_ORACLE_84=… and MYSQL_ORACLE_80=… lines to the file $GITHUB_ENV
 //       names (or printing them). For CI.
 //   node scripts/mysql-oracle.mjs --snapshot-only-failure <vitest JSON report>
-//       Exits 0 only when every failed assertion in the report is the golden's
-//       file-snapshot mismatch, so CI uploads a regenerated golden only then.
+//       Exits 0 only when every failed assertion in the report is a golden's
+//       file-snapshot mismatch, so CI uploads regenerated goldens only then
+//       (packages/sql/test/mysql/oracle-runner.test.ts pins it).
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";

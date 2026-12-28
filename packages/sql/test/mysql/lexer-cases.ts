@@ -4,6 +4,8 @@
 // too). Later slices add their corpora here.
 
 export const LEXER_CASES: string[] = [
+  // Operators.
+  "!!1 ! !1 !!!1 1 !!= 2 1 != 2",
   // Versioned comments.
   "/*!40101 SET x=1 */",
   "/*!080034 SET x=1 */",
