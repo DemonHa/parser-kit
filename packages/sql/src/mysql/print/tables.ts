@@ -5,7 +5,7 @@
 // The spellings are the ones `SHOW CREATE TABLE` uses where it has one (`KEY`,
 // `UNIQUE KEY`, `DEFAULT CHARSET=`, `ENGINE=`, `GENERATED ALWAYS AS`), so a
 // dump and its printed form read alike; keywords are upper case and names
-// always backticked, as M3's expressions print them.
+// always backticked, as the expression printer prints them.
 
 import { type Doc, group, indent, join, line } from "@parser-kit/core/print";
 import { parenList, parens } from "../../shared/print/docs";

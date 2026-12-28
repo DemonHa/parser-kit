@@ -1,11 +1,14 @@
-import type { Bucket } from "../pg-coverage";
 import type { AnyDialect } from "./dialect";
 
 // The coverage-battery runner: which of this package and node-sql-parser (in
-// the dialect's mode) accept each statement. `Bucket` is still defined with
-// PostgreSQL's battery; it moves here when a second dialect's battery needs it.
+// the dialect's mode) accept each statement. Each dialect's battery
+// (pg-coverage.ts, mysql-coverage.ts) records a bucket per row.
 
-export type { Bucket };
+/**
+ * Which parsers accept the statement: `"both"`, `"sql-lite"` (this package)
+ * only, `"node"` (node-sql-parser) only, or `"neither"`.
+ */
+export type Bucket = "both" | "sql-lite" | "node" | "neither";
 
 export const BUCKETS: Bucket[] = ["both", "sql-lite", "node", "neither"];
 

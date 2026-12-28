@@ -694,7 +694,7 @@ export const TABLE_ROWS: StmtRow[] = [
 /**
  * Every word in either server's keyword list as a column name, `CREATE TABLE t
  * (<word> INT)`: the DDL column-name rule, held to both servers. `expect`
- * follows M3's name rule (a name unless every version refuses it), and `only`
+ * follows the expression grammar's name rule (a name unless every version refuses it), and `only`
  * where the versions differ; the union rule then checks it.
  */
 export const columnKeywordRows = (): StmtRow[] => {

@@ -184,9 +184,10 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
     }
   });
 
-  // The tree oracle (parent plan §2.4): an expression and its printed form must
-  // give the same value on the servers, under the same mode. The digest check
-  // waits for statements (M4): the printer changes spellings on purpose.
+  // The tree oracle for expressions: an expression and its printed form must give
+  // the same value on the servers, under the same mode. Expressions get no digest
+  // check of their own: the printer changes their spellings on purpose, and the
+  // value is the stronger test. Statements get one, below.
   it("evaluates each expression and its printed form to the same value", { timeout: 600_000 }, async () => {
     const { default: mysql } = await import("mysql2/promise");
     const connections = await Promise.all(
@@ -277,7 +278,7 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
     }
   });
 
-  // The digest check (parent plan §2.4): a statement and its printed form digest alike on the servers,
+  // The digest check: a statement and its printed form digest alike on the servers,
   // once the declared normalisation (normaliseDigest, below) has removed the spellings the printer folds.
   it("digests each statement and its printed form alike", { timeout: 600_000 }, async () => {
     const { default: mysql } = await import("mysql2/promise");
