@@ -1,5 +1,46 @@
 # @parser-kit/sql
 
+## 0.4.0
+
+### Minor Changes
+
+- [#163](https://github.com/DemonHa/parser-kit/pull/163) [`3f6b48d`](https://github.com/DemonHa/parser-kit/commit/3f6b48de566884555672cef05639bfff918b01c4) Thanks [@DemonHa](https://github.com/DemonHa)! - Read a bare `current_schema`, `current_catalog` or `system_user` in an expression as PostgreSQL does, as its function: a `sqlValueFunction` node (`{ kind: "sqlValueFunction", name: "current_schema" }`), printed upper case (`CURRENT_SCHEMA`). `SqlValueFunctionName` gains the three names.
+  
+  **Breaking. Migrating from 0.3.0:**
+  
+  - A tree that matched `{ kind: "name", parts: ["current_schema"] }` (or `current_catalog`, `system_user`) for the bare word in an expression now sees a `sqlValueFunction` node. That includes element positions, bare or parenthesised:
+    - `ON CONFLICT (current_schema)` gives an `inference` element rather than a `target` column;
+    - a `CREATE INDEX` / `EXCLUDE` / `CREATE STATISTICS` element or a partition key is an expression element rather than a column, and a wholly parenthesised index, `EXCLUDE` or statistics element loses its `parens: true` name for an unmarked `sqlValueFunction` (partition keys never carried the marker).
+  - The printed case changes: `current_schema` prints `CURRENT_SCHEMA`, and as an element `(CURRENT_SCHEMA)` (`ON CONFLICT ((CURRENT_SCHEMA))`).
+  - Unchanged: a quoted `"current_schema"` (a `name` with `quoted: true`, the column), `current_schema()`, `current_schema.t`, a `SET` value `current_schema` (the word), and typed literals. A hand-built unmarked `name` of these words in an expression still prints bare and reads back as the function, which 0.2.0 already documented as its meaning.
+
+- [#159](https://github.com/DemonHa/parser-kit/pull/159) [`94ca3f6`](https://github.com/DemonHa/parser-kit/commit/94ca3f68fdc1cba64ee443efcb1dd103aeead0c2) Thanks [@DemonHa](https://github.com/DemonHa)! - Read the rows after a psql `\copy … from stdin` meta-command in scripts. psql reads them from the script itself, as it does after `COPY … FROM stdin;`, and also after `\copy … from stdout`.
+  
+  - `parseScript` / `diagnoseScript` put the rows on the `psqlMeta` item's new `data?: string`, verbatim, up to the `\.` line, as `Copy.data`. A line takes rows as psql's `\copy` reads it: an optional `binary`, a table with at most one `.` part, an optional column list, then `from stdin` or `from stdout`, unquoted and in any case. `\copy (query) …` takes none.
+  - `stringifyScript` and `format` print the rows after the line, ended by `\.`. A hand-built `\copy … from stdin` item with no `data` now prints an empty `\.` block, as a `COPY … FROM STDIN` does, and `data` on any other meta-command throws a `TypeError`.
+  - A script whose `\copy … from stdin` line isn't followed by rows ended by a `\.` line is now an error (`COPY data is not terminated by a "\." line`), since psql reads the rest of the script as its rows. Those lines used to parse as SQL.
+
+- [#161](https://github.com/DemonHa/parser-kit/pull/161) [`d88a515`](https://github.com/DemonHa/parser-kit/commit/d88a5150d9dd095c18d0c9cfda56c1f2e826d6ea) Thanks [@DemonHa](https://github.com/DemonHa)! - Reject more of what PostgreSQL 17's grammar rejects:
+  
+  - **Option lists** now take what PostgreSQL's list of each kind takes.
+    - Storage parameters (`WITH (…)`, `SET (…)`, `RESET (…)`, an opclass's `(…)`) need `=` before a value and take no list value.
+    - Publication, subscription and constraint `WITH (…)` lists take the same rule, and no namespace.
+    - `COPY` and utility options (`EXPLAIN`, `VACUUM`, `ANALYZE`, `CLUSTER`, `REINDEX`) take no `=` and no namespace.
+    - Only `COPY` takes a bare `*` and a value list, and its list holds words and strings only.
+  - **A hash partition bound's `MODULUS` / `REMAINDER`** must be an unsigned integer constant (no `4.0`, `+4`, `-0` or `MODULUS = 4`). An array bound must be an integer constant (no `int[5.]`).
+  - **An empty column list** (`USING ()`, `PRIMARY KEY ()`, `UNIQUE ()`, `FOREIGN KEY ()`, `REFERENCES p ()`, `INCLUDE ()`, a view's, a CTE's or `GRANT`'s `()`) is rejected.
+  - **`CREATE INDEX IF NOT EXISTS`** needs an index name, and **`CREATE OR REPLACE MATERIALIZED VIEW`** is rejected.
+  - **`CREATE AGGREGATE agg () (…)`** is rejected: PostgreSQL spells a zero-argument aggregate `(*)`. A `CREATE AGGREGATE` with no arguments and no `ORDER BY` now always prints in the old style (`agg (BASETYPE = int, …)`), a hand-built one included, rather than as `agg()`.
+  - **A bare `*` in a call** must be the only argument, with no `ORDER BY` (`f(a, *)`, `f(*, a)` and `count(* ORDER BY a)` are rejected).
+  - **`operator(x)` where an operand starts** is read as PostgreSQL reads it, as `OPERATOR(op)`, so a non-operator inside is rejected (`SELECT operator(x)`). It stays a call in an index, exclusion, partition or statistics element, an `ON CONFLICT` target and a `FETCH FIRST` count, and when quoted or qualified.
+  - **`()` inside `ROLLUP` / `CUBE`** is rejected; it stays in `GROUPING SETS` and `GROUP BY`.
+  
+  The README now documents the window frames, type modifiers, index elements and `UESCAPE` spellings PostgreSQL rejects as kept on purpose.
+
+### Patch Changes
+
+- [#164](https://github.com/DemonHa/parser-kit/pull/164) [`25d1e27`](https://github.com/DemonHa/parser-kit/commit/25d1e278690ea41f1a522614398b9f5caae1b575) Thanks [@DemonHa](https://github.com/DemonHa)! - `format` puts a comment written on a later line before a `COPY … FROM STDIN`'s `;` before the statement, where it used to go after the rows, keeping comments in source order. `ROLLUP`, `CUBE` and `GROUPING SETS` elements print with an extra pair of parentheses only where PostgreSQL needs one (`ROLLUP ((a + b) * c)`). A hand-built GRANT, REVOKE or ALTER DEFAULT PRIVILEGES with an `objectType` PostgreSQL has no privilege target for throws a `TypeError`. The README names the `QuotedRole` type and lists the by-design script limits.
+
 ## 0.3.0
 
 ### Minor Changes
