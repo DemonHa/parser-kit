@@ -6233,6 +6233,89 @@
     ]
   },
   {
+    "source": "ADDDATE('2020-01-01', INTERVAL(1, 2))",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "ADDDATE"
+        ],
+        "args": [
+          {
+            "kind": "string",
+            "value": "2020-01-01",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 8
+              },
+              "end": {
+                "row": 1,
+                "col": 20
+              }
+            }
+          },
+          {
+            "kind": "call",
+            "name": [
+              "INTERVAL"
+            ],
+            "args": [
+              {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 32
+                  }
+                }
+              },
+              {
+                "kind": "number",
+                "raw": "2",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 34
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 35
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 22
+              },
+              "end": {
+                "row": 1,
+                "col": 36
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 37
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "TIMESTAMPDIFF(DAY, '2020-01-01', '2020-01-02')",
     "ast": [
       {
@@ -9726,6 +9809,360 @@
           "end": {
             "row": 1,
             "col": 20
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ADDDATE(a, (INTERVAL(1, 2)))",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "ADDDATE"
+        ],
+        "args": [
+          {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 8
+              },
+              "end": {
+                "row": 1,
+                "col": 9
+              }
+            }
+          },
+          {
+            "kind": "call",
+            "name": [
+              "INTERVAL"
+            ],
+            "args": [
+              {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 21
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 22
+                  }
+                }
+              },
+              {
+                "kind": "number",
+                "raw": "2",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 24
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 25
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 12
+              },
+              "end": {
+                "row": 1,
+                "col": 26
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 28
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SUBDATE(a, INTERVAL(1, 2))",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "SUBDATE"
+        ],
+        "args": [
+          {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 8
+              },
+              "end": {
+                "row": 1,
+                "col": 9
+              }
+            }
+          },
+          {
+            "kind": "call",
+            "name": [
+              "INTERVAL"
+            ],
+            "args": [
+              {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 20
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 21
+                  }
+                }
+              },
+              {
+                "kind": "number",
+                "raw": "2",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 23
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 24
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 25
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 26
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "a + INTERVAL ((1, 2)) DAY",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "+",
+        "left": {
+          "kind": "name",
+          "parts": [
+            "a"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 1
+            }
+          }
+        },
+        "right": {
+          "kind": "interval",
+          "value": {
+            "kind": "row",
+            "items": [
+              {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 15
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 16
+                  }
+                }
+              },
+              {
+                "kind": "number",
+                "raw": "2",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 18
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 19
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 20
+              }
+            }
+          },
+          "unit": "day",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 4
+            },
+            "end": {
+              "row": 1,
+              "col": 25
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 25
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "INTERVAL ((1, 2)) DAY + a",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "+",
+        "left": {
+          "kind": "interval",
+          "value": {
+            "kind": "row",
+            "items": [
+              {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 11
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 12
+                  }
+                }
+              },
+              {
+                "kind": "number",
+                "raw": "2",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 14
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 15
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 16
+              }
+            }
+          },
+          "unit": "day",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 21
+            }
+          }
+        },
+        "right": {
+          "kind": "name",
+          "parts": [
+            "a"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 24
+            },
+            "end": {
+              "row": 1,
+              "col": 25
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 25
           }
         }
       }

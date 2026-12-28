@@ -59,6 +59,10 @@ export const PRINTER_CASES: readonly string[] = [
   "SUBSTRING('abc', 2)",
   "INTERVAL(1, 2)",
   "1 + (INTERVAL(1, 2))",
+  "ADDDATE(a, (INTERVAL(1, 2)))",
+  "SUBDATE(a, INTERVAL(1, 2))",
+  "a + INTERVAL ((1, 2)) DAY",
+  "INTERVAL ((1, 2)) DAY + a",
   // Parameters and `t.*` (not oracle rows: a select list's `t.*` takes no alias).
   "? + 1",
   "t.*",

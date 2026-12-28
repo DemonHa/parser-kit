@@ -3661,6 +3661,25 @@
   },
   {
     "kind": "expr",
+    "sql": "SELECT 0, ADDDATE('2020-01-01', INTERVAL(1, 2)) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? , ADDDATE ( ? , INTERVAL (...) ) AS `v`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? , ADDDATE ( ? , INTERVAL (...) ) AS `v`"
+      }
+    }
+  },
+  {
+    "kind": "expr",
     "sql": "SELECT 0, TIMESTAMPDIFF(DAY, '2020-01-01', '2020-01-02') AS v",
     "modes": [
       "DEFAULT"

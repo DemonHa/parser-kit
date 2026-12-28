@@ -190,6 +190,7 @@ export const HAND_ROWS: ExprRow[] = [
   ok("DATE_ADD('2020-01-01', INTERVAL 1 DAY)", "calls: DATE_ADD"),
   ok("ADDDATE('2020-01-01', 1)", "calls: ADDDATE without INTERVAL"),
   ok("ADDDATE('2020-01-01', INTERVAL 1 DAY)", "calls: ADDDATE with INTERVAL"),
+  ok("ADDDATE('2020-01-01', INTERVAL(1, 2))", "calls: ADDDATE with the INTERVAL() function"),
   ok("TIMESTAMPDIFF(DAY, '2020-01-01', '2020-01-02')", "calls: TIMESTAMPDIFF"),
   ok("GET_FORMAT(DATE, 'EUR')", "calls: GET_FORMAT"),
   ok("WEIGHT_STRING('a' AS CHAR(3))", "calls: WEIGHT_STRING AS"),

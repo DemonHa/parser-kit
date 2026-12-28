@@ -241,7 +241,13 @@ const buildPrinter = (modes: readonly MysqlMode[]): MysqlPrinter => {
       case "jsonExtract":
         return [print(e.column), ` ${e.op} `, print(e.path)];
       case "interval":
-        return ["INTERVAL ", operand(e.value, 0), " ", kw(e.unit)];
+        // A row value keeps its own parentheses: `INTERVAL (1, 2) DAY` would read as the INTERVAL() function.
+        return [
+          "INTERVAL ",
+          e.value.kind === "row" && !e.value.keyword ? parens(print(e.value)) : operand(e.value, 0),
+          " ",
+          kw(e.unit),
+        ];
       case "row":
         return e.keyword
           ? callDoc(

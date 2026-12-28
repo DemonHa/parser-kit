@@ -997,7 +997,10 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
         expectPunc(ctx, "(");
         const date = expr.parse(ctx);
         expectPunc(ctx, ",");
-        if ((word === "adddate" || word === "subdate") && !isWord(ctx.peek(), "interval")) {
+        // ADDDATE(d, n), and ADDDATE(d, INTERVAL(n, n1, …)) with the INTERVAL() function, are plain calls.
+        const intervalNext =
+          isWord(ctx.peek(), "interval") && !(isPunc(ctx.peekAhead(1), "(") && isIntervalFunction(ctx));
+        if ((word === "adddate" || word === "subdate") && !intervalNext) {
           const args = [date, ...exprList(ctx)];
           expectPunc(ctx, ")");
           noWindow(ctx);

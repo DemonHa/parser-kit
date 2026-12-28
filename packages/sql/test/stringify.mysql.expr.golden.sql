@@ -115,6 +115,18 @@ INTERVAL(1, 2)
 -- 1 + (INTERVAL(1, 2))
 1 + INTERVAL(1, 2)
 
+-- ADDDATE(a, (INTERVAL(1, 2)))
+ADDDATE(`a`, INTERVAL(1, 2))
+
+-- SUBDATE(a, INTERVAL(1, 2))
+SUBDATE(`a`, INTERVAL(1, 2))
+
+-- a + INTERVAL ((1, 2)) DAY
+`a` + INTERVAL ((1, 2)) DAY
+
+-- INTERVAL ((1, 2)) DAY + a
+INTERVAL ((1, 2)) DAY + `a`
+
 -- ? + 1
 ? + 1
 
