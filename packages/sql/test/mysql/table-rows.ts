@@ -766,6 +766,123 @@ export const TABLE_ROWS: StmtRow[] = [
     { modes: ["HIGH_NOT_PRECEDENCE"] },
   ),
 
+  // --- Partitioning and numbers, against MySQL's grammar in detail ---
+  no(
+    "CREATE TABLE t (a INT, b INT) PARTITION BY LIST COLUMNS (a, b) (PARTITION p0 VALUES IN ((1)))",
+    "partitions: a VALUES IN row narrower than the columns",
+  ),
+  no(
+    "CREATE TABLE t (a INT, b INT) PARTITION BY LIST COLUMNS (a, b) (PARTITION p0 VALUES IN ((1, 2), (3)))",
+    "partitions: a later VALUES IN row narrower than the columns",
+  ),
+  no(
+    "CREATE TABLE t (a INT, b INT) PARTITION BY RANGE COLUMNS (a, b) (PARTITION p0 VALUES LESS THAN (1))",
+    "partitions: a VALUES LESS THAN list narrower than the columns",
+  ),
+  no(
+    "CREATE TABLE t (a INT, b INT) PARTITION BY RANGE COLUMNS (a, b) (PARTITION p0 VALUES LESS THAN (MAXVALUE))",
+    "partitions: one MAXVALUE for several COLUMNS",
+  ),
+  no(
+    "CREATE TABLE t (a INT, b INT) PARTITION BY RANGE COLUMNS (a, b) (PARTITION p0 VALUES LESS THAN MAXVALUE)",
+    "partitions: bare MAXVALUE over several COLUMNS",
+  ),
+  check(
+    "CREATE TABLE t (a INT, b INT) PARTITION BY RANGE COLUMNS (a, b) (PARTITION p0 VALUES LESS THAN (1, 2, 3))",
+    "a VALUES LESS THAN list wider than the columns",
+  ),
+  ok(
+    "CREATE TABLE t (a INT) PARTITION BY RANGE (a) SUBPARTITION BY HASH (a) (PARTITION p0 VALUES LESS THAN (1) (SUBPARTITION 's0', SUBPARTITION \"s1\"))",
+    "partitions: a subpartition named by a string",
+  ),
+  no(
+    "CREATE TABLE t (a INT) PARTITION BY RANGE (a) (PARTITION 'p0' VALUES LESS THAN (1))",
+    "partitions: a partition name is no string",
+  ),
+  no(
+    "CREATE TABLE t (a INT) PARTITION BY RANGE (a) SUBPARTITION BY KEY () (PARTITION p0 VALUES LESS THAN (1))",
+    "partitions: SUBPARTITION BY KEY needs columns",
+  ),
+  no("CREATE TABLE t (a INT) PARTITION BY HASH (RAND())", "partitions: no RAND() in a partition expression"),
+  no("CREATE TABLE t (a INT) PARTITION BY HASH (a + @x)", "partitions: no user variable in a partition expression"),
+  no(
+    "CREATE TABLE t (a INT) PARTITION BY HASH (@@sql_mode)",
+    "partitions: no system variable in a partition expression",
+  ),
+  no("CREATE TABLE t (a INT) PARTITION BY HASH (CURRENT_TIMESTAMP)", "partitions: no CURRENT_TIMESTAMP"),
+  no("CREATE TABLE t (a INT) PARTITION BY HASH (NOW(3))", "partitions: no NOW()"),
+  no("CREATE TABLE t (a INT) PARTITION BY HASH (CONNECTION_ID())", "partitions: no CONNECTION_ID()"),
+  no("CREATE TABLE t (a INT) PARTITION BY HASH (UUID_SHORT())", "partitions: no UUID_SHORT()"),
+  no(
+    "CREATE TABLE t (a INT) PARTITION BY RANGE (a) SUBPARTITION BY HASH (LAST_INSERT_ID()) (PARTITION p0 VALUES LESS THAN (1))",
+    "partitions: no LAST_INSERT_ID() in a subpartition expression",
+  ),
+  no(
+    "CREATE TABLE t (a INT) PARTITION BY RANGE (a) (PARTITION p0 VALUES LESS THAN (UNIX_TIMESTAMP()))",
+    "partitions: no CURRENT_TIMESTAMP in a partition value",
+  ),
+  ok("CREATE TABLE t (a INT) PARTITION BY HASH (UNIX_TIMESTAMP(a))", "partitions: UNIX_TIMESTAMP of a column"),
+  ok("CREATE TABLE t (a INT) PARTITION BY HASH (VERSION() + a)", "partitions: a deterministic function"),
+  ok("CREATE TABLE t (a INT) PARTITION BY KEY ALGORITHM=0x1 (a) PARTITIONS 0x2", "partitions: hex numbers"),
+  ok("CREATE TABLE t (a INT) PARTITION BY KEY ALGORITHM=01 (a)", "partitions: ALGORITHM with a leading zero"),
+  ok(
+    "CREATE TABLE t (a INT) PARTITION BY HASH (a) (PARTITION p0 NODEGROUP=0x1 MIN_ROWS=0x1 MAX_ROWS=0x10)",
+    "partitions: hex partition options",
+  ),
+  no(
+    "CREATE TABLE t (a INT) PARTITION BY HASH (a) (PARTITION p0 MAX_ROWS=1.5)",
+    "partitions: MAX_ROWS is a whole number",
+  ),
+  no(
+    "CREATE TABLE t (a INT) PARTITION BY HASH (a) (PARTITION p0 MAX_ROWS=18446744073709551616)",
+    "partitions: MAX_ROWS over 64 bits",
+  ),
+  ok(
+    "CREATE TABLE t (a INT) CHECKSUM=0x1 DELAY_KEY_WRITE=1.5 MAX_ROWS=1e3 PACK_KEYS=0x1 STATS_SAMPLE_PAGES=0x10",
+    "options: numbers in hex, decimals and floats",
+  ),
+  ok(
+    "CREATE TABLE t (a INT) KEY_BLOCK_SIZE=1.5 AUTO_INCREMENT=1e3 STATS_PERSISTENT=1.0 STATS_SAMPLE_PAGES=1e1 AUTOEXTEND_SIZE=0x10",
+    "options: more number forms",
+  ),
+  ok("CREATE INDEX i ON t (a) KEY_BLOCK_SIZE=0x10", "create index: KEY_BLOCK_SIZE in hex"),
+  ok("CREATE TABLE t (a INT, KEY k (a) KEY_BLOCK_SIZE=1.5)", "keys: KEY_BLOCK_SIZE as a decimal"),
+  // MySQL checks the definitions in order and stops at its first refusal: after a later check, a
+  // refusal that would be a syntax error goes unmade.
+  check(
+    "CREATE TABLE t (a INT, b INT) PARTITION BY RANGE COLUMNS (a, b) (PARTITION p0 VALUES LESS THAN (1,2,3), PARTITION p1 VALUES LESS THAN (1))",
+    "a wide VALUES LESS THAN list before a narrow one",
+  ),
+  check(
+    "CREATE TABLE t (a INT, b INT) PARTITION BY LIST COLUMNS (a, b) (PARTITION p0 VALUES IN ((1,2,3)), PARTITION p1 VALUES IN (1, 2))",
+    "a wide VALUES IN row before a value list",
+  ),
+  check(
+    "CREATE TABLE t (a INT) PARTITION BY RANGE (a) (PARTITION p0 VALUES IN (1), PARTITION p1)",
+    "VALUES IN under RANGE before a partition without VALUES",
+  ),
+  check(
+    "CREATE TABLE t (a INT) PARTITION BY LIST (a) (PARTITION p0 VALUES LESS THAN (1), PARTITION p1 VALUES IN (MAXVALUE))",
+    "VALUES LESS THAN under LIST before MAXVALUE in VALUES IN",
+  ),
+  check(
+    "CREATE TABLE t (a INT) PARTITION BY RANGE (a) (PARTITION p0 VALUES IN (1), PARTITION p1 VALUES LESS THAN (RAND()))",
+    "VALUES IN under RANGE before RAND() in a value",
+  ),
+  no("CREATE TABLE t (a INT) PARTITION BY HASH (`now`())", "partitions: a stored function named NOW"),
+  no("CREATE TABLE t (a INT) PARTITION BY HASH (db.f(a))", "partitions: a qualified stored function"),
+  no("CREATE TABLE t (a INT) PARTITION BY KEY ALGORITHM=0x03 (a)", "partitions: ALGORITHM in hex out of range"),
+  no("CREATE TABLE t (a INT) PARTITION BY KEY ALGORITHM=2.0 (a)", "partitions: ALGORITHM as a decimal"),
+  ok("CREATE TABLE t (a INT) PARTITION BY HASH (a) PARTITIONS X'02'", "partitions: PARTITIONS as X''"),
+  ok("CREATE TABLE t (a INT) PARTITION BY HASH (a) (PARTITION p0 MAX_ROWS=X'10')", "partitions: MAX_ROWS as X''"),
+  ok("CREATE TABLE t (a INT) PACK_KEYS=1.9 STATS_PERSISTENT=0.1", "options: a ternary's decimal is its whole part"),
+  no("CREATE TABLE t (a INT) PACK_KEYS=0x2", "options: a ternary in hex out of range"),
+  ok("CREATE TABLE t (a INT) STATS_SAMPLE_PAGES=1e9", "options: STATS_SAMPLE_PAGES=1e9 is 1"),
+  no("CREATE TABLE t (a INT) STATS_SAMPLE_PAGES=0.5", "options: STATS_SAMPLE_PAGES=0.5 is 0"),
+  no("CREATE TABLE t (a INT) KEY_BLOCK_SIZE=0x10", "options: a table's KEY_BLOCK_SIZE takes no hex"),
+  no("CREATE TABLE t (a INT) AUTOEXTEND_SIZE=1.5", "options: AUTOEXTEND_SIZE is a whole number"),
+  ok("CREATE TABLE t (a INT) AUTOEXTEND_SIZE=X'10' AUTO_INCREMENT=18446744073709551616", "options: more number edges"),
+
   // --- Names ---
   ok(
     "CREATE TABLE status (comment INT, data INT, key_block_size INT, engine INT, `primary` INT)",

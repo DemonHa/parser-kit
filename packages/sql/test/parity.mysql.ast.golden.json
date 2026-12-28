@@ -41057,6 +41057,2608 @@
     ]
   },
   {
+    "source": "CREATE TABLE t (a INT, b INT) PARTITION BY RANGE COLUMNS (a, b) (PARTITION p0 VALUES LESS THAN (1, 2, 3))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          },
+          {
+            "kind": "column",
+            "name": "b",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 25
+                },
+                "end": {
+                  "row": 1,
+                  "col": 28
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 23
+              },
+              "end": {
+                "row": 1,
+                "col": 28
+              }
+            }
+          }
+        ],
+        "options": [],
+        "partition": {
+          "by": "range",
+          "columns": [
+            "a",
+            "b"
+          ],
+          "definitions": [
+            {
+              "name": "p0",
+              "options": [],
+              "values": {
+                "lessThan": [
+                  {
+                    "kind": "number",
+                    "raw": "1",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 96
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 97
+                      }
+                    }
+                  },
+                  {
+                    "kind": "number",
+                    "raw": "2",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 99
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 100
+                      }
+                    }
+                  },
+                  {
+                    "kind": "number",
+                    "raw": "3",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 102
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 103
+                      }
+                    }
+                  }
+                ]
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 65
+                },
+                "end": {
+                  "row": 1,
+                  "col": 104
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 30
+            },
+            "end": {
+              "row": 1,
+              "col": 105
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 105
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a INT) PARTITION BY RANGE (a) SUBPARTITION BY HASH (a) (PARTITION p0 VALUES LESS THAN (1) (SUBPARTITION 's0', SUBPARTITION \"s1\"))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "options": [],
+        "partition": {
+          "by": "range",
+          "expr": {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 43
+              },
+              "end": {
+                "row": 1,
+                "col": 44
+              }
+            }
+          },
+          "sub": {
+            "by": "hash",
+            "expr": {
+              "kind": "name",
+              "parts": [
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 68
+                },
+                "end": {
+                  "row": 1,
+                  "col": 69
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 46
+              },
+              "end": {
+                "row": 1,
+                "col": 70
+              }
+            }
+          },
+          "definitions": [
+            {
+              "name": "p0",
+              "options": [],
+              "values": {
+                "lessThan": [
+                  {
+                    "kind": "number",
+                    "raw": "1",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 103
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 104
+                      }
+                    }
+                  }
+                ]
+              },
+              "subpartitions": [
+                {
+                  "name": "s0",
+                  "string": true,
+                  "options": [],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 107
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 124
+                    }
+                  }
+                },
+                {
+                  "name": "s1",
+                  "string": true,
+                  "options": [],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 126
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 143
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 72
+                },
+                "end": {
+                  "row": 1,
+                  "col": 144
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 23
+            },
+            "end": {
+              "row": 1,
+              "col": 145
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 145
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a INT) PARTITION BY HASH (UNIX_TIMESTAMP(a))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "options": [],
+        "partition": {
+          "by": "hash",
+          "expr": {
+            "kind": "call",
+            "name": [
+              "UNIX_TIMESTAMP"
+            ],
+            "args": [
+              {
+                "kind": "name",
+                "parts": [
+                  "a"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 57
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 58
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 42
+              },
+              "end": {
+                "row": 1,
+                "col": 59
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 23
+            },
+            "end": {
+              "row": 1,
+              "col": 60
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 60
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a INT) PARTITION BY HASH (VERSION() + a)",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "options": [],
+        "partition": {
+          "by": "hash",
+          "expr": {
+            "kind": "binary",
+            "op": "+",
+            "left": {
+              "kind": "call",
+              "name": [
+                "VERSION"
+              ],
+              "args": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 42
+                },
+                "end": {
+                  "row": 1,
+                  "col": 51
+                }
+              }
+            },
+            "right": {
+              "kind": "name",
+              "parts": [
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 54
+                },
+                "end": {
+                  "row": 1,
+                  "col": 55
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 42
+              },
+              "end": {
+                "row": 1,
+                "col": 55
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 23
+            },
+            "end": {
+              "row": 1,
+              "col": 56
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 56
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a INT) PARTITION BY KEY ALGORITHM=0x1 (a) PARTITIONS 0x2",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "options": [],
+        "partition": {
+          "by": "key",
+          "algorithm": "0x1",
+          "columns": [
+            "a"
+          ],
+          "partitions": "0x2",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 23
+            },
+            "end": {
+              "row": 1,
+              "col": 72
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 72
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a INT) PARTITION BY KEY ALGORITHM=01 (a)",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "options": [],
+        "partition": {
+          "by": "key",
+          "algorithm": "01",
+          "columns": [
+            "a"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 23
+            },
+            "end": {
+              "row": 1,
+              "col": 56
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 56
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a INT) PARTITION BY HASH (a) (PARTITION p0 NODEGROUP=0x1 MIN_ROWS=0x1 MAX_ROWS=0x10)",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "options": [],
+        "partition": {
+          "by": "hash",
+          "expr": {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 42
+              },
+              "end": {
+                "row": 1,
+                "col": 43
+              }
+            }
+          },
+          "definitions": [
+            {
+              "name": "p0",
+              "options": [
+                {
+                  "name": "nodegroup",
+                  "value": {
+                    "type": "number",
+                    "text": "0x1"
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 59
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 72
+                    }
+                  }
+                },
+                {
+                  "name": "min_rows",
+                  "value": {
+                    "type": "number",
+                    "text": "0x1"
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 73
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 85
+                    }
+                  }
+                },
+                {
+                  "name": "max_rows",
+                  "value": {
+                    "type": "number",
+                    "text": "0x10"
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 86
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 99
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 46
+                },
+                "end": {
+                  "row": 1,
+                  "col": 99
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 23
+            },
+            "end": {
+              "row": 1,
+              "col": 100
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 100
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a INT) CHECKSUM=0x1 DELAY_KEY_WRITE=1.5 MAX_ROWS=1e3 PACK_KEYS=0x1 STATS_SAMPLE_PAGES=0x10",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "options": [
+          {
+            "name": "checksum",
+            "value": {
+              "type": "number",
+              "text": "0x1"
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 23
+              },
+              "end": {
+                "row": 1,
+                "col": 35
+              }
+            }
+          },
+          {
+            "name": "delay_key_write",
+            "value": {
+              "type": "number",
+              "text": "1.5"
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 36
+              },
+              "end": {
+                "row": 1,
+                "col": 55
+              }
+            }
+          },
+          {
+            "name": "max_rows",
+            "value": {
+              "type": "number",
+              "text": "1e3"
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 56
+              },
+              "end": {
+                "row": 1,
+                "col": 68
+              }
+            }
+          },
+          {
+            "name": "pack_keys",
+            "value": {
+              "type": "number",
+              "text": "0x1"
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 69
+              },
+              "end": {
+                "row": 1,
+                "col": 82
+              }
+            }
+          },
+          {
+            "name": "stats_sample_pages",
+            "value": {
+              "type": "number",
+              "text": "0x10"
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 83
+              },
+              "end": {
+                "row": 1,
+                "col": 106
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 106
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a INT) KEY_BLOCK_SIZE=1.5 AUTO_INCREMENT=1e3 STATS_PERSISTENT=1.0 STATS_SAMPLE_PAGES=1e1 AUTOEXTEND_SIZE=0x10",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "options": [
+          {
+            "name": "key_block_size",
+            "value": {
+              "type": "number",
+              "text": "1.5"
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 23
+              },
+              "end": {
+                "row": 1,
+                "col": 41
+              }
+            }
+          },
+          {
+            "name": "auto_increment",
+            "value": {
+              "type": "number",
+              "text": "1e3"
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 42
+              },
+              "end": {
+                "row": 1,
+                "col": 60
+              }
+            }
+          },
+          {
+            "name": "stats_persistent",
+            "value": {
+              "type": "number",
+              "text": "1.0"
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 61
+              },
+              "end": {
+                "row": 1,
+                "col": 81
+              }
+            }
+          },
+          {
+            "name": "stats_sample_pages",
+            "value": {
+              "type": "number",
+              "text": "1e1"
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 82
+              },
+              "end": {
+                "row": 1,
+                "col": 104
+              }
+            }
+          },
+          {
+            "name": "autoextend_size",
+            "value": {
+              "type": "number",
+              "text": "0x10"
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 105
+              },
+              "end": {
+                "row": 1,
+                "col": 125
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 125
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE INDEX i ON t (a) KEY_BLOCK_SIZE=0x10",
+    "ast": [
+      {
+        "kind": "createIndex",
+        "type": null,
+        "name": "i",
+        "table": [
+          "t"
+        ],
+        "parts": [
+          {
+            "column": "a",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 21
+              },
+              "end": {
+                "row": 1,
+                "col": 22
+              }
+            }
+          }
+        ],
+        "options": [
+          {
+            "kind": "keyBlockSize",
+            "value": "0x10",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 24
+              },
+              "end": {
+                "row": 1,
+                "col": 43
+              }
+            }
+          }
+        ],
+        "tail": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 43
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a INT, KEY k (a) KEY_BLOCK_SIZE=1.5)",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          },
+          {
+            "kind": "index",
+            "name": "k",
+            "parts": [
+              {
+                "column": "a",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 30
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 31
+                  }
+                }
+              }
+            ],
+            "options": [
+              {
+                "kind": "keyBlockSize",
+                "value": "1.5",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 33
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 51
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 23
+              },
+              "end": {
+                "row": 1,
+                "col": 51
+              }
+            }
+          }
+        ],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 52
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a INT, b INT) PARTITION BY RANGE COLUMNS (a, b) (PARTITION p0 VALUES LESS THAN (1,2,3), PARTITION p1 VALUES LESS THAN (1))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          },
+          {
+            "kind": "column",
+            "name": "b",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 25
+                },
+                "end": {
+                  "row": 1,
+                  "col": 28
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 23
+              },
+              "end": {
+                "row": 1,
+                "col": 28
+              }
+            }
+          }
+        ],
+        "options": [],
+        "partition": {
+          "by": "range",
+          "columns": [
+            "a",
+            "b"
+          ],
+          "definitions": [
+            {
+              "name": "p0",
+              "options": [],
+              "values": {
+                "lessThan": [
+                  {
+                    "kind": "number",
+                    "raw": "1",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 96
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 97
+                      }
+                    }
+                  },
+                  {
+                    "kind": "number",
+                    "raw": "2",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 98
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 99
+                      }
+                    }
+                  },
+                  {
+                    "kind": "number",
+                    "raw": "3",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 100
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 101
+                      }
+                    }
+                  }
+                ]
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 65
+                },
+                "end": {
+                  "row": 1,
+                  "col": 102
+                }
+              }
+            },
+            {
+              "name": "p1",
+              "options": [],
+              "values": {
+                "lessThan": [
+                  {
+                    "kind": "number",
+                    "raw": "1",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 135
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 136
+                      }
+                    }
+                  }
+                ]
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 104
+                },
+                "end": {
+                  "row": 1,
+                  "col": 137
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 30
+            },
+            "end": {
+              "row": 1,
+              "col": 138
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 138
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a INT, b INT) PARTITION BY LIST COLUMNS (a, b) (PARTITION p0 VALUES IN ((1,2,3)), PARTITION p1 VALUES IN (1, 2))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          },
+          {
+            "kind": "column",
+            "name": "b",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 25
+                },
+                "end": {
+                  "row": 1,
+                  "col": 28
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 23
+              },
+              "end": {
+                "row": 1,
+                "col": 28
+              }
+            }
+          }
+        ],
+        "options": [],
+        "partition": {
+          "by": "list",
+          "columns": [
+            "a",
+            "b"
+          ],
+          "definitions": [
+            {
+              "name": "p0",
+              "options": [],
+              "values": {
+                "in": [
+                  {
+                    "kind": "valuesRow",
+                    "items": [
+                      {
+                        "kind": "number",
+                        "raw": "1",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 89
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 90
+                          }
+                        }
+                      },
+                      {
+                        "kind": "number",
+                        "raw": "2",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 91
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 92
+                          }
+                        }
+                      },
+                      {
+                        "kind": "number",
+                        "raw": "3",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 93
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 94
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 88
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 95
+                      }
+                    }
+                  }
+                ]
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 64
+                },
+                "end": {
+                  "row": 1,
+                  "col": 96
+                }
+              }
+            },
+            {
+              "name": "p1",
+              "options": [],
+              "values": {
+                "in": [
+                  {
+                    "kind": "number",
+                    "raw": "1",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 122
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 123
+                      }
+                    }
+                  },
+                  {
+                    "kind": "number",
+                    "raw": "2",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 125
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 126
+                      }
+                    }
+                  }
+                ]
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 98
+                },
+                "end": {
+                  "row": 1,
+                  "col": 127
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 30
+            },
+            "end": {
+              "row": 1,
+              "col": 128
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 128
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a INT) PARTITION BY RANGE (a) (PARTITION p0 VALUES IN (1), PARTITION p1)",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "options": [],
+        "partition": {
+          "by": "range",
+          "expr": {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 43
+              },
+              "end": {
+                "row": 1,
+                "col": 44
+              }
+            }
+          },
+          "definitions": [
+            {
+              "name": "p0",
+              "options": [],
+              "values": {
+                "in": [
+                  {
+                    "kind": "number",
+                    "raw": "1",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 71
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 72
+                      }
+                    }
+                  }
+                ]
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 47
+                },
+                "end": {
+                  "row": 1,
+                  "col": 73
+                }
+              }
+            },
+            {
+              "name": "p1",
+              "options": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 75
+                },
+                "end": {
+                  "row": 1,
+                  "col": 87
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 23
+            },
+            "end": {
+              "row": 1,
+              "col": 88
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 88
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a INT) PARTITION BY LIST (a) (PARTITION p0 VALUES LESS THAN (1), PARTITION p1 VALUES IN (MAXVALUE))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "options": [],
+        "partition": {
+          "by": "list",
+          "expr": {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 42
+              },
+              "end": {
+                "row": 1,
+                "col": 43
+              }
+            }
+          },
+          "definitions": [
+            {
+              "name": "p0",
+              "options": [],
+              "values": {
+                "lessThan": [
+                  {
+                    "kind": "number",
+                    "raw": "1",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 77
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 78
+                      }
+                    }
+                  }
+                ]
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 46
+                },
+                "end": {
+                  "row": 1,
+                  "col": 79
+                }
+              }
+            },
+            {
+              "name": "p1",
+              "options": [],
+              "values": {
+                "in": [
+                  {
+                    "kind": "maxvalue",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 105
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 113
+                      }
+                    }
+                  }
+                ]
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 81
+                },
+                "end": {
+                  "row": 1,
+                  "col": 114
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 23
+            },
+            "end": {
+              "row": 1,
+              "col": 115
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 115
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a INT) PARTITION BY RANGE (a) (PARTITION p0 VALUES IN (1), PARTITION p1 VALUES LESS THAN (RAND()))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "options": [],
+        "partition": {
+          "by": "range",
+          "expr": {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 43
+              },
+              "end": {
+                "row": 1,
+                "col": 44
+              }
+            }
+          },
+          "definitions": [
+            {
+              "name": "p0",
+              "options": [],
+              "values": {
+                "in": [
+                  {
+                    "kind": "number",
+                    "raw": "1",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 71
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 72
+                      }
+                    }
+                  }
+                ]
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 47
+                },
+                "end": {
+                  "row": 1,
+                  "col": 73
+                }
+              }
+            },
+            {
+              "name": "p1",
+              "options": [],
+              "values": {
+                "lessThan": [
+                  {
+                    "kind": "call",
+                    "name": [
+                      "RAND"
+                    ],
+                    "args": [],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 106
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 112
+                      }
+                    }
+                  }
+                ]
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 75
+                },
+                "end": {
+                  "row": 1,
+                  "col": 113
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 23
+            },
+            "end": {
+              "row": 1,
+              "col": 114
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 114
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a INT) PARTITION BY HASH (a) PARTITIONS X'02'",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "options": [],
+        "partition": {
+          "by": "hash",
+          "expr": {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 42
+              },
+              "end": {
+                "row": 1,
+                "col": 43
+              }
+            }
+          },
+          "partitions": "X'02'",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 23
+            },
+            "end": {
+              "row": 1,
+              "col": 61
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 61
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a INT) PARTITION BY HASH (a) (PARTITION p0 MAX_ROWS=X'10')",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "options": [],
+        "partition": {
+          "by": "hash",
+          "expr": {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 42
+              },
+              "end": {
+                "row": 1,
+                "col": 43
+              }
+            }
+          },
+          "definitions": [
+            {
+              "name": "p0",
+              "options": [
+                {
+                  "name": "max_rows",
+                  "value": {
+                    "type": "number",
+                    "text": "X'10'"
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 59
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 73
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 46
+                },
+                "end": {
+                  "row": 1,
+                  "col": 73
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 23
+            },
+            "end": {
+              "row": 1,
+              "col": 74
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 74
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a INT) PACK_KEYS=1.9 STATS_PERSISTENT=0.1",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "options": [
+          {
+            "name": "pack_keys",
+            "value": {
+              "type": "number",
+              "text": "1.9"
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 23
+              },
+              "end": {
+                "row": 1,
+                "col": 36
+              }
+            }
+          },
+          {
+            "name": "stats_persistent",
+            "value": {
+              "type": "number",
+              "text": "0.1"
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 37
+              },
+              "end": {
+                "row": 1,
+                "col": 57
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 57
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a INT) STATS_SAMPLE_PAGES=1e9",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "options": [
+          {
+            "name": "stats_sample_pages",
+            "value": {
+              "type": "number",
+              "text": "1e9"
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 23
+              },
+              "end": {
+                "row": 1,
+                "col": 45
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 45
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a INT) AUTOEXTEND_SIZE=X'10' AUTO_INCREMENT=18446744073709551616",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "options": [
+          {
+            "name": "autoextend_size",
+            "value": {
+              "type": "number",
+              "text": "X'10'"
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 23
+              },
+              "end": {
+                "row": 1,
+                "col": 44
+              }
+            }
+          },
+          {
+            "name": "auto_increment",
+            "value": {
+              "type": "number",
+              "text": "18446744073709551616"
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 45
+              },
+              "end": {
+                "row": 1,
+                "col": 80
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 80
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "CREATE TABLE status (comment INT, data INT, key_block_size INT, engine INT, `primary` INT)",
     "ast": [
       {

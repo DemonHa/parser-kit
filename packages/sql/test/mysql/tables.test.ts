@@ -768,7 +768,10 @@ describe("partitioning", () => {
       definitions: [{ values: { in: [{ kind: "valuesRow", items: [n("1"), { kind: "maxvalue" }] }] } }],
     });
     // oracle: partitions: no MAXVALUE in VALUES IN under LIST
-    fails("CREATE TABLE t (a INT) PARTITION BY LIST (a) (PARTITION p0 VALUES IN (MAXVALUE))", /Expected an expression/);
+    fails(
+      "CREATE TABLE t (a INT) PARTITION BY LIST (a) (PARTITION p0 VALUES IN (MAXVALUE))",
+      /only for VALUES LESS THAN/,
+    );
     // oracle: check: a VALUES IN row of another width than the columns
     expect(
       (tree(`${list} LIST COLUMNS (a, b) (PARTITION p0 VALUES IN ((1, 2), (3, 4, 5)))`) as { partition: unknown })
@@ -797,6 +800,79 @@ describe("partitioning", () => {
     fails("CREATE TABLE t (a INT) PARTITION BY RANGE (a) (PARTITION p0)", /RANGE partitions need VALUES LESS THAN/);
     // oracle: partitions: SUBPARTITIONS needs SUBPARTITION BY
     fails("CREATE TABLE t (a INT) PARTITION BY KEY (a) PARTITIONS 2 SUBPARTITIONS 2", /found "subpartitions"/);
+  });
+});
+
+describe("partitioning, against MySQL's grammar in detail", () => {
+  const two = "CREATE TABLE t (a INT, b INT, c INT) PARTITION BY";
+  it("needs as many COLUMNS values as columns (more is the server's check)", () => {
+    // oracle: partitions: a VALUES IN row narrower than the columns
+    fails(`${two} LIST COLUMNS (a, b) (PARTITION p0 VALUES IN ((1)))`, /Fewer values than the partitioning columns/);
+    // oracle: partitions: a VALUES LESS THAN list narrower than the columns
+    fails(
+      `${two} RANGE COLUMNS (a, b) (PARTITION p0 VALUES LESS THAN (1))`,
+      /Fewer values than the partitioning columns/,
+    );
+    // oracle: partitions: bare MAXVALUE over several COLUMNS
+    fails(
+      `${two} RANGE COLUMNS (a, b) (PARTITION p0 VALUES LESS THAN MAXVALUE)`,
+      /Fewer values than the partitioning columns/,
+    );
+    expect(partition("PARTITION BY RANGE COLUMNS (a) (PARTITION p0 VALUES LESS THAN MAXVALUE)")).toMatchObject({
+      definitions: [{ values: { lessThan: "maxvalue" } }],
+    });
+  });
+
+  it("takes a subpartition name as a string, and needs SUBPARTITION BY KEY's columns", () => {
+    // oracle: partitions: a subpartition named by a string
+    expect(
+      partition(
+        "PARTITION BY RANGE (a) SUBPARTITION BY HASH (a) (PARTITION p0 VALUES LESS THAN (1) (SUBPARTITION 's0'))",
+      ),
+    ).toMatchObject({ definitions: [{ subpartitions: [{ name: "s0" }] }] });
+    // oracle: partitions: SUBPARTITION BY KEY needs columns
+    fails(
+      "CREATE TABLE t (a INT) PARTITION BY RANGE (a) SUBPARTITION BY KEY () (PARTITION p0 VALUES LESS THAN (1))",
+      /Expected a column name/,
+    );
+  });
+
+  it("refuses what makes a partition expression uncacheable", () => {
+    // oracle: partitions: no RAND() in a partition expression
+    fails("CREATE TABLE t (a INT) PARTITION BY HASH (RAND())", /not permitted in partitioning/);
+    // oracle: partitions: no user variable in a partition expression
+    fails("CREATE TABLE t (a INT) PARTITION BY HASH (a + @x)", /not permitted in partitioning/);
+    // oracle: partitions: no CURRENT_TIMESTAMP in a partition value
+    fails(
+      "CREATE TABLE t (a INT) PARTITION BY RANGE (a) (PARTITION p0 VALUES LESS THAN (UNIX_TIMESTAMP()))",
+      /not permitted in partitioning/,
+    );
+    // oracle: partitions: UNIX_TIMESTAMP of a column
+    expect(partition("PARTITION BY HASH (UNIX_TIMESTAMP(a))")).toMatchObject({ by: "hash" });
+  });
+
+  it("reads numbers as MySQL's number rules do: hex where it takes hex, decimals where it takes decimals", () => {
+    // oracle: partitions: hex numbers
+    expect(partition("PARTITION BY KEY ALGORITHM=0x1 (a) PARTITIONS 0x2")).toMatchObject({
+      algorithm: "0x1",
+      partitions: "0x2",
+    });
+    // oracle: partitions: MAX_ROWS is a whole number
+    fails("CREATE TABLE t (a INT) PARTITION BY HASH (a) (PARTITION p0 MAX_ROWS=1.5)", /Expected a whole number/);
+    // oracle: options: numbers in hex, decimals and floats
+    expect(options("CHECKSUM=0x1 DELAY_KEY_WRITE=1.5 MAX_ROWS=1e3 PACK_KEYS=0x1 STATS_SAMPLE_PAGES=0x10")).toEqual([
+      { name: "checksum", value: { type: "number", text: "0x1" } },
+      { name: "delay_key_write", value: { type: "number", text: "1.5" } },
+      { name: "max_rows", value: { type: "number", text: "1e3" } },
+      { name: "pack_keys", value: { type: "number", text: "0x1" } },
+      { name: "stats_sample_pages", value: { type: "number", text: "0x10" } },
+    ]);
+    // oracle: options: AUTO_INCREMENT takes no hex
+    fails("CREATE TABLE t (a INT) AUTO_INCREMENT=0x10", /Expected the end of the statement|Expected a number/);
+    // oracle: create index: KEY_BLOCK_SIZE in hex
+    expect(tree("CREATE INDEX i ON t (a) KEY_BLOCK_SIZE=0x10")).toMatchObject({
+      options: [{ kind: "keyBlockSize", value: "0x10" }],
+    });
   });
 });
 

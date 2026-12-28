@@ -17,7 +17,7 @@
 // - what MySQL takes repeated, or in either order, keeps its source order
 //   (column attributes, index options, table options, a reference's actions).
 
-import { makeRule, type Rule, type Span } from "@parser-kit/core";
+import { makeRule, type Position, type Rule, type Span } from "@parser-kit/core";
 import type { Expr } from "./grammar";
 import type { MysqlTokenType } from "./lexer";
 import { rawName } from "./lexer";
@@ -285,9 +285,106 @@ export interface PartitionDef {
   /** `VALUES LESS THAN (…)` or `VALUES LESS THAN MAXVALUE`, or `VALUES IN (…)`. */
   values?: { lessThan: PartitionValue[] | "maxvalue" } | { in: (PartitionValue | ValuesRow)[] };
   options: TableOption[];
-  subpartitions?: { name: string; options: TableOption[]; span: Span }[];
+  /** `string`: the name was written as a string (`SUBPARTITION 's0'`), which MySQL takes. */
+  subpartitions?: { name: string; string?: true; options: TableOption[]; span: Span }[];
   span: Span;
 }
+
+/**
+ * What MySQL checks as it builds the partition definitions, in order, stopping at the first refusal:
+ * one it reports as a syntax error the parser refuses too, and once a later check (another errno) has
+ * refused one (`done`), the rest go unchecked, so the parser takes them.
+ */
+interface DefChecks {
+  by: Partitioning["by"];
+  /** The COLUMNS list's length, for RANGE COLUMNS and LIST COLUMNS. */
+  columns: number | undefined;
+  done: boolean;
+}
+
+/**
+ * Functions MySQL refuses as a syntax error in a partitioning expression or value ("Constant, random or
+ * timezone-dependent expressions …"): those that depend on the session, the time, chance or the server.
+ * UNIX_TIMESTAMP only without arguments. A stored function is refused too; the parser sees one only when
+ * qualified (`db.f()`), as it has no list of MySQL's native functions.
+ */
+const UNCACHEABLE = new Set([
+  "benchmark",
+  "connection_id",
+  "curdate",
+  "current_date",
+  "current_time",
+  "current_timestamp",
+  "current_user",
+  "curtime",
+  "database",
+  "found_rows",
+  "get_lock",
+  "is_free_lock",
+  "is_used_lock",
+  "last_insert_id",
+  "load_file",
+  "localtime",
+  "localtimestamp",
+  "master_pos_wait",
+  "now",
+  "ps_current_thread_id",
+  "ps_thread_id",
+  "rand",
+  "random_bytes",
+  "release_all_locks",
+  "release_lock",
+  "row_count",
+  "schema",
+  "session_user",
+  "sleep",
+  "source_pos_wait",
+  "sysdate",
+  "system_user",
+  "user",
+  "utc_date",
+  "utc_time",
+  "utc_timestamp",
+  "uuid",
+  "uuid_short",
+  "wait_for_executed_gtid_set",
+  "wait_until_sql_thread_after_gtids",
+]);
+
+/** The first part of an expression MySQL refuses in partitioning, if any. */
+const uncacheable = (node: unknown): { what: string; span: Span } | undefined => {
+  if (Array.isArray(node)) {
+    for (const item of node) {
+      const found = uncacheable(item);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  }
+  if (typeof node !== "object" || node === null || !("kind" in node)) return undefined;
+  const e = node as Expr;
+  switch (e.kind) {
+    case "userVar":
+    case "sysVar":
+      return { what: "A variable", span: e.span };
+    case "assign":
+      return { what: "An assignment", span: e.span };
+    case "call":
+      if (e.name.length > 1) return { what: "A stored function", span: e.span };
+      if (UNCACHEABLE.has(e.name[0]!.toLowerCase()) || (/^unix_timestamp$/i.test(e.name[0]!) && e.args.length === 0)) {
+        return { what: `${e.name[0]!.toUpperCase()}()`, span: e.span };
+      }
+      break;
+    case "niladic":
+      if (UNCACHEABLE.has(e.name)) return { what: e.name.toUpperCase(), span: e.span };
+      break;
+  }
+  for (const [key, value] of Object.entries(e)) {
+    if (key === "span") continue;
+    const found = uncacheable(value);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+};
 
 // --- the rules ---
 
@@ -313,7 +410,7 @@ export interface TableRules {
 const pendingSelect = (ctx: Ctx): never =>
   ctx.croak("CREATE TABLE … AS SELECT is not supported yet in MySQL statements");
 
-/** A decimal number token: a field length or a numeric option value (`1.5` yes, `1e2` and `0x10` no). */
+/** A decimal number token: a field length (`1.5` yes, `1e2` and `0x10` no). */
 const DECIMAL = /^(\d+\.?\d*|\.\d+)$/;
 const WHOLE = /^\d+$/;
 
@@ -324,6 +421,34 @@ const readNumberLike = (ctx: Ctx, pattern: RegExp, what: string): string => {
 };
 const readWhole = (ctx: Ctx): string => readNumberLike(ctx, WHOLE, "a whole number");
 const readLength = (ctx: Ctx): string => readNumberLike(ctx, DECIMAL, "a length");
+
+/**
+ * MySQL's number rules for option values: `ulong` (ulong_num) takes any number token and a hex
+ * number (`0x10`, `X'10'`); `ulonglong` (ulonglong_num) any number token but no hex; `real`
+ * (real_ulong_num, real_ulonglong_num) a whole number under 2^64 or a hex number.
+ */
+type NumberRule = "ulong" | "ulonglong" | "real";
+const MAX_ULONGLONG = 2n ** 64n - 1n;
+
+/**
+ * A number by one of MySQL's rules: its text as written (a hex number as `0x…` or `X'…'`), and its
+ * value as MySQL takes it for a range check: the digits before any `.` or exponent (`1.9` is 1,
+ * `1e9` is 1, `.5` is 0).
+ */
+const readOptionNumber = (ctx: Ctx, rule: NumberRule): { text: string; value: bigint } => {
+  const tok = ctx.peek();
+  if (tok?.type === "hexstring" && rule !== "ulonglong") {
+    ctx.next();
+    const text = literalForm(tok) === "prefixed" ? `0x${tok.value}` : `X'${tok.value}'`;
+    return { text, value: tok.value === "" ? 0n : BigInt(`0x${tok.value}`) };
+  }
+  if (tok?.type !== "number") return expected(ctx, rule === "real" ? "a whole number" : "a number");
+  if (rule === "real" && (!WHOLE.test(tok.value) || BigInt(tok.value) > MAX_ULONGLONG)) {
+    return expected(ctx, "a whole number");
+  }
+  ctx.next();
+  return { text: tok.value, value: BigInt(/^\d*/.exec(tok.value)![0] || "0") };
+};
 
 /** One plain string token (MySQL's TEXT_STRING_sys): no N prefix, no introducer, no join. */
 const readPlainString = (ctx: Ctx, what = "a string"): string => {
@@ -954,7 +1079,7 @@ export const tableRules = (base: TableBase): TableRules => {
       } else if (word(tok, "key_block_size")) {
         ctx.next();
         eatEquals(ctx);
-        done({ kind: "keyBlockSize", value: readWhole(ctx) });
+        done({ kind: "keyBlockSize", value: readOptionNumber(ctx, "ulong").text });
       } else if (word(tok, "comment")) {
         ctx.next();
         done({ kind: "comment", text: readPlainString(ctx) });
@@ -1070,10 +1195,10 @@ export const tableRules = (base: TableBase): TableRules => {
     return { type: "name", text: readName(ctx, "a name or a string") };
   };
   const number =
-    (pattern: RegExp): ValueReader =>
+    (rule: NumberRule): ValueReader =>
     (ctx) => {
       eatEquals(ctx);
-      return { type: "number", text: readNumberLike(ctx, pattern, "a number") };
+      return { type: "number", text: readOptionNumber(ctx, rule).text };
     };
   const plainString: ValueReader = (ctx) => {
     eatEquals(ctx);
@@ -1083,9 +1208,11 @@ export const tableRules = (base: TableBase): TableRules => {
     eatEquals(ctx);
     if (eatWord(ctx, "default")) return { type: "default" };
     const tok = ctx.peek();
-    if (tok?.type !== "number" || (tok.value !== "0" && tok.value !== "1")) return expected(ctx, "0, 1 or DEFAULT");
-    ctx.next();
-    return { type: "number", text: tok.value };
+    if (tok?.type !== "number" && tok?.type !== "hexstring") return expected(ctx, "0, 1 or DEFAULT");
+    const at = ctx.position();
+    const { text, value } = readOptionNumber(ctx, "ulong");
+    if (value > 1n) return ctx.croak(`Expected 0, 1 or DEFAULT but found "${tok.value}"`, at, ctx.position());
+    return { type: "number", text };
   };
   const words =
     (list: readonly string[], what: string): ValueReader =>
@@ -1125,14 +1252,14 @@ export const tableRules = (base: TableBase): TableRules => {
     const done = (name: string, value: OptionValue): TableOption => ({ name, value, span: ctx.spanFrom(start) });
     const simple: Readonly<Record<string, ValueReader>> = {
       engine: nameOrString,
-      auto_increment: number(DECIMAL),
-      avg_row_length: number(DECIMAL),
-      max_rows: number(DECIMAL),
-      min_rows: number(DECIMAL),
-      checksum: number(WHOLE),
-      table_checksum: number(WHOLE),
-      delay_key_write: number(WHOLE),
-      key_block_size: number(WHOLE),
+      auto_increment: number("ulonglong"),
+      avg_row_length: number("ulonglong"),
+      max_rows: number("ulonglong"),
+      min_rows: number("ulonglong"),
+      checksum: number("ulong"),
+      table_checksum: number("ulong"),
+      delay_key_write: number("ulong"),
+      key_block_size: number("ulonglong"),
       comment: plainString,
       compression: plainString,
       connection: plainString,
@@ -1164,19 +1291,18 @@ export const tableRules = (base: TableBase): TableRules => {
         eatEquals(ctx);
         if (eatWord(ctx, "default")) return done("stats_sample_pages", { type: "default" });
         const at = ctx.position();
-        const value = readWhole(ctx);
-        if (Number(value) < 1 || Number(value) > STATS_SAMPLE_PAGES_MAX) {
+        const { text, value } = readOptionNumber(ctx, "ulong");
+        if (value < 1n || value > BigInt(STATS_SAMPLE_PAGES_MAX)) {
           return ctx.croak(`STATS_SAMPLE_PAGES takes 1 to ${STATS_SAMPLE_PAGES_MAX}`, at, ctx.position());
         }
-        return done("stats_sample_pages", { type: "number", text: value });
+        return done("stats_sample_pages", { type: "number", text });
       }
       case "autoextend_size": {
         ctx.next();
         eatEquals(ctx);
         const value = ctx.peek();
-        if (value?.type === "number") {
-          ctx.next();
-          return done("autoextend_size", { type: "number", text: value.value });
+        if (value?.type === "number" || value?.type === "hexstring") {
+          return done("autoextend_size", { type: "number", text: readOptionNumber(ctx, "real").text });
         }
         if (value?.type === "ident") {
           ctx.next();
@@ -1270,18 +1396,18 @@ export const tableRules = (base: TableBase): TableRules => {
     const at = ctx.position();
     expectWord(ctx, "algorithm");
     expectEquals(ctx);
-    const value = readWhole(ctx);
-    if (value !== "1" && value !== "2") return ctx.croak("ALGORITHM takes 1 or 2", at, ctx.position());
-    return value;
+    const { text, value } = readOptionNumber(ctx, "real");
+    if (value !== 1n && value !== 2n) return ctx.croak("ALGORITHM takes 1 or 2", at, ctx.position());
+    return text;
   };
 
   /** HASH or KEY, with LINEAR and ALGORITHM, for partitioning and subpartitioning. */
-  const readHashOrKey = (ctx: Ctx, node: Omit<Partitioning, "span" | "by"> & { by?: string }): void => {
+  const readHashOrKey = (ctx: Ctx, node: Omit<Partitioning, "span" | "by"> & { by?: string }, sub = false): void => {
     if (eatWord(ctx, "linear")) node.linear = true;
     if (eatWord(ctx, "hash")) {
       node.by = "hash";
       expectPunc(ctx, "(");
-      node.expr = bitExpr.parse(ctx);
+      node.expr = partitionExpr(ctx);
       expectPunc(ctx, ")");
       return;
     }
@@ -1290,7 +1416,8 @@ export const tableRules = (base: TableBase): TableRules => {
     if (isWord(ctx.peek(), "algorithm")) node.algorithm = readAlgorithm(ctx);
     expectPunc(ctx, "(");
     const columns: string[] = [];
-    if (!isPunc(ctx.peek(), ")")) {
+    // PARTITION BY KEY () keys on the primary key; SUBPARTITION BY KEY needs its columns.
+    if (sub || !isPunc(ctx.peek(), ")")) {
       columns.push(readName(ctx, "a column name"));
       while (eatPunc(ctx, ",")) columns.push(readName(ctx, "a column name"));
     }
@@ -1324,10 +1451,10 @@ export const tableRules = (base: TableBase): TableRules => {
       case "max_rows":
       case "min_rows":
         ctx.next();
-        return done(tok.value, number(DECIMAL)(ctx));
+        return done(tok.value, number("real")(ctx));
       case "nodegroup":
         ctx.next();
-        return done("nodegroup", number(WHOLE)(ctx));
+        return done("nodegroup", number("real")(ctx));
       case "tablespace":
         ctx.next();
         eatEquals(ctx);
@@ -1344,39 +1471,55 @@ export const tableRules = (base: TableBase): TableRules => {
     return options;
   };
 
-  const readPartitionValue = (ctx: Ctx): PartitionValue => {
+  /** A partitioning expression or value: what MySQL refuses as a syntax error there (see `uncacheable`). */
+  const partitionExpr = (ctx: Ctx): Expr => {
+    const expr = bitExpr.parse(ctx);
+    const bad = uncacheable(expr);
+    if (bad !== undefined)
+      return ctx.croak(`${bad.what} is not permitted in partitioning`, bad.span.start, bad.span.end);
+    return expr;
+  };
+
+  const readPartitionValue = (ctx: Ctx, checks: DefChecks): PartitionValue => {
     const tok = ctx.peek();
     if (word(tok, "maxvalue")) {
       ctx.next();
       return { kind: "maxvalue", span: tok!.position };
     }
-    return bitExpr.parse(ctx);
+    return checks.done ? bitExpr.parse(ctx) : partitionExpr(ctx);
+  };
+
+  /** One of the checks MySQL makes in order as it builds the definitions: a syntax error unless one stopped them. */
+  const refuse = (ctx: Ctx, checks: DefChecks, message: string, from: Position): void => {
+    if (!checks.done) ctx.croak(message, from, ctx.position());
+  };
+  /** A COLUMNS list's width: fewer values than columns is a syntax error, more a later check that stops them. */
+  const checkWidth = (ctx: Ctx, checks: DefChecks, count: number, from: Position): void => {
+    if (checks.columns === undefined || checks.done) return;
+    if (count < checks.columns) refuse(ctx, checks, "Fewer values than the partitioning columns", from);
+    else if (count > checks.columns) checks.done = true;
   };
 
   /**
    * `VALUES IN (…)`'s list, the cursor after IN. A `(` first starts a list of rows (then every value is a
-   * row); otherwise the values are bit expressions, a later one parenthesised or not. Under LIST, MySQL's
-   * grammar takes rows only over several columns (LIST COLUMNS), and needs them there; under any other
-   * partitioning it takes either, with MAXVALUE as an item too, and a later check refuses VALUES IN itself.
+   * row); otherwise the values are expressions, a later one parenthesised or not, or MAXVALUE. MySQL's
+   * grammar takes all of these, and its checks then refuse, as syntax errors, rows under LIST unless it is
+   * over several columns (LIST COLUMNS), a value list there, and MAXVALUE; outside LIST, a check refuses
+   * VALUES IN itself first, and stops the rest.
    */
-  const readValuesIn = (
-    ctx: Ctx,
-    by: Partitioning["by"],
-    columns: number | undefined,
-  ): (PartitionValue | ValuesRow)[] => {
+  const readValuesIn = (ctx: Ctx, checks: DefChecks): (PartitionValue | ValuesRow)[] => {
     const start = ctx.position();
-    // Outside LIST, MAXVALUE is an item too; under LIST it is a syntax error.
-    const item = (c: Ctx): PartitionValue => (by === "list" ? bitExpr.parse(c) : readPartitionValue(c));
     expectPunc(ctx, "(");
-    const rows = by === "list" && columns !== undefined && columns > 1;
+    const rows = checks.columns !== undefined && checks.columns > 1;
+    const item = (c: Ctx): PartitionValue => {
+      const at = c.position();
+      const value = readPartitionValue(c, checks);
+      if (value.kind === "maxvalue") refuse(c, checks, "MAXVALUE is only for VALUES LESS THAN", at);
+      return value;
+    };
     if (isPunc(ctx.peek(), "(")) {
-      if (by === "list" && !rows) {
-        return ctx.croak(
-          "Row expressions in VALUES IN are only for LIST COLUMNS over several columns",
-          start,
-          ctx.position(),
-        );
-      }
+      if (!rows)
+        refuse(ctx, checks, "Row expressions in VALUES IN are only for LIST COLUMNS over several columns", start);
       const values: ValuesRow[] = [];
       do {
         const at = ctx.position();
@@ -1385,21 +1528,21 @@ export const tableRules = (base: TableBase): TableRules => {
         const items = [item(ctx)];
         while (eatPunc(ctx, ",")) items.push(item(ctx));
         expectPunc(ctx, ")");
+        checkWidth(ctx, checks, items.length, at);
         values.push({ kind: "valuesRow", items, span: ctx.spanFrom(at) });
         if (!isPunc(ctx.peek(), ",") && !isPunc(ctx.peek(), ")")) return expected(ctx, '"," or ")"');
       } while (eatPunc(ctx, ","));
       expectPunc(ctx, ")");
       return values;
     }
-    if (rows) return ctx.croak("LIST COLUMNS over several columns needs rows in VALUES IN", start, ctx.position());
-    // Outside LIST, a value list is the server's check to refuse.
+    if (rows) refuse(ctx, checks, "LIST COLUMNS over several columns needs rows in VALUES IN", start);
     const values = [item(ctx)];
     while (eatPunc(ctx, ",")) values.push(item(ctx));
     expectPunc(ctx, ")");
     return values;
   };
 
-  const readPartitionDef = (ctx: Ctx, by: Partitioning["by"], columns?: number): PartitionDef => {
+  const readPartitionDef = (ctx: Ctx, checks: DefChecks): PartitionDef => {
     const start = ctx.position();
     expectWord(ctx, "partition");
     const name = readName(ctx, "a partition name");
@@ -1409,23 +1552,32 @@ export const tableRules = (base: TableBase): TableRules => {
       ctx.next();
       if (eatWord(ctx, "less")) {
         expectWord(ctx, "than");
-        if (eatWord(ctx, "maxvalue")) node.values = { lessThan: "maxvalue" };
-        else {
+        // VALUES LESS THAN outside RANGE: a later check (errno 1480), which stops the rest.
+        if (checks.by !== "range") checks.done = true;
+        const from = ctx.position();
+        if (eatWord(ctx, "maxvalue")) {
+          checkWidth(ctx, checks, 1, from);
+          node.values = { lessThan: "maxvalue" };
+        } else {
           expectPunc(ctx, "(");
-          const values = [readPartitionValue(ctx)];
-          while (eatPunc(ctx, ",")) values.push(readPartitionValue(ctx));
+          const values = [readPartitionValue(ctx, checks)];
+          while (eatPunc(ctx, ",")) values.push(readPartitionValue(ctx, checks));
           expectPunc(ctx, ")");
+          checkWidth(ctx, checks, values.length, from);
+          // Several values for RANGE without COLUMNS: a later check (errno 1657).
+          if (checks.columns === undefined && values.length > 1) checks.done = true;
           node.values = { lessThan: values };
         }
       } else if (eatWord(ctx, "in")) {
-        node.values = { in: readValuesIn(ctx, by, columns) };
+        if (checks.by !== "list") checks.done = true;
+        node.values = { in: readValuesIn(ctx, checks) };
       } else {
         return ctx.croak("Expected LESS THAN or IN", at, ctx.position());
       }
-    } else if (by === "range") {
-      return ctx.croak("RANGE partitions need VALUES LESS THAN", start, ctx.position());
-    } else if (by === "list") {
-      return ctx.croak("LIST partitions need VALUES IN", start, ctx.position());
+    } else if (checks.by === "range") {
+      refuse(ctx, checks, "RANGE partitions need VALUES LESS THAN", start);
+    } else if (checks.by === "list") {
+      refuse(ctx, checks, "LIST partitions need VALUES IN", start);
     }
     node.options = readPartitionOptions(ctx);
     if (isPunc(ctx.peek(), "(")) {
@@ -1434,8 +1586,15 @@ export const tableRules = (base: TableBase): TableRules => {
       do {
         const at = ctx.position();
         expectWord(ctx, "subpartition");
-        const subName = readName(ctx, "a subpartition name");
-        subpartitions.push({ name: subName, options: readPartitionOptions(ctx), span: ctx.spanFrom(at) });
+        // A subpartition's name may be a string (MySQL's ident_or_text); a partition's may not.
+        const quoted = ctx.peek()?.type === "string";
+        const subName = quoted ? readPlainString(ctx) : readName(ctx, "a subpartition name");
+        subpartitions.push({
+          name: subName,
+          ...(quoted ? { string: true as const } : {}),
+          options: readPartitionOptions(ctx),
+          span: ctx.spanFrom(at),
+        });
       } while (eatPunc(ctx, ","));
       expectPunc(ctx, ")");
       node.subpartitions = subpartitions;
@@ -1453,7 +1612,7 @@ export const tableRules = (base: TableBase): TableRules => {
       if (eatWord(ctx, "columns")) node.columns = readNameList(ctx);
       else {
         expectPunc(ctx, "(");
-        node.expr = bitExpr.parse(ctx);
+        node.expr = partitionExpr(ctx);
         expectPunc(ctx, ")");
       }
     } else if (isWord(ctx.peek(), "linear", "hash", "key")) {
@@ -1461,20 +1620,21 @@ export const tableRules = (base: TableBase): TableRules => {
     } else {
       return expected(ctx, "HASH, KEY, RANGE or LIST");
     }
-    if (eatWord(ctx, "partitions")) node.partitions = readWhole(ctx);
+    if (eatWord(ctx, "partitions")) node.partitions = readOptionNumber(ctx, "real").text;
     if (isWord(ctx.peek(), "subpartition")) {
       const at = ctx.position();
       ctx.next();
       expectWord(ctx, "by");
       const sub = {} as Omit<Subpartitioning, "span">;
-      readHashOrKey(ctx, sub);
-      if (eatWord(ctx, "subpartitions")) sub.partitions = readWhole(ctx);
+      readHashOrKey(ctx, sub, true);
+      if (eatWord(ctx, "subpartitions")) sub.partitions = readOptionNumber(ctx, "real").text;
       node.sub = { ...sub, span: ctx.spanFrom(at) };
     }
     if (isPunc(ctx.peek(), "(")) {
       ctx.next();
-      const definitions = [readPartitionDef(ctx, node.by, node.columns?.length)];
-      while (eatPunc(ctx, ",")) definitions.push(readPartitionDef(ctx, node.by, node.columns?.length));
+      const checks: DefChecks = { by: node.by, columns: node.columns?.length, done: false };
+      const definitions = [readPartitionDef(ctx, checks)];
+      while (eatPunc(ctx, ",")) definitions.push(readPartitionDef(ctx, checks));
       expectPunc(ctx, ")");
       node.definitions = definitions;
     }

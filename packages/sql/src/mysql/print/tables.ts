@@ -322,7 +322,11 @@ export const tablesFamily = (base: TablePrintBase) => {
     parts.push(...d.options.map(option));
     if (d.subpartitions !== undefined) {
       parts.push(
-        parenList(d.subpartitions.map((s) => join(" ", [`SUBPARTITION ${name(s.name)}`, ...s.options.map(option)]))),
+        parenList(
+          d.subpartitions.map((s) =>
+            join(" ", [`SUBPARTITION ${s.string ? str(s.name) : name(s.name)}`, ...s.options.map(option)]),
+          ),
+        ),
       );
     }
     return group(join(" ", parts));
