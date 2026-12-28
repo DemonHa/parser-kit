@@ -142,28 +142,36 @@ export const REWRITES: readonly Rewrite[] = [
     },
   },
   {
-    // The digest folds a list of literals to `(...)` (`( ?, ... )`), but adjacent strings break its
-    // pattern (`( ? ? )`, `( ?, ... ? )`); a group holding only literals is one list either way.
-    name: "a literal list is (...)",
+    // The digest folds a list of literals to `(...)`, but keeps `( ? )` for a parenthesised literal, and
+    // adjacent strings break its list pattern (`( ? ? )`, `( ?, ... ? )`). A group holding only literals
+    // is one literal, innermost first: so `(1, (2))` meets `(1, 2)`, and a list meets its joined form.
+    // What this gives up (`DEFAULT (1)` against `DEFAULT 1`) the execution check sees.
+    name: "a group of literals is one literal",
     apply: (tokens) => {
-      const out: string[] = [];
+      let current = [...tokens];
       let changed = false;
-      for (let i = 0; i < tokens.length; i++) {
-        if (tokens[i] === "(") {
-          let j = i + 1;
-          while (j < tokens.length && ["?", ",", "..."].includes(tokens[j]!)) j++;
-          const inner = tokens.slice(i + 1, j);
-          if (tokens[j] === ")" && inner.length > 0 && inner.some((t) => t !== "...")) {
-            const folded = inner.length === 1 && inner[0] === "...";
-            out.push("(", "...", ")");
-            if (!folded) changed = true;
-            i = j;
-            continue;
+      for (;;) {
+        const out: string[] = [];
+        let folded = false;
+        for (let i = 0; i < current.length; i++) {
+          if (current[i] === "(") {
+            let j = i + 1;
+            while (j < current.length && ["?", ",", "..."].includes(current[j]!)) j++;
+            if (current[j] === ")" && j > i + 1) {
+              out.push("?");
+              folded = true;
+              i = j;
+              continue;
+            }
           }
+          out.push(current[i] === "..." ? "?" : current[i]!);
+          if (current[i] === "...") folded = true;
         }
-        out.push(tokens[i]!);
+        if (!folded) break;
+        changed = true;
+        current = out;
       }
-      return changed ? out : null;
+      return changed ? current : null;
     },
   },
 ];

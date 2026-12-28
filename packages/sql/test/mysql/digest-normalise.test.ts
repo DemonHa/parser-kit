@@ -22,6 +22,13 @@ describe("the digest normalisation", () => {
     same("CHECK ( `a` IN ( ? ?, ... ) )", "CHECK ( `a` IN (...) )");
   });
 
+  it("reads a parenthesised literal as the literal, innermost first", () => {
+    // `(1, (2))` prints as `(1, 2)`, `((1)+1)` as `(1 + 1)`: the digest keeps `( ? )` for the first.
+    same("VALUES IN ( ?, ( ? ) )", "VALUES IN (...)");
+    same("VALUES LESS THAN ( ( ? ) + ? )", "VALUES LESS THAN ( ? + ? )");
+    same("DEFAULT ( ? ? )", "DEFAULT ( ? )");
+  });
+
   it("reads a column's KEY as PRIMARY KEY, but not PARTITION BY KEY", () => {
     same("`a` INTEGER KEY", "`a` INTEGER PRIMARY KEY");
     differ("PARTITION BY KEY ( `a` )", "PARTITION BY PRIMARY KEY ( `a` )");
