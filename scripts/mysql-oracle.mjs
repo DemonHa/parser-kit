@@ -3,7 +3,12 @@
 // It runs packages/sql/test/mysql/oracle.test.ts against MySQL 8.4 and 8.0 and
 // rewrites its goldens from their answers: acceptance.golden.json (each corpus
 // row's status) and server-lists.golden.json (the servers' keyword and
-// character-set lists; run scripts/mysql-keywords.mjs after it moves).
+// character-set lists; run scripts/mysql-keywords.mjs after it moves). The same
+// run checks the printer against the servers: expressions evaluate alike,
+// statements digest alike, and tables created from a statement and from its
+// printed form show alike. The table checks work in a scratch database
+// (`scratchDatabase` in mysql-oracle.json), which each server's oracle user is
+// granted when this script starts it; bring-your-own servers need the grant.
 // The servers, their pinned images and their flags live in mysql-oracle.json,
 // which the oracle test checks each server against.
 //
@@ -77,6 +82,16 @@ const start = async (server) => {
         if (Date.now() > deadline) throw new Error(`${server.container} didn't answer within ${HEALTH_SECONDS} s`);
         await sleep(2000);
       }
+      // The execution check creates and drops a scratch database; the image grants the oracle user its own only.
+      docker(
+        "exec",
+        server.container,
+        "mysql",
+        "-uroot",
+        `-p${CONFIG.password}`,
+        "-e",
+        `GRANT ALL ON ${CONFIG.scratchDatabase}.* TO '${CONFIG.user}'@'%'`,
+      );
       const port = docker("port", server.container, "3306/tcp").split("\n")[0].split(":").pop();
       return `mysql://${CONFIG.user}:${CONFIG.password}@127.0.0.1:${port}/${CONFIG.database}`;
     } catch (error) {

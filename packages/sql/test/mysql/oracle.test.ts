@@ -25,6 +25,7 @@ import { describe, expect, it } from "vitest";
 import config from "../../../../scripts/mysql-oracle.json";
 import { createMysqlGrammar, type Expr } from "../../src/mysql/grammar";
 import { createMysqlPrinter } from "../../src/mysql/print";
+import type { Stmt } from "../../src/mysql/tables";
 import { SEED } from "../harness/property";
 import { expression } from "./arbitraries";
 import { CROSS_MODE, EXPRESSIONS, MODE_SETS, type ModeSetName } from "./expression-corpus";
@@ -39,6 +40,7 @@ import {
   type ServerStatus,
   sentText,
 } from "./oracle-corpus";
+import { createTable } from "./table-arbitraries";
 
 const COULD_NOT_PARSE = 3677;
 /** A PREPARE error that means the grammar refused the text. */
@@ -274,7 +276,377 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
       await Promise.all(connections.map((connection) => connection.end()));
     }
   });
+
+  // The digest check (parent plan §2.4): a statement and its printed form digest alike on the servers,
+  // once the declared normalisation (normaliseDigest, below) has removed the spellings the printer folds.
+  it("digests each statement and its printed form alike", { timeout: 600_000 }, async () => {
+    const { default: mysql } = await import("mysql2/promise");
+    const connections = await Promise.all(
+      urls.map((uri) => mysql.createConnection({ uri: uri as string, allowPublicKeyRetrieval: true })),
+    );
+    try {
+      const failures: string[] = [];
+      let compared = 0;
+      for (const [i, connection] of connections.entries()) {
+        const version = i === 0 ? "8.4" : "8.0";
+        const digest = async (sql: string, mode: string): Promise<string | null> => {
+          await connection.query("SET SESSION sql_mode = ?", [mode === "DEFAULT" ? config.defaultMode : mode]);
+          try {
+            const [rows] = await connection.execute("SELECT STATEMENT_DIGEST_TEXT(?) AS digest", [sql]);
+            return (rows as { digest: string }[])[0]!.digest;
+          } catch {
+            return null;
+          }
+        };
+        const compare = async (label: string, source: string, mode: string) => {
+          const modes = mode === "DEFAULT" ? [] : mode.split(",");
+          const printed = createMysqlPrinter(modes).stmt(createMysqlGrammar(modes).statement.parse(source));
+          const before = await digest(source, mode);
+          const after = await digest(printed, mode);
+          compared++;
+          if (before === null) {
+            failures.push(`${version} ${label}: the server can't digest the original: ${source}`);
+          } else if (after === null) {
+            failures.push(`${version} ${label}: the server can't digest the printed form: ${printed}`);
+          } else {
+            const pipes = modes.includes("PIPES_AS_CONCAT");
+            const [a, b] = [normaliseDigest(before, pipes), normaliseDigest(after, pipes)];
+            if (a !== b) failures.push(`${version} ${label}:\n  ${source}\n  ${printed}\n  ${a}\n  ${b}`);
+          }
+        };
+        // Not the keyword rows: the digest prints a bare name that is a keyword as the keyword's canonical
+        // token (`ANY` as `SOME`, `DAY` as `SQL_TSI_DAY`), so it can't compare those names. The parser check
+        // holds the name rule to the servers.
+        for (const row of ORACLE_ROWS) {
+          if (!("stmt" in row) || row.note.startsWith("keyword (column):")) continue;
+          const mode = modesOf(row)[0]!;
+          if (answerOf(row, version, mode)?.status !== "accepted") continue;
+          await compare(`row "${row.note}"`, row.stmt, mode);
+        }
+        for (const set of Object.keys(MODE_SETS) as ModeSetName[]) {
+          const modes = MODE_SETS[set];
+          const mode = modes.length === 0 ? "DEFAULT" : modes.join(",");
+          for (const text of fc.sample(createTable(), { numRuns: GENERATED_TABLES, seed: SEED })) {
+            await compare(`generated, ${set}`, text, mode);
+          }
+        }
+      }
+      console.log(`[oracle] digested ${compared} statements and their printed forms`);
+      expect(failures).toEqual([]);
+      expect(REWRITES.filter((rewrite) => !FIRED.has(rewrite.name)).map((rewrite) => rewrite.name)).toEqual([]);
+    } finally {
+      await Promise.all(connections.map((connection) => connection.end()));
+    }
+  });
+
+  // The execution check: a table created from a statement and one created from its printed form show alike
+  // (SHOW CREATE TABLE), and the server's own SHOW CREATE TABLE text parses and re-creates the same table.
+  it("creates the same table from each statement and its printed form", { timeout: 600_000 }, async () => {
+    const { default: mysql } = await import("mysql2/promise");
+    const connections = await Promise.all(
+      urls.map((uri) =>
+        mysql.createConnection({ uri: uri as string, allowPublicKeyRetrieval: true, multipleStatements: false }),
+      ),
+    );
+    try {
+      const failures: string[] = [];
+      let created = 0;
+      for (const [i, connection] of connections.entries()) {
+        const version = i === 0 ? "8.4" : "8.0";
+        const query = (sql: string) => connection.query(sql);
+        try {
+          await query(`DROP DATABASE IF EXISTS ${SCRATCH}`);
+          await query(`CREATE DATABASE ${SCRATCH}`);
+        } catch (error) {
+          throw new Error(
+            `${version}: can't create the scratch database ${SCRATCH} (${(error as Error).message}); the oracle user needs \`GRANT ALL ON ${SCRATCH}.* TO …\``,
+          );
+        }
+        await query(`USE ${SCRATCH}`);
+        /** Drops every table in the scratch database, and a temporary table of the name the statement made. */
+        const clean = async (table: string) => {
+          await query(`DROP TEMPORARY TABLE IF EXISTS \`${table.replace(/`/g, "``")}\``);
+          await query("SET FOREIGN_KEY_CHECKS = 0");
+          const [rows] = await connection.query(
+            "SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = ?",
+            [SCRATCH],
+          );
+          for (const { name } of rows as { name: string }[]) await query(`DROP TABLE \`${name.replace(/`/g, "``")}\``);
+          await query("SET FOREIGN_KEY_CHECKS = 1");
+        };
+        /** Runs `text` after `fixtures`; the table's SHOW CREATE TABLE, or the statement's errno. */
+        const show = async (text: string, mode: string, fixtures: readonly string[], table: string) => {
+          await connection.query("SET SESSION sql_mode = ?", [mode === "DEFAULT" ? config.defaultMode : mode]);
+          await clean(table);
+          for (const fixture of fixtures) await query(fixture);
+          try {
+            try {
+              await query(text);
+            } catch (error) {
+              return { errno: (error as { errno?: number }).errno ?? -1 };
+            }
+            // The START TRANSACTION table option holds the session until COMMIT or ROLLBACK.
+            await query("COMMIT");
+            const [rows] = await query(`SHOW CREATE TABLE \`${table}\``);
+            return { show: (rows as Record<string, string>[])[0]!["Create Table"]! };
+          } finally {
+            await clean(table);
+          }
+        };
+        /** Compares one statement; whether its original created the table. */
+        const check = async (label: string, source: string, mode: string): Promise<boolean> => {
+          const modes = mode === "DEFAULT" ? [] : mode.split(",");
+          const stmt = createMysqlGrammar(modes).statement.parse(source);
+          const printed = createMysqlPrinter(modes).stmt(stmt);
+          const { fixtures, table } = fixturesOf(stmt);
+          const before = await show(source, mode, fixtures, table);
+          const after = await show(printed, mode, fixtures, table);
+          created++;
+          const otherDatabase = /\bdb\./.test(source);
+          if (before.errno !== undefined && MISSING_FIXTURE.has(before.errno) && !otherDatabase) {
+            failures.push(`${version} ${label}: a fixture is missing (errno ${before.errno}): ${source}`);
+            return false;
+          }
+          if (JSON.stringify(before) !== JSON.stringify(after)) {
+            failures.push(
+              `${version} ${label}:\n  ${source}\n  ${printed}\n  ${JSON.stringify(before)}\n  ${JSON.stringify(after)}`,
+            );
+            return false;
+          }
+          if (before.show === undefined) return false;
+          // The server's own text parses, read as mysqldump reloads it: without NO_BACKSLASH_ESCAPES.
+          const outputModes = modes.filter((m) => m !== "NO_BACKSLASH_ESCAPES");
+          const outputMode = outputModes.length === 0 ? "DEFAULT" : outputModes.join(",");
+          let reprinted: string;
+          try {
+            reprinted = createMysqlPrinter(outputModes).stmt(
+              createMysqlGrammar(outputModes).statement.parse(before.show),
+            );
+          } catch (error) {
+            failures.push(
+              `${version} ${label}: the server's output doesn't parse (${(error as Error).message}):\n  ${before.show}`,
+            );
+            return true;
+          }
+          const outputFixtures = fixtures.filter((f) => !f.startsWith("CREATE TABLE t "));
+          const again = await show(reprinted, outputMode, outputFixtures, table);
+          // Where the server's own text, run as it is, doesn't make the same table either (a foreign key over a
+          // DESC key part gains an index), the printer can't be held to it.
+          const raw = again.show === before.show ? again : await show(before.show, outputMode, outputFixtures, table);
+          if (again.show !== before.show && raw.show === before.show) {
+            failures.push(
+              `${version} ${label}: the server's output, printed, makes another table:\n  ${before.show}\n  ${reprinted}\n  ${JSON.stringify(again)}`,
+            );
+          }
+          return true;
+        };
+
+        for (const row of ORACLE_ROWS) {
+          if (!("stmt" in row) || row.note.startsWith("keyword (column):")) continue;
+          const mode = modesOf(row)[0]!;
+          if (answerOf(row, version, mode)?.status !== "accepted") continue;
+          await check(`row "${row.note}"`, row.stmt, mode);
+        }
+        for (const set of Object.keys(MODE_SETS) as ModeSetName[]) {
+          const modes = MODE_SETS[set];
+          const mode = modes.length === 0 ? "DEFAULT" : modes.join(",");
+          let executed = 0;
+          const texts = fc.sample(createTable(), { numRuns: GENERATED_TABLES, seed: SEED });
+          for (const text of texts) if (await check(`generated, ${set}`, text, mode)) executed++;
+          if (executed < texts.length * 0.9) {
+            failures.push(`${version} generated, ${set}: only ${executed} of ${texts.length} tables could be created`);
+          }
+        }
+        await query(`DROP DATABASE ${SCRATCH}`);
+      }
+      console.log(`[oracle] created ${created} tables and their printed forms`);
+      expect(failures).toEqual([]);
+    } finally {
+      await Promise.all(connections.map((connection) => connection.end()));
+    }
+  });
 });
+
+/** The scratch database the execution check creates and drops: never the database the oracle URL names. */
+const SCRATCH = config.scratchDatabase;
+/** Generated CREATE TABLE texts per mode set and server, for the digest and execution checks. */
+const GENERATED_TABLES = 100;
+/** Errors that mean a fixture the statement needs is missing: a failure, never a match. */
+const MISSING_FIXTURE = new Set([1146, 1049, 1824]);
+
+/** The fixtures a statement needs, and the table to show after it. */
+const fixturesOf = (stmt: Stmt): { fixtures: string[]; table: string } => {
+  const fixtures: string[] = [];
+  const text = JSON.stringify(stmt);
+  const usesU =
+    (stmt.kind === "createTableLike" && stmt.like.length === 1 && stmt.like[0] === "u") || /"table":\["u"\]/.test(text);
+  if (usesU) fixtures.push("CREATE TABLE u (b INT PRIMARY KEY)");
+  if (stmt.kind === "createIndex") {
+    fixtures.push(
+      stmt.type === "fulltext"
+        ? "CREATE TABLE t (a TEXT, body TEXT)"
+        : stmt.type === "spatial"
+          ? "CREATE TABLE t (a POINT NOT NULL SRID 0)"
+          : "CREATE TABLE t (a INT, b INT, c TEXT, user_id INT, status VARCHAR(20), total INT)",
+    );
+    return { fixtures, table: stmt.table.at(-1)! };
+  }
+  return { fixtures, table: stmt.name.at(-1)! };
+};
+
+// --- the digest normalisation ---
+//
+// The printer folds spellings the digest keeps apart (INDEX and KEY, CHARSET and
+// CHARACTER SET, …), and joins adjacent strings the digest keeps as `? ?`. Each
+// rewrite below maps such a spelling to one form, on both digests, in the
+// context where the printer folds it: never a global deletion, which would hide
+// the dropped keyword the check exists to catch. Then `(`, `)`, `,`, `=` and `;`
+// go. Every rewrite must fire on some statement (the digest test checks it).
+
+interface Rewrite {
+  name: string;
+  /** The tokens rewritten, or null when the rewrite doesn't apply. */
+  apply: (tokens: readonly string[], pipes: boolean) => string[] | null;
+}
+
+/** A rewrite of each token `match` accepts, given its neighbours. */
+const each =
+  (match: (token: string, before: string | undefined, after: string | undefined, pipes: boolean) => string[] | null) =>
+  (tokens: readonly string[], pipes: boolean): string[] | null => {
+    let changed = false;
+    const out: string[] = [];
+    tokens.forEach((token, i) => {
+      const replaced = match(token, out.at(-1), tokens[i + 1], pipes);
+      if (replaced === null) out.push(token);
+      else {
+        changed = true;
+        out.push(...replaced);
+      }
+    });
+    return changed ? out : null;
+  };
+
+const ELEMENT_START = new Set(["(", ","]);
+const INDEX_TYPES = new Set(["BTREE", "HASH", "RTREE"]);
+
+const REWRITES: readonly Rewrite[] = [
+  { name: "CHARSET is CHARACTER SET", apply: each((t) => (t === "CHARSET" ? ["CHARACTER", "SET"] : null)) },
+  {
+    name: "a table option's DEFAULT before CHARACTER SET or COLLATE",
+    apply: each((t, _b, a) => (t === "DEFAULT" && (a === "CHARACTER" || a === "COLLATE") ? [] : null)),
+  },
+  {
+    name: "INDEX is KEY in a table or after UNIQUE, FULLTEXT, SPATIAL",
+    apply: each((t, b) =>
+      t === "INDEX" && b !== undefined && (ELEMENT_START.has(b) || ["UNIQUE", "FULLTEXT", "SPATIAL"].includes(b))
+        ? ["KEY"]
+        : null,
+    ),
+  },
+  {
+    name: "FULLTEXT and SPATIAL are FULLTEXT KEY and SPATIAL KEY",
+    apply: each((t, _b, a) =>
+      (t === "FULLTEXT" || t === "SPATIAL") && a !== "KEY" && a !== "INDEX" ? [t, "KEY"] : null,
+    ),
+  },
+  {
+    name: "UNIQUE is UNIQUE KEY",
+    apply: each((t, _b, a) => (t === "UNIQUE" && a !== "KEY" && a !== "INDEX" ? ["UNIQUE", "KEY"] : null)),
+  },
+  {
+    name: "a column's KEY is PRIMARY KEY",
+    apply: each((t, b) =>
+      t === "KEY" &&
+      b !== undefined &&
+      !ELEMENT_START.has(b) &&
+      !["PRIMARY", "UNIQUE", "FULLTEXT", "SPATIAL", "FOREIGN"].includes(b)
+        ? ["PRIMARY", "KEY"]
+        : null,
+    ),
+  },
+  { name: "STORAGE ENGINE is ENGINE", apply: each((t, _b, a) => (t === "STORAGE" && a === "ENGINE" ? [] : null)) },
+  { name: "SIGNED changes nothing after a type", apply: each((t, b) => (t === "SIGNED" && b !== "AS" ? [] : null)) },
+  {
+    name: "a generated column's AS is GENERATED ALWAYS AS",
+    apply: each((t, b, a) => (t === "AS" && a === "(" && b !== "ALWAYS" ? ["GENERATED", "ALWAYS", "AS"] : null)),
+  },
+  {
+    name: "an index's TYPE is USING",
+    apply: each((t, _b, a) => (t === "TYPE" && a !== undefined && INDEX_TYPES.has(a) ? ["USING"] : null)),
+  },
+  { name: "TABLE_CHECKSUM is CHECKSUM", apply: each((t) => (t === "TABLE_CHECKSUM" ? ["CHECKSUM"] : null)) },
+  { name: "&& is AND", apply: each((t) => (t === "&&" ? ["AND"] : null)) },
+  {
+    name: "|| is OR outside PIPES_AS_CONCAT",
+    apply: each((t, _b, _a, pipes) => (t === "||" && !pipes ? ["OR"] : null)),
+  },
+  { name: "the MOD operator is %", apply: each((t, _b, a) => (t === "MOD" && a !== "(" ? ["%"] : null)) },
+  { name: "RLIKE is REGEXP", apply: each((t) => (t === "RLIKE" ? ["REGEXP"] : null)) },
+  {
+    // The tree keeps the name, not whether it was written as a string; the execution check sees the set.
+    name: "a character set or collation is a name, written as a string or not",
+    apply: each((t, b) =>
+      (b === "SET" || b === "COLLATE") && (t === "?" || t.startsWith("`") || /^\w+$/.test(t)) ? ["<charset>"] : null,
+    ),
+  },
+  {
+    // MySQL compares column and index names without case; the digest prints a bare name that is a
+    // keyword as that keyword, and a backticked one with its backticks.
+    name: "a name is the same backticked or not, in any case",
+    apply: each((t) => (t.startsWith("`") ? [t.slice(1, -1).replace(/``/g, "`").toUpperCase()] : null)),
+  },
+  {
+    name: "adjacent strings are one string",
+    apply: (tokens) => {
+      const out = tokens.filter((t, i) => !(t === "?" && tokens[i - 1] === "?"));
+      return out.length === tokens.length ? null : out;
+    },
+  },
+  {
+    name: "a literal list is (...)",
+    apply: (tokens) => {
+      const out: string[] = [];
+      let changed = false;
+      for (let i = 0; i < tokens.length; i++) {
+        if (
+          tokens[i] === "(" &&
+          tokens[i + 1] === "?" &&
+          tokens[i + 2] === "," &&
+          tokens[i + 3] === "..." &&
+          tokens[i + 4] === ")"
+        ) {
+          out.push("(", "...", ")");
+          i += 4;
+          changed = true;
+        } else {
+          out.push(tokens[i]!);
+        }
+      }
+      return changed ? out : null;
+    },
+  },
+];
+
+/** A digest's tokens: words, names, `?`, `...` and each parenthesis and comma on its own. */
+const tokenise = (digest: string): string[] => digest.match(/`(?:[^`]|``)*`|\.\.\.|[(),]|[^\s(),]+/g) ?? [];
+
+/** The rewrites that changed some digest in this run. */
+const FIRED = new Set<string>();
+
+/** A digest as the check compares it: the rewrites applied in order, then the punctuation dropped. */
+export const normaliseDigest = (digest: string, pipes: boolean): string => {
+  // `=` carries no meaning in the clauses the printer spells with or without it; it goes first, so the
+  // rewrites see the words around it.
+  let tokens = tokenise(digest).filter((t) => t !== "=");
+  for (const rewrite of REWRITES) {
+    const out = rewrite.apply(tokens, pipes);
+    if (out !== null) {
+      FIRED.add(rewrite.name);
+      tokens = out;
+    }
+  }
+  return tokens.filter((t) => !["(", ")", ",", "=", ";", ""].includes(t)).join(" ");
+};
 
 /** What a statement gave: its value, or the error number. */
 type Outcome = { value: unknown; errno?: undefined } | { errno: number; value?: undefined };

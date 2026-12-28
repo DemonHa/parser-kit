@@ -1,8 +1,8 @@
 // scripts/mysql-oracle.mjs's --snapshot-only-failure check, which decides
 // whether the mysql-oracle workflow regenerates and uploads the goldens: only
-// when every failure was a golden's snapshot mismatch. An evaluation mismatch
-// (the printer and the servers disagree) must never be "fixed" by a
-// regenerated golden. The script dispatches on argv and exits, so it is run.
+// when every failure was a golden's snapshot mismatch. An evaluation, digest or
+// execution mismatch (the printer and the servers disagree) must never be
+// "fixed" by a regenerated golden. The script dispatches on argv and exits, so it is run.
 
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -24,5 +24,14 @@ describe("the oracle workflow's regenerate check", () => {
   it("refuses an evaluation failure, alone or beside a snapshot mismatch", () => {
     expect(check("report-evaluation.json")).toBe(1);
     expect(check("report-mixed.json")).toBe(1);
+  });
+
+  it("passes a run that only added a row: the later checks read this run's answers, so only the snapshot fails", () => {
+    expect(check("report-new-row.json")).toBe(0);
+  });
+
+  it("refuses a digest or execution failure, alone or beside a snapshot mismatch", () => {
+    expect(check("report-digest.json")).toBe(1);
+    expect(check("report-execution.json")).toBe(1);
   });
 });

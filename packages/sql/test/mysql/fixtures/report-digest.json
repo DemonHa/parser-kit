@@ -1,0 +1,34 @@
+{
+  "numFailedTests": 1,
+  "testResults": [
+    {
+      "name": "packages/sql/test/mysql/oracle.test.ts",
+      "status": "failed",
+      "message": "",
+      "assertionResults": [
+        {
+          "title": "records each server's answer for every corpus row",
+          "status": "passed",
+          "failureMessages": []
+        },
+        {
+          "title": "evaluates each expression and its printed form to the same value",
+          "status": "passed",
+          "failureMessages": []
+        },
+        {
+          "title": "digests each statement and its printed form alike",
+          "status": "failed",
+          "failureMessages": [
+            "AssertionError: expected [ '8.4 row \"options: a mysqldump tail\":\u2026' ] to deeply equal []"
+          ]
+        },
+        {
+          "title": "creates the same table from each statement and its printed form",
+          "status": "passed",
+          "failureMessages": []
+        }
+      ]
+    }
+  ]
+}

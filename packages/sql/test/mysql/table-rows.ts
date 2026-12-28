@@ -380,6 +380,7 @@ export const TABLE_ROWS: StmtRow[] = [
   ok("CREATE TABLE t (a INT, CONSTRAINT c CHECK (a > 0) NOT ENFORCED)", "checks: named, not enforced"),
   ok("CREATE TABLE t (a INT, CONSTRAINT CHECK (a > 0))", "checks: CONSTRAINT without a name"),
   ok("CREATE TABLE t (a INT CHECK (a IN ('a' 'b', 'c')))", "checks: adjacent strings in a list"),
+  ok("CREATE TABLE t (a INT CHECK (a > 0 && a MOD 2 = 0 || a RLIKE 'x'))", "checks: expression spellings"),
   no("CREATE TABLE t (a INT, CHECK (a > 0) ENFORCED ENFORCED)", "checks: one ENFORCED"),
   no("CREATE TABLE t (a INT, CHECK a > 0)", "checks: CHECK needs parentheses"),
 

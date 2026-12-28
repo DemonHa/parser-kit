@@ -23548,6 +23548,25 @@
   },
   {
     "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT CHECK (a > 0 && a MOD 2 = 0 || a RLIKE 'x'))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER CHECK ( `a` > ? && `a` MOD ? = ? || `a` RLIKE ? ) )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER CHECK ( `a` > ? && `a` MOD ? = ? || `a` RLIKE ? ) )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "CREATE TABLE t (a INT, CHECK (a > 0) ENFORCED ENFORCED)",
     "modes": [
       "DEFAULT"

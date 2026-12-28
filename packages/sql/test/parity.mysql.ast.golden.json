@@ -28066,6 +28066,263 @@
     ]
   },
   {
+    "source": "CREATE TABLE t (a INT CHECK (a > 0 && a MOD 2 = 0 || a RLIKE 'x'))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [
+              {
+                "kind": "check",
+                "expr": {
+                  "kind": "binary",
+                  "op": "or",
+                  "left": {
+                    "kind": "binary",
+                    "op": "and",
+                    "left": {
+                      "kind": "binary",
+                      "op": ">",
+                      "left": {
+                        "kind": "name",
+                        "parts": [
+                          "a"
+                        ],
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 29
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 30
+                          }
+                        }
+                      },
+                      "right": {
+                        "kind": "number",
+                        "raw": "0",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 33
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 34
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 29
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 34
+                        }
+                      }
+                    },
+                    "right": {
+                      "kind": "binary",
+                      "op": "=",
+                      "left": {
+                        "kind": "binary",
+                        "op": "%",
+                        "left": {
+                          "kind": "name",
+                          "parts": [
+                            "a"
+                          ],
+                          "span": {
+                            "start": {
+                              "row": 1,
+                              "col": 38
+                            },
+                            "end": {
+                              "row": 1,
+                              "col": 39
+                            }
+                          }
+                        },
+                        "right": {
+                          "kind": "number",
+                          "raw": "2",
+                          "span": {
+                            "start": {
+                              "row": 1,
+                              "col": 44
+                            },
+                            "end": {
+                              "row": 1,
+                              "col": 45
+                            }
+                          }
+                        },
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 38
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 45
+                          }
+                        }
+                      },
+                      "right": {
+                        "kind": "number",
+                        "raw": "0",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 48
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 49
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 38
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 49
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 29
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 49
+                      }
+                    }
+                  },
+                  "right": {
+                    "kind": "like",
+                    "op": "regexp",
+                    "operand": {
+                      "kind": "name",
+                      "parts": [
+                        "a"
+                      ],
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 53
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 54
+                        }
+                      }
+                    },
+                    "pattern": {
+                      "kind": "string",
+                      "value": "x",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 61
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 64
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 53
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 64
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 29
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 64
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 22
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 65
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 65
+              }
+            }
+          }
+        ],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 66
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "CREATE TABLE t (a INT) ENGINE=InnoDB AUTO_INCREMENT=5 AVG_ROW_LENGTH=1 DEFAULT CHARACTER SET=utf8mb4 CHECKSUM=1 DEFAULT COLLATE=utf8mb4_bin COMMENT='x' COMPRESSION='zlib' CONNECTION='c' DATA DIRECTORY='/d' INDEX DIRECTORY='/i' DELAY_KEY_WRITE=1 ENCRYPTION='N' INSERT_METHOD=LAST KEY_BLOCK_SIZE=8 MAX_ROWS=10 MIN_ROWS=1 PACK_KEYS=DEFAULT PASSWORD='p' ROW_FORMAT=DYNAMIC STATS_AUTO_RECALC=DEFAULT STATS_PERSISTENT=0 STATS_SAMPLE_PAGES=DEFAULT TABLESPACE ts STORAGE DISK UNION=(a,b) AUTOEXTEND_SIZE=4M",
     "ast": [
       {
