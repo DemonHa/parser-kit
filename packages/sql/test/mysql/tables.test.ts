@@ -749,6 +749,15 @@ describe("partitioning", () => {
     expect(partition("PARTITION BY LIST (a) (PARTITION p0 VALUES IN (1, (2)))")).toMatchObject({
       definitions: [{ values: { in: [n("1"), n("2")] } }],
     });
+    // Outside LIST, MySQL's grammar takes rows too; a later check refuses VALUES IN there.
+    // oracle: check: rows in VALUES IN under RANGE
+    expect(partition("PARTITION BY RANGE (a) (PARTITION p0 VALUES IN ((1), (2)))")).toMatchObject({
+      definitions: [{ values: { in: [{ kind: "row" }, { kind: "row" }] } }],
+    });
+    // oracle: check: rows in VALUES IN under RANGE COLUMNS
+    expect(
+      (tree(`${list} RANGE COLUMNS (a, b) (PARTITION p0 VALUES IN ((1, 2)))`) as { partition: unknown }).partition,
+    ).toMatchObject({ definitions: [{ values: { in: [{ kind: "row" }] } }] });
     // oracle: check: a VALUES IN row of another width than the columns
     expect(
       (tree(`${list} LIST COLUMNS (a, b) (PARTITION p0 VALUES IN ((1, 2), (3, 4, 5)))`) as { partition: unknown })

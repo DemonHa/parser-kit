@@ -25406,6 +25406,80 @@
   },
   {
     "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT) PARTITION BY RANGE (a) (PARTITION p0 VALUES IN ((1),(2)))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1480
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1480
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT, b INT) PARTITION BY RANGE COLUMNS (a,b) (PARTITION p0 VALUES IN ((1,2)))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1480
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1480
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT) PARTITION BY HASH (a) (PARTITION p0 VALUES IN ((1),(2)))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1480
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1480
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT, b INT) PARTITION BY RANGE (a) (PARTITION p0 VALUES IN ((1),2))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "CREATE TABLE t (a INT, b INT) PARTITION BY LIST COLUMNS (a, b) (PARTITION p0 VALUES IN ((1,2), (3,4,5)))",
     "modes": [
       "DEFAULT"

@@ -573,6 +573,22 @@ export const TABLE_ROWS: StmtRow[] = [
     "partitions: a parenthesised value after the first",
   ),
   check(
+    "CREATE TABLE t (a INT) PARTITION BY RANGE (a) (PARTITION p0 VALUES IN ((1),(2)))",
+    "rows in VALUES IN under RANGE",
+  ),
+  check(
+    "CREATE TABLE t (a INT, b INT) PARTITION BY RANGE COLUMNS (a,b) (PARTITION p0 VALUES IN ((1,2)))",
+    "rows in VALUES IN under RANGE COLUMNS",
+  ),
+  check(
+    "CREATE TABLE t (a INT) PARTITION BY HASH (a) (PARTITION p0 VALUES IN ((1),(2)))",
+    "rows in VALUES IN under HASH",
+  ),
+  no(
+    "CREATE TABLE t (a INT, b INT) PARTITION BY RANGE (a) (PARTITION p0 VALUES IN ((1),2))",
+    "partitions: VALUES IN mixing a row and a value outside LIST",
+  ),
+  check(
     "CREATE TABLE t (a INT, b INT) PARTITION BY LIST COLUMNS (a, b) (PARTITION p0 VALUES IN ((1,2), (3,4,5)))",
     "a VALUES IN row of another width than the columns",
   ),

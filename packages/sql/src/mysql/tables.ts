@@ -1347,16 +1347,17 @@ export const tableRules = (base: TableBase): TableRules => {
   };
 
   /**
-   * `VALUES IN (…)`'s list, the cursor after IN. A `(` first starts a list of rows, which MySQL takes only
-   * for LIST COLUMNS over several columns, and which that partitioning needs; otherwise the values are
-   * bit expressions, a later one parenthesised or not.
+   * `VALUES IN (…)`'s list, the cursor after IN. A `(` first starts a list of rows (then every value is a
+   * row); otherwise the values are bit expressions, a later one parenthesised or not. Under LIST, MySQL's
+   * grammar takes rows only over several columns (LIST COLUMNS), and needs them there; under any other
+   * partitioning it takes either, and a later check refuses VALUES IN itself.
    */
-  const readValuesIn = (ctx: Ctx, columns: number | undefined): Expr[] => {
+  const readValuesIn = (ctx: Ctx, by: Partitioning["by"], columns: number | undefined): Expr[] => {
     const start = ctx.position();
     expectPunc(ctx, "(");
-    const rows = columns !== undefined && columns > 1;
+    const rows = by === "list" && columns !== undefined && columns > 1;
     if (isPunc(ctx.peek(), "(")) {
-      if (!rows) {
+      if (by === "list" && !rows) {
         return ctx.croak(
           "Row expressions in VALUES IN are only for LIST COLUMNS over several columns",
           start,
@@ -1378,6 +1379,7 @@ export const tableRules = (base: TableBase): TableRules => {
       return values;
     }
     if (rows) return ctx.croak("LIST COLUMNS over several columns needs rows in VALUES IN", start, ctx.position());
+    // Outside LIST, a value list is the server's check to refuse.
     const values = [bitExpr.parse(ctx)];
     while (eatPunc(ctx, ",")) values.push(bitExpr.parse(ctx));
     expectPunc(ctx, ")");
@@ -1403,7 +1405,7 @@ export const tableRules = (base: TableBase): TableRules => {
           node.values = { lessThan: values };
         }
       } else if (eatWord(ctx, "in")) {
-        node.values = { in: readValuesIn(ctx, by === "list" ? columns : undefined) };
+        node.values = { in: readValuesIn(ctx, by, columns) };
       } else {
         return ctx.croak("Expected LESS THAN or IN", at, ctx.position());
       }
