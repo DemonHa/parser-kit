@@ -9490,6 +9490,80 @@
     ]
   },
   {
+    "source": "1abc(1)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "1abc"
+        ],
+        "args": [
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 5
+              },
+              "end": {
+                "row": 1,
+                "col": 6
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 7
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "é(1)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "é"
+        ],
+        "args": [
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 2
+              },
+              "end": {
+                "row": 1,
+                "col": 3
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 4
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "db.f(1)",
     "ast": [
       {

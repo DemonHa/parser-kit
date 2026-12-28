@@ -53,6 +53,8 @@ export const PRINTER_CASES: readonly string[] = [
   "`count`(1)",
   "`concat`('a')",
   "my_func(1)",
+  "1abc(1)",
+  "é(1)",
   "db.f(1)",
   "SUBSTRING('abc', 2)",
   "INTERVAL(1, 2)",

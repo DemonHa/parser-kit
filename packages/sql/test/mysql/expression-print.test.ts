@@ -136,6 +136,14 @@ describe("the MySQL expression printer, default mode", () => {
     }
   });
 
+  it("prints a call bare wherever the grammar reads the bare name back as the same call", () => {
+    // MASTER_BIND is reserved only in 8.0, so it is a name; digit-led and non-ASCII names are names too.
+    const printer = createMysqlPrinter();
+    for (const text of ["master_bind(1)", "1abc(1)", "é(1)"]) {
+      expect(printer.expr(createMysqlGrammar().expression.parse(text))).toBe(text);
+    }
+  });
+
   it("prints CHAR(…) on one line where it fits", () => {
     const printer = createMysqlPrinter();
     expect(printer.expr(createMysqlGrammar().expression.parse("CHAR(65, 66 USING utf8mb4)"))).toBe(

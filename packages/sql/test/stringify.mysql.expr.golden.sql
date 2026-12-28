@@ -100,6 +100,12 @@ INTERVAL 1 DAY + `d` AND 0
 -- my_func(1)
 my_func(1)
 
+-- 1abc(1)
+1abc(1)
+
+-- é(1)
+é(1)
+
 -- db.f(1)
 `db`.`f`(1)
 

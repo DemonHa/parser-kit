@@ -8,12 +8,14 @@
 // NO_BACKSLASH_ESCAPES; names are always backticked, while call names print
 // bare where the bare spelling reads back as the same call.
 
+import { createInputStream } from "@parser-kit/core";
 import { type Doc, group, indent, join, line } from "@parser-kit/core/print";
 import { commaList, firstChar, parenList, parens } from "../../shared/print/docs";
 import { NotPrintableError } from "../../shared/print/errors";
 import { layoutFor } from "../../shared/print/layout";
 import { CALL_FALLBACK, CALL_FORMS, type CastType, type Expr, RESERVED_CALLS } from "../grammar";
-import { INTRODUCER_CHARSETS, RESERVED_80, RESERVED_84 } from "../keywords";
+import { INTRODUCER_CHARSETS, NEVER_NAMES } from "../keywords";
+import { createMysqlLexer } from "../lexer";
 import { type MysqlMode, modeKey, parsingModes } from "../modes";
 import { BIT, binaryLevel, isLeadingInterval, LEVEL, levelOf, prefixOperandMin, SIMPLE, tailOf } from "./levels";
 
@@ -45,8 +47,6 @@ export const createMysqlPrinter = (modes: Iterable<string> = []): MysqlPrinter =
 
 // --- text ---
 
-const PLAIN_NAME = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
-
 /** A name, always backticked (valid in every mode). */
 export const quoteName = (name: string): string => `\`${name.replace(/`/g, "``")}\``;
 
@@ -63,16 +63,33 @@ const ESCAPES: Readonly<Record<string, string>> = {
   "\x1a": "\\Z",
 };
 
-const isReserved = (word: string) => RESERVED_84.has(word.toUpperCase()) || RESERVED_80.has(word.toUpperCase());
+/** Whether a word lexes as exactly one unquoted name: digit-led and non-ASCII names included, numbers not. */
+const lexesAsName = (word: string): boolean => {
+  try {
+    const tokens = createMysqlLexer({ ansiQuotes: false, noBackslashEscapes: false }).lexer.tokenize(
+      createInputStream(word),
+    );
+    const first = tokens.next();
+    return first !== null && first.type === "ident" && first.value === word && tokens.next() === null;
+  } catch {
+    return false;
+  }
+};
 
-/** Whether a plain call's one-part name may print bare: the bare spelling reads back as the same call. */
+/**
+ * Whether a plain call's one-part name may print bare: the grammar reads the
+ * bare spelling back as the same plain call. That is its own name rule (any
+ * name no version refuses), the reserved words it reads as call names, and the
+ * words with a form of their own that fall back to a plain call; not a word it
+ * dispatches on to another node, nor an introducer.
+ */
 const bareCallName = (name: string): boolean => {
-  if (!PLAIN_NAME.test(name)) return false;
+  if (!lexesAsName(name)) return false;
   const word = name.toLowerCase();
   if (word.startsWith("_") && INTRODUCER_CHARSETS.has(word.slice(1))) return false;
   if (CALL_FALLBACK.has(word)) return true;
   if (CALL_FORMS.has(word)) return false;
-  return RESERVED_CALLS.has(word) || !isReserved(word);
+  return RESERVED_CALLS.has(word) || !NEVER_NAMES.has(name.toUpperCase());
 };
 
 const buildPrinter = (modes: readonly MysqlMode[]): MysqlPrinter => {

@@ -96,9 +96,12 @@ export type Expr =
   | { kind: "cast"; expr: Expr; type: CastType; atTimeZone?: Expr; array?: true; span: Span }
   | { kind: "convert"; expr: Expr; type?: CastType; using?: string; span: Span }
   /**
-   * `quoted`: a stored function rather than the builtin of that name: a
+   * `quoted`: MySQL reads the name as a plain identifier, not a keyword: a
    * one-part name written backticked, or a space-sensitive builtin's name
-   * followed by a space without IGNORE_SPACE.
+   * followed by a comment, or (without IGNORE_SPACE) a space, before `(`. For a
+   * keyword-scanned builtin (NOW, SUBSTRING, COUNT, IF, …) that makes a call to
+   * a stored function of that name; a native function (CONCAT) is the same
+   * function either way. The printer keeps it backticked.
    */
   | { kind: "call"; name: string[]; args: Expr[]; quoted?: true; span: Span }
   | { kind: "niladic"; name: string; parens?: true; precision?: string; span: Span }
@@ -560,7 +563,6 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
     );
   };
 
-  /** Whether `(` follows a name with something between them (a space, a comment). */
   /**
    * Whether `(` follows a name such that MySQL reads a stored-function call: a
    * comment between them always; a space only without IGNORE_SPACE.
