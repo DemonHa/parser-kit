@@ -7831,6 +7831,117 @@
     ]
   },
   {
+    "source": "CONCAT_WS('a')",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "CONCAT_WS"
+        ],
+        "args": [
+          {
+            "kind": "string",
+            "value": "a",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 13
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 14
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "LPAD('a')",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "LPAD"
+        ],
+        "args": [
+          {
+            "kind": "string",
+            "value": "a",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 5
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 9
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "IFNULL(1)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "IFNULL"
+        ],
+        "args": [
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 9
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "a = (b = c)",
     "ast": [
       {

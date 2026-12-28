@@ -12,10 +12,14 @@
 //
 // Each statement goes through `execute()`, a server-side prepared statement,
 // so it arrives exactly as written: `query()` would escape it on the client,
-// and under NO_BACKSLASH_ESCAPES the server would then digest other text. Every
-// parse failure comes back as errno 3677 with no detail, so the sentinel rows
-// prove the setup instead (see the corpus).
+// and under NO_BACKSLASH_ESCAPES the server would then digest other text. A
+// digest failure comes back as errno 3677 with no detail, so the oracle then
+// PREPAREs the same text (through `SET @s = ?`, so it too arrives exactly):
+// 1064 or 1149 is a syntax error (`rejected`), any other errno a check MySQL
+// makes while building its tree (`invalid`, with that errno). The sentinel rows
+// prove the setup and the classifier.
 
+import { readFileSync } from "node:fs";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import config from "../../../../scripts/mysql-oracle.json";
@@ -24,11 +28,26 @@ import { createMysqlPrinter } from "../../src/mysql/print";
 import { SEED } from "../harness/property";
 import { expression } from "./arbitraries";
 import { CROSS_MODE, EXPRESSIONS, MODE_SETS, type ModeSetName } from "./expression-corpus";
-import { type ExprRow, kindOf, modesOf, ORACLE_ROWS, type OracleStatus, rowKey, sentText } from "./oracle-corpus";
+import {
+  type ExprRow,
+  kindOf,
+  modesOf,
+  ORACLE_ROWS,
+  type OracleRow,
+  type RowKind,
+  rowKey,
+  type ServerStatus,
+  sentText,
+} from "./oracle-corpus";
 
 const COULD_NOT_PARSE = 3677;
+/** A PREPARE error that means the grammar refused the text. */
+const SYNTAX_ERRORS = new Set([1064, 1149]);
+/** PREPARE's answer for a statement that can't be prepared: no class can be read from it. */
+const NOT_PREPARABLE = 1295;
 
-type Answer = { status: OracleStatus; digest?: string };
+/** One server's answer: `errno` is the check's, on `invalid` only; `digest` on `accepted` only. */
+export type Answer = { status: ServerStatus; errno?: number; digest?: string };
 /** One server's lists: every keyword (`WORD` or `WORD*` when reserved) and every character set, sorted. */
 export interface ServerLists {
   keywords: string[];
@@ -36,7 +55,7 @@ export interface ServerLists {
 }
 
 export interface GoldenEntry {
-  kind: "sql" | "expr";
+  kind: RowKind;
   /** The text as sent: an `sql` row's statement, or `SELECT 0, <expr> AS v`. */
   sql: string;
   modes: string[];
@@ -44,12 +63,37 @@ export interface GoldenEntry {
   v80: Record<string, Answer>;
 }
 
+/**
+ * The answers the record test got in this run, by row key. The later checks
+ * read these, so a row added or changed since the golden was written is
+ * checked against what the servers say now; they fall back to the committed
+ * golden only when the record test didn't run (a `-t` run of another test).
+ */
+const RECORDED = new Map<string, GoldenEntry>();
+const committedGolden = (() => {
+  let map: Map<string, GoldenEntry> | undefined;
+  return () => {
+    map ??= new Map(
+      (JSON.parse(readFileSync(new URL("./acceptance.golden.json", import.meta.url), "utf8")) as GoldenEntry[]).map(
+        (entry) => [rowKey(entry.kind, entry.sql, entry.modes), entry],
+      ),
+    );
+    return map;
+  };
+})();
+/** A row's answer from one server under one of its modes: this run's, else the golden's. */
+export const answerOf = (row: OracleRow, version: "8.4" | "8.0", mode: string): Answer | undefined => {
+  const key = rowKey(kindOf(row), sentText(row), modesOf(row));
+  const entry = RECORDED.get(key) ?? committedGolden().get(key);
+  return (version === "8.4" ? entry?.v84 : entry?.v80)?.[mode];
+};
+
 const servers = [config.servers.v84, config.servers.v80] as const;
 const urls = servers.map((server) => process.env[server.env]);
 const enabled = urls.every((url) => url !== undefined && url !== "");
 
 describe.skipIf(!enabled)("the MySQL server oracle", () => {
-  it("records each server's answer for every corpus row", { timeout: 300_000 }, async () => {
+  it("records each server's answer for every corpus row", { timeout: 600_000 }, async () => {
     const { default: mysql } = await import("mysql2/promise");
     // Throwaway local servers with a fixed password: fetching the server's key
     // for caching_sha2_password over plain TCP is acceptable here.
@@ -77,9 +121,26 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
           const [rows] = await connection.execute("SELECT STATEMENT_DIGEST_TEXT(?) AS digest", [sql]);
           return { status: "accepted", digest: (rows as { digest: string }[])[0]!.digest };
         } catch (error) {
-          if ((error as { errno?: number }).errno === COULD_NOT_PARSE) return { status: "rejected" };
-          throw new Error(`${JSON.stringify(sql)} under ${mode}: ${(error as Error).message}`);
+          if ((error as { errno?: number }).errno !== COULD_NOT_PARSE) {
+            throw new Error(`${JSON.stringify(sql)} under ${mode}: ${(error as Error).message}`);
+          }
         }
+        // The digest gives no reason: PREPARE gives the errno that tells a syntax error from a check.
+        // PREPARE trims trailing semicolons before it parses (`… ;;` would prepare), and a trailing
+        // comment stops the trim; a check comes after the parse, so the comment can't change its errno.
+        await connection.execute("SET @oracle_text = ?", [`${sql}\n/* oracle: no trailing-semicolon trim */`]);
+        try {
+          await connection.query("PREPARE oracle_statement FROM @oracle_text");
+        } catch (error) {
+          const errno = (error as { errno?: number }).errno ?? -1;
+          if (SYNTAX_ERRORS.has(errno)) return { status: "rejected" };
+          if (errno === NOT_PREPARABLE) {
+            throw new Error(`${JSON.stringify(sql)} under ${mode}: can't be prepared, so its refusal can't be classed`);
+          }
+          return { status: "invalid", errno };
+        }
+        await connection.query("DEALLOCATE PREPARE oracle_statement");
+        throw new Error(`${JSON.stringify(sql)} under ${mode}: the digest failed but PREPARE succeeded`);
       };
 
       const seen = new Set<string>();
@@ -97,6 +158,7 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
           entry.v80[mode] = await ask(connections[1]!, sql, mode);
         }
         golden.push(entry);
+        RECORDED.set(key, entry);
       }
 
       const lists = async (connection: (typeof connections)[number]): Promise<ServerLists> => {
@@ -165,11 +227,11 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
           }
         };
 
-        // Every accepted `expr` row this server takes, under its mode.
+        // Every `expr` row this server accepts, under its mode (an `invalid` answer can't be evaluated).
         for (const row of ORACLE_ROWS) {
-          if (!("expr" in row) || row.expect !== "accepted" || row.lax !== undefined) continue;
-          if (row.only !== undefined && row.only !== version) continue;
+          if (!("expr" in row) || row.lax !== undefined) continue;
           const mode = modesOf(row)[0]!;
+          if (answerOf(row, version, mode)?.status !== "accepted") continue;
           const modes = mode === "DEFAULT" ? [] : mode.split(",");
           const tree = createMysqlGrammar(modes).expression.parse(row.expr);
           if (!evaluable(tree)) continue;

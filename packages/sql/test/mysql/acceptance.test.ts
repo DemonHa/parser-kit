@@ -19,10 +19,12 @@ import {
   modeFlags,
   modeKeyOf,
   modesOf,
+  noteBody,
   ORACLE_ROWS,
   type OracleRow,
   rowKey,
   type SqlRow,
+  type StmtRow,
   sentText,
   sourceText,
 } from "./oracle-corpus";
@@ -42,6 +44,10 @@ const entryOf = (row: OracleRow): GoldenEntry => {
 const label = (row: OracleRow) => `${row.note} (${JSON.stringify(sourceText(row))})`;
 const sqlRows = ORACLE_ROWS.filter((row): row is SqlRow => "sql" in row);
 const exprRows = ORACLE_ROWS.filter((row): row is ExprRow => "expr" in row);
+const stmtRows = ORACLE_ROWS.filter((row): row is StmtRow => "stmt" in row);
+/** The grammar for a row's (single) mode set. */
+const grammarOf = (row: OracleRow) =>
+  createMysqlGrammar(modesOf(row)[0] === "DEFAULT" ? [] : modesOf(row)[0]!.split(","));
 
 const lexAll = (row: OracleRow): string[] => {
   const stream = createMysqlLexer(modeFlags(modesOf(row)[0]!)).lexer.tokenize(createInputStream(sourceText(row)));
@@ -55,10 +61,17 @@ const lexAll = (row: OracleRow): string[] => {
 describe("the MySQL oracle corpus", () => {
   it("has sentinels that prove the classifier and the setup", () => {
     const sentinels = ORACLE_ROWS.filter((row) => row.note.startsWith("sentinel:"));
-    expect(sentinels.length).toBe(5);
+    expect(sentinels.length).toBe(6);
     for (const row of sentinels) {
       const entry = entryOf(row);
       for (const mode of modesOf(row)) {
+        if ("stmt" in row) {
+          // The classifier's sentinel: refused by a check, whose errno PREPARE reports.
+          for (const answer of [entry.v84[mode], entry.v80[mode]]) {
+            expect(answer, label(row)).toEqual({ status: "invalid", errno: 1074 });
+          }
+          continue;
+        }
         expect(entry.v84[mode]?.status, label(row)).toBe(row.expect);
         expect(entry.v80[mode]?.status, label(row)).toBe(row.expect);
       }
@@ -74,6 +87,12 @@ describe("the MySQL oracle corpus", () => {
       // An `sql` row is lexed with one flag pair; `only` belongs to `expr` rows.
       expect(new Set(modesOf(row).map((mode) => JSON.stringify(modeFlags(mode)))).size, label(row)).toBe(1);
       expect("only" in row, label(row)).toBe(false);
+    }
+    for (const row of stmtRows) {
+      // A `stmt` row is parsed with one grammar; `v80` belongs to `sql` rows, `lax` to the older kinds.
+      expect(new Set(modesOf(row).map(modeKeyOf)).size, label(row)).toBe(1);
+      expect("v80" in row, label(row)).toBe(false);
+      expect("lax" in row, label(row)).toBe(false);
     }
     for (const row of exprRows) {
       // An `expr` row is parsed with one grammar; `v80` belongs to `sql` rows.
@@ -102,13 +121,21 @@ describe("the MySQL oracle corpus", () => {
       for (const mode of modes) {
         const v84 = entry.v84[mode]?.status;
         const v80 = entry.v80[mode]?.status;
+        // A row with an `invalid` answer names the check MySQL makes.
+        if (v84 === "invalid" || v80 === "invalid") {
+          expect(noteBody(row).startsWith("check:"), `${mode}, a check: needs a \`check:\` note: ${label(row)}`).toBe(
+            true,
+          );
+        }
         if ("sql" in row) {
           expect(v84, `8.4, ${mode}: ${label(row)}`).toBe(row.expect);
           expect(v80, `8.0, ${mode}: ${label(row)}`).toBe(row.v80?.expect ?? row.expect);
         } else {
-          // The union rule: accepted if either server accepts, and `only` names the one that does.
-          const union = v84 === "accepted" || v80 === "accepted" ? "accepted" : "rejected";
-          const only = v84 === v80 ? undefined : v84 === "accepted" ? "8.4" : "8.0";
+          // The union rule: the parser accepts exactly what either server's grammar took (`accepted` or
+          // `invalid`), and `only` names the one server that accepts, from acceptance alone.
+          const took = (status: string | undefined) => status === "accepted" || status === "invalid";
+          const union = took(v84) || took(v80) ? "accepted" : "rejected";
+          const only = (v84 === "accepted") === (v80 === "accepted") ? undefined : v84 === "accepted" ? "8.4" : "8.0";
           expect(union, `${mode}: ${label(row)}`).toBe(row.expect);
           expect(only, `${mode}, only: ${label(row)}`).toBe(row.only);
         }
@@ -118,10 +145,22 @@ describe("the MySQL oracle corpus", () => {
 
   it("is parsed as each `expr` row says: `expect` is what the parser does", () => {
     for (const row of exprRows) {
-      const grammar = createMysqlGrammar(modesOf(row)[0] === "DEFAULT" ? [] : modesOf(row)[0]!.split(","));
       let status: "accepted" | "rejected" = "accepted";
       try {
-        grammar.expression.parse(row.expr);
+        grammarOf(row).expression.parse(row.expr);
+      } catch {
+        status = "rejected";
+      }
+      expect(status, label(row)).toBe(row.expect);
+    }
+  });
+
+  // Waits for the statement grammar, which comes in the next commit.
+  it.skip("is parsed as each `stmt` row says: one statement, as the digest takes it", () => {
+    for (const row of stmtRows) {
+      let status: "accepted" | "rejected" = "accepted";
+      try {
+        (grammarOf(row) as unknown as { statement: { parse: (s: string) => unknown } }).statement.parse(row.stmt);
       } catch {
         status = "rejected";
       }

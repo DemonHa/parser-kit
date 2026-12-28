@@ -257,6 +257,11 @@ export const HAND_ROWS: ExprRow[] = [
   ok("1 NOT IN (1, 2)", "predicates: NOT IN"),
   ok("1 NOT BETWEEN 0 AND 2", "predicates: NOT BETWEEN"),
   ok("'a' NOT LIKE 'b' ESCAPE 'c'", "predicates: NOT LIKE ESCAPE"),
+
+  // --- Checks MySQL makes while building its tree: the parser leaves them to the server ---
+  ok("CONCAT_WS('a')", "check: native function arity (CONCAT_WS)"),
+  ok("LPAD('a')", "check: native function arity (LPAD)"),
+  ok("IFNULL(1)", "check: native function arity (IFNULL)"),
 ];
 
 /** Every word in either server's keyword list, as an `expr` row; `expect` and `only` follow from the lists. */
