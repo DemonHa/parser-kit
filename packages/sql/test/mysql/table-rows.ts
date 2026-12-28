@@ -423,6 +423,7 @@ export const TABLE_ROWS: StmtRow[] = [
   ok("CREATE TABLE t (a INT) SECONDARY_ENGINE=NULL", "options: SECONDARY_ENGINE NULL"),
   ok("CREATE TABLE t (a INT) PASSWORD 'x'", "options: PASSWORD"),
   ok("CREATE TABLE t (a INT) DATA DIRECTORY '/d'", "options: DATA DIRECTORY without ="),
+  ok("CREATE TABLE t (a INT) ENGINE=InnoDB, INDEX DIRECTORY='/i'", "options: INDEX DIRECTORY after a comma"),
   ok('CREATE TABLE t (a INT) CONNECTION="c"', "options: a double-quoted string"),
   ok("CREATE TABLE t (a INT) COMMENT 'a\\\\b'", "options: a backslash in a comment"),
   ok("CREATE TABLE t (a INT) COMMENT 'a\\b'", "options: a backslash kept under NO_BACKSLASH_ESCAPES", NO_BACKSLASH),

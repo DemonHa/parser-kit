@@ -28,6 +28,14 @@ describe("the digest normalisation", () => {
     differ("PARTITION BY LINEAR KEY ( `a` )", "PARTITION BY LINEAR PRIMARY KEY ( `a` )");
   });
 
+  it("reads INDEX as KEY at an element's start, not in INDEX DIRECTORY after a comma", () => {
+    same("CREATE TABLE `t` ( `a` INTEGER , INDEX ( `a` ) )", "CREATE TABLE `t` ( `a` INTEGER , KEY ( `a` ) )");
+    same(
+      "CREATE TABLE `t` ( `a` INTEGER ) ENGINE = `InnoDB` , INDEX DIRECTORY = ?",
+      "CREATE TABLE `t` ( `a` INTEGER ) ENGINE = `InnoDB` INDEX DIRECTORY = ?",
+    );
+  });
+
   it("keeps a reference's actions apart", () => {
     differ("REFERENCES `u` ( `b` ) ON DELETE SET NULL", "REFERENCES `u` ( `b` ) ON DELETE SET DEFAULT");
   });

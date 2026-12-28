@@ -24152,6 +24152,25 @@
   },
   {
     "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT) ENGINE=InnoDB, INDEX DIRECTORY='/i'",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER ) ENGINE = `InnoDB` , INDEX DIRECTORY = ?"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TABLE `t` ( `a` INTEGER ) ENGINE = `InnoDB` , INDEX DIRECTORY = ?"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "CREATE TABLE t (a INT) CONNECTION=\"c\"",
     "modes": [
       "DEFAULT"

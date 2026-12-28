@@ -31151,6 +31151,96 @@
     ]
   },
   {
+    "source": "CREATE TABLE t (a INT) ENGINE=InnoDB, INDEX DIRECTORY='/i'",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "options": [
+          {
+            "name": "engine",
+            "value": {
+              "type": "name",
+              "text": "InnoDB"
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 23
+              },
+              "end": {
+                "row": 1,
+                "col": 36
+              }
+            }
+          },
+          {
+            "name": "index directory",
+            "value": {
+              "type": "string",
+              "text": "/i"
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 38
+              },
+              "end": {
+                "row": 1,
+                "col": 58
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 58
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "CREATE TABLE t (a INT) CONNECTION=\"c\"",
     "ast": [
       {
