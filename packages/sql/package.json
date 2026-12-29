@@ -1,6 +1,6 @@
 {
   "name": "@parser-kit/sql",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "A typed SQL parser built on @parser-kit/core, for PostgreSQL 17, MySQL 8.4 / 8.0 and SQLite 3.55: DDL, DML, queries and whole psql, pg_dump, mysql client, mysqldump and sqlite3 CLI scripts to a span-annotated AST, with error recovery, and back to SQL.",
   "keywords": [
     "sql",
