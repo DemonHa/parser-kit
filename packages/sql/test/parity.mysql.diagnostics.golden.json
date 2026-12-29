@@ -234,39 +234,39 @@
     "ast": null
   },
   {
-    "source": "(SELECT 1)",
+    "source": "(SELECT 1",
     "errors": [
       {
-        "message": "SELECT subqueries are not supported yet in MySQL expressions (1:1)",
+        "message": "Expected \")\" but found end of input (1:9)",
         "end": {
           "row": 1,
-          "col": 7
+          "col": 9
         }
       }
     ],
     "ast": null
   },
   {
-    "source": "EXISTS (SELECT 1)",
+    "source": "EXISTS (SELECT)",
     "errors": [
       {
-        "message": "SELECT subqueries are not supported yet in MySQL expressions (1:0)",
+        "message": "Expected an expression but found \")\" (1:14)",
         "end": {
           "row": 1,
-          "col": 6
+          "col": 15
         }
       }
     ],
     "ast": null
   },
   {
-    "source": "COUNT(*) OVER ()",
+    "source": "ROW_NUMBER()",
     "errors": [
       {
-        "message": "Window functions (OVER) are not supported yet in MySQL expressions (1:9)",
+        "message": "Expected OVER but found end of input (1:12)",
         "end": {
           "row": 1,
-          "col": 13
+          "col": 12
         }
       }
     ],
@@ -286,10 +286,10 @@
     "ast": null
   },
   {
-    "source": "SELECT 1",
+    "source": "INSERT INTO t VALUES (1)",
     "errors": [
       {
-        "message": "Expected a statement but found \"select\" (1:0)",
+        "message": "Expected a statement but found \"insert\" (1:0)",
         "end": {
           "row": 1,
           "col": 6
@@ -637,13 +637,13 @@
     "ast": []
   },
   {
-    "source": "CREATE TABLE t AS SELECT 1",
+    "source": "CREATE TABLE t AS SELECT 1 UNION",
     "errors": [
       {
-        "message": "CREATE TABLE … AS SELECT is not supported yet in MySQL statements (1:15)",
+        "message": "Expected a query (SELECT, TABLE, VALUES or a parenthesised query) but found end of input (1:32)",
         "end": {
           "row": 1,
-          "col": 17
+          "col": 32
         }
       }
     ],
@@ -712,5 +712,265 @@
         }
       }
     ]
+  },
+  {
+    "source": "SELECT a, * FROM t",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"*\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT a AS select FROM t",
+    "errors": [
+      {
+        "message": "Expected an alias but found \"select\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT a FROM t WHERE 1 WHERE 1",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"where\" (1:24)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT a FROM t LEFT JOIN u",
+    "errors": [
+      {
+        "message": "Expected ON or USING but found end of input (1:27)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT a FROM t NATURAL JOIN u ON 1",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"on\" (1:31)",
+        "end": {
+          "row": 1,
+          "col": 33
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT a FROM t USE INDEX (PRIMARY) x",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"x\" (1:36)",
+        "end": {
+          "row": 1,
+          "col": 37
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT a FROM t GROUP BY a ASC",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"asc\" (1:27)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT a FROM t LIMIT 1.5",
+    "errors": [
+      {
+        "message": "Expected a whole number, ? or a variable but found \"1.5\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT a FROM t LOCK IN SHARE MODE NOWAIT",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"nowait\" (1:35)",
+        "end": {
+          "row": 1,
+          "col": 41
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT 1 ORDER BY 1 UNION SELECT 2",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"union\" (1:20)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "(SELECT 1 FROM DUAL INTO @x) UNION SELECT 2",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"union\" (1:29)",
+        "end": {
+          "row": 1,
+          "col": 34
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT (SELECT 1 FROM DUAL INTO @x)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"into\" (1:27)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT ROW_NUMBER() FROM t",
+    "errors": [
+      {
+        "message": "Expected OVER but found \"from\" (1:20)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT SUM(a) OVER (ORDER BY a ROWS 1 FOLLOWING) FROM t",
+    "errors": [
+      {
+        "message": "Expected PRECEDING but found \"following\" (1:38)",
+        "end": {
+          "row": 1,
+          "col": 47
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT 1 FROM JSON_TABLE('[]', '$' COLUMNS ()) j",
+    "errors": [
+      {
+        "message": "Expected a column name but found \")\" (1:44)",
+        "end": {
+          "row": 1,
+          "col": 45
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT 1 FROM ((SELECT 1 a) d)",
+    "errors": [
+      {
+        "message": "A derived table can't be parenthesised alone (1:14)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "WITH c AS (SELECT 1) WITH d AS (SELECT 2) SELECT 1",
+    "errors": [
+      {
+        "message": "Expected a query (SELECT, TABLE, VALUES or a parenthesised query) but found \"with\" (1:21)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "TABLE t WHERE a = 1",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"where\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "VALUES (1)",
+    "errors": [
+      {
+        "message": "Expected a statement (a query, CREATE TABLE or CREATE INDEX) but found \"values\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 6
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT 1 UNION",
+    "errors": [
+      {
+        "message": "Expected a query (SELECT, TABLE, VALUES or a parenthesised query) but found end of input (1:14)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": []
   }
 ]

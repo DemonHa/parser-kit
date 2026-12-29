@@ -9,6 +9,19 @@ const same = (a: string, b: string) => expect(normaliseDigest(a, false)).toBe(no
 const differ = (a: string, b: string) => expect(normaliseDigest(a, false)).not.toBe(normaliseDigest(b, false));
 
 describe("the digest normalisation", () => {
+  it("reads a string after a folded list as joined to it", () => {
+    // `'$' '[*]'` after `'[]',`: the digest folds the list and leaves the joined piece.
+    same(
+      "SELECT ? FROM JSON_TABLE ( ?, ... ? FIELDS ( `a` INTEGER PATH ? ) )",
+      "SELECT ? FROM JSON_TABLE ( ?, ... FIELDS ( `a` INTEGER PATH ? ) )",
+    );
+  });
+
+  it("reads a backticked user variable as the digest reads the others", () => {
+    same("SELECT ? INTO @`x`", "SELECT ? INTO @?");
+    differ("SELECT ? INTO @`x`", "SELECT ? INTO `x`");
+  });
+
   it("merges adjacent strings, but not across an operator", () => {
     same("CREATE TABLE `t` ( `a` INTEGER DEFAULT ? ? )", "CREATE TABLE `t` ( `a` INTEGER DEFAULT ? )");
     differ("CREATE TABLE `t` ( `a` INTEGER CHECK ( ? = ? ) )", "CREATE TABLE `t` ( `a` INTEGER CHECK ( ? ) )");

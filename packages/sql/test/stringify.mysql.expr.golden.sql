@@ -22,6 +22,10 @@ IF(1, 2, 3)
 -- SUBSTRING('abc', 2)
 SUBSTRING('abc', 2)
 
+-- LEAD(a, 1, 0) RESPECT NULLS OVER (PARTITION BY b ORDER BY a DESC) + SUM(b) OVER w
+LEAD(`a`, 1, 0) RESPECT NULLS OVER (PARTITION BY `b` ORDER BY `a` DESC) +
+  SUM(`b`) OVER `w`
+
 -- a = (b = c)
 `a` = (`b` = `c`)
 

@@ -392,12 +392,31 @@ describe("calls and keyword forms", () => {
     expect(tree("VALUES(t.a)")).toEqual({ kind: "valuesOf", name: "values", column: name("t", "a") });
   });
 
-  it("report subqueries and windows as not supported yet", () => {
-    fails("(SELECT 1)", "SELECT subqueries are not supported yet in MySQL expressions");
-    fails("EXISTS (SELECT 1)", "SELECT subqueries are not supported yet");
-    fails("1 IN (SELECT 1)", "SELECT subqueries are not supported yet");
-    fails("1 = ANY (SELECT 1)", "SELECT subqueries are not supported yet");
-    fails("COUNT(*) OVER ()", "Window functions (OVER) are not supported yet");
+  it("read subqueries and window calls", () => {
+    const one = {
+      kind: "query",
+      body: { kind: "select", options: [], items: [{ expr: n("1") }], windows: [] },
+      locking: [],
+    };
+    // oracle: subqueries: plus one
+    expect(tree("(SELECT 1)")).toEqual({ kind: "subquery", query: one });
+    expect(tree("EXISTS (SELECT 1)")).toEqual({ kind: "exists", query: one });
+    expect(tree("1 IN (SELECT 1)")).toEqual({ kind: "inQuery", operand: n("1"), query: one });
+    expect(tree("1 = ANY (SELECT 1)")).toEqual({
+      kind: "quantified",
+      op: "=",
+      left: n("1"),
+      quantifier: "any",
+      query: one,
+    });
+    // oracle: winfn: COUNT(*) OVER
+    expect(tree("COUNT(*) OVER ()")).toEqual({
+      kind: "aggregate",
+      name: "count",
+      args: [],
+      star: true,
+      over: { kind: "windowSpec" },
+    });
   });
 });
 

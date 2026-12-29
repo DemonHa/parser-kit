@@ -38,7 +38,7 @@ export const TABLE_PRINTER_CASES: readonly string[] = [
 
 /** Malformed statements for the diagnostics golden: the errors each part of the grammar reports. */
 export const MALFORMED_STATEMENTS: readonly string[] = [
-  "SELECT 1",
+  "INSERT INTO t VALUES (1)",
   "CREATE VIEW v AS SELECT 1",
   "CREATE TABLE t ()",
   "CREATE TABLE t (a INT,)",
@@ -65,7 +65,7 @@ export const MALFORMED_STATEMENTS: readonly string[] = [
   "CREATE TABLE t (a INT) PARTITION BY HASH (a = 1)",
   "CREATE INDEX ON t (a)",
   "CREATE INDEX i ON t (a) ALGORITHM=INPLACE ALGORITHM=COPY",
-  "CREATE TABLE t AS SELECT 1",
+  "CREATE TABLE t AS SELECT 1 UNION",
   "CREATE TABLE t (a INT); CREATE TABLE u (",
 ];
 

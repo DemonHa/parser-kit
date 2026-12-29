@@ -103,24 +103,36 @@ describe("statements", () => {
   });
 
   it("refuse other statements for now", () => {
-    fails("SELECT 1", /Expected a statement \(CREATE TABLE or CREATE INDEX\) but found "select"/);
+    fails(
+      "INSERT INTO t VALUES (1)",
+      /Expected a statement \(a query, CREATE TABLE or CREATE INDEX\) but found "insert"/,
+    );
     fails("CREATE VIEW v AS SELECT 1", /Expected TABLE or INDEX but found "view"/);
+    expect(tree("SELECT 1")).toMatchObject({ kind: "query", body: { kind: "select" } });
   });
 
-  it("report AS SELECT and its kin as not supported yet", () => {
-    for (const text of [
-      "CREATE TABLE t AS SELECT 1",
-      "CREATE TABLE t SELECT 1",
-      "CREATE TABLE t (a INT) IGNORE SELECT 1",
-      "CREATE TABLE t (a INT) REPLACE AS SELECT 1",
-      "CREATE TABLE t (a INT) ENGINE=InnoDB AS SELECT 1",
-      "CREATE TABLE t (a INT) AS TABLE u",
-      "CREATE TABLE t (a INT) AS VALUES ROW(1)",
-      "CREATE TABLE t AS (SELECT 1)",
-      "CREATE TABLE t (SELECT 1)",
-    ]) {
-      fails(text, /CREATE TABLE … AS SELECT is not supported yet in MySQL statements/);
-    }
+  it("read AS SELECT and its kin", () => {
+    const select = { kind: "query", body: { kind: "select" } };
+    // oracle: create: AS SELECT
+    expect(tree("CREATE TABLE t AS SELECT 1")).toMatchObject({ items: null, select: { as: true, query: select } });
+    // oracle: create: SELECT without AS
+    expect(tree("CREATE TABLE t SELECT 1")).toMatchObject({ select: { query: select } });
+    expect(tree("CREATE TABLE t (a INT) IGNORE SELECT 1")).toMatchObject({ select: { mode: "ignore", query: select } });
+    expect(tree("CREATE TABLE t (a INT) ENGINE=InnoDB AS SELECT 1")).toMatchObject({
+      options: [{ name: "engine" }],
+      select: { as: true, query: select },
+    });
+    // oracle: create: AS TABLE
+    expect(tree("CREATE TABLE t (a INT) AS TABLE u")).toMatchObject({
+      select: { query: { body: { kind: "tableQuery" } } },
+    });
+    expect(tree("CREATE TABLE t (a INT) AS VALUES ROW(1)")).toMatchObject({
+      select: { query: { body: { kind: "values" } } },
+    });
+    // oracle: create: AS a parenthesised query
+    expect(tree("CREATE TABLE t AS (SELECT 1)")).toMatchObject({
+      select: { as: true, query: { body: { kind: "parenQuery" } } },
+    });
   });
 
   it("read options in a versioned comment", () => {

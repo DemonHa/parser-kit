@@ -12,6 +12,7 @@
 import { createMysqlGrammar } from "../../src/mysql/grammar";
 import { lexFlags, modeKey, modesOfString } from "../../src/mysql/modes";
 import { HAND_ROWS, keywordRows } from "./expression-rows";
+import { QUERY_ROWS } from "./query-rows";
 import { columnKeywordRows, TABLE_ROWS } from "./table-rows";
 
 /**
@@ -44,9 +45,14 @@ interface RowBase {
   note: string;
 }
 
-/** A whole statement, read by hand until the grammar parses its kind (then it is a `stmt` row). */
+/**
+ * A whole statement, read by hand. Rows marked `query` are also held to the statement parser under
+ * each of their modes (with `lax`, it must parse).
+ */
 export interface SqlRow extends RowBase {
   sql: string;
+  /** The text is a query statement: the parser check applies. */
+  query?: true;
   /** What this package's reading of MySQL says MySQL 8.4 does, under every listed mode. */
   expect: ServerStatus;
   /** Where MySQL 8.0 gives the other answer, and why. */
@@ -109,6 +115,7 @@ const SQL_ROWS: SqlRow[] = [
   // --- Sentinels: they prove the classifier and the setup, and come first. ---
   {
     sql: "SELECT 1",
+    query: true,
     expect: "accepted",
     digest: "SELECT ?",
     lexer: tokens("ident SELECT", "number 1"),
@@ -122,18 +129,21 @@ const SQL_ROWS: SqlRow[] = [
   },
   {
     sql: "SELECT x FROM t",
+    query: true,
     expect: "accepted",
     lexer: tokens("ident SELECT", "ident x", "ident FROM", "ident t"),
     note: "sentinel: the default database is set (otherwise naming a table is rejected)",
   },
   {
     sql: "SELECT 'a\\'",
+    query: true,
     expect: "rejected",
     lexer: { error: /Unterminated string/ },
     note: "sentinel: a backslash escapes the closing quote",
   },
   {
     sql: "SELECT 'a\\'",
+    query: true,
     modes: ["NO_BACKSLASH_ESCAPES"],
     expect: "accepted",
     lexer: tokens("ident SELECT", "string a\\"),
@@ -143,6 +153,7 @@ const SQL_ROWS: SqlRow[] = [
   // --- Versioned comments ---
   {
     sql: "SELECT /*!080034 1 */",
+    query: true,
     expect: "accepted",
     v80: { expect: "rejected", why: "8.0 reads 5 version digits, leaving `4 1` as the content" },
     digest: "SELECT ?",
@@ -158,6 +169,7 @@ const SQL_ROWS: SqlRow[] = [
   },
   {
     sql: "SELECT /*!0000001 */",
+    query: true,
     expect: "accepted",
     digest: "SELECT ?",
     lexer: tokens("ident SELECT", "vopen /*!000000", "number 1", "vclose */"),
@@ -165,6 +177,7 @@ const SQL_ROWS: SqlRow[] = [
   },
   {
     sql: "SELECT /*!40101 /*+ h */ 7 */",
+    query: true,
     expect: "accepted",
     digest: "SELECT ?",
     lexer: tokens("ident SELECT", "vopen /*!40101", "comment /*+ h */", "number 7", "vclose */"),
@@ -172,6 +185,7 @@ const SQL_ROWS: SqlRow[] = [
   },
   {
     sql: "SELECT /*!40101 a /*!50000 b */ FROM t",
+    query: true,
     expect: "accepted",
     digest: "SELECT `a` `b` FROM `t`",
     lexer: tokens(
@@ -188,6 +202,7 @@ const SQL_ROWS: SqlRow[] = [
   },
   {
     sql: "SELECT /*!40101 a /*!50000 b */ c */ FROM t",
+    query: true,
     expect: "rejected",
     lexer: tokens(
       "ident SELECT",
@@ -206,6 +221,7 @@ const SQL_ROWS: SqlRow[] = [
   },
   {
     sql: "SELECT /*! a /*! b */ FROM t",
+    query: true,
     expect: "accepted",
     digest: "SELECT `a` `b` FROM `t`",
     lexer: tokens("ident SELECT", "vopen /*!", "ident a", "vnest /*!", "ident b", "vclose */", "ident FROM", "ident t"),
@@ -213,6 +229,7 @@ const SQL_ROWS: SqlRow[] = [
   },
   {
     sql: "SELECT /*!40101 a /*!99999 b */ FROM t",
+    query: true,
     expect: "accepted",
     lax: "the servers reject a nested marker above their version; this package reads its content like any nested marker's",
     lexer: tokens(
@@ -229,12 +246,14 @@ const SQL_ROWS: SqlRow[] = [
   },
   {
     sql: "SELECT 1 /*!40101 -- x */",
+    query: true,
     expect: "rejected",
     lexer: { error: /Unterminated versioned comment/ },
     note: "versioned: a line comment inside swallows the `*/`",
   },
   {
     sql: "SELECT 1 /*!40101 -- x\n */, 2",
+    query: true,
     expect: "accepted",
     digest: "SELECT ?, ...",
     lexer: tokens("ident SELECT", "number 1", "vopen /*!40101", "comment -- x", "vclose */", "punc ,", "number 2"),
@@ -244,6 +263,7 @@ const SQL_ROWS: SqlRow[] = [
   // --- Operators ---
   {
     sql: "SELECT !!1, ! !1",
+    query: true,
     expect: "accepted",
     digest: "SELECT ! ? , ! ! ?",
     lexer: tokens("ident SELECT", "op !!", "number 1", "punc ,", "op !", "op !", "number 1"),
@@ -251,6 +271,7 @@ const SQL_ROWS: SqlRow[] = [
   },
   {
     sql: "SELECT 1 !!= 2",
+    query: true,
     expect: "rejected",
     lexer: tokens("ident SELECT", "number 1", "op !!", "op =", "number 2"),
     note: "operators: `!!=` is `!!` and `=`",
@@ -259,6 +280,7 @@ const SQL_ROWS: SqlRow[] = [
   // --- Comments ---
   {
     sql: "SELECT 1 -- a\r, 2",
+    query: true,
     expect: "accepted",
     digest: "SELECT ?",
     lexer: tokens("ident SELECT", "number 1", "comment -- a\r, 2"),
@@ -266,6 +288,7 @@ const SQL_ROWS: SqlRow[] = [
   },
   {
     sql: "SELECT 1 --\x7f, 2",
+    query: true,
     expect: "accepted",
     digest: "SELECT ?",
     lexer: tokens("ident SELECT", "number 1", "comment --\x7f, 2"),
@@ -273,6 +296,7 @@ const SQL_ROWS: SqlRow[] = [
   },
   {
     sql: "SELECT 1--2",
+    query: true,
     expect: "accepted",
     digest: "SELECT ? - ?",
     lexer: tokens("ident SELECT", "number 1", "op -", "op -", "number 2"),
@@ -280,6 +304,7 @@ const SQL_ROWS: SqlRow[] = [
   },
   {
     sql: "SELECT 1 # x\n, 2",
+    query: true,
     expect: "accepted",
     digest: "SELECT ?, ...",
     lexer: tokens("ident SELECT", "number 1", "comment # x", "punc ,", "number 2"),
@@ -291,6 +316,7 @@ const SQL_ROWS: SqlRow[] = [
   // scanner, so its digest keeps two literals, as the lexer's tokens do.
   {
     sql: "SELECT 'a'\n  \"c\"",
+    query: true,
     expect: "accepted",
     digest: "SELECT ? ?",
     lexer: tokens("ident SELECT", "string a", "string c"),
@@ -298,6 +324,7 @@ const SQL_ROWS: SqlRow[] = [
   },
   {
     sql: "SELECT 'a'\n  \"c\"",
+    query: true,
     modes: ["ANSI_QUOTES"],
     expect: "accepted",
     digest: "SELECT ? `c`",
@@ -307,6 +334,7 @@ const SQL_ROWS: SqlRow[] = [
   // The server joins these too; the lexer leaves the join across a comment to the grammar.
   {
     sql: "SELECT 'a' /* c */ 'b'",
+    query: true,
     expect: "accepted",
     digest: "SELECT ? ?",
     lexer: tokens("ident SELECT", "string a", "comment /* c */", "string b"),
@@ -316,6 +344,7 @@ const SQL_ROWS: SqlRow[] = [
   // --- Numbers and digit-led names ---
   {
     sql: "SELECT 1e, 1ea, 0X01, 0xg, 1abc, 123abc FROM t",
+    query: true,
     expect: "accepted",
     digest: "SELECT `1e` , `1ea` , `0X01` , `0xg` , `1abc` , `123abc` FROM `t`",
     lexer: tokens(
@@ -338,6 +367,7 @@ const SQL_ROWS: SqlRow[] = [
   },
   {
     sql: "SELECT 1e3abc, 1.5abc",
+    query: true,
     expect: "accepted",
     digest: "SELECT ? `abc` , ? `abc`",
     lexer: tokens("ident SELECT", "number 1e3", "ident abc", "punc ,", "number 1.5", "ident abc"),
@@ -345,36 +375,42 @@ const SQL_ROWS: SqlRow[] = [
   },
   {
     sql: "SELECT 1e3.5",
+    query: true,
     expect: "rejected",
     lexer: tokens("ident SELECT", "number 1e3", "number .5"),
     note: "numbers: an exponent ends the number before a fraction",
   },
   {
     sql: "SELECT 0x1.5",
+    query: true,
     expect: "rejected",
     lexer: tokens("ident SELECT", "hexstring 1", "number .5"),
     note: "numbers: a hex literal ends before a fraction",
   },
   {
     sql: "SELECT 1.5e",
+    query: true,
     expect: "rejected",
     lexer: { error: /Invalid number/ },
     note: "numbers: a fraction and an `e` with no exponent is an error",
   },
   {
     sql: "SELECT 1.ea",
+    query: true,
     expect: "rejected",
     lexer: { error: /Invalid number/ },
     note: "numbers: `1.` and an `e` with no exponent is an error",
   },
   {
     sql: "SELECT .5e",
+    query: true,
     expect: "rejected",
     lexer: { error: /Invalid number/ },
     note: "numbers: `.5` and an `e` with no exponent is an error",
   },
   {
     sql: "SELECT 1.e3, 1.e+3, .5, 1.",
+    query: true,
     expect: "accepted",
     lexer: tokens(
       "ident SELECT",
@@ -392,6 +428,7 @@ const SQL_ROWS: SqlRow[] = [
   // --- After a dot ---
   {
     sql: "SELECT t.1col, t.123, t.1e3 FROM t",
+    query: true,
     expect: "accepted",
     digest: "SELECT `t` . `1col` , `t` . `123` , `t` . `1e3` FROM `t`",
     lexer: tokens(
@@ -414,6 +451,7 @@ const SQL_ROWS: SqlRow[] = [
   },
   {
     sql: "SELECT t.x'41' FROM t",
+    query: true,
     expect: "accepted",
     digest: "SELECT `t` . `x` ? FROM `t`",
     lexer: tokens("ident SELECT", "ident t", "punc .", "ident x", "string 41", "ident FROM", "ident t"),
@@ -421,6 +459,7 @@ const SQL_ROWS: SqlRow[] = [
   },
   {
     sql: "SELECT t.n'a' FROM t",
+    query: true,
     expect: "accepted",
     digest: "SELECT `t` . `n` ? FROM `t`",
     lexer: tokens("ident SELECT", "ident t", "punc .", "ident n", "string a", "ident FROM", "ident t"),
@@ -428,6 +467,7 @@ const SQL_ROWS: SqlRow[] = [
   },
   {
     sql: "SELECT t .x'41' FROM t",
+    query: true,
     expect: "accepted",
     digest: "SELECT `t` . `x` ? FROM `t`",
     lexer: tokens("ident SELECT", "ident t", "punc .", "ident x", "string 41", "ident FROM", "ident t"),
@@ -435,18 +475,21 @@ const SQL_ROWS: SqlRow[] = [
   },
   {
     sql: "SELECT t .5 FROM t",
+    query: true,
     expect: "rejected",
     lexer: tokens("ident SELECT", "ident t", "number .5", "ident FROM", "ident t"),
     note: "dots: a dot apart from the name starts a number",
   },
   {
     sql: "SELECT t. 1e3 FROM t",
+    query: true,
     expect: "rejected",
     lexer: tokens("ident SELECT", "ident t", "punc .", "number 1e3", "ident FROM", "ident t"),
     note: "dots: a word apart from the dot is a number",
   },
   {
     sql: "SELECT a and .5 FROM t",
+    query: true,
     expect: "accepted",
     digest: "SELECT `a` AND ? FROM `t`",
     lexer: tokens("ident SELECT", "ident a", "ident and", "number .5", "ident FROM", "ident t"),
@@ -454,12 +497,14 @@ const SQL_ROWS: SqlRow[] = [
   },
   {
     sql: "SELECT `t`.5 FROM t",
+    query: true,
     expect: "rejected",
     lexer: tokens("ident SELECT", "qident t", "number .5", "ident FROM", "ident t"),
     note: "dots: after a quoted name a touching dot starts a number",
   },
   {
     sql: 'SELECT "t".5 FROM t',
+    query: true,
     modes: ["ANSI_QUOTES"],
     expect: "rejected",
     lexer: tokens("ident SELECT", "qident t", "number .5", "ident FROM", "ident t"),
@@ -467,12 +512,14 @@ const SQL_ROWS: SqlRow[] = [
   },
   {
     sql: "SELECT `t`.1col FROM t",
+    query: true,
     expect: "rejected",
     lexer: tokens("ident SELECT", "qident t", "number .1", "ident col", "ident FROM", "ident t"),
     note: "dots: after a quoted name a digit-led word splits into a number and a name",
   },
   {
     sql: "SELECT `t`.x, `t`.`x` FROM t",
+    query: true,
     expect: "accepted",
     digest: "SELECT `t` . `x` , `t` . `x` FROM `t`",
     lexer: tokens(
@@ -491,6 +538,7 @@ const SQL_ROWS: SqlRow[] = [
   },
   {
     sql: 'SELECT "t".x FROM t',
+    query: true,
     modes: ["ANSI_QUOTES"],
     expect: "accepted",
     digest: "SELECT `t` . `x` FROM `t`",
@@ -501,6 +549,7 @@ const SQL_ROWS: SqlRow[] = [
   // qualifier `.5`), so the server can't tell them apart; the row pins that.
   {
     sql: "SELECT (a).5 FROM t",
+    query: true,
     expect: "rejected",
     lexer: tokens("ident SELECT", "punc (", "ident a", "punc )", "number .5", "ident FROM", "ident t"),
     note: "dots: a dot after a parenthesis (rejected either way)",
@@ -509,6 +558,7 @@ const SQL_ROWS: SqlRow[] = [
   // --- Variables and names ---
   {
     sql: "SELECT @ x",
+    query: true,
     expect: "accepted",
     digest: "SELECT @? `x`",
     lexer: tokens("ident SELECT", "uservar ", "ident x"),
@@ -516,12 +566,14 @@ const SQL_ROWS: SqlRow[] = [
   },
   {
     sql: "SELECT @@global.sql_mode, @@global.`sql_mode`",
+    query: true,
     expect: "accepted",
     lexer: tokens("ident SELECT", "sysvar global.sql_mode", "punc ,", "sysvar global.sql_mode"),
     note: "variables: a scoped system variable, backticked or not",
   },
   {
     sql: "SELECT `` FROM t",
+    query: true,
     expect: "accepted",
     digest: "SELECT FROM `t`",
     lexer: tokens("ident SELECT", "qident ", "ident FROM", "ident t"),
@@ -544,4 +596,5 @@ export const ORACLE_ROWS: OracleRow[] = [
   ...keywordRows(readWord),
   ...TABLE_ROWS,
   ...columnKeywordRows(),
+  ...QUERY_ROWS,
 ];

@@ -34,6 +34,7 @@ import {
 } from "@parser-kit/core";
 import { createMysqlLexer, followsComment, type MysqlTokenType, rawName } from "./lexer";
 import { lexFlags, type MysqlMode, modeKey, parsingModes } from "./modes";
+import { continuesQuery, type Over, type Query, type QueryRules, queryRules, startsQuery } from "./select";
 import { type Stmt, tableRules } from "./tables";
 import {
   type Ctx,
@@ -129,6 +130,28 @@ export type Expr =
       star?: true;
       orderBy?: { expr: Expr; desc?: true }[];
       separator?: Expr;
+      /** `OVER …`: the aggregate as a window function. */
+      over?: Over;
+      span: Span;
+    }
+  /** `(query)`: a scalar or row subquery. */
+  | { kind: "subquery"; query: Query; span: Span }
+  | { kind: "exists"; query: Query; span: Span }
+  /** `x [NOT] IN (query)`. */
+  | { kind: "inQuery"; operand: Expr; query: Query; not?: true; span: Span }
+  /** `x op ANY|ALL (query)`; SOME folds into ANY, as the digest folds them. */
+  | { kind: "quantified"; op: string; left: Expr; quantifier: "any" | "all"; query: Query; span: Span }
+  /**
+   * A window function: ROW_NUMBER, RANK, …, LEAD, LAG, FIRST_VALUE, LAST_VALUE, NTH_VALUE. `from`
+   * is NTH_VALUE's FROM FIRST|LAST; `nulls` the RESPECT|IGNORE NULLS written.
+   */
+  | {
+      kind: "windowCall";
+      name: string;
+      args: Expr[];
+      from?: "first" | "last";
+      nulls?: "respect" | "ignore";
+      over: Over;
       span: Span;
     }
   | { kind: "trim"; side?: "leading" | "trailing" | "both"; remove?: Expr; from: Expr; span: Span }
@@ -202,6 +225,7 @@ export const AGGREGATES: ReadonlySet<string> = new Set([
   "max",
   "min",
   "std",
+  "st_collect",
   "stddev",
   "stddev_pop",
   "stddev_samp",
@@ -210,6 +234,23 @@ export const AGGREGATES: ReadonlySet<string> = new Set([
   "var_samp",
   "variance",
 ]);
+
+/** The window functions: reserved words, read as their own calls with OVER required. */
+export const WINDOW_FUNCTIONS: ReadonlySet<string> = new Set([
+  "cume_dist",
+  "dense_rank",
+  "first_value",
+  "lag",
+  "last_value",
+  "lead",
+  "nth_value",
+  "ntile",
+  "percent_rank",
+  "rank",
+  "row_number",
+]);
+/** The window functions that take RESPECT|IGNORE NULLS. */
+const WINDOW_NULLS = new Set(["first_value", "lag", "last_value", "lead", "nth_value"]);
 
 /** Words MySQL reads as their own expression, with optional parentheses. */
 export const NILADIC: ReadonlySet<string> = new Set([
@@ -309,7 +350,6 @@ export const CALL_ARITY: Readonly<Record<string, readonly [number, number]>> = {
   // Aliases (MID is SUBSTRING; SESSION_USER and SYSTEM_USER are USER).
   mid: [2, 3],
   session_user: [0, 0],
-  st_collect: [1, 1],
   system_user: [0, 0],
   // The comma forms of the words with a form of their own.
   adddate: [2, 2],
@@ -323,7 +363,15 @@ export const AGGREGATE_ARITY: Readonly<Record<string, readonly [number, number]>
   group_concat: [1, Number.POSITIVE_INFINITY],
   json_objectagg: [2, 2],
 };
-export const AGGREGATE_DISTINCT: ReadonlySet<string> = new Set(["avg", "count", "group_concat", "max", "min", "sum"]);
+export const AGGREGATE_DISTINCT: ReadonlySet<string> = new Set([
+  "avg",
+  "count",
+  "group_concat",
+  "max",
+  "min",
+  "st_collect",
+  "sum",
+]);
 
 /**
  * Builtins whose name, followed by a space before `(`, makes a call to a
@@ -476,6 +524,8 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
   // parenthesis passes through every layer, and deep nesting must not
   // overflow the stack early (SECURITY.md).
   let expr: Rule<Expr, MysqlTokenType>;
+  // The query rules, built over the expression rules once they exist: subqueries close the loop.
+  let queries: QueryRules;
   let notExpr: Rule<Expr, MysqlTokenType>;
   let bitExpr: Rule<Expr, MysqlTokenType>;
   let simpleExpr: Rule<Expr, MysqlTokenType>;
@@ -537,12 +587,65 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
     return { kind: "call", name: [rawName(name)], args, quoted: true, span: ctx.spanFrom(start) };
   };
 
-  /** `OVER (…)` after a call: window functions come with SELECT. */
+  /** `OVER` after a call that isn't a window function or an aggregate: a syntax error in MySQL. */
   const noWindow = (ctx: Ctx): void => {
-    if (isWord(ctx.peek(), "over")) ctx.croak("Window functions (OVER) are not supported yet in MySQL expressions");
+    if (isWord(ctx.peek(), "over")) ctx.croak("OVER follows only a window function or an aggregate");
   };
-  const pendingSubquery = (ctx: Ctx): never =>
-    ctx.croak("SELECT subqueries are not supported yet in MySQL expressions");
+
+  /** `( query )`, the cursor on `(`: the query may itself start with a parenthesis. */
+  const parenthesisedQuery = (ctx: Ctx): Query => {
+    expectPunc(ctx, "(");
+    const query = queries.readSubquery(ctx);
+    expectPunc(ctx, ")");
+    return query;
+  };
+
+  /**
+   * A window function and its OVER, the cursor on its name: ROW_NUMBER, RANK, DENSE_RANK,
+   * PERCENT_RANK and CUME_DIST take nothing; NTILE a count; LEAD and LAG an expression, an offset
+   * and a default; FIRST_VALUE and LAST_VALUE an expression; NTH_VALUE an expression and a simple
+   * expression (MySQL's simple_expr: `(1 + 1)`, `-1`, a call, but not `1 + 1`), then FROM FIRST|LAST.
+   * NTILE's count and LEAD and LAG's offset are a whole number, `?` or a variable, not an expression.
+   */
+  const windowCall = (ctx: Ctx): Expr => {
+    const start = ctx.position();
+    const name = ctx.next()!.value;
+    expectPunc(ctx, "(");
+    const args: Expr[] = [];
+    switch (name) {
+      case "ntile":
+        args.push(queries.stableInteger(ctx));
+        break;
+      case "lead":
+      case "lag":
+        args.push(expr.parse(ctx));
+        if (eatPunc(ctx, ",")) {
+          args.push(queries.stableInteger(ctx));
+          if (eatPunc(ctx, ",")) args.push(expr.parse(ctx));
+        }
+        break;
+      case "first_value":
+      case "last_value":
+        args.push(expr.parse(ctx));
+        break;
+      case "nth_value":
+        args.push(expr.parse(ctx));
+        expectPunc(ctx, ",");
+        args.push(simpleExpr.parse(ctx));
+        break;
+    }
+    expectPunc(ctx, ")");
+    const node: Omit<Extract<Expr, { kind: "windowCall" }>, "span" | "over"> = { kind: "windowCall", name, args };
+    if (name === "nth_value" && eatWord(ctx, "from")) {
+      node.from = eatWord(ctx, "first") ? "first" : eatWord(ctx, "last") ? "last" : expected(ctx, "FIRST or LAST");
+    }
+    if (WINDOW_NULLS.has(name) && isWord(ctx.peek(), "respect", "ignore")) {
+      node.nulls = ctx.next()!.value as "respect" | "ignore";
+      expectWord(ctx, "nulls");
+    }
+    if (!isWord(ctx.peek(), "over")) return expected(ctx, "OVER");
+    return { ...node, over: queries.over(ctx), span: ctx.spanFrom(start) };
+  };
 
   // --- literals ---
 
@@ -654,16 +757,21 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
       lastQuoted = ctx.peek()?.type === "qident";
       parts.push(readName(ctx));
     }
+    // A column is at most db.t.c, a star db.t.*, a call db.f(…).
     while (isPunc(ctx.peek(), ".")) {
+      const dot = ctx.position();
       ctx.next();
       if (isOp(ctx.peek(), "*")) {
+        if (parts.length > 2) return ctx.croak("A star names at most a database and a table", dot, ctx.position());
         ctx.next();
         return { kind: "star", parts, span: ctx.spanFrom(start) };
       }
+      if (parts.length === 3) return ctx.croak("A name has at most three parts", dot, ctx.position());
       lastQuoted = ctx.peek()?.type === "qident";
       parts.push(readPartAfterDot(ctx));
     }
     if (isPunc(ctx.peek(), "(")) {
+      if (parts.length > 2) return ctx.croak("A function name has at most two parts", start, ctx.position());
       ctx.next();
       const args = isPunc(ctx.peek(), ")") ? [] : exprList(ctx);
       expectPunc(ctx, ")");
@@ -702,8 +810,8 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
     if (name === "count" && isOp(ctx.peek(), "*")) {
       ctx.next();
       expectPunc(ctx, ")");
-      noWindow(ctx);
-      return { kind: "aggregate", name, args: [], star: true, span: ctx.spanFrom(start) };
+      const over = isWord(ctx.peek(), "over") ? queries.over(ctx) : undefined;
+      return { kind: "aggregate", name, args: [], star: true, ...(over && { over }), span: ctx.spanFrom(start) };
     }
     const distinct = eatWord(ctx, "distinct") || eatWord(ctx, "distinctrow");
     if (distinct && !AGGREGATE_DISTINCT.has(name)) {
@@ -730,7 +838,7 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
       }
     }
     expectPunc(ctx, ")");
-    noWindow(ctx);
+    const over = isWord(ctx.peek(), "over") ? queries.over(ctx) : undefined;
     return {
       kind: "aggregate",
       name,
@@ -738,6 +846,7 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
       ...(distinct && { distinct: true as const }),
       ...(orderBy !== undefined && { orderBy }),
       ...(separator !== undefined && { separator }),
+      ...(over && { over }),
       span: ctx.spanFrom(start),
     };
   };
@@ -810,7 +919,10 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
       ctx.next();
       return caseExpr(ctx, start);
     }
-    if (word === "exists" && paren) return pendingSubquery(ctx);
+    if (word === "exists" && paren) {
+      ctx.next();
+      return { kind: "exists", query: parenthesisedQuery(ctx), span: ctx.spanFrom(start) };
+    }
     if (word === "interval") {
       if (paren) {
         // INTERVAL(n, n1, …), the function, takes two or more arguments; else
@@ -1112,13 +1224,26 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
     { type: "punc", value: "{" },
   ];
 
-  /** `( e )` or a row `( e, e, … )`: small, since every nesting level passes through it. */
+  /**
+   * `( e )`, a row `( e, e, … )` or a subquery `( query )`: small, since every nesting level passes
+   * through it. `((SELECT 1) UNION SELECT 2)` is read once: the inner subquery, then what follows
+   * it decides whether it was a query's first operand.
+   */
   const parenAtom = (ctx: Ctx): Expr => {
     const start = ctx.position();
     ctx.next();
-    if (isWord(ctx.peek(), "select", "with", "table", "values")) return pendingSubquery(ctx);
+    if (startsQuery(ctx.peek(), ctx.peekAhead(1))) {
+      const query = queries.readSubquery(ctx);
+      expectPunc(ctx, ")");
+      return { kind: "subquery", query, span: ctx.spanFrom(start) };
+    }
     // The climbing loop directly, not through `expr`: one frame less per level.
     const first = climb(ctx, 0);
+    if (first.kind === "subquery" && continuesQuery(ctx.peek())) {
+      const query = queries.continueQuery(ctx, { kind: "parenQuery", query: first.query, span: first.span });
+      expectPunc(ctx, ")");
+      return { kind: "subquery", query, span: ctx.spanFrom(start) };
+    }
     if (!isPunc(ctx.peek(), ",")) {
       expectPunc(ctx, ")");
       return first;
@@ -1191,6 +1316,8 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
         if (SPACE_SENSITIVE.has(tok.value) && spacedCall(tok, ctx.peekAhead(1))) {
           return storedCall(ctx);
         }
+        // Window functions take a space before `(` in every mode, and need OVER.
+        if (WINDOW_FUNCTIONS.has(tok.value) && isPunc(ctx.peekAhead(1), "(")) return windowCall(ctx);
         const form = keywordForm(ctx);
         if (form !== null) return form;
         if (isPunc(ctx.peekAhead(1), "(") && RESERVED_CALLS.has(tok.value)) {
@@ -1336,8 +1463,19 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
     if (isWord(opTok, "in")) {
       ctx.next();
       expectPunc(ctx, "(");
-      if (isWord(ctx.peek(), "select", "with", "table", "values")) return pendingSubquery(ctx);
+      if (startsQuery(ctx.peek(), ctx.peekAhead(1))) {
+        const query = queries.readSubquery(ctx);
+        expectPunc(ctx, ")");
+        return close({ kind: "inQuery", operand, query });
+      }
       const list = exprList(ctx);
+      // `IN ((SELECT 1) UNION SELECT 2)`: the parenthesised subquery was a query's first operand.
+      const lone = list[0];
+      if (list.length === 1 && lone?.kind === "subquery" && continuesQuery(ctx.peek())) {
+        const query = queries.continueQuery(ctx, { kind: "parenQuery", query: lone.query, span: lone.span });
+        expectPunc(ctx, ")");
+        return close({ kind: "inQuery", operand, query });
+      }
       expectPunc(ctx, ")");
       return close({ kind: "in", operand, list });
     }
@@ -1404,7 +1542,11 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
     if (tok !== null && tok.type === "op" && (COMPARISONS as readonly string[]).includes(tok.value)) {
       ctx.next();
       const op = canonicalOp(tok.value);
-      if (isWord(ctx.peek(), "any", "some", "all") && isPunc(ctx.peekAhead(1), "(")) return pendingSubquery(ctx);
+      if (isWord(ctx.peek(), "any", "some", "all") && isPunc(ctx.peekAhead(1), "(")) {
+        const quantifier = ctx.next()!.value === "all" ? "all" : "any";
+        const query = parenthesisedQuery(ctx);
+        return { kind: "quantified", op, left, quantifier, query, span: spanJoin(left.span, ctx.lastEnd()) };
+      }
       const right = predicate.parse(ctx);
       return { kind: "binary", op, left, right, span: spanJoin(left.span, ctx.lastEnd()) };
     }
@@ -1471,7 +1613,7 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
     return null;
   };
   /** Left-associative climbing from `min`: a right operand binds tighter than its operator. */
-  const climb = (ctx: Ctx, min: number): Expr => {
+  const climb = (ctx: Ctx, min = 0): Expr => {
     // A node's span starts where its left operand's text does, a parenthesis included.
     const start = ctx.position();
     let left = notParse(ctx);
@@ -1533,7 +1675,42 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
     const value = atomRest(ctx);
     return LITERAL_KINDS.has(value.kind) && !(value.kind === "temporal" && value.odbc) ? value : null;
   };
-  const tables = tableRules({ expr: exprRule, bitExpr: bitExprRule, literal, spacedCall, highNot });
+  // Whether a whole expression follows the next token: a probe that tryParse rolls back. Its answer
+  // depends only on where it starts, so it is kept per token: a probe that holds a nested one (a
+  // subquery after `qualify`) then finds it decided when the real parse reaches it, instead of
+  // doubling the work at every level.
+  let expressionAhead = false;
+  const probed = new WeakMap<object, boolean>();
+  const expressionAfterNextProbe = makeRule<never, MysqlTokenType>({
+    parse: (ctx) => {
+      ctx.next();
+      expr.parse(ctx);
+      expressionAhead = true;
+      return ctx.croak("(probe)");
+    },
+    first: () => [{ type: "ident" }],
+    expected: () => "an expression",
+  });
+  const expressionAfterNext = (ctx: Ctx): boolean => {
+    const tok = ctx.peek();
+    if (tok === null) return false;
+    const known = probed.get(tok);
+    if (known !== undefined) return known;
+    expressionAhead = false;
+    ctx.tryParse(expressionAfterNextProbe);
+    probed.set(tok, expressionAhead);
+    return expressionAhead;
+  };
+  queries = queryRules({ expr: exprRule, readExpr: climb, expressionAfterNext, intervalUnit, literal });
+  const tables = tableRules({
+    expr: exprRule,
+    bitExpr: bitExprRule,
+    literal,
+    spacedCall,
+    highNot,
+    query: queries.query,
+    rootQuery: queries.rootQuery,
+  });
 
   const statement = defineGrammar<MysqlTokenType, Rule<Stmt, MysqlTokenType>>({
     lexer: lexers.parseLexer,
