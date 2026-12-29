@@ -6,9 +6,8 @@
 // tedious sessions), no `$(var)` substitution, no `!!` or other unsafe
 // commands, and each batch echoed as it is sent. `readOutput` then finds this
 // package's batches, in order, in that echo (each batch's text, its last line
-// break included, then a line break), and reads the error numbers that follow each (`Msg n` or `HResult 0x…`) as
-// that batch's errors.
-// A batch sqlcmd didn't send, or sent differently, fails the row by name.
+// break included, then a line break), and reads the error numbers that follow
+// each (`Msg n` or `HResult 0x…`) as that batch's errors. A batch sqlcmd didn't send, or sent differently, fails the row by name.
 //
 // The password comes from the server's URL and reaches sqlcmd through the
 // environment (SQLCMDPASSWORD), never its arguments.
