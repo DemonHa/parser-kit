@@ -9,7 +9,7 @@ metadata:
 
 # Using @parser-kit/sql
 
-A typed SQL parser built on `@parser-kit/core`. Its dialects are **PostgreSQL 17** and **MySQL 8.4** (unreleased), with what 8.0 accepts, each on its own subpath. SQLite, T-SQL and the rest are not supported: don't use it for them. Everything below up to [MySQL](#mysql) is PostgreSQL's; MySQL's object has the same shape.
+A typed SQL parser built on `@parser-kit/core`. Its dialects are **PostgreSQL 17** and **MySQL 8.4** (unreleased), with what 8.0 accepts, each on its own subpath. SQLite, T-SQL and the rest are not supported: don't use it for them. Everything below but the [MySQL](#mysql) section is PostgreSQL's, the closing Limits included (MySQL's limits are in its own section); MySQL's object has the same shape.
 
 ## Read first
 
