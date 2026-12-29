@@ -185,7 +185,6 @@ const LEX_EXTRAS: Record<string, { prefix?: string } & Omit<LexRow, "lex" | "not
   "select 0x1_": { only: "3.39" },
   "select 0x1__2": { only: "3.39" },
   "select 0x1_0g": { only: "3.39" },
-
   "select 0x1g$": { only: "3.39" },
   // Digit separators are new in 3.46: 3.39 refuses them.
   "select 1_000, 1_000_000, 12_3.4, 1_000.5_5e1_0, .5_5, 1.5e+5_0, 1_0e5, 0x1_0": { only: "3.55" },

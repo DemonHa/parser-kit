@@ -55,10 +55,6 @@ describe("classify", () => {
     expect(classify("3.39", "select", "all VALUES must have the same number of terms")?.classes).toEqual(["invalid"]);
   });
 
-  // ADD COLUMN's table and column checks run once the column's name and type
-  // are read: on 3.55 at its first constraint token (partway) or by the final
-  // action when nothing follows (after the parse); 3.39 runs the table lookup
-  // at ADD.
   // 3.39's table lookup runs at ADD; its column checks, like 3.55's, run as the column definition is reduced.
   it("leaves ADD COLUMN's lookups to the row on 3.55, and stops 3.39's table lookups", () => {
     for (const message of [

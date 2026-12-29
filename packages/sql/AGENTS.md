@@ -223,8 +223,9 @@ internals and grammar-authoring gotchas.
     `EXPLAIN`) and 3.39.3 (`sql.js` 1.8.0: DQS on, no FTS5, no error offset;
     its `prepare` ignores the tail, so the oracle reads statements with
     `iterateStatements`). Both are devDependencies, run in-process and pinned in
-    `scripts/sqlite-oracle.json`; the WASM build needs Node >= 22, so nothing
-    imports either outside `oracle.test.ts`'s skipped suite (`SQLITE_ORACLE=1`).
+    `scripts/sqlite-oracle.json`; the WASM build needs Node >= 22, so nothing in
+    the ordinary suite imports either (only `oracle.test.ts`'s suite, skipped
+    unless `SQLITE_ORACLE=1`, and the runner's engine-checking modes do).
   - **`oracle.test.ts`** (`pnpm oracle:sqlite`; `--update` regenerates)
     prepares every row of `oracle-corpus.ts` on both engines against
     `fixtures/schema.sql` (`schema-floor.sql` for 3.39), statement by
