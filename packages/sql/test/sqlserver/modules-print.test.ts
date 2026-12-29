@@ -5,6 +5,7 @@
 // which pins every node kind) and P4 (every variant and field read), plus the
 // printer's module rules. The parity goldens are parity.test.ts's.
 
+import { stripSpans } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
 import { NotPrintableError } from "../../src/shared/print/errors";
 import { createSqlserverGrammar, type Stmt } from "../../src/sqlserver/grammar";
@@ -132,6 +133,13 @@ describe("the SQL Server printer's module rules", () => {
     const dangling = structuredClone(outer);
     (dangling as unknown as Record<string, unknown>)[THEN] = inner;
     expect(() => p.stmt(dangling)).toThrow(NotPrintableError);
+    // The same at the end of an ELSE IF chain: IF b X ELSE IF c Y, the last IF without ELSE.
+    const chained = structuredClone(outer);
+    (chained as unknown as Record<string, unknown>)[THEN] = parse("IF 1=1 PRINT 1 ELSE IF 2=2 PRINT 2")[0]!;
+    expect(() => p.stmt(chained)).toThrow(NotPrintableError);
+    // A chain that ends in ELSE reads back as written.
+    const closed = parse("IF 3=3 IF 1=1 PRINT 1 ELSE IF 2=2 PRINT 2 ELSE PRINT 8 ELSE PRINT 9")[0]!;
+    expect(stripSpans(parse(p.stmt(closed))[0])).toEqual(stripSpans(closed));
   });
 
   it("keeps a body's text byte for byte, CRLF and comments included", () => {

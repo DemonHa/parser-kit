@@ -30,6 +30,16 @@ const nested = (s: Stmt, stmt: (s: Stmt) => Doc): Doc => {
   return stmt(s);
 };
 
+/** Whether a statement is an IF whose ELSE chain ends in an IF with no ELSE: an ELSE after it would bind there. */
+const openIf = (s: Stmt): boolean => {
+  let at: Stmt | undefined = s;
+  while (at?.kind === "if") {
+    if (at.else === undefined) return true;
+    at = at.else;
+  }
+  return false;
+};
+
 const argument = (a: ExecArgument): Doc => [
   a.name !== undefined ? `${a.name} = ` : "",
   argValue(a.value),
@@ -55,10 +65,9 @@ export const printProceduralStatement = (s: ProceduralStmt, stmt: (s: Stmt) => D
     case "use":
       return `USE ${namePart(s.database)}`;
     case "if": {
-      // ELSE binds the nearest IF: a then-branch IF without ELSE before this ELSE reads back otherwise.
-      if (s.else !== undefined && s.then.kind === "if" && s.then.else === undefined) {
-        throw new NotPrintableError("an IF without ELSE before ELSE");
-      }
+      // ELSE binds the nearest IF: a then-branch whose ELSE IF chain ends in an IF without ELSE
+      // (`IF b X`, `IF b X ELSE IF c Y`) would take this ELSE when read back.
+      if (s.else !== undefined && openIf(s.then)) throw new NotPrintableError("an IF without ELSE before ELSE");
       const head = group(["IF", indent([line, print(s.condition)])]);
       const then = indent([line, nested(s.then, stmt)]);
       if (s.else === undefined) return group([head, then]);
