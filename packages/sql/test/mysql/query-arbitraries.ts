@@ -8,7 +8,9 @@
 // their printed forms: columns are qualified wherever a join could make them
 // ambiguous; a grouped query selects only its grouping columns and aggregates
 // (ONLY_FULL_GROUP_BY); set-operation operands have the same width; and a LIMIT
-// comes with an ORDER BY over a unique key (`a`), so results are comparable.
+// on a one-column query comes with `ORDER BY 1`, so the rows it keeps are the
+// same on both sides (ties in that column are equal rows); other queries are
+// compared as multisets, or in order where they order by every column.
 
 import fc from "fast-check";
 
@@ -80,7 +82,7 @@ const windowSelect = pick(
   "SELECT a, FIRST_VALUE(c) OVER (ORDER BY a RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS f FROM t",
 );
 
-/** ORDER BY and LIMIT for a one-column query of `a`: an order over the unique key first. */
+/** ORDER BY and LIMIT for a one-column query: a LIMIT always after `ORDER BY 1`, over the only column. */
 const tail = fc
   .record({
     order: pick("", " ORDER BY 1", " ORDER BY 1 DESC"),
@@ -88,7 +90,7 @@ const tail = fc
   })
   .map(({ order, limit }) => (limit !== "" && order === "" ? ` ORDER BY 1${limit}` : `${order}${limit}`));
 
-/** A set operation over one-column operands of `a`. */
+/** A set operation over one-column operands. */
 const setOperation = fc
   .tuple(
     plainSelect(1),

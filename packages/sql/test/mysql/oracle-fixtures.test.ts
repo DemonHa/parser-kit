@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { createMysqlGrammar } from "../../src/mysql/grammar";
 import type { Query } from "../../src/mysql/select";
-import { classOfRefusal, fixturesOf, orderFixed, unrunnable } from "./oracle-fixtures";
+import { classOfRefusal, fixturesOf, holdsPlaceholder, orderFixed, unrunnable } from "./oracle-fixtures";
 
 const of = (text: string) => fixturesOf(createMysqlGrammar().statement.parse(text));
 const U = "CREATE TABLE u (b INT PRIMARY KEY)";
@@ -32,6 +32,19 @@ const q = (text: string) => createMysqlGrammar().statement.parse(text) as Query;
 const why = (text: string) => unrunnable(q(text), new Set(["rand"]));
 
 describe("the result check's choices", () => {
+  it("sends a text to PREPARE alone only when the lexer reads a placeholder in it", () => {
+    expect(holdsPlaceholder("SELECT a FROM t LIMIT ?", "DEFAULT")).toBe(true);
+    expect(holdsPlaceholder("SELECT /*!50000 ? */", "DEFAULT")).toBe(true);
+    // A `?` in a string, a quoted name or a comment is no placeholder: the row keeps its digest check.
+    expect(holdsPlaceholder("SELECT '?'", "DEFAULT")).toBe(false);
+    expect(holdsPlaceholder('SELECT "?"', "ANSI_QUOTES")).toBe(false);
+    expect(holdsPlaceholder("SELECT `?`", "DEFAULT")).toBe(false);
+    expect(holdsPlaceholder("SELECT 1 -- ?", "DEFAULT")).toBe(false);
+    expect(holdsPlaceholder("SELECT 1 /* ? */", "DEFAULT")).toBe(false);
+    // A text the lexer refuses goes to the digest, which classes it.
+    expect(holdsPlaceholder("SELECT 'unterminated ?", "DEFAULT")).toBe(false);
+  });
+
   it("classes a PREPARE refusal, and refuses to class one that can't be prepared", () => {
     expect(classOfRefusal(1064, "x")).toEqual({ status: "rejected" });
     expect(classOfRefusal(1248, "x")).toEqual({ status: "invalid", errno: 1248 });

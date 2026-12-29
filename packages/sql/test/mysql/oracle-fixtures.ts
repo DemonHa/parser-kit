@@ -3,9 +3,23 @@
 // the result check can compare and in what order. Apart from the oracle test, so the suite holds
 // them to cases without a server (oracle-fixtures.test.ts).
 
+import { createInputStream } from "@parser-kit/core";
 import type { Expr } from "../../src/mysql/grammar";
+import { createMysqlLexer } from "../../src/mysql/lexer";
 import type { Over, Query, QueryBody, Select, WindowSpec } from "../../src/mysql/select";
 import type { Stmt } from "../../src/mysql/tables";
+import { modeFlags } from "./oracle-corpus";
+
+/** Whether a text holds a `?` placeholder, as MySQL's lexer reads it under the mode. */
+export const holdsPlaceholder = (sql: string, mode: string): boolean => {
+  const stream = createMysqlLexer(modeFlags(mode)).parseLexer.tokenize(createInputStream(sql));
+  try {
+    for (let token = stream.next(); token !== null; token = stream.next()) if (token.type === "param") return true;
+  } catch {
+    return false;
+  }
+  return false;
+};
 
 /** A PREPARE error that means the grammar refused the text. */
 const SYNTAX_ERRORS = new Set([1064, 1149]);

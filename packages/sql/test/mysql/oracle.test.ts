@@ -28,12 +28,10 @@
 // checks make without a server live in oracle-fixtures.ts.
 
 import { readFileSync } from "node:fs";
-import { createInputStream } from "@parser-kit/core";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import config from "../../../../scripts/mysql-oracle.json";
 import { createMysqlGrammar, type Expr } from "../../src/mysql/grammar";
-import { createMysqlLexer } from "../../src/mysql/lexer";
 import { createMysqlPrinter } from "../../src/mysql/print";
 import { SEED } from "../harness/property";
 import { expression } from "./arbitraries";
@@ -42,7 +40,6 @@ import { CROSS_MODE, EXPRESSIONS, MODE_SETS, type ModeSetName } from "./expressi
 import {
   type ExprRow,
   kindOf,
-  modeFlags,
   modesOf,
   ORACLE_ROWS,
   type OracleRow,
@@ -51,7 +48,7 @@ import {
   type ServerStatus,
   sentText,
 } from "./oracle-corpus";
-import { classOfRefusal, fixturesOf, orderFixed, unrunnable } from "./oracle-fixtures";
+import { classOfRefusal, fixturesOf, holdsPlaceholder, orderFixed, unrunnable } from "./oracle-fixtures";
 import { query } from "./query-arbitraries";
 import { createTable } from "./table-arbitraries";
 
@@ -655,16 +652,6 @@ export const ensureQueryDatabase = async (query: (sql: string) => Promise<unknow
     await query(sql.replace(/^(CREATE TABLE|INSERT INTO) (\w)/, `$1 ${QUERY_DATABASE}.$2`));
 };
 
-/** Whether a text holds a `?` placeholder, as MySQL's lexer reads it under the mode. */
-export const holdsPlaceholder = (sql: string, mode: string): boolean => {
-  const stream = createMysqlLexer(modeFlags(mode)).parseLexer.tokenize(createInputStream(sql));
-  try {
-    for (let token = stream.next(); token !== null; token = stream.next()) if (token.type === "param") return true;
-  } catch {
-    return false;
-  }
-  return false;
-};
 /** Generated CREATE TABLE texts per mode set and server, for the digest and execution checks. */
 const GENERATED_TABLES = 100;
 /**
