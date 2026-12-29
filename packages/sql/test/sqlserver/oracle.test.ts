@@ -47,6 +47,7 @@
 // hash ignores too); each view row and its printed form must create views with
 // the same columns, flags and rows.
 
+import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
@@ -58,6 +59,7 @@ import type { ColumnAttribute, CreateIndex, InlineIndex, Option } from "../../sr
 import { condition, expression } from "./arbitraries";
 import { CONDITIONS, ON_ONLY, SCALARS, STATEMENTS } from "./expression-corpus";
 import { CANDIDATES } from "./keyword-candidates";
+import { T8_ROWS } from "./objects-rows";
 import {
   type CondRow,
   type ExprRow,
@@ -74,6 +76,18 @@ import {
   sessionChange,
   wrap,
 } from "./oracle-corpus";
+import {
+  LEFTOVER_DATABASE,
+  LEFTOVER_LOGIN,
+  masked,
+  prepare,
+  RUNNER_NAME,
+  RUNNER_PERMISSIONS,
+  type RunSecrets,
+  runnableProblems,
+  SCRATCH_DB,
+  securityGate,
+} from "./oracle-security";
 import { open, type Session } from "./oracle-session";
 import { runScript, sqlcmdProblem } from "./oracle-sqlcmd";
 import { query as generatedQuery } from "./query-arbitraries";
@@ -132,8 +146,25 @@ const openAll = async (): Promise<Session[]> => {
     expect(found.qi, `${server.env}: QUOTED_IDENTIFIER`).toBe(1);
     // PARSEONLY persists across batches on the connection (T0b); every row and probe below runs under it.
     expect(await session.batch("SET PARSEONLY ON"), `${server.env}: SET PARSEONLY ON`).toEqual([]);
+    await canary(session, server.env);
   }
   return sessions;
+};
+
+/**
+ * Proves PARSEONLY holds on a session before any row is sent: a CREATE ROLE
+ * under it must leave no role. (A batch sent through sp_executesql runs, since
+ * a SET there reverts when it returns: probed in T8. The sessions send whole
+ * batches, execSqlBatch, where PARSEONLY holds.)
+ */
+const canary = async (session: Session, label: string): Promise<void> => {
+  const name = `parser_kit_canary_${randomBytes(6).toString("hex")}`;
+  expect(await session.batch(`CREATE ROLE ${name}`), `${label}: the PARSEONLY canary`).toEqual([]);
+  expect(await session.batch("SET PARSEONLY OFF")).toEqual([]);
+  const found = await session.row(`SELECT COUNT(*) AS n FROM sys.database_principals WHERE name = '${name}'`);
+  if (found.n !== 0) await session.batch(`DROP ROLE ${name}`);
+  expect(await session.batch("SET PARSEONLY ON")).toEqual([]);
+  expect(found.n, `${label}: a statement sent under PARSEONLY ran`).toBe(0);
 };
 
 /**
@@ -845,6 +876,47 @@ describe.skipIf(!enabled)("the SQL Server oracle", () => {
     expect(failures).toEqual([]);
   });
 
+  it("creates each object row from the row and from its printed form alike", { timeout: 600_000 }, async () => {
+    // T8's objects check: every T8 row a server reads, that the allowlist lets run (no `parseOnly` reason), is
+    // run by a non-sysadmin runner in a scratch database it owns: emptied, the row's setup, the row, then a
+    // snapshot; the same again with the printed form. Only on the oracle's own containers (securityGate).
+    const gate = securityGate(process.env);
+    if (!gate.run) {
+      if (gate.fail) throw new Error(gate.reason);
+      console.log(`[oracle] the objects check is skipped: ${gate.reason}`);
+      return;
+    }
+    const printer = createSqlserverPrinter();
+    const grammar = createSqlserverGrammar();
+    const started = Date.now();
+    const names = ["v2022", "v2019"] as const;
+    const counts = await Promise.all(
+      urls.map(async (url, i) => {
+        const server = names[i]!;
+        const secrets: RunSecrets = {
+          suffix: randomBytes(3).toString("hex"),
+          password: `Aa1-${randomBytes(16).toString("hex")}`,
+        };
+        const runner = {
+          name: `parser_kit_t8_${randomBytes(6).toString("hex")}`,
+          password: `Aa1-${randomBytes(16).toString("hex")}`,
+        };
+        const hide = (text: string) => masked(text, secrets, runner);
+        try {
+          return await objectsCheck(server, url as string, secrets, runner, grammar, printer);
+        } catch (error) {
+          // Never a password, the runner's name or a substituted text in what the test reports.
+          throw new Error(hide(error instanceof Error ? error.message : String(error)));
+        }
+      }),
+    );
+    console.log(
+      `[oracle] ran ${counts.map((c, i) => `${c.ran} object rows on ${names[i]}`).join(", ")} in ${((Date.now() - started) / 1000).toFixed(1)} s`,
+    );
+    const failures = counts.flatMap((c) => c.failures);
+    expect(failures).toEqual([]);
+  });
+
   it("creates each view from the row and from its printed form alike", { timeout: 600_000 }, async () => {
     const printer = createSqlserverPrinter();
     const failures: string[] = [];
@@ -1230,4 +1302,254 @@ const createIn = async (
     expect(await session.batch(`USE ${SCRATCH}`)).toEqual([]);
   }
   return { setup, errors, catalog: catalog.join("\n") };
+};
+
+// --- the objects check (T8) ---
+
+/** The kinds the objects check must run at least OBJECTS_FLOOR rows of, on each server. */
+const OBJECTS_FLOOR = 3;
+const FLOOR_KINDS = ["createLogin", "createUser", "alterRole", "grant", "deny", "revoke"];
+
+const objectsQuery = (server: "v2022" | "v2019", pattern: string): string =>
+  `${readFileSync(new URL("./objects-snapshot.sql", import.meta.url), "utf8").replaceAll("/*SCRATCH*/", pattern)}\n${catalogQuery(server).replaceAll("/*TABLES*/", "")}`;
+
+/**
+ * Empties the scratch database as the runner, in the order DROP needs (a user
+ * that owns a schema or role, or granted a permission, can't be dropped:
+ * 15138, 15284): the schema-bound objects, then permissions granted by or to
+ * its principals, role memberships, schemas, roles and users; then the run's
+ * logins and databases on the server.
+ */
+const EMPTY_OBJECTS = `${EMPTY_SCRATCH.replace(
+  "DECLARE @sql nvarchar(max) = N'';",
+  "DECLARE @sql nvarchar(max) = N'';\nSELECT @sql += N'DROP SYNONYM ' + QUOTENAME(SCHEMA_NAME(schema_id)) + N'.' + QUOTENAME(name) + N';' FROM sys.synonyms;",
+)}
+SET @sql = N'';
+SELECT @sql += N'REVOKE ' + p.permission_name + N' ' +
+  CASE p.class WHEN 4 THEN N'ON ' + CASE (SELECT type FROM sys.database_principals WHERE principal_id = p.major_id)
+    WHEN 'R' THEN N'ROLE' ELSE N'USER' END + N'::' + QUOTENAME(USER_NAME(p.major_id)) + N' ' ELSE N'' END +
+  N'FROM ' + QUOTENAME(USER_NAME(p.grantee_principal_id)) + N' CASCADE AS ' + QUOTENAME(USER_NAME(p.grantor_principal_id)) + N';'
+  FROM sys.database_permissions AS p WHERE p.class IN (0, 4) AND p.grantee_principal_id > 4 AND p.state <> 'R'
+  AND NOT (p.class = 0 AND p.permission_name = 'CONNECT');
+EXEC (@sql);
+SET @sql = N'';
+SELECT @sql += N'ALTER ROLE ' + QUOTENAME(USER_NAME(role_principal_id)) + N' DROP MEMBER ' + QUOTENAME(USER_NAME(member_principal_id)) + N';'
+  FROM sys.database_role_members WHERE member_principal_id > 4;
+EXEC (@sql);
+SET @sql = N'';
+SELECT @sql += N'DROP ROLE ' + QUOTENAME(name) + N';' FROM sys.database_principals WHERE type = 'R' AND is_fixed_role = 0 AND principal_id > 4;
+EXEC (@sql);
+SET @sql = N'';
+SELECT @sql += N'DROP USER ' + QUOTENAME(name) + N';' FROM sys.database_principals WHERE type <> 'R' AND principal_id > 4;
+EXEC (@sql);
+`;
+
+interface ObjectsCount {
+  ran: number;
+  failures: string[];
+}
+
+const objectsCheck = async (
+  server: "v2022" | "v2019",
+  url: string,
+  secrets: RunSecrets,
+  runner: { name: string; password: string },
+  grammar: ReturnType<typeof createSqlserverGrammar>,
+  printer: ReturnType<typeof createSqlserverPrinter>,
+): Promise<ObjectsCount> => {
+  const failures: string[] = [];
+  const sa = await open(url, { byName: false });
+  const scratchNames = `'t8\\_[ld]%\\_${secrets.suffix}' ESCAPE '\\'`;
+  /** Drops what this run, or an aborted one, left on the server: exact generated shapes only. */
+  const sweep = async (): Promise<string[]> => {
+    expect(await sa.batch("USE master")).toEqual([]);
+    const { rows } = await saQuery(
+      sa,
+      "SELECT name, 'login' FROM sys.server_principals UNION ALL SELECT name, 'database' FROM sys.databases",
+    );
+    const dropped: string[] = [];
+    for (const [name, kind] of rows as [string, string][]) {
+      if (kind === "database" && (LEFTOVER_DATABASE.test(name) || name === SCRATCH_DB)) {
+        await sa.batch(`ALTER DATABASE [${name}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE`);
+        expect(await sa.batch(`DROP DATABASE [${name}]`), `drop database ${name}`).toEqual([]);
+        dropped.push(name);
+      }
+    }
+    for (const [name, kind] of rows as [string, string][]) {
+      if (kind === "login" && (LEFTOVER_LOGIN.test(name) || RUNNER_NAME.test(name))) {
+        await sa.batch(
+          `DECLARE @k nvarchar(max) = N''; SELECT @k += N'KILL ' + CAST(session_id AS nvarchar(10)) + N';' FROM sys.dm_exec_sessions WHERE login_name = N'${name}'; EXEC (@k);`,
+        );
+        expect(await sa.batch(`DROP LOGIN [${name}]`), `drop login ${name}`).toEqual([]);
+        dropped.push(name);
+      }
+    }
+    return dropped;
+  };
+  let session: Session | undefined;
+  /** A fresh scratch database owned by the runner (with a memory-optimized filegroup when asked), and the runner's session in it. */
+  const freshDatabase = async (memoryOptimized: boolean): Promise<Session> => {
+    session?.close();
+    expect(await sa.batch("USE master")).toEqual([]);
+    await sa.batch(
+      `IF DB_ID('${SCRATCH_DB}') IS NOT NULL ALTER DATABASE ${SCRATCH_DB} SET SINGLE_USER WITH ROLLBACK IMMEDIATE`,
+    );
+    expect(await sa.batch(`IF DB_ID('${SCRATCH_DB}') IS NOT NULL DROP DATABASE ${SCRATCH_DB}`)).toEqual([]);
+    expect(await sa.batch(`CREATE DATABASE ${SCRATCH_DB}`)).toEqual([]);
+    if (memoryOptimized) {
+      const [path] = (await saQuery(sa, "SELECT CAST(SERVERPROPERTY('InstanceDefaultDataPath') AS nvarchar(400))"))
+        .rows[0]!;
+      expect(
+        await sa.batch(
+          `ALTER DATABASE ${SCRATCH_DB} ADD FILEGROUP mo CONTAINS MEMORY_OPTIMIZED_DATA; ALTER DATABASE ${SCRATCH_DB} ADD FILE (NAME = mo, FILENAME = '${path}${SCRATCH_DB}_mo_${randomBytes(3).toString("hex")}') TO FILEGROUP mo`,
+        ),
+      ).toEqual([]);
+    }
+    expect(await sa.batch(`ALTER AUTHORIZATION ON DATABASE::${SCRATCH_DB} TO ${runner.name}`)).toEqual([]);
+    const { hostname, port } = new URL(url);
+    session = await open(
+      `mssql://${encodeURIComponent(runner.name)}:${encodeURIComponent(runner.password)}@${hostname}:${port}/${SCRATCH_DB}`,
+      { byName: false },
+    );
+    return session;
+  };
+  try {
+    expect((await saQuery(sa, "SELECT CAST(SERVERPROPERTY('ProductVersion') AS nvarchar(32))")).rows[0]![0]).toBe(
+      servers[server === "v2022" ? 0 : 1].version,
+    );
+    await sweep();
+    expect(
+      await sa.batch(`CREATE LOGIN ${runner.name} WITH PASSWORD = '${runner.password}', CHECK_POLICY = OFF`),
+    ).toEqual([]);
+    expect(await sa.batch(`GRANT CREATE ANY DATABASE, ALTER ANY LOGIN TO ${runner.name}`)).toEqual([]);
+    let runnerSession = await freshDatabase(false);
+    // The runner's powers, asserted as the runner before any row runs.
+    const [sysadmin, perms] = (
+      await saQuery(
+        runnerSession,
+        "SELECT IS_SRVROLEMEMBER('sysadmin'), (SELECT STRING_AGG(permission_name, ', ') WITHIN GROUP (ORDER BY permission_name) FROM fn_my_permissions(NULL, 'SERVER'))",
+      )
+    ).rows[0]!;
+    expect(sysadmin, "the runner is no sysadmin").toBe(0);
+    expect(perms, "the runner's server permissions").toBe(RUNNER_PERMISSIONS[server].join(", "));
+    const query = objectsQuery(server, scratchNames);
+    const counts = new Map<string, number>();
+    let ran = 0;
+    let dirty = false;
+    const runText = async (
+      row: StmtRow,
+      text: string,
+    ): Promise<{ setup: number[]; errors: number[]; snapshot: string }> => {
+      if (row.fresh !== undefined || dirty) runnerSession = await freshDatabase(row.fresh !== undefined);
+      dirty = row.fresh !== undefined;
+      const emptied = await runnerSession.batch(EMPTY_OBJECTS);
+      for (const name of (
+        await saQuery(sa, `SELECT name FROM sys.server_principals WHERE name LIKE ${scratchNames}`)
+      ).rows.flat())
+        await sa.batch(`DROP LOGIN [${name}]`);
+      for (const name of (
+        await saQuery(sa, `SELECT name FROM sys.databases WHERE name LIKE ${scratchNames}`)
+      ).rows.flat()) {
+        await sa.batch(`ALTER DATABASE [${name}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE`);
+        await sa.batch(`DROP DATABASE [${name}]`);
+      }
+      if (emptied.length > 0) {
+        if (process.env.SQLSERVER_ORACLE_DEBUG)
+          console.log(`[oracle] emptying failed with ${emptied}: a fresh database`);
+        runnerSession = await freshDatabase(row.fresh !== undefined);
+      }
+      const setup: number[] = [];
+      for (const batch of [row.setup ?? []].flat()) setup.push(...(await runnerSession.batch(prepare(batch, secrets))));
+      const errors = await runnerSession.batch(text);
+      const { rows, errors: failed } = await runnerSession.query(query);
+      expect(failed, "the objects snapshot query").toEqual([]);
+      const snapshot = rows
+        .map((r) =>
+          JSON.stringify(
+            r.map((v) => (typeof v === "string" ? String(normalise(v)).replaceAll(`_${secrets.suffix}`, "") : v)),
+          ),
+        )
+        .sort()
+        .join("\n");
+      return { setup, errors, snapshot };
+    };
+    for (const row of T8_ROWS) {
+      if (row.expect !== "accepted" || row.parseOnly !== undefined) continue;
+      if (answerOf(row, server, "DEFAULT")?.status === "rejected") continue;
+      // The allowlist reads the row as written (the scratch names, before the run's suffix).
+      const refused = grammar.statements.parse(row.stmt).flatMap(runnableProblems);
+      if (refused.length > 0) {
+        failures.push(
+          `${server} "${row.note}": the allowlist refuses it (${refused.join("; ")}): give it a parseOnly reason`,
+        );
+        continue;
+      }
+      for (const batch of [row.setup ?? []].flat()) {
+        const problems = grammar.statements.parse(batch).flatMap(runnableProblems);
+        if (problems.length > 0)
+          failures.push(`${server} "${row.note}": its setup is refused (${problems.join("; ")})`);
+      }
+      const source = prepare(row.stmt, secrets);
+      const tree = grammar.statements.parse(source);
+      const printed = printer.statements(tree);
+      const before = await runText(row, source);
+      const after = await runText(row, printed);
+      ran++;
+      for (const s of tree) counts.set(s.kind, (counts.get(s.kind) ?? 0) + 1);
+      const label = `${server} "${row.note}"`;
+      const shown = masked(printed, secrets);
+      if (before.setup.length > 0) failures.push(`${label}: its setup fails with ${before.setup}`);
+      else if (row.snapshot !== undefined) {
+        if (before.errors.length === 0)
+          failures.push(`${label}: runs, so its snapshot reason (${String(row.snapshot)}) is stale`);
+        else if (JSON.stringify(before.errors) !== JSON.stringify(after.errors))
+          failures.push(`${label}: fails with ${before.errors}; printed ${shown} fails with ${after.errors}`);
+      } else if (before.errors.length > 0) {
+        failures.push(`${label}: fails with ${before.errors} (give it a setup, or a snapshot reason)`);
+      } else if (after.errors.length > 0) {
+        failures.push(`${label}: printed ${shown} fails with ${after.errors}`);
+      } else if (before.snapshot !== after.snapshot) {
+        failures.push(
+          `${label}: the catalog differs from the printed form's: ${shown}\n  ${before.snapshot}\n  ${after.snapshot}`,
+        );
+      }
+    }
+    for (const kind of new Set([...FLOOR_KINDS, ...T8_KINDS])) {
+      if ((counts.get(kind) ?? 0) < OBJECTS_FLOOR)
+        failures.push(`${server}: only ${counts.get(kind) ?? 0} ${kind} rows ran`);
+    }
+    return { ran, failures: failures.map((f) => masked(f, secrets, runner)) };
+  } finally {
+    session?.close();
+    await sweep();
+    const left = await saQuery(
+      sa,
+      `SELECT name FROM sys.server_principals WHERE name = '${runner.name}' OR name LIKE ${scratchNames} UNION ALL SELECT name FROM sys.databases WHERE name = '${SCRATCH_DB}' OR name LIKE ${scratchNames}`,
+    );
+    sa.close();
+    expect(left.rows, "the objects check leaves nothing behind").toEqual([]);
+  }
+};
+
+/** The statement kinds T8 adds that the objects check runs (each to the floor). */
+const T8_KINDS = [
+  "createSchema",
+  "alterSchema",
+  "createType",
+  "createSequence",
+  "alterSequence",
+  "createSynonym",
+  "createDatabase",
+  "alterUser",
+  "createRole",
+  "createLogin",
+  "alterLogin",
+  "drop",
+];
+
+/** A query on a session opened by position: its rows, or a failed expectation naming the query. */
+const saQuery = async (session: Session, sql: string): Promise<{ rows: unknown[][] }> => {
+  const { rows, errors } = await session.query(sql);
+  expect(errors, sql).toEqual([]);
+  return { rows };
 };

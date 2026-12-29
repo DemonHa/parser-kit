@@ -1,6 +1,6 @@
 // T6's sources, shared by the printer's round trips (P1–P4), the parity
 // goldens, cross-mode.test.ts, format.test.ts and the oracle's PARSEONLY
-// pairs: DROP statements (objects), SET and USE (procedural), and whole
+// pairs: object statements (DROP, and T8's), SET and USE (procedural), and whole
 // scripts. Each family list is its printer cases, then every accepted `stmt`
 // row of objects-rows.ts / script-rows.ts that the parser reads under both
 // QUOTED_IDENTIFIER settings (a row read under ON alone goes to the `_ON_ONLY`
@@ -30,7 +30,7 @@ const onOnly = (cases: readonly string[], rows: readonly StmtRow[]) => [
   ...new Set([...cases, ...accepted(rows)].filter((text) => !readsUnder(["QUOTED_IDENTIFIER_OFF"], text))),
 ];
 
-/** DROP statements for the printer's layout and spellings, one or more per node kind. */
+/** Object statements (DROP, T6a; T8's) for the printer's layout and spellings, one or more per node kind. */
 export const OBJECT_PRINTER_CASES: readonly string[] = [
   "DROP TABLE t",
   "DROP TABLE IF EXISTS [dbo].[Orders], [dbo].[Order Details], db..t, .#t",
@@ -49,6 +49,70 @@ export const OBJECT_PRINTER_CASES: readonly string[] = [
   // Statements in a row, with no `;`.
   "DROP TABLE t DROP VIEW v DROP INDEX ix ON t SELECT 1",
   "DROP TABLE IF EXISTS dbo.a_table_with_a_long_name, dbo.another_table_with_a_long_name, dbo.and_a_third_one_too",
+  // T8: schemas, types, sequences, synonyms, databases, users, roles, logins and permissions.
+  "CREATE SCHEMA t8_s1 AUTHORIZATION t8_u1\nCREATE TABLE t (a int PRIMARY KEY, b nvarchar(40) NOT NULL)\nCREATE VIEW v AS SELECT a FROM t\nGRANT SELECT ON t TO t8_u2\nDENY DELETE ON t TO t8_u2\nREVOKE INSERT ON t FROM t8_u2",
+  "CREATE SCHEMA AUTHORIZATION [t8 u1]",
+  "CREATE SCHEMA [select]",
+  "ALTER SCHEMA t8_s1 TRANSFER OBJECT::dbo.t",
+  "ALTER SCHEMA [from] TRANSFER XML SCHEMA COLLECTION::dbo.x",
+  "ALTER SCHEMA t8_s1 TRANSFER [go]",
+  "DROP SCHEMA IF EXISTS [where]",
+  "CREATE TYPE dbo.[order id] FROM varchar(20) NOT NULL",
+  "CREATE TYPE t8_t FROM decimal(10, 2) NULL",
+  "CREATE TYPE t8_t FROM dbo.other",
+  "CREATE TYPE dbo.t8_lines AS TABLE (id int IDENTITY(1, 1) PRIMARY KEY NONCLUSTERED, sku varchar(20) NOT NULL, qty int DEFAULT 1 CHECK (qty > 0), total AS qty * 2, INDEX ix_sku (sku) INCLUDE (qty), UNIQUE (sku, qty)) WITH (MEMORY_OPTIMIZED = ON)",
+  "DROP TYPE IF EXISTS dbo.t8_t",
+  "CREATE SEQUENCE dbo.q AS bigint START WITH -5 INCREMENT BY 2 MINVALUE -10 MAXVALUE +1000 CYCLE CACHE 50",
+  "CREATE SEQUENCE q NO MINVALUE NO MAXVALUE NO CYCLE NO CACHE",
+  "CREATE SEQUENCE [1a] CACHE START WITH 1.5",
+  "ALTER SEQUENCE q RESTART WITH 7 INCREMENT BY 1 NO CACHE",
+  "ALTER SEQUENCE q RESTART",
+  "DROP SEQUENCE IF EXISTS q, dbo.[r s]",
+  "CREATE SYNONYM dbo.sy FOR [linked srv].db..[t]",
+  "CREATE SYNONYM [select] FOR #t",
+  "DROP SYNONYM IF EXISTS sy, dbo.sz",
+  "CREATE DATABASE [t8 d1] COLLATE Latin1_General_100_CI_AS_SC_UTF8",
+  "CREATE DATABASE t8_d1",
+  "DROP DATABASE IF EXISTS t8_d1, [t8 d2], audit",
+  "CREATE USER t8_u1 FOR LOGIN [t8 l1] WITH DEFAULT_SCHEMA = [t8 s1], DEFAULT_LANGUAGE = 1033",
+  "CREATE USER t8_u1 WITHOUT LOGIN WITH DEFAULT_SCHEMA = dbo, ALLOW_ENCRYPTED_VALUE_MODIFICATIONS = ON",
+  "CREATE USER t8_u1 WITH PASSWORD = N'pw', SID = 0x0102, DEFAULT_LANGUAGE = NONE",
+  "CREATE USER [d\\u] FROM CERTIFICATE c",
+  "CREATE USER t8_u1 FOR ASYMMETRIC KEY [k k]",
+  "CREATE USER t8_u1 FROM EXTERNAL PROVIDER",
+  "CREATE USER [go]",
+  "ALTER USER t8_u1 WITH NAME = [t8 u2], DEFAULT_SCHEMA = NULL, LOGIN = t8_l1, PASSWORD = 'pw' OLD_PASSWORD = 'pw'",
+  "DROP USER IF EXISTS [user]",
+  "CREATE ROLE t8_r1 AUTHORIZATION [t8 u1]",
+  "ALTER ROLE t8_r1 ADD MEMBER [d\\u]",
+  "ALTER ROLE t8_r1 DROP MEMBER t8_u1",
+  "ALTER ROLE [select] WITH NAME = [x y]",
+  "DROP ROLE IF EXISTS t8_r1",
+  "CREATE LOGIN t8_l1 WITH PASSWORD = 'pw' MUST_CHANGE, CHECK_EXPIRATION = ON, CHECK_POLICY = ON, DEFAULT_DATABASE = [t8 d1], DEFAULT_LANGUAGE = us_english",
+  "CREATE LOGIN t8_l1 WITH PASSWORD = 0x0200 HASHED, SID = 0x0A0B, CREDENTIAL = c",
+  "CREATE LOGIN [d\\u] FROM WINDOWS WITH DEFAULT_DATABASE = t8_d1",
+  "CREATE LOGIN t8_l1 FROM CERTIFICATE [c c] WITH CREDENTIAL = x",
+  "CREATE LOGIN t8_l1 FROM ASYMMETRIC KEY k",
+  "CREATE LOGIN t8_l1 FROM EXTERNAL PROVIDER",
+  "ALTER LOGIN t8_l1 ENABLE",
+  "ALTER LOGIN [d\\u] DISABLE",
+  "ALTER LOGIN t8_l1 WITH PASSWORD = 'pw' UNLOCK MUST_CHANGE, NAME = [t8 l2], NO CREDENTIAL",
+  "ALTER LOGIN t8_l1 ADD CREDENTIAL c",
+  "ALTER LOGIN t8_l1 DROP CREDENTIAL [c c]",
+  "DROP LOGIN [d\\u]",
+  "GRANT SELECT, INSERT, UPDATE (a, [b c]), REFERENCES ON dbo.t TO t8_u1, public, [t8 u2] WITH GRANT OPTION AS t8_r1",
+  "GRANT ALL PRIVILEGES ON t (a) TO t8_u1",
+  "GRANT ALL, SELECT ON t TO t8_u1",
+  "GRANT CREATE TABLE, VIEW DEFINITION, ALTER ANY USER TO t8_r1",
+  "GRANT CONTROL ON XML SCHEMA COLLECTION::dbo.x TO t8_u1",
+  "GRANT EXECUTE ON TYPE::dbo.t8_t TO [select]",
+  "GRANT IMPERSONATE ON LOGIN::[d\\u] TO t8_l1",
+  "DENY SELECT ON OBJECT::t (a) TO t8_u1 CASCADE AS t8_u2",
+  "DENY ALL TO t8_u1",
+  "REVOKE GRANT OPTION FOR SELECT ON SCHEMA::t8_s1 FROM t8_u1, t8_u2 CASCADE AS t8_r1",
+  "REVOKE VIEW DEFINITION TO t8_u1",
+  // Statements in a row, with no `;`.
+  "GRANT SELECT ON t TO t8_u1 DENY INSERT ON t TO t8_u1 REVOKE UPDATE ON t FROM t8_u1 CREATE ROLE t8_r1 DROP ROLE t8_r1",
 ];
 
 /** SET and USE statements for the printer's layout and spellings, one or more per node kind. */
@@ -105,7 +169,27 @@ export const MALFORMED_SCRIPT_STATEMENTS: readonly string[] = [
   "DROP INDEX t..ix",
   "DROP INDEX ix ON t WITH (FOO = 1)",
   "DROP INDEX t.ix WITH (ONLINE = ON)",
-  "DROP SCHEMA s",
+  "DROP AGGREGATE a",
+  "CREATE SCHEMA t8_s1 SELECT 1",
+  "SELECT 1 CREATE SCHEMA t8_s1",
+  "CREATE SCHEMA t8_s1 CREATE INDEX ix ON t (a)",
+  "CREATE TYPE t8_t AS TABLE (a int CONSTRAINT pk PRIMARY KEY)",
+  "CREATE TYPE t8_t AS TABLE (a int REFERENCES x (a))",
+  "CREATE TYPE t8_t EXTERNAL NAME a.b",
+  "CREATE SEQUENCE q START WITH 1 START WITH 2",
+  "ALTER SEQUENCE q AS int",
+  "CREATE DATABASE t8_d1 CONTAINMENT = PARTIAL",
+  "DROP DATABASE SCOPED CREDENTIAL c",
+  "CREATE SERVER ROLE r",
+  "ALTER TYPE t",
+  "DROP LOGIN IF EXISTS t8_l1",
+  "CREATE LOGIN t8_l1 WITH DEFAULT_DATABASE = master",
+  "CREATE LOGIN t8_l1 WITH PASSWORD = 0x01",
+  "GRANT FOO ON t TO t8_u1",
+  "GRANT SELECT ON XML SCHEMA COLLECTION::x TO t8_u1",
+  "GRANT CREATE SEQUENCE TO t8_u1",
+  "GRANT INSERT (a) ON t TO t8_u1",
+  "DENY SELECT ON t TO t8_u1 WITH GRANT OPTION",
   "DROP TRIGGER tr ON t",
   "SET NOCOUNT",
   "SET NOCOUNT TRUE",
@@ -137,9 +221,9 @@ export const MALFORMED_SCRIPTS: readonly string[] = [
   "SELECT 1\nexit\nSELECT 2",
 ];
 
-/** DROP statements every suite reads under both QUOTED_IDENTIFIER settings. */
+/** Object statements every suite reads under both QUOTED_IDENTIFIER settings. */
 export const OBJECT_STATEMENTS: readonly string[] = both(OBJECT_PRINTER_CASES, OBJECT_ROWS);
-/** DROP statements read under QUOTED_IDENTIFIER ON alone. */
+/** Object statements read under QUOTED_IDENTIFIER ON alone. */
 export const OBJECTS_ON_ONLY: readonly string[] = onOnly(OBJECT_PRINTER_CASES, OBJECT_ROWS);
 /** SET and USE statements every suite reads under both QUOTED_IDENTIFIER settings. */
 export const PROCEDURAL_STATEMENTS: readonly string[] = both(PROCEDURAL_PRINTER_CASES, SESSION_ROWS);

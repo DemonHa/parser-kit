@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
+import { startedEnv } from "../../../../scripts/sqlserver-oracle-env.mjs";
 import { batchOutcome } from "./oracle-session";
 
 const script = fileURLToPath(new URL("../../../../scripts/sqlserver-oracle.mjs", import.meta.url));
@@ -80,5 +81,15 @@ describe("a batch's outcome", () => {
     expect(() => batchOutcome(new Error("Timeout: Request failed to complete in 30000ms"), [])).toThrow(
       "the request failed without a server error: Timeout: Request failed to complete in 30000ms",
     );
+  });
+});
+
+describe("the environment scripts/sqlserver-oracle.mjs gives the containers it started", () => {
+  it("holds each server's URL and SQLSERVER_ORACLE_SECURITY=1, which lets the objects check run there", () => {
+    expect(startedEnv({ SQLSERVER_ORACLE_2022: "mssql://a", SQLSERVER_ORACLE_2019: "mssql://b" })).toEqual([
+      "SQLSERVER_ORACLE_2022=mssql://a",
+      "SQLSERVER_ORACLE_2019=mssql://b",
+      "SQLSERVER_ORACLE_SECURITY=1",
+    ]);
   });
 });

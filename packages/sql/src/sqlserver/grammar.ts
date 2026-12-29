@@ -263,8 +263,9 @@ export type SelectStmt = Select;
 /**
  * A statement: a query (SELECT, a set operation or a parenthesised query, T3a
  * and T5a), CREATE TABLE, ALTER TABLE and CREATE INDEX (T4, tables.ts), and
- * CREATE / ALTER VIEW (T5a, select.ts), DROP (T6, objects.ts), and SET and
- * USE (T6, procedural.ts).
+ * CREATE / ALTER VIEW (T5a, select.ts), DROP (T6, objects.ts), SET and USE
+ * (T6, procedural.ts), and T8's schemas, types, sequences, synonyms,
+ * databases, users, roles, logins and GRANT / DENY / REVOKE (objects.ts).
  */
 export type Stmt = Query | TableStmt | ViewStmt | ObjectStmt | ProceduralStmt;
 
@@ -282,6 +283,9 @@ export const STATEMENT_START: ReadonlySet<string> = new Set([
   "drop",
   "set",
   "use",
+  "grant",
+  "deny",
+  "revoke",
 ]);
 
 /**
@@ -1767,9 +1771,12 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
       isWord(ctx.peekAhead(2), "alter") &&
       isWord(ctx.peekAhead(3), "view"));
 
+  /** Whether CREATE SCHEMA starts at the cursor. */
+  const schemaAhead = (ctx: Ctx): boolean => isWord(ctx.peek(), "create") && isWord(ctx.peekAhead(1), "schema");
+
   // --- table statements (tables.ts) ---
 
-  const objects = objectRules();
+  const objects = objectRules({ dataType, view: (ctx) => queries.view(ctx) });
   const procedural = proceduralRules({ expression });
 
   const tables = tableRules({
@@ -1796,6 +1803,8 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
       const tok = ctx.peek();
       if (isWord(tok, "select", "with") || isPunc(tok, "(")) return queries.statementQuery(ctx);
       if (viewAhead(ctx)) return queries.view(ctx);
+      if (isWord(tok, "create", "alter") && objects.owns(ctx)) return objects.createOrAlter(ctx, tables);
+      if (isWord(tok, "grant", "deny", "revoke")) return objects.permission(ctx);
       if (isWord(tok, "create")) return tables.create(ctx);
       if (isWord(tok, "alter")) return tables.alter(ctx);
       if (isWord(tok, "drop")) return objects.drop(ctx, tables);
@@ -1873,14 +1882,22 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
       }
       // Error 111 on the servers (a check, made here): a view is first in its batch.
       if (viewAhead(ctx)) ctx.croak("CREATE VIEW and ALTER VIEW must be the first statement in their batch");
+      // Error 111 on the servers (a check, made here): CREATE SCHEMA is first in its batch.
+      if (schemaAhead(ctx)) ctx.croak("CREATE SCHEMA must be the first statement in its batch");
     }
     const value = statementRule.parse(ctx);
     state.count++;
     state.semicolon = false;
-    if (value.kind === "createView" || value.kind === "alterView") {
-      // 156 on the servers: nothing follows a view in its batch, not even after `;`.
+    if (value.kind === "createView" || value.kind === "alterView" || value.kind === "createSchema") {
+      // 156 on the servers: nothing follows a view or a schema in its batch, not even after `;`.
       while (eatPunc(ctx, ";")) state.semicolon = true;
-      if (!ctx.eof()) ctx.croak("CREATE VIEW and ALTER VIEW must be the only statement in their batch");
+      if (!ctx.eof()) {
+        ctx.croak(
+          value.kind === "createSchema"
+            ? "CREATE SCHEMA must be the only statement in its batch"
+            : "CREATE VIEW and ALTER VIEW must be the only statement in their batch",
+        );
+      }
       return value;
     }
     if (eatPunc(ctx, ";")) state.semicolon = true;

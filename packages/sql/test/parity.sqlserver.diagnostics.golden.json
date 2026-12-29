@@ -3894,13 +3894,397 @@
     "ast": []
   },
   {
-    "source": "DROP SCHEMA s",
+    "source": "DROP AGGREGATE a",
     "errors": [
       {
-        "message": "DROP SCHEMA is not supported yet (1:5)",
+        "message": "DROP AGGREGATE is not supported yet (1:5)",
         "end": {
           "row": 1,
-          "col": 11
+          "col": 14
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE SCHEMA t8_s1 SELECT 1",
+    "errors": [
+      {
+        "message": "CREATE SCHEMA must be the only statement in its batch (1:20)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 27
+                },
+                "end": {
+                  "row": 1,
+                  "col": 28
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 27
+              },
+              "end": {
+                "row": 1,
+                "col": 28
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 20
+          },
+          "end": {
+            "row": 1,
+            "col": 28
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT 1 CREATE SCHEMA t8_s1",
+    "errors": [
+      {
+        "message": "CREATE SCHEMA must be the first statement in its batch (1:9)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      },
+      {
+        "message": "Expected a statement but found \"schema\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 8
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE SCHEMA t8_s1 CREATE INDEX ix ON t (a)",
+    "errors": [
+      {
+        "message": "CREATE SCHEMA's elements are tables, views and permissions, not indexes (1:20)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "createIndex",
+        "name": "ix",
+        "table": [
+          "t"
+        ],
+        "columns": [
+          {
+            "name": "a"
+          }
+        ],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 20
+          },
+          "end": {
+            "row": 1,
+            "col": 44
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TYPE t8_t AS TABLE (a int CONSTRAINT pk PRIMARY KEY)",
+    "errors": [
+      {
+        "message": "A table type's constraints are unnamed (1:27)",
+        "end": {
+          "row": 1,
+          "col": 58
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TYPE t8_t AS TABLE (a int REFERENCES x (a))",
+    "errors": [
+      {
+        "message": "A table type's columns take no foreign key (1:27)",
+        "end": {
+          "row": 1,
+          "col": 49
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TYPE t8_t EXTERNAL NAME a.b",
+    "errors": [
+      {
+        "message": "CREATE TYPE … EXTERNAL NAME (CLR types) is not supported yet (1:17)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE SEQUENCE q START WITH 1 START WITH 2",
+    "errors": [
+      {
+        "message": "START is written once (1:31)",
+        "end": {
+          "row": 1,
+          "col": 43
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER SEQUENCE q AS int",
+    "errors": [
+      {
+        "message": "ALTER SEQUENCE takes no AS (1:17)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE DATABASE t8_d1 CONTAINMENT = PARTIAL",
+    "errors": [
+      {
+        "message": "CREATE DATABASE … CONTAINMENT is not supported yet (1:22)",
+        "end": {
+          "row": 1,
+          "col": 33
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "DROP DATABASE SCOPED CREDENTIAL c",
+    "errors": [
+      {
+        "message": "DROP DATABASE SCOPED CREDENTIAL is not supported yet (1:5)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE SERVER ROLE r",
+    "errors": [
+      {
+        "message": "CREATE SERVER ROLE is not supported yet (1:7)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER TYPE t",
+    "errors": [
+      {
+        "message": "Expected TABLE but found \"type\" (1:6)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "DROP LOGIN IF EXISTS t8_l1",
+    "errors": [
+      {
+        "message": "Expected a login name but found \"if\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE LOGIN t8_l1 WITH DEFAULT_DATABASE = master",
+    "errors": [
+      {
+        "message": "Expected PASSWORD but found \"default_database\" (1:24)",
+        "end": {
+          "row": 1,
+          "col": 40
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE LOGIN t8_l1 WITH PASSWORD = 0x01",
+    "errors": [
+      {
+        "message": "Expected HASHED but found end of input (1:39)",
+        "end": {
+          "row": 1,
+          "col": 39
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "GRANT FOO ON t TO t8_u1",
+    "errors": [
+      {
+        "message": "FOO is not a permission (1:6)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "GRANT SELECT ON XML SCHEMA COLLECTION::x TO t8_u1",
+    "errors": [
+      {
+        "message": "SELECT doesn't apply to the class XML SCHEMA COLLECTION (1:6)",
+        "end": {
+          "row": 1,
+          "col": 43
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "GRANT CREATE SEQUENCE TO t8_u1",
+    "errors": [
+      {
+        "message": "CREATE SEQUENCE needs ON (1:6)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "GRANT INSERT (a) ON t TO t8_u1",
+    "errors": [
+      {
+        "message": "INSERT takes no columns (1:6)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "DENY SELECT ON t TO t8_u1 WITH GRANT OPTION",
+    "errors": [
+      {
+        "message": "Expected \";\" or the next statement but found \"with\" (1:26)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      },
+      {
+        "message": "OPTION is not a permission (1:37)",
+        "end": {
+          "row": 1,
+          "col": 43
         }
       }
     ],

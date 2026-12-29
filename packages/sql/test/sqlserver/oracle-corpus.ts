@@ -17,6 +17,7 @@ import { COMMAND_LINE } from "../../src/sqlserver/script";
 import { EXPRESSION_ROWS } from "./expression-rows";
 import { LEXER_ROWS } from "./lexer-rows";
 import { OBJECT_ROWS } from "./objects-rows";
+import { permissionRows } from "./permission-rows";
 import { QUERY_TAIL_ROWS } from "./query-tail-rows";
 import { SCRIPT_ROWS, SESSION_ROWS } from "./script-rows";
 import { SELECT_ROWS, SUBQUERY_EXPRS } from "./select-rows";
@@ -112,18 +113,31 @@ export interface CondRow extends ParsedRow {
 export interface StmtRow extends ParsedRow {
   stmt: string;
   /**
-   * For the catalog-snapshot check (table rows): batches run in the scratch
-   * database before the statement, never under PARSEONLY (so they aren't part
-   * of the row's golden key). `{db}` is the scratch database's name and
-   * `{path}` the server's default data path.
+   * For the catalog-snapshot check (table and object rows): batches run in the
+   * scratch database before the statement, never under PARSEONLY (so they
+   * aren't part of the row's golden key). `{db}` is the scratch database's name
+   * and `{path}` the server's default data path (table rows).
    */
   setup?: string | string[];
   /**
-   * Why the catalog-snapshot check doesn't create this row's tables (for every
-   * mode, or per mode): then the source and its printed form must fail alike.
-   * `"FILESTREAM"` is the parse-only list (SQL Server on Linux has no FILESTREAM).
+   * Why the catalog-snapshot check (table and object rows) doesn't create this
+   * row's objects (for every mode, or per mode), the servers' error number
+   * first: then the source and its printed form must fail alike.
+   * `"FILESTREAM"` is the table rows' parse-only list (SQL Server on Linux has
+   * no FILESTREAM).
    */
   snapshot?: string | Partial<Record<OracleMode, string>>;
+  /**
+   * Why an object row (objects-rows.ts's T8_ROWS) is never executed: it is
+   * sent under PARSEONLY only. A reason, not an answer ("never sent" differs
+   * from `snapshot`'s "runs and fails alike").
+   */
+  parseOnly?: string;
+  /**
+   * An object row needs a fresh scratch database with a memory-optimized
+   * filegroup, made by the oracle's own session before the row.
+   */
+  fresh?: "memory-optimized";
 }
 
 /**
@@ -282,6 +296,7 @@ export const ORACLE_ROWS: OracleRow[] = [
   ...SUBQUERY_EXPRS,
   ...QUERY_TAIL_ROWS,
   ...OBJECT_ROWS,
+  ...permissionRows(),
   ...SESSION_ROWS,
   ...SCRIPT_ROWS,
 ];

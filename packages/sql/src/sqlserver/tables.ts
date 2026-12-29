@@ -321,7 +321,7 @@ const STRETCH: OptionSpec = { later: "REMOTE_DATA_ARCHIVE (Stretch Database)" };
  * CREATE TABLE's own options (`WITH (…)` after the table): the servers refuse
  * any other name (102). Each says what its value takes.
  */
-const TABLE_OPTIONS: Readonly<Record<string, OptionSpec>> = {
+export const TABLE_OPTIONS: Readonly<Record<string, OptionSpec>> = {
   data_compression: { words: ["none", "row", "page", "columnstore", "columnstore_archive"], partitions: true },
   xml_compression: { words: ON_OFF, partitions: true },
   system_versioning: { ...VERSIONING, once: true },
@@ -544,6 +544,8 @@ export interface TableRules {
   tableName(ctx: Ctx, what?: string): string[];
   /** `WITH (options)` of a fixed list, when it stands here, else no options. */
   withList(ctx: Ctx, specs: Readonly<Record<string, OptionSpec>>): Option[];
+  /** One item of a CREATE TABLE list, for a table type (objects.ts). */
+  tableItem(ctx: Ctx): TableItem;
 }
 
 export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRules => {
@@ -1374,20 +1376,8 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
   };
 
   // CREATE / ALTER VIEW are select.ts's (grammar.ts sends them there first).
-  const KINDS_LATER = [
-    "procedure",
-    "proc",
-    "function",
-    "trigger",
-    "schema",
-    "type",
-    "sequence",
-    "synonym",
-    "database",
-    "user",
-    "role",
-    "login",
-  ];
+  // T8's kinds are objects.ts's (grammar.ts sends them there first).
+  const KINDS_LATER = ["procedure", "proc", "function", "trigger"];
 
   const create = (ctx: Ctx): TableStmt => {
     const start = ctx.position();
@@ -1567,5 +1557,11 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
     return { kind: "alterTable", name, action, span: ctx.spanFrom(start) };
   };
 
-  return { create, alter, tableName, withList: (ctx, specs) => withList(ctx, specs) };
+  return {
+    create,
+    alter,
+    tableName,
+    withList: (ctx, specs) => withList(ctx, specs),
+    tableItem: (ctx) => tableItem(ctx, false),
+  };
 };
