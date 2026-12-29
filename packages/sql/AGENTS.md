@@ -55,7 +55,12 @@ internals and grammar-authoring gotchas.
     of its own (`` @@global.`x` `` is `sysvar global.` then `qident x`), so the
     grammar sees where each part starts; `readSysVarParts` (`tokens.ts`) reads a
     `@@` variable's scope and one or two parts for expressions (GLOBAL, SESSION
-    and LOCAL are scopes there) and SET (PERSIST and PERSIST_ONLY too).
+    and LOCAL are scopes there) and SET (PERSIST and PERSIST_ONLY too), each part
+    as written (a backticked one may hold dots, or be empty). A word that a `.`
+    and a name character touch is a name to MySQL's scanner, never a keyword
+    (`select.t`; `select .t` and ``select.`t` `` keep the keyword): the lexer
+    types it `dotname`, which the tool lexer hands on as `ident` and the parse
+    stream as a `qident` as written (a character-set introducer stays one).
   - `modes.ts` maps sql_mode names to the five that change parsing (ANSI_QUOTES,
     NO_BACKSLASH_ESCAPES, PIPES_AS_CONCAT, HIGH_NOT_PRECEDENCE, IGNORE_SPACE:
     without it, a space-sensitive builtin followed by a space before `(` is a
@@ -77,8 +82,22 @@ internals and grammar-authoring gotchas.
     now(a) …` are syntax errors, while a comment, a space (without
     IGNORE_SPACE) or a dot before the word makes it a name. Its expression rules follow
     `sql_yacc.yy`'s layers, so constructs appear only where the server allows
-    them; the upper layers are short climbing loops to keep deep nesting off
-    the stack's limit.
+    them; the upper layers are short climbing loops to keep deep nesting off the
+    stack's limit. Every name that `(` may follow refuses a function word there
+    through `functionTokenAt` / `nameBeforeParen` (`tokens.ts`) and
+    `tableBeforeParen` (`select.ts`): CREATE TABLE's and CREATE INDEX's table,
+    key and index names, REFERENCES, a key part before its length, CTE names,
+    derived tables' aliases, INSERT's and LOAD's table, the row alias, CALL. A
+    keyword in both versions' lists is never MySQL's IDENT_sys, so one-part and
+    unquoted it is a call only where MySQL has a form: `CALLABLE_KEYWORDS`
+    (probed for every keyword), the reserved `RESERVED_CALLS` and the forms;
+    `status(1)` is the name `status` and a syntax error at `(` (`callableName`;
+    the printer backticks such a call). CHARACTER( is CHAR's form, and
+    SQL_TSI_<unit>( takes <unit>'s arity. INTERVAL( is the function when a scan
+    finds a comma at its own depth before its `)` and no query in it
+    (`intervalFunctionAhead`), not by a trial parse: nested INTERVAL( costs at
+    most the text's length times its nesting depth (a timing guard in
+    `expression.test.ts`).
   - `tables.ts`: CREATE TABLE (types, column attributes, generated columns,
     keys, foreign keys, CHECK, table options, partitioning, LIKE) and CREATE
     INDEX, with their types, built by `grammar.ts` over its expression rules.
@@ -146,15 +165,17 @@ internals and grammar-authoring gotchas.
     MySQL's lexer reads as one token folds (DESCRIBE is EXPLAIN, SCHEMA is
     DATABASE, SCHEMAS is DATABASES, FIELDS is COLUMNS, CHAR SET is CHARACTER
     SET), and CHARSET folds to CHARACTER SET, as in M5's and M6a's statements.
-    SET's bare variable name follows the name rule less GLOBAL, LOCAL,
-    SESSION, PERSIST, PERSIST_ONLY and NAMES (and PASSWORD first, which leads
-    SET PASSWORD); GLOBAL, SESSION and LOCAL are never the first of two parts,
-    backticked or not. EXPLAIN reads a table (DESCRIBE's form) unless an option
-    or a reserved statement word follows it: `EXPLAIN do` and `EXPLAIN format`
-    name tables. SET PASSWORD, ROLE, DEFAULT ROLE and RESOURCE GROUP, and DROP
-    other than DROP PREPARE, wait for M7. A user (SHOW GRANTS FOR, SHOW CREATE
-    USER) is `CURRENT_USER [()]` or a name or string, `string` keeping which,
-    and its host the user-variable token that follows.
+    SET's bare variable name follows the name rule less GLOBAL, LOCAL, SESSION,
+    PERSIST, PERSIST_ONLY and NAMES (and PASSWORD first, which leads SET
+    PASSWORD); GLOBAL, SESSION and LOCAL are never the first of two parts,
+    backticked or not; PERSIST and PERSIST_ONLY not as the keyword (`SET persist
+    .x`), though a backticked one or one touching its dot is a part (`SET
+    persist.x`). EXPLAIN reads a table (DESCRIBE's form) unless an option or a
+    reserved statement word follows it: `EXPLAIN do` and `EXPLAIN format` name
+    tables. SET PASSWORD, ROLE, DEFAULT ROLE and RESOURCE GROUP, and DROP other
+    than DROP PREPARE, wait for M7. A user (SHOW GRANTS FOR, SHOW CREATE USER)
+    is `CURRENT_USER [()]` or a name or string, `string` keeping which, and its
+    host the user-variable token that follows.
   - `print/`: `createMysqlPrinter(modes)` prints a mode-neutral tree for its own
     mode set: `expr`, `stmt` and `statements` (with `semicolons`). `levels.ts` is
     the layer ladder its parentheses (and the test generator) follow;
@@ -166,10 +187,12 @@ internals and grammar-authoring gotchas.
     written without AS); `dml.ts` the DML family, which prints the spellings
     the tree keeps and takes queries, references and items from the query
     family; `session.ts` the session family, which prints the spellings the
-    tree keeps, a `@@` variable's plain parts bare (a scope word first, with no
-    scope, backticked) and an EXPLAIN statement through the other families;
+    tree keeps and an EXPLAIN statement through the other families;
     `names.ts` quotes names (always backticked, so a function word
-    before `(` reads back as a name).
+    before `(` reads back as a name) and holds `atParts`, which prints a `@@`
+    variable's parts for SET and expressions alike: a plain part bare, and a
+    part holding a dot, an empty one or a scope word first with no scope
+    backticked (SET passes its five scopes, an expression its three).
 
   `test/mysql/` holds its tests: `lexer.test.ts`, `lexer-cases.ts` and
   `lexer-reference.test.ts` (the lexer on the published core 0.3.1);
@@ -189,7 +212,9 @@ internals and grammar-authoring gotchas.
   `query-rows.ts` queries, `dml-rows.ts` DML and `session-rows.ts` session
   statements (`stmt` rows, sent as written; `setVariableKeywordRows` sends
   every keyword as SET's variable name, `REAL_VARIABLE_KEYWORDS` naming the
-  ones that are real variables). `oracle.test.ts` asks MySQL 8.4 and 8.0 about
+  ones that are real variables, and `callKeywordRows` (`expression-rows.ts`)
+  every keyword as a one-part call, at `CALLABLE_KEYWORD_ARGS`'s arguments for
+  the ones MySQL calls). `oracle.test.ts` asks MySQL 8.4 and 8.0 about
   each (`pnpm oracle:mysql`) and pins the answers in `acceptance.golden.json`
   and the servers' lists in `server-lists.golden.json`. A digest failure is
   classed through a server-side PREPARE: `rejected` (a syntax error, 1064 or
@@ -229,9 +254,11 @@ internals and grammar-authoring gotchas.
   them; §5.1 has a card per PR). What a later slice needs from it is repeated
   here or in the code. SQLite 3.55 is the target, and what 3.39 accepts parses
   too (the union rule: a form either engine accepts parses). So far: the
-  lexer, the engine oracle, the expression grammar and printer, and the DDL
+  lexer, the engine oracle, the expression grammar and printer, the DDL
   (L4: CREATE TABLE, CREATE INDEX, CREATE VIRTUAL TABLE, ALTER TABLE, DROP
-  TABLE / INDEX).
+  TABLE / INDEX), and the session statements (L7: PRAGMA, transactions and
+  savepoints, ATTACH / DETACH, VACUUM, ANALYZE, REINDEX, EXPLAIN [QUERY
+  PLAN]).
   - `lexer.ts` follows `tokenize.c`, checked against the engine: `"…"`,
     `` `…` `` and `[…]` names (`qident`; `[…]` ends at the first `]`),
     `'…'` strings with `''` only, `x'…'` blobs, numbers with `_` separators
@@ -262,9 +289,14 @@ internals and grammar-authoring gotchas.
   - `grammar.ts`: `createSqliteGrammar()` (no modes; built once) gives the
     `expression` root (one expression, the whole input), the `expr` rule, and
     the statement roots: `statement` (one statement, an optional `;`, the
-    end) and `statements` (`;`-separated, empty ones skipped). Each statement
-    is read inside its own pending checks, which are raised before the next
-    statement is read (SQLite prepares one at a time). One
+    end) and `statements` (`;`-separated, empty ones skipped), over the
+    `Statement` union (tables.ts's `Stmt`, session.ts's `SessionStmt`; each
+    statement slice adds its type there). One dispatch (`oneStatement`'s
+    `dispatch`) sends a statement to its slice by its first word (the session
+    words to session.ts, the rest to tables.ts); EXPLAIN reads its statement
+    through the same dispatch, so every later statement kind works under it.
+    Each statement is read inside its own pending checks, which are raised
+    before the next statement is read (SQLite prepares one at a time). One
     precedence-climbing loop over `BP`, the binding powers of `parse.y`'s `%left`/`%right` table (OR, AND, NOT,
     equality incl. IS/LIKE/BETWEEN/IN/ISNULL, comparison, bit, additive,
     multiplicative, `||`/`->`, COLLATE, prefix `- + ~`), hand-written so
@@ -334,6 +366,24 @@ internals and grammar-authoring gotchas.
     resolution stay `invalid`. Precedent for L5 (`parameters are not allowed
     in views`) and L6 (`trigger cannot use variables`): the same kind of rule,
     for those slices to decide on the same test.
+  - `session.ts` (L7): PRAGMA, BEGIN / COMMIT / END / ROLLBACK, SAVEPOINT,
+    RELEASE, ATTACH, DETACH, VACUUM, ANALYZE, REINDEX and the EXPLAIN [QUERY
+    PLAN] prefix (`SessionStmt`). Names are `nm` (the `column` list) except two
+    slots of their own: a PRAGMA value (`nmnum`: also ON, DELETE and DEFAULT;
+    position `pragma_value`) and the name right after RELEASE or ROLLBACK TO
+    (SAVEPOINT is the keyword there; position `release`). A PRAGMA number is an
+    INTEGER or FLOAT token only, its sign kept apart (`- 1` is `-1`): a
+    digit-separated one is a QNUMBER, which only expressions take (3.55 says
+    `near "1_000"`, 3.39's tokenizer refuses it). ATTACH and DETACH take
+    expressions (a bare name there is read as a string after the parse). An
+    optional keyword is taken as soon as it's seen, as Lemon shifts it:
+    `release savepoint` and `rollback to savepoint` are incomplete, `attach
+    database as x` fails at `as`, a transaction name comes only after
+    TRANSACTION and can't be TO. EXPLAIN comes once. The sweep (both engines,
+    every form and name slot) found no check raised while SQLite parses these
+    statements: every refusal is a syntax error, and what SQLite reports after
+    the parse (`unknown database x`, `no such table: x`, `unable to identify
+    the object to be reindexed`, a name ATTACH resolves) is `invalid`.
   - **Quotes are kept** (the `Expr` names' `quotes`, a call's or collation's
     `quote`): with DQS on (the default build, and 3.39 here) an unknown
     `"x"` falls back to the string `'x'` while `x`, `[x]` and `` `x` `` are
@@ -345,7 +395,11 @@ internals and grammar-authoring gotchas.
     `print/tables.ts` for the DDL: a table's elements one per line when it
     doesn't fit, spellings kept: TEMP or TEMPORARY, COLUMN, a missing comma,
     module arguments as written; a built DEFAULT that isn't a literal, a signed
-    literal or a word is parenthesised), keywords
+    literal or a word is parenthesised; `print/session.ts` for the session
+    statements: one line, spellings kept (`=` / `==` / `(…)`, a PRAGMA sign,
+    COMMIT or END, TRANSACTION, SAVEPOINT, DATABASE, a BEGIN mode), ATTACH's
+    and DETACH's first expression parenthesised when, with no DATABASE, its
+    first printed token would be a bare `database`), keywords
     upper case, spellings as written (`==`/`=`, `!=`/`<>`, ISNULL/NOTNULL/NOT
     NULL, DISTINCT/ALL, ASC/DESC, number and parameter text). `levels.ts`
     holds each node's head (its top operator's binding power) and tail (how
@@ -380,7 +434,10 @@ internals and grammar-authoring gotchas.
     CREATE TABLE and the like: the column list and IF), `altered` (right after
     ALTER TABLE … ADD and the like: and COLUMN) and `default` (a DEFAULT
     word: the column list and JOIN_KW, not NULL; the printer's set adds NULL
-    and CURRENT_* by hand, which the probe prepares as literals). Every other
+    and CURRENT_* by hand, which the probe prepares as literals). L7 added
+    `pragma_value` (`pragma x = <word>`: the column list less ON, DELETE and
+    DEFAULT) and `release` (`release <word>`: the column list and SAVEPOINT);
+    the other session slots read `column`, ATTACH's and DETACH's `expr`. Every other
     DDL slot reads `column`, `type`, `collation` or `expr`. Later slices add
     positions (table alias, pragma, …) to `POSITIONS` in `oracle.test.ts`; a
     position not yet recorded quotes on the strictest recorded list.
@@ -402,8 +459,15 @@ internals and grammar-authoring gotchas.
   are appended by `expression-print.test.ts`, the one writer of each parity
   golden), `quoting.test.ts` (built names in every DDL position),
   `schema-normalise.test.ts`, `property.test.ts`'s DDL R1 over
-  `table-arbitraries.ts`; the coverage battery `test/sqlite-coverage.ts`
-  (tables and indexes, virtual tables, ALTER/DROP); and the engine oracle:
+  `table-arbitraries.ts`; `session.test.ts` (session trees and refusals,
+  the session rows' rules: a PRAGMA first, no process-wide pragma, and the
+  tripwire for `PENDING_L5` / `PENDING_L6`), `session-print.test.ts` (P1–P4
+  over `session-corpus.ts`, the family golden
+  `test/stringify.sqlite.session.golden.sql`, built names in every session
+  slot, the NotPrintable guards), `property.test.ts`'s session R1 over
+  `session-arbitraries.ts`; the coverage battery `test/sqlite-coverage.ts`
+  (tables and indexes, virtual tables, ALTER/DROP, pragmas and session); and
+  the engine oracle:
   - **Engines.** SQLite 3.55.0 (`@sqlite.org/sqlite-wasm` 3.55.0-build1, DQS=0
     compiled in, `ENABLE_UNKNOWN_SQL_FUNCTION`, which acts only under
     `EXPLAIN`) and 3.39.3 (`sql.js` 1.8.0: DQS on, no FTS5, no error offset;
@@ -444,9 +508,25 @@ internals and grammar-authoring gotchas.
     index expressions and WHEREs, each column's collation), and every stored
     table and index statement must parse. A run-time error (an unknown module,
     a STORED column added) must be the same for both forms. Conflict clauses,
-    constraint names and deferrability no pragma shows are held by P2. These
-    are the only steps that run statements. A row with `unprinted` (why) is
-    left out of the round trips and check 3: two STRICT types only 3.39
+    constraint names and deferrability no pragma shows are held by P2. Check 3
+    leaves out session statements by the parsed tree's kind (the text's kind
+    strips EXPLAIN) and runs an EXPLAIN of one DDL statement on its statement
+    alone. Check 1 for the session rows (`session-rows.ts`, L7) compiles every
+    statement the parser reads (`accepted` or `invalid`) and its printed form
+    (widths 80 and 1), statement by statement, and an EXPLAIN's statement on
+    its own (with QUERY PLAN, its plan rows too): the same bytecode, or the
+    same error; a row with a PRAGMA on fresh connections, the others on one
+    connection per engine. The PRAGMA read-back runs each accepted PRAGMA
+    row's pragmas and their printed forms on fresh connections, then reads
+    each pragma back: the same rows and errors. A row that reads back nothing
+    (an unknown pragma, the probe for the grammar's value forms; a setter with
+    no getter) says why in its `readback`, and the check fails on one that
+    doesn't, so every value spelling is also a row on a pragma with a value
+    (`user_version`, `cache_size`, `foreign_keys`, `journal_mode`, …). No row
+    names a pragma that changes process-wide state (`BANNED_PRAGMAS`). These
+    checks and the constant evaluation (on the shared connection, which a
+    constant SELECT leaves as it was) are the only steps that run statements.
+    A row with `unprinted` (why) is left out of the round trips and check 3: two STRICT types only 3.39
     passes, by its text trim of a trailing `always` / `generated`, which reads
     the spacing printing changes. A `stmt` row's `expect` follows
     the union rule over the engines that didn't stop (`stopped`), and

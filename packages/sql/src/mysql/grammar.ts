@@ -33,6 +33,7 @@ import {
   type Span,
 } from "@parser-kit/core";
 import { type Delete, type DmlStmt, dmlRules, type Insert, type Update } from "./dml";
+import { KEYWORDS_BOTH } from "./keywords";
 import { createMysqlLexer, followsComment, type MysqlTokenType, rawName } from "./lexer";
 import { lexFlags, type MysqlMode, modeKey, parsingModes } from "./modes";
 import { continuesQuery, type Over, type Query, type QueryRules, queryRules, startsQuery } from "./select";
@@ -88,7 +89,13 @@ export type Expr =
   | { kind: "temporal"; type: "date" | "time" | "timestamp"; value: string; odbc?: true; span: Span }
   | { kind: "param"; span: Span }
   | { kind: "userVar"; name: string; span: Span }
-  | { kind: "sysVar"; scope?: "global" | "session" | "local" | "persist" | "persist_only"; name: string; span: Span }
+  | {
+      kind: "sysVar";
+      scope?: "global" | "session" | "local" | "persist" | "persist_only";
+      /** One or two parts, each as written (a backticked part may hold dots, or be empty). */
+      name: string[];
+      span: Span;
+    }
   | { kind: "assign"; target: string; value: Expr; span: Span }
   | { kind: "binary"; op: string; left: Expr; right: Expr; span: Span }
   | { kind: "unary"; op: "-" | "+" | "~" | "!" | "not"; operand: Expr; span: Span }
@@ -165,7 +172,14 @@ export type Expr =
   | { kind: "dateAdd"; name: "date_add" | "date_sub" | "adddate" | "subdate"; date: Expr; interval: Expr; span: Span }
   | { kind: "timestampAdd"; name: "timestampadd" | "timestampdiff"; unit: string; a: Expr; b: Expr; span: Span }
   | { kind: "getFormat"; type: "date" | "time" | "datetime" | "timestamp"; format: Expr; span: Span }
-  | { kind: "weightString"; expr: Expr; as?: { type: "char" | "binary"; length: string }; span: Span }
+  | {
+      kind: "weightString";
+      expr: Expr;
+      as?: { type: "char" | "binary"; length: string };
+      /** The older form's three numbers: `WEIGHT_STRING(s, n, n, n)`. */
+      levels?: [string, string, string];
+      span: Span;
+    }
   | { kind: "match"; columns: Expr[]; against: Expr; modifier?: string; span: Span }
   | { kind: "valuesOf"; name: "values" | "default"; column: Expr; span: Span };
 
@@ -300,6 +314,70 @@ export const RESERVED_CALLS: ReadonlySet<string> = new Set([
  * reads back as the same plain call.
  */
 export const CALL_FALLBACK: ReadonlySet<string> = new Set(["adddate", "interval", "subdate", "substr", "substring"]);
+
+/**
+ * The non-reserved keywords, in both versions' lists, that MySQL calls: a keyword is never MySQL's
+ * IDENT_sys, so it names no stored function, and one-part and unquoted it is a call only where
+ * MySQL has a form for it. Found by sending every keyword to both servers as `SELECT 0, <kw>(…) AS
+ * v` with 0 to 4 numbers, and the refused ones again with strings and columns (JSON_VALUE needs a
+ * string path). `callKeywordRows` (test/mysql/expression-rows.ts) pins each keyword's answer.
+ * Reserved words are called through `RESERVED_CALLS` and the forms; words only one version lists are
+ * the other's IDENT_sys, so they stay callable.
+ */
+export const CALLABLE_KEYWORDS: ReadonlySet<string> = new Set([
+  "ascii",
+  "avg",
+  "charset",
+  "coalesce",
+  "collation",
+  "date",
+  "day",
+  "format",
+  "geomcollection",
+  "geometrycollection",
+  "hour",
+  "json_value",
+  "linestring",
+  "microsecond",
+  "minute",
+  "month",
+  "multilinestring",
+  "multipoint",
+  "multipolygon",
+  "point",
+  "polygon",
+  "quarter",
+  "reverse",
+  "row_count",
+  "second",
+  "sql_tsi_day",
+  "sql_tsi_hour",
+  "sql_tsi_minute",
+  "sql_tsi_month",
+  "sql_tsi_quarter",
+  "sql_tsi_second",
+  "sql_tsi_week",
+  "sql_tsi_year",
+  "time",
+  "timestamp",
+  "truncate",
+  "user",
+  "week",
+  "weight_string",
+  "year",
+]);
+
+/** Whether a one-part, unquoted name before `(` is a call: no keyword, or one MySQL calls. */
+export const callableName = (name: string): boolean =>
+  !KEYWORDS_BOTH.has(name.toUpperCase()) || CALLABLE_KEYWORDS.has(name.toLowerCase());
+
+/** A call's arity, by name: SQL_TSI_<unit> is MySQL's lexer alias of <unit>, and takes its arguments. */
+const arityOf = (name: string): readonly [number, number] | undefined => {
+  const word = name.toLowerCase();
+  // Only the unit keywords alias: another name so spelled is a stored function (`sql_tsi_if(1)`).
+  const alias = word.startsWith("sql_tsi_") && CALLABLE_KEYWORDS.has(word);
+  return CALL_ARITY[alias ? word.slice("sql_tsi_".length) : word];
+};
 
 /**
  * Keyword calls with a fixed number of arguments, unquoted: MySQL's grammar
@@ -475,6 +553,7 @@ export const CALL_FORMS: ReadonlySet<string> = new Set([
   "case",
   "cast",
   "char",
+  "character",
   "convert",
   "date_add",
   "date_sub",
@@ -817,14 +896,13 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
       lastQuoted = ctx.peek()?.type === "qident";
       parts.push(readPartAfterDot(ctx));
     }
-    if (isPunc(ctx.peek(), "(")) {
+    // A keyword MySQL doesn't call is a name here, `(` after it a syntax error (`status(1)`).
+    if (isPunc(ctx.peek(), "(") && (parts.length > 1 || lastQuoted || callableName(parts[0]!))) {
       if (parts.length > 2) return ctx.croak("A function name has at most two parts", start, ctx.position());
       ctx.next();
       const args = isPunc(ctx.peek(), ")") ? [] : exprList(ctx);
       expectPunc(ctx, ")");
-      if (parts.length === 1 && !lastQuoted) {
-        checkArity(ctx, start, parts[0]!, args.length, CALL_ARITY[parts[0]!.toLowerCase()]);
-      }
+      if (parts.length === 1 && !lastQuoted) checkArity(ctx, start, parts[0]!, args.length, arityOf(parts[0]!));
       noWindow(ctx);
       return {
         kind: "call",
@@ -974,8 +1052,7 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
       if (paren) {
         // INTERVAL(n, n1, …), the function, takes two or more arguments; else
         // the parenthesis opens an INTERVAL expression's value.
-        const call = ctx.tryParse(intervalFunction);
-        if (call !== null) return call;
+        if (intervalFunctionAhead(ctx)) return intervalFunction.parse(ctx);
       }
       return leadingInterval(ctx);
     }
@@ -1032,6 +1109,8 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
         expectPunc(ctx, ")");
         return { kind: "convert", expr: value, type, span: ctx.spanFrom(start) };
       }
+      // CHARACTER is MySQL's lexer alias of CHAR: `CHARACTER(65)` is CHAR's form.
+      case "character":
       case "char": {
         ctx.next();
         expectPunc(ctx, "(");
@@ -1115,7 +1194,7 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
         expectPunc(ctx, ",");
         // ADDDATE(d, n), and ADDDATE(d, INTERVAL(n, n1, …)) with the INTERVAL() function, are plain calls.
         const intervalNext =
-          isWord(ctx.peek(), "interval") && !(isPunc(ctx.peekAhead(1), "(") && isIntervalFunction(ctx));
+          isWord(ctx.peek(), "interval") && !(isPunc(ctx.peekAhead(1), "(") && intervalFunctionAhead(ctx));
         if ((word === "adddate" || word === "subdate") && !intervalNext) {
           const args = [date, ...exprList(ctx)];
           expectPunc(ctx, ")");
@@ -1168,8 +1247,23 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
           as = { type: typeTok.value as "char" | "binary", length: readNumber(ctx) };
           expectPunc(ctx, ")");
         }
+        // The older form: `WEIGHT_STRING(s, n, n, n)`, three numbers.
+        let levels: [string, string, string] | undefined;
+        if (as === undefined && eatPunc(ctx, ",")) {
+          const first = readNumber(ctx);
+          expectPunc(ctx, ",");
+          const second = readNumber(ctx);
+          expectPunc(ctx, ",");
+          levels = [first, second, readNumber(ctx)];
+        }
         expectPunc(ctx, ")");
-        return { kind: "weightString", expr: value, ...(as !== undefined && { as }), span: ctx.spanFrom(start) };
+        return {
+          kind: "weightString",
+          expr: value,
+          ...(as !== undefined && { as }),
+          ...(levels !== undefined && { levels }),
+          span: ctx.spanFrom(start),
+        };
       }
       case "match": {
         ctx.next();
@@ -1210,24 +1304,30 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
   };
 
   /**
-   * Whether `INTERVAL(n, n1, …)`, the function, comes next, read without
-   * consuming: the probe reads the call, notes it, and then always fails, so
-   * tryParse rolls back.
+   * Whether `INTERVAL(n, n1, …)`, the function, comes next (the cursor on INTERVAL, `(` after it):
+   * a comma at the parenthesis's own depth before its `)`, unless the parenthesis holds a query
+   * (a query word right after it, or a set operation, ORDER BY, LIMIT or locking at that depth
+   * first: `INTERVAL ((SELECT 1) UNION SELECT 2, 3) DAY`). Otherwise the parenthesis opens an
+   * INTERVAL value. A scan, not a trial parse: parsing each level twice made nested INTERVAL(
+   * exponential (SECURITY.md); each scan reads its own parenthesis's tokens, so a parse costs at
+   * most its length times the INTERVAL( nesting depth.
    */
-  let intervalFunctionAhead = false;
-  const intervalFunctionProbe = makeRule<never, MysqlTokenType>({
-    parse: (ctx) => {
-      intervalFunction.parse(ctx);
-      intervalFunctionAhead = true;
-      return ctx.croak("(probe)");
-    },
-    first: () => [{ type: "ident", value: "interval" }],
-    expected: () => "INTERVAL",
-  });
-  const isIntervalFunction = (ctx: Ctx): boolean => {
-    intervalFunctionAhead = false;
-    ctx.tryParse(intervalFunctionProbe);
-    return intervalFunctionAhead;
+  const intervalFunctionAhead = (ctx: Ctx): boolean => {
+    if (startsQuery(ctx.peekAhead(2), ctx.peekAhead(3))) return false;
+    let depth = 0;
+    for (let i = 2; ; i++) {
+      const tok = ctx.peekAhead(i);
+      if (tok === null) return false;
+      if (isPunc(tok, "(")) depth++;
+      else if (isPunc(tok, ")")) {
+        if (depth === 0) return false;
+        depth--;
+      } else if (depth === 0) {
+        if (isPunc(tok, ",")) return true;
+        // A query word after a dot is a name part (`INTERVAL(t.limit, 1)`).
+        if (continuesQuery(tok) && !isPunc(ctx.peekAhead(i - 1), ".")) return false;
+      }
+    }
   };
 
   /** INTERVAL(n, n1, …): two or more arguments. */
@@ -1331,8 +1431,7 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
       case "sysvar":
       case "qsysvar": {
         const { scope, parts } = readSysVarParts(ctx, false);
-        const name = parts.map((part) => part.name).join(".");
-        return { kind: "sysVar", ...(scope && { scope }), name, span: ctx.spanFrom(start) };
+        return { kind: "sysVar", ...(scope && { scope }), name: parts, span: ctx.spanFrom(start) };
       }
       case "qident":
         return nameOrCall(ctx);
@@ -1474,7 +1573,7 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
           // INTERVAL starts an interval value (`1 + INTERVAL(1) DAY` included).
           let right: Expr;
           if (!isWord(ctx.peek(), "interval")) right = helpers.parseRhs(BP.bitExpr.additive + 1);
-          else if (isPunc(ctx.peekAhead(1), "(") && isIntervalFunction(ctx)) {
+          else if (isPunc(ctx.peekAhead(1), "(") && intervalFunctionAhead(ctx)) {
             right = helpers.parseRhs(BP.bitExpr.additive + 1);
           } else right = intervalValue(ctx);
           return { kind: "binary", op, left, right, span: spanJoin(left.span, ctx.lastEnd()) };
@@ -1741,18 +1840,26 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
     probed.set(tok, expressionAhead);
     return expressionAhead;
   };
-  queries = queryRules({ expr: exprRule, readExpr: climb, expressionAfterNext, intervalUnit, literal });
+  /** Whether a name token followed by `(` is MySQL's function token: a function word touching `(` (or spaced by whitespace alone under IGNORE_SPACE). */
+  const functionSymbol = (name: Tok, next: Tok | null): boolean =>
+    FUNCTION_SYMBOLS.has(name.value) && name.type === "ident" && isPunc(next, "(") && !spacedCall(name, next);
+  queries = queryRules({
+    expr: exprRule,
+    readExpr: climb,
+    expressionAfterNext,
+    intervalUnit,
+    literal,
+    functionSymbol,
+  });
   const tables = tableRules({
     expr: exprRule,
     bitExpr: bitExprRule,
     literal,
     spacedCall,
+    functionSymbol,
     highNot,
     query: queries.query,
   });
-  /** Whether a name token followed by `(` is MySQL's function token: a function word touching `(` (or spaced by whitespace alone under IGNORE_SPACE). */
-  const functionSymbol = (name: Tok, next: Tok | null): boolean =>
-    FUNCTION_SYMBOLS.has(name.value) && name.type === "ident" && isPunc(next, "(") && !spacedCall(name, next);
   const dml = dmlRules({ readExpr: climb, literal, queries, functionSymbol });
   const rootQuery = queries.rootQuery;
 

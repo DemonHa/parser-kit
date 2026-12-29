@@ -1757,6 +1757,57 @@ SELECT ST_COLLECT(DISTINCT POINT(`a`, `b`)) FROM `t`;
 -- SELECT ST_COLLECT(DISTINCT POINT(a, b)) OVER () FROM t
 SELECT ST_COLLECT(DISTINCT POINT(`a`, `b`)) OVER () FROM `t`;
 
+-- SELECT * FROM select.t
+SELECT * FROM `select`.`t`;
+
+-- SELECT * FROM SELECT.T
+SELECT * FROM `SELECT`.`T`;
+
+-- SELECT select.a FROM t
+SELECT `select`.`a` FROM `t`;
+
+-- SELECT select.t.a FROM t
+SELECT `select`.`t`.`a` FROM `t`;
+
+-- SELECT 1 FROM t WHERE select.a = 1
+SELECT 1 FROM `t` WHERE `select`.`a` = 1;
+
+-- SELECT * FROM t JOIN u ON select.a = u.a
+SELECT * FROM `t` JOIN `u` ON `select`.`a` = `u`.`a`;
+
+-- SELECT interval.a FROM t
+SELECT `interval`.`a` FROM `t`;
+
+-- SELECT database.t.a FROM t
+SELECT `database`.`t`.`a` FROM `t`;
+
+-- SELECT 1 AS v FROM DUAL.x
+SELECT 1 AS `v` FROM `DUAL`.`x`;
+
+-- SELECT * FROM select.1t
+SELECT * FROM `select`.`1t`;
+
+-- WITH count (a) AS (SELECT 1) SELECT * FROM count
+WITH `count` (`a`) AS (SELECT 1) SELECT * FROM `count`;
+
+-- WITH `count`(a) AS (SELECT 1) SELECT * FROM `count`
+WITH `count` (`a`) AS (SELECT 1) SELECT * FROM `count`;
+
+-- WITH count AS (SELECT 1) SELECT * FROM count
+WITH `count` AS (SELECT 1) SELECT * FROM `count`;
+
+-- SELECT * FROM (SELECT 1) AS max (x)
+SELECT * FROM (SELECT 1) AS `max` (`x`);
+
+-- SELECT * FROM (SELECT 1) max (x)
+SELECT * FROM (SELECT 1) `max` (`x`);
+
+-- SELECT * FROM (SELECT 1) AS `max`(x)
+SELECT * FROM (SELECT 1) AS `max` (`x`);
+
+-- SELECT * FROM (SELECT 1) AS max
+SELECT * FROM (SELECT 1) AS `max`;
+
 -- SELECT `users`.`id`, `users`.`email`, COUNT(`orders`.`id`) AS `order_count`, SUM(`orders`.`total`) AS `spent` FROM `users` LEFT JOIN `orders` ON `orders`.`user_id` = `users`.`id` AND `orders`.`status` <> 'cancelled' WHERE `users`.`created_at` >= '2024-01-01' GROUP BY `users`.`id`, `users`.`email` HAVING COUNT(`orders`.`id`) > 2 ORDER BY `spent` DESC LIMIT 20 OFFSET 40
 SELECT
   `users`.`id`,

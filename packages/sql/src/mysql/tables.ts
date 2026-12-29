@@ -22,7 +22,7 @@ import type { DmlStmt } from "./dml";
 import type { Expr } from "./grammar";
 import type { MysqlTokenType } from "./lexer";
 import { rawName } from "./lexer";
-import { type Query, startsQuery } from "./select";
+import { type Query, startsQuery, tableBeforeParen as tableBefore } from "./select";
 import type { SessionStmt } from "./session";
 import {
   type Ctx,
@@ -31,6 +31,7 @@ import {
   expected,
   expectPunc,
   expectWord,
+  functionTokenAt,
   isCharsetNameToken,
   isNameToken,
   isOp,
@@ -479,6 +480,8 @@ export interface TableBase {
   literal: (ctx: Ctx) => Expr | null;
   /** Whether `(` after this name makes a stored-function call (a space without IGNORE_SPACE, or a comment). */
   spacedCall: (name: Tok, next: Tok | null) => boolean;
+  /** Whether a name token followed by `(` is MySQL's function token (`functionTokenAt`). */
+  functionSymbol: (name: Tok, next: Tok | null) => boolean;
   /** HIGH_NOT_PRECEDENCE: its NOT is no NOT for the enforcement clause, so `NOT ENFORCED` is a syntax error. */
   highNot: boolean;
   /** A query, without the query-level INTO (CREATE TABLE … AS). */
@@ -856,6 +859,10 @@ const readStringOptions = (ctx: Ctx, node: Omit<DataType, "span">): void => {
 
 export const tableRules = (base: TableBase): TableRules => {
   const { expr, bitExpr } = base;
+  /** Whether a function token stands at the cursor: no name where `(` follows it (`KEY count(a)`). */
+  const functionToken = (ctx: Ctx): boolean => functionTokenAt(ctx, base.functionSymbol);
+  /** A table name that `(` may follow: no function token (`select.ts`'s helper). */
+  const tableBeforeParen = (ctx: Ctx): string[] => tableBefore(ctx, base.functionSymbol);
 
   /** `( expr )`. */
   const parenExpr = (ctx: Ctx): Expr => {
@@ -922,7 +929,7 @@ export const tableRules = (base: TableBase): TableRules => {
   const readReferences = (ctx: Ctx): References => {
     const start = ctx.position();
     expectWord(ctx, "references");
-    const table = readTableName(ctx);
+    const table = tableBeforeParen(ctx);
     const columns = isPunc(ctx.peek(), "(") ? readNameList(ctx) : null;
     const node: Omit<References, "span"> = { table, columns, actions: [] };
     if (eatWord(ctx, "match"))
@@ -1124,7 +1131,8 @@ export const tableRules = (base: TableBase): TableRules => {
     if (isPunc(ctx.peek(), "(")) {
       part = { expr: parenExpr(ctx) };
     } else {
-      const column = readName(ctx, "a column name or an expression in parentheses");
+      const what = "a column name or an expression in parentheses";
+      const column = functionToken(ctx) ? expected(ctx, what) : readName(ctx, what);
       part = { column };
       if (eatPunc(ctx, "(")) {
         (part as { length?: string }).length = readWhole(ctx);
@@ -1186,7 +1194,7 @@ export const tableRules = (base: TableBase): TableRules => {
 
   /** `[name] [USING t]` or `name TYPE t`, before a key's parts. */
   const readIndexNameAndType = (ctx: Ctx, body: { name?: string; using?: IndexType }): void => {
-    if (isNameToken(ctx.peek()) && !isWord(ctx.peek(), "using")) body.name = readName(ctx);
+    if (isNameToken(ctx.peek()) && !isWord(ctx.peek(), "using") && !functionToken(ctx)) body.name = readName(ctx);
     if (isWord(ctx.peek(), "using") || (body.name !== undefined && isWord(ctx.peek(), "type"))) {
       ctx.next();
       body.using = readIndexType(ctx);
@@ -1232,14 +1240,14 @@ export const tableRules = (base: TableBase): TableRules => {
       case "fulltext":
       case "spatial": {
         if (!eatWord(ctx, "key")) eatWord(ctx, "index");
-        const name = isNameToken(ctx.peek()) ? readName(ctx) : undefined;
+        const name = isNameToken(ctx.peek()) && !functionToken(ctx) ? readName(ctx) : undefined;
         const parts = readKeyParts(ctx);
         const options = readIndexOptions(ctx, word);
         return finish({ kind: word, ...(name !== undefined && { name }), parts, options });
       }
       case "foreign": {
         expectWord(ctx, "key");
-        const name = isNameToken(ctx.peek()) ? readName(ctx) : undefined;
+        const name = isNameToken(ctx.peek()) && !functionToken(ctx) ? readName(ctx) : undefined;
         const parts = readKeyParts(ctx);
         const references = readReferences(ctx);
         return finish(
@@ -1786,7 +1794,7 @@ export const tableRules = (base: TableBase): TableRules => {
       expectWord(ctx, "exists");
       ifNotExists = true;
     }
-    const name = readTableName(ctx);
+    const name = tableBeforeParen(ctx);
     const like = (parens: boolean): Stmt => {
       expectWord(ctx, "like");
       const source = readTableName(ctx);
@@ -1845,7 +1853,7 @@ export const tableRules = (base: TableBase): TableRules => {
       node.using = readIndexType(ctx);
     }
     expectWord(ctx, "on");
-    node.table = readTableName(ctx);
+    node.table = tableBeforeParen(ctx);
     node.parts = readKeyParts(ctx);
     node.options = readIndexOptions(ctx, type === "fulltext" ? "fulltext" : type === "spatial" ? "spatial" : "normal");
     node.tail = [];

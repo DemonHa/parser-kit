@@ -27,10 +27,12 @@ import {
   expected,
   expectPunc,
   expectWord,
+  functionTokenAt,
   isNameToken,
   isOp,
   isPunc,
   isWord,
+  nameBeforeParen,
   nameText,
   readCharsetName,
   readName,
@@ -291,6 +293,8 @@ export interface QueryBase {
   intervalUnit: (ctx: Ctx) => string;
   /** A literal at the cursor, as a column DEFAULT takes one, or null (nothing read). */
   literal: (ctx: Ctx) => Expr | null;
+  /** Whether a name token followed by `(` is MySQL's function token (`functionTokenAt`). */
+  functionSymbol: (name: Tok, next: Tok | null) => boolean;
 }
 
 export interface QueryRules {
@@ -357,6 +361,9 @@ export const readTableName = (ctx: Ctx, what = "a table name"): string[] => {
   if (eatPunc(ctx, ".")) parts.push(readPartAfterDot(ctx));
   return parts;
 };
+/** A table name that `(` may follow (`INSERT INTO t(a)`, `CREATE TABLE t(a INT)`): `t` or `db.t`, no function token. */
+export const tableBeforeParen = (ctx: Ctx, functionSymbol: (name: Tok, next: Tok | null) => boolean): string[] =>
+  functionTokenAt(ctx, functionSymbol) ? expected(ctx, "a table name") : readTableName(ctx);
 /** One plain string token: no N prefix, no introducer, no join. */
 export const readPlainString = (ctx: Ctx, what = "a string"): string => {
   const tok = ctx.peek();
@@ -839,7 +846,16 @@ export const queryRules = (base: QueryBase): QueryRules => {
 
   /** A derived table's alias and column list, after its `( query )`. */
   const finishDerived = (ctx: Ctx, start: Span["start"], query: Query, lateral: boolean): TableRef => {
-    const alias = readAlias(ctx, false, (c) => qualifyWithColumns(c) || aliasHere(c));
+    // A function word touching `(` is no alias there (`AS max(x)`): MySQL lexes a function token.
+    if (word(ctx.peek(), "as") && functionTokenAt(ctx, base.functionSymbol, 1)) {
+      ctx.next();
+      return expected(ctx, "an alias");
+    }
+    const alias = readAlias(
+      ctx,
+      false,
+      (c) => !functionTokenAt(c, base.functionSymbol) && (qualifyWithColumns(c) || aliasHere(c)),
+    );
     const node: Omit<Extract<TableRef, { kind: "derived" }>, "span"> = { kind: "derived", query };
     if (lateral) node.lateral = true;
     if (alias) node.alias = alias;
@@ -1251,7 +1267,7 @@ export const queryRules = (base: QueryBase): QueryRules => {
     const ctes: With["ctes"] = [];
     do {
       const at = ctx.position();
-      const name = readName(ctx, "a CTE name");
+      const name = nameBeforeParen(ctx, base.functionSymbol, "a CTE name");
       const columns = isPunc(ctx.peek(), "(") ? readNames(ctx) : undefined;
       expectWord(ctx, "as");
       expectPunc(ctx, "(");

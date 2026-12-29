@@ -23,9 +23,9 @@ import {
   type QueryRules,
   readPartitions,
   readPlainString,
-  readTableName,
   type SelectItem,
   type TableRef,
+  tableBeforeParen as tableBefore,
   type With,
 } from "./select";
 import {
@@ -35,10 +35,10 @@ import {
   expected,
   expectPunc,
   expectWord,
-  isNameToken,
   isOp,
   isPunc,
   isWord,
+  nameBeforeParen as nameBefore,
   readCharsetName,
   readIdentSys,
   readName,
@@ -228,22 +228,8 @@ export const dmlRules = (base: DmlBase): DmlRules => {
   const q = base.queries;
   const expr = base.readExpr;
 
-  /** A name that `(` may follow: refused when it is unqualified and the lexer reads a function token there. */
-  const nameBeforeParen = (ctx: Ctx, what: string): string => {
-    const tok = ctx.peek();
-    if (isNameToken(tok) && !punc(ctx.peekAhead(1), ".") && base.functionSymbol(tok, ctx.peekAhead(1))) {
-      return expected(ctx, what);
-    }
-    return readName(ctx, what);
-  };
-  /** A table name that `(` may follow (`INSERT INTO t(a)`, `LOAD … TABLE t(a)`): `t` or `db.t`. */
-  const tableBeforeParen = (ctx: Ctx): string[] => {
-    const tok = ctx.peek();
-    if (isNameToken(tok) && !punc(ctx.peekAhead(1), ".") && base.functionSymbol(tok, ctx.peekAhead(1))) {
-      return expected(ctx, "a table name");
-    }
-    return readTableName(ctx);
-  };
+  const nameBeforeParen = (ctx: Ctx, what: string): string => nameBefore(ctx, base.functionSymbol, what);
+  const tableBeforeParen = (ctx: Ctx): string[] => tableBefore(ctx, base.functionSymbol);
 
   /** A column: `a`, `t.a` or `db.t.a` (MySQL's simple_ident_nospvar). */
   const readColumn = (ctx: Ctx): string[] => {

@@ -812,6 +812,23 @@ export const SESSION_ROWS: StmtRow[] = [
   ok("DESCRIBE SELECT ?", "explain: DESCRIBE a placeholder in the query"),
   no("EXPLAIN FORMAT = JSON", "explain: nothing after the options"),
   no("EXPLAIN ANALYZE", "explain: nothing after ANALYZE"),
+  // --- a word directly before a dot: a name to MySQL's scanner, never a keyword ---
+  ok("SHOW COLUMNS FROM select.t", "dots: a reserved word before a touching dot in SHOW"),
+  ok(
+    "SET character.x = 1",
+    "check: unknown variable (1193): dots: CHARACTER before a touching dot is a variable's first part",
+  ),
+  ok(
+    "SET persist.x = 1",
+    "check: unknown variable (1193): dots: PERSIST before a touching dot is a variable's first part",
+  ),
+  no("SET session.x = 1", "dots: SESSION before a touching dot is no variable's first part"),
+  no("SET local.x = 1", "dots: LOCAL before a touching dot is no variable's first part"),
+  no("SET persist .x = 1", "dots: PERSIST, a space and a dot is the scope keyword"),
+  no("SET persist_only .x = 1", "dots: PERSIST_ONLY, a space and a dot is the scope keyword"),
+  // A function word touching `(` is MySQL's function token, never a name.
+  no("EXPLAIN WITH count(a) AS (SELECT 1) SELECT * FROM count", "function words: EXPLAIN's CTE name touching ("),
+  ok("EXPLAIN WITH count (a) AS (SELECT 1) SELECT * FROM count", "function words: EXPLAIN's CTE name before a space"),
 ];
 
 /** Words SET's bare variable name never is (probed): they lead a scope, a NAMES item or SET PASSWORD. */

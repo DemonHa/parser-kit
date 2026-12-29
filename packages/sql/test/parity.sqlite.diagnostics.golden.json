@@ -5237,5 +5237,3736 @@
       }
     ],
     "ast": null
+  },
+  {
+    "source": "pragma",
+    "errors": [
+      {
+        "message": "Expected a pragma name but found end of input (1:6)",
+        "end": {
+          "row": 1,
+          "col": 6
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma .x",
+    "errors": [
+      {
+        "message": "Expected a pragma name but found \".\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 8
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma a.b.c",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \".\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma order",
+    "errors": [
+      {
+        "message": "Expected a pragma name but found \"order\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma x =",
+    "errors": [
+      {
+        "message": "Expected a value but found end of input (1:10)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma x()",
+    "errors": [
+      {
+        "message": "Expected a value but found \")\" (1:9)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma x(a, b)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \",\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma x(1",
+    "errors": [
+      {
+        "message": "Expected \")\" but found end of input (1:10)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma x = 1 2",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"2\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma x 1",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"1\" (1:9)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma x := 1",
+    "errors": [
+      {
+        "message": "unrecognized token: \":\" (1:9)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma x = 1_000",
+    "errors": [
+      {
+        "message": "Expected a value but found \"1_000\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma x(1_0)",
+    "errors": [
+      {
+        "message": "Expected a value but found \"1_0\" (1:9)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma x = null",
+    "errors": [
+      {
+        "message": "Expected a value but found \"null\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma x = x'00'",
+    "errors": [
+      {
+        "message": "Expected a value but found \"00\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma x = ?",
+    "errors": [
+      {
+        "message": "Expected a value but found \"?\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma x = :a",
+    "errors": [
+      {
+        "message": "Expected a value but found \":a\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma x = 1 + 1",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"+\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma x = (1)",
+    "errors": [
+      {
+        "message": "Expected a value but found \"(\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma x = - on",
+    "errors": [
+      {
+        "message": "Expected a number but found \"on\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma x = + on",
+    "errors": [
+      {
+        "message": "Expected a number but found \"on\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma x = -'a'",
+    "errors": [
+      {
+        "message": "Expected a number but found \"a\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma x = +-1",
+    "errors": [
+      {
+        "message": "Expected a number but found \"-\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma x = - -1",
+    "errors": [
+      {
+        "message": "Expected a number but found \"-\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma x = 'a' 'b'",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"b\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma x = order",
+    "errors": [
+      {
+        "message": "Expected a value but found \"order\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma x(order)",
+    "errors": [
+      {
+        "message": "Expected a value but found \"order\" (1:9)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma x = a.b",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \".\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "begin tx",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"tx\" (1:6)",
+        "end": {
+          "row": 1,
+          "col": 8
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "begin concurrent",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"concurrent\" (1:6)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "begin deferred deferred",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"deferred\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "begin transaction transaction",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"transaction\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "begin transaction to",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"to\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "begin transaction tx tx",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"tx\" (1:21)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "commit tx",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"tx\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "commit transaction to",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"to\" (1:19)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "end tx",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"tx\" (1:4)",
+        "end": {
+          "row": 1,
+          "col": 6
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "rollback to",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found end of input (1:11)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "rollback to savepoint",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found end of input (1:21)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "rollback transaction to",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found end of input (1:23)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "rollback transaction transaction",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"transaction\" (1:21)",
+        "end": {
+          "row": 1,
+          "col": 32
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "rollback tx",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"tx\" (1:9)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "rollback to s s",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"s\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "savepoint",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found end of input (1:9)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "savepoint transaction",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"transaction\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "savepoint to",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"to\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "release",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found end of input (1:7)",
+        "end": {
+          "row": 1,
+          "col": 7
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "release savepoint",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found end of input (1:17)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "release to",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"to\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "release transaction",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"transaction\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach database as x",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"as\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach database.x as y",
+    "errors": [
+      {
+        "message": "Expected an expression but found \".\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach 'f'",
+    "errors": [
+      {
+        "message": "Expected AS but found end of input (1:10)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach 'f' as",
+    "errors": [
+      {
+        "message": "Expected an expression but found end of input (1:13)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach database",
+    "errors": [
+      {
+        "message": "Expected an expression but found end of input (1:15)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach",
+    "errors": [
+      {
+        "message": "Expected an expression but found end of input (1:6)",
+        "end": {
+          "row": 1,
+          "col": 6
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach 'f' as x key",
+    "errors": [
+      {
+        "message": "Expected an expression but found end of input (1:19)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach 'f' as x key 1 key 2",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"key\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach 'f' as order",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"order\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach 'f' x",
+    "errors": [
+      {
+        "message": "Expected AS but found \"x\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "detach",
+    "errors": [
+      {
+        "message": "Expected an expression but found end of input (1:6)",
+        "end": {
+          "row": 1,
+          "col": 6
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "detach database",
+    "errors": [
+      {
+        "message": "Expected an expression but found end of input (1:15)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "detach order",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"order\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "detach x y",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"y\" (1:9)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "vacuum into",
+    "errors": [
+      {
+        "message": "Expected an expression but found end of input (1:11)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "vacuum main.x",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \".\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "vacuum order",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"order\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "vacuum into into 'f'",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"into\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "vacuum main main",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"main\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "analyze order",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"order\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "analyze main.order",
+    "errors": [
+      {
+        "message": "Expected a name but found \"order\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "analyze a.b.c",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \".\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "analyze t u",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"u\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "analyze main.",
+    "errors": [
+      {
+        "message": "Expected a name but found end of input (1:13)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "reindex order",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"order\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "reindex a.b.c",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \".\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "explain create table t(a, b from)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"from\" (1:28)",
+        "end": {
+          "row": 1,
+          "col": 32
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "explain create table z(a, b from)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"from\" (1:28)",
+        "end": {
+          "row": 1,
+          "col": 32
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "explain explain begin",
+    "errors": [
+      {
+        "message": "Expected a statement but found \"explain\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "explain query plan explain begin",
+    "errors": [
+      {
+        "message": "Expected a statement but found \"explain\" (1:19)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "explain query begin",
+    "errors": [
+      {
+        "message": "Expected PLAN but found \"begin\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "explain plan begin",
+    "errors": [
+      {
+        "message": "Expected a statement but found \"plan\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "explain",
+    "errors": [
+      {
+        "message": "Expected a statement but found end of input (1:7)",
+        "end": {
+          "row": 1,
+          "col": 7
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "explain query plan",
+    "errors": [
+      {
+        "message": "Expected a statement but found end of input (1:18)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "explain;",
+    "errors": [
+      {
+        "message": "Expected a statement but found \";\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 8
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "explain query",
+    "errors": [
+      {
+        "message": "Expected PLAN but found end of input (1:13)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "explain query plan;",
+    "errors": [
+      {
+        "message": "Expected a statement but found \";\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "query plan begin",
+    "errors": [
+      {
+        "message": "Expected a statement but found \"query\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 5
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma returning",
+    "errors": [
+      {
+        "message": "Expected a pragma name but found \"returning\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma Order",
+    "errors": [
+      {
+        "message": "Expected a pragma name but found \"order\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma on",
+    "errors": [
+      {
+        "message": "Expected a pragma name but found \"on\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma delete",
+    "errors": [
+      {
+        "message": "Expected a pragma name but found \"delete\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma default",
+    "errors": [
+      {
+        "message": "Expected a pragma name but found \"default\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma transaction",
+    "errors": [
+      {
+        "message": "Expected a pragma name but found \"transaction\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma to",
+    "errors": [
+      {
+        "message": "Expected a pragma name but found \"to\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma into",
+    "errors": [
+      {
+        "message": "Expected a pragma name but found \"into\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma order.user_version",
+    "errors": [
+      {
+        "message": "Expected a pragma name but found \"order\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma returning.user_version",
+    "errors": [
+      {
+        "message": "Expected a pragma name but found \"returning\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma Order.user_version",
+    "errors": [
+      {
+        "message": "Expected a pragma name but found \"order\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma on.user_version",
+    "errors": [
+      {
+        "message": "Expected a pragma name but found \"on\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma delete.user_version",
+    "errors": [
+      {
+        "message": "Expected a pragma name but found \"delete\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma default.user_version",
+    "errors": [
+      {
+        "message": "Expected a pragma name but found \"default\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma transaction.user_version",
+    "errors": [
+      {
+        "message": "Expected a pragma name but found \"transaction\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma to.user_version",
+    "errors": [
+      {
+        "message": "Expected a pragma name but found \"to\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma into.user_version",
+    "errors": [
+      {
+        "message": "Expected a pragma name but found \"into\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma main.order",
+    "errors": [
+      {
+        "message": "Expected a pragma name but found \"order\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma main.returning",
+    "errors": [
+      {
+        "message": "Expected a pragma name but found \"returning\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma main.Order",
+    "errors": [
+      {
+        "message": "Expected a pragma name but found \"order\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma main.on",
+    "errors": [
+      {
+        "message": "Expected a pragma name but found \"on\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma main.delete",
+    "errors": [
+      {
+        "message": "Expected a pragma name but found \"delete\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma main.default",
+    "errors": [
+      {
+        "message": "Expected a pragma name but found \"default\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma main.transaction",
+    "errors": [
+      {
+        "message": "Expected a pragma name but found \"transaction\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma main.to",
+    "errors": [
+      {
+        "message": "Expected a pragma name but found \"to\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma main.into",
+    "errors": [
+      {
+        "message": "Expected a pragma name but found \"into\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma x = returning",
+    "errors": [
+      {
+        "message": "Expected a value but found \"returning\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma x = Order",
+    "errors": [
+      {
+        "message": "Expected a value but found \"order\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma x = transaction",
+    "errors": [
+      {
+        "message": "Expected a value but found \"transaction\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma x = to",
+    "errors": [
+      {
+        "message": "Expected a value but found \"to\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma x = into",
+    "errors": [
+      {
+        "message": "Expected a value but found \"into\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma x(returning)",
+    "errors": [
+      {
+        "message": "Expected a value but found \"returning\" (1:9)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma x(Order)",
+    "errors": [
+      {
+        "message": "Expected a value but found \"order\" (1:9)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma x(transaction)",
+    "errors": [
+      {
+        "message": "Expected a value but found \"transaction\" (1:9)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma x(to)",
+    "errors": [
+      {
+        "message": "Expected a value but found \"to\" (1:9)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma x(into)",
+    "errors": [
+      {
+        "message": "Expected a value but found \"into\" (1:9)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "savepoint order",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"order\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "savepoint returning",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"returning\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "savepoint Order",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"order\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "savepoint on",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"on\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "savepoint delete",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"delete\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "savepoint default",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"default\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "savepoint into",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"into\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "release order",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"order\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "release returning",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"returning\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "release Order",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"order\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "release on",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"on\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "release delete",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"delete\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "release default",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"default\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "release into",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"into\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "release savepoint order",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"order\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "release savepoint returning",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"returning\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "release savepoint Order",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"order\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "release savepoint on",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"on\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "release savepoint delete",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"delete\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "release savepoint default",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"default\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "release savepoint transaction",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"transaction\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "release savepoint to",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"to\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "release savepoint into",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"into\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "rollback to order",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"order\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "rollback to returning",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"returning\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "rollback to Order",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"order\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "rollback to on",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"on\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "rollback to delete",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"delete\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "rollback to default",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"default\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "rollback to transaction",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"transaction\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "rollback to to",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"to\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "rollback to into",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"into\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "rollback to savepoint order",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"order\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "rollback to savepoint returning",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"returning\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "rollback to savepoint Order",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"order\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "rollback to savepoint on",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"on\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "rollback to savepoint delete",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"delete\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "rollback to savepoint default",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"default\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "rollback to savepoint transaction",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"transaction\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 33
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "rollback to savepoint to",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"to\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "rollback to savepoint into",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"into\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "begin transaction order",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"order\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "begin transaction returning",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"returning\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "begin transaction Order",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"order\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "begin transaction on",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"on\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "begin transaction delete",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"delete\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "begin transaction default",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"default\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "begin transaction into",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"into\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "commit transaction order",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"order\" (1:19)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "commit transaction returning",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"returning\" (1:19)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "commit transaction Order",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"order\" (1:19)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "commit transaction on",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"on\" (1:19)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "commit transaction delete",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"delete\" (1:19)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "commit transaction default",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"default\" (1:19)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "commit transaction transaction",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"transaction\" (1:19)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "commit transaction into",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"into\" (1:19)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "rollback transaction order",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"order\" (1:21)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "rollback transaction returning",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"returning\" (1:21)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "rollback transaction Order",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"order\" (1:21)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "rollback transaction on",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"on\" (1:21)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "rollback transaction delete",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"delete\" (1:21)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "rollback transaction default",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"default\" (1:21)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "rollback transaction into",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"into\" (1:21)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "vacuum returning",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"returning\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "vacuum Order",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"order\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "vacuum on",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"on\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "vacuum delete",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"delete\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "vacuum default",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"default\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "vacuum transaction",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"transaction\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "vacuum to",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"to\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "vacuum order into 'f'",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"order\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "vacuum returning into 'f'",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"returning\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "vacuum Order into 'f'",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"order\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "vacuum on into 'f'",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"on\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "vacuum delete into 'f'",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"delete\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "vacuum default into 'f'",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"default\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "vacuum transaction into 'f'",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"transaction\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "vacuum to into 'f'",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"to\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "analyze returning",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"returning\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "analyze Order",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"order\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "analyze on",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"on\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "analyze delete",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"delete\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "analyze default",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"default\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "analyze transaction",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"transaction\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "analyze to",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"to\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "analyze into",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"into\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "analyze main.returning",
+    "errors": [
+      {
+        "message": "Expected a name but found \"returning\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "analyze main.Order",
+    "errors": [
+      {
+        "message": "Expected a name but found \"order\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "analyze main.on",
+    "errors": [
+      {
+        "message": "Expected a name but found \"on\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "analyze main.delete",
+    "errors": [
+      {
+        "message": "Expected a name but found \"delete\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "analyze main.default",
+    "errors": [
+      {
+        "message": "Expected a name but found \"default\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "analyze main.transaction",
+    "errors": [
+      {
+        "message": "Expected a name but found \"transaction\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "analyze main.to",
+    "errors": [
+      {
+        "message": "Expected a name but found \"to\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "analyze main.into",
+    "errors": [
+      {
+        "message": "Expected a name but found \"into\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "reindex returning",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"returning\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "reindex Order",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"order\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "reindex on",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"on\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "reindex delete",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"delete\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "reindex default",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"default\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "reindex transaction",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"transaction\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "reindex to",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"to\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "reindex into",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"into\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "reindex main.order",
+    "errors": [
+      {
+        "message": "Expected a name but found \"order\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "reindex main.returning",
+    "errors": [
+      {
+        "message": "Expected a name but found \"returning\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "reindex main.Order",
+    "errors": [
+      {
+        "message": "Expected a name but found \"order\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "reindex main.on",
+    "errors": [
+      {
+        "message": "Expected a name but found \"on\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "reindex main.delete",
+    "errors": [
+      {
+        "message": "Expected a name but found \"delete\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "reindex main.default",
+    "errors": [
+      {
+        "message": "Expected a name but found \"default\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "reindex main.transaction",
+    "errors": [
+      {
+        "message": "Expected a name but found \"transaction\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "reindex main.to",
+    "errors": [
+      {
+        "message": "Expected a name but found \"to\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "reindex main.into",
+    "errors": [
+      {
+        "message": "Expected a name but found \"into\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach order as x",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"order\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach returning as x",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"returning\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach Order as x",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"order\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach on as x",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"on\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach delete as x",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"delete\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach default as x",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"default\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach transaction as x",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"transaction\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach to as x",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"to\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach into as x",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"into\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach database order as x",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"order\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach database returning as x",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"returning\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach database Order as x",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"order\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach database on as x",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"on\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach database delete as x",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"delete\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach database default as x",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"default\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach database transaction as x",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"transaction\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach database to as x",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"to\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach database into as x",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"into\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach 'f' as returning",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"returning\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach 'f' as Order",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"order\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach 'f' as on",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"on\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach 'f' as delete",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"delete\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach 'f' as default",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"default\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach 'f' as transaction",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"transaction\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach 'f' as to",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"to\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach 'f' as into",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"into\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach 'f' as x key order",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"order\" (1:20)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach 'f' as x key returning",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"returning\" (1:20)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach 'f' as x key Order",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"order\" (1:20)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach 'f' as x key on",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"on\" (1:20)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach 'f' as x key delete",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"delete\" (1:20)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach 'f' as x key default",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"default\" (1:20)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach 'f' as x key transaction",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"transaction\" (1:20)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach 'f' as x key to",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"to\" (1:20)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "attach 'f' as x key into",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"into\" (1:20)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "detach returning",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"returning\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "detach Order",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"order\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "detach on",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"on\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "detach delete",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"delete\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "detach default",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"default\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "detach transaction",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"transaction\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "detach to",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"to\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "detach into",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"into\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "detach database order",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"order\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "detach database returning",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"returning\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "detach database Order",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"order\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "detach database on",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"on\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "detach database delete",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"delete\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "detach database default",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"default\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "detach database transaction",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"transaction\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "detach database to",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"to\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "detach database into",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"into\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": null
   }
 ]

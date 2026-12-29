@@ -828,4 +828,15 @@ export const DML_ROWS: StmtRow[] = [
   }),
   ok("INSERT INTO t VALUES (10, 1, 'x') AS max", "keyword (alias): function word: a row alias without columns"),
   ok("UPDATE count SET a = 1", "keyword (table): function word: an UPDATE table"),
+  // A word directly before a dot is a name to MySQL's scanner.
+  ok("INSERT INTO select.t VALUES (1)", "dots: a reserved word before a touching dot in INSERT"),
+  // A function word touching `(` is MySQL's function token, never a name.
+  no("WITH max(x) AS (SELECT 1) UPDATE t SET a = 1", "function words: a WITH-led UPDATE's CTE name touching ("),
+  no("WITH max(x) AS (SELECT 1) DELETE FROM t", "function words: a WITH-led DELETE's CTE name touching ("),
+  ok("WITH max (x) AS (SELECT 1) UPDATE t SET a = 1", "function words: a WITH-led UPDATE's CTE name before a space"),
+  no("UPDATE t, (SELECT 1) AS max(x) SET t.a = 1", "function words: a multi-table UPDATE's derived alias touching ("),
+  ok(
+    "UPDATE t, (SELECT 1) AS max (x) SET t.a = 1",
+    "function words: a multi-table UPDATE's derived alias before a space",
+  ),
 ];

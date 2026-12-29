@@ -1,7 +1,8 @@
 // The SQLite 3.55 expression grammar (3.39 accepted too: what either engine
 // accepts parses), and the statement roots (`statement`, `statements`) over
-// the DDL rules of tables.ts, which raise each statement's pending checks
-// before the next statement is read. Unexported until the dialect ships.
+// the DDL rules of tables.ts and the session statements of session.ts, which
+// raise each statement's pending checks before the next statement is read.
+// Unexported until the dialect ships.
 //
 // SQLite's own grammar (`parse.y`, an LALR grammar) gives expressions a flat
 // precedence table (`%left`, `%right`), so this is one precedence-climbing
@@ -41,6 +42,7 @@ import {
   type Span,
 } from "@parser-kit/core";
 import { createSqliteLexer, type NameQuote, quoteOf, type SqliteTokenType, separatorError } from "./lexer";
+import { buildSession, SESSION_WORDS, type SessionStmt } from "./session";
 import { buildStatements, type Stmt } from "./tables";
 import {
   type Ctx,
@@ -148,6 +150,9 @@ export type Expr =
     };
 
 export type ExprKind = Expr["kind"];
+
+/** Every statement the grammar reads: the DDL (tables.ts) and the session statements (session.ts). */
+export type Statement = Stmt | SessionStmt;
 
 // --- binding powers ---
 
@@ -272,9 +277,9 @@ export interface SqliteGrammar {
   /** The expression rule itself, for statement rules built on it; its pending checks are the root's to raise. */
   expr: Rule<Expr, SqliteTokenType>;
   /** One statement, an optional `;`, and the end of input. */
-  statement: Grammar<Stmt, SqliteTokenType>;
+  statement: Grammar<Statement, SqliteTokenType>;
   /** Statements separated by `;`; empty statements are skipped. Each statement's checks are raised before the next is read. */
-  statements: Grammar<Stmt[], SqliteTokenType>;
+  statements: Grammar<Statement[], SqliteTokenType>;
 }
 
 let built: SqliteGrammar | undefined;
@@ -761,15 +766,23 @@ const buildGrammar = (): SqliteGrammar => {
 
   const ddl = buildStatements({ expr: (ctx) => climb(ctx, 0), orderItem, pend, numberChecks });
 
+  /** The statement dispatch: a session word to session.ts, the rest to the DDL rules. */
+  const dispatch = (ctx: Ctx): Statement => {
+    const tok = ctx.peek();
+    if (tok !== null && tok.type === "ident" && SESSION_WORDS.has(tok.value)) return session.statement(ctx);
+    return ddl.statement(ctx);
+  };
+  const session = buildSession({ expr: (ctx) => climb(ctx, 0), statement: dispatch });
+
   /** One statement and what may follow it: `;` or the end of input, inside its own pending checks. */
-  const oneStatement = (ctx: Ctx): Stmt =>
+  const oneStatement = (ctx: Ctx): Statement =>
     withPendingChecks(ctx, () => {
-      const stmt = ddl.statement(ctx);
+      const stmt = dispatch(ctx);
       if (!ctx.eof() && !isPunc(ctx.peek(), ";")) return expected(ctx, "the end of the statement");
       return stmt;
     });
 
-  const statementRoot = (parse: (ctx: Ctx) => Stmt | Stmt[], what: string) =>
+  const statementRoot = (parse: (ctx: Ctx) => Statement | Statement[], what: string) =>
     defineGrammar<SqliteTokenType, Rule<never, SqliteTokenType>>({
       lexer: lexers.parseLexer,
       root: makeRule<never, SqliteTokenType>({
@@ -786,16 +799,16 @@ const buildGrammar = (): SqliteGrammar => {
     eatPunc(ctx, ";");
     if (!ctx.eof()) return expected(ctx, "the end of input");
     return stmt;
-  }, "a statement") as unknown as Grammar<Stmt, SqliteTokenType>;
+  }, "a statement") as unknown as Grammar<Statement, SqliteTokenType>;
 
   const statements = statementRoot((ctx) => {
-    const out: Stmt[] = [];
+    const out: Statement[] = [];
     for (;;) {
       while (eatPunc(ctx, ";"));
       if (ctx.eof()) return out;
       out.push(oneStatement(ctx));
     }
-  }, "statements") as unknown as Grammar<Stmt[], SqliteTokenType>;
+  }, "statements") as unknown as Grammar<Statement[], SqliteTokenType>;
 
   return { expression, expr, statement, statements };
 };
