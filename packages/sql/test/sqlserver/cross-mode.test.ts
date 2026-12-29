@@ -12,6 +12,7 @@ import { run } from "../harness/property";
 import { WIDTHS } from "../harness/round-trip";
 import { condition, expression } from "./arbitraries";
 import { CONDITIONS, ON_ONLY, SCALARS, STATEMENTS } from "./expression-corpus";
+import { SELECT_ON_ONLY, SELECT_STATEMENTS } from "./select-corpus";
 import { table } from "./table-arbitraries";
 import { TABLE_STATEMENTS, TABLES_ON_ONLY } from "./tables-corpus";
 
@@ -48,6 +49,7 @@ describe("SQL Server printing, read under the other QUOTED_IDENTIFIER setting", 
         ...crossFailures("condition", CONDITIONS, from),
         ...crossFailures("statements", [...STATEMENTS, ...(on ? ON_ONLY.statements : [])], from),
         ...crossFailures("statements", [...TABLE_STATEMENTS, ...(on ? TABLES_ON_ONLY : [])], from),
+        ...crossFailures("statements", [...SELECT_STATEMENTS, ...(on ? SELECT_ON_ONLY : [])], from),
       ]).toEqual([]);
     });
   }

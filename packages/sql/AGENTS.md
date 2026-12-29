@@ -587,8 +587,9 @@ internals and grammar-authoring gotchas.
     nesting levels (3.55: `Recursion limit` at 2,500), and raises the trigger
     qualified-name check and ADD COLUMN's table lookup earlier.
 - `src/sqlserver/` — the SQL Server dialect (2022, plus what 2019 accepts),
-  unexported until it ships: the lexer, the expression grammar and printer
-  under a list-only SELECT, and CREATE TABLE, ALTER TABLE and CREATE INDEX
+  unexported until it ships: the lexer, the expression grammar and printer,
+  CREATE TABLE, ALTER TABLE and CREATE INDEX, and queries and views (SELECT
+  with its clauses, set operations, WITH, subqueries, CREATE / ALTER VIEW)
   so far.
   - `lexer.ts` reads SQL Server's tokens for each QUOTED_IDENTIFIER setting
     (ON: `"x"` is a name; OFF: a string), following what SQL Server 2019 and
@@ -640,13 +641,16 @@ internals and grammar-authoring gotchas.
     COALESCE, NULLIF, LEFT and RIGHT (and CAST and CONVERT, forms of their
     own) are called. The statements need no `;` between them: a statement
     ends where the next one's first word stands (`STATEMENT_START`: `SELECT`,
-    `CREATE` and `ALTER` so far; a slice that adds a statement adds its
-    word), so no alias may be
-    such a word, and `diagnose` recovers at `;` and at that word (the roots'
-    own loop, since core's `repeat` would skip a sync point it stops on). T3
-    reads SELECT with its select list only; T5 adds the other clauses as
-    optional fields of the same node. Subqueries croak "subqueries are not
-    supported yet" where they start (T5).
+    `CREATE`, `ALTER` and `WITH` so far, WITH only before a name; a slice that
+    adds a statement adds its word), or at a `(` (a parenthesised query), so
+    no alias may be such a word, and `diagnose` recovers at `;` and at those
+    words but WITH (`RECOVERY_START`: WITH stands inside statements all the
+    time), through the roots' own loop, since core's `repeat` would skip a
+    sync point it stops on. The loop also makes two of the servers' checks:
+    a statement before WITH ends with `;` (319), and CREATE / ALTER VIEW is
+    first in its batch (111); nothing follows a view but `;` (156, grammar).
+    SELECT is T3a's node with T5a's clauses as optional fields, so a
+    list-only SELECT's tree is unchanged; subqueries are select.ts's.
   - The rest of the expressions (T3b), each as both servers read it:
     - **Windows:** OVER follows a one-part call that isn't reserved (star
       calls too), a qualified call (a user-defined aggregate: no ORDER BY,
@@ -727,10 +731,74 @@ internals and grammar-authoring gotchas.
     `FILLFACTOR = n` and five bare names, any other being 153) and folds
     into the list. The parser makes some of
     the servers' checks (`parserCheck` rows: 117, 142, 152, 173, 193, 319,
-    4145, and a few more), and leaves the rest to them as `invalid`.
+    4145, and a few more; select.ts adds 111, 141, 153, 166, 194, 195, 321,
+    324, 1018, 1062, 4103, 4122 and 10741), and leaves the rest to them as
+    `invalid`.
     Graph tables, FileTables, XML / spatial / full-text indexes, SWITCH,
     REBUILD and ALTER INDEX croak "… not supported yet"; DROP TABLE and
-    DROP INDEX come with scripts (T6).
+    DROP INDEX come with scripts (T6). A subquery in DEFAULT or CHECK parses
+    (1046 is the servers' check).
+  - `select.ts`: queries and views (T5a), as `queryRules(deps)` closing over
+    one grammar instance (grammar.ts passes its expression, condition,
+    ORDER BY, window and select-item readers, and hooks the four subquery
+    forms into its layers: `(query)`, `EXISTS`, `[NOT] IN (query)` and
+    `op ALL | ANY | SOME (query)`). A query is its body node (SELECT, a set
+    operation, a parenthesised query) with WITH, ORDER BY, OFFSET and FETCH
+    on the outermost one. What both servers answered, each a row of
+    `test/sqlserver/select-rows.ts`: TOP takes a bare number token or
+    `( expr )` (a subquery too), PERCENT, and WITH TIES only with ORDER BY;
+    `@v = x` and the compound assignments stand only in a statement's own
+    query (and a view's, where the servers report the variable undeclared),
+    every item or none (141), never with INTO (194) or in a set operation;
+    INTO stands only in a statement's own query, in any set operand, `ON`
+    a filegroup name or string; FROM names have up to four parts (a local
+    temp name ≤ 116 characters, 193), a table alias is a name (never a
+    string), and `loop`, `hash`, `remote`, `apply`, `window` and `offset`
+    are bare aliases (a join hint needs its join word: `t x LOOP JOIN` is
+    102); hints are `WITH (…)` (commas or blanks, known words only: 321) or
+    the legacy `(hint)` of one known word before or after the alias (1018
+    for more, or INDEX), and `t (…)` holding anything else is a
+    table-valued function call; a derived table and VALUES need an alias;
+    a function has at most three parts (4122) and takes DEFAULT; joins wait
+    for their ON on an explicit stack, CROSS takes no hint and no ON;
+    `(t)` alone is 102; GROUP BY takes expressions, `()`, ROLLUP / CUBE
+    (expressions and `(lists)`), GROUPING SETS (those and `()`, not nested)
+    and the legacy WITH ROLLUP / CUBE; the WINDOW clause (2022) is read
+    where `window name AS (` follows, and takes a name alone and a frame
+    without ORDER BY; INTERSECT binds tighter than UNION and EXCEPT
+    (left-associative), ALL follows UNION only (324), and ORDER BY never
+    stands inside a parenthesised set operand (156); OFFSET needs ORDER BY,
+    FETCH needs OFFSET (153), TOP and OFFSET don't mix (10741); WITH stands
+    at a statement's or view's start only, never in a subquery or CTE; a
+    view's name has at most two parts (166), isn't a temp name (4103), and
+    its options are SCHEMABINDING, ENCRYPTION and VIEW_METADATA (195). `((`
+    is decided before reading, by what follows the `)` matching the inner
+    `(`, looked up in a per-parse parenthesis match table (`afterMatch`, a
+    WeakMap keyed by the parse context, filled by one linear scan): in an
+    expression, a set operator there makes the outer `(` a subquery; in
+    FROM, a set operator, ORDER BY or `)` makes it a derived table, else a
+    parenthesised join; `IN ((SELECT …))` is a subquery (the servers give no
+    512 for a multi-row one), `IN ((SELECT 1), 2)` a list. Index ids and
+    names stay apart in hints (`INDEX(1)` against `INDEX([1])`). The forms
+    T5b adds croak "… not supported yet" where they start (below).
+  - **Notes for T5b** (the rest of the dialect plan's §2.3, a fresh session
+    after T5a): PIVOT / UNPIVOT, TABLESAMPLE and FOR SYSTEM_TIME croak after
+    a FROM item (`joinChain`), OPENJSON / OPENROWSET / OPENQUERY /
+    OPENDATASOURCE / OPENXML / CONTAINSTABLE / FREETEXTTABLE / CHANGETABLE
+    and `{oj …}` where a FROM item starts (`factor`, `ROWSET_LATER`), FOR
+    XML / JSON / BROWSE and OPTION ( … ) at a query's tail (`tail`), and WITH
+    XMLNAMESPACES in `readWith`. Each becomes a `TableRef` kind or a field on
+    the outermost query node (as WITH and ORDER BY are), printed in
+    `print/query.ts` and pinned in `stringify.sqlserver.query.golden.sql`
+    (`select-print.test.ts`'s KINDS list grows with it). The planning probes
+    found all of them accepted by both servers (`PIVOT (SUM(a) FOR b IN
+    ([1], [2])) p`, `TABLESAMPLE SYSTEM (10 ROWS) REPEATABLE (1)`, `FOR
+    SYSTEM_TIME AS OF '…'` and `ALL x`, `{oj a LEFT OUTER JOIN b ON 1=1}`,
+    `CONTAINSTABLE(t, *, 'x') k`, `OPENQUERY(srv, 'SELECT 1')`). Their rows
+    can run in the query check only where the fixture supports them (a
+    temporal table and full-text index would need fixture setup); the rest
+    stay PARSEONLY's. A view takes no OPTION (156), so OPTION in a view body
+    stays refused.
   - `print/`: `createSqlserverPrinter()`, one printer for every mode (`expr`,
     `stmt` and `statements`, which ends every statement with `;` unless
     `semicolons: "between"`). It brackets a name part only where the bare
@@ -741,7 +809,12 @@ internals and grammar-authoring gotchas.
     the value keeps both. `levels.ts` holds the ladder the printer
     parenthesises by, and `endsInSignPrefix`: a left operand of `*`, `/` or
     `%` whose rightmost path ends in a prefix `+` or `-` is parenthesised,
-    since that prefix would read the operator after it.
+    since that prefix would read the operator after it. `query.ts` prints
+    queries and views (spellings as the tree keeps them, so a printed query
+    hashes like its source; a set operand parenthesised by precedence on
+    either side; a table-valued function's lone argument spelled like a
+    hint bracketed), and imports `expr.ts`, which imports it back for the
+    subquery kinds: each uses the other's exports only inside functions.
   - `modes.ts` maps the mode list (`QUOTED_IDENTIFIER_OFF`, the one SET option
     that changes parsing) to the lexer flags; `tokens.ts` holds the currency
     symbols, operators and `$` words; `server-lists.ts` the reserved words
@@ -768,14 +841,22 @@ internals and grammar-authoring gotchas.
   `TABLES_ON_ONLY`, read under QUOTED_IDENTIFIER ON alone; a row read only
   under OFF stays out of every corpus); `../sqlserver-coverage.ts` and its
   test (the coverage battery against node-sql-parser's TransactSQL mode,
-  through the statements root until T6); and
+  through the statements root until T6); `select.test.ts` (the queries'
+  and views' trees, messages, boundary rules, recovery, nesting depth and
+  the match table's linear time); `select-print.test.ts` (P1–P4 and the
+  family golden `../stringify.sqlserver.query.golden.sql`, which pins every
+  query, FROM, GROUP BY, view and subquery kind) with `select-corpus.ts`
+  (printer cases, malformed sources, and the accepted `select-rows.ts` rows
+  split as the tables corpus is: `SELECT_STATEMENTS`, `SELECT_ON_ONLY`);
+  `query-arbitraries.ts` (generated queries and views for R1, and with
+  `runnable`, queries over the oracle's fixture); and
   `cross-mode.test.ts` (a tree printed once reads the same under both
   QUOTED_IDENTIFIER settings). `../sqlserver-adapter.ts` gives the runners
   an expression, a condition and a statements adapter per mode. And the
   server oracle.
   `oracle-corpus.ts` lists the rows. `sql` rows are whole batches the parser
-  doesn't read yet (the sentinels, `lexer-rows.ts`'s lexer rows, and the
-  table rows that wait for a later slice, noted `pending T5` and so on), each
+  doesn't read yet (the sentinels and `lexer-rows.ts`'s lexer rows; a row
+  that waits for a later slice is noted `pending <slice>`), each
   with what this package's reading of T-SQL says SQL Server 2022 answers
   (`v2019` where 2019 differs; one status, or one per mode), the error
   numbers where they tell readings apart, and the lexer's reading under each
@@ -808,10 +889,13 @@ internals and grammar-authoring gotchas.
   oracle's evaluation test checks the printer against the servers on two
   more sessions per server, with PARSEONLY off (one runs and describes, one
   is under SET SHOWPLAN_XML ON): every accepted `expr` and `cond` row, and
-  every accepted `stmt` row that is a SELECT,
+  every accepted `stmt` row that is a list-only SELECT (no clause past its
+  items, no assignment; every other query is the query check's),
   that binds only `a`, `b`, `c`, `s`, `d` (a derived table binds them) and
   calls nothing volatile (ODBC's NOW, CURDATE, CURTIME and CURRENT_* calls and `{t …}`
-  included; full-text predicates and named windows aren't evaluated), the
+  included; full-text predicates, a subquery's tables other than its own
+  derived tables, and named windows, which only a query's WINDOW clause
+  binds, aren't evaluated), the
   round-trip sources and generated expressions
   give the same value as their printed form (serialised on the server with
   FOR JSON, which keeps decimals, offsets and binary exactly; the client
@@ -842,7 +926,23 @@ internals and grammar-authoring gotchas.
   only parse-only clause (SQL Server on Linux has none); filegroups,
   partition schemes, temporal and memory-optimized tables, MASKED,
   ENCRYPTED and DATA_COMPRESSION are all created. `#temp` tables are
-  snapshotted in tempdb.
+  snapshotted in tempdb. The query check (T5a) seeds `parser_kit_query` on
+  each server from `fixtures/oracle-schema.sql` (tables `t` and `u`, view
+  `vt`, function `f`) and runs every accepted query row that names only the
+  fixture (and its CTEs), declares nothing and assigns nothing, the query
+  printer cases that do, and generated queries, each beside its printed
+  form: the same QueryHashes (SHOWPLAN_XML: structure), result shape
+  (describe_first_result_set: names and types) and rows (as tedious returns
+  them, in order under a top-level ORDER BY, sorted otherwise: literals and
+  TOP / OFFSET counts, which the hash ignores; long decimals and
+  sub-millisecond times stay the evaluation check's, which serialises on
+  the server); a query with INTO runs in a rolled-back transaction and
+  compares the row count and the new table's columns; a text that fails
+  must fail alike. At least 60% of the eligible rows, and a quarter of the
+  generated queries, must run on each server. The view check creates each
+  accepted view row and its printed form in turn in the same database and
+  compares the view's columns, flags (CHECK OPTION, VIEW_METADATA,
+  SCHEMABINDING, ENCRYPTION) and rows.
 - `src/postgres/` — the PostgreSQL dialect: `lexer.ts` (tokens, folding,
   strings, psql script lexers), `grammar.ts` (AST types, reserved words, the
   Pratt table, one rule per statement, the two root grammars), `ast.ts` (the

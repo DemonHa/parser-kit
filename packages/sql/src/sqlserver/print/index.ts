@@ -6,12 +6,12 @@
 // this one. `statements` ends every statement with `;` by default, which is
 // valid at every T-SQL statement end and never merges two statements.
 
-import { type Doc, group, indent, line } from "@parser-kit/core/print";
-import { commaList } from "../../shared/print/docs";
+import type { Doc } from "@parser-kit/core/print";
 import { NotPrintableError } from "../../shared/print/errors";
 import { layoutFor } from "../../shared/print/layout";
-import type { Expr, SelectItem, Stmt } from "../grammar";
-import { dotted, print, str } from "./expr";
+import type { Expr, Stmt } from "../grammar";
+import { print } from "./expr";
+import { query, view } from "./query";
 import { printTableStatement } from "./tables";
 
 export interface SqlserverPrintOptions {
@@ -35,32 +35,15 @@ export interface SqlserverPrinter {
   statements(list: readonly Stmt[], options?: SqlserverPrintOptions): string;
 }
 
-/** An alias: a name, bracketed where it needs it (never `"…"`, a string under QUOTED_IDENTIFIER OFF), or a string. */
-const alias = (item: Extract<SelectItem, { kind: "expr" }>): string => {
-  const text = item.alias!;
-  if (item.aliasString) return str(text, item.aliasNational);
-  return dotted([text]);
-};
-
-const selectItem = (item: SelectItem): Doc => {
-  if (item.kind === "star") return item.qualifier.length === 0 ? "*" : `${dotted(item.qualifier)}.*`;
-  if (item.kind !== "expr") throw new NotPrintableError((item as { kind: string }).kind);
-  const value = print(item.expr);
-  if (item.alias === undefined) return value;
-  switch (item.aliasForm) {
-    case "equals":
-      return group([alias(item), " =", indent([line, value])]);
-    case "bare":
-      return [value, " ", alias(item)];
-    default:
-      return [value, " AS ", alias(item)];
-  }
-};
-
 const printStatement = (s: Stmt): Doc => {
   switch (s.kind) {
     case "select":
-      return group(["SELECT", indent([line, commaList(s.items.map(selectItem))])]);
+    case "setOperation":
+    case "parenQuery":
+      return query(s);
+    case "createView":
+    case "alterView":
+      return view(s);
     case "createTable":
     case "alterTable":
     case "createIndex":

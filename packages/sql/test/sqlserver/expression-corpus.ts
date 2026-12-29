@@ -471,7 +471,7 @@ export const MALFORMED_SCALARS: readonly string[] = [
   "(1 = 1).x",
   "(1).select",
   "CONTAINS(a, 'x')",
-  "(SELECT 1)",
+  "(SELECT 1",
   "EXISTS (SELECT 1)",
 ];
 
@@ -496,8 +496,8 @@ export const MALFORMED_CONDITIONS: readonly string[] = [
   "1 IN ()",
   "1 IN (1,)",
   "1 AND 1 = 1",
-  "a IN (SELECT 1)",
-  "a = ANY (SELECT 1)",
+  "a IN (SELECT 1",
+  "a = ANY (SELECT)",
   "CONTAINS(a, 'x' + 'y')",
   "CONTAINS(a, @s + 'x')",
   "CONTAINS((a, *), 'x')",
@@ -530,7 +530,7 @@ export const MALFORMED_STATEMENTS: readonly string[] = [
   "SELECT 1 = 1 SELECT 2",
   "SELECT 1; garbage; SELECT 2",
   "SELECT 1 x y SELECT 2",
-  "SELECT (SELECT 1) SELECT 2",
+  "SELECT (SELECT 1 SELECT 2",
 ];
 
 /**

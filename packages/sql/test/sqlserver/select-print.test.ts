@@ -1,0 +1,199 @@
+// The SQL Server query and view printer (T5a) through the shared runners
+// (harness/): P1 (parses back to the same tree) and P2 (idempotent) at every
+// width under each QUOTED_IDENTIFIER setting, P3 (the width-80 family golden,
+// which pins every node kind, the subquery expressions included) and P4
+// (every variant and field read), plus the cases the printer must get right
+// on hand-built trees. The parity goldens are parity.test.ts's.
+
+import { describe, expect, it } from "vitest";
+import { createSqlserverGrammar, type Stmt } from "../../src/sqlserver/grammar";
+import { createSqlserverPrinter } from "../../src/sqlserver/print";
+import type { GroupItem, Query, SubqueryExpr, TableRef, ViewStmt } from "../../src/sqlserver/select";
+import { type Case, familyGolden, idempotent, parsesBack, printedCoverage, WIDTHS } from "../harness/round-trip";
+import { MODE_SETS, type ModeSetName, sqlserverStatements } from "../sqlserver-adapter";
+import { SELECT_ON_ONLY, SELECT_PRINTER_CASES, SELECT_STATEMENTS } from "./select-corpus";
+
+/** Every node kind the queries add; the type checker keeps the list complete. */
+const KINDS: Record<
+  Query["kind"] | TableRef["kind"] | GroupItem["kind"] | ViewStmt["kind"] | SubqueryExpr["kind"] | "assign" | "default",
+  true
+> = {
+  select: true,
+  setOperation: true,
+  parenQuery: true,
+  table: true,
+  variable: true,
+  derived: true,
+  values: true,
+  function: true,
+  join: true,
+  apply: true,
+  parenJoin: true,
+  expr: true,
+  list: true,
+  rollup: true,
+  cube: true,
+  groupingSets: true,
+  createView: true,
+  alterView: true,
+  subquery: true,
+  exists: true,
+  inSubquery: true,
+  quantified: true,
+  assign: true,
+  default: true,
+};
+
+const casesOf = (set: ModeSetName): Case<Stmt>[] => {
+  const d = sqlserverStatements(MODE_SETS[set]);
+  const sources = [...SELECT_STATEMENTS, ...(set === "default" ? SELECT_ON_ONLY : [])];
+  return sources.flatMap((source) => d.parse(source).map((stmt) => ({ source, stmt })));
+};
+
+for (const set of Object.keys(MODE_SETS) as ModeSetName[]) {
+  describe(`the SQL Server query printer, ${set}`, () => {
+    const d = sqlserverStatements(MODE_SETS[set]);
+    const cases = casesOf(set);
+
+    it("has cases", () => {
+      expect(cases.length).toBeGreaterThan(200);
+    });
+
+    for (const width of WIDTHS) {
+      it(`P1: parses back to the same tree at width ${width}`, () => {
+        expect(parsesBack(d, cases, { width })).toEqual([]);
+      });
+    }
+
+    it("P2: printing what it printed gives the same text", () => {
+      expect(idempotent(d, cases, WIDTHS)).toEqual([]);
+    });
+
+    it("P4: reads every variant and field of the trees it prints", () => {
+      const report = printedCoverage(d, cases as Case<object>[], Object.keys(KINDS));
+      expect({ kinds: report.kinds, fields: report.fields }).toEqual({ kinds: [], fields: [] });
+    });
+  });
+}
+
+/** The node kinds a tree holds, by walking it. */
+const kindsIn = (value: unknown, into = new Set<string>()): Set<string> => {
+  if (Array.isArray(value)) for (const v of value) kindsIn(v, into);
+  else if (value !== null && typeof value === "object") {
+    const kind = (value as { kind?: unknown }).kind;
+    if (typeof kind === "string") into.add(kind);
+    for (const v of Object.values(value)) kindsIn(v, into);
+  }
+  return into;
+};
+
+describe("the SQL Server query printer, default mode", () => {
+  const d = sqlserverStatements();
+  const pinned = SELECT_PRINTER_CASES.flatMap((source) => d.parse(source).map((stmt) => ({ source, stmt })));
+
+  it("P3: pins the width-80 output of the printer cases", async () => {
+    await expect(familyGolden(d, pinned)).toMatchFileSnapshot("../stringify.sqlserver.query.golden.sql");
+  });
+
+  it("P3 pins every node kind", () => {
+    const seen = kindsIn(pinned.map(({ stmt }) => stmt));
+    expect(Object.keys(KINDS).filter((kind) => !seen.has(kind))).toEqual([]);
+  });
+
+  const printer = createSqlserverPrinter();
+  const grammar = createSqlserverGrammar();
+  const print = (text: string) => printer.statements(grammar.statements.parse(text));
+  const one = (text: string) => grammar.statements.parse(text)[0] as Query;
+
+  it("keeps spellings as written", () => {
+    expect(
+      print(
+        "select a from t inner join u on 1=1 left outer join v on 1=1 order by a offset 1 row fetch first 2 rows only",
+      ),
+    ).toBe(
+      "SELECT a FROM t INNER JOIN u ON 1 = 1 LEFT OUTER JOIN v ON 1 = 1 ORDER BY a OFFSET 1 ROW FETCH FIRST 2 ROWS ONLY;",
+    );
+    expect(print("SELECT * FROM t (nolock) x, u WITH (INDEX = 1 nolock)")).toBe(
+      "SELECT * FROM t (NOLOCK) x, u WITH (INDEX = 1 NOLOCK);",
+    );
+  });
+
+  it("keeps an index number apart from an index named like one", () => {
+    // oracle: hints: FORCESEEK with an index number
+    expect(print("SELECT * FROM t WITH (FORCESEEK (1 (a)), INDEX(2, [3]), INDEX = [4], INDEX = 5)")).toBe(
+      "SELECT * FROM t WITH (FORCESEEK(1 (a)), INDEX(2, [3]), INDEX = [4], INDEX = 5);",
+    );
+    expect(one("SELECT * FROM t WITH (INDEX(1)) JOIN u WITH (INDEX([1])) ON 1 = 1")).not.toEqual(
+      one("SELECT * FROM t WITH (INDEX([1])) JOIN u WITH (INDEX(1)) ON 1 = 1"),
+    );
+  });
+
+  it("brackets names a bare spelling would misread, and only those", () => {
+    // oracle: names: a reserved table alias, bracketed
+    expect(print("SELECT * FROM t AS [select]")).toBe("SELECT * FROM t AS [select];");
+    // oracle: names: a non-reserved alias (status)
+    expect(print("SELECT * FROM t status")).toBe("SELECT * FROM t status;");
+    // oracle: join: a bare loop is an alias
+    expect(print("SELECT * FROM t loop JOIN u ON 1 = 1")).toBe("SELECT * FROM t loop JOIN u ON 1 = 1;");
+    // oracle: names: number-shaped names
+    expect(print("SELECT * FROM [1a] AS [1e3]")).toBe("SELECT * FROM [1a] AS [1e3];");
+  });
+
+  it("parenthesises set operations by precedence on both sides", () => {
+    const leaf = (n: string): Query => ({
+      kind: "select",
+      items: [{ kind: "expr", expr: { kind: "number", raw: n, span: SPAN }, span: SPAN }],
+      span: SPAN,
+    });
+    const op = (o: "union" | "except" | "intersect", left: Query, right: Query): Query => ({
+      kind: "setOperation",
+      op: o,
+      left,
+      right,
+      span: SPAN,
+    });
+    // A UNION under an INTERSECT on the left, and an EXCEPT under an EXCEPT on the right.
+    expect(printer.stmt(op("intersect", op("union", leaf("1"), leaf("2")), leaf("3")))).toBe(
+      "(SELECT 1 UNION SELECT 2) INTERSECT SELECT 3",
+    );
+    expect(printer.stmt(op("except", leaf("1"), op("union", leaf("2"), leaf("3"))))).toBe(
+      "SELECT 1 EXCEPT (SELECT 2 UNION SELECT 3)",
+    );
+    // A tighter operand needs none.
+    expect(printer.stmt(op("union", leaf("1"), op("intersect", leaf("2"), leaf("3"))))).toBe(
+      "SELECT 1 UNION SELECT 2 INTERSECT SELECT 3",
+    );
+    expect(grammar.statements.parse("SELECT 1 UNION SELECT 2 INTERSECT SELECT 3")[0]).toMatchObject({
+      op: "union",
+      right: { op: "intersect" },
+    });
+    expect(one("(SELECT 1) UNION SELECT 2")).toMatchObject({ left: { kind: "parenQuery" } });
+  });
+
+  it("prints a subquery TOP without doubled parentheses", () => {
+    expect(print("SELECT TOP (SELECT 1) a FROM t")).toBe("SELECT TOP (SELECT 1) a FROM t;");
+  });
+
+  it("breaks a long query one clause per line", () => {
+    const text = printer.statements(
+      grammar.statements.parse(
+        "SELECT a, b FROM dbo.t AS x JOIN dbo.u AS y ON x.a = y.a WHERE x.b > 10 GROUP BY a, b ORDER BY a",
+      ),
+      { width: 40 },
+    );
+    expect(text).toBe(
+      [
+        "SELECT a, b",
+        "FROM",
+        "  dbo.t AS x",
+        "  JOIN dbo.u AS y",
+        "    ON x.a = y.a",
+        "WHERE x.b > 10",
+        "GROUP BY a, b",
+        "ORDER BY a;",
+      ].join("\n"),
+    );
+  });
+});
+
+const SPAN = { start: { row: 1, col: 0 }, end: { row: 1, col: 0 } } as const;

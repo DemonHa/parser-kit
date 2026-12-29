@@ -1030,7 +1030,7 @@ export const EXPRESSION_ROWS: (ExprRow | CondRow | StmtRow)[] = [
   ),
   ok("TRIM(leading.x::z FROM 'a')", "TRIM: a side word, a dot and a static is the side (2022)"),
 
-  // --- subqueries (T5) get rows in their slice ---
+  // --- subqueries: select-rows.ts (T5a) ---
 
   // --- the select list and the statement boundary ---
   oks("SELECT x = 1", "select: alias = value", { value: ["1"], columns: ["x"] }),

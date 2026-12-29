@@ -33,10 +33,10 @@
 // `::` static members (`geography::Point(…)`). Calls take WITHIN GROUP,
 // IGNORE / RESPECT NULLS and OVER where the servers read them. JSON_OBJECT /
 // JSON_ARRAY, ODBC escapes (`{fn …}`, `{d '…'}`) and CONTAINS / FREETEXT (a
-// condition) have forms of their own. Subqueries come with SELECT (T5) and
-// croak "subqueries are not supported yet" where they start.
-// CREATE TABLE, ALTER TABLE and CREATE INDEX (T4) are tables.ts's, on these
-// layers.
+// condition) have forms of their own. Subqueries (scalar, EXISTS, IN, ANY /
+// SOME / ALL) read their query through select.ts.
+// CREATE TABLE, ALTER TABLE and CREATE INDEX (T4) are tables.ts's, and the
+// queries and views (T5a) select.ts's, on these layers.
 
 import {
   custom,
@@ -52,6 +52,15 @@ import {
 } from "@parser-kit/core";
 import { createSqlserverLexer, rawName, type SqlserverTokenType } from "./lexer";
 import { lexFlags, modeKey, parsingModes, type SqlserverMode } from "./modes";
+import {
+  afterMatch,
+  type Query,
+  type QueryRules,
+  queryRules,
+  type Select,
+  type SubqueryExpr,
+  type ViewStmt,
+} from "./select";
 import { RESERVED } from "./server-lists";
 import { type TableStmt, tableRules } from "./tables";
 
@@ -212,7 +221,9 @@ export type Expr =
    * BOTH chars FROM x)`. A word LEADING, TRAILING or BOTH with no characters
    * after it is the characters (a column), as 2019 reads `TRIM(BOTH FROM x)`.
    */
-  | { kind: "trim"; side?: "leading" | "trailing" | "both"; chars?: Expr; from: Expr; span: Span };
+  | { kind: "trim"; side?: "leading" | "trailing" | "both"; chars?: Expr; from: Expr; span: Span }
+  /** `(query)`, `EXISTS (query)`, `x [NOT] IN (query)`, `x op ALL | ANY | SOME (query)` (select.ts). */
+  | SubqueryExpr;
 
 export type ExprKind = Expr["kind"];
 
@@ -232,22 +243,40 @@ export type SelectItem =
       span: Span;
     }
   /** `*` or `qualifier.*`. */
-  | { kind: "star"; qualifier: string[]; span: Span };
+  | { kind: "star"; qualifier: string[]; span: Span }
+  /** `@v = expr` or `@v += expr` (and the other compound operators): the SELECT assigns, returning no rows. */
+  | { kind: "assign"; variable: string; op: AssignOp; expr: Expr; span: Span };
+
+/** The assignment operators of a select item. */
+export const ASSIGN_OPS = ["=", "+=", "-=", "*=", "/=", "%=", "&=", "^=", "|="] as const;
+export type AssignOp = (typeof ASSIGN_OPS)[number];
 
 /**
- * SELECT, with only its select list so far, the least statement the roots
- * need. T5 adds the other clauses as optional fields of the same node, so
- * these trees stay as they are.
+ * SELECT: T3a's list-only node, which T5a's clauses extend with optional
+ * fields (select.ts), so a list-only SELECT's tree stays as it was.
  */
-export type SelectStmt = { kind: "select"; items: SelectItem[]; span: Span };
+export type SelectStmt = Select;
 
-/** A statement: SELECT (T3), and CREATE TABLE, ALTER TABLE and CREATE INDEX (T4, tables.ts). */
-export type Stmt = SelectStmt | TableStmt;
+/**
+ * A statement: a query (SELECT, a set operation or a parenthesised query, T3a
+ * and T5a), CREATE TABLE, ALTER TABLE and CREATE INDEX (T4, tables.ts), and
+ * CREATE / ALTER VIEW (T5a, select.ts).
+ */
+export type Stmt = Query | TableStmt | ViewStmt;
 
 // --- word lists ---
 
-/** The words that start a statement, so a statement with no `;` ends before one. Later slices add theirs. */
-export const STATEMENT_START: ReadonlySet<string> = new Set(["select", "create", "alter"]);
+/**
+ * The words that start a statement, so a statement with no `;` ends before one.
+ * Later slices add theirs. A `(` starts one too (a parenthesised query).
+ */
+export const STATEMENT_START: ReadonlySet<string> = new Set(["select", "create", "alter", "with"]);
+
+/**
+ * The statement words `diagnose` recovers at: not WITH, which stands inside
+ * statements all the time (hints, options, `WITH TIES`, `WITH CHECK OPTION`).
+ */
+export const RECOVERY_START: ReadonlySet<string> = new Set([...STATEMENT_START].filter((word) => word !== "with"));
 
 /** Reserved words a call may name (beside CAST and CONVERT, which have forms of their own). */
 export const RESERVED_CALLS: ReadonlySet<string> = new Set(["coalesce", "nullif", "left", "right"]);
@@ -340,6 +369,7 @@ const isPunc = (tok: Tok | null, value: string): tok is Tok & { type: "punc" } =
 const isOp = (tok: Tok | null, ...ops: string[]): tok is Tok & { type: "op" } =>
   tok !== null && tok.type === "op" && ops.includes(tok.value);
 const isReserved = (tok: Tok): boolean => tok.type === "ident" && RESERVED.has(tok.value.toUpperCase());
+const isSetOperator = (tok: Tok | null): boolean => isWord(tok, "union", "except", "intersect");
 /** A token that names something: a bracketed or quoted name, or a bare word that isn't reserved. */
 const isNameToken = (tok: Tok | null): boolean =>
   tok !== null && (tok.type === "qident" || (tok.type === "ident" && !isReserved(tok)));
@@ -370,7 +400,6 @@ const readName = (ctx: Ctx, what = "a name"): string => {
 const refuse = (message: string, span: Span): never => {
   throw new ParseError(message, span.start, span.end);
 };
-const pendingSubquery = (ctx: Ctx): never => ctx.croak("subqueries are not supported yet");
 
 // --- scalars and conditions ---
 
@@ -389,6 +418,9 @@ export const isCondition = (e: Expr): boolean => {
     case "isNull":
     case "distinctFrom":
     case "fulltext":
+    case "exists":
+    case "inSubquery":
+    case "quantified":
       return true;
     default:
       return false;
@@ -697,7 +729,11 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
       ({ ...node, ...(not && { not: true }), span: ctx.spanFrom(start) }) as unknown as Expr;
     if (comparison !== null) {
       for (let i = 0; i < comparison.width; i++) ctx.next();
-      if (isWord(ctx.peek(), "any", "some", "all") && isPunc(ctx.peekAhead(1), "(")) pendingSubquery(ctx);
+      if (isWord(ctx.peek(), "any", "some", "all") && isPunc(ctx.peekAhead(1), "(")) {
+        const quantifier = ctx.next()!.value as "all" | "any" | "some";
+        const query = queries.parenSubquery(ctx);
+        return { kind: "quantified", op: comparison.op, quantifier, left, query, span: ctx.spanFrom(start) };
+      }
       const right = scalarOnly(scalar(ctx));
       return { kind: "binary", op: comparison.op, left, right, span: ctx.spanFrom(start) };
     }
@@ -711,11 +747,24 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
         return close({ kind: "between", operand: left, low, high });
       }
       case "in": {
-        expectPunc(ctx, "(");
-        if (isWord(ctx.peek(), "select", "with")) pendingSubquery(ctx);
+        if (!isPunc(ctx.peek(), "(")) expected(ctx, '"("');
+        // A query directly inside, or one starting with a parenthesised operand of a set operation.
+        if (
+          isWord(ctx.peekAhead(1), "select", "with") ||
+          (isPunc(ctx.peekAhead(1), "(") && isSetOperator(afterMatch(ctx, 1)))
+        ) {
+          return close({ kind: "inSubquery", operand: left, query: queries.parenSubquery(ctx) });
+        }
+        ctx.next();
         const list = [scalarOnly(expression(ctx))];
         while (eatPunc(ctx, ",")) list.push(scalarOnly(expression(ctx)));
         expectPunc(ctx, ")");
+        // `IN ((SELECT …))` is a subquery on the servers (a multi-row query gives no 512), not a list of one.
+        const only = list[0]!;
+        if (list.length === 1 && only.kind === "subquery") {
+          const query: Query = { kind: "parenQuery", query: only.query, span: only.span };
+          return close({ kind: "inSubquery", operand: left, query });
+        }
         return close({ kind: "in", operand: left, list });
       }
       case "like": {
@@ -738,7 +787,7 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     }
   };
 
-  /** Level 3: prefix NOT, or a predicate (EXISTS pending). */
+  /** Level 3: prefix NOT, or a predicate (EXISTS is a primary of condition kind). */
   const notLevel = (ctx: Ctx): Expr => {
     const tok = ctx.peek();
     if (isWord(tok, "not")) {
@@ -747,7 +796,6 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
       const operand = conditionOnly(notLevel(ctx));
       return { kind: "unary", op: "not", operand, span: ctx.spanFrom(start) };
     }
-    if (isWord(tok, "exists")) pendingSubquery(ctx);
     return predicate(ctx);
   };
 
@@ -783,10 +831,23 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     return items;
   };
 
-  /** `( … )`: a condition or a scalar, or a pending subquery. */
+  /**
+   * `( … )`: a condition or a scalar, or a subquery: SELECT right inside, or a
+   * `(` whose group a set operator follows (`((SELECT 1) UNION SELECT 2)`),
+   * decided before reading through the parenthesis match table.
+   */
   const parenthesised = (ctx: Ctx): Expr => {
+    const start = ctx.position();
+    const next = ctx.peekAhead(1);
+    if (isWord(next, "with")) {
+      ctx.next();
+      return ctx.croak("A subquery takes no WITH");
+    }
+    if (isWord(next, "select") || (isPunc(next, "(") && isSetOperator(afterMatch(ctx, 1)))) {
+      const query = queries.parenSubquery(ctx);
+      return { kind: "subquery", query, span: ctx.spanFrom(start) };
+    }
     ctx.next();
-    if (isWord(ctx.peek(), "select", "with")) pendingSubquery(ctx);
     const inner = logical(ctx);
     expectPunc(ctx, ")");
     return inner;
@@ -979,6 +1040,14 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
       const name = readName(ctx, "a window name or `(`");
       return { kind: "window", name, span: ctx.spanFrom(start) };
     }
+    return windowBody(ctx, qualified, start);
+  };
+
+  /**
+   * A window's `( … )`, the cursor on `(`: OVER's, or (`clause`) the WINDOW
+   * clause's, which may hold a name alone and a frame with no ORDER BY.
+   */
+  const windowBody = (ctx: Ctx, qualified: boolean, start: Pos, clause = false): Window => {
     ctx.next();
     const window: Omit<Window, "span"> = { kind: "window" };
     const tok = ctx.peek();
@@ -989,7 +1058,7 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
       !(isWord(tok, "rows", "range") && startsBound(ctx.peekAhead(1)))
     ) {
       window.name = nameText(ctx.next()!);
-      if (isPunc(ctx.peek(), ")")) expected(ctx, "PARTITION BY, ORDER BY, ROWS or RANGE");
+      if (!clause && isPunc(ctx.peek(), ")")) expected(ctx, "PARTITION BY, ORDER BY, ROWS or RANGE");
     }
     if (isWord(ctx.peek(), "partition") && isWord(ctx.peekAhead(1), "by")) {
       ctx.next();
@@ -1004,7 +1073,9 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     if (isWord(ctx.peek(), "rows", "range")) {
       if (qualified) ctx.croak("A qualified call's window takes no frame");
       // 10756 on the servers after PARTITION BY alone (a check, made here); 102 when it comes first.
-      if (window.orderBy === undefined && window.name === undefined) ctx.croak("A window frame needs ORDER BY");
+      if (!clause && window.orderBy === undefined && window.name === undefined) {
+        ctx.croak("A window frame needs ORDER BY");
+      }
       window.frame = frame(ctx);
     }
     expectPunc(ctx, ")");
@@ -1083,7 +1154,12 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
         if (isWord(next, "value") && isWord(ctx.peekAhead(2), "for")) return nextValue(ctx, start);
         break;
       case "exists":
-        return pendingSubquery(ctx);
+        if (opens) {
+          ctx.next();
+          const query = queries.parenSubquery(ctx);
+          return { kind: "exists", query, span: ctx.spanFrom(start) };
+        }
+        break;
     }
     if (opens && (word === "json_object" || word === "json_array")) return jsonExpr(ctx, start);
     if (opens && (word === "contains" || word === "freetext")) return fulltextExpr(ctx, start);
@@ -1560,9 +1636,25 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
   const isAliasToken = (tok: Tok | null): boolean =>
     isNameToken(tok) && !(tok!.type === "ident" && STATEMENT_START.has(tok!.value));
 
-  const selectItem = (ctx: Ctx): SelectItem => {
+  /** Whether `window name AS (` starts at the cursor: the WINDOW clause, not an alias spelled window. */
+  const windowClauseAhead = (ctx: Ctx): boolean =>
+    isWord(ctx.peek(), "window") &&
+    isNameToken(ctx.peekAhead(1)) &&
+    isWord(ctx.peekAhead(2), "as") &&
+    isPunc(ctx.peekAhead(3), "(");
+
+  /** One select item; `assign` allows `@v = expr` (a statement's own SELECT only: 102 in a subquery). */
+  const selectItem = (ctx: Ctx, assign = true): SelectItem => {
     const start = ctx.position();
     const tok = ctx.peek();
+    // `@v = expr`, `@v += expr`, …
+    if (tok?.type === "variable" && isOp(ctx.peekAhead(1), ...ASSIGN_OPS)) {
+      if (!assign) return ctx.croak("A subquery's SELECT can't assign to variables");
+      ctx.next();
+      const op = ctx.next()!.value as AssignOp;
+      const expr = expression(ctx);
+      return { kind: "assign", variable: tok.value, op, expr, span: ctx.spanFrom(start) };
+    }
     // `*`
     if (isOp(tok, "*")) {
       ctx.next();
@@ -1595,7 +1687,11 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     const expr = expression(ctx);
     const as = eatWord(ctx, "as");
     const alias = ctx.peek();
-    if (alias !== null && (isAliasToken(alias) || alias.type === "string" || alias.type === "nstring")) {
+    if (
+      alias !== null &&
+      (isAliasToken(alias) || alias.type === "string" || alias.type === "nstring") &&
+      (as || !windowClauseAhead(ctx))
+    ) {
       ctx.next();
       return {
         kind: "expr",
@@ -1631,13 +1727,23 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     return { kind: "star", qualifier, span: ctx.spanFrom(start) };
   };
 
-  const selectStatement = (ctx: Ctx): Stmt => {
-    const start = ctx.position();
-    expectWord(ctx, "select");
-    const items = [selectItem(ctx)];
-    while (eatPunc(ctx, ",")) items.push(selectItem(ctx));
-    return { kind: "select", items, span: ctx.spanFrom(start) };
-  };
+  // --- queries and views (select.ts) ---
+
+  const queries: QueryRules = queryRules({
+    expression,
+    condition,
+    orderBy,
+    windowSpec: (ctx) => windowBody(ctx, false, ctx.position(), true),
+    selectItem,
+  });
+
+  /** Whether CREATE [OR ALTER] VIEW or ALTER VIEW starts at the cursor. */
+  const viewAhead = (ctx: Ctx): boolean =>
+    (isWord(ctx.peek(), "create", "alter") && isWord(ctx.peekAhead(1), "view")) ||
+    (isWord(ctx.peek(), "create") &&
+      isWord(ctx.peekAhead(1), "or") &&
+      isWord(ctx.peekAhead(2), "alter") &&
+      isWord(ctx.peekAhead(3), "view"));
 
   // --- table statements (tables.ts) ---
 
@@ -1663,12 +1769,16 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
   const statementRule = makeRule<Stmt, SqlserverTokenType>({
     parse: (ctx) => {
       const tok = ctx.peek();
-      if (isWord(tok, "select")) return selectStatement(ctx);
+      if (isWord(tok, "select", "with") || isPunc(tok, "(")) return queries.statementQuery(ctx);
+      if (viewAhead(ctx)) return queries.view(ctx);
       if (isWord(tok, "create")) return tables.create(ctx);
       if (isWord(tok, "alter")) return tables.alter(ctx);
       return expected(ctx, "a statement");
     },
-    first: () => [...STATEMENT_START].map((value) => ({ type: "ident" as const, value })),
+    first: () => [
+      ...[...STATEMENT_START].map((value) => ({ type: "ident" as const, value })),
+      { type: "punc" as const, value: "(" },
+    ],
     expected: () => "a statement",
   });
 
@@ -1707,14 +1817,43 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
   // A statement ends at `;`, at the end of input, or where the next statement's
   // first word stands; anything else after it is an error there. `;` and a
   // statement's first word are the recovery points.
-  const startsStatement = (tok: Tok | null): boolean =>
-    tok !== null && tok.type === "ident" && STATEMENT_START.has(tok.value);
-  const oneOrEmpty = (ctx: Ctx): Stmt | null => {
-    if (eatPunc(ctx, ";")) return null;
-    const value = statementRule.parse(ctx);
-    if (!ctx.eof() && !eatPunc(ctx, ";") && !startsStatement(ctx.peek())) {
-      expected(ctx, '";" or the next statement');
+  // WITH starts a statement only before a name (a CTE's): `WITH (…)`, `WITH CHECK` and the
+  // like continue the statement before it.
+  const startsStatement = (ctx: Ctx): boolean => {
+    const tok = ctx.peek();
+    if (tok === null) return false;
+    if (isWord(tok, "with")) return isNameToken(ctx.peekAhead(1));
+    return (tok.type === "ident" && STATEMENT_START.has(tok.value)) || isPunc(tok, "(");
+  };
+  /** Where the list stands: how many statements it has read, and whether the last one ended with `;`. */
+  interface ListState {
+    count: number;
+    semicolon: boolean;
+  }
+  const oneOrEmpty = (ctx: Ctx, state: ListState): Stmt | null => {
+    if (eatPunc(ctx, ";")) {
+      state.semicolon = true;
+      return null;
     }
+    if (state.count > 0) {
+      // Error 319 on the servers (a check, made here): a statement before WITH ends with `;`.
+      if (isWord(ctx.peek(), "with") && isNameToken(ctx.peekAhead(1)) && !state.semicolon) {
+        ctx.croak("The statement before WITH needs a `;`");
+      }
+      // Error 111 on the servers (a check, made here): a view is first in its batch.
+      if (viewAhead(ctx)) ctx.croak("CREATE VIEW and ALTER VIEW must be the first statement in their batch");
+    }
+    const value = statementRule.parse(ctx);
+    state.count++;
+    state.semicolon = false;
+    if (value.kind === "createView" || value.kind === "alterView") {
+      // 156 on the servers: nothing follows a view in its batch, not even after `;`.
+      while (eatPunc(ctx, ";")) state.semicolon = true;
+      if (!ctx.eof()) ctx.croak("CREATE VIEW and ALTER VIEW must be the only statement in their batch");
+      return value;
+    }
+    if (eatPunc(ctx, ";")) state.semicolon = true;
+    else if (!ctx.eof() && !startsStatement(ctx)) expected(ctx, '";" or the next statement');
     return value;
   };
   // core's `repeat` measures progress from the error, so a sync point it stops
@@ -1723,10 +1862,11 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
   const list = custom<Stmt[], SqlserverTokenType>(
     (ctx) => {
       const out: Stmt[] = [];
+      const state: ListState = { count: 0, semicolon: false };
       while (!ctx.eof()) {
         const before = ctx.consumed();
         try {
-          const stmt = oneOrEmpty(ctx);
+          const stmt = oneOrEmpty(ctx, state);
           if (stmt !== null) out.push(stmt);
         } catch (error) {
           if (!(error instanceof ParseError) || !ctx.recover(error)) throw error;
@@ -1743,7 +1883,7 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     recovery: {
       sync: [
         { type: "punc", value: ";", consume: true },
-        ...[...STATEMENT_START].map((value) => ({ type: "ident" as const, value })),
+        ...[...RECOVERY_START].map((value) => ({ type: "ident" as const, value })),
       ],
     },
     ...common,

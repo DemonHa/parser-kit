@@ -1358,8 +1358,8 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
     };
   };
 
+  // CREATE / ALTER VIEW are select.ts's (grammar.ts sends them there first).
   const KINDS_LATER = [
-    "view",
     "procedure",
     "proc",
     "function",

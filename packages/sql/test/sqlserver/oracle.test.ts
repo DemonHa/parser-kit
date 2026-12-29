@@ -33,10 +33,19 @@
 // both servers too. What evaluation can't reach, the last test asks under
 // PARSEONLY: each round-trip source and its printed form get the same answer.
 //
-// The last test checks the table statements' printer by building tables: each
-// table row (table-rows.ts) the parser reads and a server accepts is run, after
-// its setup, in a scratch database, and so is its printed form; the catalogs
-// they leave (catalog-snapshot.sql) must be equal.
+// The catalog-snapshot test checks the table statements' printer by building
+// tables: each table row (table-rows.ts) the parser reads and a server accepts
+// is run, after its setup, in a scratch database, and so is its printed form;
+// the catalogs they leave (catalog-snapshot.sql) must be equal.
+//
+// The query and view tests (T5a) run in `parser_kit_query`, a database seeded
+// from fixtures/oracle-schema.sql on each server: each query a server accepts
+// that names only the fixture, the printer's query sources and generated
+// queries, and their printed forms, must give the same QueryHash (structure),
+// the same result shape (describe_first_result_set: names and types, which the
+// hash ignores) and the same rows (literals and TOP / OFFSET counts, which the
+// hash ignores too); each view row and its printed form must create views with
+// the same columns, flags and rows.
 
 import { readFileSync } from "node:fs";
 import fc from "fast-check";
@@ -44,6 +53,7 @@ import { describe, expect, it } from "vitest";
 import config from "../../../../scripts/sqlserver-oracle.json";
 import { createSqlserverGrammar, type Expr, type Stmt, type Window } from "../../src/sqlserver/grammar";
 import { createSqlserverPrinter } from "../../src/sqlserver/print";
+import type { Query, Select, TableRef, ViewStmt } from "../../src/sqlserver/select";
 import type { ColumnAttribute, CreateIndex, InlineIndex, Option } from "../../src/sqlserver/tables";
 import { condition, expression } from "./arbitraries";
 import { CONDITIONS, ON_ONLY, SCALARS, STATEMENTS } from "./expression-corpus";
@@ -64,6 +74,9 @@ import {
   wrap,
 } from "./oracle-corpus";
 import { open, type Session } from "./oracle-session";
+import { query as generatedQuery } from "./query-arbitraries";
+import { SELECT_ON_ONLY, SELECT_PRINTER_CASES, SELECT_STATEMENTS } from "./select-corpus";
+import { SELECT_ROWS } from "./select-rows";
 import { TABLE_ROWS } from "./table-rows";
 import { TABLE_STATEMENTS, TABLES_ON_ONLY } from "./tables-corpus";
 
@@ -202,9 +215,13 @@ const evaluable = (tree: unknown, declared: ReadonlySet<string> = new Set()): bo
       // A full-text predicate needs a full-text index.
       case "fulltext":
         return false;
-      default:
-        // A named window is unbound without the WINDOW clause (T5).
-        return !((node as { kind: string }).kind === "window" && (node as unknown as Window).name !== undefined);
+      default: {
+        const kind = (node as { kind: string }).kind;
+        // A subquery's tables aren't BINDINGS': its own derived tables and VALUES are (the query check runs the rest).
+        if (kind === "table" || kind === "function") return false;
+        // A named window is bound only by a query's WINDOW clause (the query check's).
+        return !(kind === "window" && (node as unknown as Window).name !== undefined);
+      }
     }
   });
 /** Whether a tree holds a form SQL Server 2019 doesn't read. */
@@ -223,6 +240,7 @@ const only2022 = (tree: unknown): boolean =>
       n.kind === "jsonObject" ||
       n.kind === "jsonArray" ||
       ((node as { kind: string }).kind === "window" && (node as unknown as Window).name !== undefined) ||
+      ((node as { kind: string }).kind === "select" && (node as unknown as Select).window !== undefined) ||
       only2022Table(node)
     );
   });
@@ -337,6 +355,12 @@ const evaluator = async (url: string, server: (typeof servers)[number]): Promise
     },
   };
 };
+
+/** Whether a statement is T3a's list-only SELECT: no clause past its items, and no assignment. */
+const listOnly = (stmt: Stmt): stmt is Select =>
+  stmt.kind === "select" &&
+  Object.keys(stmt).every((key) => key === "kind" || key === "items" || key === "span") &&
+  stmt.items.every((item) => item.kind !== "assign");
 
 /** Turns a row's span into the text it covers. */
 const slice = (text: string, span: { start: { row: number; col: number }; end: { row: number; col: number } }) => {
@@ -496,8 +520,9 @@ describe.skipIf(!enabled)("the SQL Server oracle", () => {
 
         async function compareStatements(row: StmtRow, mode: OracleMode, stmts: Stmt[], declared: Set<string>) {
           for (const [k, stmt] of stmts.entries()) {
-            // Only SELECT has columns to evaluate; the table statements have the catalog snapshot.
-            if (stmt.kind !== "select") return;
+            // Only a list-only SELECT is evaluated over BINDINGS: the table statements have the catalog
+            // snapshot, and every other query (a clause past the list, a set operation) the query check.
+            if (!listOnly(stmt)) return;
             const exprs = stmt.items.map((item) => (item.kind === "expr" ? item.expr : null));
             if (exprs.some((e) => e === null || !evaluable(e, declared))) return;
             const sourceText = slice(row.stmt, stmt.span);
@@ -595,12 +620,17 @@ describe.skipIf(!enabled)("the SQL Server oracle", () => {
             const tree = grammar.condition.parse(text);
             return [wrap("cond", text), wrap("cond", printer.expr(tree)), tree, text];
           }),
-          ...[...STATEMENTS, ...(on ? ON_ONLY.statements : []), ...TABLE_STATEMENTS, ...(on ? TABLES_ON_ONLY : [])].map(
-            (text): Pair => {
-              const tree = grammar.statements.parse(text);
-              return [text, printer.statements(tree), tree, text];
-            },
-          ),
+          ...[
+            ...STATEMENTS,
+            ...(on ? ON_ONLY.statements : []),
+            ...TABLE_STATEMENTS,
+            ...(on ? TABLES_ON_ONLY : []),
+            ...SELECT_STATEMENTS,
+            ...(on ? SELECT_ON_ONLY : []),
+          ].map((text): Pair => {
+            const tree = grammar.statements.parse(text);
+            return [text, printer.statements(tree), tree, text];
+          }),
         ];
         for (const [i, session] of sessions.entries()) {
           expect(await session.batch(`SET QUOTED_IDENTIFIER ${on ? "ON" : "OFF"}`)).toEqual([]);
@@ -690,7 +720,288 @@ describe.skipIf(!enabled)("the SQL Server oracle", () => {
     );
     expect(failures).toEqual([]);
   });
+
+  it("runs each query and its printed form alike over the seeded schema", { timeout: 900_000 }, async () => {
+    // QueryHash sees structure (operand order, qualification, JOIN or comma, ON sides, set
+    // operators) but not literals, aliases or TOP / OFFSET counts; the result shape sees names
+    // and types; the rows see values and counts. A text that fails must fail alike.
+    const printer = createSqlserverPrinter();
+    const failures: string[] = [];
+    const counts: string[] = [];
+    const names = ["v2022", "v2019"] as const;
+    await Promise.all(
+      urls.map(async (url, i) => {
+        const server = names[i]!;
+        const db = await seedQueryDatabase(url as string);
+        const runner = await open(db, { byName: false });
+        const planner = await open(db, { byName: false });
+        let mode: OracleMode | undefined;
+        const setMode = async (next: OracleMode) => {
+          if (mode === next) return;
+          const set = `SET QUOTED_IDENTIFIER ${next === "DEFAULT" ? "ON" : "OFF"}`;
+          expect(await runner.batch(set)).toEqual([]);
+          expect(await planner.batch("SET SHOWPLAN_XML OFF")).toEqual([]);
+          expect(await planner.batch(set)).toEqual([]);
+          expect(await planner.batch("SET SHOWPLAN_XML ON")).toEqual([]);
+          mode = next;
+        };
+        let eligible = 0;
+        let compared = 0;
+        let generated = 0;
+        try {
+          /** Runs a text and its printed form; returns whether the source ran. */
+          const check = async (label: string, text: string, tree: Query, next: OracleMode, declare?: string) => {
+            await setMode(next);
+            const printed = printer.stmt(tree);
+            const into = intoTarget(tree);
+            const before = await runQuery(runner, planner, text, tree, into, declare);
+            const after = await runQuery(runner, planner, printed, tree, into, declare);
+            if (JSON.stringify(before) !== JSON.stringify(after)) {
+              failures.push(
+                `${server} ${label}: ${text}\n  → ${JSON.stringify(before)}\n  printed ${printed}\n  → ${JSON.stringify(after)}`,
+              );
+            }
+            return before.errors.length === 0;
+          };
+          for (const row of SELECT_ROWS) {
+            if (row.expect !== "accepted") continue;
+            for (const m of modesOf(row)) {
+              if (answerOf(row, server, m)?.status !== "accepted") continue;
+              const tree = createSqlserverGrammar(m === "DEFAULT" ? [] : [m]).statements.parse(row.stmt);
+              if (tree.length !== 1 || !isQuery(tree[0]!) || !runnable(tree[0]!)) continue;
+              eligible++;
+              if (await check(`row "${row.note}", ${m}`, row.stmt, tree[0]!, m, row.declare)) compared++;
+            }
+          }
+          for (const text of SELECT_PRINTER_CASES) {
+            const tree = createSqlserverGrammar().statements.parse(text);
+            if (tree.length !== 1 || !isQuery(tree[0]!) || !runnable(tree[0]!)) continue;
+            if (server === "v2019" && only2022(tree)) continue;
+            await check("printer case", text, tree[0]!, "DEFAULT");
+          }
+          for (const m of ["DEFAULT", "QUOTED_IDENTIFIER_OFF"] as const) {
+            const grammar = createSqlserverGrammar(m === "DEFAULT" ? [] : [m]);
+            const options = { runnable: true, v2019: server === "v2019" };
+            for (const text of fc.sample(generatedQuery(options), { numRuns: GENERATED_QUERIES, seed: SEED })) {
+              const tree = grammar.statements.parse(text)[0] as Query;
+              if (await check(`generated, ${m}`, text, tree, m)) generated++;
+            }
+          }
+        } finally {
+          runner.close();
+          planner.close();
+          await dropQueryDatabase(url as string);
+        }
+        counts.push(`${server}: ${compared} of ${eligible} eligible rows ran, ${generated} generated queries ran`);
+        // MySQL M5's floor: a fixture drift that turns runs into binding errors fails here.
+        if (compared < eligible * 0.6) failures.push(`${server}: only ${compared} of ${eligible} eligible rows ran`);
+        // Generated expressions often fail at run time (a type, an overflow, a zero divisor), and then
+        // the printed form must fail alike; a quarter must run, or the generator has drifted.
+        if (generated < GENERATED_QUERIES * 2 * 0.25)
+          failures.push(`${server}: only ${generated} generated queries ran`);
+      }),
+    );
+    console.log(`[oracle] queries: ${counts.join("; ")}`);
+    expect(failures).toEqual([]);
+  });
+
+  it("creates each view from the row and from its printed form alike", { timeout: 600_000 }, async () => {
+    const printer = createSqlserverPrinter();
+    const failures: string[] = [];
+    let compared = 0;
+    const names = ["v2022", "v2019"] as const;
+    await Promise.all(
+      urls.map(async (url, i) => {
+        const server = names[i]!;
+        const db = await seedQueryDatabase(url as string);
+        const session = await open(db, { byName: false });
+        try {
+          for (const row of SELECT_ROWS) {
+            if (row.expect !== "accepted" || answerOf(row, server, "DEFAULT")?.status !== "accepted") continue;
+            const tree = createSqlserverGrammar().statements.parse(row.stmt);
+            const view = tree[0] as ViewStmt;
+            if (view.kind !== "createView" && view.kind !== "alterView") continue;
+            const name = view.name.map((part) => `[${part.replace(/]/g, "]]")}]`).join(".");
+            const outcomes: string[] = [];
+            for (const text of [row.stmt, printer.stmt(view)]) {
+              await session.batch(`DROP VIEW IF EXISTS ${name}`);
+              if (view.kind === "alterView") await session.batch(`CREATE VIEW ${name} AS SELECT 1 x`);
+              const errors = await session.batch(text);
+              const id = `OBJECT_ID(${quoted(name)})`;
+              const columns = await session.query(
+                "SELECT c.name, TYPE_NAME(c.user_type_id), c.max_length, c.precision, c.scale, c.is_nullable " +
+                  `FROM sys.columns c WHERE c.object_id = ${id} ORDER BY c.column_id`,
+              );
+              const flags = await session.query(
+                "SELECT v.with_check_option, v.has_opaque_metadata, m.is_schema_bound, " +
+                  "CASE WHEN m.definition IS NULL THEN 1 ELSE 0 END " +
+                  `FROM sys.views v JOIN sys.sql_modules m ON m.object_id = v.object_id WHERE v.object_id = ${id}`,
+              );
+              const rows =
+                errors.length === 0 ? await session.query(`SELECT * FROM ${name}`) : { rows: [], errors: [] };
+              outcomes.push(
+                JSON.stringify({
+                  errors,
+                  columns: columns.rows,
+                  flags: flags.rows,
+                  rows: rows.rows.map((r) => JSON.stringify(r.map(cell))).sort(),
+                }),
+              );
+              await session.batch(`DROP VIEW IF EXISTS ${name}`);
+            }
+            compared++;
+            if (outcomes[0] !== outcomes[1]) {
+              failures.push(
+                `${server} row "${row.note}": ${outcomes[0]}\n  printed ${printer.stmt(view)}: ${outcomes[1]}`,
+              );
+            }
+          }
+        } finally {
+          session.close();
+          await dropQueryDatabase(url as string);
+        }
+      }),
+    );
+    console.log(`[oracle] created ${compared} views and their printed forms`);
+    expect(failures).toEqual([]);
+  });
 });
+
+// --- the query and view checks ---
+
+const QUERY_DB = "parser_kit_query";
+/** Generated queries per mode and server. */
+const GENERATED_QUERIES = 100;
+/** The fixture's tables, view and function (fixtures/oracle-schema.sql), lower case. */
+const FIXTURE = new Set(["t", "u", "vt", "f"]);
+
+/** Makes `parser_kit_query` afresh on one server from the fixture; returns a URL that opens it. */
+const seedQueryDatabase = async (url: string): Promise<string> => {
+  await dropQueryDatabase(url);
+  const master = await open(url);
+  try {
+    expect(await master.batch(`CREATE DATABASE ${QUERY_DB}`)).toEqual([]);
+  } finally {
+    master.close();
+  }
+  const db = new URL(url);
+  db.pathname = `/${QUERY_DB}`;
+  const session = await open(db.toString());
+  try {
+    const fixture = readFileSync(new URL("./fixtures/oracle-schema.sql", import.meta.url), "utf8");
+    for (const batch of fixture.split(/^GO\s*$/m).map((b) => b.trim())) {
+      if (batch !== "") expect(await session.batch(batch), batch).toEqual([]);
+    }
+  } finally {
+    session.close();
+  }
+  return db.toString();
+};
+
+const dropQueryDatabase = async (url: string): Promise<void> => {
+  const master = await open(url);
+  try {
+    await master.batch(
+      `IF DB_ID(N'${QUERY_DB}') IS NOT NULL BEGIN ALTER DATABASE ${QUERY_DB} SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE ${QUERY_DB}; END`,
+    );
+  } finally {
+    master.close();
+  }
+};
+
+const isQuery = (stmt: Stmt): stmt is Query =>
+  stmt.kind === "select" || stmt.kind === "setOperation" || stmt.kind === "parenQuery";
+
+/**
+ * Whether a query runs over the fixture: every table it names is the fixture's
+ * (one part, or `dbo.` and one) or one of its CTEs, no variable, and no
+ * assignment (an assigning SELECT returns no rows).
+ */
+const runnable = (query: Query): boolean => {
+  const nodes = nodesOf(query);
+  const ctes = new Set(
+    nodes.flatMap((node) => ((node as unknown as Query).with ?? []).map((cte) => cte.name.toLowerCase())),
+  );
+  return nodes.every((node) => {
+    const n = node as unknown as TableRef | { kind: "assign" };
+    switch (n.kind) {
+      case "table":
+      case "function": {
+        const [first, last] = [n.name[0]!.toLowerCase(), n.name.at(-1)!.toLowerCase()];
+        const qualified = n.name.length === 1 || (n.name.length === 2 && first === "dbo");
+        return qualified && (FIXTURE.has(last) || (n.kind === "table" && n.name.length === 1 && ctes.has(last)));
+      }
+      // A table variable, or a variable in an expression (rows that need DECLARE stay PARSEONLY's).
+      case "variable":
+      case "assign":
+        return false;
+      default:
+        return true;
+    }
+  });
+};
+
+/** A query's INTO target, as OBJECT_ID reads it, if it has one (tempdb's for a temp table). */
+const intoTarget = (query: Query): { name: string; temp: boolean } | undefined => {
+  for (const node of nodesOf(query)) {
+    const into = (node as unknown as Select).kind === "select" ? (node as unknown as Select).into : undefined;
+    if (into !== undefined) {
+      const name = into.table.map((part) => `[${part.replace(/]/g, "]]")}]`).join(".");
+      const temp = into.table.at(-1)!.startsWith("#");
+      return { name: temp ? `tempdb..${name}` : name, temp };
+    }
+  }
+  return undefined;
+};
+
+/** A result cell as text: dates as ISO strings, binary as hex. */
+const cell = (value: unknown): unknown => {
+  if (value instanceof Date) return value.toISOString();
+  if (value instanceof Uint8Array) return `0x${Buffer.from(value).toString("hex")}`;
+  return value;
+};
+
+/**
+ * One query's outcome on one server: its errors, its rows (in order under a
+ * top-level ORDER BY, sorted otherwise), its result shape and its QueryHashes.
+ * A query with INTO runs in a transaction that is rolled back, and gives the
+ * row count and the new table's columns.
+ */
+const runQuery = async (
+  runner: Session,
+  planner: Session,
+  text: string,
+  tree: Query,
+  into: { name: string; temp: boolean } | undefined,
+  declare?: string,
+) => {
+  const head = declare !== undefined ? `DECLARE ${declare};\n` : "";
+  const plan = await planner.query(`${head}${text}`);
+  const xml = plan.errors.length > 0 ? "" : plan.rows.map((row) => String(row[0] ?? "")).join("");
+  const hash = [...xml.matchAll(/QueryHash="(0x[0-9A-F]+)"/g)].map((m) => m[1]).join(",");
+  if (into !== undefined) {
+    expect(await runner.batch("BEGIN TRANSACTION")).toEqual([]);
+    const run = await runner.query(`${head}${text};\nSELECT @@ROWCOUNT`);
+    const columns = await runner.query(
+      "SELECT c.name, TYPE_NAME(c.user_type_id), c.max_length, c.precision, c.scale, c.is_nullable " +
+        `FROM ${into.temp ? "tempdb." : ""}sys.columns c WHERE c.object_id = OBJECT_ID(${quoted(into.name)}) ORDER BY c.column_id`,
+    );
+    await runner.batch("IF @@TRANCOUNT > 0 ROLLBACK");
+    return { errors: run.errors, count: run.rows.at(-1)?.[0], columns: columns.rows, hash };
+  }
+  const run = await runner.query(`${head}${text}`);
+  const rows = run.rows.map((row) => JSON.stringify(row.map(cell)));
+  const described = await runner.query(
+    "SELECT name, system_type_name, is_nullable, error_number " +
+      `FROM sys.dm_exec_describe_first_result_set(${quoted(text)}, ${declare !== undefined ? quoted(declare) : "NULL"}, 0)`,
+  );
+  return {
+    errors: run.errors,
+    rows: tree.orderBy !== undefined ? rows : rows.sort(),
+    shape: described.rows,
+    hash,
+  };
+};
 
 // --- the catalog-snapshot check ---
 

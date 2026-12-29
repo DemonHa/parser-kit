@@ -1,5 +1,6 @@
 // R1 for SQL Server expressions and conditions (arbitraries.ts) and for table
-// statements (table-arbitraries.ts, whole statements, so R2 too): generated
+// statements (table-arbitraries.ts) and queries and views (query-arbitraries.ts),
+// whole statements, so R2 too: generated
 // text parses, prints back to the same tree and prints the same again, at
 // every width, under both QUOTED_IDENTIFIER settings. Seeded and capped as the
 // PostgreSQL property tests are (harness/property.ts). R3 (`format` over
@@ -17,6 +18,7 @@ import {
   sqlserverStatements,
 } from "../sqlserver-adapter";
 import { condition, expression } from "./arbitraries";
+import { query } from "./query-arbitraries";
 import { table } from "./table-arbitraries";
 
 const OPTION_SETS = WIDTHS.map((width) => ({ width }));
@@ -28,6 +30,8 @@ for (const set of Object.keys(MODE_SETS) as ModeSetName[]) {
       ["scalars", sqlserverExpressions(modes), expression()],
       ["conditions", sqlserverConditions(modes), condition()],
       ["table statements", sqlserverStatements(modes), table()],
+      ["queries and views", sqlserverStatements(modes), query()],
+      ["runnable queries", sqlserverStatements(modes), query({ runnable: true })],
     ] as const) {
       it(
         `R1: ${what} print back to the same tree`,
