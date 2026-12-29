@@ -299,7 +299,8 @@ internals and grammar-authoring gotchas.
     form; and generated constants (`arbitraries.ts`) evaluate as their
     printed form. These are the only steps that run statements. It also
     prepares each `invalid` SELECT as a `CREATE TEMP VIEW` body, where
-    neither engine resolves names, and fails if the message still fires. `acceptance.test.ts` holds the rows, their notes
+    neither engine resolves names, and fails if the message still fires.
+    `acceptance.test.ts` holds the rows, their notes
     and the lexer to the goldens with no engine: the lexer fails exactly where
     the engines' tokenizer does (message and offset) and reads all of what
     either engine parses, with `only` naming the one engine that parsed.
