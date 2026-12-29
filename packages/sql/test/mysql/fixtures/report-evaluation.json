@@ -1,0 +1,18 @@
+{
+  "numFailedTests": 1,
+  "testResults": [
+    {
+      "name": "packages/sql/test/mysql/oracle.test.ts",
+      "status": "failed",
+      "message": "",
+      "assertionResults": [
+        { "title": "records each server's answer for every corpus row", "status": "passed", "failureMessages": [] },
+        {
+          "title": "evaluates each expression and its printed form to the same value",
+          "status": "failed",
+          "failureMessages": ["AssertionError: expected [ '8.4 generated, default: …' ] to deeply equal []"]
+        }
+      ]
+    }
+  ]
+}

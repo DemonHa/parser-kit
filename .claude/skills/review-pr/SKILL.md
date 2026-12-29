@@ -29,6 +29,6 @@ Repeat, with no round cap:
 
 ## After opening
 
-1. Wait for CI. Fix any failure with a new commit (never force-push an open PR) and push again.
+1. Wait for CI. Fix any failure with a new commit (never force-push an open PR) and push again. The advisory `mysql-oracle` workflow is the exception for infrastructure failures (an image pull, a server that won't start): re-run it once, and if it persists, name it in the PR body instead of looping. A real oracle failure is fixed like any other.
 2. For each review comment: check whether it's right. Fix it (with a failing-first test for code), or reply with the reason it doesn't apply. Then resolve the thread.
-3. Repeat until CI is green and no comment is open. Never merge, and never publish.
+3. Repeat until CI is green (apart from a persistent `mysql-oracle` infrastructure failure named in the PR body) and no comment is open. Never merge, and never publish.

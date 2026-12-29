@@ -4,7 +4,7 @@ description: "Parse, analyse, rewrite, print or format PostgreSQL in JavaScript/
 license: MIT
 metadata:
   package: "@parser-kit/sql"
-  package-version: "0.3.0"
+  package-version: "0.4.0"
 ---
 
 # Using @parser-kit/sql
@@ -33,7 +33,7 @@ A typed SQL parser built on `@parser-kit/core`. Its only dialect so far is **Pos
 |---|---|---|
 | `postgres.parse(sql)` | SQL as the server receives it | `Stmt[]`, or throws the first `ParseError` |
 | `postgres.diagnose(sql)` | the same, recovering at each `;` | `{ ast: Stmt[], errors: ParseError[] }` (a `Diagnosis<Stmt[]>`), never throws |
-| `postgres.parseScript(text)` | a psql script: meta-commands (`\connect`), `COPY … FROM stdin` rows, `\copy … from stdin` rows (unreleased), pg_dump output | `ScriptItem[]` (`Stmt` or `PsqlMeta`) |
+| `postgres.parseScript(text)` | a psql script: meta-commands (`\connect`), `COPY … FROM stdin` rows, `\copy … from stdin` rows (since 0.4.0), pg_dump output | `ScriptItem[]` (`Stmt` or `PsqlMeta`) |
 | `postgres.diagnoseScript(text)` | the same, also recovering at meta-command lines | `{ ast: ScriptItem[], errors }` |
 | `postgres.stringify(node, options?)` | `Stmt[]`, one statement, an expression or a type, parsed or hand-built | canonical SQL |
 | `postgres.stringifyScript(items, options?)` | `parseScript`'s items | a psql script |
@@ -44,7 +44,7 @@ The methods don't use `this`, so `const { parse } = postgres` and `sources.map(p
 
 ## Workflow
 
-1. **Choose `parse` or `parseScript`.** A meta-command or COPY data is an error for `parse`, as it is for the server. `parseScript` reads the rows after a `\copy … from stdin` (or `from stdout`) line into that `psqlMeta` item's `data` (unreleased). Use `parseScript` for `.sql` files run by psql, migrations and dumps.
+1. **Choose `parse` or `parseScript`.** A meta-command or COPY data is an error for `parse`, as it is for the server. `parseScript` reads the rows after a `\copy … from stdin` (or `from stdout`) line into that `psqlMeta` item's `data` (since 0.4.0). Use `parseScript` for `.sql` files run by psql, migrations and dumps.
 2. **Choose throwing or recovering.** `parse` for trusted input and CLIs; `diagnose` / `diagnoseScript` for editors and linters, to report every error and keep the rest.
 3. **Walk the tree with `switch (node.kind)`.** Every node is a member of a discriminated union, so TypeScript narrows each case. Check the type in `grammar.ts` rather than guessing a shape.
 4. **To rewrite, mutate or build a tree, then `postgres.stringify` it.** To reformat text and keep its comments, use `postgres.format` instead.
@@ -71,7 +71,7 @@ The full list is the README's [AST conventions](https://github.com/DemonHa/parse
 
 - `stringify` output is **canonical**: keyword case, quoting, spacing and spellings come from the options and the tree, never from the original text (`cast(a as int)` prints `a::int`). Options (`StringifyOptions`): `width` (default `Infinity`, one line per statement), `indent`, `keywordCase`, `identifierQuote`, `semicolons`, `strings`.
 - **The guarantee is at tree level.** Printing a parsed tree and parsing the result gives the same tree back, spans aside. Spellings that share a tree mean the same to PostgreSQL; where quoting or parentheses change the meaning, the tree marks them (`quoted`, `generic`, `parens`) and they print as written. The README's "Known limits" lists the rest.
-- **Hand-built trees are printed as they are, not validated.** A shape the parser never produces may print SQL that doesn't parse. A number node with no `raw` and a non-finite value (`NaN`, `Infinity`) throws a `TypeError`, and `stringifyScript` throws one for COPY rows or a meta-command it can't write. Rows on a meta-command other than `\copy … from stdin` count as rows it can't write (unreleased). A GRANT, REVOKE or ALTER DEFAULT PRIVILEGES whose `objectType` PostgreSQL has no privilege target for throws one too (unreleased). `NotPrintableError` is thrown for a statement kind the printer can't print. None exist today, but catch it if you print arbitrary trees.
+- **Hand-built trees are printed as they are, not validated.** A shape the parser never produces may print SQL that doesn't parse. A number node with no `raw` and a non-finite value (`NaN`, `Infinity`) throws a `TypeError`, and `stringifyScript` throws one for COPY rows or a meta-command it can't write. Rows on a meta-command other than `\copy … from stdin` count as rows it can't write (since 0.4.0). A GRANT, REVOKE or ALTER DEFAULT PRIVILEGES whose `objectType` PostgreSQL has no privilege target for throws one too (since 0.4.0). `NotPrintableError` is thrown for a statement kind the printer can't print. None exist today, but catch it if you print arbitrary trees.
 - `format` places comments at statement level (a comment inside a statement moves to just before it). It **throws the first `ParseError`** on text that doesn't parse, so it can't format a broken buffer in an editor.
 
 ## Limits

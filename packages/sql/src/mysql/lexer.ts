@@ -34,9 +34,11 @@ export type MysqlTokenType =
   | "uservar"
   | "sysvar"
   | "comment"
-  // A versioned comment's opening `/*!NNNNN` and its closing `*/`. Trivia, and
+  // A versioned comment's opening `/*!NNNNN`, a nested `/*!` inside one (a
+  // marker only: it doesn't push a mode), and its closing `*/`. Trivia, and
   // re-typed as `comment` in the parse stream (see `createMysqlLexer`).
   | "vopen"
+  | "vnest"
   | "vclose";
 
 /** The sql_mode flags that change lexing; the grammar's modes map onto these. */
@@ -48,7 +50,6 @@ export interface MysqlLexFlags {
 // --- character classes ---
 
 const WHITESPACE = /[ \t\n\r\f\v]/;
-const isSpace = (char: string) => WHITESPACE.test(char);
 const isDigit = (char: string) => char >= "0" && char <= "9";
 const isHexDigit = (char: string) => /^[0-9a-fA-F]$/.test(char);
 // MySQL's unquoted name characters: ASCII letters, digits, `$` and `_`, and
@@ -93,18 +94,28 @@ const touches = (token: Token<string> | null, stream: InputStream): boolean => {
 
 // --- comments ---
 
-// `/*!` and a version: exactly 5 digits (`Mmmrr`), or 6 (8.4's `MMmmrr`).
-// Fewer than 5 digits are no version, and are read as the comment's content.
+// `/*!` and a version: 5 digits (`Mmmrr`), or 6 (8.4's `MMmmrr`; 8.0 reads
+// 5). Fewer than 5 digits are no version, and are read as the comment's content.
+const readVersionedMarker = (stream: InputStream): string | null => {
+  if (lookAhead(stream, () => true, 3) !== "/*!") return null;
+  let value = consume(stream, 3);
+  const digits = lookAhead(stream, isDigit, 6);
+  if (digits.length >= 5) value += consume(stream, digits.length);
+  return value;
+};
+
 const versionedOpen = readers.custom<MysqlTokenType>("vopen", {
   startsWith: "/",
   display: "a versioned comment",
-  read: (stream) => {
-    if (lookAhead(stream, () => true, 3) !== "/*!") return null;
-    let value = consume(stream, 3);
-    const digits = lookAhead(stream, isDigit, 6);
-    if (digits.length >= 5) value += consume(stream, digits.length);
-    return value;
-  },
+  read: readVersionedMarker,
+});
+
+// A `/*!` inside a versioned comment doesn't nest: MySQL reads its content as
+// part of the outer comment's, and the next `*/` closes the outer comment.
+const versionedNested = readers.custom<MysqlTokenType>("vnest", {
+  startsWith: "/",
+  display: "a versioned comment",
+  read: readVersionedMarker,
 });
 
 const versionedClose = readers.custom<MysqlTokenType>("vclose", {
@@ -113,8 +124,8 @@ const versionedClose = readers.custom<MysqlTokenType>("vclose", {
   read: (stream) => (lookAhead(stream, () => true, 2) === "*/" ? consume(stream, 2) : null),
 });
 
-// `/* … */` and `/*+ … */` hints, not nested. Inside a versioned comment, a
-// `/*!` is one of these too, as MySQL reads it there.
+// `/* … */` and `/*+ … */` hints, not nested. Inside a versioned comment
+// they are comments too (a `/*!` there is a nested marker, read first).
 const blockComment = readers.custom<MysqlTokenType>("comment", {
   startsWith: "/",
   display: "a comment",
@@ -184,33 +195,13 @@ const readStringBody = (stream: InputStream, quote: string, escapes: boolean, st
   }
 };
 
-/**
- * The plain strings that follow, joined on: MySQL reads `'a' 'b'` (any
- * whitespace between) as `'ab'`. Only a plain `'…'` (or `"…"` without
- * ANSI_QUOTES) continues one; a comment between ends it.
- */
-const readContinuation = (stream: InputStream, flags: MysqlLexFlags, start: Position): string => {
-  let value = "";
-  for (;;) {
-    stream.snapshot();
-    readWhile(stream, isSpace);
-    const next = stream.peek();
-    if (next !== "'" && (next !== '"' || flags.ansiQuotes)) {
-      stream.reload();
-      return value;
-    }
-    value += readStringBody(stream, next, !flags.noBackslashEscapes, start);
-  }
-};
-
 const stringReader = (flags: MysqlLexFlags) =>
   readers.custom<MysqlTokenType>("string", {
     startsWith: flags.ansiQuotes ? "'" : `'"`,
     display: "a string",
     read: (stream) => {
       const start = stream.position();
-      const value = readStringBody(stream, stream.peek(), !flags.noBackslashEscapes, start);
-      return value + readContinuation(stream, flags, start);
+      return readStringBody(stream, stream.peek(), !flags.noBackslashEscapes, start);
     },
   });
 
@@ -230,8 +221,7 @@ const prefixedLiteral = (flags: MysqlLexFlags) =>
       const start = stream.position();
       const letter = stream.next().toLowerCase();
       if (letter === "n") {
-        const value = readStringBody(stream, "'", !flags.noBackslashEscapes, start);
-        return { value: value + readContinuation(stream, flags, start), type: "nstring" };
+        return { value: readStringBody(stream, "'", !flags.noBackslashEscapes, start), type: "nstring" };
       }
       stream.next(); // opening quote
       const body = readWhile(stream, (char) => char !== "'");
@@ -270,9 +260,11 @@ const readExponent = (stream: InputStream): string => {
 // Decimals (`12`, `1.5`, `1.`, `.5`, `1e3`), `0x…` and `0b…` literals (lowercase
 // prefixes only), and the digit-led names MySQL allows (`1abc`, `0X1`, `1e`).
 // Right after a dot that touches it (`t.1col`, `t.123`), a digit-led word is a
-// name; and a `.` that touches a name is the qualifier's dot, not the start of
-// `.5`. (A dot before a digit is punctuation only after a name, so in practice
-// the first rule applies after a name and a dot.)
+// name; and a `.` that touches an unquoted name is the qualifier's dot, not the
+// start of `.5`. After a quoted name it is: `` `t`.5 `` is the name and `.5`,
+// and `` `t`.1col `` the name, `.1` and `col`, as MySQL reads them. (A dot
+// before a digit is punctuation only after an unquoted name, so in practice the
+// first rule applies after such a name and a dot.)
 //
 // Every look-ahead stops at the run of name characters starting here (or a few
 // characters), and the tokens that follow read the rest of that run, so lexing
@@ -283,7 +275,7 @@ const numberReader = readers.custom<MysqlTokenType>("number", {
   read: (stream, ctx: LexContext) => {
     const last = ctx.lastToken;
     if (stream.peek() === ".") {
-      if ((last?.type === "ident" || last?.type === "qident") && touches(last, stream)) return null;
+      if (last?.type === "ident" && touches(last, stream)) return null;
       const lead = lookAhead(stream, () => true, 2);
       if (!isDigit(lead[1] ?? "")) return null;
       return stream.next() + readDigits(stream) + readExponent(stream);
@@ -386,6 +378,10 @@ const OPERATORS = [
   "->",
   "&&",
   "||",
+  // A touching `!!` is one `!` on the server (`!!1` is 0), so it is one token,
+  // which the grammar reads as one `!`. Listed before `!=`: `1 !!= 2` is `!!`
+  // and `=`, a syntax error there too.
+  "!!",
   "!=",
   "<>",
   "<=",
@@ -450,13 +446,20 @@ export const mysqlLexerDef = (flags: MysqlLexFlags): LexerDef<MysqlTokenType> =>
     punctuation,
     readers: [versionedOpen, blockComment, ...tail],
     whitespace: WHITESPACE,
-    // Inside a versioned comment: `*/` closes it, and a `/*!` is an ordinary comment.
-    modes: { versioned: { punctuation, readers: [versionedClose, blockComment, ...tail], whitespace: WHITESPACE } },
+    // Inside a versioned comment: `*/` closes it, and a nested `/*!` is a marker
+    // only (before blockComment, which would read it as a comment).
+    modes: {
+      versioned: {
+        punctuation,
+        readers: [versionedClose, versionedNested, blockComment, ...tail],
+        whitespace: WHITESPACE,
+      },
+    },
     transitions: [
       { on: { type: "vopen" }, inMode: "default", action: "push", mode: "versioned" },
       { on: { type: "vclose" }, inMode: "versioned", action: "pop" },
     ],
-    trivia: ["comment", "vopen", "vclose"],
+    trivia: ["comment", "vopen", "vnest", "vclose"],
   };
 };
 
@@ -522,8 +525,35 @@ const fold = (token: Token<MysqlTokenType>): Token<MysqlTokenType> => {
   return copy;
 };
 
+const afterComment = new WeakSet<Token<MysqlTokenType>>();
+/**
+ * Whether a comment came right before this token of the parse stream. The
+ * grammar can't see comments, and MySQL reads NOW with a comment between it
+ * and `(` as a stored function, even under IGNORE_SPACE, which skips only
+ * whitespace.
+ */
+export const followsComment = (token: Token<MysqlTokenType>): boolean => afterComment.has(token);
+
+/** Marks each token that follows a comment, before the comments are set aside. */
+const markingComments = (tokens: TokenStream<MysqlTokenType>): TokenStream<MysqlTokenType> => {
+  let previousWasComment = false;
+  const mark = (token: Token<MysqlTokenType> | null) => {
+    if (token !== null && token.type !== "comment" && previousWasComment) afterComment.add(token);
+    return token;
+  };
+  return {
+    ...tokens,
+    peek: () => mark(tokens.peek()),
+    next: () => {
+      const token = mark(tokens.next());
+      if (token !== null) previousWasComment = token.type === "comment";
+      return token;
+    },
+  };
+};
+
 const asComment = (token: Token<MysqlTokenType>): Token<MysqlTokenType> =>
-  token.type === "vopen" || token.type === "vclose" ? { ...token, type: "comment" } : token;
+  token.type === "vopen" || token.type === "vnest" || token.type === "vclose" ? { ...token, type: "comment" } : token;
 
 export interface MysqlLexers {
   /** Every token, comments and versioned markers included, names as written: for tools. */
@@ -545,7 +575,7 @@ export const createMysqlLexer = (flags: MysqlLexFlags): MysqlLexers => {
       lexer: { labels: base.labels, tokenize },
       parseLexer: {
         labels: base.labels,
-        tokenize: (input) => mapped(withoutComments(mapped(tokenize(input), asComment)), fold),
+        tokenize: (input) => mapped(withoutComments(markingComments(mapped(tokenize(input), asComment))), fold),
       },
     };
     built.set(key, lexers);

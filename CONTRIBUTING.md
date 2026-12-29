@@ -40,6 +40,7 @@ pnpm lint          # biome
 pnpm lint:fix
 pnpm build         # tsc → packages/{core,sql,dbml}/build/{esm,cjs}
 pnpm bench         # @parser-kit/sql vs node-sql-parser, @parser-kit/dbml vs @dbml/core
+pnpm oracle:mysql  # the MySQL server oracle; needs docker, or MYSQL_ORACLE_84 / MYSQL_ORACLE_80
 ```
 
 `pre-commit` runs `pnpm lint && pnpm test`, and `commit-msg` runs commitlint.
@@ -79,6 +80,21 @@ pnpm bench:save      # refresh it after an intentional change
 Keep bench group names free of counts and sizes taken from the data (`whole corpus`, not `whole corpus (120 documents)`); code constants and generator targets are fine (`bulk INSERT (10000 rows)`, `generated schema: ~1000 lines`): `bench:compare` matches rows by name, so a name that changes with the corpus loses its baseline row.
 
 Absolute numbers drift with machine load — trust the ratios against the incumbents (node-sql-parser, @dbml/core) and the compare deltas over raw `hz`. Benchmarks don't run in CI.
+
+## MySQL oracle
+
+The MySQL dialect is checked against real servers, MySQL 8.4 and 8.0.
+
+- **Corpus.** `packages/sql/test/mysql/oracle-corpus.ts` lists whole statements the parser doesn't read yet (`sql` rows: what this package's reading of MySQL says the server does, and how the lexer reads it), `expression-rows.ts` lists expressions (`expr` rows, sent as `SELECT 0, <expr> AS v`) and `table-rows.ts` CREATE TABLE and CREATE INDEX statements (`stmt` rows, sent as written); an `expr` or `stmt` row's `expect` is what the parser does. The keyword rows are generated from the servers' own keyword lists.
+- **Oracle.** `oracle.test.ts` asks both servers about every row (`STATEMENT_DIGEST_TEXT`, under each row's sql_modes) and pins their answers in `acceptance.golden.json`, and their keyword and character-set lists in `server-lists.golden.json`. A refusal is classed through a server-side `PREPARE`: `rejected` for a syntax error, `invalid` (with the errno) for a check MySQL makes while building its tree, such as a default its type doesn't allow. The oracle also checks the printer: expressions (the corpus, the round-trip sources, generated ones and the cross-mode table) and their printed form must give the same value; statements and their printed form must digest alike, once the spellings the printer folds are normalised; and a table created from a statement and one from its printed form must show alike (`SHOW CREATE TABLE`), the server's own `SHOW CREATE TABLE` text parsing and re-creating the table. The table checks run in a scratch database, `oracle_ddl`, which they create and drop.
+- **Ordinary suite.** `acceptance.test.ts` holds the corpus to those goldens on every `pnpm test`, with no server: an `expr` or `stmt` row must parse exactly when either server's grammar took it (`accepted` or `invalid`), and fail when both refuse it as syntax.
+
+```sh
+pnpm oracle:mysql                # starts both pinned images with docker, runs the oracle, rewrites the goldens
+node scripts/mysql-keywords.mjs  # after server-lists.golden.json moves: regenerates src/mysql/server-lists.ts
+```
+
+Without docker, start the servers yourself and set `MYSQL_ORACLE_84` and `MYSQL_ORACLE_80` to their URLs (`mysql://user:password@host:port/database`); they must match the versions and flags in `scripts/mysql-oracle.json`, which the oracle checks first, and the user needs `GRANT ALL ON oracle_ddl.* TO …` for the scratch database (the docker runner grants it). Never point the oracle at a server holding data you care about. The goldens are regenerated only this way: while those two variables are exported, `pnpm test -- -u` would rewrite them too, so unset them before regenerating other goldens. The `mysql-oracle` workflow runs the oracle on PRs that touch the SQL package; it is advisory. When only a golden is stale it uploads the regenerated goldens as an artifact; an evaluation, digest or execution mismatch is never answered that way.
 
 ## Releases
 
