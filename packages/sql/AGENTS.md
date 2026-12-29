@@ -200,9 +200,11 @@ internals and grammar-authoring gotchas.
     a standalone command (DISCARD | IMPORT TABLESPACE, ADD, DROP, REBUILD, …
     PARTITION, SECONDARY_LOAD) follows modifiers only and ends the statement,
     and ORDER BY takes every comma after it. Spellings the digest keeps are kept
-    as written (COLUMN, KEY or INDEX, TABLE or TABLES, TO, AS or `=` after
-    RENAME, LOCAL or NO_WRITE_TO_BINLOG, DEFAULT before a database option,
-    STORAGE); SCHEMA folds to DATABASE, CHAR SET and CHARSET to CHARACTER SET.
+    as written (COLUMN, KEY or INDEX in DROP and RENAME, TABLE or TABLES, TO, AS
+    or `=` after RENAME, LOCAL or NO_WRITE_TO_BINLOG, DEFAULT before a database
+    option, STORAGE); SCHEMA folds to DATABASE, CHAR SET and CHARSET to
+    CHARACTER SET, and a key ADD adds prints as CREATE TABLE's do (INDEX as KEY,
+    a rewrite the digest check declares).
     Where a word may lead an action (`ALTER TABLE t DROP <word>`, `ADD`,
     `CHANGE`, `MODIFY`, `RENAME`, `TRUNCATE`, ALTER DATABASE's optional name),
     the general name rule decides, as both servers do for every keyword

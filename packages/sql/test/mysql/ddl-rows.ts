@@ -1007,6 +1007,14 @@ export const DDL_ROWS: StmtRow[] = [
     "DROP TABLESPACE ts ENGINE = InnoDB ENGINE = InnoDB",
     "check: drop tablespace: DROP TABLESPACE ts ENGINE = InnoDB ENGINE = InnoDB (1527)",
   ),
+  no(
+    "ALTER TABLE t ADD PARTITION (PARTITION p1 VALUES IN ((1), (1, 2)))",
+    "alter table: ALTER TABLE t ADD PARTITION (PARTITION p1 VALUES IN ((1), (1, 2)))",
+  ),
+  ok(
+    "ALTER TABLE t ADD PARTITION (PARTITION p1 VALUES IN ((1, 2)), PARTITION p2 VALUES IN ((3, 4, 5)))",
+    "check: alter table: ALTER TABLE t ADD PARTITION (PARTITION p1 VALUES IN ((1, 2)), PARTITION p2 VALUES IN ((3, 4, 5))) (1657)",
+  ),
 ];
 
 /** The positions `ddlKeywordRows` sends every keyword in, each with its note's name. */

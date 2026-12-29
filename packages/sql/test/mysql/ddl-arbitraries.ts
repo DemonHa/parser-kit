@@ -2,7 +2,7 @@
 // a partition tail and the standalone commands, DROP, TRUNCATE, RENAME TABLE,
 // CREATE and ALTER DATABASE, and CREATE and ALTER VIEW over the query
 // generator. The text varies the spellings the printer keeps as written
-// (COLUMN, KEY or INDEX, TO, AS or `=` after RENAME, TABLE or TABLES, LOCAL or
+// (COLUMN, KEY or INDEX in DROP and RENAME, TO, AS or `=` after RENAME, TABLE or TABLES, LOCAL or
 // NO_WRITE_TO_BINLOG, DEFAULT before a database option), so R1 and the
 // oracle's digest check reach them.
 //

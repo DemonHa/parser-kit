@@ -217628,6 +217628,180 @@
     ]
   },
   {
+    "source": "ALTER TABLE t ADD PARTITION (PARTITION p1 VALUES IN ((1, 2)), PARTITION p2 VALUES IN ((3, 4, 5)))",
+    "ast": [
+      {
+        "kind": "alterTable",
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "addPartition",
+            "definitions": [
+              {
+                "name": "p1",
+                "options": [],
+                "values": {
+                  "in": [
+                    {
+                      "kind": "valuesRow",
+                      "items": [
+                        {
+                          "kind": "number",
+                          "raw": "1",
+                          "span": {
+                            "start": {
+                              "row": 1,
+                              "col": 54
+                            },
+                            "end": {
+                              "row": 1,
+                              "col": 55
+                            }
+                          }
+                        },
+                        {
+                          "kind": "number",
+                          "raw": "2",
+                          "span": {
+                            "start": {
+                              "row": 1,
+                              "col": 57
+                            },
+                            "end": {
+                              "row": 1,
+                              "col": 58
+                            }
+                          }
+                        }
+                      ],
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 53
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 59
+                        }
+                      }
+                    }
+                  ]
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 29
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 60
+                  }
+                }
+              },
+              {
+                "name": "p2",
+                "options": [],
+                "values": {
+                  "in": [
+                    {
+                      "kind": "valuesRow",
+                      "items": [
+                        {
+                          "kind": "number",
+                          "raw": "3",
+                          "span": {
+                            "start": {
+                              "row": 1,
+                              "col": 87
+                            },
+                            "end": {
+                              "row": 1,
+                              "col": 88
+                            }
+                          }
+                        },
+                        {
+                          "kind": "number",
+                          "raw": "4",
+                          "span": {
+                            "start": {
+                              "row": 1,
+                              "col": 90
+                            },
+                            "end": {
+                              "row": 1,
+                              "col": 91
+                            }
+                          }
+                        },
+                        {
+                          "kind": "number",
+                          "raw": "5",
+                          "span": {
+                            "start": {
+                              "row": 1,
+                              "col": 93
+                            },
+                            "end": {
+                              "row": 1,
+                              "col": 94
+                            }
+                          }
+                        }
+                      ],
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 86
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 95
+                        }
+                      }
+                    }
+                  ]
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 62
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 96
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 97
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 97
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "ALTER TABLE orders ADD COLUMN shipped_at DATETIME NULL AFTER created_at, ADD INDEX orders_shipped_at (shipped_at), ALGORITHM = INPLACE, LOCK = NONE",
     "ast": [
       {

@@ -6,10 +6,12 @@
 //
 // The parser accepts a text exactly when either server's grammar takes it
 // (8.4 or 8.0). Spellings the digest keeps are kept as written (COLUMN, KEY or
-// INDEX, TABLE or TABLES, TO, AS or `=` after RENAME, LOCAL or
-// NO_WRITE_TO_BINLOG, DEFAULT before a database option, STORAGE); what MySQL's
-// lexer reads as one token folds (SCHEMA is DATABASE, CHAR SET is CHARACTER
-// SET), and CHARSET folds to CHARACTER SET, as in the other statements.
+// INDEX in DROP and RENAME, TABLE or TABLES, TO, AS or `=` after RENAME, LOCAL
+// or NO_WRITE_TO_BINLOG, DEFAULT before a database option, STORAGE); what
+// MySQL's lexer reads as one token folds (SCHEMA is DATABASE, CHAR SET is
+// CHARACTER SET), and CHARSET folds to CHARACTER SET, as in the other
+// statements. A key that ADD adds prints as CREATE TABLE prints it (INDEX as
+// KEY), a fold the digest check declares.
 //
 // ALTER TABLE reads MySQL's `alter_list`: items separated by commas, each an
 // action, a run of space-separated table options, or a modifier (ALGORITHM,

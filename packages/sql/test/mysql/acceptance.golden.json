@@ -124848,6 +124848,42 @@
   },
   {
     "kind": "stmt",
+    "sql": "ALTER TABLE t ADD PARTITION (PARTITION p1 VALUES IN ((1), (1, 2)))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ALTER TABLE t ADD PARTITION (PARTITION p1 VALUES IN ((1, 2)), PARTITION p2 VALUES IN ((3, 4, 5)))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1657
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1657
+      }
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "ALTER TABLE t ADD ACCESSIBLE INT",
     "modes": [
       "DEFAULT"
