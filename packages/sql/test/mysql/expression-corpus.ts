@@ -18,6 +18,8 @@ export type ModeSetName = keyof typeof MODE_SETS;
 
 /** Cases for the printer's choices, beyond the oracle rows. */
 export const PRINTER_CASES: readonly string[] = [
+  // Window calls: a window function and an aggregate with OVER (the query rows hold them to the servers).
+  "LEAD(a, 1, 0) RESPECT NULLS OVER (PARTITION BY b ORDER BY a DESC) + SUM(b) OVER w",
   // Parentheses the layers need.
   "a = (b = c)",
   "(a OR b) AND c",
@@ -93,9 +95,9 @@ export const MALFORMED: readonly string[] = [
   "1 +",
   "1 1",
   "select",
-  "(SELECT 1)",
-  "EXISTS (SELECT 1)",
-  "COUNT(*) OVER ()",
+  "(SELECT 1",
+  "EXISTS (SELECT)",
+  "ROW_NUMBER()",
   "`COUNT`(*)",
 ];
 

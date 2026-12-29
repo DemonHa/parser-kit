@@ -88,9 +88,12 @@ export const levelOf = (e: Expr, highNot: boolean): number => {
       return LEVEL.boolPri;
     case "between":
     case "in":
+    case "inQuery":
     case "like":
     case "memberOf":
       return LEVEL.predicate;
+    case "quantified":
+      return LEVEL.boolPri;
     case "concat":
       return LEVEL.concat;
     case "binaryCast":

@@ -13,6 +13,7 @@ import { parityAst, parityDiagnostics, serialise } from "../harness/parity";
 import { type Case, familyGolden, idempotent, parsesBack, printedCoverage, WIDTHS } from "../harness/round-trip";
 import { mysqlExpressions, mysqlStatements } from "../mysql-adapter";
 import { EXPRESSIONS, MALFORMED, MODE_SETS, type ModeSetName, PRINTER_CASES } from "./expression-corpus";
+import { MALFORMED_QUERIES, QUERIES } from "./select-corpus";
 import { MALFORMED_STATEMENTS, STATEMENTS } from "./tables-corpus";
 
 /** Every expression variant; the type checker keeps the list complete. */
@@ -61,6 +62,11 @@ const KINDS: Record<ExprKind, true> = {
   weightString: true,
   match: true,
   valuesOf: true,
+  subquery: true,
+  exists: true,
+  inQuery: true,
+  quantified: true,
+  windowCall: true,
 };
 
 const casesOf = (set: ModeSetName) => {
@@ -109,16 +115,26 @@ describe("the MySQL expression printer, default mode", () => {
   it("pins every AST, spans included", async () => {
     const expressions = parityAst(d, EXPRESSIONS.default);
     const statements = parityAst(mysqlStatements([]), STATEMENTS.default);
-    expect([...expressions.failures, ...statements.failures]).toEqual([]);
-    const text = serialise([...JSON.parse(expressions.text), ...JSON.parse(statements.text)]);
+    const queries = parityAst(mysqlStatements([]), QUERIES.default);
+    expect([...expressions.failures, ...statements.failures, ...queries.failures]).toEqual([]);
+    const text = serialise([
+      ...JSON.parse(expressions.text),
+      ...JSON.parse(statements.text),
+      ...JSON.parse(queries.text),
+    ]);
     await expect(text).toMatchFileSnapshot("../parity.mysql.ast.golden.json");
   });
 
   it("pins every diagnostic", async () => {
     const expressions = parityDiagnostics(d, MALFORMED);
     const statements = parityDiagnostics(mysqlStatements([]), MALFORMED_STATEMENTS);
-    expect([...expressions.failures, ...statements.failures]).toEqual([]);
-    const text = serialise([...JSON.parse(expressions.text), ...JSON.parse(statements.text)]);
+    const queries = parityDiagnostics(mysqlStatements([]), MALFORMED_QUERIES);
+    expect([...expressions.failures, ...statements.failures, ...queries.failures]).toEqual([]);
+    const text = serialise([
+      ...JSON.parse(expressions.text),
+      ...JSON.parse(statements.text),
+      ...JSON.parse(queries.text),
+    ]);
     await expect(text).toMatchFileSnapshot("../parity.mysql.diagnostics.golden.json");
   });
 

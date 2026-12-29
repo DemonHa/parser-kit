@@ -69,6 +69,10 @@ describe("the MySQL oracle corpus", () => {
       "sentinel: the text arrives unescaped and the session mode applies": { status: "accepted" },
       // A check, whose errno PREPARE reports.
       "sentinel: check: column length limit (1074)": { status: "invalid", errno: 1074 },
+      // The digest refuses a `?`: PREPARE alone classes it, in the query database.
+      "sentinel: a placeholder is classed through PREPARE alone": { status: "accepted" },
+      // The result check's fixtures exist and the query reads them (the result check also requires it to run).
+      "sentinel: the result check reads the fixtures": { status: "accepted" },
     };
     const sentinels = ORACLE_ROWS.filter((row) => row.note.startsWith("sentinel:"));
     expect(sentinels.map((row) => row.note).sort()).toEqual(Object.keys(expected).sort());

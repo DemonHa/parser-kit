@@ -27,7 +27,6 @@ import config from "../../../../scripts/mysql-oracle.json";
 import { createMysqlGrammar, type Expr } from "../../src/mysql/grammar";
 import { createMysqlLexer } from "../../src/mysql/lexer";
 import { createMysqlPrinter } from "../../src/mysql/print";
-import type { Stmt } from "../../src/mysql/tables";
 import { SEED } from "../harness/property";
 import { expression } from "./arbitraries";
 import { FIRED, normaliseDigest, REWRITES } from "./digest-normalise";
@@ -44,6 +43,7 @@ import {
   type ServerStatus,
   sentText,
 } from "./oracle-corpus";
+import { fixturesOf } from "./oracle-fixtures";
 import { createTable } from "./table-arbitraries";
 
 const COULD_NOT_PARSE = 3677;
@@ -344,10 +344,12 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
         // Not the keyword rows: the digest prints a bare name that is a keyword as the keyword's canonical
         // token (`ANY` as `SOME`, `DAY` as `SQL_TSI_DAY`), so it can't compare those names. The parser check
         // holds the name rule to the servers.
+        // Nor the rows with a `?`: the digest refuses them (their answers are PREPARE's alone).
         for (const row of ORACLE_ROWS) {
-          if (!("stmt" in row) || row.note.startsWith("keyword (column):")) continue;
+          if (!("stmt" in row) || row.note.startsWith("keyword (")) continue;
           const mode = modesOf(row)[0]!;
-          if (answerOf(row, version, mode)?.status !== "accepted") continue;
+          const answer = answerOf(row, version, mode);
+          if (answer?.status !== "accepted" || answer.prepared) continue;
           await compare(`row "${row.note}"`, row.stmt, mode);
         }
         for (const set of Object.keys(MODE_SETS) as ModeSetName[]) {
@@ -428,8 +430,11 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
         const check = async (label: string, source: string, mode: string): Promise<boolean> => {
           const modes = mode === "DEFAULT" ? [] : mode.split(",");
           const stmt = createMysqlGrammar(modes).statement.parse(source);
+          // Table statements only: a query's tables are the result check's.
+          const target = fixturesOf(stmt);
+          if (target === null) return false;
           const printed = createMysqlPrinter(modes).stmt(stmt);
-          const { fixtures, table } = fixturesOf(stmt);
+          const { fixtures, table } = target;
           const before = await show(source, mode, fixtures, table);
           const after = await show(printed, mode, fixtures, table);
           created++;
@@ -479,7 +484,7 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
         };
 
         for (const row of ORACLE_ROWS) {
-          if (!("stmt" in row) || row.note.startsWith("keyword (column):")) continue;
+          if (!("stmt" in row) || row.note.startsWith("keyword (")) continue;
           const mode = modesOf(row)[0]!;
           if (answerOf(row, version, mode)?.status !== "accepted") continue;
           await check(`row "${row.note}"`, row.stmt, mode);
@@ -559,26 +564,6 @@ const NOT_FIXPOINT = new Set(['row "foreign keys: a part order"']);
 /** Errors that mean a fixture the statement needs is missing: a failure, never a match. */
 const MISSING_FIXTURE = new Set([1146, 1049, 1824]);
 
-/** The fixtures a statement needs, and the table to show after it. */
-const fixturesOf = (stmt: Stmt): { fixtures: string[]; table: string } => {
-  const fixtures: string[] = [];
-  const text = JSON.stringify(stmt);
-  const usesU =
-    (stmt.kind === "createTableLike" && stmt.like.length === 1 && stmt.like[0] === "u") || /"table":\["u"\]/.test(text);
-  if (usesU) fixtures.push("CREATE TABLE u (b INT PRIMARY KEY)");
-  if (stmt.kind === "createIndex") {
-    fixtures.push(
-      stmt.type === "fulltext"
-        ? "CREATE TABLE t (a TEXT, body TEXT)"
-        : stmt.type === "spatial"
-          ? "CREATE TABLE t (a POINT NOT NULL SRID 0)"
-          : "CREATE TABLE t (a INT, b INT, c TEXT, user_id INT, status VARCHAR(20), total INT)",
-    );
-    return { fixtures, table: stmt.table.at(-1)! };
-  }
-  return { fixtures, table: stmt.name.at(-1)! };
-};
-
 /** What a statement gave: its value, or the error number. */
 type Outcome = { value: unknown; errno?: undefined } | { errno: number; value?: undefined };
 
@@ -642,6 +627,19 @@ const evaluable = (e: Expr): boolean => {
         // A quoted call is a stored function: none exists, so both sides give the same errno (Q7's check).
         if (n.name.length > 1 || VOLATILE.has(n.name[0]!.toLowerCase())) ok = false;
         break;
+      // A window call's value depends on rows; a subquery that reads a table, on a table this check
+      // doesn't bind: the result check runs those (query rows).
+      case "windowCall":
+        ok = false;
+        return;
+      case "aggregate":
+        if (n.over !== undefined) ok = false;
+        break;
+    }
+    const k = (node as { kind?: string }).kind;
+    if (k === "tableQuery" || k === "table" || k === "derived" || k === "jsonTable") {
+      ok = false;
+      return;
     }
     for (const value of Object.values(node)) if (value !== null && typeof value === "object") visit(value);
   };

@@ -12,7 +12,8 @@ import { parenList, parens } from "../../shared/print/docs";
 import { NotPrintableError } from "../../shared/print/errors";
 import { type DefineFamily, defineFamily as defineAnyFamily } from "../../shared/print/registry";
 import type { Expr } from "../grammar";
-import { INTRODUCER_CHARSETS, KEYWORDS_ANY, NEVER_NAMES } from "../keywords";
+import { KEYWORDS_ANY, NEVER_NAMES } from "../keywords";
+import type { Query } from "../select";
 import type {
   ColumnAttribute,
   ColumnDef,
@@ -33,6 +34,7 @@ import type {
   TableOption,
   ValuesRow,
 } from "../tables";
+import { PLAIN } from "./names";
 
 const defineFamily = defineAnyFamily as DefineFamily<Stmt>;
 
@@ -48,21 +50,11 @@ export interface TablePrintBase {
   name: (name: string) => string;
   /** HIGH_NOT_PRECEDENCE: the target can't read `NOT ENFORCED`. */
   highNot: boolean;
+  /** A query (CREATE TABLE … AS), printed by the queries family. */
+  query: (q: Query) => Doc;
 }
 
 const kw = (word: string) => word.toUpperCase();
-/**
- * A word that can print bare: letters, digits and `_`, and not lexed as a number, or as one and a name
- * (`123`, `1e5`, `1e5x`, `0x41`, `0b1`), and no character-set introducer (`_latin1`); a digit-led name
- * such as `4M` or `1e` stays bare.
- */
-export const PLAIN = {
-  test: (text: string): boolean =>
-    /^[A-Za-z0-9_]+$/.test(text) &&
-    !/^(\d+|\d+[eE]\d.*|0x[0-9a-fA-F]+|0b[01]+)$/.test(text) &&
-    !(text.startsWith("_") && INTRODUCER_CHARSETS.has(text.slice(1).toLowerCase())),
-};
-
 export const tablesFamily = (base: TablePrintBase) => {
   const { expr, bitOperand, str, name } = base;
   /** `ENFORCED` or `NOT ENFORCED`; the latter has no spelling a HIGH_NOT_PRECEDENCE target reads. */
@@ -376,7 +368,7 @@ export const tablesFamily = (base: TablePrintBase) => {
   const createHead = (s: { temporary: boolean; ifNotExists: boolean; name: readonly string[] }) =>
     `CREATE ${s.temporary ? "TEMPORARY " : ""}TABLE ${s.ifNotExists ? "IF NOT EXISTS " : ""}${qualified(s.name)}`;
 
-  return defineFamily(
+  const family = defineFamily(
     "tables",
     {
       createTable: (s) => {
@@ -385,6 +377,12 @@ export const tablesFamily = (base: TablePrintBase) => {
         // Options follow `)` on its line, as SHOW CREATE TABLE prints them, breaking among themselves.
         if (s.options.length > 0) parts.push(" ", group(indent(options(s.options))));
         if (s.partition !== undefined) parts.push(indent([line, partitioning(s.partition)]));
+        if (s.select !== undefined) {
+          const { mode, as } = s.select;
+          parts.push(
+            indent([line, mode === undefined ? "" : `${kw(mode)} `, as ? "AS " : "", base.query(s.select.query)]),
+          );
+        }
         return group(parts);
       },
       createTableLike: (s) => `${createHead(s)} LIKE ${qualified(s.like)}`,
@@ -402,4 +400,5 @@ export const tablesFamily = (base: TablePrintBase) => {
     },
     [],
   );
+  return { family, dataType, charset };
 };

@@ -13,14 +13,16 @@ import { type Doc, definePrinter, group, indent, join, line } from "@parser-kit/
 import { commaList, firstChar, parenList, parens } from "../../shared/print/docs";
 import { NotPrintableError } from "../../shared/print/errors";
 import { layoutFor } from "../../shared/print/layout";
-import { handlersOf } from "../../shared/print/registry";
+import { handlersOf, type Shared } from "../../shared/print/registry";
 import { CALL_FALLBACK, CALL_FORMS, type CastType, type Expr, RESERVED_CALLS } from "../grammar";
 import { INTRODUCER_CHARSETS, NEVER_NAMES } from "../keywords";
 import { createMysqlLexer } from "../lexer";
 import { type MysqlMode, modeKey, parsingModes } from "../modes";
 import type { Stmt } from "../tables";
 import { BIT, binaryLevel, isLeadingInterval, LEVEL, levelOf, prefixOperandMin, SIMPLE, tailOf } from "./levels";
-import { PLAIN, tablesFamily } from "./tables";
+import { PLAIN, quoteName } from "./names";
+import { queriesFamily } from "./select";
+import { tablesFamily } from "./tables";
 
 export interface MysqlPrintOptions {
   /** The line width to fit; Infinity (the default) prints one line. */
@@ -58,9 +60,6 @@ export const createMysqlPrinter = (modes: Iterable<string> = []): MysqlPrinter =
 };
 
 // --- text ---
-
-/** A name, always backticked (valid in every mode). */
-export const quoteName = (name: string): string => `\`${name.replace(/`/g, "``")}\``;
 
 /** A charset or collation name: bare when plain and no reserved word (BINARY is one), else a string. */
 const charsetName = (name: string, str: (value: string) => string): string =>
@@ -142,7 +141,7 @@ const buildPrinter = (modes: readonly MysqlMode[]): MysqlPrinter => {
       case "name":
         return e.parts.map(quoteName).join(".");
       case "star":
-        return `${e.parts.map(quoteName).join(".")}.*`;
+        return e.parts.length === 0 ? "*" : `${e.parts.map(quoteName).join(".")}.*`;
       case "number":
         return e.raw;
       case "string":
@@ -303,7 +302,7 @@ const buildPrinter = (modes: readonly MysqlMode[]): MysqlPrinter => {
         return `${kw(e.name)}${e.parens ? `(${e.precision ?? ""})` : ""}`;
       case "aggregate": {
         const name = kw(e.name);
-        if (e.star) return `${name}(*)`;
+        if (e.star) return e.over === undefined ? `${name}(*)` : [`${name}(*) `, queries.over(e.over)];
         const parts: Doc[] = [commaList(e.args.map((arg) => operand(arg, 0)))];
         if (e.orderBy !== undefined) {
           parts.push([
@@ -315,7 +314,8 @@ const buildPrinter = (modes: readonly MysqlMode[]): MysqlPrinter => {
           ]);
         }
         if (e.separator !== undefined) parts.push([" SEPARATOR ", print(e.separator)]);
-        return [name, parens([e.distinct ? "DISTINCT " : "", ...parts])];
+        const call: Doc = [name, parens([e.distinct ? "DISTINCT " : "", ...parts])];
+        return e.over === undefined ? call : [call, " ", queries.over(e.over)];
       }
       case "trim": {
         const head = [
@@ -368,6 +368,31 @@ const buildPrinter = (modes: readonly MysqlMode[]): MysqlPrinter => {
         ];
       case "valuesOf":
         return [kw(e.name), "(", print(e.column), ")"];
+      case "subquery":
+        return parens(queries.query(e.query));
+      case "exists":
+        return ["EXISTS ", parens(queries.query(e.query))];
+      case "inQuery":
+        return group([
+          operand(e.operand, BIT, LEVEL.predicate),
+          e.not ? " NOT IN " : " IN ",
+          parens(queries.query(e.query)),
+        ]);
+      case "quantified":
+        return group([
+          operand(e.left, LEVEL.boolPri, LEVEL.boolPri),
+          ` ${e.op} ${kw(e.quantifier)} `,
+          parens(queries.query(e.query)),
+        ]);
+      case "windowCall":
+        return [
+          kw(e.name),
+          parenList(e.args.map((arg) => (arg.kind === "name" ? quoteName(arg.parts[0]!) : operand(arg, 0)))),
+          e.from === undefined ? "" : ` FROM ${kw(e.from)}`,
+          e.nulls === undefined ? "" : ` ${kw(e.nulls)} NULLS`,
+          " ",
+          queries.over(e.over),
+        ];
       default: {
         const never: never = e;
         throw new NotPrintableError((never as { kind: string }).kind);
@@ -375,9 +400,27 @@ const buildPrinter = (modes: readonly MysqlMode[]): MysqlPrinter => {
     }
   };
 
-  // Statements, through the shared family registry: one family today.
-  const tables = tablesFamily({ expr: print, bitOperand: (e) => operand(e, BIT), str, name: quoteName, highNot });
-  const printStatement = definePrinter<Stmt>()("kind", { ...handlersOf(tables) });
+  // Statements, through the shared family registry. The families and the expression printer call
+  // each other only while printing, so their order here doesn't matter.
+  const tables = tablesFamily({
+    expr: print,
+    bitOperand: (e) => operand(e, BIT),
+    str,
+    name: quoteName,
+    highNot,
+    query: (q) => queries.query(q),
+  });
+  const queries = queriesFamily({
+    expr: print,
+    str,
+    name: quoteName,
+    charset: (name) => charsetName(name, str),
+    dataType: tables.dataType,
+  });
+  const families = [tables.family, queries.family] as const;
+  const noSharedKinds: Shared<typeof families> extends never ? true : false = true;
+  void noSharedKinds;
+  const printStatement = definePrinter<Stmt>()("kind", { ...handlersOf(tables.family), ...handlersOf(queries.family) });
 
   return {
     expr: (e, options) => layoutFor(options)(print(e)),
