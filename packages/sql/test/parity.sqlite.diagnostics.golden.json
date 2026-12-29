@@ -1703,6 +1703,58 @@
     "ast": null
   },
   {
+    "source": "create table z(a default (count(*) filter (where 1)))",
+    "errors": [
+      {
+        "message": "default value of column [a] is not constant (1:17)",
+        "end": {
+          "row": 1,
+          "col": 52
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default (sum(1) filter (where 1) + 1) not null)",
+    "errors": [
+      {
+        "message": "default value of column [a] is not constant (1:17)",
+        "end": {
+          "row": 1,
+          "col": 54
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default (count(*) filter (where 1)) x)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"x\" (1:53)",
+        "end": {
+          "row": 1,
+          "col": 54
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t add d default (abs(1) filter (where 1))",
+    "errors": [
+      {
+        "message": "default value of column [d] is not constant (1:20)",
+        "end": {
+          "row": 1,
+          "col": 53
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
     "source": "create table z(a default (?) not null)",
     "errors": [
       {

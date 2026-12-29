@@ -235,8 +235,9 @@ const dequoteToken = (text: string): string => {
 
 /**
  * Whether SQLite's `sqlite3ExprIsConstantOrFunction` takes `e` as a column
- * default: literals, operators and any function call, nothing that names a
- * column (TRUE and FALSE bare are constants), a parameter or a table.
+ * default: literals, operators and any function call without FILTER,
+ * nothing that names a column (TRUE and FALSE bare are constants), a
+ * parameter or a table.
  * RAISE() is refused by 3.55 but taken by 3.39, so (the union rule) it is.
  */
 export const isConstantDefault = (e: Expr): boolean => {
@@ -277,8 +278,9 @@ export const isConstantDefault = (e: Expr): boolean => {
     case "row":
       return e.items.every(isConstantDefault);
     case "call":
-      return [...e.args, ...(e.orderBy ?? []).map((item) => item.expr), ...(e.filter ? [e.filter] : [])].every(
-        isConstantDefault,
+      // A call with FILTER is not constant (probed on both engines); ORDER BY and DISTINCT in a call are.
+      return (
+        e.filter === undefined && [...e.args, ...(e.orderBy ?? []).map((item) => item.expr)].every(isConstantDefault)
       );
   }
 };

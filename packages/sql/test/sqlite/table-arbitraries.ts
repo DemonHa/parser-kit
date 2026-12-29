@@ -39,8 +39,8 @@ const typeName = fc.constantFrom(
 );
 const conflict = fc.constantFrom("", " on conflict rollback", " on conflict ignore", " ON CONFLICT REPLACE");
 const value = expression();
-// `IN table` is no constant (SQLite looks the table up): a DEFAULT in parentheses leaves it out.
-const constant = expression({ constants: true }).filter((e) => !/\bIN (?!\()/i.test(e));
+// `IN table` (SQLite looks the table up) and a call with FILTER are no constants: a DEFAULT leaves them out.
+const constant = expression({ constants: true }).filter((e) => !/\bIN (?!\()/i.test(e) && !/\bFILTER\b/i.test(e));
 const literal = fc.constantFrom("1", "-1", "+2.5", "'x'", "x'0a'", "null", "current_timestamp", "abc", '"q"', "true");
 const refs = fc
   .tuple(

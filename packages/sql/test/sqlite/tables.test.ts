@@ -158,6 +158,10 @@ describe("the SQLite DDL grammar", () => {
         const c = table(`create table z(a default (${text.replaceAll("?", "1")}))`).columns[0]!.constraints[0]!;
         return isConstantDefault((c as Extract<typeof c, { kind: "default" }>).value);
       };
+      // oracle: parse-check: default not constant; default: a call with FILTER
+      expect(error("create table z(a default (count(*) filter (where 1)))").message).toBe(
+        "default value of column [a] is not constant",
+      );
       for (const text of [
         "1 + 2",
         "abs(-1)",

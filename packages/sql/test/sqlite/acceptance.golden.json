@@ -9291,6 +9291,91 @@
   },
   {
     "kind": "stmt",
+    "sql": "create table z(a default (count(*) filter (where 1)))",
+    "3.55": {
+      "status": "check",
+      "message": "default value of column [a] is not constant",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "check",
+      "message": "default value of column [a] is not constant",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create table z(a default (sum(1) filter (where 1) + 1) not null)",
+    "3.55": {
+      "status": "check",
+      "message": "default value of column [a] is not constant",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "check",
+      "message": "default value of column [a] is not constant",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create table z(a default (count(*) filter (where 1)) x)",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"x\": syntax error",
+      "offset": 53,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"x\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "alter table t add d default (abs(1) filter (where 1))",
+    "3.55": {
+      "status": "check",
+      "message": "default value of column [d] is not constant",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "check",
+      "message": "default value of column [d] is not constant",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create table z(a default (count(distinct 1)))",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create table z(a default (group_concat(1 order by 1)))",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"order\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "create table z(a default (?) not null)",
     "3.55": {
       "status": "check",

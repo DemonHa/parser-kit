@@ -22533,6 +22533,201 @@
     ]
   },
   {
+    "source": "create table z(a default (count(distinct 1)))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "name": {
+          "parts": [
+            "z"
+          ]
+        },
+        "columns": [
+          {
+            "name": {
+              "name": "a"
+            },
+            "constraints": [
+              {
+                "kind": "default",
+                "value": {
+                  "kind": "call",
+                  "name": "count",
+                  "args": [
+                    {
+                      "kind": "number",
+                      "raw": "1",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 41
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 42
+                        }
+                      }
+                    }
+                  ],
+                  "quantifier": "distinct",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 26
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 43
+                    }
+                  }
+                },
+                "parens": true,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 17
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 44
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 15
+              },
+              "end": {
+                "row": 1,
+                "col": 44
+              }
+            }
+          }
+        ],
+        "constraints": [],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 45
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "create table z(a default (group_concat(1 order by 1)))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "name": {
+          "parts": [
+            "z"
+          ]
+        },
+        "columns": [
+          {
+            "name": {
+              "name": "a"
+            },
+            "constraints": [
+              {
+                "kind": "default",
+                "value": {
+                  "kind": "call",
+                  "name": "group_concat",
+                  "args": [
+                    {
+                      "kind": "number",
+                      "raw": "1",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 39
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 40
+                        }
+                      }
+                    }
+                  ],
+                  "orderBy": [
+                    {
+                      "expr": {
+                        "kind": "number",
+                        "raw": "1",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 50
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 51
+                          }
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 26
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 52
+                    }
+                  }
+                },
+                "parens": true,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 17
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 53
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 15
+              },
+              "end": {
+                "row": 1,
+                "col": 53
+              }
+            }
+          }
+        ],
+        "constraints": [],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 54
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "create table z(a int generated always as (1) stored, b)",
     "ast": [
       {

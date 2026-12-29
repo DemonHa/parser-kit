@@ -274,7 +274,7 @@ internals and grammar-authoring gotchas.
     list (`syntax error after column name "a"`), NULLS in a PRIMARY KEY or
     UNIQUE list, a DEFAULT that isn't constant
     (`sqlite3ExprIsConstantOrFunction`: no column, parameter or table, any
-    function call; RAISE parses, 3.39 takes it), DEFAULT and generated columns together, a bad storage word, a
+    function call without FILTER; RAISE parses, 3.39 takes it), DEFAULT and generated columns together, a bad storage word, a
     second generated clause on one column, a column
     REFERENCES of several columns, a FOREIGN KEY's column counts, an unknown
     table option before a comma. **L4 mirrors the end-of-statement shape
