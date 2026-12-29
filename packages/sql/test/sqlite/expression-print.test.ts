@@ -13,6 +13,7 @@ import { parityAst, parityDiagnostics, serialise } from "../harness/parity";
 import { familyGolden, idempotent, parsesBack, printedCoverage, WIDTHS } from "../harness/round-trip";
 import { sqliteExpressions, sqliteStatements } from "../sqlite-adapter";
 import { EXPRESSIONS, MALFORMED, PRINTER_CASES } from "./expression-corpus";
+import { MALFORMED_SESSION, STATEMENTS as SESSION_STATEMENTS } from "./session-corpus";
 import { MALFORMED_STATEMENTS, STATEMENTS } from "./tables-corpus";
 
 /** Every expression variant; the type checker keeps the list complete. */
@@ -88,20 +89,31 @@ describe("the SQLite expression printer", () => {
     }
   });
 
-  // The expressions' entries, then the statements' (tables-corpus.ts): one test per golden file.
+  // The expressions' entries, then the DDL's (tables-corpus.ts), then the session statements' (session-corpus.ts):
+  // one test per golden file.
   it("pins every AST, spans included", async () => {
     const expressions = parityAst(d, EXPRESSIONS);
     const statements = parityAst(sqliteStatements(), STATEMENTS);
-    expect([...expressions.failures, ...statements.failures]).toEqual([]);
-    const text = serialise([...JSON.parse(expressions.text), ...JSON.parse(statements.text)]);
+    const session = parityAst(sqliteStatements(), SESSION_STATEMENTS);
+    expect([...expressions.failures, ...statements.failures, ...session.failures]).toEqual([]);
+    const text = serialise([
+      ...JSON.parse(expressions.text),
+      ...JSON.parse(statements.text),
+      ...JSON.parse(session.text),
+    ]);
     await expect(text).toMatchFileSnapshot("../parity.sqlite.ast.golden.json");
   });
 
   it("pins every diagnostic", async () => {
     const expressions = parityDiagnostics(d, MALFORMED);
     const statements = parityDiagnostics(sqliteStatements(), MALFORMED_STATEMENTS);
-    expect([...expressions.failures, ...statements.failures]).toEqual([]);
-    const text = serialise([...JSON.parse(expressions.text), ...JSON.parse(statements.text)]);
+    const session = parityDiagnostics(sqliteStatements(), MALFORMED_SESSION);
+    expect([...expressions.failures, ...statements.failures, ...session.failures]).toEqual([]);
+    const text = serialise([
+      ...JSON.parse(expressions.text),
+      ...JSON.parse(statements.text),
+      ...JSON.parse(session.text),
+    ]);
     await expect(text).toMatchFileSnapshot("../parity.sqlite.diagnostics.golden.json");
   });
 

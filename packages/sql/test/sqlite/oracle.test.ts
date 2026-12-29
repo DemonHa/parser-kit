@@ -15,8 +15,10 @@
 // Every row is prepared (`sqlite3_prepare_v3`, never stepped) against the
 // fixture schema, statement by statement; the answer is the first statement
 // that fails, classed from its message by oracle-classes.ts. A message no rule
-// covers fails the run. A PRAGMA row gets a fresh connection (a flag pragma
-// acts while it is prepared); the others share one per engine.
+// covers fails the run. A row whose first statement is a PRAGMA gets a fresh
+// connection (a flag pragma acts while it is prepared; session-rows.ts keeps
+// a row's PRAGMA first, and session.test.ts holds it to that); the others
+// share one per engine.
 //
 // The same run holds the expression grammar and printer to the engines'
 // bytecode (`EXPLAIN`, every column but `addr`) and values (plan §3.3 checks
@@ -24,17 +26,23 @@
 // operands wrapped in parentheses by the parser's spans, over the operator-pair
 // matrix and every parsed `expr` row but the depth rows, where the engine can
 // explain it), the printed text compiles alike, and generated constant
-// expressions evaluate alike. These are the only steps that run statements.
+// expressions evaluate alike. Check 3 (L4) runs each DDL row and its printed
+// form and compares the schemas they build; check 1 for the session
+// statements (L7) compiles each, and an EXPLAIN's statement, as its printed
+// form; the PRAGMA read-back runs each PRAGMA row's pragmas and its printed
+// form's on fresh connections and reads them back. Those, and check 2's
+// constant SELECTs (on the shared connection, which they leave as it was),
+// are the only steps that run statements.
 
 import { readFileSync } from "node:fs";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import config from "../../../../scripts/sqlite-oracle.json";
-import { createSqliteGrammar, type Expr } from "../../src/sqlite/grammar";
+import { createSqliteGrammar, type Expr, type Statement } from "../../src/sqlite/grammar";
 import { createSqlitePrinter } from "../../src/sqlite/print";
-import type { Stmt } from "../../src/sqlite/tables";
+import { isSessionStmt } from "../../src/sqlite/session";
 import { expression } from "./arbitraries";
-import { classify, type EngineName, type Refusal, type Status, statementKind } from "./oracle-classes";
+import { classify, type EngineName, parsed, type Refusal, type Status, statementKind } from "./oracle-classes";
 import {
   type Answer,
   type ExprRow,
@@ -47,6 +55,7 @@ import {
 } from "./oracle-corpus";
 import { precedenceMatrix, wrapBySpans } from "./precedence-matrix";
 import { defaultForm, normaliseType } from "./schema-normalise";
+import { SESSION_ROWS } from "./session-rows";
 
 /** The engine lists: every 3.55 keyword, and the ones each engine refuses in each recorded name position. */
 export interface EngineLists {
@@ -65,7 +74,9 @@ export type Position =
   | "intable"
   | "head"
   | "altered"
-  | "default";
+  | "default"
+  | "pragma_value"
+  | "release";
 
 /** What a probe prepared to: its first result column's name (null when it failed), and the engine's message. */
 interface Probed {
@@ -118,6 +129,10 @@ export const POSITIONS: Record<
   altered: { probe: (word) => `alter table t add ${word}`, took: (p) => !refusedBySyntax(p) },
   // NULL and CURRENT_* prepare here as literals, not words: keywords.ts adds them to the printer's set by hand.
   default: { probe: (word) => `create table z(a default ${word})`, took: (p) => !refusedBySyntax(p) },
+  // The session positions (L7). Every other session slot reads the `column` list (`nm`), and ATTACH's and
+  // DETACH's expressions the `expr` one. `x` is no pragma, so SQLite ignores it and prepares nothing.
+  pragma_value: { probe: (word) => `pragma x = ${word}`, took: (p) => !refusedBySyntax(p) },
+  release: { probe: (word) => `release ${word}`, took: (p) => !refusedBySyntax(p) },
 };
 
 const enabled = process.env.SQLITE_ORACLE === "1";
@@ -135,12 +150,12 @@ interface Engine {
   explain(sql: string): { program: string } | { error: string };
   /** Runs `sql` on the shared connection and gives its first row as JSON, or the error's message. */
   evaluate(sql: string): string;
-  /** A fresh connection on the fixture schema, for the statements check 3 runs. */
+  /** A fresh connection on the fixture schema, for the statements check 3, check 1 and the read-back run. */
   scratch(): Scratch;
   close(): void;
 }
 
-/** A fresh connection that runs statements (check 3). */
+/** A fresh connection that runs statements (check 3, the session statements' check 1, the read-back). */
 interface Scratch {
   /** Runs `sql` (statements and all): null, or the error's message. */
   run(sql: string): string | null;
@@ -598,7 +613,7 @@ describe.skipIf(!enabled)("the SQLite engine oracle", () => {
         ),
       );
       const failures: string[] = [];
-      const counts = { schema: 0, error: 0, notAccepted: 0, unprinted: 0 };
+      const counts = { schema: 0, error: 0, notAccepted: 0, unprinted: 0, session: 0 };
       const errors = new Map<string, number>();
       for (const row of ORACLE_ROWS) {
         if (!("stmt" in row) || row.expect !== "accepted") continue;
@@ -606,7 +621,17 @@ describe.skipIf(!enabled)("the SQLite engine oracle", () => {
           counts.unprinted++;
           continue;
         }
-        const tree = statements.parse(row.stmt);
+        const trees = statements.parse(row.stmt);
+        // Check 3 is for DDL (by the tree's kind: the text's kind strips EXPLAIN). An EXPLAIN of one DDL
+        // statement runs nothing, so its statement is checked here on its own; other session statements are
+        // check 1's (and the PRAGMA read-back's).
+        const inner = ddlOf(trees);
+        if (inner === null) {
+          counts.session++;
+          continue;
+        }
+        const tree = inner.tree;
+        const text = inner.text(row.stmt);
         const entry = golden.get(rowKey("stmt", row.stmt))!;
         for (const engine of [primary, floor] as Engine[]) {
           if (entry[engine.name].status !== "accepted") {
@@ -615,7 +640,7 @@ describe.skipIf(!enabled)("the SQLite engine oracle", () => {
           }
           const source = engine.scratch();
           try {
-            const sourceError = source.run(row.stmt);
+            const sourceError = source.run(text);
             const expected = sourceError === null ? describeSchema(source) : null;
             let byError = sourceError !== null;
             for (const width of [80, 1]) {
@@ -623,7 +648,7 @@ describe.skipIf(!enabled)("the SQLite engine oracle", () => {
               const other = engine.scratch();
               try {
                 const printedError = other.run(printed);
-                const where = `${engine.name}, width ${width}: ${JSON.stringify(row.stmt)} printed ${JSON.stringify(printed)}`;
+                const where = `${engine.name}, width ${width}: ${JSON.stringify(text)} printed ${JSON.stringify(printed)}`;
                 if (sourceError !== null || printedError !== null) {
                   if (sourceError !== printedError) {
                     failures.push(
@@ -642,7 +667,7 @@ describe.skipIf(!enabled)("the SQLite engine oracle", () => {
               }
             }
             for (const problem of expected?.problems ?? [])
-              failures.push(`${engine.name} ${JSON.stringify(row.stmt)}: ${problem}`);
+              failures.push(`${engine.name} ${JSON.stringify(text)}: ${problem}`);
             if (byError) {
               counts.error++;
               const reason = `${engine.name}: ${sourceError ?? "the printed form failed"}`;
@@ -662,7 +687,180 @@ describe.skipIf(!enabled)("the SQLite engine oracle", () => {
       floor.close();
     }
   });
+
+  // Check 1 for the session statements (L7, plan §3.3): every session row the parser reads, statement by
+  // statement, compiles (`EXPLAIN`, every column but `addr`) as its printed form at widths 80 and 1, or fails
+  // with the same message. An EXPLAIN's statement is compared on its own, and with QUERY PLAN its plan rows
+  // too. A row with a PRAGMA (which acts while prepared) runs on fresh connections; the others share one
+  // connection per engine, which EXPLAIN never changes. An EXPLAIN of DDL is check 3's: its program embeds
+  // the statement's text.
+  it("compiles every session statement as its printed form", { timeout: 300_000 }, async () => {
+    const primary = await openPrimary();
+    const floor = await openFloor();
+    try {
+      const statements = createSqliteGrammar().statements;
+      const printer = createSqlitePrinter();
+      const golden = goldenEntries();
+      const failures: string[] = [];
+      const counts = { program: 0, error: 0, plans: 0, notParsed: 0, ddl: 0 };
+      for (const engine of [primary, floor] as Engine[]) {
+        const shared = engine.scratch();
+        try {
+          for (const row of SESSION_ROWS) {
+            if (row.expect !== "accepted") continue;
+            if (!parsed(golden.get(rowKey("stmt", row.stmt))![engine.name].status)) {
+              counts.notParsed++;
+              continue;
+            }
+            const tree = statements.parse(row.stmt);
+            if (ddlOf(tree) !== null) continue;
+            const fresh = tree.some(hasPragma);
+            for (const width of [80, 1]) {
+              const sides = [row.stmt, null].map((source) => {
+                const db = fresh ? engine.scratch() : shared;
+                try {
+                  return tree.flatMap((stmt): string[] => {
+                    const target = stmt.kind === "explain" ? stmt.stmt : stmt;
+                    if (!isSessionStmt(target)) {
+                      counts.ddl++;
+                      return [];
+                    }
+                    const text = source === null ? printer.stmt(target, { width }) : slice(source, target.span);
+                    const out = [`program: ${compiled(db, `EXPLAIN ${text}`)}`];
+                    if (stmt.kind === "explain" && stmt.queryPlan)
+                      out.push(`plan: ${compiled(db, `EXPLAIN QUERY PLAN ${text}`)}`);
+                    return out;
+                  });
+                } finally {
+                  if (fresh) db.close();
+                }
+              });
+              const [source, printed] = sides as [string[], string[]];
+              const where = `${engine.name}, width ${width}: ${JSON.stringify(row.stmt)} printed ${JSON.stringify(printer.statements(tree, { width }))}`;
+              if (JSON.stringify(source) !== JSON.stringify(printed)) {
+                failures.push(`${where}\n  ${source.join("\n  ")}\n  against\n  ${printed.join("\n  ")}`);
+              }
+              for (const line of source) {
+                if (line.startsWith("plan: ")) counts.plans++;
+                else if (line.startsWith("program: error: ")) counts.error++;
+                else counts.program++;
+              }
+            }
+          }
+        } finally {
+          shared.close();
+        }
+      }
+      console.log(`[sqlite oracle] session statements compiled: ${JSON.stringify(counts)}`);
+      expect(failures).toEqual([]);
+      expect(counts.program).toBeGreaterThan(400);
+    } finally {
+      primary.close();
+      floor.close();
+    }
+  });
+
+  // The PRAGMA read-back (plan §3.3): every accepted PRAGMA row and its printed form, each on its own fresh
+  // connection, run (its PRAGMA statements only, cut by the parser's spans), then each pragma read back with no
+  // value. Both forms must give the same rows and errors. A row whose pragma reads back nothing says so
+  // (`readback`), and is held by the round trips' tree equality instead.
+  it("reads back every PRAGMA row's pragmas as its printed form sets them", { timeout: 300_000 }, async () => {
+    const primary = await openPrimary();
+    const floor = await openFloor();
+    try {
+      const statements = createSqliteGrammar().statements;
+      const printer = createSqlitePrinter();
+      const golden = goldenEntries();
+      const failures: string[] = [];
+      const counts = { readBack: 0, nothing: 0, notAccepted: 0 };
+      for (const row of SESSION_ROWS) {
+        if (row.expect !== "accepted") continue;
+        const tree = statements.parse(row.stmt);
+        const pragmas = tree.filter((s): s is Extract<Statement, { kind: "pragma" }> => s.kind === "pragma");
+        if (pragmas.length === 0) continue;
+        for (const engine of [primary, floor] as Engine[]) {
+          if (golden.get(rowKey("stmt", row.stmt))![engine.name].status !== "accepted") {
+            counts.notAccepted++;
+            continue;
+          }
+          const sides = [row.stmt, null].map((source) => {
+            const db = engine.scratch();
+            try {
+              const ran = pragmas.map((p) =>
+                compiled(db, source === null ? printer.stmt(p, { width: 1 }) : slice(source, p.span), false),
+              );
+              const read = pragmas.map((p) =>
+                compiled(db, printer.stmt({ kind: "pragma", name: p.name, span: p.span }), false),
+              );
+              return { ran, read };
+            } finally {
+              db.close();
+            }
+          });
+          const [source, printed] = sides as [{ ran: string[]; read: string[] }, { ran: string[]; read: string[] }];
+          const where = `${engine.name}: ${JSON.stringify(row.stmt)}`;
+          if (JSON.stringify(source) !== JSON.stringify(printed)) {
+            failures.push(`${where}: ${JSON.stringify(source)} against ${JSON.stringify(printed)}`);
+          }
+          const nothing = [...source.ran, ...source.read].every((rows) => rows === "[]");
+          if (nothing && row.readback === undefined)
+            failures.push(`${where}: reads back nothing, and has no \`readback\``);
+          if (!nothing && row.readback !== undefined)
+            failures.push(
+              `${where}: reads back ${JSON.stringify(source.read)}, though its \`readback\` says ${row.readback}`,
+            );
+          if (nothing) counts.nothing++;
+          else counts.readBack++;
+        }
+      }
+      console.log(`[sqlite oracle] PRAGMA rows read back: ${JSON.stringify(counts)}`);
+      expect(failures).toEqual([]);
+      expect(counts.readBack).toBeGreaterThan(80);
+    } finally {
+      primary.close();
+      floor.close();
+    }
+  });
 });
+
+/** acceptance.golden.json by row key. */
+const goldenEntries = (): Map<string, GoldenEntry> =>
+  new Map(
+    (JSON.parse(readFileSync(new URL("./acceptance.golden.json", import.meta.url), "utf8")) as GoldenEntry[]).map(
+      (entry) => [rowKey(entry.kind, entry.sql), entry],
+    ),
+  );
+
+/** Whether a statement is a PRAGMA, or an EXPLAIN of one: it acts while prepared. */
+const hasPragma = (s: Statement): boolean => s.kind === "pragma" || (s.kind === "explain" && s.stmt.kind === "pragma");
+
+/**
+ * A statement's result rows on `db` (with `explain`, every column but the
+ * first, `addr`), as JSON, or its error message.
+ */
+const compiled = (db: Scratch, sql: string, explain = true): string => {
+  try {
+    const rows = db.rows(sql).map((row) => (explain && /^EXPLAIN (?!QUERY)/.test(sql) ? row.slice(1) : row));
+    return JSON.stringify(rows, (_, value) => (typeof value === "bigint" ? `${value}n` : value));
+  } catch (error) {
+    return `error: ${(error as Error).message.replace(/^SQLITE_\w+: sqlite3 result code \d+: /, "")}`;
+  }
+};
+
+/**
+ * The DDL statements check 3 runs for a row: all of them when every statement
+ * is DDL, the statement under a lone EXPLAIN of DDL (its text cut by its
+ * span), or null when the row is a session statement's.
+ */
+const ddlOf = (trees: Statement[]): { tree: Statement[]; text: (sql: string) => string } | null => {
+  if (trees.every((s) => !isSessionStmt(s))) return { tree: trees, text: (sql) => sql };
+  const [only] = trees;
+  if (trees.length === 1 && only!.kind === "explain" && !isSessionStmt(only!.stmt)) {
+    const stmt = only!.stmt;
+    return { tree: [stmt], text: (sql) => slice(sql, stmt.span) };
+  }
+  return null;
+};
 
 /** The first lines where two schema descriptions differ. */
 const diffLines = (a: string, b: string): string => {
@@ -756,7 +954,7 @@ const describeSchema = (db: Scratch): { text: string; problems: string[] } => {
         lines.push(json(db.rows(`SELECT * FROM pragma_index_xinfo(${str(name)}, ${str(schema)})`)));
       }
       if (sql === null) continue;
-      let stmt: Stmt;
+      let stmt: Statement;
       try {
         stmt = statements.parse(sql)[0]!;
       } catch (error) {
