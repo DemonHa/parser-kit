@@ -4,7 +4,7 @@
 // capped as the PostgreSQL property tests are (harness/property.ts).
 
 import fc from "fast-check";
-import { describe, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { roundTrips, run, TIMEOUT } from "../harness/property";
 import { WIDTHS } from "../harness/round-trip";
 import { MODE_SETS, type ModeSetName, sqlserverConditions, sqlserverExpressions } from "../sqlserver-adapter";
@@ -35,3 +35,15 @@ for (const set of Object.keys(MODE_SETS) as ModeSetName[]) {
     }
   });
 }
+
+describe("the evaluable generator's windows", () => {
+  it("are ones the servers can run: ordered by a column, a frame only where the function takes one", () => {
+    const bad: string[] = [];
+    for (const text of fc.sample(expression({ evaluable: true }), { numRuns: 400, seed: 1 })) {
+      // A constant ORDER BY item is error 5308/5309 at run time; ROW_NUMBER with a frame is 10752.
+      for (const m of text.matchAll(/ORDER BY ([^ )]+)/g)) if (!/^[abc]$/.test(m[1]!)) bad.push(text);
+      if (/ROW_NUMBER\(\) OVER \([^)]*ROWS/.test(text)) bad.push(text);
+    }
+    expect(bad).toEqual([]);
+  });
+});

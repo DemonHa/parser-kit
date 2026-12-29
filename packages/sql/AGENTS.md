@@ -434,18 +434,53 @@ internals and grammar-authoring gotchas.
     such a word, and `diagnose` recovers at `;` and at that word (the roots'
     own loop, since core's `repeat` would skip a sync point it stops on). T3
     reads SELECT with its select list only; T5 adds the other clauses as
-    optional fields of the same node. Not parsed yet, each croaking "… not
-    supported yet" where it starts: windows (OVER), WITHIN GROUP, IGNORE /
-    RESPECT NULLS, JSON_OBJECT / JSON_ARRAY, ODBC escapes, CONTAINS and
-    FREETEXT, `::` calls and member access after a non-name value (T3b), and
-    subqueries (T5).
-  - For T3b (the expression forms T3a leaves): each croak above marks where
-    its form starts. Rows for those forms enter `expression-rows.ts` with
-    T3b (the union rule holds every parsed row to the parser), and a form
-    only 2022 reads joins `only2022` in `oracle.test.ts`. Member access after
-    a value must keep `(1).x` and `($1).x` parenthesised (the lexer reads `1.`
-    and `$1.` as numbers), and decide `TRIM(leading.x FROM y)`, which T3a
-    reads as the side LEADING with `.x` as its characters.
+    optional fields of the same node. Subqueries croak "subqueries are not
+    supported yet" where they start (T5).
+  - The rest of the expressions (T3b), each as both servers read it:
+    - **Windows:** OVER follows a one-part call that isn't reserved (star
+      calls too), a qualified call (a user-defined aggregate: no ORDER BY,
+      so no frame) and NEXT VALUE FOR; `OVER w` and `OVER (w …)` name a
+      window (2022), and in parentheses `partition` before BY and `rows` /
+      `range` before a bound start clauses, not names. A frame needs ORDER
+      BY or a window name (the servers' 10756 after PARTITION BY alone is a
+      check the parser makes); its offset is an unsigned integer token up to
+      2147483647. WITHIN GROUP follows a one-part call without `*`,
+      DISTINCT or ALL; IGNORE / RESPECT NULLS (2022) follow a one-part call
+      or its WITHIN GROUP and need OVER after them. `within`, `ignore` and
+      `respect` stay aliases where their clause doesn't follow.
+    - **JSON_OBJECT / JSON_ARRAY** (2022): `key: value` pairs, `NULL | ABSENT
+      ON NULL` after the last item with no comma. A key of more than one
+      token whose last token is a bare word touching its `:` is refused (the
+      servers lex `word:` as a label); the printer spaces every key that
+      isn't a literal (`key : value`).
+    - **ODBC escapes:** `{d | t | ts | guid 'value'}` and `{fn call}`, the
+      call one bare word: any non-reserved name with scalar arguments
+      (EXTRACT with its unit list), or one of the reserved words the servers
+      take there (`ODBC_RESERVED`, and CONVERT with an ODBC type word).
+      Another escape word is refused (155 on the servers); `{oj}` is FROM's.
+    - **CONTAINS / FREETEXT:** a condition-kind primary: columns (a name, a
+      `$` pseudocolumn, `*`, `t.*`, a parenthesised list, or PROPERTY), the
+      search a string or a lone variable, and `LANGUAGE` an integer, a
+      string, a binary or a lone variable. An undeclared variable's 137 hides
+      syntax errors after it, so oracle rows declare their variables.
+    - **Members, methods and statics:** every primary but a bare name (whose
+      dots `dottedParts` reads) and a bare `$` pseudocolumn takes `.member`
+      and `.method(args)`, parenthesised ones included (`(a).x`); `::` follows
+      only a name of one or two parts (empty parts count), once. The printer
+      parenthesises a member's object that is a name, a number, money, a `$`
+      pseudocolumn, NEXT VALUE FOR, or below the primary level (`(1).x`,
+      `($1).x`: the lexer reads `1.` and `$1.` as numbers).
+    - **TRIM's side word** is the side only where a FROM follows at TRIM's
+      depth and no `::`, dotted call or dotted `$` word follows it
+      (`TRIM(leading.x FROM y)` is the side with `.x`, as 2022 reads it;
+      `TRIM(leading.x)`, `TRIM(leading.f(1) FROM y)`, `TRIM(leading::x FROM
+      y)` and `TRIM(leading.$IDENTITY FROM y)` are 2019's column, call,
+      static and qualified `$` pseudocolumn). The printer brackets the first
+      part of a leading name, qualified call, static type, `$` pseudocolumn
+      qualifier or `$PARTITION` database spelled as a side word, parenthesises
+      a one-part call so spelled, and parenthesises a side's characters that
+      start with an empty-qualified `$` word (`TRIM(LEADING (.x.$IDENTITY)
+      FROM y)`).
   - `print/`: `createSqlserverPrinter()`, one printer for every mode (`expr`,
     `stmt` and `statements`, which ends every statement with `;` unless
     `semicolons: "between"`). It brackets a name part only where the bare
@@ -513,7 +548,9 @@ internals and grammar-authoring gotchas.
   more sessions per server, with PARSEONLY off (one runs and describes, one
   is under SET SHOWPLAN_XML ON): every accepted `expr`, `cond` and `stmt` row
   that binds only `a`, `b`, `c`, `s`, `d` (a derived table binds them) and
-  calls nothing volatile, the round-trip sources and generated expressions
+  calls nothing volatile (ODBC's NOW, CURDATE, CURTIME and CURRENT_* calls and `{t …}`
+  included; full-text predicates and named windows aren't evaluated), the
+  round-trip sources and generated expressions
   give the same value as their printed form (serialised on the server with
   FOR JSON, which keeps decimals, offsets and binary exactly; the client
   would not), the same type (`sys.dm_exec_describe_first_result_set`) and the
@@ -525,8 +562,8 @@ internals and grammar-authoring gotchas.
   alone. Every round-trip source and its printed form also get the same
   PARSEONLY answer. A source is asked, and evaluated, only of the servers
   that read it as its tree does: 2022-only forms (`only2022`) of 2022, and
-  2019's readings of a bare TRIM side word as a column or a call
-  (`only2019`) of 2019. A test marked `// oracle: <note>`
+  2019's readings of a bare TRIM side word as a column, a call or a static
+  type (`only2019`) of 2019. A test marked `// oracle: <note>`
   is confirmed by the row with that note; `// T0b: <fact>` marks what the plan's spike answered where no row
   can confirm it yet (sqlcmd's GO rules); `// server-check` marks a form
   stated without a server answer.
