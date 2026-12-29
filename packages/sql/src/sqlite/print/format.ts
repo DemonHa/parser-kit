@@ -25,15 +25,15 @@
 // comment ends up outside any statement and is followed by a line break, so it
 // can't run into the SQL around it, except an unterminated block comment,
 // which runs to the end, so the output then ends without a line break (as it
-// does after a last dot-command ending in a bare `\r`, which a line break
-// after it would drop); a `#` line, which starts its row, always
+// does after a last dot-command ending in a bare `\r`; one that isn't last
+// gets one more `\r`, the one the CLI drops before a line break); a `#` line, which starts its row, always
 // stands on a line of its own at column 0, where the CLI drops it again. One
 // blank line is kept where the source had at least one between two units.
 import { createInputStream, type Position, type Span } from "@parser-kit/core";
 import { collectComments } from "../../shared/lexer/comments";
 import { createSqliteGrammar, type ScriptItem, type Statement } from "../grammar";
 import { createSqliteLexer } from "../lexer";
-import { createSqlitePrinter, type SqliteScriptPrintOptions } from "./index";
+import { createSqlitePrinter, dotCommandText, type SqliteScriptPrintOptions } from "./index";
 
 /** `format`'s options: the printer's `script` options (every statement ends in `;`). */
 export type SqliteFormatOptions = SqliteScriptPrintOptions;
@@ -213,10 +213,14 @@ export const format = (text: string, options?: SqliteFormatOptions): string => {
   });
   between(text.length + 1);
 
+  const lastItem = items.at(-1);
+  const finalUnit = units.at(-1);
   for (const { item, inner, trailing, unit, endRow } of pending) {
     unit.endRow = endRow;
     for (const c of trailing) unit.endRow = Math.max(unit.endRow, c.endRow);
-    const printed = printer.script([item], options);
+    // A dot-command ending in `\r` gets the one the CLI drops before a line break, unless it ends the output.
+    const printed =
+      item.kind === "dotCommand" ? dotCommandText(item, unit === finalUnit) : printer.script([item], options);
     const body = printed + trailing.map((c) => ` ${c.text}`).join("");
     unit.text = [...inner.map((c) => c.text), body].join("\n");
   }
@@ -232,7 +236,6 @@ export const format = (text: string, options?: SqliteFormatOptions): string => {
   if (last?.text.startsWith("/*") && !/\*\/$/.test(last.text.slice(2)) && last.end === text.length) {
     return out;
   }
-  const lastItem = items.at(-1);
   if (lastItem?.kind === "dotCommand" && lastItem.text.endsWith("\r") && units.at(-1)?.text === lastItem.text) {
     return out;
   }

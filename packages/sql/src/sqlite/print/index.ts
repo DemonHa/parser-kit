@@ -66,19 +66,17 @@ export interface SqlitePrinter {
 export type SqliteScriptPrintOptions = Omit<SqlitePrintOptions, "semicolons">;
 
 /**
- * A dot-command's text, if it reads back as that one dot-command: a `.` first,
- * no line break, no NUL, and no `\r` at the end unless it is the script's
- * last line (the CLI drops a `\r` before a line's `\n`, and keeps one that ends
- * the input).
+ * A dot-command as printed: its text, if it reads back as that one
+ * dot-command (a `.` first, no line break, no NUL). The CLI drops one `\r`
+ * before a line's `\n`, so a text ending in `\r` gets one more unless it is
+ * the script's last line, where nothing follows it.
  */
-const dotCommandText = (item: DotCommand, last: boolean): string => {
+export const dotCommandText = (item: DotCommand, last: boolean): string => {
   const { text } = item;
-  if (typeof text !== "string" || !text.startsWith(".") || /[\n\0]/.test(text) || (text.endsWith("\r") && !last)) {
-    throw new NotPrintableError(
-      `a dot-command that isn't one line starting with "." and ending before a line break (${JSON.stringify(text)})`,
-    );
+  if (typeof text !== "string" || !text.startsWith(".") || /[\n\0]/.test(text)) {
+    throw new NotPrintableError(`a dot-command that isn't one line starting with "." (${JSON.stringify(text)})`);
   }
-  return text;
+  return text.endsWith("\r") && !last ? `${text}\r` : text;
 };
 
 let built: SqlitePrinter | undefined;

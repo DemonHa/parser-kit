@@ -114,6 +114,20 @@ describe("SQLite format", () => {
     expect(format("select 1;\n.print x\r")).toBe("SELECT 1;\n.print x\r");
   });
 
+  it("keeps a dot-command's own trailing `\\r` before a line break, writing the one the CLI drops", () => {
+    const once = format(".print x\r\r\nselect 1;");
+    expect(once).toBe(".print x\r\r\nSELECT 1;\n");
+    expect(format(once)).toBe(once);
+    expect(sqliteScripts().parseScript(once)).toMatchObject([
+      { kind: "dotCommand", text: ".print x\r" },
+      { kind: "select" },
+    ]);
+    // A last dot-command a comment follows in the output gets its `\r` too.
+    const commented = format(".print x\r\r\n-- after");
+    expect(commented).toBe(".print x\r\r\n-- after\n");
+    expect(sqliteScripts().parseScript(commented)).toMatchObject([{ kind: "dotCommand", text: ".print x\r" }]);
+  });
+
   it("formats an empty or comment-only script", () => {
     expect(format("")).toBe("");
     expect(format("  \n")).toBe("");

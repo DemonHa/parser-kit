@@ -72,8 +72,11 @@ describe("the SQLite script printer", () => {
     expect(items).toMatchObject([{ kind: "select" }, { kind: "dotCommand", text: ".print x\r" }]);
     expect(script(items)).toBe("SELECT 1;\n.print x\r");
     expect(d.parse(script(items))).toMatchObject([{ kind: "select" }, { kind: "dotCommand", text: ".print x\r" }]);
-    // Anywhere else, a line break after it would drop the `\r`.
-    expect(() => script([dot(".a\r"), dot(".b")])).toThrow(NotPrintableError);
+    // Anywhere else the CLI drops one `\r` before the line break, so one more is printed.
+    expect(script([dot(".a\r"), dot(".b")])).toBe(".a\r\r\n.b");
+    const parsed = d.parse(".print x\r\r\nselect 1;");
+    expect(parsed).toMatchObject([{ kind: "dotCommand", text: ".print x\r" }, { kind: "select" }]);
+    expect(d.parse(script(parsed))).toMatchObject([{ kind: "dotCommand", text: ".print x\r" }, { kind: "select" }]);
   });
 
   it("refuses a dot-command that wouldn't read back as that one line", () => {

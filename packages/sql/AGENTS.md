@@ -541,8 +541,9 @@ internals and grammar-authoring gotchas.
     `\v` leaves the buffer empty, and an empty buffer takes a line without its
     leading whitespace, so a `\v` there, even at the very start, is no
     "other"; a line of `;` and `\v` keeps the buffer, as the CLI does: `;` is no
-    blank); a last dot-command line with no `\n` keeps a bare `\r` (the printer
-    and `format` print it last, with no line break after it); the `go` and `/` terminator lines are not
+    blank); a dot-command keeps a `\r` the CLI doesn't drop (the one before a
+    line's `\n` goes; a last line with no `\n` keeps it), which the printer and
+    `format` write back with one more before a line break; the `go` and `/` terminator lines are not
     compiled into the stock CLI (`SQLITE_SHELL_LEGACY_COMMAND_TERMINATOR`), so
     they are SQL; 3.55's heredocs (`.read`, `.check`, `.import` with `<<MARK`)
     are not read (a follow-up): a dot-command is one line. The script lexers
@@ -555,8 +556,8 @@ internals and grammar-authoring gotchas.
     }`, the line from its `.`, without a `\r` before its `\n`); its diagnosis
     reports one error per failed statement and resumes after the first `;`
     token at or after the error that `scanScript` ends a statement at (for a
-    trigger, the one after its END; never an end complete.c finds inside a TCL
-    parameter's `$a(;)`), or at a dot-command, dropping lexer errors met while
+    trigger, the one after its END; never an end complete.c finds inside a
+    parameter's TCL suffix, `$a(;)` and the `@`, `:` and `#` forms alike), or at a dot-command, dropping lexer errors met while
     skipping. That differs from the CLI, which skips the rest of the chunk it
     read. `statement` and `statements` are unchanged (`statements`' `diagnose`
     still stops at the first error). sql.js 1.8.0 has no `sqlite3_complete`, so
@@ -610,7 +611,8 @@ internals and grammar-authoring gotchas.
     last item would take the upsert's ON. `script` (L8) prints a script's
     items one per line, every statement ended by `;` (a dot-command after an
     unfinished statement would be SQL), a dot-command as its text (refused when
-    it wouldn't read back as that one line). `print/format.ts` is `format`:
+    it isn't one line starting with `.`; a text ending in `\r` gets one more
+    `\r` before a line break, since the CLI drops one there). `print/format.ts` is `format`:
     PostgreSQL's comment placement (src/postgres/print/format.ts, its source)
     less COPY and psql: a comment on a statement's last row trails it, any
     other between items leads the next on its own line, one inside a
