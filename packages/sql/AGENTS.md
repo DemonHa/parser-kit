@@ -471,12 +471,16 @@ internals and grammar-authoring gotchas.
       pseudocolumn, NEXT VALUE FOR, or below the primary level (`(1).x`,
       `($1).x`: the lexer reads `1.` and `$1.` as numbers).
     - **TRIM's side word** is the side only where a FROM follows at TRIM's
-      depth and no `::` or dotted call follows it (`TRIM(leading.x FROM y)` is
-      the side with `.x`, as 2022 reads it; `TRIM(leading.x)`,
-      `TRIM(leading.f(1) FROM y)` and `TRIM(leading::x FROM y)` are 2019's
-      column, call and static). The printer brackets the first part of a
-      leading name, qualified call or static type spelled as a side word, and
-      parenthesises a one-part call so spelled.
+      depth and no `::`, dotted call or dotted `$` word follows it
+      (`TRIM(leading.x FROM y)` is the side with `.x`, as 2022 reads it;
+      `TRIM(leading.x)`, `TRIM(leading.f(1) FROM y)`, `TRIM(leading::x FROM
+      y)` and `TRIM(leading.$IDENTITY FROM y)` are 2019's column, call,
+      static and qualified `$` pseudocolumn). The printer brackets the first
+      part of a leading name, qualified call, static type, `$` pseudocolumn
+      qualifier or `$PARTITION` database spelled as a side word, parenthesises
+      a one-part call so spelled, and parenthesises a side's characters that
+      start with an empty-qualified `$` word (`TRIM(LEADING (.x.$IDENTITY)
+      FROM y)`).
   - `print/`: `createSqlserverPrinter()`, one printer for every mode (`expr`,
     `stmt` and `statements`, which ends every statement with `;` unless
     `semicolons: "between"`). It brackets a name part only where the bare
@@ -544,7 +548,7 @@ internals and grammar-authoring gotchas.
   more sessions per server, with PARSEONLY off (one runs and describes, one
   is under SET SHOWPLAN_XML ON): every accepted `expr`, `cond` and `stmt` row
   that binds only `a`, `b`, `c`, `s`, `d` (a derived table binds them) and
-  calls nothing volatile (ODBC's NOW, CURDATE and CURRENT_* calls and `{t …}`
+  calls nothing volatile (ODBC's NOW, CURDATE, CURTIME and CURRENT_* calls and `{t …}`
   included; full-text predicates and named windows aren't evaluated), the
   round-trip sources and generated expressions
   give the same value as their printed form (serialised on the server with

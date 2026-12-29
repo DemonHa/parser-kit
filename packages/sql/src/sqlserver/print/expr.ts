@@ -65,10 +65,11 @@ export const dataType = (t: DataType): string => {
 
 /**
  * The node a TRIM's argument starts with, while that TRIM prints, when a bare
- * spelling of it would read as TRIM's side word: a name's or a qualified
- * call's first part is bracketed, a one-part call (which can't be bracketed:
- * a quoted one-part name is never a call) is parenthesised. Cleared as soon as
- * that print returns, so a tree prints the same anywhere else.
+ * spelling of it would read as TRIM's side word: the first part of a name, a
+ * qualified call, a static type, a `$` pseudocolumn's qualifier or a
+ * `$PARTITION` database is bracketed; a one-part call (which can't be
+ * bracketed: a quoted one-part name is never a call) is parenthesised.
+ * Cleared as soon as that print returns, so a tree prints the same anywhere else.
  */
 const SIDE_SAFE = new WeakSet<Expr>();
 
