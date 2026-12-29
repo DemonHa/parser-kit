@@ -267,6 +267,13 @@ describe("the SQL Server query printer, default mode", () => {
       systemTime: { form: "all" },
       hints: { hints: [{ name: "nolock" }], legacy: true },
     } as TableRef);
+    // oracle: check: tablesample: a legacy hint after it (480)
+    refused({
+      ...table("t"),
+      alias: { name: "x" },
+      sample: { size: one },
+      hints: { hints: [{ name: "nolock" }], legacy: true },
+    } as TableRef);
     // A qualified join's right side may be a PIVOT: printed bare before its ON.
     // oracle: pivot: a join's right side, before ON
     expect(printer.stmt(from({ ...join, type: "inner", right: pivot(table("u")) }))).toBe(

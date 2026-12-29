@@ -1,13 +1,13 @@
 // SQL Server's queries (T5a, T5b): SELECT with its clauses (TOP, INTO, FROM
 // and joins, WHERE, GROUP BY, HAVING, WINDOW), set operations, WITH, the
 // query-level ORDER BY / OFFSET / FETCH, FOR and OPTION, subqueries, and
-// CREATE / ALTER VIEW, as SQL Server 2022 and 2019 parse them. Unexported until the dialect ships.
+// CREATE / ALTER VIEW, as SQL Server 2022 and 2019 parse them. Unexported
+// until the dialect ships.
 //
 // `queryRules` closes over one grammar instance's expression layers
 // (grammar.ts passes them). What the servers answered is in
 // test/sqlserver/select-rows.ts and query-tail-rows.ts, and
-// packages/sql/AGENTS.md sums it up. In
-// short:
+// packages/sql/AGENTS.md sums it up. In short:
 // - A query is its body node (a SELECT, a set operation or a parenthesised
 //   query) with the whole-query clauses (WITH, ORDER BY, OFFSET, FETCH) on the
 //   outermost one, so `SELECT 1` keeps T3a's tree.
