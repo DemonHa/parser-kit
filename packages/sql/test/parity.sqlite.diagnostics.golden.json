@@ -1155,5 +1155,3814 @@
       }
     ],
     "ast": null
+  },
+  {
+    "source": "create table t(a) x y",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"y\" (1:20)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a) x y",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"y\" (1:20)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z()",
+    "errors": [
+      {
+        "message": "Expected a column name but found \")\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a,)",
+    "errors": [
+      {
+        "message": "Expected a column name but found \")\" (1:17)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z",
+    "errors": [
+      {
+        "message": "Expected \"(\" but found end of input (1:14)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z.y.x(a)",
+    "errors": [
+      {
+        "message": "Expected \"(\" but found \".\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table if exists z(a)",
+    "errors": [
+      {
+        "message": "Expected NOT but found \"exists\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table if not z(a)",
+    "errors": [
+      {
+        "message": "Expected EXISTS but found \"z\" (1:20)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create unique table z(a)",
+    "errors": [
+      {
+        "message": "Expected INDEX but found \"table\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a) select",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"select\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(primary)",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"primary\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a b c d",
+    "errors": [
+      {
+        "message": "Expected \")\" but found end of input (1:22)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int(1_0))",
+    "errors": [
+      {
+        "message": "Expected a number but found \"1_0\" (1:21)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int())",
+    "errors": [
+      {
+        "message": "Expected a number but found \")\" (1:21)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int(1, 2, 3))",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \",\" (1:25)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int(x))",
+    "errors": [
+      {
+        "message": "Expected a number but found \"x\" (1:21)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a (1))",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"(\" (1:17)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int indexed)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"indexed\" (1:21)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a constraint)",
+    "errors": [
+      {
+        "message": "Expected a name but found \")\" (1:27)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a primary key on conflict raise)",
+    "errors": [
+      {
+        "message": "Expected ROLLBACK, ABORT, FAIL, IGNORE or REPLACE but found \"raise\" (1:41)",
+        "end": {
+          "row": 1,
+          "col": 46
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a unique on delete)",
+    "errors": [
+      {
+        "message": "Expected CONFLICT but found \"delete\" (1:27)",
+        "end": {
+          "row": 1,
+          "col": 33
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a check (a) on conflict fail)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"on\" (1:27)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a check a)",
+    "errors": [
+      {
+        "message": "Expected \"(\" but found \"a\" (1:23)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a primary)",
+    "errors": [
+      {
+        "message": "Expected KEY but found \")\" (1:24)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a not)",
+    "errors": [
+      {
+        "message": "Expected NULL but found \")\" (1:20)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a collate)",
+    "errors": [
+      {
+        "message": "Expected a collation name but found \")\" (1:24)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default 1_)",
+    "errors": [
+      {
+        "message": "unrecognized token: \"1_\" (1:25)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default -(1))",
+    "errors": [
+      {
+        "message": "Expected a literal but found \"(\" (1:26)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default --1)",
+    "errors": [
+      {
+        "message": "Expected a default value but found end of input (1:29)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default ?)",
+    "errors": [
+      {
+        "message": "Expected a default value but found \"?\" (1:25)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default :x)",
+    "errors": [
+      {
+        "message": "Expected a default value but found \":x\" (1:25)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default)",
+    "errors": [
+      {
+        "message": "Expected a default value but found \")\" (1:24)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default 'x'.y)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \".\" (1:28)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default (b))",
+    "errors": [
+      {
+        "message": "default value of column [a] is not constant (1:17)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a, b default (a))",
+    "errors": [
+      {
+        "message": "default value of column [b] is not constant (1:20)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default (t.a))",
+    "errors": [
+      {
+        "message": "default value of column [a] is not constant (1:17)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default (\"x\"))",
+    "errors": [
+      {
+        "message": "default value of column [a] is not constant (1:17)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default (?))",
+    "errors": [
+      {
+        "message": "default value of column [a] is not constant (1:17)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default (abs(?)))",
+    "errors": [
+      {
+        "message": "default value of column [a] is not constant (1:17)",
+        "end": {
+          "row": 1,
+          "col": 33
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default (:x))",
+    "errors": [
+      {
+        "message": "default value of column [a] is not constant (1:17)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default (1 in t))",
+    "errors": [
+      {
+        "message": "default value of column [a] is not constant (1:17)",
+        "end": {
+          "row": 1,
+          "col": 33
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default (1 in t(1)))",
+    "errors": [
+      {
+        "message": "default value of column [a] is not constant (1:17)",
+        "end": {
+          "row": 1,
+          "col": 36
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default (?) not null)",
+    "errors": [
+      {
+        "message": "default value of column [a] is not constant (1:17)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default (?) foo)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"foo\" (1:29)",
+        "end": {
+          "row": 1,
+          "col": 32
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default (?) +)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"+\" (1:29)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default (?)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found end of input (1:28)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default (?), b)",
+    "errors": [
+      {
+        "message": "default value of column [a] is not constant (1:17)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default (?)) strict",
+    "errors": [
+      {
+        "message": "default value of column [a] is not constant (1:17)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(b, a as (1) foo)",
+    "errors": [
+      {
+        "message": "error in generated column \"a\" (1:20)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(b, a as (1) \"stored\")",
+    "errors": [
+      {
+        "message": "error in generated column \"a\" (1:20)",
+        "end": {
+          "row": 1,
+          "col": 35
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(b, a as (1) key)",
+    "errors": [
+      {
+        "message": "error in generated column \"a\" (1:20)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(b, a as (1) x not null)",
+    "errors": [
+      {
+        "message": "error in generated column \"a\" (1:20)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(b, a as (1) x, c)",
+    "errors": [
+      {
+        "message": "error in generated column \"a\" (1:20)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(b, a as (1) stored x)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"x\" (1:34)",
+        "end": {
+          "row": 1,
+          "col": 35
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(b, a as (1) stored stored)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"stored\" (1:34)",
+        "end": {
+          "row": 1,
+          "col": 40
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(b, a default 1 as (1))",
+    "errors": [
+      {
+        "message": "error in generated column \"a\" (1:30)",
+        "end": {
+          "row": 1,
+          "col": 36
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(b, a as (1) default 1)",
+    "errors": [
+      {
+        "message": "cannot use DEFAULT on a generated column (1:27)",
+        "end": {
+          "row": 1,
+          "col": 36
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(b, a as (1) stored default 1)",
+    "errors": [
+      {
+        "message": "cannot use DEFAULT on a generated column (1:34)",
+        "end": {
+          "row": 1,
+          "col": 43
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(b, a as 1)",
+    "errors": [
+      {
+        "message": "Expected \"(\" but found \"1\" (1:23)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a primary key as (1))",
+    "errors": [
+      {
+        "message": "must have at least one non-generated column (1:0)",
+        "end": {
+          "row": 1,
+          "col": 36
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a references u on delete)",
+    "errors": [
+      {
+        "message": "Expected SET NULL, SET DEFAULT, CASCADE, RESTRICT or NO ACTION but found \")\" (1:39)",
+        "end": {
+          "row": 1,
+          "col": 40
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a references u on delete set)",
+    "errors": [
+      {
+        "message": "Expected DEFAULT but found \")\" (1:43)",
+        "end": {
+          "row": 1,
+          "col": 44
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a references u initially deferred)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"initially\" (1:30)",
+        "end": {
+          "row": 1,
+          "col": 39
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a references)",
+    "errors": [
+      {
+        "message": "Expected a table name but found \")\" (1:27)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a references u(id, b))",
+    "errors": [
+      {
+        "message": "foreign key on a should reference only one column of table u (1:28)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a references u(id, b) not null)",
+    "errors": [
+      {
+        "message": "foreign key on a should reference only one column of table u (1:28)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a references u(id) x)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"x\" (1:34)",
+        "end": {
+          "row": 1,
+          "col": 35
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a references u(id collate nocase))",
+    "errors": [
+      {
+        "message": "syntax error after column name \"id\" (1:30)",
+        "end": {
+          "row": 1,
+          "col": 32
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a references u(id desc))",
+    "errors": [
+      {
+        "message": "syntax error after column name \"id\" (1:30)",
+        "end": {
+          "row": 1,
+          "col": 32
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a references u(\"id\" asc))",
+    "errors": [
+      {
+        "message": "syntax error after column name \"\"id\"\" (1:30)",
+        "end": {
+          "row": 1,
+          "col": 34
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a, foreign key (a) references u(id, b))",
+    "errors": [
+      {
+        "message": "number of columns in foreign key does not match the number of columns in the referenced table (1:18)",
+        "end": {
+          "row": 1,
+          "col": 53
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a, b, foreign key (a, b) references u(id))",
+    "errors": [
+      {
+        "message": "number of columns in foreign key does not match the number of columns in the referenced table (1:21)",
+        "end": {
+          "row": 1,
+          "col": 56
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a, foreign key (a collate nocase) references u)",
+    "errors": [
+      {
+        "message": "syntax error after column name \"a\" (1:31)",
+        "end": {
+          "row": 1,
+          "col": 32
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a, foreign key (a asc) references u)",
+    "errors": [
+      {
+        "message": "syntax error after column name \"a\" (1:31)",
+        "end": {
+          "row": 1,
+          "col": 32
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a, b, foreign key (a asc, b collate x) references u)",
+    "errors": [
+      {
+        "message": "syntax error after column name \"a\" (1:34)",
+        "end": {
+          "row": 1,
+          "col": 35
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a, foreign key (a) references u deferrable initially)",
+    "errors": [
+      {
+        "message": "Expected DEFERRED or IMMEDIATE but found \")\" (1:67)",
+        "end": {
+          "row": 1,
+          "col": 68
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a, foreign key references u)",
+    "errors": [
+      {
+        "message": "Expected \"(\" but found \"references\" (1:30)",
+        "end": {
+          "row": 1,
+          "col": 40
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a, check(1),)",
+    "errors": [
+      {
+        "message": "Expected a table constraint but found \")\" (1:27)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a, check(1), b)",
+    "errors": [
+      {
+        "message": "Expected a table constraint but found \"b\" (1:28)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a, unique(a nulls first))",
+    "errors": [
+      {
+        "message": "unsupported use of NULLS FIRST (1:18)",
+        "end": {
+          "row": 1,
+          "col": 39
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a, unique(a nulls last) on conflict fail)",
+    "errors": [
+      {
+        "message": "unsupported use of NULLS LAST (1:18)",
+        "end": {
+          "row": 1,
+          "col": 55
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a, primary key(a desc nulls last))",
+    "errors": [
+      {
+        "message": "unsupported use of NULLS LAST (1:18)",
+        "end": {
+          "row": 1,
+          "col": 48
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a, unique(a nulls first), check(1))",
+    "errors": [
+      {
+        "message": "unsupported use of NULLS FIRST (1:18)",
+        "end": {
+          "row": 1,
+          "col": 39
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a, primary key(a nulls first) x)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"x\" (1:45)",
+        "end": {
+          "row": 1,
+          "col": 46
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a, primary key)",
+    "errors": [
+      {
+        "message": "Expected \"(\" but found \")\" (1:29)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a, unique())",
+    "errors": [
+      {
+        "message": "Expected an expression but found \")\" (1:25)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a, foreign)",
+    "errors": [
+      {
+        "message": "Expected KEY but found \")\" (1:25)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) strict strict",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"strict\" (1:29)",
+        "end": {
+          "row": 1,
+          "col": 35
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) without",
+    "errors": [
+      {
+        "message": "Expected a name but found end of input (1:29)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) without rowid,",
+    "errors": [
+      {
+        "message": "Expected a table option but found end of input (1:36)",
+        "end": {
+          "row": 1,
+          "col": 36
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) strict,",
+    "errors": [
+      {
+        "message": "Expected a table option but found end of input (1:29)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) foo",
+    "errors": [
+      {
+        "message": "unknown table option: foo (1:22)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) without foo",
+    "errors": [
+      {
+        "message": "unknown table option: foo (1:30)",
+        "end": {
+          "row": 1,
+          "col": 33
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) 'strict'",
+    "errors": [
+      {
+        "message": "unknown table option: 'strict' (1:22)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) \"strict\"",
+    "errors": [
+      {
+        "message": "unknown table option: \"strict\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a primary key) without 'rowid'",
+    "errors": [
+      {
+        "message": "unknown table option: 'rowid' (1:38)",
+        "end": {
+          "row": 1,
+          "col": 45
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) x, strict",
+    "errors": [
+      {
+        "message": "unknown table option: x (1:22)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) strict, x",
+    "errors": [
+      {
+        "message": "unknown table option: x (1:30)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) x, y",
+    "errors": [
+      {
+        "message": "unknown table option: x (1:22)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a, b int as (1)) x",
+    "errors": [
+      {
+        "message": "unknown table option: x (1:32)",
+        "end": {
+          "row": 1,
+          "col": 33
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a check (nosuch > 0)) x",
+    "errors": [
+      {
+        "message": "unknown table option: x (1:37)",
+        "end": {
+          "row": 1,
+          "col": 38
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a primary key) without rowid, x",
+    "errors": [
+      {
+        "message": "unknown table option: x (1:45)",
+        "end": {
+          "row": 1,
+          "col": 46
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) without x y",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"y\" (1:32)",
+        "end": {
+          "row": 1,
+          "col": 33
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) x; create table z2(b)",
+    "errors": [
+      {
+        "message": "unknown table option: x (1:22)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) without rowid",
+    "errors": [
+      {
+        "message": "PRIMARY KEY missing on table z (1:0)",
+        "end": {
+          "row": 1,
+          "col": 35
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a unique) without rowid",
+    "errors": [
+      {
+        "message": "PRIMARY KEY missing on table z (1:0)",
+        "end": {
+          "row": 1,
+          "col": 38
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) without rowid x",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"x\" (1:36)",
+        "end": {
+          "row": 1,
+          "col": 37
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a integer primary key autoincrement) without rowid",
+    "errors": [
+      {
+        "message": "AUTOINCREMENT not allowed on WITHOUT ROWID tables (1:0)",
+        "end": {
+          "row": 1,
+          "col": 65
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a) strict",
+    "errors": [
+      {
+        "message": "missing datatype for z.a (1:0)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a foo) strict",
+    "errors": [
+      {
+        "message": "unknown datatype for z.a: \"foo\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a INT(10)) strict",
+    "errors": [
+      {
+        "message": "unknown datatype for z.a: \"INT(10)\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 32
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int int) strict",
+    "errors": [
+      {
+        "message": "unknown datatype for z.a: \"int int\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 32
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a \"in\"\"t\") strict",
+    "errors": [
+      {
+        "message": "unknown datatype for z.a: \"in\"t\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 32
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a \"foo\" \"bar\") strict",
+    "errors": [
+      {
+        "message": "unknown datatype for z.a: \"foo\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 36
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a foo \"bar\") strict",
+    "errors": [
+      {
+        "message": "unknown datatype for z.a: \"foo \"bar\"\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 34
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a [a\"b]) strict",
+    "errors": [
+      {
+        "message": "unknown datatype for z.a: \"a\"b\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a \"\") strict",
+    "errors": [
+      {
+        "message": "unknown datatype for z.a: \"\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a t) strict",
+    "errors": [
+      {
+        "message": "unknown datatype for z.a: \"t\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int  /* c */  eger) strict",
+    "errors": [
+      {
+        "message": "unknown datatype for z.a: \"int  /* c */  eger\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 43
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a x generated always) strict",
+    "errors": [
+      {
+        "message": "unknown datatype for z.a: \"x\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 43
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a \"generated\" always, b int) strict",
+    "errors": [
+      {
+        "message": "unknown datatype for z.a: \"generated\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 50
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a generated always) strict",
+    "errors": [
+      {
+        "message": "missing datatype for z.a (1:0)",
+        "end": {
+          "row": 1,
+          "col": 41
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(b int, a generated always as (1)) strict",
+    "errors": [
+      {
+        "message": "missing datatype for z.a (1:0)",
+        "end": {
+          "row": 1,
+          "col": 55
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a, b foo) strict",
+    "errors": [
+      {
+        "message": "missing datatype for z.a (1:0)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a foo, b) strict",
+    "errors": [
+      {
+        "message": "unknown datatype for z.a: \"foo\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a) strict x",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"x\" (1:25)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a as (1))",
+    "errors": [
+      {
+        "message": "must have at least one non-generated column (1:0)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a as (1), b as (2) stored)",
+    "errors": [
+      {
+        "message": "must have at least one non-generated column (1:0)",
+        "end": {
+          "row": 1,
+          "col": 41
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int as (1) check (nosuch))",
+    "errors": [
+      {
+        "message": "must have at least one non-generated column (1:0)",
+        "end": {
+          "row": 1,
+          "col": 43
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a as (nosuch))",
+    "errors": [
+      {
+        "message": "must have at least one non-generated column (1:0)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a) strict, without rowid",
+    "errors": [
+      {
+        "message": "missing datatype for z.a (1:0)",
+        "end": {
+          "row": 1,
+          "col": 39
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int as (1)) strict, without rowid",
+    "errors": [
+      {
+        "message": "PRIMARY KEY missing on table z (1:0)",
+        "end": {
+          "row": 1,
+          "col": 50
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a as (1)) strict, without rowid",
+    "errors": [
+      {
+        "message": "missing datatype for z.a (1:0)",
+        "end": {
+          "row": 1,
+          "col": 46
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a check (nosuch)) strict",
+    "errors": [
+      {
+        "message": "missing datatype for z.a (1:0)",
+        "end": {
+          "row": 1,
+          "col": 39
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a check (nosuch)) without rowid",
+    "errors": [
+      {
+        "message": "PRIMARY KEY missing on table z (1:0)",
+        "end": {
+          "row": 1,
+          "col": 46
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a integer primary key autoincrement, b) strict, without rowid",
+    "errors": [
+      {
+        "message": "missing datatype for z.b (1:0)",
+        "end": {
+          "row": 1,
+          "col": 76
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a) strict, x",
+    "errors": [
+      {
+        "message": "missing datatype for z.a (1:0)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) without rowid, x",
+    "errors": [
+      {
+        "message": "PRIMARY KEY missing on table z (1:0)",
+        "end": {
+          "row": 1,
+          "col": 38
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a integer primary key autoincrement) without rowid, x",
+    "errors": [
+      {
+        "message": "AUTOINCREMENT not allowed on WITHOUT ROWID tables (1:0)",
+        "end": {
+          "row": 1,
+          "col": 68
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int as (1)) x",
+    "errors": [
+      {
+        "message": "must have at least one non-generated column (1:0)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a) strict, without rowid, x",
+    "errors": [
+      {
+        "message": "missing datatype for z.a (1:0)",
+        "end": {
+          "row": 1,
+          "col": 42
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a as (1)) x, strict",
+    "errors": [
+      {
+        "message": "unknown table option: x (1:25)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create temp index z on t(a)",
+    "errors": [
+      {
+        "message": "Expected TABLE but found \"index\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create index z on main.t(a)",
+    "errors": [
+      {
+        "message": "Expected \"(\" but found \".\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create index z on t()",
+    "errors": [
+      {
+        "message": "Expected an expression but found \")\" (1:20)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create index z on t(a) where",
+    "errors": [
+      {
+        "message": "Expected an expression but found end of input (1:28)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create index z on t",
+    "errors": [
+      {
+        "message": "Expected \"(\" but found end of input (1:19)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create index z t(a)",
+    "errors": [
+      {
+        "message": "Expected ON but found \"t\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create index on t(a)",
+    "errors": [
+      {
+        "message": "Expected a name but found \"on\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create index z on t(a) x",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"x\" (1:23)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create index z on t(a nulls first)",
+    "errors": [
+      {
+        "message": "unsupported use of NULLS FIRST (1:0)",
+        "end": {
+          "row": 1,
+          "col": 34
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create index z on t(a nulls last)",
+    "errors": [
+      {
+        "message": "unsupported use of NULLS LAST (1:0)",
+        "end": {
+          "row": 1,
+          "col": 33
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create index z on t(a desc nulls last, b nulls first)",
+    "errors": [
+      {
+        "message": "unsupported use of NULLS LAST (1:0)",
+        "end": {
+          "row": 1,
+          "col": 53
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create index z on nosuch(a nulls first)",
+    "errors": [
+      {
+        "message": "unsupported use of NULLS FIRST (1:0)",
+        "end": {
+          "row": 1,
+          "col": 39
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create index z on t(nosuch nulls first)",
+    "errors": [
+      {
+        "message": "unsupported use of NULLS FIRST (1:0)",
+        "end": {
+          "row": 1,
+          "col": 39
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create unique index ti on t(a nulls first)",
+    "errors": [
+      {
+        "message": "unsupported use of NULLS FIRST (1:0)",
+        "end": {
+          "row": 1,
+          "col": 42
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create index z on t(a nulls first) x",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"x\" (1:35)",
+        "end": {
+          "row": 1,
+          "col": 36
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create index z on t(a nulls)",
+    "errors": [
+      {
+        "message": "Expected FIRST or LAST but found \")\" (1:27)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create virtual table z using m((a)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found end of input (1:34)",
+        "end": {
+          "row": 1,
+          "col": 34
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create temp virtual table z using m",
+    "errors": [
+      {
+        "message": "Expected TABLE but found \"virtual\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create virtual table z using",
+    "errors": [
+      {
+        "message": "Expected a module name but found end of input (1:28)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create virtual table z",
+    "errors": [
+      {
+        "message": "Expected USING but found end of input (1:22)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create virtual z using m",
+    "errors": [
+      {
+        "message": "Expected TABLE but found \"z\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create virtual table z using m(1a)",
+    "errors": [
+      {
+        "message": "unrecognized token: \"1a\" (1:31)",
+        "end": {
+          "row": 1,
+          "col": 33
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t rename to aux.z",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \".\" (1:27)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t add column check int",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"check\" (1:25)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table u rename column to b",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"to\" (1:28)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table u add constraint check (a > 0)",
+    "errors": [
+      {
+        "message": "Expected a name but found \"check\" (1:29)",
+        "end": {
+          "row": 1,
+          "col": 34
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t add constraint c unique(a)",
+    "errors": [
+      {
+        "message": "Expected CHECK but found \"unique\" (1:31)",
+        "end": {
+          "row": 1,
+          "col": 37
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t add primary key(a)",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"primary\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table u alter column a set not null on conflict raise",
+    "errors": [
+      {
+        "message": "Expected ROLLBACK, ABORT, FAIL, IGNORE or REPLACE but found \"raise\" (1:54)",
+        "end": {
+          "row": 1,
+          "col": 59
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table u alter a set null",
+    "errors": [
+      {
+        "message": "Expected NOT but found \"null\" (1:26)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table u alter column a set default 1",
+    "errors": [
+      {
+        "message": "Expected NOT but found \"default\" (1:33)",
+        "end": {
+          "row": 1,
+          "col": 40
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table u alter column a drop default",
+    "errors": [
+      {
+        "message": "Expected NOT but found \"default\" (1:34)",
+        "end": {
+          "row": 1,
+          "col": 41
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table u drop constraint",
+    "errors": [
+      {
+        "message": "Expected a name but found end of input (1:29)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table u drop constraint c x",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"x\" (1:32)",
+        "end": {
+          "row": 1,
+          "col": 33
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t rename",
+    "errors": [
+      {
+        "message": "Expected a column name but found end of input (1:20)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t add",
+    "errors": [
+      {
+        "message": "Expected a column name but found end of input (1:17)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t",
+    "errors": [
+      {
+        "message": "Expected RENAME, ADD, DROP or ALTER but found end of input (1:13)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t modify a int",
+    "errors": [
+      {
+        "message": "Expected RENAME, ADD, DROP or ALTER but found \"modify\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter t add d",
+    "errors": [
+      {
+        "message": "Expected TABLE but found \"t\" (1:6)",
+        "end": {
+          "row": 1,
+          "col": 7
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t add d primary key",
+    "errors": [
+      {
+        "message": "Cannot add a PRIMARY KEY column (1:0)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t add d unique",
+    "errors": [
+      {
+        "message": "Cannot add a UNIQUE column (1:0)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t add d unique not null",
+    "errors": [
+      {
+        "message": "Cannot add a UNIQUE column (1:0)",
+        "end": {
+          "row": 1,
+          "col": 35
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t add d constraint c unique",
+    "errors": [
+      {
+        "message": "Cannot add a UNIQUE column (1:0)",
+        "end": {
+          "row": 1,
+          "col": 39
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t add d not null primary key",
+    "errors": [
+      {
+        "message": "Cannot add a PRIMARY KEY column (1:0)",
+        "end": {
+          "row": 1,
+          "col": 40
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t add d default 1 unique",
+    "errors": [
+      {
+        "message": "Cannot add a UNIQUE column (1:0)",
+        "end": {
+          "row": 1,
+          "col": 36
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t add column d primary key x",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"x\" (1:39)",
+        "end": {
+          "row": 1,
+          "col": 40
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t add d default (b)",
+    "errors": [
+      {
+        "message": "default value of column [d] is not constant (1:20)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t add d primary key default (?)",
+    "errors": [
+      {
+        "message": "default value of column [d] is not constant (1:32)",
+        "end": {
+          "row": 1,
+          "col": 43
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t add d unique references u(id, a)",
+    "errors": [
+      {
+        "message": "foreign key on d should reference only one column of table u (1:38)",
+        "end": {
+          "row": 1,
+          "col": 39
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t add d unique as (1) default 1",
+    "errors": [
+      {
+        "message": "cannot use DEFAULT on a generated column (1:34)",
+        "end": {
+          "row": 1,
+          "col": 43
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t add d primary key as (1) foo",
+    "errors": [
+      {
+        "message": "error in generated column \"d\" (1:32)",
+        "end": {
+          "row": 1,
+          "col": 42
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "drop table if exists t, u",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \",\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "drop table",
+    "errors": [
+      {
+        "message": "Expected a name but found end of input (1:10)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "drop table if z",
+    "errors": [
+      {
+        "message": "Expected EXISTS but found \"z\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "drop table if not exists z",
+    "errors": [
+      {
+        "message": "Expected EXISTS but found \"not\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "drop column a",
+    "errors": [
+      {
+        "message": "Expected TABLE or INDEX but found \"column\" (1:5)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "drop index z on t",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"on\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table order(a)",
+    "errors": [
+      {
+        "message": "Expected a name but found \"order\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table returning(a)",
+    "errors": [
+      {
+        "message": "Expected a name but found \"returning\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table if(a)",
+    "errors": [
+      {
+        "message": "Expected NOT but found \"(\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table Order(a)",
+    "errors": [
+      {
+        "message": "Expected a name but found \"order\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table if not exists order(a)",
+    "errors": [
+      {
+        "message": "Expected a name but found \"order\" (1:27)",
+        "end": {
+          "row": 1,
+          "col": 32
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table if not exists returning(a)",
+    "errors": [
+      {
+        "message": "Expected a name but found \"returning\" (1:27)",
+        "end": {
+          "row": 1,
+          "col": 36
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table if not exists Order(a)",
+    "errors": [
+      {
+        "message": "Expected a name but found \"order\" (1:27)",
+        "end": {
+          "row": 1,
+          "col": 32
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(order int)",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"order\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(returning int)",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"returning\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(Order int)",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"order\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a order)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"order\" (1:17)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a returning)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"returning\" (1:17)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a left)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"left\" (1:17)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a Order)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"order\" (1:17)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a constraint order check(1))",
+    "errors": [
+      {
+        "message": "Expected a name but found \"order\" (1:28)",
+        "end": {
+          "row": 1,
+          "col": 33
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a constraint returning check(1))",
+    "errors": [
+      {
+        "message": "Expected a name but found \"returning\" (1:28)",
+        "end": {
+          "row": 1,
+          "col": 37
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a constraint Order check(1))",
+    "errors": [
+      {
+        "message": "Expected a name but found \"order\" (1:28)",
+        "end": {
+          "row": 1,
+          "col": 33
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a references order)",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"order\" (1:28)",
+        "end": {
+          "row": 1,
+          "col": 33
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a references returning)",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"returning\" (1:28)",
+        "end": {
+          "row": 1,
+          "col": 37
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a references Order)",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"order\" (1:28)",
+        "end": {
+          "row": 1,
+          "col": 33
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a references u(order))",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"order\" (1:30)",
+        "end": {
+          "row": 1,
+          "col": 35
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a references u(returning))",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"returning\" (1:30)",
+        "end": {
+          "row": 1,
+          "col": 39
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a references u(Order))",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"order\" (1:30)",
+        "end": {
+          "row": 1,
+          "col": 35
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a references u match order)",
+    "errors": [
+      {
+        "message": "Expected a name but found \"order\" (1:36)",
+        "end": {
+          "row": 1,
+          "col": 41
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a references u match returning)",
+    "errors": [
+      {
+        "message": "Expected a name but found \"returning\" (1:36)",
+        "end": {
+          "row": 1,
+          "col": 45
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a references u match Order)",
+    "errors": [
+      {
+        "message": "Expected a name but found \"order\" (1:36)",
+        "end": {
+          "row": 1,
+          "col": 41
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default order)",
+    "errors": [
+      {
+        "message": "Expected a default value but found \"order\" (1:25)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default returning)",
+    "errors": [
+      {
+        "message": "Expected a default value but found \"returning\" (1:25)",
+        "end": {
+          "row": 1,
+          "col": 34
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default left)",
+    "errors": [
+      {
+        "message": "Expected a default value but found \"left\" (1:25)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default Order)",
+    "errors": [
+      {
+        "message": "Expected a default value but found \"order\" (1:25)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) abort",
+    "errors": [
+      {
+        "message": "unknown table option: abort (1:22)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) key",
+    "errors": [
+      {
+        "message": "unknown table option: key (1:22)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) replace",
+    "errors": [
+      {
+        "message": "unknown table option: replace (1:22)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) temp",
+    "errors": [
+      {
+        "message": "unknown table option: temp (1:22)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) order",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"order\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) returning",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"returning\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) left",
+    "errors": [
+      {
+        "message": "unknown table option: left (1:22)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) if",
+    "errors": [
+      {
+        "message": "unknown table option: if (1:22)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) column",
+    "errors": [
+      {
+        "message": "unknown table option: column (1:22)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) Order",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"order\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) Key",
+    "errors": [
+      {
+        "message": "unknown table option: Key (1:22)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) \"a\"\"b\"",
+    "errors": [
+      {
+        "message": "unknown table option: \"a\"\"b\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) `a``b`",
+    "errors": [
+      {
+        "message": "unknown table option: `a``b` (1:22)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) [a\"b'c]",
+    "errors": [
+      {
+        "message": "unknown table option: [a\"b'c] (1:22)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) 'a''b'",
+    "errors": [
+      {
+        "message": "unknown table option: 'a''b' (1:22)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) \"1\"",
+    "errors": [
+      {
+        "message": "unknown table option: \"1\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) \"1e5\"",
+    "errors": [
+      {
+        "message": "unknown table option: \"1e5\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) \"0x1\"",
+    "errors": [
+      {
+        "message": "unknown table option: \"0x1\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) \"1_0\"",
+    "errors": [
+      {
+        "message": "unknown table option: \"1_0\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) \"1x\"",
+    "errors": [
+      {
+        "message": "unknown table option: \"1x\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) _1",
+    "errors": [
+      {
+        "message": "unknown table option: _1 (1:22)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int) x_1",
+    "errors": [
+      {
+        "message": "unknown table option: x_1 (1:22)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create index order on t(a)",
+    "errors": [
+      {
+        "message": "Expected a name but found \"order\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create index returning on t(a)",
+    "errors": [
+      {
+        "message": "Expected a name but found \"returning\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create index if on t(a)",
+    "errors": [
+      {
+        "message": "Expected NOT but found \"on\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create index Order on t(a)",
+    "errors": [
+      {
+        "message": "Expected a name but found \"order\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create index z on order(a)",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"order\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create index z on returning(a)",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"returning\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create index z on Order(a)",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"order\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create index z on t(a collate order)",
+    "errors": [
+      {
+        "message": "Expected a collation name but found \"order\" (1:30)",
+        "end": {
+          "row": 1,
+          "col": 35
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create index z on t(a collate returning)",
+    "errors": [
+      {
+        "message": "Expected a collation name but found \"returning\" (1:30)",
+        "end": {
+          "row": 1,
+          "col": 39
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create index z on t(a collate left)",
+    "errors": [
+      {
+        "message": "Expected a collation name but found \"left\" (1:30)",
+        "end": {
+          "row": 1,
+          "col": 34
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create index z on t(a collate Order)",
+    "errors": [
+      {
+        "message": "Expected a collation name but found \"order\" (1:30)",
+        "end": {
+          "row": 1,
+          "col": 35
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create virtual table order using m",
+    "errors": [
+      {
+        "message": "Expected a name but found \"order\" (1:21)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create virtual table returning using m",
+    "errors": [
+      {
+        "message": "Expected a name but found \"returning\" (1:21)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create virtual table if using m",
+    "errors": [
+      {
+        "message": "Expected NOT but found \"using\" (1:24)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create virtual table Order using m",
+    "errors": [
+      {
+        "message": "Expected a name but found \"order\" (1:21)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create virtual table z using order",
+    "errors": [
+      {
+        "message": "Expected a module name but found \"order\" (1:29)",
+        "end": {
+          "row": 1,
+          "col": 34
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create virtual table z using returning",
+    "errors": [
+      {
+        "message": "Expected a module name but found \"returning\" (1:29)",
+        "end": {
+          "row": 1,
+          "col": 38
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create virtual table z using Order",
+    "errors": [
+      {
+        "message": "Expected a module name but found \"order\" (1:29)",
+        "end": {
+          "row": 1,
+          "col": 34
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table order rename to z",
+    "errors": [
+      {
+        "message": "Expected a name but found \"order\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table returning rename to z",
+    "errors": [
+      {
+        "message": "Expected a name but found \"returning\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table Order rename to z",
+    "errors": [
+      {
+        "message": "Expected a name but found \"order\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t rename to order",
+    "errors": [
+      {
+        "message": "Expected a name but found \"order\" (1:24)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t rename to returning",
+    "errors": [
+      {
+        "message": "Expected a name but found \"returning\" (1:24)",
+        "end": {
+          "row": 1,
+          "col": 33
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t rename to Order",
+    "errors": [
+      {
+        "message": "Expected a name but found \"order\" (1:24)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t add order",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"order\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t add returning",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"returning\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t add column",
+    "errors": [
+      {
+        "message": "Expected a column name but found end of input (1:24)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t add Order",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"order\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t add column order",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"order\" (1:25)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t add column returning",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"returning\" (1:25)",
+        "end": {
+          "row": 1,
+          "col": 34
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t add column Order",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"order\" (1:25)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t drop order",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"order\" (1:19)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t drop returning",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"returning\" (1:19)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t drop column",
+    "errors": [
+      {
+        "message": "Expected a column name but found end of input (1:25)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t drop Order",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"order\" (1:19)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t rename a to order",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"order\" (1:26)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t rename a to returning",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"returning\" (1:26)",
+        "end": {
+          "row": 1,
+          "col": 35
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t rename a to Order",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"order\" (1:26)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "drop table order",
+    "errors": [
+      {
+        "message": "Expected a name but found \"order\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "drop table returning",
+    "errors": [
+      {
+        "message": "Expected a name but found \"returning\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "drop table if",
+    "errors": [
+      {
+        "message": "Expected EXISTS but found end of input (1:13)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "drop table Order",
+    "errors": [
+      {
+        "message": "Expected a name but found \"order\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
   }
 ]

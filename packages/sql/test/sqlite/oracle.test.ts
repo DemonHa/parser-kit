@@ -698,7 +698,7 @@ const describeSchema = (db: Scratch): { text: string; problems: string[] } => {
       return `error: ${(error as Error).message}`;
     }
   };
-  const valueOf = (text: string | null): unknown => {
+  const defaultValue = (text: string | null): unknown => {
     const form = defaultForm(text);
     if (form === null || "tree" in form) return form;
     try {
@@ -728,7 +728,7 @@ const describeSchema = (db: Scratch): { text: string; problems: string[] } => {
               col,
               normaliseType(colType as string),
               notnull,
-              valueOf(dflt as string | null),
+              defaultValue(dflt as string | null),
               pk,
               hidden,
             ]),
