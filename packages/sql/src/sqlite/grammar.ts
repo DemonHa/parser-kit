@@ -1,5 +1,7 @@
 // The SQLite 3.55 expression grammar (3.39 accepted too: what either engine
-// accepts parses). Unexported until the dialect ships.
+// accepts parses), and the statement roots (`statement`, `statements`) over
+// the DDL rules of tables.ts, which raise each statement's pending checks
+// before the next statement is read. Unexported until the dialect ships.
 //
 // SQLite's own grammar (`parse.y`, an LALR grammar) gives expressions a flat
 // precedence table (`%left`, `%right`), so this is one precedence-climbing
@@ -84,7 +86,7 @@ export interface TypeName {
   span: Span;
 }
 
-/** An ORDER BY item (in a call here; L5 reuses it). */
+/** An ORDER BY item: in a call, a CREATE INDEX column, a table PRIMARY KEY or UNIQUE list (L5 adds a query's). */
 export interface OrderItem {
   expr: Expr;
   direction?: "asc" | "desc";
