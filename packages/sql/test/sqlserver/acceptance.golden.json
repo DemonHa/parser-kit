@@ -55157,6 +55157,9209 @@
     }
   },
   {
+    "kind": "script",
+    "sql": "SELECT 1\nCREATE PROCEDURE p AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {},
+    "v2019": {},
+    "scripts": {
+      "v2022": {
+        "batches": [
+          {
+            "status": "invalid",
+            "errors": [
+              111
+            ]
+          }
+        ]
+      },
+      "v2019": {
+        "batches": [
+          {
+            "status": "invalid",
+            "errors": [
+              111
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "script",
+    "sql": "SELECT 1\nCREATE OR ALTER PROC p AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {},
+    "v2019": {},
+    "scripts": {
+      "v2022": {
+        "batches": [
+          {
+            "status": "invalid",
+            "errors": [
+              111
+            ]
+          }
+        ]
+      },
+      "v2019": {
+        "batches": [
+          {
+            "status": "invalid",
+            "errors": [
+              111
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "script",
+    "sql": "SELECT 1\nALTER PROC p AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {},
+    "v2019": {},
+    "scripts": {
+      "v2022": {
+        "batches": [
+          {
+            "status": "invalid",
+            "errors": [
+              111
+            ]
+          }
+        ]
+      },
+      "v2019": {
+        "batches": [
+          {
+            "status": "invalid",
+            "errors": [
+              111
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "script",
+    "sql": "SELECT 1\nCREATE FUNCTION f() RETURNS int AS BEGIN RETURN 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {},
+    "v2019": {},
+    "scripts": {
+      "v2022": {
+        "batches": [
+          {
+            "status": "invalid",
+            "errors": [
+              111,
+              178
+            ]
+          }
+        ]
+      },
+      "v2019": {
+        "batches": [
+          {
+            "status": "invalid",
+            "errors": [
+              111,
+              178
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "script",
+    "sql": "SELECT 1;\nCREATE TRIGGER tr ON t AFTER INSERT AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {},
+    "v2019": {},
+    "scripts": {
+      "v2022": {
+        "batches": [
+          {
+            "status": "invalid",
+            "errors": [
+              111
+            ]
+          }
+        ]
+      },
+      "v2019": {
+        "batches": [
+          {
+            "status": "invalid",
+            "errors": [
+              111
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "script",
+    "sql": "SELECT 1\nGO\nCREATE PROC p AS SELECT 1\nGO\nCREATE FUNCTION f() RETURNS int AS BEGIN RETURN 1 END\nGO\nCREATE TRIGGER tr ON t AFTER INSERT AS SELECT 1\nGO\nSELECT 2",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {},
+    "v2019": {},
+    "scripts": {
+      "v2022": {
+        "batches": [
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          }
+        ]
+      },
+      "v2019": {
+        "batches": [
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "script",
+    "sql": "CREATE PROC p AS\nSELECT 1\nSELECT 2\nGO\nSELECT 3",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {},
+    "v2019": {},
+    "scripts": {
+      "v2022": {
+        "batches": [
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          }
+        ]
+      },
+      "v2019": {
+        "batches": [
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "script",
+    "sql": "CREATE PROC p AS\nSET QUOTED_IDENTIFIER OFF\nCREATE TABLE \"t\" (a int)\nGO\nCREATE TABLE \"t\" (a int)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {},
+    "v2019": {},
+    "scripts": {
+      "v2022": {
+        "batches": [
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          }
+        ]
+      },
+      "v2019": {
+        "batches": [
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "script",
+    "sql": "IF 1=0 SET QUOTED_IDENTIFIER OFF\nGO\nCREATE TABLE \"t\" (a int)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {},
+    "v2019": {},
+    "scripts": {
+      "v2022": {
+        "batches": [
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "rejected",
+            "errors": [
+              102
+            ]
+          }
+        ]
+      },
+      "v2019": {
+        "batches": [
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "rejected",
+            "errors": [
+              102
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "script",
+    "sql": "SELECT 1\nCREATE PROC p AS SET QUOTED_IDENTIFIER OFF\nGO\nCREATE TABLE \"t\" (a int)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {},
+    "v2019": {},
+    "scripts": {
+      "v2022": {
+        "batches": [
+          {
+            "status": "invalid",
+            "errors": [
+              111
+            ]
+          },
+          {
+            "status": "accepted"
+          }
+        ]
+      },
+      "v2019": {
+        "batches": [
+          {
+            "status": "invalid",
+            "errors": [
+              111
+            ]
+          },
+          {
+            "status": "accepted"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "script",
+    "sql": "IF 1=1 CREATE PROC p AS SET QUOTED_IDENTIFIER OFF\nGO\nCREATE TABLE \"t\" (a int)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {},
+    "v2019": {},
+    "scripts": {
+      "v2022": {
+        "batches": [
+          {
+            "status": "rejected",
+            "errors": [
+              156
+            ]
+          },
+          {
+            "status": "rejected",
+            "errors": [
+              102
+            ]
+          }
+        ]
+      },
+      "v2019": {
+        "batches": [
+          {
+            "status": "rejected",
+            "errors": [
+              156
+            ]
+          },
+          {
+            "status": "rejected",
+            "errors": [
+              102
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "script",
+    "sql": "CREATE PROC p @a AS SET QUOTED_IDENTIFIER OFF\nGO\nCREATE TABLE \"t\" (a int)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {},
+    "v2019": {},
+    "scripts": {
+      "v2022": {
+        "batches": [
+          {
+            "status": "rejected",
+            "errors": [
+              156
+            ]
+          },
+          {
+            "status": "accepted"
+          }
+        ]
+      },
+      "v2019": {
+        "batches": [
+          {
+            "status": "rejected",
+            "errors": [
+              156
+            ]
+          },
+          {
+            "status": "accepted"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "script",
+    "sql": "CREATE PROC p WITH FOO AS SET QUOTED_IDENTIFIER OFF\nGO\nCREATE TABLE \"t\" (a int)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {},
+    "v2019": {},
+    "scripts": {
+      "v2022": {
+        "batches": [
+          {
+            "status": "invalid",
+            "errors": [
+              195
+            ]
+          },
+          {
+            "status": "accepted"
+          }
+        ]
+      },
+      "v2019": {
+        "batches": [
+          {
+            "status": "invalid",
+            "errors": [
+              195
+            ]
+          },
+          {
+            "status": "accepted"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "script",
+    "sql": "CREATE PROC a.b.c AS SET QUOTED_IDENTIFIER OFF\nGO\nCREATE TABLE \"t\" (a int)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {},
+    "v2019": {},
+    "scripts": {
+      "v2022": {
+        "batches": [
+          {
+            "status": "invalid",
+            "errors": [
+              166
+            ]
+          },
+          {
+            "status": "rejected",
+            "errors": [
+              102
+            ]
+          }
+        ]
+      },
+      "v2019": {
+        "batches": [
+          {
+            "status": "invalid",
+            "errors": [
+              166
+            ]
+          },
+          {
+            "status": "rejected",
+            "errors": [
+              102
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "script",
+    "sql": "CREATE FUNCTION f() RETURNS int AS SELECT 1 SET QUOTED_IDENTIFIER OFF\nGO\nCREATE TABLE \"t\" (a int)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {},
+    "v2019": {},
+    "scripts": {
+      "v2022": {
+        "batches": [
+          {
+            "status": "rejected",
+            "errors": [
+              156
+            ]
+          },
+          {
+            "status": "accepted"
+          }
+        ]
+      },
+      "v2019": {
+        "batches": [
+          {
+            "status": "rejected",
+            "errors": [
+              156
+            ]
+          },
+          {
+            "status": "accepted"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "script",
+    "sql": "-- From sqlpackage 170.4.83.3 (`/Action:Script`), SQL Server 2022 (16.0.4335.5) on Linux, 2026-12-29.\n-- The source database held, all in dbo: tables customer and [order] (identity keys, a named default, a\n-- unique key, a check, a cascading foreign key), a filtered index with INCLUDE, a view, a procedure with an\n-- OUTPUT parameter, a schema-bound scalar function, an inline function, an AFTER UPDATE trigger and an\n-- MS_Description extended property. Regenerate with (the connection strings are placeholders):\n--   sqlpackage /Action:Extract /SourceConnectionString:\"Server=<host>,<port>;User Id=sa;Password=<pw>;TrustServerCertificate=True;Database=<source>\" /TargetFile:fx.dacpac\n--   sqlpackage /Action:Script /SourceFile:fx.dacpac /TargetConnectionString:\"Server=<host>,<port>;User Id=sa;Password=<pw>;TrustServerCertificate=True;Database=<empty>\" /OutputPath:deploy.sql\n-- Kept as the tool wrote it from its first object on, except: its sqlcmd-mode header (`:setvar`,\n-- `:on error exit`, the SQLCMD-detection block) and its two batches switching to the target database are removed\n-- (sqlcmd extensions are out of v1, and the oracle runs this in its own scratch database); line ends are\n-- LF (the repository's rule for fixtures; fixtures.test.ts also reads it with CRLF) and the BOM is gone.\nPRINT N'Creating Table [dbo].[customer]...';\n\n\nGO\nCREATE TABLE [dbo].[customer] (\n    [id]      INT            IDENTITY (1, 1) NOT NULL,\n    [name]    NVARCHAR (100) NOT NULL,\n    [email]   VARCHAR (320)  NULL,\n    [created] DATETIME2 (3)  NOT NULL,\n    CONSTRAINT [pk_customer] PRIMARY KEY CLUSTERED ([id] ASC),\n    CONSTRAINT [uq_customer_email] UNIQUE NONCLUSTERED ([email] ASC)\n);\n\n\nGO\nPRINT N'Creating Table [dbo].[order]...';\n\n\nGO\nCREATE TABLE [dbo].[order] (\n    [id]          INT             IDENTITY (1, 1) NOT NULL,\n    [customer_id] INT             NOT NULL,\n    [total]       DECIMAL (12, 2) NOT NULL,\n    [status]      TINYINT         NOT NULL,\n    CONSTRAINT [pk_order] PRIMARY KEY CLUSTERED ([id] ASC)\n);\n\n\nGO\nPRINT N'Creating Index [dbo].[order].[ix_order_customer]...';\n\n\nGO\nCREATE NONCLUSTERED INDEX [ix_order_customer]\n    ON [dbo].[order]([customer_id] ASC)\n    INCLUDE([total]) WHERE ([status]=(0));\n\n\nGO\nPRINT N'Creating Default Constraint [dbo].[df_customer_created]...';\n\n\nGO\nALTER TABLE [dbo].[customer]\n    ADD CONSTRAINT [df_customer_created] DEFAULT (sysutcdatetime()) FOR [created];\n\n\nGO\nPRINT N'Creating Default Constraint [dbo].[df_order_status]...';\n\n\nGO\nALTER TABLE [dbo].[order]\n    ADD CONSTRAINT [df_order_status] DEFAULT ((0)) FOR [status];\n\n\nGO\nPRINT N'Creating Foreign Key [dbo].[fk_order_customer]...';\n\n\nGO\nALTER TABLE [dbo].[order] WITH NOCHECK\n    ADD CONSTRAINT [fk_order_customer] FOREIGN KEY ([customer_id]) REFERENCES [dbo].[customer] ([id]) ON DELETE CASCADE;\n\n\nGO\nPRINT N'Creating Check Constraint [dbo].[ck_order_total]...';\n\n\nGO\nALTER TABLE [dbo].[order] WITH NOCHECK\n    ADD CONSTRAINT [ck_order_total] CHECK ([total]>=(0));\n\n\nGO\nPRINT N'Creating Trigger [dbo].[order_status]...';\n\n\nGO\nCREATE TRIGGER dbo.order_status ON dbo.[order] AFTER UPDATE AS\nIF UPDATE(status) PRINT 'status changed'\nGO\nPRINT N'Creating View [dbo].[open_orders]...';\n\n\nGO\nCREATE VIEW dbo.open_orders AS SELECT o.id, c.name, o.total FROM dbo.[order] o JOIN dbo.customer c ON c.id = o.customer_id WHERE o.status = 0\nGO\nPRINT N'Creating Function [dbo].[customer_total]...';\n\n\nGO\nCREATE FUNCTION dbo.customer_total (@customer_id int) RETURNS decimal(12,2) WITH SCHEMABINDING\nAS\nBEGIN\n  RETURN (SELECT SUM(total) FROM dbo.[order] WHERE customer_id = @customer_id);\nEND\nGO\nPRINT N'Creating Function [dbo].[orders_of]...';\n\n\nGO\nCREATE FUNCTION dbo.orders_of (@customer_id int) RETURNS TABLE AS RETURN (SELECT id, total FROM dbo.[order] WHERE customer_id = @customer_id)\nGO\nPRINT N'Creating Procedure [dbo].[add_order]...';\n\n\nGO\nCREATE PROCEDURE dbo.add_order @customer_id int, @total decimal(12,2), @id int = NULL OUTPUT\nAS\nBEGIN\n  SET NOCOUNT ON;\n  INSERT INTO dbo.[order] (customer_id, total) VALUES (@customer_id, @total);\n  SET @id = SCOPE_IDENTITY();\nEND\nGO\nPRINT N'Creating Extended Property [dbo].[customer].[MS_Description]...';\n\n\nGO\nEXECUTE sp_addextendedproperty @name = N'MS_Description', @value = N'Customers who order', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'customer';\n\n\nGO\nPRINT N'Checking existing data against newly created constraints';\n\n\nGO\nALTER TABLE [dbo].[order] WITH CHECK CHECK CONSTRAINT [fk_order_customer];\n\nALTER TABLE [dbo].[order] WITH CHECK CHECK CONSTRAINT [ck_order_total];\n\n\nGO\nPRINT N'Update complete.';\n\n\nGO\n",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {},
+    "v2019": {},
+    "scripts": {
+      "v2022": {
+        "batches": [
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          }
+        ]
+      },
+      "v2019": {
+        "batches": [
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "script",
+    "sql": "-- Hand-written in the shape SQL Server Management Studio's \"Generate Scripts\" writes with \"Check for object\n-- existence\" on and \"Script DROP and CREATE\" set to drop and create (SSMS doesn't run on Linux): DROP … IF\n-- EXISTS first, then each object behind an IF NOT EXISTS check, views and modules created through\n-- sp_executesql (a CREATE VIEW or module must be first in its batch, so SSMS wraps it in a string), a\n-- procedure created as a stub then altered. A trigger is created the same way and then disabled. No database switch and\n-- no CREATE SCHEMA.\nDROP TRIGGER IF EXISTS [dbo].[trg_Product_Insert]\nGO\nDROP PROCEDURE IF EXISTS [dbo].[usp_GetProduct]\nGO\nDROP VIEW IF EXISTS [dbo].[vProduct]\nGO\nDROP TABLE IF EXISTS [dbo].[Product]\nGO\n/****** Object:  Table [dbo].[Product]    Script Date: 12/29/2026 9:00:00 PM ******/\nSET ANSI_NULLS ON\nGO\nSET QUOTED_IDENTIFIER ON\nGO\nIF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[Product]') AND type in (N'U'))\nBEGIN\nCREATE TABLE [dbo].[Product](\n\t[Id] [int] NOT NULL,\n\t[Name] [nvarchar](50) NOT NULL,\n\t[Price] [money] NULL,\nPRIMARY KEY CLUSTERED \n(\n\t[Id] ASC\n)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]\n) ON [PRIMARY]\nEND\nGO\n/****** Object:  View [dbo].[vProduct]    Script Date: 12/29/2026 9:00:00 PM ******/\nSET ANSI_NULLS ON\nGO\nSET QUOTED_IDENTIFIER ON\nGO\nIF NOT EXISTS (SELECT * FROM sys.views WHERE object_id = OBJECT_ID(N'[dbo].[vProduct]'))\nEXEC dbo.sp_executesql @statement = N'CREATE VIEW [dbo].[vProduct]\nAS\nSELECT Id, Name FROM dbo.Product WHERE Price IS NOT NULL\n' \nGO\n/****** Object:  Index [IX_Product_Name]    Script Date: 12/29/2026 9:00:00 PM ******/\nIF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(N'[dbo].[Product]') AND name = N'IX_Product_Name')\nCREATE NONCLUSTERED INDEX [IX_Product_Name] ON [dbo].[Product]\n(\n\t[Name] ASC\n)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]\nGO\nIF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[DF_Product_Price]') AND type = 'D')\nBEGIN\nALTER TABLE [dbo].[Product] ADD  CONSTRAINT [DF_Product_Price]  DEFAULT ((0)) FOR [Price]\nEND\nGO\n/****** Object:  StoredProcedure [dbo].[usp_GetProduct]    Script Date: 12/29/2026 9:00:00 PM ******/\nSET ANSI_NULLS ON\nGO\nSET QUOTED_IDENTIFIER ON\nGO\nIF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[usp_GetProduct]') AND type in (N'P', N'PC'))\nBEGIN\nEXEC dbo.sp_executesql @statement = N'CREATE PROCEDURE [dbo].[usp_GetProduct] AS' \nEND\nGO\nALTER PROCEDURE [dbo].[usp_GetProduct]\n\t@Id int\nAS\nBEGIN\n\tSET NOCOUNT ON;\n\tSELECT Id, Name, Price FROM dbo.Product WHERE Id = @Id;\nEND\nGO\n/****** Object:  Trigger [dbo].[trg_Product_Insert]    Script Date: 12/29/2026 9:00:00 PM ******/\nSET ANSI_NULLS ON\nGO\nSET QUOTED_IDENTIFIER ON\nGO\nIF NOT EXISTS (SELECT * FROM sys.triggers WHERE object_id = OBJECT_ID(N'[dbo].[trg_Product_Insert]'))\nEXEC dbo.sp_executesql @statement = N'CREATE TRIGGER [dbo].[trg_Product_Insert] ON [dbo].[Product]\nAFTER INSERT\nAS\nSET NOCOUNT ON\n' \nGO\nDISABLE TRIGGER [dbo].[trg_Product_Insert] ON [dbo].[Product]\nGO\nIF NOT EXISTS (SELECT * FROM sys.fn_listextendedproperty(N'MS_Description' , N'SCHEMA',N'dbo', N'TABLE',N'Product', NULL,NULL))\n\tEXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'Products for sale' , @level0type=N'SCHEMA',@level0name=N'dbo', @level1type=N'TABLE',@level1name=N'Product'\nGO\n",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {},
+    "v2019": {},
+    "scripts": {
+      "v2022": {
+        "batches": [
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          }
+        ]
+      },
+      "v2019": {
+        "batches": [
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "script",
+    "sql": "-- Hand-written in the shape SQL Server Management Studio's \"Generate Scripts\" writes (SSMS doesn't run on\n-- Linux): an object header comment, then SET ANSI_NULLS ON / GO / SET QUOTED_IDENTIFIER ON / GO before each\n-- object, bracketed names, tables ON [PRIMARY] with keys' WITH lists, defaults and constraints added by ALTER\n-- TABLE after the tables, a CHECK CONSTRAINT after each WITH CHECK, ENABLE TRIGGER after each trigger, and\n-- extended properties last. No database switch (the oracle runs it in its scratch database) and no CREATE SCHEMA (T8).\n/****** Object:  Table [dbo].[Customer]    Script Date: 12/29/2026 9:00:00 PM ******/\nSET ANSI_NULLS ON\nGO\nSET QUOTED_IDENTIFIER ON\nGO\nCREATE TABLE [dbo].[Customer](\n\t[Id] [int] IDENTITY(1,1) NOT NULL,\n\t[Name] [nvarchar](100) NOT NULL,\n\t[Email] [varchar](320) NULL,\n\t[Notes] [nvarchar](max) NULL,\n\t[Created] [datetime2](3) NOT NULL,\n CONSTRAINT [PK_Customer] PRIMARY KEY CLUSTERED \n(\n\t[Id] ASC\n)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],\n CONSTRAINT [UQ_Customer_Email] UNIQUE NONCLUSTERED \n(\n\t[Email] ASC\n)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]\n) ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]\nGO\n/****** Object:  Table [dbo].[Order]    Script Date: 12/29/2026 9:00:00 PM ******/\nSET ANSI_NULLS ON\nGO\nSET QUOTED_IDENTIFIER ON\nGO\nCREATE TABLE [dbo].[Order](\n\t[Id] [int] IDENTITY(1,1) NOT NULL,\n\t[CustomerId] [int] NOT NULL,\n\t[Total] [decimal](12, 2) NOT NULL,\n\t[Status] [tinyint] NOT NULL,\n\t[TotalWithTax]  AS ([Total]*(1.2)) PERSISTED,\n CONSTRAINT [PK_Order] PRIMARY KEY CLUSTERED \n(\n\t[Id] ASC\n)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]\n) ON [PRIMARY]\nGO\n/****** Object:  View [dbo].[vOpenOrders]    Script Date: 12/29/2026 9:00:00 PM ******/\nSET ANSI_NULLS ON\nGO\nSET QUOTED_IDENTIFIER ON\nGO\nCREATE VIEW [dbo].[vOpenOrders]\nAS\nSELECT o.Id, c.Name, o.Total\nFROM dbo.[Order] AS o\nINNER JOIN dbo.Customer AS c ON c.Id = o.CustomerId\nWHERE (o.Status = 0)\nGO\n/****** Object:  Index [IX_Order_CustomerId]    Script Date: 12/29/2026 9:00:00 PM ******/\nCREATE NONCLUSTERED INDEX [IX_Order_CustomerId] ON [dbo].[Order]\n(\n\t[CustomerId] ASC\n)\nINCLUDE([Total]) WHERE ([Status]=(0))\nWITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]\nGO\nALTER TABLE [dbo].[Customer] ADD  CONSTRAINT [DF_Customer_Created]  DEFAULT (sysutcdatetime()) FOR [Created]\nGO\nALTER TABLE [dbo].[Order] ADD  DEFAULT ((0)) FOR [Status]\nGO\nALTER TABLE [dbo].[Order]  WITH CHECK ADD  CONSTRAINT [FK_Order_Customer] FOREIGN KEY([CustomerId])\nREFERENCES [dbo].[Customer] ([Id])\nON DELETE CASCADE\nGO\nALTER TABLE [dbo].[Order] CHECK CONSTRAINT [FK_Order_Customer]\nGO\nALTER TABLE [dbo].[Order]  WITH CHECK ADD  CONSTRAINT [CK_Order_Total] CHECK  (([Total]>=(0)))\nGO\nALTER TABLE [dbo].[Order] CHECK CONSTRAINT [CK_Order_Total]\nGO\n/****** Object:  StoredProcedure [dbo].[usp_AddOrder]    Script Date: 12/29/2026 9:00:00 PM ******/\nSET ANSI_NULLS ON\nGO\nSET QUOTED_IDENTIFIER ON\nGO\n-- =============================================\n-- Author:\t\tparser-kit\n-- Description:\tAdds an order for a customer\n-- =============================================\nCREATE PROCEDURE [dbo].[usp_AddOrder]\n\t@CustomerId int,\n\t@Total decimal(12, 2),\n\t@OrderId int = NULL OUTPUT\nAS\nBEGIN\n\t-- SET NOCOUNT ON added to prevent extra result sets from\n\t-- interfering with SELECT statements.\n\tSET NOCOUNT ON;\n\n\tINSERT INTO dbo.[Order] (CustomerId, Total, Status) VALUES (@CustomerId, @Total, 0);\n\tSET @OrderId = SCOPE_IDENTITY();\nEND\nGO\n/****** Object:  UserDefinedFunction [dbo].[fn_CustomerTotal]    Script Date: 12/29/2026 9:00:00 PM ******/\nSET ANSI_NULLS ON\nGO\nSET QUOTED_IDENTIFIER ON\nGO\nCREATE FUNCTION [dbo].[fn_CustomerTotal]\n(\n\t@CustomerId int\n)\nRETURNS decimal(12, 2)\nWITH SCHEMABINDING\nAS\nBEGIN\n\tDECLARE @Total decimal(12, 2);\n\tSELECT @Total = SUM(Total) FROM dbo.[Order] WHERE CustomerId = @CustomerId;\n\tRETURN ISNULL(@Total, 0);\nEND\nGO\n/****** Object:  UserDefinedFunction [dbo].[fn_OrdersOf]    Script Date: 12/29/2026 9:00:00 PM ******/\nSET ANSI_NULLS ON\nGO\nSET QUOTED_IDENTIFIER ON\nGO\nCREATE FUNCTION [dbo].[fn_OrdersOf]\n(\t\n\t@CustomerId int\n)\nRETURNS TABLE \nAS\nRETURN \n(\n\tSELECT Id, Total FROM dbo.[Order] WHERE CustomerId = @CustomerId\n)\nGO\n/****** Object:  UserDefinedFunction [dbo].[fn_BigOrders]    Script Date: 12/29/2026 9:00:00 PM ******/\nSET ANSI_NULLS ON\nGO\nSET QUOTED_IDENTIFIER ON\nGO\nCREATE FUNCTION [dbo].[fn_BigOrders]\n(\n\t@Min decimal(12, 2)\n)\nRETURNS \n@Result TABLE \n(\n\tId int PRIMARY KEY,\n\tTotal decimal(12, 2) NOT NULL\n)\nAS\nBEGIN\n\tINSERT @Result SELECT Id, Total FROM dbo.[Order] WHERE Total >= @Min;\n\tRETURN \nEND\nGO\n/****** Object:  Trigger [dbo].[trg_Order_Status]    Script Date: 12/29/2026 9:00:00 PM ******/\nSET ANSI_NULLS ON\nGO\nSET QUOTED_IDENTIFIER ON\nGO\nCREATE TRIGGER [dbo].[trg_Order_Status] ON [dbo].[Order]\nAFTER UPDATE\nAS \nBEGIN\n\tSET NOCOUNT ON;\n\tIF UPDATE(Status) PRINT 'status changed';\nEND\nGO\nALTER TABLE [dbo].[Order] ENABLE TRIGGER [trg_Order_Status]\nGO\n/****** Object:  DdlTrigger [trg_NoDropTable]    Script Date: 12/29/2026 9:00:00 PM ******/\nSET ANSI_NULLS ON\nGO\nSET QUOTED_IDENTIFIER ON\nGO\nCREATE TRIGGER [trg_NoDropTable] ON DATABASE \nFOR DROP_TABLE\nAS \nBEGIN\n\tSET NOCOUNT ON;\n\tPRINT 'Tables are dropped by migrations only';\nEND\nGO\nENABLE TRIGGER [trg_NoDropTable] ON DATABASE\nGO\nEXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'Customers who order' , @level0type=N'SCHEMA',@level0name=N'dbo', @level1type=N'TABLE',@level1name=N'Customer'\nGO\nEXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'Order total, before tax' , @level0type=N'SCHEMA',@level0name=N'dbo', @level1type=N'TABLE',@level1name=N'Order', @level2type=N'COLUMN',@level2name=N'Total'\nGO\n",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {},
+    "v2019": {},
+    "scripts": {
+      "v2022": {
+        "batches": [
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          }
+        ]
+      },
+      "v2019": {
+        "batches": [
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "script",
+    "sql": "CREATE PROC p AS\n/*\nGO\n*/\nSELECT 1\nGO",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {},
+    "v2019": {},
+    "scripts": {
+      "v2022": {
+        "batches": [
+          {
+            "status": "accepted"
+          }
+        ]
+      },
+      "v2019": {
+        "batches": [
+          {
+            "status": "accepted"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "script",
+    "sql": "CREATE PROC p AS\nSELECT 'a\nGO\nb'\nGO",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {},
+    "v2019": {},
+    "scripts": {
+      "v2022": {
+        "batches": [
+          {
+            "status": "accepted"
+          }
+        ]
+      },
+      "v2019": {
+        "batches": [
+          {
+            "status": "accepted"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROCEDURE p AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE OR ALTER PROC p AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ALTER PROC p AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create proc dbo.p as select 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC .p AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC #p AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC ##p AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC [select] AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC status AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC [1a] AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC [a]]b] AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC [a.b c] AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC \"p q\" AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC go AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC [as] AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p ;2 AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p; 2 @a int AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p AS",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p AS BEGIN SELECT 1 END SELECT 2",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p AS SELECT 1 ;",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC a.b.c AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          166
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          166
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC select AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE OR PROC p AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROCEDURE p (@a int, @b int = 1 OUTPUT) AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p @a int = 1 OUT, @b varchar(10) = 'x' READONLY AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p @a AS int AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p @a int NULL AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p @a int NOT NULL AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p @a int NULL = 1 OUTPUT AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p @t dbo.tt READONLY AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p @c CURSOR VARYING OUTPUT AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p @a [int] AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p @select int, @status int, @1 int AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p @ int AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p @@a int AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p @a int = -1, @b money = $5, @c varbinary(2) = 0x1, @d int = NULL, @e varchar(9) = abc AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p @a int = - 1, @b money = -$1 AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p @a int = 'x', @b nvarchar(9) = N'x' AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p @a int = DEFAULT AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p @a float = 1e3, @b money = $ AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p @a varchar(9) = [x], @b varchar(9) = go AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p @a int = @@ROWCOUNT AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p @a int = @b AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          137
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          137
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p @c CURSOR OUTPUT AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          1051
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          1051
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p @a int, @a int AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          134
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          134
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p @a int OUTPUT READONLY AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p @a int = 1 NULL AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p @a int VARYING AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p @a int = 1+1 AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p @a int = (1) AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p @a int = +1 AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p @a int = -abc AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p @a int = -0x1 AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p @a int = CURRENT_TIMESTAMP AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p @a int, AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p () AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC [a.b] @[x] int AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p WITH RECOMPILE, ENCRYPTION, EXECUTE AS OWNER AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p WITH EXECUTE AS 'dbo' FOR REPLICATION AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p WITH EXECUTE AS N'dbo' AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p WITH EXECUTE AS SELF AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p WITH EXECUTE AS CALLER, RECOMPILE AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p WITH RECOMPILE FOR REPLICATION AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p FOR REPLICATION AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p WITH SCHEMABINDING AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          10796
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          10796
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p WITH FOO AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          195
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          195
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p WITH RECOMPILE, RECOMPILE AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          1039
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          1039
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p WITH EXECUTE AS dbo AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p FOR REPLICATION WITH RECOMPILE AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156,
+          319
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156,
+          319
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS int AS BEGIN RETURN 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS int BEGIN RETURN 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE OR ALTER FUNCTION dbo.f() RETURNS int AS BEGIN RETURN 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ALTER FUNCTION f() RETURNS int AS BEGIN RETURN 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS int AS BEGIN RETURN 1 END;",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION [select]() RETURNS int AS BEGIN RETURN 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION returns() RETURNS int AS BEGIN RETURN 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f(@a int = 1, @b AS varchar(10) NULL, @c dbo.tt READONLY) RETURNS int AS BEGIN RETURN 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f(@returns int) RETURNS int AS BEGIN RETURN 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f(@a int NOT NULL) RETURNS int AS BEGIN RETURN 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f(@a int = $) RETURNS int AS BEGIN RETURN 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS varchar(max) AS BEGIN RETURN '' END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS dbo.mytype AS BEGIN RETURN 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f(@a int) RETURNS int WITH SCHEMABINDING, ENCRYPTION, RETURNS NULL ON NULL INPUT, EXECUTE AS CALLER, INLINE = OFF AS BEGIN RETURN 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f(@a int) RETURNS int WITH CALLED ON NULL INPUT AS BEGIN RETURN 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS int WITH INLINE = ON AS BEGIN RETURN 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS int WITH INLINE = OFF, INLINE = ON AS BEGIN RETURN 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS TABLE AS RETURN (SELECT 1 a)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS TABLE AS RETURN SELECT 1 a",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS TABLE RETURN SELECT 1 a",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS TABLE WITH SCHEMABINDING AS RETURN SELECT 1 a",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS TABLE WITH ENCRYPTION AS RETURN SELECT 1 a",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS @t TABLE (a int PRIMARY KEY, b int DEFAULT 1, CHECK (a > 0), INDEX ix (b)) AS BEGIN RETURN END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS @select TABLE (a int) AS BEGIN RETURN END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS @t TABLE (a int) WITH SCHEMABINDING AS BEGIN RETURN END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS @t TABLE (a int IDENTITY(1,1), c AS a + 1) AS BEGIN RETURN END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS @t TABLE (a int, PERIOD FOR SYSTEM_TIME (a, a)) AS BEGIN RETURN END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS @t TABLE (a int PRIMARY KEY WITH (FILLFACTOR = 80)) AS BEGIN RETURN END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS @t TABLE (a int PRIMARY KEY ON [PRIMARY]) AS BEGIN RETURN END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS @t TABLE (a int COLLATE Latin1_General_CI_AS, b uniqueidentifier ROWGUIDCOL, c int MASKED WITH (FUNCTION = 'default()')) AS BEGIN RETURN END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS @t TABLE (a datetime2 GENERATED ALWAYS AS ROW START) AS BEGIN RETURN END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS @t TABLE (a int INDEX ix) AS BEGIN RETURN END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS @t TABLE ([select] int, status int) AS BEGIN RETURN END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS @t TABLE (a int, INDEX ix CLUSTERED (a) WHERE a > 0) AS BEGIN RETURN END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          1900
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          1900
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS @t TABLE (a int, CONSTRAINT pk PRIMARY KEY (a)) AS BEGIN RETURN END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS @t TABLE (a int CONSTRAINT d DEFAULT 1) AS BEGIN RETURN END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS @t TABLE (a int REFERENCES t(a)) AS BEGIN RETURN END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS @t TABLE (a int) ON [PRIMARY] AS BEGIN RETURN END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS @t TABLE (a int SPARSE) AS BEGIN RETURN END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS @t TABLE (a int FILESTREAM) AS BEGIN RETURN END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS @t TABLE (a int IDENTITY NOT FOR REPLICATION) AS BEGIN RETURN END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS @t TABLE (a int CHECK NOT FOR REPLICATION (a > 0)) AS BEGIN RETURN END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS @t TABLE (c AS 1 PERSISTED) AS BEGIN RETURN END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS @t TABLE (a int,) AS BEGIN RETURN END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f(@a int OUTPUT) RETURNS int AS BEGIN RETURN 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          181,
+          178
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          181,
+          178
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f(@a int, @a int) RETURNS int AS BEGIN RETURN 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          134,
+          178
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          134,
+          178
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f(@a cursor) RETURNS int AS BEGIN RETURN 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          5306,
+          178
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          5306,
+          178
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION a.b.c() RETURNS int AS BEGIN RETURN 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          166,
+          178
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          166,
+          178
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION #f() RETURNS int AS BEGIN RETURN 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          1074,
+          178
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          1074,
+          178
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f(@a int) RETURNS int WITH RECOMPILE AS BEGIN RETURN 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          195
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          195
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS int WITH ENCRYPTION, ENCRYPTION AS BEGIN RETURN 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          1039
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          1039
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS int WITH RETURNS NULL ON NULL INPUT, CALLED ON NULL INPUT AS BEGIN RETURN 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          1052
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          1052
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS TABLE WITH EXECUTE AS CALLER AS RETURN SELECT 1 a",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          487
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          487
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS TABLE WITH RETURNS NULL ON NULL INPUT AS RETURN SELECT 1 a",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          487
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          487
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS TABLE WITH INLINE = ON AS RETURN SELECT 1 a",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          487
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          487
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS @t TABLE (a int) WITH RETURNS NULL ON NULL INPUT AS BEGIN RETURN END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          487
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          487
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS @t TABLE (a int) WITH INLINE = OFF AS BEGIN RETURN END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          487
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          487
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS int WITH EXECUTE AS SELF, EXECUTE AS OWNER AS BEGIN RETURN 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f RETURNS int AS BEGIN RETURN 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102,
+          178
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102,
+          178
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f(@a int,) RETURNS int AS BEGIN RETURN 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102,
+          178
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102,
+          178
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f(@a int VARYING) RETURNS int AS BEGIN RETURN 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102,
+          178
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102,
+          178
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f(@a int = DEFAULT) RETURNS int AS BEGIN RETURN 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102,
+          178
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102,
+          178
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f(a int) RETURNS int AS BEGIN RETURN 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102,
+          178
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102,
+          178
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS cursor AS BEGIN RETURN 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156,
+          178
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156,
+          178
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS int NULL AS BEGIN RETURN 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS int AS",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS int AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS int AS RETURN 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS TABLE AS BEGIN RETURN END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS @t TABLE (a int) AS RETURN",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON t AFTER INSERT AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON t FOR INSERT, UPDATE, DELETE AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON t AFTER insert,update AS IF UPDATE(a) SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON t INSTEAD OF DELETE AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE OR ALTER TRIGGER tr ON t AFTER INSERT AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ALTER TRIGGER tr ON t AFTER INSERT AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER dbo.tr ON dbo.t AFTER INSERT AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON a.b.t AFTER INSERT AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER [on] ON [select] AFTER INSERT AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER after ON t AFTER INSERT AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON [database] AFTER INSERT AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON [all] AFTER INSERT AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER #tr ON t AFTER INSERT AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON t AFTER INSERT AS SELECT 1 GO",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON t AFTER INSERT NOT FOR REPLICATION AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON t WITH ENCRYPTION, EXECUTE AS CALLER AFTER INSERT AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON DATABASE FOR CREATE_TABLE, DROP_TABLE AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON DATABASE AFTER DDL_TABLE_EVENTS AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON DATABASE FOR create_table AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON ALL SERVER FOR LOGON AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON ALL SERVER WITH EXECUTE AS 'sa' FOR CREATE_DATABASE AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON ALL SERVER FOR LOGON, CREATE_DATABASE AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON DATABASE FOR FOO_BAR AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          1084
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          1084
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON DATABASE FOR create_table, DDL_DATABASE_LEVEL_EVENTS AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          1095
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          1095
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON #t AFTER INSERT AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          167
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          167
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON t AFTER INSERT, INSERT AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          1034
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          1034
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON DATABASE FOR INSERT AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          1098
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          1098
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON database AFTER INSERT AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          1098
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          1098
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER dbo.tr ON DATABASE FOR CREATE_TABLE AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          1094
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          1094
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER a.b.tr ON t AFTER INSERT AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          166
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          166
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON a.b.c.t AFTER INSERT AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          117
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          117
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON t WITH SCHEMABINDING AFTER INSERT AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          10796
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          10796
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON t WITH RECOMPILE AFTER INSERT AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          487
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          487
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON t AFTER INSERT WITH APPEND AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          195
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          195
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON DATABASE FOR CREATE_TABLE WITH APPEND AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          195
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          195
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON DATABASE FOR CREATE_TABLE NOT FOR REPLICATION AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          195
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          195
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON DATABASE INSTEAD OF CREATE_TABLE AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON t AFTER UPDATE INSERT AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON t AFTER AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON t AFTER [INSERT] AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON DATABASE FOR [CREATE_TABLE] AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON ALL DATABASE FOR CREATE_TABLE AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON all AFTER INSERT AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON [all] server AFTER INSERT AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON t FOR INSERT NOT FOR REPLICATION WITH APPEND AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156,
+          319
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156,
+          319
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON t AFTER INSERT AS",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON t AFTER INSERT",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "CREATE FUNCTION f() RETURNS TABLE AS RETURN",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "CREATE PROC p AS SELEC 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "CREATE FUNCTION f() RETURNS int AS BEGIN RETURN 1 END SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "CREATE FUNCTION f() RETURNS TABLE AS RETURN SELECT 1 a; SELECT 2",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF 1=1 SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF 1=1 SELECT 1 ELSE SELECT 2",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF 1=1 SELECT 1; ELSE SELECT 2",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF 1=1 SELECT 1;; ELSE SELECT 2",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF (1=1) SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF EXISTS (SELECT 1) DROP TABLE t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[t]') AND type in (N'U')) BEGIN CREATE TABLE t (a int) END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF 1=1 IF 2=2 SELECT 1 ELSE SELECT 2 ELSE SELECT 3",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF 1=1 SELECT 1 ELSE IF 2=2 SELECT 2 ELSE SELECT 3",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF 1=1 SELECT 1 ELSE IF 2=2 SELECT 2;",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF 1=1 CREATE TABLE t (a int)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF 1=1 ALTER TABLE t ADD a int",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF 1=1 USE master",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF 1=1 SET NOCOUNT ON ELSE SET NOCOUNT OFF",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF 1=1 DROP VIEW v ELSE SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF 1=1 BEGIN SELECT 1 END ELSE BEGIN SELECT 2 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF 1=1 WITH c AS (SELECT 1 a) SELECT a FROM c",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 IF 1=1 SELECT 2",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF 1=1 SELECT 1; WITH c AS (SELECT 1 a) SELECT a FROM c",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF 1=1 ENABLE TRIGGER tr ON t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF @x = 1 SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          137
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          137
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF 1 SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          4145
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          4145
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF 1=1 SELECT 1 WITH c AS (SELECT 1 a) SELECT a FROM c",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          319
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          319
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF 1=1 ELSE SELECT 2",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF 1=1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF 1=1 SELECT 1 ELSE",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF 1=1 SELECT 1 ELSE SELECT 2 ELSE SELECT 3",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF 1=1 CREATE VIEW v AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF 1=1 CREATE PROC p AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF 1=1 CREATE OR ALTER PROC p AS SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156,
+          111
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156,
+          111
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "BEGIN SELECT 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "BEGIN SELECT 1; SELECT 2; END;",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "BEGIN; SELECT 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "BEGIN BEGIN SELECT 1 END END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "BEGIN WITH c AS (SELECT 1 a) SELECT a FROM c END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "BEGIN SELECT 1 END; WITH c AS (SELECT 1 a) SELECT a FROM c",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "BEGIN SELECT 1 WITH c AS (SELECT 1 a) SELECT a FROM c END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          319
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          319
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "BEGIN SELECT 1 END WITH c AS (SELECT 1 a) SELECT a FROM c",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          319
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          319
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF 1=1 BEGIN SELECT 1 END WITH c AS (SELECT 1 a) SELECT a FROM c",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          319
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          319
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "BEGIN END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF 1=1 BEGIN END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "BEGIN SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "BEGIN SELECT 1 END ELSE SELECT 2",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "BEGIN CREATE PROC p AS SELECT 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "BEGIN tran SELECT 1 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @a int",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @a int = 1, @b AS varchar(10) = 'x', @c money",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @a int = 1 + 2 * 3",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @a int = (SELECT 1)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @a int = @@ROWCOUNT, @b datetime2(3) = SYSDATETIME()",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @a dbo.mytype",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @a [int]",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @a status",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @a xml (CONTENT dbo.sc)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @select int, @1 int, @ int, @@b int",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @#a int",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @a int; SELECT @a",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @a int SELECT @a",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @a int = 1 SELECT @a",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @t TABLE (a int PRIMARY KEY, b int DEFAULT 1, CHECK (a > 0), INDEX ix (b))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @t AS TABLE (a int)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @t TABLE (a int IDENTITY(1,1), c AS a + 1, PRIMARY KEY CLUSTERED (a), UNIQUE NONCLUSTERED (c))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @t TABLE ([select] int, status int)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @a int = 1 WITH c AS (SELECT 1 a) SELECT a FROM c",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          319
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          319
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @t TABLE (a int) WITH (MEMORY_OPTIMIZED = ON)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          319
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          319
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @a int, @a int",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          134
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          134
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @a int; DECLARE @a int",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          134
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          134
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @a",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @a int NULL",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @a int NOT NULL",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @a int = 1 < 2",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @a int = DEFAULT",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE a int",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          155
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          155
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @a int,",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @t TABLE (a int) , @b int",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @t TABLE (a int) = 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @t TABLE (a int, CONSTRAINT pk PRIMARY KEY (a))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @t TABLE (a int REFERENCES t(a))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @t TABLE (a int) ON [PRIMARY]",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @c CURSOR",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE c CURSOR FOR SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXECUTE dbo.p 1, 'a', N'b', $1, 0x1, NULL, -1, DEFAULT",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @x int;\nEXEC p @a = 1, @b = @x OUTPUT, @c = DEFAULT",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @x int;\nEXEC p @x OUT",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @r int;\nEXEC @r = p 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @n sysname;\nEXEC @n",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @n sysname, @r int;\nEXEC @r = @n",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p abc",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p [abc]",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p TRUE",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p default",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p null",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p go",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p throw",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p N",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p status, [status], [a b]",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC [1a] [1a], [a]]b], [a.b]",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p 1, @a = 2",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p;2",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p;2 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p; 2",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC a.b.c.p",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC .p",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC ..p",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC a..p",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC #p",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC [select]",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC status",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC go",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p @a = [x], @b = abc",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p @a = -1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p @a = @@ROWCOUNT",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p @ = 1, @select = 2",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p @@g = 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC @@r = p",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          137
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          137
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p -$1, - 1, -1.5e3, $",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p 1e3, .5, 1., $1.5, 0x",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC sp_executesql N'SELECT 1'",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p 1 SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p; SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p 'a';",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC ('SELECT 1')",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC (N'SELECT 1' + 'x')",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @s varchar(9);\nEXEC (@s + 'a')",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p @a = 1, 2",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          119
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          119
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p @a = 1 OUTPUT",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          179
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          179
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p 1 OUTPUT",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          179
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          179
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p DEFAULT OUTPUT",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          179
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          179
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p NULL OUTPUT",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          179
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          179
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC a.b.c.d.p",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          117
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          117
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p @a OUTPUT",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          137
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          137
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p 1+1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p (1)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p GETDATE()",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p -0x1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p +1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p - abc",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p select",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p 'a' 'b'",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p @a=1 @b=2",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p 1,",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p, 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p = 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p 1 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p a.b",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC 'p'",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC N'p'",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC (1)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p\nTHROW 51000, 'x', 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p\nENABLE TRIGGER tr ON t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC ('SELECT 1') AT srv",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC ('SELECT 1') AS USER = 'dbo'",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC p WITH RECOMPILE",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXECUTE AS USER = 'dbo'",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "PRINT 'a'",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "PRINT N'a' + 'b'",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "PRINT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "PRINT @@VERSION",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "PRINT 'a' PRINT 'b'",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "PRINT (SELECT 1)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          1046
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          1046
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "PRINT status",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          128
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          128
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "PRINT [x]",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          128
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          128
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "PRINT",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "PRINT 1 < 2",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "PRINT 'a', 'b'",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ENABLE TRIGGER tr ON t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DISABLE TRIGGER tr, dbo.tr2 ON dbo.t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ENABLE TRIGGER ALL ON t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ENABLE TRIGGER tr,tr ON t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DISABLE TRIGGER ALL ON DATABASE",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ENABLE TRIGGER [dtr2] ON DATABASE",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ENABLE TRIGGER tr ON ALL SERVER",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ENABLE TRIGGER ALL ON ALL SERVER",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ENABLE TRIGGER tr ON a.b.t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ENABLE TRIGGER #tr ON t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ENABLE TRIGGER tr ON [database]",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ENABLE TRIGGER [all] ON t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1; ENABLE TRIGGER tr ON t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ENABLE TRIGGER tr ON t; DISABLE TRIGGER tr ON t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ENABLE TRIGGER tr ON t SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF 1=1 ENABLE TRIGGER tr ON t ELSE DISABLE TRIGGER tr ON t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 enable",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT * FROM t enable",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ENABLE TRIGGER tr ON #t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          167
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          167
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ENABLE TRIGGER a.b.c ON t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          166
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          166
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ENABLE TRIGGER tr ON a.b.c.t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          117
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          117
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ENABLE TRIGGER dbo.tr ON DATABASE",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          1094
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          1094
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DISABLE TRIGGER dbo.tr ON ALL SERVER",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          1094
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          1094
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ENABLE TRIGGER tr",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ENABLE TRIGGER ON t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ENABLE TRIGGER tr, ALL ON t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ENABLE TRIGGERS tr ON t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ENABLE TRIGGER tr ON database.t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ENABLE TRIGGER tr ON all",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ENABLE TRIGGER tr ON @t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 ENABLE TRIGGER tr ON t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 x ENABLE TRIGGER tr ON t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ENABLE TRIGGER tr ON t DISABLE TRIGGER tr ON t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SET NOCOUNT ON\nENABLE TRIGGER tr ON t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DROP TABLE t\nENABLE TRIGGER tr ON t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "USE master\nENABLE TRIGGER tr ON t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "BEGIN SELECT 1 END\nENABLE TRIGGER tr ON t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a int)\nENABLE TRIGGER tr ON t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @t TABLE (a int)\nENABLE TRIGGER tr ON t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @a int\nENABLE TRIGGER tr ON t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "PRINT 1\nENABLE TRIGGER tr ON t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF 1=1 SELECT 1\nENABLE TRIGGER tr ON t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "EXEC ('x')\nENABLE TRIGGER tr ON t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
     "kind": "stmt",
     "sql": "INSERT t VALUES (1, 2, 3, 's', NULL)",
     "modes": [
@@ -56235,6 +65438,63 @@
     "v2019": {
       "DEFAULT": {
         "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @x int;\nINSERT t EXEC dbo.p;2 @x OUTPUT",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "INSERT INTO t EXEC p SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "INSERT INTO t OUTPUT inserted.a EXEC p",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          483
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          483
+        ]
       }
     }
   },

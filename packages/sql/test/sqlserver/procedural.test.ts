@@ -5,7 +5,7 @@
 
 import { ParseError, stripSpans } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
-import { createSqlserverGrammar } from "../../src/sqlserver/grammar";
+import { createSqlserverGrammar, type Stmt } from "../../src/sqlserver/grammar";
 
 const grammar = createSqlserverGrammar();
 const tree = (text: string) => stripSpans(grammar.statement.parse(text));
@@ -96,5 +96,108 @@ describe("SET @v and USE", () => {
     expect(errorOf("SET @c = CURSOR FOR SELECT 1")).toBe("SET @variable = CURSOR is not supported yet (1:9)");
     // oracle: use: one part
     expect(errorOf("USE master.dbo")).toBe('Expected ";" or the next statement but found "." (1:10)');
+  });
+});
+
+// --- T6b: IF, BEGIN…END, DECLARE, EXEC, PRINT ---
+
+describe("IF and BEGIN…END", () => {
+  it("reads IF, ELSE, `;`s before ELSE and ELSE IF; ELSE binds the nearer IF", () => {
+    // oracle: if: two `;`s before ELSE
+    const branches = (text: string) => {
+      const s = grammar.statement.parse(text) as Extract<Stmt, { kind: "if" }>;
+      return [s.then.kind, s.else?.kind, s.then.kind === "if" ? s.then.else?.kind : undefined];
+    };
+    expect(branches("IF 1=1 SELECT 1;; ELSE SELECT 2")).toEqual(["select", "select", undefined]);
+    // oracle: if: ELSE binds the nearer IF
+    expect(branches("IF 1=1 IF 2=2 SELECT 1 ELSE SELECT 2 ELSE SELECT 3")).toEqual(["if", "select", "select"]);
+    // oracle: if: a `;` then WITH
+    expect(
+      grammar.statements.parse("IF 1=1 SELECT 1; WITH c AS (SELECT 1 a) SELECT a FROM c").map((s) => s.kind),
+    ).toEqual(["if", "select"]);
+  });
+
+  it("reads blocks of one or more statements, with 319 inside them", () => {
+    // oracle: block: nested
+    expect(tree("BEGIN BEGIN SELECT 1 END END")).toMatchObject({ kind: "block", statements: [{ kind: "block" }] });
+    // oracle: block: empty
+    expect(errorOf("BEGIN END")).toBe('Expected a statement but found "end" (1:6)');
+    // oracle: check: block: WITH inside needs `;` (319)
+    expect(errorOf("BEGIN SELECT 1 WITH c AS (SELECT 1 a) SELECT a FROM c END")).toBe(
+      "The statement before WITH needs a `;` (1:15)",
+    );
+    expect(errorOf("BEGIN TRAN")).toBe("BEGIN TRANSACTION is not supported yet (1:6)");
+  });
+
+  it("refuses a view or module inside, as the servers do (156)", () => {
+    // oracle: if: no procedure inside
+    expect(errorOf("IF 1=1 CREATE PROC p AS SELECT 1")).toBe(
+      "CREATE PROCEDURE can't stand inside IF or BEGIN…END (1:7)",
+    );
+    // oracle: block: no procedure inside
+    expect(errorOf("BEGIN CREATE VIEW v AS SELECT 1 END")).toBe("CREATE VIEW can't stand inside IF or BEGIN…END (1:6)");
+  });
+
+  it("refuses a value for a condition (4145)", () => {
+    // oracle: check: if: a value, not a condition (4145)
+    expect(errorOf("IF 1 SELECT 1")).toMatch(/condition/);
+  });
+});
+
+describe("DECLARE, EXEC and PRINT", () => {
+  it("reads DECLARE lists and table variables, dropping AS", () => {
+    // oracle: declare: a list, AS and values
+    expect(tree("DECLARE @a int = 1, @b AS varchar(10)")).toMatchObject({
+      kind: "declare",
+      variables: [{ name: "@a", value: { kind: "number" } }, { name: "@b" }],
+    });
+    expect(tree("DECLARE @t AS TABLE (a int)")).toMatchObject({ kind: "declareTable", name: "@t" });
+    // oracle: declare: a table variable in a list
+    expect(errorOf("DECLARE @t TABLE (a int) , @b int")).toBe(
+      'Expected ";" or the next statement but found "," (1:25)',
+    );
+    // oracle: declare: a cursor variable (pending T9)
+    expect(errorOf("DECLARE @c CURSOR")).toBe("DECLARE … CURSOR is not supported yet (1:8)");
+  });
+
+  it("reads EXEC's forms: a return status, a group number, named, OUTPUT and bare-word arguments", () => {
+    expect(tree("EXEC @r = dbo.p;2 1, @a = abc, @b = @x OUT, @c = DEFAULT")).toEqual({
+      kind: "exec",
+      result: "@r",
+      procedure: ["dbo", "p"],
+      number: "2",
+      arguments: [
+        { value: { kind: "number", raw: "1" } },
+        { name: "@a", value: { kind: "name", parts: ["abc"] } },
+        { name: "@b", value: { kind: "variable", name: "@x" }, output: true },
+        { name: "@c", value: { kind: "default" } },
+      ],
+    });
+    // oracle: exec: a statement word on the next line is an argument
+    expect(tree("EXEC p\nthrow")).toMatchObject({ arguments: [{ value: { kind: "name", parts: ["throw"] } }] });
+    // oracle: exec string: a variable
+    expect(tree("EXEC (@s + 'a')")).toMatchObject({
+      kind: "execString",
+      parts: [{ kind: "variable" }, { kind: "string" }],
+    });
+  });
+
+  it("refuses what the servers refuse in EXEC, with their checks named", () => {
+    // oracle: check: exec: positional after named (119)
+    expect(errorOf("EXEC p @a = 1, 2")).toBe("A positional argument can't follow a named one (1:15)");
+    // oracle: check: exec: OUTPUT after a constant (179)
+    expect(errorOf("EXEC p 1 OUTPUT")).toBe("OUTPUT takes a variable (1:9)");
+    // oracle: check: exec: five parts (117)
+    expect(errorOf("EXEC a.b.c.d.p")).toBe("A procedure's name has at most 4 parts (1:5)");
+    // oracle: exec: WITH RECOMPILE (pending T9)
+    expect(errorOf("EXEC p WITH RECOMPILE")).toBe("EXECUTE … WITH is not supported yet (1:7)");
+    // oracle: exec: EXECUTE AS (pending T9)
+    expect(errorOf("EXECUTE AS USER = 'dbo'")).toBe("EXECUTE AS is not supported yet (1:8)");
+  });
+
+  it("reads PRINT's expression", () => {
+    expect(tree("PRINT N'a' + 'b'")).toMatchObject({ kind: "print", value: { kind: "binary", op: "+" } });
+    // oracle: print: a comparison
+    expect(errorOf("PRINT 1 < 2")).toBe("a condition can't be a value here (SQL Server has no boolean values) (1:8)");
   });
 });

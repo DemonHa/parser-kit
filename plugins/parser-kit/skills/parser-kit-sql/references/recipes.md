@@ -13,6 +13,7 @@ Every block below is a complete module that the parser-kit repo type-checks and 
 - [psql scripts and pg_dump output](#psql-scripts-and-pg_dump-output)
 - [Tokens for highlighting](#tokens-for-highlighting)
 - [MySQL](#mysql)
+- [SQLite](#sqlite)
 
 ## Parse, and handle errors
 
@@ -254,7 +255,7 @@ Keywords are `ident` tokens here: the lexer folds identifiers and the grammar te
 
 ## MySQL
 
-(unreleased) `@parser-kit/sql/mysql`. Names keep their case, and each `withMode` object reads and prints for its own sql_mode.
+(since 0.5.0) `@parser-kit/sql/mysql`. Names keep their case, and each `withMode` object reads and prints for its own sql_mode.
 
 ```ts
 import { ParseError } from "@parser-kit/core";
@@ -329,5 +330,80 @@ try {
   mysql.withMode(["ANSI_QUOTES"]).stringify(trigger);
 } catch (error) {
   error instanceof NotPrintableError && error.kind; // → "rawBody"
+}
+```
+
+## SQLite
+
+(unreleased) `@parser-kit/sql/sqlite`. Names keep their case and their quote style (`"x"`, `` `x` ``, `[x]`).
+
+```ts
+import { ParseError } from "@parser-kit/core";
+import { sqlite, type Stmt } from "@parser-kit/sql/sqlite";
+
+const [stmt]: Stmt[] = sqlite.parse('CREATE TABLE "User" (id INTEGER PRIMARY KEY AUTOINCREMENT, [email] TEXT NOT NULL UNIQUE) STRICT');
+stmt?.kind; // → "createTable"
+stmt?.kind === "createTable" && stmt.name.parts; // → ["User"]
+stmt?.kind === "createTable" && stmt.options; // → ["strict"]
+
+// One error per failed statement; the others are kept.
+const { ast, errors } = sqlite.diagnose("select 1;\nselect from where;\ninsert into t values (1);");
+ast.map((s) => s.kind); // → ["select", "insert"]
+errors[0] instanceof ParseError; // → true
+sqlite.parse("select 1a"); // throws: unrecognized token: "1a"
+
+sqlite.stringify(sqlite.parse("select [a], `b`, \"c\" from t where x=?1 limit 5, 10")); // → "SELECT [a], `b`, \"c\" FROM t WHERE x = ?1 LIMIT 5, 10;"
+// An unaliased result column is named by its text, so printing can rename it.
+sqlite.stringify(sqlite.parse("select (a) + (b) from t")); // → "SELECT a + b FROM t;"
+```
+
+Scripts follow the sqlite3 CLI: dot-commands are items of their own, `#` lines are comments, and `complete` is SQLite's own `sqlite3_complete`.
+
+```ts
+import { sqlite } from "@parser-kit/sql/sqlite";
+
+const dump = "PRAGMA foreign_keys=OFF;\nBEGIN TRANSACTION;\nCREATE TABLE t(a);\nINSERT INTO t VALUES(1);\nCOMMIT;\n.mode csv\n# dropped by the CLI\nselect * from t;\n";
+const items = sqlite.parseScript(dump);
+items.map((item) => (item.kind === "dotCommand" ? item.text : item.kind)); // → ["pragma", "begin", "createTable", "insert", "commit", ".mode csv", "select"]
+sqlite.stringifyScript(items); // → "PRAGMA foreign_keys = OFF;\nBEGIN TRANSACTION;\nCREATE TABLE t (a);\nINSERT INTO t VALUES (1);\nCOMMIT;\n.mode csv\nSELECT * FROM t;"
+
+sqlite.format("-- users\ncreate table t (a int /* key */, b text);\n.mode csv\n# shell comment\nselect a from t; -- done\n"); // → "-- users\n/* key */\nCREATE TABLE t (a int, b text);\n.mode csv\n# shell comment\nSELECT a FROM t; -- done\n"
+
+// A REPL feeds lines until the statement is complete.
+sqlite.complete("create trigger t after insert on x begin select 1;"); // → false
+sqlite.complete("create trigger t after insert on x begin select 1; end;"); // → true
+
+// diagnoseScript recovers at each statement and dot-command.
+sqlite.diagnoseScript("select (;\n.print x\nselect 2;\n").ast.map((item) => item.kind); // → ["dotCommand", "select"]
+```
+
+Bundles that only parse import `@parser-kit/sql/sqlite/parser`; tools that print use the full entry's types.
+
+```ts
+import type { FormatOptions, SqliteDialect, SqliteFormatOptions, SqliteScriptPrintOptions, StringifyInput, StringifyOptions, StringifyScriptInput, StringifyScriptOptions } from "@parser-kit/sql/sqlite";
+import { sqlite as parser, type Diagnosis, type DotCommand, type SqliteParser, type SqliteTokenType, type Stmt } from "@parser-kit/sql/sqlite/parser";
+import { NotPrintableError, sqlite } from "@parser-kit/sql/sqlite";
+
+const reader: SqliteParser = parser;
+"stringify" in reader; // → false
+const result: Diagnosis<Stmt[]> = reader.diagnose("select 1; selec 2;");
+result.errors.length; // → 1
+const token: SqliteTokenType = "ident";
+token; // → "ident"
+
+const dialect: SqliteDialect = sqlite;
+const input: StringifyInput = sqlite.parse("select 1");
+const options: StringifyOptions = { width: 80, semicolons: "never" };
+dialect.stringify(input, options); // → "SELECT 1"
+const items: StringifyScriptInput = sqlite.parseScript(".headers on\nselect 1;");
+const scriptOptions: StringifyScriptOptions & SqliteScriptPrintOptions & FormatOptions & SqliteFormatOptions = { width: 80 };
+sqlite.stringifyScript(items, scriptOptions); // → ".headers on\nSELECT 1;"
+
+// A hand-built dot-command must be one line starting with ".".
+const bad: DotCommand = { kind: "dotCommand", text: "mode csv", span: { start: { row: 1, col: 0 }, end: { row: 1, col: 8 } } };
+try {
+  sqlite.stringifyScript([bad]);
+} catch (error) {
+  error instanceof NotPrintableError; // → true
 }
 ```

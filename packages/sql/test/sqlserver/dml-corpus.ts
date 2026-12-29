@@ -47,6 +47,8 @@ export const DML_PRINTER_CASES: readonly string[] = [
   "INSERT t (a) OUTPUT 1 x INTO u (a) (SELECT 1)",
   "INSERT t (a) OUTPUT inserted.a AS 'quoted', inserted.b N'national' SELECT 1 OPTION (MAXDOP 1, RECOMPILE)",
   "INSERT t VALUES (1) OPTION (MAXDOP 1)",
+  "INSERT INTO t (a) EXECUTE dbo.p;2 1, @s OUTPUT, DEFAULT",
+  "INSERT t EXEC (N'SELECT 1' + @sql)",
   "WITH c AS (SELECT 1 a), d (x) AS (SELECT 2) INSERT INTO t SELECT a FROM c",
   "WITH XMLNAMESPACES ('urn:a' AS p, DEFAULT 'urn:b') INSERT t SELECT 1",
   // UPDATE
@@ -106,7 +108,6 @@ export const MALFORMED_DML_STATEMENTS: readonly string[] = [
   "INSERT TOP 1 t VALUES (1)",
   "INSERT t VALUES ()",
   "INSERT t (SELECT 1)",
-  "INSERT t EXEC p",
   "INSERT t SELECT @v = 1",
   "UPDATE t SET",
   "UPDATE t SET a += DEFAULT",

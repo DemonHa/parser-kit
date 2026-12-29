@@ -10,6 +10,7 @@
 import { describeFound, type ParseContext, ParseError, type Span, type Token } from "@parser-kit/core";
 import type { AssignOp, Expr, SelectItem } from "./grammar";
 import { rawName, type SqlserverTokenType } from "./lexer";
+import type { Exec, ExecString } from "./procedural";
 import type {
   Alias,
   Cte,
@@ -90,7 +91,9 @@ export type SetItem =
 export type InsertSource =
   | { kind: "values"; rows: (Expr | DefaultValue)[][] }
   | { kind: "query"; query: Query }
-  | { kind: "defaultValues" };
+  | { kind: "defaultValues" }
+  /** `EXEC …` (T6b's EXEC rule): the rows a procedure or a string returns. */
+  | { kind: "exec"; exec: Exec | ExecString };
 
 export interface Insert extends DmlHead {
   kind: "insert";
@@ -242,6 +245,8 @@ export interface DmlDeps {
   scalar: (ctx: Ctx) => Expr;
   /** One OUTPUT item: a select item with no `alias = expr`, no assignment and no bare `*`. */
   outputItem: (ctx: Ctx) => SelectItem;
+  /** EXEC (procedural.ts, T6b), the cursor on EXEC or EXECUTE. */
+  exec: (ctx: Ctx) => Exec | ExecString;
   queries: QueryRules;
 }
 
@@ -515,7 +520,11 @@ export const dmlRules = (deps: DmlDeps): DmlRules => {
       ctx.next();
       source = { kind: "defaultValues" };
     } else if (isWord(tok, "exec", "execute")) {
-      return ctx.croak("INSERT … EXEC is not supported yet");
+      if (out !== undefined) {
+        // Error 483 on the servers (a check, made here).
+        return ctx.croak("INSERT … EXEC takes no OUTPUT clause");
+      }
+      source = { kind: "exec", exec: deps.exec(ctx) };
     } else if (isWord(tok, "select") || (isPunc(tok, "(") && (node as Insert).columns !== undefined)) {
       const query = queries.sourceQuery(ctx);
       const assigning = assigningSelect(query);

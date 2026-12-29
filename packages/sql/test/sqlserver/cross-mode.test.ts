@@ -13,6 +13,7 @@ import { WIDTHS } from "../harness/round-trip";
 import { condition, expression } from "./arbitraries";
 import { DML_ON_ONLY, DML_STATEMENTS } from "./dml-corpus";
 import { CONDITIONS, ON_ONLY, SCALARS, STATEMENTS } from "./expression-corpus";
+import { MODULE_STATEMENTS } from "./module-corpus";
 import {
   OBJECT_STATEMENTS,
   OBJECTS_ON_ONLY,
@@ -64,6 +65,8 @@ describe("SQL Server printing, read under the other QUOTED_IDENTIFIER setting", 
         ...crossFailures("statements", [...SELECT_STATEMENTS, ...(on ? SELECT_ON_ONLY : [])], from),
         ...crossFailures("statements", [...OBJECT_STATEMENTS, ...(on ? OBJECTS_ON_ONLY : [])], from),
         ...crossFailures("statements", [...PROCEDURAL_STATEMENTS, ...(on ? PROCEDURAL_ON_ONLY : [])], from),
+        // Modules whose bodies hold no `"` (MODULE_ON_ONLY's do: a body means what its source's setting says).
+        ...crossFailures("statements", MODULE_STATEMENTS, from),
         ...crossFailures("statements", [...DML_STATEMENTS, ...(on ? DML_ON_ONLY : [])], from),
         ...crossFailures(
           "script",

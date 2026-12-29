@@ -23,6 +23,7 @@ import {
 import type { Expr, SelectItem } from "../grammar";
 import type { Cte, Query, TableRef, Top, XmlNamespace } from "../select";
 import { bracket, dotted, namePart, print, str } from "./expr";
+import { printProceduralStatement } from "./procedural";
 import { cte, functionArg, functionName, hintList, namespace, optionDoc, query, tableRef, topDoc } from "./query";
 
 /** The most name parts a target (and an OUTPUT INTO table) has: 117 on the servers past it. */
@@ -272,6 +273,11 @@ const insert = (s: Insert): Doc => {
       break;
     case "defaultValues":
       parts.push("DEFAULT VALUES");
+      break;
+    case "exec":
+      // Error 483 on the servers: OUTPUT never stands with EXEC.
+      if (s.output !== undefined) throw new NotPrintableError("an INSERT … EXEC with OUTPUT");
+      parts.push(printProceduralStatement(s.source.exec, () => ""));
       break;
     case "query": {
       const q = s.source.query;

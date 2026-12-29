@@ -1,7 +1,8 @@
 // The sources the SQL Server parity goldens pin, by root: each slice's corpus
 // is added here (T3: expressions, conditions and the list-only SELECT; T4:
 // CREATE TABLE, ALTER TABLE and CREATE INDEX; T5a: queries and views; T6: DROP,
-// SET and USE, and whole scripts through the scripts root; T7: DML), so parity.test.ts stays one file
+// SET and USE, and whole scripts through the scripts root; T6b: modules, IF,
+// BEGIN…END, DECLARE, EXEC, PRINT and ENABLE / DISABLE TRIGGER; T7: DML), so parity.test.ts stays one file
 // a filtered `-u` can regenerate alone. The goldens run under the default mode,
 // so the tables corpus's QUOTED_IDENTIFIER ON sources join it too.
 
@@ -14,6 +15,7 @@ import {
   SCALARS,
   STATEMENTS,
 } from "./expression-corpus";
+import { MALFORMED_MODULES, MODULE_ON_ONLY, MODULE_STATEMENTS } from "./module-corpus";
 import {
   MALFORMED_SCRIPT_STATEMENTS,
   MALFORMED_SCRIPTS,
@@ -40,6 +42,8 @@ export const PARITY = {
     ...OBJECTS_ON_ONLY,
     ...PROCEDURAL_STATEMENTS,
     ...PROCEDURAL_ON_ONLY,
+    ...MODULE_STATEMENTS,
+    ...MODULE_ON_ONLY,
     ...DML_STATEMENTS,
     ...DML_ON_ONLY,
   ],
@@ -55,6 +59,7 @@ export const PARITY_MALFORMED = {
     ...MALFORMED_TABLE_STATEMENTS,
     ...MALFORMED_SELECT_STATEMENTS,
     ...MALFORMED_SCRIPT_STATEMENTS,
+    ...MALFORMED_MODULES,
     ...MALFORMED_DML_STATEMENTS,
   ],
   scripts: MALFORMED_SCRIPTS,

@@ -190,7 +190,11 @@ describe("CREATE TABLE", () => {
     // oracle: storage: a graph node table (pending: graph tables)
     expect(message("CREATE TABLE t (a int) AS NODE")).toBe("graph tables are not supported yet (1:23)");
     expect(message("CREATE XML INDEX ix ON t (a)")).toBe("CREATE XML INDEX is not supported yet (1:7)");
-    expect(message("CREATE PROCEDURE p AS SELECT 1")).toBe("CREATE PROCEDURE is not supported yet (1:7)");
+    expect(message("CREATE SCHEMA s")).toBe("CREATE SCHEMA is not supported yet (1:7)");
+    // T6b: CREATE OR ALTER of a kind it doesn't take is a plain syntax error, no longer "not supported yet".
+    expect(message("CREATE OR ALTER TABLE t (a int)")).toBe(
+      'Expected VIEW, PROCEDURE, FUNCTION or TRIGGER but found "table" (1:16)',
+    );
     // oracle: alter: SWITCH comes later
     expect(message("ALTER TABLE t SWITCH TO u")).toBe("ALTER TABLE … SWITCH is not supported yet (1:14)");
   });

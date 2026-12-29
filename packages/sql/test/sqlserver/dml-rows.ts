@@ -95,22 +95,15 @@ export const DML_ROWS: readonly StmtRow[] = [
   no("INSERT TOP 2 INTO t SELECT a FROM u", "insert: TOP is parenthesised", { errors: [102] }),
   no("INSERT TOP (2) WITH TIES INTO t SELECT a FROM u ORDER BY a", "insert: no WITH TIES", { errors: [156, 319] }),
   no("INSERT TOP INTO t VALUES (1)", "insert: TOP and nothing"),
-  // --- INSERT: EXEC (pending T6b's EXEC; the parser croaks "not supported yet") ---
-  {
-    ...ok("INSERT INTO t EXEC p", "insert: EXEC, pending T6b"),
-    expect: "rejected",
-    strict: "INSERT … EXEC is not supported yet (pending T6b's EXEC)",
-  },
-  {
-    ...ok("INSERT INTO t (a) EXECUTE p 1, @a = 2", "insert: EXECUTE with arguments, pending T6b"),
-    expect: "rejected",
-    strict: "INSERT … EXEC is not supported yet (pending T6b's EXEC)",
-  },
-  {
-    ...ok("INSERT INTO t EXEC ('SELECT 1')", "insert: EXEC of a string, pending T6b"),
-    expect: "rejected",
-    strict: "INSERT … EXEC is not supported yet (pending T6b's EXEC)",
-  },
+  // --- INSERT: EXEC (T6b's EXEC rule) ---
+  ok("INSERT INTO t EXEC p", "insert: EXEC"),
+  ok("INSERT INTO t (a) EXECUTE p 1, @a = 2", "insert: EXECUTE with arguments"),
+  ok("INSERT INTO t EXEC ('SELECT 1')", "insert: EXEC of a string"),
+  ok("INSERT t EXEC dbo.p;2 @x OUTPUT", "insert: EXEC of a numbered procedure with an OUTPUT argument", {
+    declare: "@x int",
+  }),
+  ok("INSERT INTO t EXEC p SELECT 1", "insert: EXEC, then a statement"),
+  refused("INSERT INTO t OUTPUT inserted.a EXEC p", "insert: no OUTPUT with EXEC (483)", [483]),
   // --- INSERT: targets ---
   ok("INSERT s.d.dbo.t VALUES (1)", "insert: a four-part target"),
   refused("INSERT s.d.dbo.x.t VALUES (1)", "insert: a target has at most four parts (117)", [117]),

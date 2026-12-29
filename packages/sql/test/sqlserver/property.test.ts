@@ -25,6 +25,7 @@ import {
 } from "../sqlserver-adapter";
 import { condition, expression } from "./arbitraries";
 import { dml } from "./dml-arbitraries";
+import { moduleStatement, proceduralStatement } from "./module-arbitraries";
 import { query } from "./query-arbitraries";
 import { table } from "./table-arbitraries";
 
@@ -34,8 +35,9 @@ const LAYOUTS = [{}, { width: 60 }, { width: 1, indent: "\t" }] as const;
 /**
  * A script of generated batches for one mode set: a batch holds one generated
  * table statement, query or view (a view stands alone in its batch), or a few
- * SELECTs of generated expressions and conditions and a SET QUOTED_IDENTIFIER
- * of the mode's own setting, each ended by `;` (a WITH needs the one before).
+ * SELECTs of generated expressions and conditions, procedural statements (T6b)
+ * and a SET QUOTED_IDENTIFIER of the mode's own setting, each ended by `;` (a
+ * WITH needs the one before), or a module (T6b) alone.
  */
 const script = (set: ModeSetName) => {
   const comment = fc.option(fc.constantFrom("-- c", "/* c */", "/* a\nb */"), { nil: undefined });
@@ -49,8 +51,10 @@ const script = (set: ModeSetName) => {
     expression().map((e) => `SELECT ${e} AS v;`),
     condition().map((c) => `SELECT CASE WHEN ${c} THEN 1 ELSE 0 END AS v;`),
     fc.constant(`SET QUOTED_IDENTIFIER ${set === "default" ? "ON" : "OFF"};`),
+    proceduralStatement().map((p) => `${p};`),
   );
   const batch = fc.oneof(
+    commented(fc.oneof(table(), query(), moduleStatement())),
     commented(fc.oneof(table(), query(), dml())),
     fc.array(commented(small), { minLength: 0, maxLength: 3 }).map((pieces) => pieces.join("\n")),
   );
@@ -69,6 +73,8 @@ for (const set of Object.keys(MODE_SETS) as ModeSetName[]) {
       ["table statements", sqlserverStatements(modes), table()],
       ["queries and views", sqlserverStatements(modes), query()],
       ["runnable queries", sqlserverStatements(modes), query({ runnable: true })],
+      ["modules", sqlserverStatements(modes), moduleStatement()],
+      ["procedural statements", sqlserverStatements(modes), proceduralStatement()],
       ["DML statements", sqlserverStatements(modes), dml()],
       ["runnable DML statements", sqlserverStatements(modes), dml({ runnable: true })],
     ] as const) {

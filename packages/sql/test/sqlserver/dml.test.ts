@@ -134,9 +134,13 @@ describe("INSERT", () => {
     );
   });
 
-  it("names the forms later slices add", () => {
-    // oracle: insert: EXEC, pending T6b
-    expect(errorOf("INSERT INTO t EXEC p")).toBe("INSERT … EXEC is not supported yet (1:14)");
+  it("reads INSERT … EXEC, and names the forms later slices add", () => {
+    // oracle: insert: EXEC
+    expect(tree("INSERT INTO t EXEC p")).toMatchObject({
+      source: { kind: "exec", exec: { kind: "exec", procedure: ["p"], arguments: [] } },
+    });
+    // oracle: check: insert: no OUTPUT with EXEC (483)
+    expect(errorOf("INSERT INTO t OUTPUT inserted.a EXEC p")).toBe("INSERT … EXEC takes no OUTPUT clause (1:32)");
     // oracle: insert: OPENDATASOURCE, pending T11
     expect(errorOf("INSERT INTO OPENDATASOURCE('SQLNCLI', 'Data Source=x').db.dbo.t VALUES (1)")).toBe(
       "OPENDATASOURCE is not supported yet (1:12)",

@@ -2,7 +2,7 @@
 // INDEX, CREATE VIRTUAL TABLE, ALTER TABLE, CREATE VIEW and DROP TABLE / INDEX
 // / VIEW (L5's views and CTAS read their query through select.ts), after
 // SQLite 3.55's `parse.y` (3.39 accepted too: what either engine accepts
-// parses). Unexported until the dialect ships; grammar.ts builds it with the
+// parses). grammar.ts builds it with the
 // expression rules it rests on.
 //
 // Every name is `parse.y`'s `nm` (a quoted name, a string, or a word the
@@ -143,7 +143,7 @@ export type AlterAction =
   | { kind: "dropNotNull"; column?: true; name: Name }
   | { kind: "setNotNull"; column?: true; name: Name; onConflict?: ConflictAction };
 
-export type Stmt =
+export type TableStmt =
   | {
       kind: "createTable";
       /** TEMP or TEMPORARY, as written. */
@@ -204,7 +204,7 @@ export type Stmt =
       span: Span;
     };
 
-export type StmtKind = Stmt["kind"];
+export type TableStmtKind = TableStmt["kind"];
 
 // --- what the expression grammar lends ---
 
@@ -397,7 +397,7 @@ export const strictTypeError = (table: string, column: string, type: DeclaredTyp
 
 export interface Statements {
   /** CREATE, ALTER or DROP: CREATE TRIGGER is dml.ts's, through the kit. */
-  statement(ctx: Ctx): Stmt | CreateTrigger;
+  statement(ctx: Ctx): TableStmt | CreateTrigger;
   /** A parenthesised list of column names (`eidlist`), with its check: for CTE columns. */
   columnList(ctx: Ctx): Name[];
 }
@@ -931,7 +931,7 @@ export const buildStatements = (kit: ExprKit): Statements => {
     return null;
   };
 
-  const createTable = (ctx: Ctx, start: Position, temp: "temp" | "temporary" | undefined): Stmt => {
+  const createTable = (ctx: Ctx, start: Position, temp: "temp" | "temporary" | undefined): TableStmt => {
     expectWord(ctx, "table");
     const exists = ifNotExists(ctx);
     const name = fullname(ctx);
@@ -1008,7 +1008,7 @@ export const buildStatements = (kit: ExprKit): Statements => {
     };
   };
 
-  const createIndex = (ctx: Ctx, start: Position, unique: boolean): Stmt => {
+  const createIndex = (ctx: Ctx, start: Position, unique: boolean): TableStmt => {
     expectWord(ctx, "index");
     const exists = ifNotExists(ctx);
     const name = fullname(ctx);
@@ -1058,7 +1058,7 @@ export const buildStatements = (kit: ExprKit): Statements => {
     }
   };
 
-  const createVirtualTable = (ctx: Ctx, start: Position): Stmt => {
+  const createVirtualTable = (ctx: Ctx, start: Position): TableStmt => {
     expectWord(ctx, "virtual");
     expectWord(ctx, "table");
     const exists = ifNotExists(ctx);
@@ -1077,7 +1077,7 @@ export const buildStatements = (kit: ExprKit): Statements => {
   };
 
   /** CREATE VIEW (L5), the cursor on VIEW. */
-  const createView = (ctx: Ctx, start: Position, temp: "temp" | "temporary" | undefined): Stmt => {
+  const createView = (ctx: Ctx, start: Position, temp: "temp" | "temporary" | undefined): TableStmt => {
     expectWord(ctx, "view");
     const params = kit.numberedParameters(ctx);
     const exists = ifNotExists(ctx);
@@ -1085,7 +1085,7 @@ export const buildStatements = (kit: ExprKit): Statements => {
     const columns = isPunc(ctx.peek(), "(") ? eidlist(ctx) : undefined;
     expectWord(ctx, "as");
     if (!isWord(ctx.peek(), "select", "values", "with")) return expected(ctx, "SELECT, VALUES or WITH");
-    const stmt: Stmt = {
+    const stmt: TableStmt = {
       kind: "createView",
       ...(temp !== undefined && { temp }),
       ...(exists && { ifNotExists: true as const }),
@@ -1100,7 +1100,7 @@ export const buildStatements = (kit: ExprKit): Statements => {
     return stmt;
   };
 
-  const create = (ctx: Ctx): Stmt | CreateTrigger => {
+  const create = (ctx: Ctx): TableStmt | CreateTrigger => {
     const start = ctx.position();
     expectWord(ctx, "create");
     const tok = ctx.peek();
@@ -1124,12 +1124,17 @@ export const buildStatements = (kit: ExprKit): Statements => {
     return expected(ctx, "TABLE, VIEW, INDEX, VIRTUAL TABLE or TRIGGER");
   };
 
-  const alter = (ctx: Ctx): Stmt => {
+  const alter = (ctx: Ctx): TableStmt => {
     const start = ctx.position();
     expectWord(ctx, "alter");
     expectWord(ctx, "table");
     const table = fullname(ctx);
-    const finish = (action: AlterAction): Stmt => ({ kind: "alterTable", table, action, span: spanFrom(start, ctx) });
+    const finish = (action: AlterAction): TableStmt => ({
+      kind: "alterTable",
+      table,
+      action,
+      span: spanFrom(start, ctx),
+    });
     const col = (ctx: Ctx) => (eatWord(ctx, "column") ? { column: true as const } : {});
     if (eatWord(ctx, "rename")) {
       if (eatWord(ctx, "to")) return finish({ kind: "renameTable", to: nameOf(nm(ctx)) });
@@ -1184,7 +1189,7 @@ export const buildStatements = (kit: ExprKit): Statements => {
     return expected(ctx, "RENAME, ADD, DROP or ALTER");
   };
 
-  const drop = (ctx: Ctx): Stmt => {
+  const drop = (ctx: Ctx): TableStmt => {
     const start = ctx.position();
     expectWord(ctx, "drop");
     const tok = ctx.peek();

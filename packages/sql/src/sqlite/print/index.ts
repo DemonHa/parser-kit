@@ -1,4 +1,5 @@
-// The SQLite expression printer. Unexported until the dialect ships.
+// The SQLite printer, public only through `sqlite.stringify`, `stringifyScript`
+// and `format` (`@parser-kit/sql/sqlite`).
 //
 // It prints a tree back in the spellings it was written with (operators, the
 // NULL-test forms, DISTINCT or ALL, ASC or DESC, number and parameter text,
@@ -11,7 +12,7 @@
 // print/dml.ts (DML and triggers, L6); subqueries, EXISTS
 // and OVER print through print/query.ts too.
 
-import { type Doc, group, indent, join, line } from "@parser-kit/core/print";
+import { type Doc, group, indent, join, line, type Printable } from "@parser-kit/core/print";
 import { commaList, firstChar, parenList, parens } from "../../shared/print/docs";
 import { NotPrintableError } from "../../shared/print/errors";
 import { layoutFor } from "../../shared/print/layout";
@@ -22,7 +23,7 @@ import {
   type OrderItem,
   type QualifiedName,
   type ScriptItem,
-  type Statement,
+  type Stmt,
   type TypeName,
 } from "../grammar";
 import type { NamePosition } from "../keywords";
@@ -47,20 +48,61 @@ export interface SqlitePrintOptions {
   semicolons?: "always" | "between" | "never";
 }
 
+/** What `stringify` takes: statements (one or a list) or an expression, parsed or built by hand (spans optional). */
+export type SqliteStringifyInput = Printable<Stmt> | readonly Printable<Stmt>[] | Printable<Expr>;
+
 export interface SqlitePrinter {
   /** An expression as SQLite text. */
   expr(e: Expr, options?: SqlitePrintOptions): string;
   /** One statement, without its `;`. */
-  stmt(s: Statement, options?: SqlitePrintOptions): string;
+  stmt(s: Stmt, options?: SqlitePrintOptions): string;
   /** Statements, one per line, each ending as `semicolons` says. */
-  statements(list: readonly Statement[], options?: SqlitePrintOptions): string;
+  statements(list: readonly Stmt[], options?: SqlitePrintOptions): string;
   /**
    * A sqlite3 CLI script (`script`'s items): one item per line, each statement
    * ending in `;` (the CLI would read a dot-command after an unfinished
    * statement as SQL), each dot-command as its text.
    */
   script(items: readonly ScriptItem[], options?: SqliteScriptPrintOptions): string;
+  /** Statements (one or a list, as `statements`) or an expression (as `expr`), told apart by kind. */
+  stringify(node: SqliteStringifyInput, options?: SqlitePrintOptions): string;
 }
+
+// Every statement kind, so `stringify` tells a statement from an expression.
+// The record's type makes the list exhaustive, and no expression kind may be one.
+const STATEMENT_KINDS: ReadonlySet<string> = new Set(
+  Object.keys({
+    createTable: true,
+    createTableAs: true,
+    createIndex: true,
+    createVirtualTable: true,
+    createView: true,
+    createTrigger: true,
+    alterTable: true,
+    dropTable: true,
+    dropIndex: true,
+    dropView: true,
+    dropTrigger: true,
+    select: true,
+    insert: true,
+    update: true,
+    delete: true,
+    pragma: true,
+    attach: true,
+    detach: true,
+    begin: true,
+    commit: true,
+    rollback: true,
+    savepoint: true,
+    release: true,
+    vacuum: true,
+    analyze: true,
+    reindex: true,
+    explain: true,
+  } satisfies Record<Stmt["kind"], true>),
+);
+const disjointKinds: [Extract<Expr["kind"], Stmt["kind"]>] extends [never] ? true : false = true;
+void disjointKinds;
 
 /** `script`'s options: `statements`', less `semicolons` (every statement in a script ends in `;`). */
 export type SqliteScriptPrintOptions = Omit<SqlitePrintOptions, "semicolons">;
@@ -311,24 +353,33 @@ const buildPrinter = (): SqlitePrinter => {
     statement: (s) => printStatement(s),
   });
   const printDml = buildDmlPrinter({ expr: print, orderItem, queries });
-  const printStatement = (s: Statement): Doc =>
+  const printStatement = (s: Stmt): Doc =>
     isSessionStmt(s) ? printSession(s) : isDmlStmt(s) ? printDml(s) : printTables(s);
 
+  const statements = (list: readonly Stmt[], options?: SqlitePrintOptions): string => {
+    const layout = layoutFor(options);
+    const semicolons = options?.semicolons ?? "always";
+    return list
+      .map((s, i) =>
+        layout(
+          semicolons === "always" || (semicolons === "between" && i < list.length - 1)
+            ? [printStatement(s), ";"]
+            : printStatement(s),
+        ),
+      )
+      .join("\n");
+  };
   return {
     expr: (e, options) => layoutFor(options)(print(e)),
     stmt: (s, options) => layoutFor(options)(printStatement(s)),
-    statements: (list, options) => {
-      const layout = layoutFor(options);
-      const semicolons = options?.semicolons ?? "always";
-      return list
-        .map((s, i) =>
-          layout(
-            semicolons === "always" || (semicolons === "between" && i < list.length - 1)
-              ? [printStatement(s), ";"]
-              : printStatement(s),
-          ),
-        )
-        .join("\n");
+    statements,
+    stringify: (node, options) => {
+      // The printers read no span, so a tree without spans prints as one with them.
+      if (Array.isArray(node)) return statements(node as readonly Stmt[], options);
+      const one = node as Stmt | Expr;
+      return STATEMENT_KINDS.has(one.kind)
+        ? statements([one as Stmt], options)
+        : layoutFor(options)(print(one as Expr));
     },
     script: (items, options) => {
       const layout = layoutFor(options);

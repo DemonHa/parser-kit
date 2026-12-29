@@ -1,5 +1,5 @@
 // The SQLite DML and trigger printer (L6): INSERT / REPLACE, UPDATE, DELETE
-// and CREATE TRIGGER. Unexported until the dialect ships.
+// and CREATE TRIGGER.
 //
 // Keywords print upper case and spellings as written (REPLACE or INSERT OR
 // REPLACE, `==` in SET, a `(a) = …` list, TEMP or TEMPORARY, FOR EACH ROW, a

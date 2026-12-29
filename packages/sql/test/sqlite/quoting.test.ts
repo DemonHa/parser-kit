@@ -12,7 +12,7 @@ import { createSqliteGrammar } from "../../src/sqlite/grammar";
 import { KEYWORDS, PRINTER_QUOTES } from "../../src/sqlite/keywords";
 import { createSqlitePrinter } from "../../src/sqlite/print";
 import { nameIn } from "../../src/sqlite/print/names";
-import type { Stmt } from "../../src/sqlite/tables";
+import type { TableStmt } from "../../src/sqlite/tables";
 
 const statements = createSqliteGrammar().statements;
 const printer = createSqlitePrinter();
@@ -71,7 +71,9 @@ const SLOTS: [string, string][] = [
 const roundTrip = (template: string, word: string): { printed: string; same: boolean } => {
   // Parse with a placeholder, then put the word into the tree as a built name (no quote).
   const parsed = statements.parse(template.replaceAll("W", "placeholder_w"));
-  const built = JSON.parse(JSON.stringify(parsed), (_, value) => (value === "placeholder_w" ? word : value)) as Stmt[];
+  const built = JSON.parse(JSON.stringify(parsed), (_, value) =>
+    value === "placeholder_w" ? word : value,
+  ) as TableStmt[];
   const printed = printer.statements(built);
   let back: unknown;
   try {

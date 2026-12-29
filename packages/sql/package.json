@@ -1,7 +1,7 @@
 {
   "name": "@parser-kit/sql",
-  "version": "0.4.0",
-  "description": "A typed SQL parser built on @parser-kit/core, for PostgreSQL 17 and MySQL 8.4 / 8.0: DDL, DML, queries and whole psql, pg_dump, mysql client and mysqldump scripts to a span-annotated AST, with error recovery, and back to SQL.",
+  "version": "0.5.0",
+  "description": "A typed SQL parser built on @parser-kit/core, for PostgreSQL 17, MySQL 8.4 / 8.0 and SQLite 3.55: DDL, DML, queries and whole psql, pg_dump, mysql client, mysqldump and sqlite3 CLI scripts to a span-annotated AST, with error recovery, and back to SQL.",
   "keywords": [
     "sql",
     "sql-parser",
@@ -9,6 +9,8 @@
     "postgres",
     "postgresql",
     "mysql",
+    "sqlite",
+    "sqlite3",
     "pg",
     "ast",
     "ddl",
@@ -86,6 +88,26 @@
         "default": "./build/cjs/mysql/parser.js"
       }
     },
+    "./sqlite": {
+      "import": {
+        "types": "./build/esm/sqlite/index.d.ts",
+        "default": "./build/esm/sqlite/index.js"
+      },
+      "require": {
+        "types": "./build/cjs/sqlite/index.d.ts",
+        "default": "./build/cjs/sqlite/index.js"
+      }
+    },
+    "./sqlite/parser": {
+      "import": {
+        "types": "./build/esm/sqlite/parser.d.ts",
+        "default": "./build/esm/sqlite/parser.js"
+      },
+      "require": {
+        "types": "./build/cjs/sqlite/parser.d.ts",
+        "default": "./build/cjs/sqlite/parser.js"
+      }
+    },
     "./package.json": "./package.json"
   },
   "typesVersions": {
@@ -101,6 +123,12 @@
       ],
       "mysql/parser": [
         "./build/esm/mysql/parser.d.ts"
+      ],
+      "sqlite": [
+        "./build/esm/sqlite/index.d.ts"
+      ],
+      "sqlite/parser": [
+        "./build/esm/sqlite/parser.d.ts"
       ]
     }
   },
@@ -109,8 +137,6 @@
     "src",
     "!src/sqlserver",
     "!build/*/sqlserver",
-    "!src/sqlite",
-    "!build/*/sqlite",
     "CHANGELOG.md"
   ],
   "publishConfig": {

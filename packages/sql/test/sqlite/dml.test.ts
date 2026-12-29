@@ -7,11 +7,11 @@
 import { ParseError, stripSpans } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
 import type { CreateTrigger, Insert, Update } from "../../src/sqlite/dml";
-import { createSqliteGrammar, type Statement } from "../../src/sqlite/grammar";
+import { createSqliteGrammar, type Stmt } from "../../src/sqlite/grammar";
 import { effectUnrunnable } from "./dml-rows";
 
-const parse = (text: string): Statement => createSqliteGrammar().statement.parse(text);
-const parseAll = (text: string): Statement[] => createSqliteGrammar().statements.parse(text);
+const parse = (text: string): Stmt => createSqliteGrammar().statement.parse(text);
+const parseAll = (text: string): Stmt[] => createSqliteGrammar().statements.parse(text);
 const tree = (text: string) => stripSpans(parse(text));
 /** The error a text gets: its message and the text from where it points. */
 const error = (text: string): { message: string; at: string } => {
