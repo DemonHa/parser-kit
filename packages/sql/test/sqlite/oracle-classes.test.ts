@@ -59,17 +59,24 @@ describe("classify", () => {
   // are read: on 3.55 at its first constraint token (partway) or by the final
   // action when nothing follows (after the parse); 3.39 runs the table lookup
   // at ADD.
-  it("leaves ADD COLUMN's lookups to the row on 3.55, and stops on 3.39", () => {
+  // 3.39's table lookup runs at ADD; its column checks, like 3.55's, run as the column definition is reduced.
+  it("leaves ADD COLUMN's lookups to the row on 3.55, and stops 3.39's table lookups", () => {
     for (const message of [
       "no such table: x",
       "virtual tables may not be altered",
       "Cannot add a column to a view",
       "table sqlite_master may not be altered",
-      "duplicate column name: a",
-      "no such collation sequence: x",
     ]) {
       expect(classify("3.55", "alter_add_column", message)?.classes, message).toEqual(["stopped", "invalid"]);
       expect(classify("3.39", "alter_add_column", message)?.classes, message).toEqual(["stopped"]);
+    }
+    for (const message of ["duplicate column name: a", "no such collation sequence: x"]) {
+      for (const engine of ["3.55", "3.39"] as const) {
+        expect(classify(engine, "alter_add_column", message)?.classes, `${engine} ${message}`).toEqual([
+          "stopped",
+          "invalid",
+        ]);
+      }
     }
   });
 
@@ -93,6 +100,18 @@ describe("readAll", () => {
     // The failing statement is the second (`at` is its byte offset), and nothing follows it.
     expect(readAll("select 1; select * from x", { ...invalid, at: 9, statements: 1 })).toBe(true);
     expect(readAll("select 1; select * from x; select 3", { ...invalid, at: 9, statements: 1 })).toBe(false);
+    // Quoted names and comments hold `;` and quotes that end nothing.
+    expect(readAll('select "a;b", [c;d], `e;f` from x', invalid)).toBe(true);
+    expect(readAll("select a from x -- a;b", invalid)).toBe(true);
+    expect(readAll("select a from x /* a;b */", invalid)).toBe(true);
+    expect(readAll("select a from x; -- don't\n select 'a'", invalid)).toBe(false);
+    // A trigger body's `;` ends no statement; the `;` after END does.
+    const trigger = "create trigger r after insert on t begin select * from x; end";
+    expect(readAll(trigger, invalid)).toBe(true);
+    expect(readAll(`${trigger}; select 2`, invalid)).toBe(false);
+    const withCase = "create trigger r after insert on t begin select case when a then 1 end from x; end";
+    expect(readAll(withCase, invalid)).toBe(true);
+    expect(readAll(`${withCase}; select 2`, invalid)).toBe(false);
     // A refusal never read the whole text.
     expect(readAll("selec 1", { status: "rejected", message: 'near "selec": syntax error', statements: 0 })).toBe(
       false,

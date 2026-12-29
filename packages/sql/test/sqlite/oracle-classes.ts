@@ -124,20 +124,22 @@ export const RULES: readonly Rule[] = [
   // attach.c via sqlite3FixSrcList: the ON table (mid) or the body (FinishTrigger, end).
   { pattern: /^trigger .+ cannot reference objects in database /, classes: ["stopped", "invalid"] },
 
-  // alter.c sqlite3AlterBeginAddColumn and build.c sqlite3AddColumn/AddCollateType: ADD COLUMN's lookups run
-  // once the column's name and type are read, so on 3.55 at its first constraint token (partway) or by
-  // the final action when nothing follows (after the parse). 3.39 runs the table lookup at ADD.
+  // alter.c sqlite3AlterBeginAddColumn (the table lookups) and build.c sqlite3AddColumn/AddCollateType
+  // (the column checks): on 3.55 all run once the column's name and type are read, so at its first
+  // constraint token (partway) or by the final action when nothing follows (after the parse). 3.39 runs
+  // the table lookups at ADD (partway), and its column checks as 3.55 does.
   ...[
     /^no such table: /,
     /^virtual tables may not be altered$/,
     /^Cannot add a column to a view$/,
     /^table .+ may not be altered$/,
-    /^duplicate column name: /,
-    /^no such collation sequence: /,
   ].flatMap((pattern): Rule[] => [
     { pattern, classes: ["stopped", "invalid"], kinds: ["alter_add_column"], engines: ["3.55"] },
     { pattern, classes: ["stopped"], kinds: ["alter_add_column"], engines: ["3.39"] },
   ]),
+  ...[/^duplicate column name: /, /^no such collation sequence: /].map(
+    (pattern): Rule => ({ pattern, classes: ["stopped", "invalid"], kinds: ["alter_add_column"] }),
+  ),
 
   // --- by engine: 3.55 raises it mid-statement (insert.c sqlite3MultiValues), 3.39 at resolution.
   { ...C("values terms", /^all VALUES must have the same number of terms$/), engines: ["3.55"] },
@@ -345,13 +347,31 @@ export const readAll = (
   const rest = Buffer.from(sql)
     .subarray(answer.at ?? 0)
     .toString();
-  // Last when nothing but `;`, blanks and comments follows its first `;` (strings blanked first).
-  const after = rest
-    .replace(/'[^']*'/g, "''")
-    .split(";")
-    .slice(1)
-    .join(";");
-  return /^[\s;]*$/.test(after.replace(/--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/g, " "));
+  // The statement ends at its first `;` token (comments and quoted names hold none), or, for CREATE
+  // TRIGGER, at the first `;` after its END; it is the last when only `;` tokens follow.
+  const trigger = statementKind(rest) === "create_trigger";
+  let ended = false;
+  let afterEnd = !trigger;
+  let cases = 0;
+  try {
+    const stream = createSqliteLexer().parseLexer.tokenize(createInputStream(rest));
+    for (let token = stream.next(); token !== null; token = stream.next()) {
+      const semicolon = token.type === "punc" && token.value === ";";
+      if (ended && !semicolon) return false;
+      if (semicolon && afterEnd) ended = true;
+      if (trigger && token.type === "ident" && token.value === "case") cases++;
+      else if (trigger && token.type === "ident" && token.value === "end") {
+        // A CASE's END closes the CASE; the trigger's own END comes with no CASE open.
+        if (cases > 0) cases--;
+        else afterEnd = true;
+      }
+    }
+  } catch {
+    // A token the lexer refuses: past the statement's end, text the engine never read; before it, a
+    // lexer disagreement, which the lexer check reports. Neither is a whole read.
+    return false;
+  }
+  return true;
 };
 
 /** The note prefix a row needs for each class it may get. */

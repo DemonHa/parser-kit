@@ -226,10 +226,12 @@ internals and grammar-authoring gotchas.
     doesn't mirror it). A message can change class by statement kind (`no
     such table` is `stopped` in CREATE TRIGGER, `invalid` elsewhere), by
     engine (`all VALUES must have the same number of terms`: `check` on 3.55,
-    `invalid` on 3.39; ADD COLUMN's lookups, `no such table` among them, are
-    `stopped` on 3.39, which runs them at ADD) or within one kind (ADD
-    COLUMN's lookups on 3.55, which runs them once the column's type is read:
-    partway at a constraint, or by the final action; `no such column` in
+    `invalid` on 3.39; ADD COLUMN's table lookups, `no such table` among
+    them, are `stopped` on 3.39, which runs them at ADD) or within one kind
+    (ADD COLUMN's table lookups on 3.55, and its column checks, `duplicate
+    column name` and `no such collation sequence`, on both, which run once the
+    column's definition is read: partway at a constraint, or by the final
+    action; `no such column` in
     CREATE TABLE, `N columns assigned M values`, `ORDER BY may not be used
     with non-aggregate f()`, `no such window`, `cannot override … of window`,
     the variable-number message for `?0` against past `?32766`): the row then
