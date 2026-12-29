@@ -847,7 +847,7 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
         if (!eatOp(ctx, "=")) expected(ctx, '"="');
         value = { number: plainNumber(ctx, "a fill factor") };
       } else if (isOp(ctx.peek(), "=")) {
-        // Error 153 too: the legacy names other than FILLFACTOR are written bare.
+        // The legacy names other than FILLFACTOR are written bare (`= 1` is 153, a check; `= ON` is 156).
         return ctx.croak(`${rawName(tok)} is written bare in the legacy form`);
       }
       options.push({ kind: "option", name: rawName(tok), value, span: ctx.spanFrom(start) });
