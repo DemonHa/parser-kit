@@ -39773,6 +39773,75 @@
     ]
   },
   {
+    "source": "CREATE TABLE t (a int) ON \"default\"",
+    "ast": [
+      {
+        "kind": "createTable",
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "type": {
+              "kind": "dataType",
+              "name": [
+                "int"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "on": {
+          "kind": "storage",
+          "name": "default",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 26
+            },
+            "end": {
+              "row": 1,
+              "col": 35
+            }
+          }
+        },
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 35
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "CREATE TABLE t (a int) ON [default]",
     "ast": [
       {
@@ -43363,6 +43432,90 @@
     ]
   },
   {
+    "source": "ALTER TABLE t DROP CONSTRAINT pk WITH (MOVE TO \"default\")",
+    "ast": [
+      {
+        "kind": "alterTable",
+        "name": [
+          "t"
+        ],
+        "action": {
+          "kind": "drop",
+          "items": [
+            {
+              "kind": "dropConstraint",
+              "names": [
+                "pk"
+              ],
+              "options": [
+                {
+                  "kind": "option",
+                  "name": "MOVE",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 39
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 56
+                    }
+                  },
+                  "value": {
+                    "storage": {
+                      "kind": "storage",
+                      "name": "default",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 47
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 56
+                        }
+                      }
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 19
+                },
+                "end": {
+                  "row": 1,
+                  "col": 57
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 14
+            },
+            "end": {
+              "row": 1,
+              "col": 57
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 57
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "ALTER TABLE t DROP COLUMN b, c WITH (ONLINE = OFF)",
     "ast": [
       {
@@ -43977,6 +44130,562 @@
           "end": {
             "row": 1,
             "col": 79
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a int) ON 'default'",
+    "ast": [
+      {
+        "kind": "createTable",
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "type": {
+              "kind": "dataType",
+              "name": [
+                "int"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "on": {
+          "kind": "storage",
+          "name": "default",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 26
+            },
+            "end": {
+              "row": 1,
+              "col": 35
+            }
+          }
+        },
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 35
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a varchar(max)) ON N'PRIMARY' TEXTIMAGE_ON 'default'",
+    "ast": [
+      {
+        "kind": "createTable",
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "type": {
+              "kind": "dataType",
+              "name": [
+                "varchar"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 30
+                }
+              },
+              "args": [
+                "max"
+              ]
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 30
+              }
+            }
+          }
+        ],
+        "on": {
+          "kind": "storage",
+          "name": "PRIMARY",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 35
+            },
+            "end": {
+              "row": 1,
+              "col": 45
+            }
+          }
+        },
+        "textImageOn": "default",
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 68
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a int) ON 'ps'(a)",
+    "ast": [
+      {
+        "kind": "createTable",
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "type": {
+              "kind": "dataType",
+              "name": [
+                "int"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "on": {
+          "kind": "storage",
+          "name": "ps",
+          "column": "a",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 26
+            },
+            "end": {
+              "row": 1,
+              "col": 33
+            }
+          }
+        },
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 33
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE INDEX i ON t (a) ON 'default'",
+    "ast": [
+      {
+        "kind": "createIndex",
+        "name": "i",
+        "table": [
+          "t"
+        ],
+        "columns": [
+          {
+            "name": "a"
+          }
+        ],
+        "options": [],
+        "on": {
+          "kind": "storage",
+          "name": "default",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 27
+            },
+            "end": {
+              "row": 1,
+              "col": 36
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 36
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER TABLE t DROP CONSTRAINT pk WITH (MOVE TO 'default')",
+    "ast": [
+      {
+        "kind": "alterTable",
+        "name": [
+          "t"
+        ],
+        "action": {
+          "kind": "drop",
+          "items": [
+            {
+              "kind": "dropConstraint",
+              "names": [
+                "pk"
+              ],
+              "options": [
+                {
+                  "kind": "option",
+                  "name": "MOVE",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 39
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 56
+                    }
+                  },
+                  "value": {
+                    "storage": {
+                      "kind": "storage",
+                      "name": "default",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 47
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 56
+                        }
+                      }
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 19
+                },
+                "end": {
+                  "row": 1,
+                  "col": 57
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 14
+            },
+            "end": {
+              "row": 1,
+              "col": 57
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 57
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE INDEX i ON t (a) WITH (MAXDOP = -1)",
+    "ast": [
+      {
+        "kind": "createIndex",
+        "name": "i",
+        "table": [
+          "t"
+        ],
+        "columns": [
+          {
+            "name": "a"
+          }
+        ],
+        "options": [
+          {
+            "kind": "option",
+            "name": "MAXDOP",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 30
+              },
+              "end": {
+                "row": 1,
+                "col": 41
+              }
+            },
+            "value": {
+              "number": "-1"
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 42
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE INDEX i ON t (a) WITH FILLFACTOR = -80",
+    "ast": [
+      {
+        "kind": "createIndex",
+        "name": "i",
+        "table": [
+          "t"
+        ],
+        "columns": [
+          {
+            "name": "a"
+          }
+        ],
+        "options": [
+          {
+            "kind": "option",
+            "name": "FILLFACTOR",
+            "value": {
+              "number": "-80"
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 29
+              },
+              "end": {
+                "row": 1,
+                "col": 45
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 45
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER TABLE t SET (SYSTEM_VERSIONING = ON (HISTORY_RETENTION_PERIOD = -1 DAYS))",
+    "ast": [
+      {
+        "kind": "alterTable",
+        "name": [
+          "t"
+        ],
+        "action": {
+          "kind": "set",
+          "options": [
+            {
+              "kind": "option",
+              "name": "SYSTEM_VERSIONING",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 19
+                },
+                "end": {
+                  "row": 1,
+                  "col": 78
+                }
+              },
+              "value": {
+                "word": "ON"
+              },
+              "options": [
+                {
+                  "kind": "option",
+                  "name": "HISTORY_RETENTION_PERIOD",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 43
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 77
+                    }
+                  },
+                  "value": {
+                    "number": "-1",
+                    "unit": "DAYS"
+                  }
+                }
+              ]
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 14
+            },
+            "end": {
+              "row": 1,
+              "col": 79
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 79
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER TABLE t DROP COLUMN a, [period]",
+    "ast": [
+      {
+        "kind": "alterTable",
+        "name": [
+          "t"
+        ],
+        "action": {
+          "kind": "drop",
+          "items": [
+            {
+              "kind": "dropColumn",
+              "names": [
+                "a",
+                "period"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 19
+                },
+                "end": {
+                  "row": 1,
+                  "col": 37
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 14
+            },
+            "end": {
+              "row": 1,
+              "col": 37
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 37
           }
         }
       }
@@ -48703,159 +49412,6 @@
           "end": {
             "row": 1,
             "col": 24
-          }
-        }
-      }
-    ]
-  },
-  {
-    "source": "CREATE TABLE t (a int) ON \"default\"",
-    "ast": [
-      {
-        "kind": "createTable",
-        "name": [
-          "t"
-        ],
-        "items": [
-          {
-            "kind": "column",
-            "name": "a",
-            "type": {
-              "kind": "dataType",
-              "name": [
-                "int"
-              ],
-              "span": {
-                "start": {
-                  "row": 1,
-                  "col": 18
-                },
-                "end": {
-                  "row": 1,
-                  "col": 21
-                }
-              }
-            },
-            "attributes": [],
-            "span": {
-              "start": {
-                "row": 1,
-                "col": 16
-              },
-              "end": {
-                "row": 1,
-                "col": 21
-              }
-            }
-          }
-        ],
-        "on": {
-          "kind": "storage",
-          "name": "default",
-          "span": {
-            "start": {
-              "row": 1,
-              "col": 26
-            },
-            "end": {
-              "row": 1,
-              "col": 35
-            }
-          }
-        },
-        "options": [],
-        "span": {
-          "start": {
-            "row": 1,
-            "col": 0
-          },
-          "end": {
-            "row": 1,
-            "col": 35
-          }
-        }
-      }
-    ]
-  },
-  {
-    "source": "ALTER TABLE t DROP CONSTRAINT pk WITH (MOVE TO \"default\")",
-    "ast": [
-      {
-        "kind": "alterTable",
-        "name": [
-          "t"
-        ],
-        "action": {
-          "kind": "drop",
-          "items": [
-            {
-              "kind": "dropConstraint",
-              "names": [
-                "pk"
-              ],
-              "options": [
-                {
-                  "kind": "option",
-                  "name": "MOVE",
-                  "span": {
-                    "start": {
-                      "row": 1,
-                      "col": 39
-                    },
-                    "end": {
-                      "row": 1,
-                      "col": 56
-                    }
-                  },
-                  "value": {
-                    "storage": {
-                      "kind": "storage",
-                      "name": "default",
-                      "span": {
-                        "start": {
-                          "row": 1,
-                          "col": 47
-                        },
-                        "end": {
-                          "row": 1,
-                          "col": 56
-                        }
-                      }
-                    }
-                  }
-                }
-              ],
-              "span": {
-                "start": {
-                  "row": 1,
-                  "col": 19
-                },
-                "end": {
-                  "row": 1,
-                  "col": 57
-                }
-              }
-            }
-          ],
-          "span": {
-            "start": {
-              "row": 1,
-              "col": 14
-            },
-            "end": {
-              "row": 1,
-              "col": 57
-            }
-          }
-        },
-        "span": {
-          "start": {
-            "row": 1,
-            "col": 0
-          },
-          "end": {
-            "row": 1,
-            "col": 57
           }
         }
       }

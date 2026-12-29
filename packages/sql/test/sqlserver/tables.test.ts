@@ -6,6 +6,7 @@
 import { ParseError, stripSpans } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
 import { createSqlserverGrammar, type Expr, type Stmt } from "../../src/sqlserver/grammar";
+import { createSqlserverPrinter } from "../../src/sqlserver/print";
 import { TABLE_ROWS } from "./table-rows";
 import { TABLE_PRINTER_CASES } from "./tables-corpus";
 
@@ -378,6 +379,46 @@ describe("IF EXISTS, filtered column indexes, one-option lists and ENCRYPTED", (
     expect(message("CREATE TABLE t (a int ENCRYPTED WITH (COLUMN_ENCRYPTION_KEY = k))")).toBe(
       "ENCRYPTED names COLUMN_ENCRYPTION_KEY, ENCRYPTION_TYPE and ALGORITHM (1:22)",
     );
+  });
+});
+
+describe("nested lists after ON, filegroups as strings, option signs, and period", () => {
+  it("takes a fixed list's nested options after ON only", () => {
+    // oracle: options: a nested list after OFF
+    expect(message("ALTER TABLE t SET (SYSTEM_VERSIONING = OFF (HISTORY_TABLE = dbo.h))")).toMatch(/Expected "\)"/);
+  });
+
+  it("reads a filegroup or scheme written as a string as its name", () => {
+    // oracle: storage: filegroups written as N and plain strings
+    expect(one("CREATE TABLE t (a varchar(max)) ON N'PRIMARY' TEXTIMAGE_ON 'default'")).toMatchObject({
+      on: { kind: "storage", name: "PRIMARY" },
+      textImageOn: "default",
+    });
+    // oracle: storage: ON "default" under QUOTED_IDENTIFIER OFF is a string
+    expect(
+      stripSpans(
+        createSqlserverGrammar(["QUOTED_IDENTIFIER_OFF"]).statements.parse('CREATE TABLE t (a int) ON "default"'),
+      ),
+    ).toMatchObject([{ on: { name: "default" } }]);
+  });
+
+  it("refuses the signs and fractions the servers' grammar refuses", () => {
+    // oracle: options: a plus sign on a fill factor
+    expect(message("CREATE INDEX i ON t (a) WITH (FILLFACTOR = +80)")).toMatch(/Expected a number/);
+    // oracle: options: a negative MAX_DURATION
+    expect(message("CREATE INDEX i ON t (a) WITH (MAX_DURATION = -1)")).toMatch(/Expected a number/);
+    // oracle: options: a fractional MAXDOP in DROP's options
+    expect(message("ALTER TABLE t DROP CONSTRAINT pk WITH (MAXDOP = 1.5)")).toMatch(/Expected a whole number/);
+    // oracle: check: options: a negative MAXDOP (304)
+    expect(one("CREATE INDEX i ON t (a) WITH (MAXDOP = -1)").options).toMatchObject([{ value: { number: "-1" } }]);
+  });
+
+  it("stops DROP COLUMN's list at PERIOD FOR SYSTEM_TIME, not at a column named period", () => {
+    // oracle: alter: a column named period in DROP COLUMN's list
+    const source = "ALTER TABLE t DROP COLUMN a, [period]";
+    expect(one(source).action).toMatchObject({ items: [{ kind: "dropColumn", names: ["a", "period"] }] });
+    const printed = createSqlserverPrinter().statements(parse(source));
+    expect(tree(printed)).toEqual(tree(source));
   });
 });
 

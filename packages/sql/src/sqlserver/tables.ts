@@ -345,19 +345,19 @@ const ALTER_COLUMN_OPTIONS: Readonly<Record<string, OptionSpec>> = { online: { w
 /** DROP CONSTRAINT … WITH (…): a list of its own (PAD_INDEX, FILLFACTOR and kin are 102 or 156 there). */
 const DROP_OPTIONS: Readonly<Record<string, OptionSpec>> = {
   online: { words: ON_OFF },
-  maxdop: { number: true },
+  maxdop: { number: true, unsigned: true, whole: true },
   move: { move: true },
   data_compression: { words: ["none", "row", "page", "columnstore", "columnstore_archive"], partitions: true },
   xml_compression: { words: ON_OFF, partitions: true },
   wait_at_low_priority: { bare: true, nested: "wait" },
   resumable: { words: ON_OFF },
-  max_duration: { number: true, units: ["minutes", "minute"] },
+  max_duration: { number: true, units: ["minutes", "minute"], unsigned: true, whole: true },
 };
 const NESTED_OPTIONS: Readonly<Record<string, Readonly<Record<string, OptionSpec>>>> = {
   /** `ONLINE = ON (WAIT_AT_LOW_PRIORITY (…))` in an index's options. */
   online: { wait_at_low_priority: { bare: true, nested: "wait" } },
   wait: {
-    max_duration: { number: true, units: ["minutes", "minute"] },
+    max_duration: { number: true, units: ["minutes", "minute"], unsigned: true },
     abort_after_wait: { words: ["none", "self", "blockers"] },
   },
   versioning: {
@@ -384,6 +384,10 @@ interface OptionSpec {
   words?: readonly string[];
   /** A plain number (then `units`, when given, may follow it). */
   number?: true;
+  /** No minus sign (102). */
+  unsigned?: true;
+  /** No fraction (102). */
+  whole?: true;
   /** A number followed by one of these units (optional when `number`). */
   units?: readonly string[];
   /** `MOVE TO storage`: no `=`. */
@@ -407,6 +411,9 @@ const ACTIONS: readonly [string[], ReferenceAction["action"]][] = [
   [["set", "null"], "set null"],
   [["set", "default"], "set default"],
 ];
+
+/** The index options that take a minus sign (the servers then check the value: 129, 304); others refuse it (102). */
+const SIGNED_INDEX_OPTIONS: ReadonlySet<string> = new Set(["fillfactor", "maxdop"]);
 
 /** The options CREATE INDEX's legacy `WITH` (no parentheses) takes bare, beside `FILLFACTOR = n`. */
 const LEGACY_INDEX_OPTIONS: ReadonlySet<string> = new Set([
@@ -557,8 +564,16 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
     return storage(ctx);
   };
 
-  /** A filegroup or scheme name: a name, or `"default"` / `[default]`. */
-  const filegroup = (ctx: Ctx): string => readName(ctx, "a filegroup or partition scheme name");
+  /**
+   * A filegroup or scheme name: a name (`[default]`, `"default"` under
+   * QUOTED_IDENTIFIER ON), or a string, which the servers read as the name
+   * (`ON 'PRIMARY'` and `ON [PRIMARY]` build the same table), so it is kept as one.
+   */
+  const filegroup = (ctx: Ctx): string => {
+    const tok = ctx.peek();
+    if (tok?.type === "string" || tok?.type === "nstring") return ctx.next()!.value;
+    return readName(ctx, "a filegroup or partition scheme name");
+  };
 
   // --- options ---
 
@@ -603,7 +618,7 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
     if (spec === undefined) {
       // An index option, by shape.
       if (!eatOp(ctx, "=")) expected(ctx, '"="');
-      node.value = indexValue(ctx);
+      node.value = indexValue(ctx, tok.value);
       if (tok.value === "online" && isPunc(ctx.peek(), "(")) node.options = optionList(ctx, NESTED_OPTIONS.online);
       if (tok.value === "data_compression" || tok.value === "xml_compression") partitionsAfter(ctx, node);
     } else if (spec.move) {
@@ -614,7 +629,10 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
     } else {
       if (!eatOp(ctx, "=")) expected(ctx, '"="');
       node.value = optionValue(ctx, spec);
-      if (spec.nested !== undefined && isPunc(ctx.peek(), "("))
+      // A nested list follows ON (`SYSTEM_VERSIONING = OFF (…)` is 102), or LEDGER_VIEW's name.
+      const v = node.value;
+      const on = v !== undefined && (("word" in v && v.word.toLowerCase() === "on") || "name" in v);
+      if (spec.nested !== undefined && on && isPunc(ctx.peek(), "("))
         node.options = optionList(ctx, NESTED_OPTIONS[spec.nested]);
       if (spec.partitions) partitionsAfter(ctx, node);
     }
@@ -646,22 +664,35 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
     return true;
   };
 
-  /** A plain number, as written: digits with an optional fraction and sign (no exponent, money or binary: 102). */
-  const plainNumber = (ctx: Ctx, what: string): string => {
+  /**
+   * An option's number, as written: digits with a fraction unless `whole`, a
+   * minus sign where `minus` (no plus, exponent, money or binary: 102 on the
+   * servers, which take a minus and a fraction on some options only).
+   */
+  const plainNumber = (ctx: Ctx, what: string, { minus = true, whole = false } = {}): string => {
+    if (isOp(ctx.peek(), "+") || (!minus && isOp(ctx.peek(), "-"))) return expected(ctx, what);
     const value = signedNumber(ctx, what);
-    if (!/^[+-]?(\d+\.?\d*|\.\d+)$/.test(value)) ctx.croak(`Expected ${what}, not an exponent`);
+    if (!/^-?(\d+\.?\d*|\.\d+)$/.test(value)) ctx.croak(`Expected ${what}, not an exponent`);
+    if (whole && !/^-?\d+$/.test(value)) ctx.croak(`Expected a whole number`);
     return value;
   };
 
-  /** An index option's value: a bare word (ON, OFF, PAGE, SELF), or a plain number with an optional MINUTES. */
-  const indexValue = (ctx: Ctx): OptionValue => {
+  /**
+   * An index option's value: a bare word (ON, OFF, PAGE, SELF), or a plain
+   * number with an optional MINUTES. A minus only on the options that take one
+   * (FILLFACTOR, MAXDOP: the servers check the value), and MAX_DURATION whole.
+   */
+  const indexValue = (ctx: Ctx, name: string): OptionValue => {
     const tok = ctx.peek();
     if (tok?.type === "ident" && !isPunc(ctx.peekAhead(1), ".")) {
       ctx.next();
       return { word: rawName(tok) };
     }
     if (tok?.type !== "number" && !isOp(tok, "-", "+")) return expected(ctx, "a word or a number");
-    const number = plainNumber(ctx, "a number");
+    const number = plainNumber(ctx, "a number", {
+      minus: SIGNED_INDEX_OPTIONS.has(name),
+      whole: name === "max_duration",
+    });
     if (isWord(ctx.peek(), "minutes", "minute")) return { number, unit: rawName(ctx.next()!) };
     return { number };
   };
@@ -670,7 +701,7 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
   const optionValue = (ctx: Ctx, spec: OptionSpec): OptionValue => {
     const tok = ctx.peek();
     if ((spec.number || spec.units !== undefined) && (tok?.type === "number" || isOp(tok, "-", "+"))) {
-      const number = plainNumber(ctx, "a number");
+      const number = plainNumber(ctx, "a number", { minus: !spec.unsigned, whole: spec.whole });
       const unit = ctx.peek();
       if (spec.units !== undefined && unit?.type === "ident" && spec.units.includes(unit.value)) {
         ctx.next();
@@ -1328,7 +1359,7 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
         column &&
         isPunc(ctx.peek(), ",") &&
         isNameToken(ctx.peekAhead(1)) &&
-        !isWord(ctx.peekAhead(1), "period") &&
+        !(isWord(ctx.peekAhead(1), "period") && isWord(ctx.peekAhead(2), "for")) &&
         !(isWord(ctx.peekAhead(2), "with") && isPunc(ctx.peekAhead(3), "("))
       ) {
         ctx.next();

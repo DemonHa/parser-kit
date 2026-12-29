@@ -924,6 +924,71 @@ export const TABLE_ROWS: (StmtRow | SqlRow)[] = [
     },
   ),
 
+  // --- review round 3 ---
+  no("ALTER TABLE t SET (SYSTEM_VERSIONING = OFF (HISTORY_TABLE = dbo.h))", "options: a nested list after OFF", {
+    errors: [102],
+  }),
+  no("CREATE TABLE t (a int) WITH (LEDGER = OFF (APPEND_ONLY = ON))", "options: a ledger list after OFF", {
+    errors: [102],
+  }),
+  ok("CREATE TABLE t (a int) ON 'default'", "storage: a filegroup written as a string"),
+  ok(
+    "CREATE TABLE t (a varchar(max)) ON N'PRIMARY' TEXTIMAGE_ON 'default'",
+    "storage: filegroups written as N and plain strings",
+  ),
+  ok('CREATE TABLE t (a int) ON "default"', 'storage: ON "default" under QUOTED_IDENTIFIER OFF is a string', {
+    modes: ["QUOTED_IDENTIFIER_OFF"],
+  }),
+  ok("CREATE TABLE t (a int) ON 'ps'(a)", "storage: a partition scheme written as a string", { setup: SCHEME }),
+  ok("CREATE INDEX i ON t (a) ON 'default'", "storage: an index on a filegroup written as a string", { setup: T }),
+  ok("ALTER TABLE t DROP CONSTRAINT pk WITH (MOVE TO 'default')", "storage: MOVE TO a string", {
+    setup: "CREATE TABLE t (a int CONSTRAINT pk PRIMARY KEY CLUSTERED)",
+  }),
+  no("CREATE INDEX i ON t (a) WITH (FILLFACTOR = +80)", "options: a plus sign on a fill factor", { errors: [102] }),
+  no("CREATE INDEX i ON t (a) WITH FILLFACTOR = +80", "options: a plus sign on a legacy fill factor", {
+    errors: [102],
+  }),
+  no("CREATE INDEX i ON t (a) WITH (MAX_DURATION = -1)", "options: a negative MAX_DURATION", { errors: [102] }),
+  no("CREATE INDEX i ON t (a) WITH (MAX_DURATION = 1.5 MINUTES)", "options: a fractional MAX_DURATION", {
+    errors: [102],
+  }),
+  no("CREATE INDEX i ON t (a) WITH (COMPRESSION_DELAY = -1)", "options: a negative COMPRESSION_DELAY", {
+    errors: [102],
+  }),
+  no("CREATE INDEX i ON t (a) WITH (BUCKET_COUNT = -1)", "options: a negative BUCKET_COUNT", { errors: [102] }),
+  check("CREATE INDEX i ON t (a) WITH (MAXDOP = -1)", "options: a negative MAXDOP (304)", { errors: [304] }),
+  check("CREATE INDEX i ON t (a) WITH FILLFACTOR = -80", "options: a negative legacy fill factor (129)", {
+    errors: [129],
+  }),
+  no("ALTER TABLE t DROP CONSTRAINT pk WITH (MAXDOP = -1)", "options: a negative MAXDOP in DROP's options", {
+    errors: [102],
+  }),
+  no("ALTER TABLE t DROP CONSTRAINT pk WITH (MAXDOP = 1.5)", "options: a fractional MAXDOP in DROP's options", {
+    errors: [102],
+  }),
+  no(
+    "ALTER TABLE t SET (SYSTEM_VERSIONING = ON (HISTORY_RETENTION_PERIOD = +1 DAYS))",
+    "options: a plus sign on a retention period",
+    {
+      errors: [102],
+    },
+  ),
+  check(
+    "ALTER TABLE t SET (SYSTEM_VERSIONING = ON (HISTORY_RETENTION_PERIOD = -1 DAYS))",
+    "options: a negative retention period (13743)",
+    {
+      errors: [13743],
+    },
+  ),
+  no(
+    "CREATE INDEX i ON t (a) WITH (ONLINE = ON (WAIT_AT_LOW_PRIORITY (MAX_DURATION = -1 MINUTES, ABORT_AFTER_WAIT = SELF)))",
+    "options: a negative wait",
+    { errors: [102] },
+  ),
+  ok("ALTER TABLE t DROP COLUMN a, [period]", "alter: a column named period in DROP COLUMN's list", {
+    setup: "CREATE TABLE t (a int, period int, b int)",
+  }),
+
   // --- CREATE INDEX ---
   ok("CREATE INDEX ix ON t (a)", "create index: a plain index", { setup: T }),
   ok(

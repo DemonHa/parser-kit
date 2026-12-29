@@ -629,11 +629,13 @@ internals and grammar-authoring gotchas.
     column lists are optional on a column and in the item list alike; table
     positions take empty leading and middle name parts (`db..t`, `.t`), a
     local temp table's name at most 116 characters (193, bare or
-    bracketed). Option lists: CREATE TABLE's, SET's, CHANGE_TRACKING's,
+    bracketed); a filegroup or partition scheme may be written as a string,
+    which the servers read as its name. Option lists: CREATE TABLE's, SET's, CHANGE_TRACKING's,
     ENCRYPTED's, ALTER COLUMN's and DROP's are fixed (an unknown name is 102;
     Stretch Database's REMOTE_DATA_ARCHIVE croaks "not supported yet") and
     checked by name and value; index and key options are read by shape
-    (a bare word, or a plain number with MINUTES), the servers checking the
+    (a bare word, or a number with an optional MINUTES: no plus sign, a minus
+    only on FILLFACTOR and MAXDOP, MAX_DURATION whole), the servers checking the
     name (155); the legacy WITH without parentheses differs by place (a key
     takes `FILLFACTOR = n` alone, an inline index none, CREATE INDEX
     `FILLFACTOR = n` and five bare names, any other being 153) and folds
