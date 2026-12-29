@@ -1,4 +1,5 @@
-// The MySQL 8.4 / 8.0 expression grammar. Unexported until the dialect ships.
+// The MySQL 8.4 / 8.0 expression grammar. Internal: the public entries are
+// `index.ts` and `parser.ts`, over `createMysqlGrammar`.
 //
 // MySQL's own grammar (`sql_yacc.yy`) builds expressions in layers, not on the
 // manual's flat precedence ladder, and its layers restrict where a construct

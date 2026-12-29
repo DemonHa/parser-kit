@@ -231,6 +231,7 @@ jobs:
           path: |
             packages/sql/test/mysql/acceptance.golden.json
             packages/sql/test/mysql/server-lists.golden.json
+            packages/sql/test/mysql/dumps/*.sql
 
       - name: Server logs
         if: failure()

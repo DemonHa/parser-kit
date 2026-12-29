@@ -1,5 +1,5 @@
 // MySQL's CREATE TABLE and CREATE INDEX, as MySQL 8.4 and 8.0 parse them.
-// Unexported until the dialect ships.
+// Internal: public through the `mysql` entries and `ast.ts`'s types.
 //
 // The rules close over one mode set's expression rules: `buildGrammar` in
 // grammar.ts calls `tableRules` with them. The parser checks syntax only: what

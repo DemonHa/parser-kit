@@ -12,6 +12,8 @@ import { join } from "node:path";
 import { readers } from "@parser-kit/core";
 import { dbml } from "@parser-kit/dbml";
 import * as sqlRoot from "@parser-kit/sql";
+import * as sqlMysql from "@parser-kit/sql/mysql";
+import * as sqlMysqlParser from "@parser-kit/sql/mysql/parser";
 import * as sqlPostgres from "@parser-kit/sql/postgres";
 import * as sqlParser from "@parser-kit/sql/postgres/parser";
 import ts from "typescript";
@@ -28,13 +30,20 @@ const ENTRIES = [
   { entry: "@parser-kit/sql", file: src("sql/src/index.ts"), skill: "parser-kit-sql" },
   { entry: "@parser-kit/sql/postgres", file: src("sql/src/postgres/index.ts"), skill: "parser-kit-sql" },
   { entry: "@parser-kit/sql/postgres/parser", file: src("sql/src/postgres/parser.ts"), skill: "parser-kit-sql" },
+  { entry: "@parser-kit/sql/mysql", file: src("sql/src/mysql/index.ts"), skill: "parser-kit-sql" },
+  { entry: "@parser-kit/sql/mysql/parser", file: src("sql/src/mysql/parser.ts"), skill: "parser-kit-sql" },
   { entry: "@parser-kit/dbml", file: src("dbml/src/index.ts"), skill: "parser-kit-dbml" },
   { entry: "@parser-kit/dbml/resolve", file: src("dbml/src/resolve/index.ts"), skill: "parser-kit-dbml" },
   { entry: "@parser-kit/dbml/print", file: src("dbml/src/print/index.ts"), skill: "parser-kit-dbml" },
 ];
 
 /** Modules whose exports are the AST node types (and the DBML model's), exempt as a group. */
-const AST_MODULES = [src("sql/src/postgres/ast.ts"), src("dbml/src/ast.ts"), src("dbml/src/resolve/model.ts")];
+const AST_MODULES = [
+  src("sql/src/postgres/ast.ts"),
+  src("sql/src/mysql/ast.ts"),
+  src("dbml/src/ast.ts"),
+  src("dbml/src/resolve/model.ts"),
+];
 
 /** Exports a skill deliberately doesn't teach, per entry, with the reason. */
 const NOT_COVERED: Record<string, Record<string, string>> = {
@@ -127,6 +136,8 @@ describe("dialect object and namespace members", () => {
     ["@parser-kit/sql", "postgres", Object.keys(sqlRoot.postgres)],
     ["@parser-kit/sql/postgres", "postgres", Object.keys(sqlPostgres.postgres)],
     ["@parser-kit/sql/postgres/parser", "postgres", Object.keys(sqlParser.postgres)],
+    ["@parser-kit/sql/mysql", "mysql", Object.keys(sqlMysql.mysql)],
+    ["@parser-kit/sql/mysql/parser", "mysql", Object.keys(sqlMysqlParser.mysql)],
     ["@parser-kit/dbml", "dbml", Object.keys(dbml)],
     ["@parser-kit/core", "readers", Object.keys(readers)],
   ])("%s: every %s member is named as object.member", (_entry, object, members) => {

@@ -1,6 +1,6 @@
 ---
 name: parser-kit-sql
-description: "Parse, analyse, rewrite, print or format PostgreSQL in JavaScript/TypeScript with @parser-kit/sql: SQL or whole psql / pg_dump scripts to a typed, span-annotated AST, error recovery for editors, AST back to SQL, and a comment-keeping formatter. Use when the project depends on @parser-kit/sql or the user wants to adopt it for PostgreSQL tooling (linters, migration checks, query rewriting, SQL editors), or is moving from node-sql-parser. PostgreSQL only: other SQL dialects are not supported yet."
+description: "Parse, analyse, rewrite, print or format PostgreSQL or MySQL in JavaScript/TypeScript with @parser-kit/sql: SQL or whole psql, pg_dump, mysql client or mysqldump scripts to a typed, span-annotated AST, error recovery for editors, AST back to SQL, and a comment-keeping formatter. Use when the project depends on @parser-kit/sql or the user wants to adopt it for PostgreSQL or MySQL tooling (linters, migration checks, schema import, query rewriting, SQL editors), or is moving from node-sql-parser. PostgreSQL 17 and MySQL 8.4/8.0 only: SQLite, SQL Server and other dialects are not supported yet."
 license: MIT
 metadata:
   package: "@parser-kit/sql"
@@ -9,7 +9,7 @@ metadata:
 
 # Using @parser-kit/sql
 
-A typed SQL parser built on `@parser-kit/core`. Its only dialect so far is **PostgreSQL 17**. MySQL, SQLite, T-SQL and the rest are not supported: don't use it for them.
+A typed SQL parser built on `@parser-kit/core`. Its dialects are **PostgreSQL 17** and, (unreleased), **MySQL 8.4** with what 8.0 accepts, each on its own subpath. SQLite, T-SQL and the rest are not supported: don't use it for them. Everything below up to [MySQL](#mysql) is PostgreSQL's; MySQL's object has the same shape.
 
 ## Read first
 
@@ -22,7 +22,9 @@ A typed SQL parser built on `@parser-kit/core`. Its only dialect so far is **Pos
 | Import | Gives |
 |---|---|
 | `@parser-kit/sql/postgres` | `postgres` (parse, print, format) and every AST type unqualified (`Stmt`, `Query`, `Expr`, `ScriptItem`, …), plus `StringifyOptions`, `StringifyScriptOptions`, `StringifyInput`, `StringifyScriptInput`, `FormatOptions`, `PostgresDialect`, `PostgresParser`, `PostgresTokenType`, `Diagnosis` and `NotPrintableError`. The usual choice. |
-| `@parser-kit/sql` | The same `postgres` object, `NotPrintableError`, `PostgresDialect`, `PostgresParser`, `PostgresTokenType` and `Diagnosis`, with the AST types under the `Postgres` namespace (`Postgres.Stmt`), since each future dialect has its own `Stmt`. The printer's option and input types (`StringifyOptions`, `FormatOptions`, …) are exported from `@parser-kit/sql/postgres` only. |
+| `@parser-kit/sql/mysql` (unreleased) | `mysql` (parse, print, format, `withMode`) and MySQL's AST types unqualified (`Stmt`, `Expr`, `ScriptItem`, `ClientCommand`, …), plus `StringifyOptions`, `StringifyScriptOptions`, `MysqlScriptPrintOptions`, `StringifyInput`, `StringifyScriptInput`, `FormatOptions`, `MysqlDialect`, `MysqlParser`, `MysqlTokenType`, `MysqlSqlMode`, `Diagnosis` and `NotPrintableError` (the same class as `/postgres`'s). MySQL is on this subpath only, not on the root. |
+| `@parser-kit/sql/mysql/parser` (unreleased) | A parse-only `mysql` (a `MysqlParser`, whose `withMode` returns parse-only objects), the AST types, `Diagnosis`, `MysqlParser`, `MysqlTokenType` and `MysqlSqlMode`. The printer adds about 18 KB min+gz to the parser's 55 KB. |
+| `@parser-kit/sql` | PostgreSQL only, for compatibility: the same `postgres` object, `NotPrintableError`, `PostgresDialect`, `PostgresParser`, `PostgresTokenType` and `Diagnosis`, with the AST types under the `Postgres` namespace (`Postgres.Stmt`). Prefer the subpaths. The printer's option and input types (`StringifyOptions`, `FormatOptions`, …) are exported from `@parser-kit/sql/postgres` only. |
 | `@parser-kit/sql/postgres/parser` | A parse-only `postgres` (a `PostgresParser`, no `stringify` / `stringifyScript` / `format`), the AST types, `Diagnosis`, `PostgresParser` and `PostgresTokenType`, but none of the printer's types, `PostgresDialect` or `NotPrintableError`. Use it in bundles that only parse: the printer and formatter add about 27 KB min+gz to the parser's 62 KB. |
 
 `ParseError` and `stripSpans` come from `@parser-kit/core`. If you import them, add `@parser-kit/core` to your own dependencies in a range that matches the one `@parser-kit/sql` declares, so both resolve to one copy; otherwise `instanceof ParseError` can fail.
@@ -73,6 +75,28 @@ The full list is the README's [AST conventions](https://github.com/DemonHa/parse
 - **The guarantee is at tree level.** Printing a parsed tree and parsing the result gives the same tree back, spans aside. Spellings that share a tree mean the same to PostgreSQL; where quoting or parentheses change the meaning, the tree marks them (`quoted`, `generic`, `parens`) and they print as written. The README's "Known limits" lists the rest.
 - **Hand-built trees are printed as they are, not validated.** A shape the parser never produces may print SQL that doesn't parse. A number node with no `raw` and a non-finite value (`NaN`, `Infinity`) throws a `TypeError`, and `stringifyScript` throws one for COPY rows or a meta-command it can't write. Rows on a meta-command other than `\copy … from stdin` count as rows it can't write (since 0.4.0). A GRANT, REVOKE or ALTER DEFAULT PRIVILEGES whose `objectType` PostgreSQL has no privilege target for throws one too (since 0.4.0). `NotPrintableError` is thrown for a statement kind the printer can't print. None exist today, but catch it if you print arbitrary trees.
 - `format` places comments at statement level (a comment inside a statement moves to just before it). It **throws the first `ParseError`** on text that doesn't parse, so it can't format a broken buffer in an editor.
+
+## MySQL
+
+(unreleased) `import { mysql } from "@parser-kit/sql/mysql"`. It reads MySQL 8.4 and what 8.0 accepts: a statement parses when either server's grammar takes it. Examples: [references/recipes.md](references/recipes.md#mysql).
+
+| Call | Reads | Returns |
+|---|---|---|
+| `mysql.parse(sql)` / `mysql.diagnose(sql)` | SQL as the server receives it, `;`-separated | `Stmt[]` / `{ ast, errors }` |
+| `mysql.parseScript(text)` / `mysql.diagnoseScript(text)` | a script as the mysql client runs it: `DELIMITER`, `\g`, `\G` and the client's other commands; mysqldump output | `ScriptItem[]` (`Stmt` or `ClientCommand`) / `{ ast, errors }` |
+| `mysql.stringify(node, options?)` | statements (a list or one) or an expression | SQL for this object's sql_mode |
+| `mysql.stringifyScript(items, options?)` / `mysql.format(text, options?)` | items / a script | a client script; `format` keeps comments |
+| `mysql.lexer` / `mysql.scriptLexer` | text | tokens; the script lexer adds `clientcmd` and `delimiter` |
+| `mysql.withMode(modes)` | a list of sql_mode names | the dialect for that sql_mode |
+
+- **sql_mode.** `mysql` is MySQL's default mode. `mysql.withMode(["ANSI_QUOTES"])` (a `MysqlSqlMode[]`) **sets** the mode, as `SET sql_mode` does; it doesn't add to the receiver's. ANSI_QUOTES, PIPES_AS_CONCAT, NO_BACKSLASH_ESCAPES, HIGH_NOT_PRECEDENCE and IGNORE_SPACE change parsing; the other individual names are accepted and ignored; combined names (`ANSI`, `TRADITIONAL`) throw. Read with the server's mode, or `"a"` and `a || b` mean different things.
+- **IGNORE_SPACE is respected.** Without it, a space-sensitive builtin followed by a space and `(` is a stored function's call, as on the server: `SELECT count (*)` fails, and `now ()` is a `call` marked `quoted: true`.
+- **Scripts.** Use `mysql.parseScript` for `.sql` files and dumps: `mysql.parse` treats `DELIMITER` as an error, as the server does. One mode set reads the whole script; a `SET sql_mode` in it changes nothing.
+- **Names are kept as written**, backticks removed, case kept: `` `MyTab` `` and `MyTab` both give `["MyTab"]`. Each object prints names backticked and prints for its own mode: concatenation is `||` under PIPES_AS_CONCAT and `CONCAT(…)` otherwise.
+- **`format`** keeps comments as `postgres.format` does, and is the one place a versioned comment (`/*!NNNNN … */`) changes: a wrapper around a whole statement is kept, partial ones at or below 8.0.0 (`80000`) are dropped, and anything else is left as written.
+- **`NotPrintableError`** is thrown when a tree can't be printed for the target mode: a trigger body (kept as text, `kind: "rawBody"`) printed for a mode set other than its own, or `CHECK … NOT ENFORCED` under HIGH_NOT_PRECEDENCE (`kind: "check"`).
+- **Not supported yet:** stored procedures, functions and events (`parseScript` and `format` throw on a dump that holds them; `mysql.diagnoseScript` reports them and reads the rest), and TABLESPACE, LOGFILE GROUP, SERVER, ALTER INSTANCE, RESOURCE GROUP and SPATIAL REFERENCE SYSTEM DDL. A trigger's `BEGIN … END` body is kept as text, not a tree.
+- **Coming from node-sql-parser's MySQL mode:** `astify` is `mysql.parse`, `sqlify` is `mysql.stringify`; the AST is entirely different.
 
 ## Limits
 

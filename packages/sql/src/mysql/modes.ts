@@ -27,7 +27,7 @@ const PARSING: readonly MysqlMode[] = [
 ];
 
 /** Individual modes that are accepted and change nothing here. */
-const IGNORED = new Set([
+const IGNORED_NAMES = [
   "ALLOW_INVALID_DATES",
   "ERROR_FOR_DIVISION_BY_ZERO",
   "NO_AUTO_VALUE_ON_ZERO",
@@ -42,7 +42,15 @@ const IGNORED = new Set([
   "STRICT_ALL_TABLES",
   "STRICT_TRANS_TABLES",
   "TIME_TRUNCATE_FRACTIONAL",
-]);
+] as const;
+
+/**
+ * The individual sql_mode names `mysql.withMode` takes: the five that change parsing and the ones accepted
+ * and ignored. Combined modes (ANSI, TRADITIONAL) aren't among them.
+ */
+export type MysqlSqlMode = MysqlMode | (typeof IGNORED_NAMES)[number];
+
+const IGNORED: ReadonlySet<string> = new Set(IGNORED_NAMES);
 
 /** Every individual mode name this package accepts. */
 export const MODE_NAMES: ReadonlySet<string> = new Set([...PARSING, ...IGNORED]);

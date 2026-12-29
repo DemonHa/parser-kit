@@ -12,8 +12,8 @@ import {
 // The `@parser-kit/sql/postgres` entry point: the PostgreSQL 17 dialect object
 // and every type its results are made of, unqualified. The root entry
 // (`@parser-kit/sql`) re-exports the object and namespaces the AST types
-// (`Postgres.Stmt`), so dialects' same-named types never collide there; the
-// subpath also keeps a bundle to one dialect once there are several. The
+// (`Postgres.Stmt`), for compatibility; the other dialects are on their own
+// subpaths only. The subpath keeps a bundle to the one dialect. The
 // object's methods can't be tree-shaken apart, so bundles that only parse
 // import `@parser-kit/sql/postgres/parser` instead, which leaves the printer
 // out.
