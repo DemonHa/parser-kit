@@ -952,7 +952,7 @@ The bulk `INSERT` is the closest workload. Nearly all of that input is literals 
 
 ### MySQL (`mysql.bench.ts`)
 
-`mysql.parse` against node-sql-parser 5.1.0 in MySQL mode, on the coverage battery's statements both accept (by area) and the statements of 8.4's mysqldump of the tables schema both accept; and `mysql.stringify` against `sqlify`, each printing its own parser's AST. Two runs on the machine below (the mysqldump group, one); the committed baseline is the second:
+`mysql.parse` against node-sql-parser 5.1.0 in MySQL mode, on the coverage battery's statements both accept (by area) and the statements of 8.4's mysqldump of the tables schema both accept; and `mysql.stringify` against `sqlify`, each printing its own parser's AST. Two runs on the machine below (the mysqldump group, one); the committed baseline is the second. The printing rows are two later runs (see Methodology), and their baseline entry a separate `bench:merge` run made right after them:
 
 | Group | @parser-kit/sql ops/s | node-sql-parser ops/s | Relative |
 |---|---:|---:|---|
@@ -963,14 +963,14 @@ The bulk `INSERT` is the closest workload. Nearly all of that input is literals 
 | ddl | 888–1,100 | 454–561 | 1.6–2.4× faster |
 | accounts | 5,923–10,387 | 3,249–4,988 | 1.8–2.1× faster |
 | mysqldump statements | 232 | 156 | 1.5× faster |
-| stringify (compact) vs sqlify | 1,201–1,464 | 1,091–1,858 | 1.3× slower to 1.1× faster |
-| stringify (width 80) vs sqlify | 810–1,293 | 1,091–1,858 | 1.3–1.4× slower |
+| stringify (compact) vs sqlify | 2,011–2,116 | 2,314–2,378 | 1.1–1.2× slower |
+| stringify (width 80) vs sqlify | 1,486–1,517 | 2,314–2,378 | 1.5–1.6× slower |
 
-Printing is about level with `sqlify`, which writes one line from its own AST, while `stringify` lays out a document for the width and backticks and checks every name.
+Printing is slower than `sqlify`, which writes one line from its own AST, while `stringify` builds a layout document and backticks and checks every name. At a finite width a statement that fits on one line is printed without the layout pass; a longer one goes through it.
 
 ### SQLite (`sqlite.bench.ts`)
 
-`sqlite.parse` against node-sql-parser 5.1.0 in Sqlite mode, on the coverage battery's statements both accept, by area; and `sqlite.stringify` against `sqlify`, each printing its own parser's AST. One run on the machine below, the committed baseline:
+`sqlite.parse` against node-sql-parser 5.1.0 in Sqlite mode, on the coverage battery's statements both accept, by area; and `sqlite.stringify` against `sqlify`, each printing its own parser's AST. One run on the machine below, the committed baseline. The printing rows are two later runs (see Methodology), and their baseline entry a separate `bench:merge` run made right after them:
 
 | Group | @parser-kit/sql ops/s | node-sql-parser ops/s | Relative |
 |---|---:|---:|---|
@@ -982,18 +982,18 @@ Printing is about level with `sqlify`, which writes one line from its own AST, w
 | triggers | 1,098 | 1,753 | 1.6× slower |
 | pragmas and session | 15,983 | 25,684 | 1.6× slower |
 | dumps | 620 | 744 | 1.2× slower |
-| stringify (compact) vs sqlify | 1,901 | 3,275 | 1.7× slower |
-| stringify (width 80) vs sqlify | 2,126 | 3,275 | 1.5× slower |
+| stringify (compact) vs sqlify | 4,054–4,071 | 4,505–4,671 | 1.1× slower |
+| stringify (width 80) vs sqlify | 3,145–3,147 | 4,505–4,671 | 1.4–1.5× slower |
 | `parseScript` of the four `.dump` fixtures | 29 | — | @parser-kit/sql only |
 
 Unlike the other dialects, the SQLite parser is slower than node-sql-parser on most of the statements both accept; it hasn't been tuned for speed yet. It also accepts all 181 battery statements and mirrors SQLite's parse-time checks, where node-sql-parser accepts 65.
 
 ### Methodology
 
-- These are [vitest bench](https://vitest.dev/guide/features.html#benchmarking) (tinybench) results: ops/s is iterations of the whole group body per second, and mean is the time per iteration. Each PostgreSQL range covers three runs; the MySQL ranges, two.
+- These are [vitest bench](https://vitest.dev/guide/features.html#benchmarking) (tinybench) results: ops/s is iterations of the whole group body per second, and mean is the time per iteration. Each PostgreSQL range covers three runs; the MySQL ranges, two; the MySQL and SQLite printing rows, two runs each. A printing row's Relative range is taken run by run, each side against the other from the same run.
 - Each workload is built once at module load. Generated inputs are deterministic (no `Math.random`), so every run parses identical text.
 - Both parsers are called the way an application would call them: `postgres.parse(sql)` against `new Parser().astify(sql, { database: "PostgreSQL" })`, with one `Parser` instance reused.
-- **Recorded on:** 2026-12-25, with Node 22.24.0, vitest 3.2.7 and node-sql-parser 5.1.0. The machine was a shared Linux cloud container with 4 vCPUs (Intel Xeon @ 2.10 GHz) and 15 GB RAM, with nothing else running.
+- **Recorded on:** 2026-12-25, with Node 22.24.0, vitest 3.2.7 and node-sql-parser 5.1.0. The machine was a shared Linux cloud container with 4 vCPUs (Intel Xeon @ 2.10 GHz) and 15 GB RAM, with nothing else running. The MySQL and SQLite printing rows were recorded on 2026-12-29, with the same Node, vitest and node-sql-parser versions, on a similar container (4 vCPUs, Intel Xeon @ 2.30 GHz, 15 GB RAM), so compare them with the parse rows beside them only through their ratios.
 - **The numbers are noisy.** Absolute ops/s move between machines and runs, so compare the ratios, not raw ops/s across runs.
 
 ### Running them
@@ -1008,7 +1008,7 @@ pnpm bench:save                                                          # re-re
 pnpm bench:merge packages/sql/bench/sqlite.bench.ts                      # re-record one file's entries only
 ```
 
-The committed `bench-baseline.json` covers every bench file: the per-construct corpus, the large files, the pagila dump, the workloads and printing (`stringify.bench.ts`), MySQL (`mysql.bench.ts`) and SQLite (`sqlite.bench.ts`), each merged in on its own with `pnpm bench:merge`, so the other files' numbers stayed as recorded, as well as the dbml benches and core's renderer. Its PostgreSQL, dbml and core entries are the second of the three runs behind the PostgreSQL tables above, its MySQL entry is the second of the two runs behind the MySQL table (the only one for the mysqldump group), and its SQLite entry is the single run behind the SQLite table, so `bench:compare` shows a delta for every group. Group names carry no counts or measured sizes, so a corpus change keeps their rows. Benchmarks don't run in CI.
+The committed `bench-baseline.json` covers every bench file: the per-construct corpus, the large files, the pagila dump, the workloads and printing (`stringify.bench.ts`), MySQL (`mysql.bench.ts`) and SQLite (`sqlite.bench.ts`), each merged in on its own with `pnpm bench:merge`, so the other files' numbers stayed as recorded, as well as the dbml benches and core's renderer. Its PostgreSQL, dbml and core entries are the second of the three runs behind the PostgreSQL tables above, its MySQL entry is the second of the two runs behind the MySQL table (the only one for the mysqldump group), and its SQLite entry is the single run behind the SQLite table, so `bench:compare` shows a delta for every group. The three printing groups (`stringify vs sqlify` in `stringify.bench.ts`, `mysql.bench.ts` and `sqlite.bench.ts`) were re-recorded on 2026-12-29 by a separate `bench:merge` run, made right after the runs behind the printing rows; the other groups of those files kept their entries. Group names carry no counts or measured sizes, so a corpus change keeps their rows. Benchmarks don't run in CI.
 
 ## Using with AI coding agents
 

@@ -29,6 +29,28 @@ describe("flat", () => {
   it("drops trailing spaces and tabs, as `render` does", () => {
     expect(flat(group(["a", line]))).toBe("a");
     expect(flat(["a \t"])).toBe("a");
+    expect(flat([" \t "])).toBe("");
+  });
+
+  it("gives up once its untrimmed output is longer than `max`", () => {
+    // The trailing space counts: `render`'s `fits` measures it too.
+    expect(flat(group(["ab", line]), 3)).toBe("ab");
+    expect(flat(group(["abc", line]), 3)).toBeNull();
+    expect(flat(group(["abc", line, "d"]), 4)).toBeNull();
+    expect(flat("", 0)).toBe("");
+    expect(flat("a", Number.NaN)).toBeNull();
+    expect(flat("a", -1)).toBeNull();
+  });
+
+  it("at a finite `max`, leaves to `render` an ifBreak before the first line of a later top-level group", () => {
+    // `render` measures the second group in its break mode while deciding the first.
+    const doc: Doc = [group(["a", softline, "b"]), group([ifBreak(",xxxxxxxxxxxx", ""), softline, "c"])];
+    expect(flat(doc, 10)).toBeNull();
+    expect(flat(doc)).toBe("abc");
+    // In the first group, or after a later group's first line, it doesn't matter.
+    expect(
+      flat([group([ifBreak("xxxxxxxxxxxx", ""), "a"]), group(["b", softline, ifBreak("xxxxxxxxxxxx", "")])], 10),
+    ).toBe("ab");
   });
 });
 
@@ -117,5 +139,23 @@ describe("layoutFor", () => {
     expect(layoutFor({ width: 8 })(doc)).toBe("SELECT\n  a,\n  b");
     expect(layoutFor({ width: 8, indent: "\t" })(doc)).toBe("SELECT\n\ta,\n\tb");
     expect(layoutFor({ width: 8, indent: 4 })(doc)).toBe("SELECT\n    a,\n    b");
+  });
+
+  // The one-line shortcut at a finite width must print what `render` prints.
+  it.each([
+    [
+      "an ifBreak before a later group's first line",
+      [group(["a", softline, "b"]), group([ifBreak(",xxxxxxxxxxxx", ""), softline, "c"])],
+    ],
+    [
+      "an ifBreak in the first group",
+      [group([ifBreak(",xxxxxxxxxxxx", ""), "a", softline, "b"]), group(["c", softline, "d"])],
+    ],
+    ["a newline inside text", [group(["aaaa\nbb", line, "c"]), group(["d", line, "e"])]],
+    ["text between top-level groups", [group(["a", line, "b"]), " x ", group(["c", line, "d"]), " "]],
+  ] as [string, Doc][])("equals `render` at every width on %s", (_, d) => {
+    for (let width = 0; width <= 20; width++) {
+      for (const indent of [2, "\t"]) expect(layoutFor({ width, indent })(d)).toBe(render(d, { width, indent }));
+    }
   });
 });
