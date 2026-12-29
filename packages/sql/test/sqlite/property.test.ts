@@ -136,7 +136,7 @@ describe("SQLite DML and triggers, generated", () => {
 describe("SQLite scripts, generated", () => {
   const d = sqliteScripts();
   // Each case parses a script of up to four statements and formats it twice: capped at 50 runs, well under
-  // vitest's 5 s on CI's slowest runner (harness/property.ts's rule): 0.7 s on Node 22 locally.
+  // vitest's 5 s on CI's slowest runner (harness/property.ts's rule): 1.2 s on CI's Node 18.
   it(
     "R1: reads every generated item, formats it idempotently keeping every comment, and ends each statement where SQLite does",
     () => {

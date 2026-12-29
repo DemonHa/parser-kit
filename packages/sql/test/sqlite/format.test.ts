@@ -38,10 +38,16 @@ describe("SQLite format", () => {
     for (const text of [...PRINTER_CASES, ...COMMENT_CASES, ...DUMPS]) expect(parsesScript(d, text), text).toBe(true);
   });
 
+  // In halves, so each test stays well inside vitest's 5 s on CI's slowest runner (a whole layout took 3.3 s
+  // on Node 18).
+  const ALL = [...SOURCES, ...PRINTER_CASES, ...COMMENT_CASES, ...DUMPS];
+  const middle = Math.ceil(ALL.length / 2);
   for (const options of LAYOUTS) {
-    it(`keeps the script and every comment, and is idempotent, with ${JSON.stringify(options)}`, () => {
-      expect(formatInvariants(d, [...SOURCES, ...PRINTER_CASES, ...COMMENT_CASES, ...DUMPS], options)).toEqual([]);
-    });
+    for (const [part, texts] of [ALL.slice(0, middle), ALL.slice(middle)].entries()) {
+      it(`keeps the script and every comment, and is idempotent, with ${JSON.stringify(options)}, part ${part + 1}`, () => {
+        expect(formatInvariants(d, texts, options)).toEqual([]);
+      });
+    }
   }
 
   const COMMENTED = commentedPairs(d, [...SOURCES, ...PRINTER_CASES, ...COMMENT_CASES, ...DUMPS]);
@@ -51,7 +57,7 @@ describe("SQLite format", () => {
     expect(sameTrees(d, COMMENTED)).toEqual([]);
   });
 
-  // In halves, so each test stays well inside vitest's 5 s on CI's slowest runner.
+  // The same in halves.
   const half = Math.ceil(COMMENTED.length / 2);
   for (const options of [LAYOUTS[0]!, LAYOUTS[3]!]) {
     for (const [part, texts] of [COMMENTED.slice(0, half), COMMENTED.slice(half)].entries()) {
