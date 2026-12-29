@@ -65,10 +65,14 @@ export const readPartAfterDot = (ctx: Ctx): string => {
   if (tok === null || (tok.type !== "ident" && tok.type !== "qident")) return expected(ctx, "a name");
   return nameText(ctx.next()!);
 };
-/** A charset or collation name: a name or a string (`utf8mb4`, `'utf8mb4'`). */
+/** Whether a token can be a charset or collation name (MySQL's `ident_or_text | BINARY`): not a reserved word. */
+export const isCharsetNameToken = (tok: Tok | null): tok is Tok =>
+  tok !== null &&
+  (tok.type === "string" || (tok.type === "ident" && tok.value === "binary") || isNameToken(tok as Tok | null));
+/** A charset or collation name: a name or a string (`utf8mb4`, `'utf8mb4'`), or BINARY; no reserved word. */
 export const readCharsetName = (ctx: Ctx): string => {
   const tok = ctx.peek();
-  if (tok !== null && (tok.type === "ident" || tok.type === "qident" || tok.type === "string")) {
+  if (isCharsetNameToken(tok)) {
     ctx.next();
     return tok.type === "ident" ? rawName(tok) : tok.value;
   }

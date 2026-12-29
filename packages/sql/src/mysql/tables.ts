@@ -28,6 +28,7 @@ import {
   expected,
   expectPunc,
   expectWord,
+  isCharsetNameToken,
   isNameToken,
   isOp,
   isPunc,
@@ -1298,18 +1299,14 @@ export const tableRules = (base: TableBase): TableRules => {
   const charsetValue: ValueReader = (ctx) => {
     eatEquals(ctx);
     const tok = ctx.peek();
-    if (word(tok, "default") || !(tok?.type === "ident" || tok?.type === "qident" || tok?.type === "string")) {
-      return expected(ctx, "a character set");
-    }
+    if (word(tok, "default") || !isCharsetNameToken(tok)) return expected(ctx, "a character set");
     ctx.next();
     return tok.type === "string" ? { type: "string", text: tok.value } : { type: "name", text: rawName(tok) };
   };
   const collationValue: ValueReader = (ctx) => {
     eatEquals(ctx);
     const tok = ctx.peek();
-    if (word(tok, "default") || !(tok?.type === "ident" || tok?.type === "qident" || tok?.type === "string")) {
-      return expected(ctx, "a collation");
-    }
+    if (word(tok, "default") || !isCharsetNameToken(tok)) return expected(ctx, "a collation");
     ctx.next();
     return tok.type === "string" ? { type: "string", text: tok.value } : { type: "name", text: rawName(tok) };
   };
@@ -1344,7 +1341,11 @@ export const tableRules = (base: TableBase): TableRules => {
       stats_persistent: ternary,
       row_format: words(["default", "fixed", "dynamic", "compressed", "redundant", "compact"], "a row format"),
       insert_method: words(["no", "first", "last"], "NO, FIRST or LAST"),
-      storage: words(["disk", "memory"], "DISK or MEMORY"),
+      // No `=` here, unlike the other options.
+      storage: (ctx) => {
+        if (!isWord(ctx.peek(), "disk", "memory")) return expected(ctx, "DISK or MEMORY");
+        return { type: "name", text: rawName(ctx.next()!) };
+      },
     };
     const reader = simple[tok.value];
     if (reader !== undefined) {

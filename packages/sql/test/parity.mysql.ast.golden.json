@@ -46131,6 +46131,157 @@
     ]
   },
   {
+    "source": "CREATE TABLE t (a VARCHAR(3) CHARACTER SET `select`)",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "varchar",
+              "args": [
+                "3"
+              ],
+              "charset": "select",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 51
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 51
+              }
+            }
+          }
+        ],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 52
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a VARCHAR(3) CHARACTER SET binary COLLATE binary) CHARSET binary",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "varchar",
+              "args": [
+                "3"
+              ],
+              "charset": "binary",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 49
+                }
+              }
+            },
+            "attributes": [
+              {
+                "kind": "collate",
+                "collation": "binary",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 50
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 64
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 64
+              }
+            }
+          }
+        ],
+        "options": [
+          {
+            "name": "charset",
+            "value": {
+              "type": "name",
+              "text": "binary"
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 66
+              },
+              "end": {
+                "row": 1,
+                "col": 80
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 80
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "CREATE INDEX i ON t (a) ALGORITHM=DEFAULT LOCK=DEFAULT",
     "ast": [
       {

@@ -20,6 +20,9 @@ export const KEYWORDS_BOTH: ReadonlySet<string> = new Set(
   KEYWORDS_84.map(([word]) => word).filter((word) => KEYWORDS_80.some(([other]) => other === word)),
 );
 
+/** Keywords in either version: what a printer backticks where MySQL takes IDENT_sys. */
+export const KEYWORDS_ANY: ReadonlySet<string> = new Set([...KEYWORDS_84, ...KEYWORDS_80].map(([word]) => word));
+
 export interface NotName {
   word: string;
   /** The versions whose servers refuse the word as a name. */

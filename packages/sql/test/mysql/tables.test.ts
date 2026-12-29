@@ -948,6 +948,12 @@ describe("IDENT_sys and ident values", () => {
         { kind: "lock", value: "NONE", quoted: true },
       ],
     });
+    // oracle: options: no reserved word as a character set
+    fails("CREATE TABLE t (a INT) CHARSET select", /Expected a character set/);
+    // oracle: string types: BINARY as a character set and collation
+    expect(tree("CREATE TABLE t (a VARCHAR(3) CHARACTER SET binary COLLATE binary) CHARSET binary")).toBeDefined();
+    // oracle: options: STORAGE takes no =
+    fails("CREATE TABLE t (a INT) STORAGE = DISK", /Expected DISK or MEMORY/);
     // oracle: create index: LOCK takes no reserved word
     fails("CREATE INDEX i ON t (a) LOCK = select", /Expected a lock type/);
     // oracle: options: AUTOEXTEND_SIZE backticked

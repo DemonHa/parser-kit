@@ -12,7 +12,7 @@ import { parenList, parens } from "../../shared/print/docs";
 import { NotPrintableError } from "../../shared/print/errors";
 import { type DefineFamily, defineFamily as defineAnyFamily } from "../../shared/print/registry";
 import type { Expr } from "../grammar";
-import { KEYWORDS_BOTH, NEVER_NAMES } from "../keywords";
+import { KEYWORDS_ANY, NEVER_NAMES } from "../keywords";
 import type {
   ColumnAttribute,
   ColumnDef,
@@ -64,10 +64,11 @@ export const tablesFamily = (base: TablePrintBase) => {
   const qualified = (parts: readonly string[]) => parts.map(name).join(".");
   /** A word an option takes, bare when plain and no reserved word, else backticked. */
   const word = (text: string) => (PLAIN.test(text) && !NEVER_NAMES.has(text.toUpperCase()) ? text : name(text));
-  /** MySQL's IDENT_sys: bare when plain and no keyword, else backticked. */
-  const identSys = (text: string) => (PLAIN.test(text) && !KEYWORDS_BOTH.has(text.toUpperCase()) ? text : name(text));
-  /** A character set or collation name: bare when plain, else a string. */
-  const charset = (text: string) => (PLAIN.test(text) ? text : str(text));
+  /** MySQL's IDENT_sys: bare when plain and a keyword in neither version, else backticked. */
+  const identSys = (text: string) => (PLAIN.test(text) && !KEYWORDS_ANY.has(text.toUpperCase()) ? text : name(text));
+  /** A character set or collation name: bare when plain and no reserved word (BINARY is one), else a string. */
+  const charset = (text: string) =>
+    PLAIN.test(text) && (!NEVER_NAMES.has(text.toUpperCase()) || text.toUpperCase() === "BINARY") ? text : str(text);
 
   // --- types ---
 
