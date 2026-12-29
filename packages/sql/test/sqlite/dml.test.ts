@@ -201,7 +201,7 @@ describe("the SQLite trigger grammar", () => {
     // oracle: body: END in WHERE
     parses(trig("delete from log where end;"));
     // oracle: trigger: a word after END
-    expect(error(trig("select 1;") + " extra").at).toBe("extra");
+    expect(error(`${trig("select 1;")} extra`).at).toBe("extra");
   });
 
   it("refuses what the body grammar refuses", () => {
