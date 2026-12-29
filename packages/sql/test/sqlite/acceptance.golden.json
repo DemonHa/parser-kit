@@ -20169,21 +20169,6 @@
   },
   {
     "kind": "stmt",
-    "sql": "select 1 indexed",
-    "3.55": {
-      "status": "rejected",
-      "message": "near \"indexed\": syntax error",
-      "offset": 9,
-      "statements": 0
-    },
-    "3.39": {
-      "status": "rejected",
-      "message": "near \"indexed\": syntax error",
-      "statements": 0
-    }
-  },
-  {
-    "kind": "stmt",
     "sql": "select 1 as from",
     "3.55": {
       "status": "rejected",
@@ -26536,6 +26521,18 @@
   },
   {
     "kind": "stmt",
+    "sql": "select 1 as indexed",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "select 1 as rows",
     "3.55": {
       "status": "accepted",
@@ -26808,6 +26805,21 @@
     "3.39": {
       "status": "accepted",
       "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "select 1 indexed",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"indexed\": syntax error",
+      "offset": 9,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"indexed\": syntax error",
+      "statements": 0
     }
   },
   {
@@ -27107,6 +27119,21 @@
     "3.39": {
       "status": "invalid",
       "message": "no such table: recursive",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "select * from indexed",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: indexed",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: indexed",
       "statements": 0
     }
   },
@@ -27442,6 +27469,21 @@
   },
   {
     "kind": "stmt",
+    "sql": "select * from indexed.t",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: indexed.t",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: indexed.t",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "select * from rows.t",
     "3.55": {
       "status": "invalid",
@@ -27745,6 +27787,18 @@
   },
   {
     "kind": "stmt",
+    "sql": "select * from t as indexed where 1",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "select * from t as rows where 1",
     "3.55": {
       "status": "accepted",
@@ -28021,6 +28075,21 @@
   },
   {
     "kind": "stmt",
+    "sql": "select * from t indexed where 1",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"where\": syntax error",
+      "offset": 24,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"where\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "select * from t rows where 1",
     "3.55": {
       "status": "accepted",
@@ -28293,6 +28362,21 @@
     "3.39": {
       "status": "accepted",
       "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "select * from (select 1) indexed where 1",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"indexed\": syntax error",
+      "offset": 25,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"indexed\": syntax error",
+      "statements": 0
     }
   },
   {
@@ -28592,6 +28676,21 @@
     "3.39": {
       "status": "invalid",
       "message": "no such table: recursive",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "select * from indexed(1)",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: indexed",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: indexed",
       "statements": 0
     }
   },
@@ -28927,6 +29026,21 @@
   },
   {
     "kind": "stmt",
+    "sql": "select * from t indexed by indexed",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such index: indexed",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such index: indexed",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "select * from t indexed by rows",
     "3.55": {
       "status": "invalid",
@@ -29252,6 +29366,21 @@
     "3.39": {
       "status": "invalid",
       "message": "cannot join using column recursive - column not present in both tables",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "select * from t join u using (indexed)",
+    "3.55": {
+      "status": "invalid",
+      "message": "cannot join using column indexed - column not present in both tables",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "cannot join using column indexed - column not present in both tables",
       "statements": 0
     }
   },
@@ -29587,6 +29716,21 @@
   },
   {
     "kind": "stmt",
+    "sql": "select indexed.* from t",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: indexed",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: indexed",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "select rows.* from t",
     "3.55": {
       "status": "invalid",
@@ -29893,6 +30037,18 @@
   },
   {
     "kind": "stmt",
+    "sql": "with indexed as (select 1) select 1",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "with rows as (select 1) select 1",
     "3.55": {
       "status": "accepted",
@@ -30155,6 +30311,18 @@
   {
     "kind": "stmt",
     "sql": "with c(recursive) as (select 1) select 1",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "with c(indexed) as (select 1) select 1",
     "3.55": {
       "status": "accepted",
       "statements": 1
@@ -30442,6 +30610,21 @@
   },
   {
     "kind": "stmt",
+    "sql": "select 1 from t window indexed as ()",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"as\": syntax error",
+      "offset": 31,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"as\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "select 1 from t window rows as ()",
     "3.55": {
       "status": "accepted",
@@ -30566,6 +30749,291 @@
   {
     "kind": "stmt",
     "sql": "select 1 from t window x_1 as ()",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "select 1 from t window x as (), abort as ()",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "select 1 from t window x as (), key as ()",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "select 1 from t window x as (), replace as ()",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "select 1 from t window x as (), temp as ()",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "select 1 from t window x as (), order as ()",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"order\": syntax error",
+      "offset": 32,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"order\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "select 1 from t window x as (), returning as ()",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"returning\": syntax error",
+      "offset": 32,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"returning\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "select 1 from t window x as (), left as ()",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "select 1 from t window x as (), over as ()",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "select 1 from t window x as (), filter as ()",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "select 1 from t window x as (), window as ()",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "select 1 from t window x as (), recursive as ()",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "select 1 from t window x as (), indexed as ()",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "select 1 from t window x as (), rows as ()",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "select 1 from t window x as (), partition as ()",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "select 1 from t window x as (), Order as ()",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"Order\": syntax error",
+      "offset": 32,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"Order\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "select 1 from t window x as (), Key as ()",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "select 1 from t window x as (), \"a\"\"b\" as ()",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "select 1 from t window x as (), `a``b` as ()",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "select 1 from t window x as (), [a\"b'c] as ()",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "select 1 from t window x as (), 'a''b' as ()",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "select 1 from t window x as (), \"1x\" as ()",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "select 1 from t window x as (), _1 as ()",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "select 1 from t window x as (), x_1 as ()",
     "3.55": {
       "status": "accepted",
       "statements": 1
@@ -30714,6 +31182,21 @@
     "3.39": {
       "status": "accepted",
       "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "select count(*) over indexed from t window indexed as ()",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"indexed\": syntax error",
+      "offset": 21,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"indexed\": syntax error",
+      "statements": 0
     }
   },
   {
@@ -31013,6 +31496,21 @@
     "3.39": {
       "status": "invalid",
       "message": "no such window: recursive",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "select count(*) over (indexed) from t",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such window: indexed",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such window: indexed",
       "statements": 0
     }
   },
@@ -31321,6 +31819,18 @@
   },
   {
     "kind": "stmt",
+    "sql": "create view indexed as select 1",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "create view rows as select 1",
     "3.55": {
       "status": "accepted",
@@ -31583,6 +32093,18 @@
   {
     "kind": "stmt",
     "sql": "create view z(recursive) as select 1",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create view z(indexed) as select 1",
     "3.55": {
       "status": "accepted",
       "statements": 1
@@ -31889,6 +32411,21 @@
     "3.39": {
       "status": "invalid",
       "message": "no such view: recursive",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "drop view indexed",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such view: indexed",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such view: indexed",
       "statements": 0
     }
   },

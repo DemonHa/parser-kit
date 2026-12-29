@@ -542,9 +542,14 @@ export const buildQueries = (kit: QueryKit): Queries => {
     return { kind: "windowName", name: nm(ctx, "window", "a window name") };
   };
 
-  const namedWindow = (ctx: Ctx): NamedWindow => {
+  /**
+   * A WINDOW-clause definition, its name in `position`: SQLite's tokenizer
+   * decides only the word right after WINDOW (`window`); a later name is an
+   * `nm` (`column`).
+   */
+  const namedWindow = (ctx: Ctx, position: "window" | "column"): NamedWindow => {
     const start = ctx.position();
-    const name = nm(ctx, "window", "a window name");
+    const name = nm(ctx, position, "a window name");
     expectWord(ctx, "as");
     const specStart = ctx.position();
     expectPunc(ctx, "(");
@@ -614,8 +619,8 @@ export const buildQueries = (kit: QueryKit): Queries => {
     let windows: NamedWindow[] | undefined;
     if (isWord(ctx.peek(), "window") && windowKeyword(ctx)) {
       ctx.next();
-      windows = [namedWindow(ctx)];
-      while (eatPunc(ctx, ",")) windows.push(namedWindow(ctx));
+      windows = [namedWindow(ctx, "window")];
+      while (eatPunc(ctx, ",")) windows.push(namedWindow(ctx, "column"));
     }
     const body: Select = {
       kind: "select",

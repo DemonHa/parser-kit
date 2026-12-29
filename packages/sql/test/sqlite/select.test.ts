@@ -405,6 +405,17 @@ describe("the SQLite query grammar", () => {
       parses("select count(*) /*c*/ over (order by a) from t");
     });
 
+    it("reads a later WINDOW-clause name as a plain name: the tokenizer decides only the first", () => {
+      // oracle: query name probe: later window, filter
+      expect(tree("select 1 from t window x as (), filter as ()")).toMatchObject({
+        query: { body: { windows: [{ name: { name: "x" } }, { name: { name: "filter" } }] } },
+      });
+      // oracle: query name probe: later window, indexed
+      parses("select 1 from t window x as (), indexed as ()");
+      // oracle: query name probe: window, filter
+      expect(error("select 1 from t window filter as ()").at).toBe("filter as ()");
+    });
+
     it("refuses WINDOW before a name and AS in any name slot, as SQLite's tokenizer does", () => {
       // oracle: window word: WINDOW in a type before a name and AS
       expect(error("create table z(a int window x as (1))").at).toBe("window x as (1))");

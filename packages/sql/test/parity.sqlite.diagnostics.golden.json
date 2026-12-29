@@ -9152,19 +9152,6 @@
     "ast": null
   },
   {
-    "source": "select 1 indexed",
-    "errors": [
-      {
-        "message": "Expected the end of the statement but found \"indexed\" (1:9)",
-        "end": {
-          "row": 1,
-          "col": 16
-        }
-      }
-    ],
-    "ast": null
-  },
-  {
     "source": "select 1 as from",
     "errors": [
       {
@@ -11843,6 +11830,19 @@
     "ast": null
   },
   {
+    "source": "select 1 indexed",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"indexed\" (1:9)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
     "source": "select 1 Order",
     "errors": [
       {
@@ -12012,6 +12012,19 @@
     "ast": null
   },
   {
+    "source": "select * from t indexed where 1",
+    "errors": [
+      {
+        "message": "Expected BY but found \"where\" (1:24)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
     "source": "select * from t Order where 1",
     "errors": [
       {
@@ -12058,6 +12071,19 @@
         "end": {
           "row": 1,
           "col": 35
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from (select 1) indexed where 1",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"indexed\" (1:25)",
+        "end": {
+          "row": 1,
+          "col": 32
         }
       }
     ],
@@ -12363,6 +12389,19 @@
     "ast": null
   },
   {
+    "source": "select 1 from t window indexed as ()",
+    "errors": [
+      {
+        "message": "Expected BY but found \"as\" (1:31)",
+        "end": {
+          "row": 1,
+          "col": 33
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
     "source": "select 1 from t window Order as ()",
     "errors": [
       {
@@ -12370,6 +12409,45 @@
         "end": {
           "row": 1,
           "col": 31
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 from t window x as (), order as ()",
+    "errors": [
+      {
+        "message": "Expected a window name but found \"order\" (1:32)",
+        "end": {
+          "row": 1,
+          "col": 37
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 from t window x as (), returning as ()",
+    "errors": [
+      {
+        "message": "Expected a window name but found \"returning\" (1:32)",
+        "end": {
+          "row": 1,
+          "col": 41
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 from t window x as (), Order as ()",
+    "errors": [
+      {
+        "message": "Expected a window name but found \"order\" (1:32)",
+        "end": {
+          "row": 1,
+          "col": 37
         }
       }
     ],
@@ -12409,6 +12487,19 @@
         "end": {
           "row": 1,
           "col": 27
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select count(*) over indexed from t window indexed as ()",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"indexed\" (1:21)",
+        "end": {
+          "row": 1,
+          "col": 28
         }
       }
     ],

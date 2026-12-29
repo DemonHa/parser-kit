@@ -261,7 +261,7 @@ export const REFUSED = {
       VALUES WHEN WHERE
     `),
   },
-  /** As a window name, in WINDOW or after OVER (`select 1 from t window <word> as ()`). */
+  /** As the first window name of a WINDOW clause, or one after OVER, where the tokenizer decides (`select 1 from t window <word> as ()`); a later name reads `column`. */
   window: {
     "3.55": words(`
       ADD ALL ALTER AND AS AUTOINCREMENT BETWEEN CASE CHECK COLLATE COMMIT CONSTRAINT CREATE DEFAULT

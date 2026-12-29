@@ -248,7 +248,9 @@ export const buildQueryPrinter = (docs: QueryDocs): QueryPrinter => {
     }
     if (s.having !== undefined) parts.push(clause("HAVING", expr(s.having)));
     if (windows.length > 0) {
-      parts.push(clause("WINDOW", commaList(windows.map((w) => [name(w.name, "window"), " AS ", windowSpec(w.spec)]))));
+      // The tokenizer decides only the name right after WINDOW; a later one is a plain name.
+      const defs = windows.map((w, i) => [name(w.name, i === 0 ? "window" : "column"), " AS ", windowSpec(w.spec)]);
+      parts.push(clause("WINDOW", commaList(defs)));
     }
     return group(join(line, parts));
   };

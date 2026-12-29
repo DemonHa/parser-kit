@@ -108,6 +108,10 @@ describe("the SQLite query printer", () => {
       "WITH c AS NOT MATERIALIZED (SELECT 1) SELECT * FROM c",
     );
     expect(print(parse("select * from (t)"))).toBe("SELECT * FROM (t)");
+    // A later WINDOW name is a plain name: `filter` there prints bare.
+    expect(print(parse("select 1 from t window x as (), filter as ()"))).toBe(
+      "SELECT 1 FROM t WINDOW x AS (), filter AS ()",
+    );
     // RECURSIVE is a keyword only right after WITH: a later CTE named `recursive` prints bare.
     expect(print(parse("with a as (select 1), recursive as (select 1) select 1"))).toBe(
       "WITH a AS (SELECT 1), recursive AS (SELECT 1) SELECT 1",

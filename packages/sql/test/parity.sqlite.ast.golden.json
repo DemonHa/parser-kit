@@ -120971,6 +120971,83 @@
     ]
   },
   {
+    "source": "select 1 as indexed",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 8
+                    }
+                  }
+                },
+                "alias": {
+                  "name": "indexed",
+                  "as": true
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 19
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 19
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 19
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 19
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "select 1 as rows",
     "ast": [
       {
@@ -124046,6 +124123,109 @@
     ]
   },
   {
+    "source": "select * from indexed",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "star",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "from": {
+              "items": [
+                {
+                  "ref": {
+                    "kind": "table",
+                    "name": {
+                      "parts": [
+                        "indexed"
+                      ]
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 14
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 21
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 14
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 21
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 21
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 21
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "select * from rows",
     "ast": [
       {
@@ -126021,6 +126201,110 @@
           "end": {
             "row": 1,
             "col": 25
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "select * from indexed.t",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "star",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "from": {
+              "items": [
+                {
+                  "ref": {
+                    "kind": "table",
+                    "name": {
+                      "parts": [
+                        "indexed",
+                        "t"
+                      ]
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 14
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 23
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 14
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 23
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 23
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 23
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 23
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 23
           }
         }
       }
@@ -128170,6 +128454,127 @@
           "end": {
             "row": 1,
             "col": 36
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "select * from t as indexed where 1",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "star",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "from": {
+              "items": [
+                {
+                  "ref": {
+                    "kind": "table",
+                    "name": {
+                      "parts": [
+                        "t"
+                      ]
+                    },
+                    "alias": {
+                      "name": "indexed",
+                      "as": true
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 14
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 26
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 14
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 26
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 26
+                }
+              }
+            },
+            "where": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 33
+                },
+                "end": {
+                  "row": 1,
+                  "col": 34
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 34
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 34
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 34
           }
         }
       }
@@ -135692,6 +136097,125 @@
     ]
   },
   {
+    "source": "select * from indexed(1)",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "star",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "from": {
+              "items": [
+                {
+                  "ref": {
+                    "kind": "function",
+                    "name": {
+                      "parts": [
+                        "indexed"
+                      ]
+                    },
+                    "args": [
+                      {
+                        "kind": "number",
+                        "raw": "1",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 22
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 23
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 14
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 24
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 14
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 24
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 24
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 24
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 24
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 24
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "select * from rows(1)",
     "ast": [
       {
@@ -137863,6 +138387,114 @@
           "end": {
             "row": 1,
             "col": 36
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "select * from t indexed by indexed",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "star",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "from": {
+              "items": [
+                {
+                  "ref": {
+                    "kind": "table",
+                    "name": {
+                      "parts": [
+                        "t"
+                      ]
+                    },
+                    "indexed": {
+                      "by": {
+                        "name": "indexed"
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 14
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 34
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 14
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 34
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 34
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 34
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 34
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 34
           }
         }
       }
@@ -140226,6 +140858,148 @@
           "end": {
             "row": 1,
             "col": 40
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "select * from t join u using (indexed)",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "star",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "from": {
+              "items": [
+                {
+                  "ref": {
+                    "kind": "table",
+                    "name": {
+                      "parts": [
+                        "t"
+                      ]
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 14
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 15
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 14
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 15
+                    }
+                  }
+                },
+                {
+                  "join": {
+                    "kind": "join",
+                    "words": []
+                  },
+                  "ref": {
+                    "kind": "table",
+                    "name": {
+                      "parts": [
+                        "u"
+                      ]
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 21
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 22
+                      }
+                    }
+                  },
+                  "using": [
+                    {
+                      "name": "indexed"
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 21
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 38
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 38
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 38
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 38
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 38
           }
         }
       }
@@ -142611,6 +143385,112 @@
     ]
   },
   {
+    "source": "select indexed.* from t",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "tableStar",
+                "table": {
+                  "name": "indexed"
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 16
+                  }
+                }
+              }
+            ],
+            "from": {
+              "items": [
+                {
+                  "ref": {
+                    "kind": "table",
+                    "name": {
+                      "parts": [
+                        "t"
+                      ]
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 22
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 23
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 22
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 23
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 22
+                },
+                "end": {
+                  "row": 1,
+                  "col": 23
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 23
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 23
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 23
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "select rows.* from t",
     "ast": [
       {
@@ -144926,6 +145806,163 @@
           "end": {
             "row": 1,
             "col": 34
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "with indexed as (select 1) select 1",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "with": {
+            "ctes": [
+              {
+                "name": {
+                  "name": "indexed"
+                },
+                "query": {
+                  "kind": "query",
+                  "body": {
+                    "kind": "select",
+                    "items": [
+                      {
+                        "kind": "expr",
+                        "expr": {
+                          "kind": "number",
+                          "raw": "1",
+                          "span": {
+                            "start": {
+                              "row": 1,
+                              "col": 24
+                            },
+                            "end": {
+                              "row": 1,
+                              "col": 25
+                            }
+                          }
+                        },
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 24
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 25
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 17
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 25
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 17
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 25
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 26
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 26
+              }
+            }
+          },
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 34
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 35
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 34
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 35
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 27
+              },
+              "end": {
+                "row": 1,
+                "col": 35
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 35
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 35
           }
         }
       }
@@ -147959,6 +148996,168 @@
           "end": {
             "row": 1,
             "col": 40
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "with c(indexed) as (select 1) select 1",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "with": {
+            "ctes": [
+              {
+                "name": {
+                  "name": "c"
+                },
+                "columns": [
+                  {
+                    "name": "indexed"
+                  }
+                ],
+                "query": {
+                  "kind": "query",
+                  "body": {
+                    "kind": "select",
+                    "items": [
+                      {
+                        "kind": "expr",
+                        "expr": {
+                          "kind": "number",
+                          "raw": "1",
+                          "span": {
+                            "start": {
+                              "row": 1,
+                              "col": 27
+                            },
+                            "end": {
+                              "row": 1,
+                              "col": 28
+                            }
+                          }
+                        },
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 27
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 28
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 20
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 28
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 20
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 28
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 29
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 29
+              }
+            }
+          },
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 37
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 38
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 37
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 38
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 30
+              },
+              "end": {
+                "row": 1,
+                "col": 38
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 38
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 38
           }
         }
       }
@@ -152241,6 +153440,3511 @@
     ]
   },
   {
+    "source": "select 1 from t window x as (), abort as ()",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "from": {
+              "items": [
+                {
+                  "ref": {
+                    "kind": "table",
+                    "name": {
+                      "parts": [
+                        "t"
+                      ]
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 14
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 15
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 14
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 15
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            },
+            "windows": [
+              {
+                "name": {
+                  "name": "x"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 28
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 30
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 23
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 30
+                  }
+                }
+              },
+              {
+                "name": {
+                  "name": "abort"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 41
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 43
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 32
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 43
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 43
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 43
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 43
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "select 1 from t window x as (), key as ()",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "from": {
+              "items": [
+                {
+                  "ref": {
+                    "kind": "table",
+                    "name": {
+                      "parts": [
+                        "t"
+                      ]
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 14
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 15
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 14
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 15
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            },
+            "windows": [
+              {
+                "name": {
+                  "name": "x"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 28
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 30
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 23
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 30
+                  }
+                }
+              },
+              {
+                "name": {
+                  "name": "key"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 39
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 41
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 32
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 41
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 41
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 41
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 41
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "select 1 from t window x as (), replace as ()",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "from": {
+              "items": [
+                {
+                  "ref": {
+                    "kind": "table",
+                    "name": {
+                      "parts": [
+                        "t"
+                      ]
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 14
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 15
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 14
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 15
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            },
+            "windows": [
+              {
+                "name": {
+                  "name": "x"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 28
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 30
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 23
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 30
+                  }
+                }
+              },
+              {
+                "name": {
+                  "name": "replace"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 43
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 45
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 32
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 45
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 45
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 45
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 45
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "select 1 from t window x as (), temp as ()",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "from": {
+              "items": [
+                {
+                  "ref": {
+                    "kind": "table",
+                    "name": {
+                      "parts": [
+                        "t"
+                      ]
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 14
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 15
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 14
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 15
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            },
+            "windows": [
+              {
+                "name": {
+                  "name": "x"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 28
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 30
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 23
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 30
+                  }
+                }
+              },
+              {
+                "name": {
+                  "name": "temp"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 40
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 42
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 32
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 42
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 42
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 42
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 42
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "select 1 from t window x as (), left as ()",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "from": {
+              "items": [
+                {
+                  "ref": {
+                    "kind": "table",
+                    "name": {
+                      "parts": [
+                        "t"
+                      ]
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 14
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 15
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 14
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 15
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            },
+            "windows": [
+              {
+                "name": {
+                  "name": "x"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 28
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 30
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 23
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 30
+                  }
+                }
+              },
+              {
+                "name": {
+                  "name": "left"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 40
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 42
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 32
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 42
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 42
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 42
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 42
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "select 1 from t window x as (), over as ()",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "from": {
+              "items": [
+                {
+                  "ref": {
+                    "kind": "table",
+                    "name": {
+                      "parts": [
+                        "t"
+                      ]
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 14
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 15
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 14
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 15
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            },
+            "windows": [
+              {
+                "name": {
+                  "name": "x"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 28
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 30
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 23
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 30
+                  }
+                }
+              },
+              {
+                "name": {
+                  "name": "over"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 40
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 42
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 32
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 42
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 42
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 42
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 42
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "select 1 from t window x as (), filter as ()",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "from": {
+              "items": [
+                {
+                  "ref": {
+                    "kind": "table",
+                    "name": {
+                      "parts": [
+                        "t"
+                      ]
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 14
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 15
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 14
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 15
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            },
+            "windows": [
+              {
+                "name": {
+                  "name": "x"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 28
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 30
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 23
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 30
+                  }
+                }
+              },
+              {
+                "name": {
+                  "name": "filter"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 42
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 44
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 32
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 44
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 44
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 44
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 44
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "select 1 from t window x as (), window as ()",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "from": {
+              "items": [
+                {
+                  "ref": {
+                    "kind": "table",
+                    "name": {
+                      "parts": [
+                        "t"
+                      ]
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 14
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 15
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 14
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 15
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            },
+            "windows": [
+              {
+                "name": {
+                  "name": "x"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 28
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 30
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 23
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 30
+                  }
+                }
+              },
+              {
+                "name": {
+                  "name": "window"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 42
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 44
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 32
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 44
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 44
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 44
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 44
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "select 1 from t window x as (), recursive as ()",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "from": {
+              "items": [
+                {
+                  "ref": {
+                    "kind": "table",
+                    "name": {
+                      "parts": [
+                        "t"
+                      ]
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 14
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 15
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 14
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 15
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            },
+            "windows": [
+              {
+                "name": {
+                  "name": "x"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 28
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 30
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 23
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 30
+                  }
+                }
+              },
+              {
+                "name": {
+                  "name": "recursive"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 45
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 47
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 32
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 47
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 47
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 47
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 47
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "select 1 from t window x as (), indexed as ()",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "from": {
+              "items": [
+                {
+                  "ref": {
+                    "kind": "table",
+                    "name": {
+                      "parts": [
+                        "t"
+                      ]
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 14
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 15
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 14
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 15
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            },
+            "windows": [
+              {
+                "name": {
+                  "name": "x"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 28
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 30
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 23
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 30
+                  }
+                }
+              },
+              {
+                "name": {
+                  "name": "indexed"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 43
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 45
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 32
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 45
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 45
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 45
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 45
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "select 1 from t window x as (), rows as ()",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "from": {
+              "items": [
+                {
+                  "ref": {
+                    "kind": "table",
+                    "name": {
+                      "parts": [
+                        "t"
+                      ]
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 14
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 15
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 14
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 15
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            },
+            "windows": [
+              {
+                "name": {
+                  "name": "x"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 28
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 30
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 23
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 30
+                  }
+                }
+              },
+              {
+                "name": {
+                  "name": "rows"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 40
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 42
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 32
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 42
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 42
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 42
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 42
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "select 1 from t window x as (), partition as ()",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "from": {
+              "items": [
+                {
+                  "ref": {
+                    "kind": "table",
+                    "name": {
+                      "parts": [
+                        "t"
+                      ]
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 14
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 15
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 14
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 15
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            },
+            "windows": [
+              {
+                "name": {
+                  "name": "x"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 28
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 30
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 23
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 30
+                  }
+                }
+              },
+              {
+                "name": {
+                  "name": "partition"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 45
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 47
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 32
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 47
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 47
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 47
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 47
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "select 1 from t window x as (), Key as ()",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "from": {
+              "items": [
+                {
+                  "ref": {
+                    "kind": "table",
+                    "name": {
+                      "parts": [
+                        "t"
+                      ]
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 14
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 15
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 14
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 15
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            },
+            "windows": [
+              {
+                "name": {
+                  "name": "x"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 28
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 30
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 23
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 30
+                  }
+                }
+              },
+              {
+                "name": {
+                  "name": "Key"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 39
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 41
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 32
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 41
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 41
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 41
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 41
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "select 1 from t window x as (), \"a\"\"b\" as ()",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "from": {
+              "items": [
+                {
+                  "ref": {
+                    "kind": "table",
+                    "name": {
+                      "parts": [
+                        "t"
+                      ]
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 14
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 15
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 14
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 15
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            },
+            "windows": [
+              {
+                "name": {
+                  "name": "x"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 28
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 30
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 23
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 30
+                  }
+                }
+              },
+              {
+                "name": {
+                  "name": "a\"b",
+                  "quote": "\""
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 42
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 44
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 32
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 44
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 44
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 44
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 44
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "select 1 from t window x as (), `a``b` as ()",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "from": {
+              "items": [
+                {
+                  "ref": {
+                    "kind": "table",
+                    "name": {
+                      "parts": [
+                        "t"
+                      ]
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 14
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 15
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 14
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 15
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            },
+            "windows": [
+              {
+                "name": {
+                  "name": "x"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 28
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 30
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 23
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 30
+                  }
+                }
+              },
+              {
+                "name": {
+                  "name": "a`b",
+                  "quote": "`"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 42
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 44
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 32
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 44
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 44
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 44
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 44
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "select 1 from t window x as (), [a\"b'c] as ()",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "from": {
+              "items": [
+                {
+                  "ref": {
+                    "kind": "table",
+                    "name": {
+                      "parts": [
+                        "t"
+                      ]
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 14
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 15
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 14
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 15
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            },
+            "windows": [
+              {
+                "name": {
+                  "name": "x"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 28
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 30
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 23
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 30
+                  }
+                }
+              },
+              {
+                "name": {
+                  "name": "a\"b'c",
+                  "quote": "["
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 43
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 45
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 32
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 45
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 45
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 45
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 45
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "select 1 from t window x as (), 'a''b' as ()",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "from": {
+              "items": [
+                {
+                  "ref": {
+                    "kind": "table",
+                    "name": {
+                      "parts": [
+                        "t"
+                      ]
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 14
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 15
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 14
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 15
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            },
+            "windows": [
+              {
+                "name": {
+                  "name": "x"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 28
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 30
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 23
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 30
+                  }
+                }
+              },
+              {
+                "name": {
+                  "name": "a'b",
+                  "quote": "'"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 42
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 44
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 32
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 44
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 44
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 44
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 44
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "select 1 from t window x as (), \"1x\" as ()",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "from": {
+              "items": [
+                {
+                  "ref": {
+                    "kind": "table",
+                    "name": {
+                      "parts": [
+                        "t"
+                      ]
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 14
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 15
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 14
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 15
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            },
+            "windows": [
+              {
+                "name": {
+                  "name": "x"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 28
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 30
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 23
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 30
+                  }
+                }
+              },
+              {
+                "name": {
+                  "name": "1x",
+                  "quote": "\""
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 40
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 42
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 32
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 42
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 42
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 42
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 42
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "select 1 from t window x as (), _1 as ()",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "from": {
+              "items": [
+                {
+                  "ref": {
+                    "kind": "table",
+                    "name": {
+                      "parts": [
+                        "t"
+                      ]
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 14
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 15
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 14
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 15
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            },
+            "windows": [
+              {
+                "name": {
+                  "name": "x"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 28
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 30
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 23
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 30
+                  }
+                }
+              },
+              {
+                "name": {
+                  "name": "_1"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 38
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 40
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 32
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 40
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 40
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 40
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 40
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "select 1 from t window x as (), x_1 as ()",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "from": {
+              "items": [
+                {
+                  "ref": {
+                    "kind": "table",
+                    "name": {
+                      "parts": [
+                        "t"
+                      ]
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 14
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 15
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 14
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 15
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            },
+            "windows": [
+              {
+                "name": {
+                  "name": "x"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 28
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 30
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 23
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 30
+                  }
+                }
+              },
+              {
+                "name": {
+                  "name": "x_1"
+                },
+                "spec": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 39
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 41
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 32
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 41
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 41
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 41
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 41
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "select count(*) over abort from t window abort as ()",
     "ast": [
       {
@@ -156256,6 +160960,141 @@
     ]
   },
   {
+    "source": "select count(*) over (indexed) from t",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "call",
+                  "name": "count",
+                  "args": [],
+                  "star": true,
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 30
+                    }
+                  },
+                  "over": {
+                    "kind": "windowSpec",
+                    "base": {
+                      "name": "indexed"
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 21
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 30
+                      }
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 30
+                  }
+                }
+              }
+            ],
+            "from": {
+              "items": [
+                {
+                  "ref": {
+                    "kind": "table",
+                    "name": {
+                      "parts": [
+                        "t"
+                      ]
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 36
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 37
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 36
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 37
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 36
+                },
+                "end": {
+                  "row": 1,
+                  "col": 37
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 37
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 37
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 37
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "select count(*) over (Key) from t",
     "ast": [
       {
@@ -158043,6 +162882,84 @@
     ]
   },
   {
+    "source": "create view indexed as select 1",
+    "ast": [
+      {
+        "kind": "createView",
+        "name": {
+          "parts": [
+            "indexed"
+          ]
+        },
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 30
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 31
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 30
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 31
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 23
+              },
+              "end": {
+                "row": 1,
+                "col": 31
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 23
+            },
+            "end": {
+              "row": 1,
+              "col": 31
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 31
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "create view rows as select 1",
     "ast": [
       {
@@ -159585,6 +164502,89 @@
     ]
   },
   {
+    "source": "create view z(indexed) as select 1",
+    "ast": [
+      {
+        "kind": "createView",
+        "name": {
+          "parts": [
+            "z"
+          ]
+        },
+        "columns": [
+          {
+            "name": "indexed"
+          }
+        ],
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 33
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 34
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 33
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 26
+              },
+              "end": {
+                "row": 1,
+                "col": 34
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 26
+            },
+            "end": {
+              "row": 1,
+              "col": 34
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 34
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "create view z(rows) as select 1",
     "ast": [
       {
@@ -160621,6 +165621,29 @@
           "end": {
             "row": 1,
             "col": 19
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "drop view indexed",
+    "ast": [
+      {
+        "kind": "dropView",
+        "name": {
+          "parts": [
+            "indexed"
+          ]
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 17
           }
         }
       }
