@@ -248,6 +248,16 @@ describe("parseScript (the script root)", () => {
     expect(kinds("\v \vselect 1;")).toEqual(["select"]);
   });
 
+  it("refuses a statement that runs over a `#` line the CLI drops, since the CLI splits the text there", () => {
+    // complete.c reads `\v` as "other", so it sees no trigger and ends the statement at `select 1;`.
+    const text = "create \vtrigger t after insert on x begin select 1;\n# c\nend;\n";
+    expect(() => items(text)).toThrow("a statement can't run over a sqlite3 CLI line (2:0)");
+    expect(diagnose(`${text}select 2;`)).toEqual({
+      items: ["select"],
+      errors: ["a statement can't run over a sqlite3 CLI line (2:0)"],
+    });
+  });
+
   it("reads a trigger's body to its END", () => {
     expect(kinds("create trigger z after insert on t begin select 1; select 2; end; select 3;")).toEqual([
       "createTrigger",

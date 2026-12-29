@@ -1013,7 +1013,19 @@ const buildGrammar = (): SqliteGrammar => {
               continue;
             }
             start = offsetOf(first, first.position.start);
-            out.push(oneStatement(ctx));
+            const stmt = oneStatement(ctx);
+            // A `#` line the CLI drops inside the statement: the CLI split the text before it (complete.c can
+            // miss a trigger, `create \vtrigger …`), so the statement never reaches SQLite whole. The
+            // statement is read; the error is reported and reading goes on after it.
+            const end = offsetOf(first, stmt.span.end) ?? 0;
+            const inside = scriptScanOf(first)?.lines.find((line) => line.start > (start ?? 0) && line.start < end);
+            if (inside !== undefined) {
+              const at = { row: inside.row, col: 0 };
+              const error = new ParseError("a statement can't run over a sqlite3 CLI line", at, at);
+              if (!ctx.report(error)) throw error;
+              continue;
+            }
+            out.push(stmt);
           } catch (error) {
             if (!(error instanceof ParseError) || !ctx.report(error)) throw error;
             skipStatement(ctx, start, error);
