@@ -953,8 +953,8 @@ internals and grammar-authoring gotchas.
     `FILLFACTOR = n` and five bare names, any other being 153) and folds
     into the list. The parser makes some of
     the servers' checks (`parserCheck` rows: 117, 142, 152, 173, 193, 319,
-    4145, and a few more; select.ts adds 111, 141, 153, 166, 194, 195, 321,
-    324, 1018, 1062, 4103, 4122 and 10741), and leaves the rest to them as
+    4145, and a few more; select.ts adds 111, 141, 153, 166, 194, 195, 320, 321,
+    324, 480, 1003, 1018, 1062, 4103, 4122 and 10741), and leaves the rest to them as
     `invalid`.
     Graph tables, FileTables, XML / spatial / full-text indexes, SWITCH,
     REBUILD and ALTER INDEX croak "… not supported yet"; DROP TABLE and

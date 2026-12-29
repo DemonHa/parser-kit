@@ -48032,6 +48032,120 @@
   },
   {
     "kind": "stmt",
+    "sql": "DECLARE @p int;\nSELECT a FROM t OPTION (OPTIMIZE FOR (@p = -(1)))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @p int;\nSELECT a FROM t OPTION (OPTIMIZE FOR (@p = +1))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @p int;\nSELECT a FROM t OPTION (OPTIMIZE FOR (@p = - 1))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @p money;\nSELECT a FROM t OPTION (OPTIMIZE FOR (@p = -$1))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @p date;\nSELECT a FROM t OPTION (OPTIMIZE FOR (@p = {d '2020-01-01'}))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @p varbinary(9);\nSELECT a FROM t OPTION (OPTIMIZE FOR (@p = 0x01))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "SELECT * FROM OPENQUERY(srv, ('SELECT 1'))",
     "modes": [
       "DEFAULT"

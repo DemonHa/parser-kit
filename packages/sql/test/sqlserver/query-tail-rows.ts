@@ -862,6 +862,18 @@ const PARENTHESISED: StmtRow[] = [
   no("SELECT a FROM t OPTION (OPTIMIZE FOR (@p = (1)))", "literal: an OPTIMIZE FOR value in parentheses", {
     declare: "@p int",
   }),
+  no("SELECT a FROM t OPTION (OPTIMIZE FOR (@p = -(1)))", "literal: a signed OPTIMIZE FOR value in parentheses", {
+    declare: "@p int",
+  }),
+  no("SELECT a FROM t OPTION (OPTIMIZE FOR (@p = +1))", "option: OPTIMIZE FOR a plus sign", { declare: "@p int" }),
+  ok("SELECT a FROM t OPTION (OPTIMIZE FOR (@p = - 1))", "option: OPTIMIZE FOR a spaced minus", { declare: "@p int" }),
+  ok("SELECT a FROM t OPTION (OPTIMIZE FOR (@p = -$1))", "option: OPTIMIZE FOR signed money", { declare: "@p money" }),
+  ok("SELECT a FROM t OPTION (OPTIMIZE FOR (@p = {d '2020-01-01'}))", "option: OPTIMIZE FOR an ODBC literal", {
+    declare: "@p date",
+  }),
+  ok("SELECT a FROM t OPTION (OPTIMIZE FOR (@p = 0x01))", "option: OPTIMIZE FOR binary", {
+    declare: "@p varbinary(9)",
+  }),
   no("SELECT * FROM OPENQUERY(srv, ('SELECT 1'))", "literal: OPENQUERY's query in parentheses"),
   no("SELECT * FROM OPENROWSET(('SQLNCLI'), 'x', 'SELECT 1') r", "literal: OPENROWSET's provider in parentheses"),
   no("SELECT * FROM OPENROWSET(BULK 'f', FIRSTROW = (2), FORMATFILE = 'x') r", "literal: a BULK option in parentheses"),

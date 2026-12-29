@@ -133318,6 +133318,399 @@
     ]
   },
   {
+    "source": "SELECT a FROM t OPTION (OPTIMIZE FOR (@p = - 1))",
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "name",
+              "parts": [
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "from": [
+          {
+            "kind": "table",
+            "name": [
+              "t"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 15
+              }
+            }
+          }
+        ],
+        "option": [
+          {
+            "hint": "optimize for",
+            "variables": [
+              {
+                "name": "@p",
+                "value": {
+                  "kind": "unary",
+                  "op": "-",
+                  "operand": {
+                    "kind": "number",
+                    "raw": "1",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 45
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 46
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 43
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 46
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 48
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT a FROM t OPTION (OPTIMIZE FOR (@p = -$1))",
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "name",
+              "parts": [
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "from": [
+          {
+            "kind": "table",
+            "name": [
+              "t"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 15
+              }
+            }
+          }
+        ],
+        "option": [
+          {
+            "hint": "optimize for",
+            "variables": [
+              {
+                "name": "@p",
+                "value": {
+                  "kind": "unary",
+                  "op": "-",
+                  "operand": {
+                    "kind": "money",
+                    "raw": "$1",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 44
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 46
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 43
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 46
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 48
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT a FROM t OPTION (OPTIMIZE FOR (@p = {d '2020-01-01'}))",
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "name",
+              "parts": [
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "from": [
+          {
+            "kind": "table",
+            "name": [
+              "t"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 15
+              }
+            }
+          }
+        ],
+        "option": [
+          {
+            "hint": "optimize for",
+            "variables": [
+              {
+                "name": "@p",
+                "value": {
+                  "kind": "odbcLiteral",
+                  "type": "d",
+                  "value": "2020-01-01",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 43
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 59
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 61
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT a FROM t OPTION (OPTIMIZE FOR (@p = 0x01))",
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "name",
+              "parts": [
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "from": [
+          {
+            "kind": "table",
+            "name": [
+              "t"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 15
+              }
+            }
+          }
+        ],
+        "option": [
+          {
+            "hint": "optimize for",
+            "variables": [
+              {
+                "name": "@p",
+                "value": {
+                  "kind": "hex",
+                  "value": "01",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 43
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 47
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 49
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "SELECT * FROM OPENROWSET(BULK ('f'), SINGLE_BLOB) r",
     "ast": [
       {

@@ -1888,17 +1888,17 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
   const HINT_NUMBERS: ReadonlySet<string> = new Set(["fast", "maxdop", "maxrecursion", "querytraceon"]);
 
   /** An OPTIMIZE FOR value: a literal, a signed number or NULL (a variable is 320, an expression 102). */
-  const optimizeValue = (ctx: Ctx): Expr =>
-    literal(
+  const optimizeValue = (ctx: Ctx): Expr => {
+    // 102 on the servers: `-(1)` (the scalar reader would drop the parentheses) and a plus sign.
+    if (isOp(ctx.peek(), "-") && isPunc(ctx.peekAhead(1), "(")) return expected(ctx, "a literal");
+    return literal(
       ctx,
       (e) =>
         (POINT_KINDS.has(e.kind) && e.kind !== "variable") ||
-        e.kind === "null" ||
-        (e.kind === "unary" &&
-          (e.op === "-" || e.op === "+") &&
-          (e.operand.kind === "number" || e.operand.kind === "money")),
+        (e.kind === "unary" && e.op === "-" && (e.operand.kind === "number" || e.operand.kind === "money")),
       "a literal",
     );
+  };
 
   const queryHint = (ctx: Ctx): QueryHint => {
     const tok = ctx.peek();
