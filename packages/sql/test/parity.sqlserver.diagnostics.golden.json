@@ -3344,65 +3344,65 @@
     "ast": []
   },
   {
-    "source": "SELECT * FROM t PIVOT (SUM(a) FOR b IN ([1])) p",
+    "source": "SELECT * FROM t PIVOT (SUM(a) FOR b IN ([1]))",
     "errors": [
       {
-        "message": "PIVOT is not supported yet (1:16)",
+        "message": "Expected an alias for the PIVOT but found end of input (1:45)",
         "end": {
           "row": 1,
-          "col": 21
+          "col": 45
         }
       }
     ],
     "ast": []
   },
   {
-    "source": "SELECT * FROM OPENJSON(N'[]')",
+    "source": "SELECT * FROM OPENJSON(N'[]') WITH ()",
     "errors": [
       {
-        "message": "OPENJSON is not supported yet (1:14)",
+        "message": "Expected a column name but found \")\" (1:36)",
         "end": {
           "row": 1,
-          "col": 22
+          "col": 37
         }
       }
     ],
     "ast": []
   },
   {
-    "source": "SELECT a FROM t FOR JSON PATH",
+    "source": "SELECT a FROM t FOR JSON PATH, TYPE",
     "errors": [
       {
-        "message": "FOR JSON is not supported yet (1:16)",
+        "message": "Expected ROOT, INCLUDE_NULL_VALUES or WITHOUT_ARRAY_WRAPPER but found \"type\" (1:31)",
         "end": {
           "row": 1,
-          "col": 19
+          "col": 35
         }
       }
     ],
     "ast": []
   },
   {
-    "source": "SELECT a FROM t OPTION (MAXDOP 1)",
+    "source": "SELECT a FROM t OPTION (MAXDOP -1)",
     "errors": [
       {
-        "message": "OPTION ( … ) is not supported yet (1:16)",
+        "message": "Expected a whole number (1:31)",
         "end": {
           "row": 1,
-          "col": 22
+          "col": 33
         }
       }
     ],
     "ast": []
   },
   {
-    "source": "WITH XMLNAMESPACES ('x' AS y) SELECT 1",
+    "source": "WITH XMLNAMESPACES ('x' y) SELECT 1",
     "errors": [
       {
-        "message": "WITH XMLNAMESPACES is not supported yet (1:5)",
+        "message": "Expected AS but found \"y\" (1:24)",
         "end": {
           "row": 1,
-          "col": 18
+          "col": 25
         }
       }
     ],
@@ -3418,22 +3418,22 @@
               "span": {
                 "start": {
                   "row": 1,
-                  "col": 37
+                  "col": 34
                 },
                 "end": {
                   "row": 1,
-                  "col": 38
+                  "col": 35
                 }
               }
             },
             "span": {
               "start": {
                 "row": 1,
-                "col": 37
+                "col": 34
               },
               "end": {
                 "row": 1,
-                "col": 38
+                "col": 35
               }
             }
           }
@@ -3441,15 +3441,241 @@
         "span": {
           "start": {
             "row": 1,
-            "col": 30
+            "col": 27
           },
           "end": {
             "row": 1,
-            "col": 38
+            "col": 35
           }
         }
       }
     ]
+  },
+  {
+    "source": "SELECT * FROM t TABLESAMPLE (10) x",
+    "errors": [
+      {
+        "message": "Expected \";\" or the next statement but found \"x\" (1:33)",
+        "end": {
+          "row": 1,
+          "col": 34
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT * FROM t x FOR SYSTEM_TIME ALL",
+    "errors": [
+      {
+        "message": "FOR SYSTEM_TIME stands only on a table, right after its name (1:18)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT * FROM {oj t CROSS JOIN u}",
+    "errors": [
+      {
+        "message": "{oj …} holds a join with ON (INNER, LEFT, RIGHT or FULL) outermost (1:18)",
+        "end": {
+          "row": 1,
+          "col": 32
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT * FROM OPENQUERY(srv, @q)",
+    "errors": [
+      {
+        "message": "Expected a query string (1:29)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT * FROM OPENROWSET(BULK 'a', FIRSTROW = '1') r",
+    "errors": [
+      {
+        "message": "Expected a whole number (1:46)",
+        "end": {
+          "row": 1,
+          "col": 49
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT * FROM CONTAINSTABLE(t, t.a, 'x') k",
+    "errors": [
+      {
+        "message": "Expected \",\" but found \".\" (1:32)",
+        "end": {
+          "row": 1,
+          "col": 33
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT * FROM OPENXML(1, '/a')",
+    "errors": [
+      {
+        "message": "Expected a variable (the document handle) (1:22)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT a FROM t FOR XML RAW, TYPE, TYPE",
+    "errors": [
+      {
+        "message": "TYPE stands once (and XMLDATA or XMLSCHEMA, not both) (1:35)",
+        "end": {
+          "row": 1,
+          "col": 39
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "(SELECT a FROM t OPTION (RECOMPILE))",
+    "errors": [
+      {
+        "message": "OPTION ( … ) stands only at the end of a statement's whole query (1:17)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT (SELECT a FROM t FOR XML RAW) x OPTION (RECOMPILE) FOR JSON PATH OPTION (RECOMPILE)",
+    "errors": [
+      {
+        "message": "Expected \";\" or the next statement but found \"option\" (1:72)",
+        "end": {
+          "row": 1,
+          "col": 78
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "WITH c AS (SELECT 1 a), xmlnamespaces AS (SELECT 1 a) SELECT a FROM c",
+    "errors": [
+      {
+        "message": "A CTE named xmlnamespaces needs brackets: [xmlnamespaces] (1:24)",
+        "end": {
+          "row": 1,
+          "col": 37
+        }
+      },
+      {
+        "message": "Expected \";\" or the next statement but found \")\" (1:52)",
+        "end": {
+          "row": 1,
+          "col": 53
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "name",
+              "parts": [
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 61
+                },
+                "end": {
+                  "row": 1,
+                  "col": 62
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 61
+              },
+              "end": {
+                "row": 1,
+                "col": 62
+              }
+            }
+          }
+        ],
+        "from": [
+          {
+            "kind": "table",
+            "name": [
+              "c"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 68
+              },
+              "end": {
+                "row": 1,
+                "col": 69
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 54
+          },
+          "end": {
+            "row": 1,
+            "col": 69
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT * FROM dbo.OPENJSON(N'[]')",
+    "errors": [
+      {
+        "message": "OPENJSON takes no qualifier (1:18)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": []
   },
   {
     "source": "SELECT a FROM t WHERE SELECT 1",

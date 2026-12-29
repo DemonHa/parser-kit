@@ -15,6 +15,7 @@ import { createSqlserverLexer, type SqlserverTokenType } from "../../src/sqlserv
 import { lexFlags } from "../../src/sqlserver/modes";
 import { EXPRESSION_ROWS } from "./expression-rows";
 import { LEXER_ROWS } from "./lexer-rows";
+import { QUERY_TAIL_ROWS } from "./query-tail-rows";
 import { SELECT_ROWS, SUBQUERY_EXPRS } from "./select-rows";
 import { TABLE_ROWS } from "./table-rows";
 
@@ -212,4 +213,5 @@ export const ORACLE_ROWS: OracleRow[] = [
   ...TABLE_ROWS,
   ...SELECT_ROWS,
   ...SUBQUERY_EXPRS,
+  ...QUERY_TAIL_ROWS,
 ];

@@ -1,4 +1,4 @@
-// The SQL Server query and view printer (T5a) through the shared runners
+// The SQL Server query and view printer (T5a, T5b) through the shared runners
 // (harness/): P1 (parses back to the same tree) and P2 (idempotent) at every
 // width under each QUOTED_IDENTIFIER setting, P3 (the width-80 family golden,
 // which pins every node kind, the subquery expressions included) and P4
@@ -6,7 +6,8 @@
 // on hand-built trees. The parity goldens are parity.test.ts's.
 
 import { describe, expect, it } from "vitest";
-import { createSqlserverGrammar, type Stmt } from "../../src/sqlserver/grammar";
+import { NotPrintableError } from "../../src/shared/print/errors";
+import { createSqlserverGrammar, type Expr, type Stmt } from "../../src/sqlserver/grammar";
 import { createSqlserverPrinter } from "../../src/sqlserver/print";
 import type { GroupItem, Query, SubqueryExpr, TableRef, ViewStmt } from "../../src/sqlserver/select";
 import { type Case, familyGolden, idempotent, parsesBack, printedCoverage, WIDTHS } from "../harness/round-trip";
@@ -29,6 +30,14 @@ const KINDS: Record<
   join: true,
   apply: true,
   parenJoin: true,
+  pivot: true,
+  unpivot: true,
+  openjson: true,
+  openxml: true,
+  openquery: true,
+  openrowset: true,
+  fulltextTable: true,
+  odbcJoin: true,
   expr: true,
   list: true,
   rollup: true,
@@ -201,6 +210,89 @@ describe("the SQL Server query printer, default mode", () => {
     // A qualified join's right side reads back as written: its own ON comes first.
     expect(printer.stmt(from({ ...inner, left: table("a"), right: { ...inner } }))).toBe(
       "SELECT * FROM a JOIN b JOIN c ON 1 = 1 ON 1 = 1",
+    );
+  });
+
+  it("refuses T5b trees no spelling reads back", () => {
+    const table = (n: string): TableRef => ({ kind: "table", name: [n], span: SPAN });
+    const one: Expr = { kind: "number", raw: "1", span: SPAN };
+    const on: Expr = { kind: "binary", op: "=", left: one, right: one, span: SPAN };
+    const pivot = (source: TableRef): TableRef => ({
+      kind: "pivot",
+      source,
+      aggregate: ["SUM"],
+      args: [["a"]],
+      column: ["b"],
+      values: [["1"]],
+      alias: { name: "p" },
+      span: SPAN,
+    });
+    const join: TableRef = { kind: "join", type: "left", left: table("t"), right: table("u"), on, span: SPAN };
+    const from = (ref: TableRef): Query => ({
+      kind: "select",
+      items: [{ kind: "star", qualifier: [], span: SPAN }],
+      from: [ref],
+      span: SPAN,
+    });
+    const refused = (ref: TableRef) => expect(() => printer.stmt(from(ref))).toThrow(NotPrintableError);
+    // oracle: pivot: parenthesised APPLY right side
+    refused({ kind: "apply", type: "cross", left: table("t"), right: pivot(table("u")), span: SPAN });
+    // oracle: pivot: parenthesised CROSS JOIN right
+    refused({ kind: "join", type: "cross", left: table("t"), right: pivot(table("u")), span: SPAN });
+    // oracle: pivot: alone in parentheses
+    refused({ kind: "parenJoin", join: pivot(table("t")), span: SPAN });
+    // oracle: pivot: last in parentheses
+    refused({ kind: "parenJoin", join: pivot(join), span: SPAN });
+    // oracle: oj: a table
+    refused({ kind: "odbcJoin", join: table("t"), span: SPAN });
+    // oracle: oj: CROSS JOIN
+    refused({
+      kind: "odbcJoin",
+      join: { kind: "join", type: "cross", left: table("t"), right: table("u"), span: SPAN },
+      span: SPAN,
+    });
+    // oracle: oj: an APPLY
+    refused({
+      kind: "odbcJoin",
+      join: { kind: "apply", type: "cross", left: table("t"), right: table("u"), span: SPAN },
+      span: SPAN,
+    });
+    // oracle: oj: a PIVOT last
+    refused({ kind: "odbcJoin", join: pivot(join), span: SPAN });
+    // oracle: oj: a parenthesised join outermost
+    refused({ kind: "odbcJoin", join: { kind: "parenJoin", join, span: SPAN }, span: SPAN });
+    // oracle: system_time: a legacy hint after it
+    refused({
+      ...table("t"),
+      systemTime: { form: "all" },
+      hints: { hints: [{ name: "nolock" }], legacy: true },
+    } as TableRef);
+    // A qualified join's right side may be a PIVOT: printed bare before its ON.
+    // oracle: pivot: a join's right side, before ON
+    expect(printer.stmt(from({ ...join, type: "inner", right: pivot(table("u")) }))).toBe(
+      "SELECT * FROM t JOIN u PIVOT (SUM(a) FOR b IN ([1])) p ON 1 = 1",
+    );
+  });
+
+  it("brackets a function named like a row source, and a CTE named xmlnamespaces", () => {
+    // oracle: openjson: bracketed is a function call
+    expect(print("SELECT * FROM [OPENJSON](N'[1]')")).toBe("SELECT * FROM [OPENJSON](N'[1]');");
+    // oracle: openjson: qualified and bracketed is a function call
+    expect(print("SELECT * FROM dbo.[OPENJSON](N'[1]')")).toBe("SELECT * FROM dbo.[OPENJSON](N'[1]');");
+    // oracle: xmlnamespaces: a bracketed CTE, bare use
+    expect(print("WITH [xmlnamespaces] AS (SELECT 1 a) SELECT * FROM xmlnamespaces")).toBe(
+      "WITH [xmlnamespaces] AS (SELECT 1 a) SELECT * FROM xmlnamespaces;",
+    );
+  });
+
+  it("keeps OPTION before or after FOR as written", () => {
+    // oracle: option: before FOR XML
+    expect(print("SELECT a FROM t OPTION (RECOMPILE) FOR XML RAW, TYPE")).toBe(
+      "SELECT a FROM t OPTION (RECOMPILE) FOR XML RAW, TYPE;",
+    );
+    // oracle: option: after FOR XML
+    expect(print("SELECT a FROM t FOR XML RAW OPTION (RECOMPILE)")).toBe(
+      "SELECT a FROM t FOR XML RAW OPTION (RECOMPILE);",
     );
   });
 

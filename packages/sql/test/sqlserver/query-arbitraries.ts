@@ -1,4 +1,4 @@
-// Generated queries and views (T5a) for R1 (property.test.ts) and
+// Generated queries and views (T5a, T5b) for R1 (property.test.ts) and
 // cross-mode.test.ts, and, with `runnable`, for the oracle's query check:
 // queries over the fixture table `t` (columns a, b, c int, s varchar(10), d
 // datetime2; test/sqlserver/fixtures/oracle-schema.sql) that both servers run,
@@ -41,6 +41,36 @@ const tableSource = fc.oneof(
     .map(([n, args, a]) => spaced(`${n}(${args})`, a)),
   fc.tuple(list(scalar, 2), alias).map(([row, a]) => `(VALUES (${row})) ${a}`),
   fc.constant("@tv AS v"),
+  // T5b: FOR SYSTEM_TIME before the alias, TABLESAMPLE after it, row sources.
+  fc
+    .tuple(
+      tableName,
+      pick(
+        "FOR SYSTEM_TIME ALL",
+        "FOR SYSTEM_TIME AS OF '2020-01-01'",
+        "FOR SYSTEM_TIME BETWEEN @a AND {d '2021-01-01'}",
+        "",
+      ),
+      maybe(alias),
+      pick("TABLESAMPLE (10)", "TABLESAMPLE SYSTEM (5 ROWS) REPEATABLE (1)", "TABLESAMPLE (1 PERCENT)", ""),
+      maybe(list(hint).map((h) => `WITH (${h})`)),
+    )
+    .map((parts) => spaced(...parts)),
+  fc
+    .tuple(
+      scalar,
+      maybe(pick("'$.a'", "N'$'")),
+      maybe(pick("WITH (a int '$.a', [b c] nvarchar(max) AS JSON)", "WITH (a int)")),
+      maybe(alias),
+    )
+    .map(([j, p, w, a]) => spaced(`OPENJSON(${j}${p === "" ? "" : `, ${p}`})`, w, a)),
+  pick(
+    "OPENXML(@d, '/a', 1) WITH (a int '@a') x",
+    "OPENQUERY(srv, 'SELECT 1') q",
+    "OPENROWSET(BULK 'f', SINGLE_CLOB) r",
+    "CONTAINSTABLE(t, (a, b), 'x', LANGUAGE 1033, 5) k",
+    "FREETEXTTABLE(t, *, @s) AS k",
+  ),
 );
 
 const join = fc.tuple(
@@ -57,8 +87,18 @@ const join = fc.tuple(
   cond,
 );
 
+const pivot = pick(
+  "PIVOT (SUM(a) FOR b IN ([1], [2])) p",
+  "PIVOT (dbo.agg(a, x.b) FOR [from] IN (x.y, [select])) AS [pivot]",
+  "UNPIVOT (v FOR n IN (a, [b c])) AS u",
+);
+
 const from = fc.oneof(
   { weight: 3, arbitrary: tableSource },
+  fc.tuple(tableSource, fc.array(pivot, { minLength: 1, maxLength: 2 })).map(([t, ps]) => [t, ...ps].join(" ")),
+  fc
+    .tuple(tableSource, pick("LEFT OUTER JOIN", "JOIN", "RIGHT LOOP JOIN"), tableSource, cond)
+    .map(([l, j, r, c]) => `{oj ${l} ${j} ${r} ON ${c}}`),
   fc
     .tuple(tableSource, fc.array(join, { minLength: 1, maxLength: 3 }))
     .map(([first, js]) => [first, ...js.map(([j, t, c]) => `${j} ${t} ON ${c}`)].join(" ")),
@@ -119,13 +159,38 @@ const generalQuery = (v2019: boolean): fc.Arbitrary<string> => {
     )
     .map(([l, o, r]) => `${l} ${o} ${r}`);
   const body = fc.oneof({ weight: 3, arbitrary: select }, setOp);
+  // T5b: FOR and OPTION end a statement's whole query, in either order.
+  const forClause = pick(
+    "FOR XML RAW",
+    "FOR XML PATH(''), TYPE, ROOT('r')",
+    "FOR XML AUTO, ELEMENTS XSINIL, XMLSCHEMA",
+    "FOR JSON PATH, INCLUDE_NULL_VALUES",
+    "FOR JSON AUTO, WITHOUT_ARRAY_WRAPPER",
+    "FOR BROWSE",
+  );
+  const option = pick(
+    "OPTION (RECOMPILE)",
+    "OPTION (MAXDOP 1, HASH GROUP)",
+    "OPTION (OPTIMIZE FOR (@p = 1, @q UNKNOWN))",
+  );
+  const tailClauses = fc.oneof(
+    { weight: 3, arbitrary: fc.constant("") },
+    forClause,
+    option,
+    fc.tuple(forClause, option).map(([f, o]) => `${f} ${o}`),
+    fc.tuple(option, forClause).map(([o, f]) => `${o} ${f}`),
+  );
+  const namespaces = pick("XMLNAMESPACES ('urn:a' AS a)", "XMLNAMESPACES (DEFAULT 'urn:b', 'urn:c' AS [c])");
   const cte = fc
     .tuple(pick("c", "[select]", "d"), maybe(pick("(a)", "(a, [b c])")), select)
     .map(([n, cols, q]) => spaced(n, cols, `AS (${q})`));
   return (
     fc
-      .tuple(maybe(list(cte, 2).map((c) => `WITH ${c}`)), body, maybe(orderTail))
-      .map(([w, b, o]) => spaced(w, b, o))
+      .tuple(maybe(namespaces), maybe(list(cte, 2)), body, maybe(orderTail), tailClauses)
+      .map(([n, c, b, o, t]) => {
+        const items = [n, c].filter((x) => x !== "");
+        return spaced(items.length > 0 ? `WITH ${items.join(", ")}` : "", b, o, t);
+      })
       // TOP and OFFSET don't mix (10741); TOP … WITH TIES isn't generated.
       .filter((text) => !(/\bTOP\b/.test(text) && /\bOFFSET\b/.test(text)))
       // Two CTEs of one name are the servers' check (252), and the parser's own.
@@ -185,6 +250,19 @@ const runnableQuery = (v2019: boolean): fc.Arbitrary<string> => {
       .tuple(pick("TOP (3)", "TOP 2", "TOP (50) PERCENT", "TOP (2) WITH TIES"), ordered)
       .map(([top, s]) => `${s.replace(/^SELECT/, `SELECT ${top}`)} ORDER BY a, b`),
     ordered.map((s) => `${s} ORDER BY a, b, c OFFSET 1 ROWS FETCH NEXT 2 ROWS ONLY`),
+    // T5b, the forms that run deterministically over the fixture.
+    ordered.map((s) => `${s} ORDER BY a, b, c, s, d FOR JSON PATH, INCLUDE_NULL_VALUES`),
+    ordered.map((s) => `${s} ORDER BY a, b, c, s, d FOR XML RAW, ELEMENTS XSINIL`),
+    select.map((s) => `${s} OPTION (RECOMPILE, MAXDOP 1)`),
+    pick(
+      "SELECT * FROM (SELECT a, b, c FROM t) d PIVOT (SUM(c) FOR b IN ([1], [2], [5])) AS p",
+      "SELECT * FROM (SELECT a, b, c FROM u) d PIVOT (MAX(a) FOR c IN ([0], [3], [6])) p",
+      "SELECT * FROM (SELECT a, b, c FROM t) d UNPIVOT (v FOR n IN (b, c)) AS q",
+      "SELECT t.a, u.b FROM {oj t LEFT OUTER JOIN u ON t.a = u.a}",
+      "SELECT * FROM {oj t FULL OUTER JOIN u ON t.a = u.a LEFT JOIN vt ON vt.a = t.a}",
+      `SELECT * FROM OPENJSON(N'[{"a": 1, "s": "x"}, {"a": 2}]') WITH (a int '$.a', s varchar(9) '$.s') j`,
+      "SELECT t.a, j.[value] FROM t CROSS APPLY OPENJSON(N'[1, 2]') j",
+    ),
     fc.tuple(one, pick("UNION", "UNION ALL", "EXCEPT", "INTERSECT"), one).map(([l, o, r]) => `${l} ${o} ${r}`),
     one.map((s) => `WITH q AS (${s}) SELECT * FROM q`),
   );

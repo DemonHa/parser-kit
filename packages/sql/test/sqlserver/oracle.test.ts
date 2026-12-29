@@ -75,6 +75,7 @@ import {
 } from "./oracle-corpus";
 import { open, type Session } from "./oracle-session";
 import { query as generatedQuery } from "./query-arbitraries";
+import { QUERY_TAIL_ROWS } from "./query-tail-rows";
 import { SELECT_ON_ONLY, SELECT_PRINTER_CASES, SELECT_STATEMENTS } from "./select-corpus";
 import { SELECT_ROWS } from "./select-rows";
 import { TABLE_ROWS } from "./table-rows";
@@ -763,7 +764,7 @@ describe.skipIf(!enabled)("the SQL Server oracle", () => {
             }
             return before.errors.length === 0;
           };
-          for (const row of SELECT_ROWS) {
+          for (const row of [...SELECT_ROWS, ...QUERY_TAIL_ROWS]) {
             if (row.expect !== "accepted") continue;
             for (const m of modesOf(row)) {
               if (answerOf(row, server, m)?.status !== "accepted") continue;
@@ -816,7 +817,7 @@ describe.skipIf(!enabled)("the SQL Server oracle", () => {
         const db = await seedQueryDatabase(url as string);
         const session = await open(db, { byName: false });
         try {
-          for (const row of SELECT_ROWS) {
+          for (const row of [...SELECT_ROWS, ...QUERY_TAIL_ROWS]) {
             if (row.expect !== "accepted" || answerOf(row, server, "DEFAULT")?.status !== "accepted") continue;
             const tree = createSqlserverGrammar().statements.parse(row.stmt);
             const view = tree[0] as ViewStmt;
@@ -838,7 +839,9 @@ describe.skipIf(!enabled)("the SQL Server oracle", () => {
                   `FROM sys.views v JOIN sys.sql_modules m ON m.object_id = v.object_id WHERE v.object_id = ${id}`,
               );
               const rows =
-                errors.length === 0 ? await session.query(`SELECT * FROM ${name}`) : { rows: [], errors: [] };
+                errors.length === 0 && !randomRows(view)
+                  ? await session.query(`SELECT * FROM ${name}`)
+                  : { rows: [], errors: [] };
               outcomes.push(
                 JSON.stringify({
                   errors,
@@ -873,7 +876,7 @@ const QUERY_DB = "parser_kit_query";
 /** Generated queries per mode and server. */
 const GENERATED_QUERIES = 100;
 /** The fixture's tables, view and function (fixtures/oracle-schema.sql), lower case. */
-const FIXTURE = new Set(["t", "u", "vt", "f"]);
+const FIXTURE = new Set(["t", "u", "vt", "f", "tt", "tt_history"]);
 
 /** Makes `parser_kit_query` afresh on one server from the fixture; returns a URL that opens it. */
 const seedQueryDatabase = async (url: string): Promise<string> => {
@@ -914,16 +917,27 @@ const isQuery = (stmt: Stmt): stmt is Query =>
 
 /**
  * Whether a query runs over the fixture: every table it names is the fixture's
- * (one part, or `dbo.` and one) or one of its CTEs, no variable, and no
- * assignment (an assigning SELECT returns no rows).
+ * (one part, or `dbo.` and one) or one of its CTEs, no variable but OPENXML's
+ * handle `@d` (runQuery fills it), no assignment (an assigning SELECT returns
+ * no rows), no parse-only row source and no FOR BROWSE.
  */
 const runnable = (query: Query): boolean => {
   const nodes = nodesOf(query);
   const ctes = new Set(
     nodes.flatMap((node) => ((node as unknown as Query).with ?? []).map((cte) => cte.name.toLowerCase())),
   );
+  // OPENXML's document handle `@d`, which runQuery's preamble fills (openxmlRun); no other variable runs.
+  const handles = new Set<unknown>(
+    nodes.flatMap((node) => {
+      const n = node as unknown as TableRef;
+      return n.kind === "openxml" && n.table === undefined && n.doc.kind === "variable" && n.doc.name === "@d"
+        ? [n.doc]
+        : [];
+    }),
+  );
   return nodes.every((node) => {
-    const n = node as unknown as TableRef | { kind: "assign" };
+    const n = node as unknown as TableRef | { kind: "assign" } | Query;
+    if (handles.has(n)) return true;
     switch (n.kind) {
       case "table":
       case "function": {
@@ -935,6 +949,17 @@ const runnable = (query: Query): boolean => {
       case "variable":
       case "assign":
         return false;
+      // Parse-only row sources: a linked server, a provider or files (OPENQUERY, OPENROWSET), or full-text
+      // search, which neither image has (FULLTEXTSERVICEPROPERTY('IsFullTextInstalled') is 0).
+      case "openquery":
+      case "openrowset":
+      case "fulltextTable":
+        return false;
+      // FOR BROWSE returns browse-mode metadata the tedious client never finishes reading.
+      case "select":
+      case "setOperation":
+      case "parenQuery":
+        return n.forClause?.mode !== "browse";
       default:
         return true;
     }
@@ -975,10 +1000,14 @@ const runQuery = async (
   into: { name: string; temp: boolean } | undefined,
   declare?: string,
 ) => {
-  const head = declare !== undefined ? `DECLARE ${declare};\n` : "";
-  const plan = await planner.query(`${head}${text}`);
-  const xml = plan.errors.length > 0 ? "" : plan.rows.map((row) => String(row[0] ?? "")).join("");
-  const hash = [...xml.matchAll(/QueryHash="(0x[0-9A-F]+)"/g)].map((m) => m[1]).join(",");
+  const xml = openxmlRun(tree);
+  const head =
+    (declare !== undefined ? `DECLARE ${declare};\n` : "") +
+    (xml ? `EXEC sp_xml_preparedocument @d OUTPUT, ${OPENXML_DOCUMENT};\n` : "");
+  const tailText = xml ? ";\nEXEC sp_xml_removedocument @d" : "";
+  const plan = await planner.query(`${head}${text}${tailText}`);
+  const showplan = plan.errors.length > 0 ? "" : plan.rows.map((row) => String(row[0] ?? "")).join("");
+  const hash = [...showplan.matchAll(/QueryHash="(0x[0-9A-F]+)"/g)].map((m) => m[1]).join(",");
   if (into !== undefined) {
     expect(await runner.batch("BEGIN TRANSACTION")).toEqual([]);
     const run = await runner.query(`${head}${text};\nSELECT @@ROWCOUNT`);
@@ -989,19 +1018,37 @@ const runQuery = async (
     await runner.batch("IF @@TRANCOUNT > 0 ROLLBACK");
     return { errors: run.errors, count: run.rows.at(-1)?.[0], columns: columns.rows, hash };
   }
-  const run = await runner.query(`${head}${text}`);
-  const rows = run.rows.map((row) => JSON.stringify(row.map(cell)));
+  const run = await runner.query(`${head}${text}${tailText}`);
+  // FOR XML's XMLDATA and XMLSCHEMA name their inline schema by a per-session counter (Schema1, SqlRowSet2).
+  const rows = run.rows.map((row) => JSON.stringify(row.map(cell)).replace(/\b(Schema|SqlRowSet)\d+\b/g, "$1#"));
   const described = await runner.query(
     "SELECT name, system_type_name, is_nullable, error_number " +
       `FROM sys.dm_exec_describe_first_result_set(${quoted(text)}, ${declare !== undefined ? quoted(declare) : "NULL"}, 0)`,
   );
   return {
     errors: run.errors,
-    rows: tree.orderBy !== undefined ? rows : rows.sort(),
+    // A TABLESAMPLE without REPEATABLE samples at random: its rows aren't compared.
+    ...(!randomRows(tree) && { rows: tree.orderBy !== undefined ? rows : rows.sort() }),
     shape: described.rows,
     hash,
   };
 };
+
+/**
+ * The document OPENXML rows read through the handle `@d`: runQuery fills it
+ * with sp_xml_preparedocument before the row and frees it after (a row's
+ * `declare` is only a DECLARE list, so it can't).
+ */
+const OPENXML_DOCUMENT = `N'<r><a x="1" y="p"><b>2</b></a><a x="3"/></r>'`;
+const openxmlRun = (tree: object): boolean =>
+  nodesOf(tree).some((node) => (node as unknown as TableRef).kind === "openxml");
+
+/** Whether a tree samples rows at random: a TABLESAMPLE without REPEATABLE. */
+const randomRows = (tree: object): boolean =>
+  nodesOf(tree).some((node) => {
+    const table = node as unknown as TableRef;
+    return table.kind === "table" && table.sample !== undefined && table.sample.repeatable === undefined;
+  });
 
 // --- the catalog-snapshot check ---
 
