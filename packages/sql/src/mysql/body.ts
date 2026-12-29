@@ -244,7 +244,7 @@ export const readRawBody = (ctx: Ctx, modes: string): RawBody => {
     statementStart = false;
   }
   const text = sourceOfTokens(tokens);
-  // Every token comes from the parse stream, which records its source: a body read otherwise is a bug.
-  if (text === undefined) throw new Error("A trigger body's tokens have no recorded source");
+  // The text being parsed is kept by the grammar's entry points (`withSource`): a body read outside them is a bug.
+  if (text === undefined) throw new Error("A trigger body was read outside the grammar's entry points (withSource)");
   return { kind: "rawBody", text, modes, span: ctx.spanFrom(start) };
 };
