@@ -899,10 +899,14 @@ describe("partitioning, against MySQL's grammar in detail", () => {
     );
   });
 
-  it("takes an unqualified stored function in a partitioning expression, which MySQL refuses", () => {
-    // The one place the parser is laxer than MySQL's grammar: it has no list of native functions, so
-    // `f(a)` may be one. Both servers answer 1064; no oracle row can pin this, so this test does.
+  it("takes an unqualified stored function in partitioning, which MySQL refuses", () => {
+    // Where the parser is laxer than MySQL's grammar: it has no list of native functions, so `f(a)` may
+    // be one. Both servers answer 1064, in the expression and in a value; no oracle row can pin this,
+    // so this test does. (In a value, the call also stops the later checks, as any unlisted function.)
     expect(partition("PARTITION BY HASH (f(a))")).toMatchObject({ expr: { kind: "call", name: ["f"] } });
+    expect(
+      partition("PARTITION BY RANGE (a) (PARTITION p0 VALUES LESS THAN (f(1)), PARTITION p1 VALUES LESS THAN (2))"),
+    ).toMatchObject({ definitions: [{ values: { lessThan: [{ kind: "call", name: ["f"] }] } }, {}] });
   });
 
   it("needs the text after PARTITIONS 0 well formed, where MySQL stops reading", () => {

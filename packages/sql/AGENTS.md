@@ -71,13 +71,14 @@ internals and grammar-authoring gotchas.
     as syntax errors (partition definitions and counts, partitioning
     expressions, option values), and the parser mirrors those in MySQL's
     order, stopping where MySQL stops (after a later check, such as a
-    partition value outside MySQL's partitioning functions). Two exceptions, pinned in
-    `tables.test.ts`: an unqualified stored function in a partitioning
-    expression parses (the parser has no list of native functions), and
-    after PARTITIONS 0 or SUBPARTITIONS 0, which ends MySQL's parse, the
-    parser still needs the rest well formed. Type names follow the server's
-    lexer (`int4` is `int`); keyword-only variants fold; what MySQL takes repeated or in either order
-    keeps its order. `tokens.ts` holds the token helpers both rule files use.
+    partition value outside MySQL's partitioning functions). Two
+    exceptions, pinned in `tables.test.ts`: an unqualified stored function
+    in a partitioning expression or a partition value parses (the parser
+    has no list of native functions), and after PARTITIONS 0 or
+    SUBPARTITIONS 0, which ends MySQL's parse, the parser still needs the
+    rest well formed. Type names follow the server's lexer (`int4` is
+    `int`); keyword-only variants fold; what MySQL takes repeated or in
+    either order keeps its order. `tokens.ts` holds the token helpers both rule files use.
   - `print/`: `createMysqlPrinter(modes)` prints a mode-neutral tree for its own
     mode set: `expr`, `stmt` and `statements` (with `semicolons`). `levels.ts` is
     the layer ladder its parentheses (and the test generator) follow;

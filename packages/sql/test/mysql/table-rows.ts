@@ -992,6 +992,10 @@ export const TABLE_ROWS: StmtRow[] = [
     "partitions: literals don't stop the checks",
   ),
   no(
+    "CREATE TABLE t (a INT) PARTITION BY RANGE (a) (PARTITION p0 VALUES LESS THAN (FROM_DAYS(1) + PI()), PARTITION p1)",
+    "partitions: FROM_DAYS() and PI() don't stop the checks",
+  ),
+  no(
     "CREATE TABLE t (a INT, b INT) PARTITION BY RANGE COLUMNS (a, b) (PARTITION p0 VALUES LESS THAN (RAND(), (1,2)))",
     "partitions: RAND() before a row value",
   ),
