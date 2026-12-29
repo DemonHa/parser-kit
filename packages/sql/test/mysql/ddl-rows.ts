@@ -1507,6 +1507,47 @@ export const TRIGGER_ROWS: StmtRow[] = [
     },
   ),
   no("CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = 'a\\'", "create trigger: a backslash escaping a quote"),
+  // A CASE expression ends after a compound interval unit (reserved), an ODBC escape's `}`, an introducer's string.
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = CASE WHEN 1 THEN NOW() + INTERVAL '1 1' DAY_HOUR END",
+    "create trigger: END after NOW() + INTERVAL '1 1' DAY_HOUR",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = CASE WHEN 1 THEN NOW() + INTERVAL '1-1' YEAR_MONTH END",
+    "create trigger: END after NOW() + INTERVAL '1-1' YEAR_MONTH",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = CASE WHEN 1 THEN NOW() + INTERVAL '1 1' DAY_MICROSECOND END",
+    "create trigger: END after NOW() + INTERVAL '1 1' DAY_MICROSECOND",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = CASE WHEN 1 THEN NOW() + INTERVAL '1:1' MINUTE_SECOND END",
+    "create trigger: END after NOW() + INTERVAL '1:1' MINUTE_SECOND",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = CASE WHEN 1 THEN NOW() + INTERVAL '1.1' SECOND_MICROSECOND END",
+    "create trigger: END after NOW() + INTERVAL '1.1' SECOND_MICROSECOND",
+  ),
+  no(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = CASE WHEN 1 THEN 'a' COLLATE binary END",
+    "create trigger: END after 'a' COLLATE binary",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = CASE WHEN 1 THEN {d '2020-01-01'} END",
+    "create trigger: END after {d '2020-01-01'}",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = CASE WHEN 1 THEN {ts '2020-01-01 00:00:00'} END",
+    "create trigger: END after {ts '2020-01-01 00:00:00'}",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = CASE WHEN 1 THEN _binary 'a' END",
+    "create trigger: END after _binary 'a'",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = CASE WHEN 1 THEN 'a' COLLATE utf8mb4_bin END",
+    "create trigger: END after 'a' COLLATE utf8mb4_bin",
+  ),
 ];
 
 /** The positions `ddlKeywordRows` sends every keyword in, each with its note's name. */

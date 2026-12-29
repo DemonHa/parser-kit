@@ -130,6 +130,22 @@ const servers = [config.servers.v84, config.servers.v80] as const;
 const urls = servers.map((server) => process.env[server.env]);
 const enabled = urls.every((url) => url !== undefined && url !== "");
 
+/**
+ * The oracle user can set no definer but itself, so a view's or trigger's DEFINER naming a real account can
+ * only answer 1227: the scratch rule exempts DEFINER on that ground. Every check that creates a DEFINER
+ * object (tables and views, triggers, accounts) asserts it first.
+ */
+const assertNoDefinerPrivilege = async (
+  connection: { query: (sql: string) => Promise<unknown> },
+  version: string,
+): Promise<void> => {
+  const [rows] = (await connection.query("SHOW GRANTS")) as [Record<string, string>[]];
+  const grants = rows.map((r) => Object.values(r)[0]!).join("\n");
+  for (const privilege of ["SYSTEM_USER", "SET_USER_ID", "SET_ANY_DEFINER", "SUPER", "ALL PRIVILEGES ON *.*"]) {
+    expect(grants, `${version}: the oracle user must not hold ${privilege}`).not.toContain(privilege);
+  }
+};
+
 describe.skipIf(!enabled)("the MySQL server oracle", () => {
   it("records each server's answer for every corpus row", { timeout: 600_000 }, async () => {
     const { default: mysql } = await import("mysql2/promise");
@@ -432,6 +448,7 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
       for (const [i, connection] of connections.entries()) {
         const version = i === 0 ? "8.4" : "8.0";
         const query = (sql: string) => connection.query(sql);
+        await assertNoDefinerPrivilege(connection, version);
         try {
           await query(`DROP DATABASE IF EXISTS ${SCRATCH}`);
           await query(`CREATE DATABASE ${SCRATCH}`);
@@ -629,6 +646,7 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
       for (const [i, connection] of connections.entries()) {
         const version = i === 0 ? "8.4" : "8.0";
         const query = (sql: string) => connection.query(sql);
+        await assertNoDefinerPrivilege(connection, version);
         await query(`DROP DATABASE IF EXISTS ${SCRATCH}`);
         await query(`CREATE DATABASE ${SCRATCH}`);
         await query(`USE ${SCRATCH}`);
@@ -799,12 +817,7 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
             throw maskedError(error, password);
           }
         };
-        // The oracle user can't set another definer, so a DEFINER naming a real account can only answer 1227.
-        const [grantRows] = await query("SHOW GRANTS");
-        const grants = (grantRows as Record<string, string>[]).map((r) => Object.values(r)[0]!).join("\n");
-        for (const privilege of ["SYSTEM_USER", "SET_USER_ID", "SET_ANY_DEFINER", "SUPER", "ALL PRIVILEGES ON *.*"]) {
-          expect(grants, `${version}: the oracle user must not hold ${privilege}`).not.toContain(privilege);
-        }
+        await assertNoDefinerPrivilege(connection, version);
         await query(`DROP DATABASE IF EXISTS ${SCRATCH}`);
         await query(`CREATE DATABASE ${SCRATCH}`);
         await query(`USE ${SCRATCH}`);
@@ -893,6 +906,10 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
           const modes = mode === "DEFAULT" ? [] : mode.split(",");
           const stmt = createMysqlGrammar(modes).statement.parse(source);
           const plan = accountFixturesOf(stmt);
+          // The rows written for this check must all run: a scratch rule that refused them would pass silently.
+          if (plan === null && label.startsWith('row "account check: ')) {
+            failures.push(`${version} ${label}: the account check didn't run it`);
+          }
           if (plan === null) return;
           const replaced = withPassword(source, stmt, `'${password}'`, password);
           const printed = createMysqlPrinter(modes).stmt(replaced.stmt);

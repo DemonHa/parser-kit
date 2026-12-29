@@ -58,7 +58,10 @@ interface Frame {
 const OPENERS: ReadonlySet<string> = new Set(["begin", "if", "case", "loop", "while", "repeat"]);
 /** What a label may open. */
 const LABELLED: ReadonlySet<string> = new Set(["begin", "loop", "while", "repeat"]);
-/** Reserved words that are operands: END after one of them closes a CASE expression. */
+/**
+ * Reserved words that can end an operand: END after one of them closes a CASE expression. The literals,
+ * the niladic functions, and the compound interval units (`INTERVAL '1 1' DAY_HOUR`).
+ */
 const OPERAND_WORDS: ReadonlySet<string> = new Set([
   "null",
   "true",
@@ -72,6 +75,17 @@ const OPERAND_WORDS: ReadonlySet<string> = new Set([
   "utc_date",
   "utc_time",
   "utc_timestamp",
+  "day_hour",
+  "day_microsecond",
+  "day_minute",
+  "day_second",
+  "hour_microsecond",
+  "hour_minute",
+  "hour_second",
+  "minute_microsecond",
+  "minute_second",
+  "second_microsecond",
+  "year_month",
 ]);
 const OPERAND_TOKENS: ReadonlySet<string> = new Set([
   "number",
@@ -108,7 +122,8 @@ export const readRawBody = (ctx: Ctx, modes: string): RawBody => {
   const endsOperand = (): boolean => {
     const tok = last();
     if (tok === null) return false;
-    if (OPERAND_TOKENS.has(tok.type) || (tok.type === "punc" && tok.value === ")")) return true;
+    // `)` ends a call or a parenthesised expression, `}` an ODBC escape (`{d '2020-01-01'}`).
+    if (OPERAND_TOKENS.has(tok.type) || (tok.type === "punc" && (tok.value === ")" || tok.value === "}"))) return true;
     if (tok.type !== "ident") return false;
     return lastAfterDot || OPERAND_WORDS.has(tok.value) || isNameToken(tok);
   };
@@ -228,10 +243,8 @@ export const readRawBody = (ctx: Ctx, modes: string): RawBody => {
     take();
     statementStart = false;
   }
-  return {
-    kind: "rawBody",
-    text: sourceOfTokens(tokens) ?? tokens.map((t) => t.value).join(" "),
-    modes,
-    span: ctx.spanFrom(start),
-  };
+  const text = sourceOfTokens(tokens);
+  // Every token comes from the parse stream, which records its source: a body read otherwise is a bug.
+  if (text === undefined) throw new Error("A trigger body's tokens have no recorded source");
+  return { kind: "rawBody", text, modes, span: ctx.spanFrom(start) };
 };

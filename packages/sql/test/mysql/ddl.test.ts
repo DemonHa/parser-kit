@@ -713,6 +713,24 @@ describe("CREATE TRIGGER", () => {
     expect(body("BEGIN SET NEW.a = CASE WHEN 1 THEN qualify END; END")).toMatch(/END; END$/);
   });
 
+  it("closes a CASE expression after a reserved interval unit and an ODBC escape's `}`", () => {
+    const then = "SET @a = CASE WHEN 1 THEN";
+    for (const end of [
+      "NOW() + INTERVAL '1 1' DAY_HOUR",
+      "NOW() + INTERVAL '1-1' YEAR_MONTH",
+      "NOW() + INTERVAL '1 1' DAY_MICROSECOND",
+      "NOW() + INTERVAL '1:1' MINUTE_SECOND",
+      "NOW() + INTERVAL '1.1' SECOND_MICROSECOND",
+      "{d '2020-01-01'}",
+      "{ts '2020-01-01 00:00:00'}",
+    ]) {
+      // Each is a row, noted `create trigger: END after <end>`.
+      expect(body(`${then} ${end} END`)).toBe(`${then} ${end} END`);
+    }
+    // oracle: create trigger: END after 'a' COLLATE binary
+    fails(`${head}${then} 'a' COLLATE binary END`, /Expected END/);
+  });
+
   it("reads a word right after `.` as a name", () => {
     // oracle: create trigger: NEW.end inside a CASE expression
     expect(body("SET NEW.a = CASE WHEN NEW.end IS NULL THEN 0 ELSE DATEDIFF(NEW.end, NEW.start) END")).toMatch(

@@ -308525,6 +308525,194 @@
   },
   {
     "kind": "stmt",
+    "sql": "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = CASE WHEN 1 THEN NOW() + INTERVAL '1 1' DAY_HOUR END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TRIGGER `g` BEFORE INSERT ON `t` FOR EACH ROW SET @? = CASE WHEN ? THEN NOW ( ) + INTERVAL ? DAY_HOUR END"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TRIGGER `g` BEFORE INSERT ON `t` FOR EACH ROW SET @? = CASE WHEN ? THEN NOW ( ) + INTERVAL ? DAY_HOUR END"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = CASE WHEN 1 THEN NOW() + INTERVAL '1-1' YEAR_MONTH END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TRIGGER `g` BEFORE INSERT ON `t` FOR EACH ROW SET @? = CASE WHEN ? THEN NOW ( ) + INTERVAL ? YEAR_MONTH END"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TRIGGER `g` BEFORE INSERT ON `t` FOR EACH ROW SET @? = CASE WHEN ? THEN NOW ( ) + INTERVAL ? YEAR_MONTH END"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = CASE WHEN 1 THEN NOW() + INTERVAL '1 1' DAY_MICROSECOND END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TRIGGER `g` BEFORE INSERT ON `t` FOR EACH ROW SET @? = CASE WHEN ? THEN NOW ( ) + INTERVAL ? DAY_MICROSECOND END"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TRIGGER `g` BEFORE INSERT ON `t` FOR EACH ROW SET @? = CASE WHEN ? THEN NOW ( ) + INTERVAL ? DAY_MICROSECOND END"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = CASE WHEN 1 THEN NOW() + INTERVAL '1:1' MINUTE_SECOND END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TRIGGER `g` BEFORE INSERT ON `t` FOR EACH ROW SET @? = CASE WHEN ? THEN NOW ( ) + INTERVAL ? MINUTE_SECOND END"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TRIGGER `g` BEFORE INSERT ON `t` FOR EACH ROW SET @? = CASE WHEN ? THEN NOW ( ) + INTERVAL ? MINUTE_SECOND END"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = CASE WHEN 1 THEN NOW() + INTERVAL '1.1' SECOND_MICROSECOND END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TRIGGER `g` BEFORE INSERT ON `t` FOR EACH ROW SET @? = CASE WHEN ? THEN NOW ( ) + INTERVAL ? SECOND_MICROSECOND END"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TRIGGER `g` BEFORE INSERT ON `t` FOR EACH ROW SET @? = CASE WHEN ? THEN NOW ( ) + INTERVAL ? SECOND_MICROSECOND END"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = CASE WHEN 1 THEN 'a' COLLATE binary END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = CASE WHEN 1 THEN {d '2020-01-01'} END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TRIGGER `g` BEFORE INSERT ON `t` FOR EACH ROW SET @? = CASE WHEN ? THEN { `d` ? } END"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TRIGGER `g` BEFORE INSERT ON `t` FOR EACH ROW SET @? = CASE WHEN ? THEN { `d` ? } END"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = CASE WHEN 1 THEN {ts '2020-01-01 00:00:00'} END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TRIGGER `g` BEFORE INSERT ON `t` FOR EACH ROW SET @? = CASE WHEN ? THEN { `ts` ? } END"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TRIGGER `g` BEFORE INSERT ON `t` FOR EACH ROW SET @? = CASE WHEN ? THEN { `ts` ? } END"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = CASE WHEN 1 THEN _binary 'a' END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TRIGGER `g` BEFORE INSERT ON `t` FOR EACH ROW SET @? = CASE WHEN ? THEN (_charset) ? END"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TRIGGER `g` BEFORE INSERT ON `t` FOR EACH ROW SET @? = CASE WHEN ? THEN (_charset) ? END"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = CASE WHEN 1 THEN 'a' COLLATE utf8mb4_bin END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TRIGGER `g` BEFORE INSERT ON `t` FOR EACH ROW SET @? = CASE WHEN ? THEN ? COLLATE `utf8mb4_bin` END"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TRIGGER `g` BEFORE INSERT ON `t` FOR EACH ROW SET @? = CASE WHEN ? THEN ? COLLATE `utf8mb4_bin` END"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "CREATE USER u AND IDENTIFIED BY 'x'",
     "modes": [
       "DEFAULT"
