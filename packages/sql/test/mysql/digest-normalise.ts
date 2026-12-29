@@ -58,13 +58,13 @@ export const REWRITES: readonly Rewrite[] = [
   },
 
   {
-    name: "INDEX is KEY in a table or after UNIQUE, FULLTEXT, SPATIAL",
+    name: "INDEX is KEY in a table, after ALTER TABLE's ADD, or after UNIQUE, FULLTEXT, SPATIAL",
     // Not INDEX DIRECTORY, a table option, which a comma may lead too.
     apply: each((t, b, a) =>
       t === "INDEX" &&
       a !== "DIRECTORY" &&
       b !== undefined &&
-      (ELEMENT_START.has(b) || ["UNIQUE", "FULLTEXT", "SPATIAL"].includes(b))
+      (ELEMENT_START.has(b) || ["UNIQUE", "FULLTEXT", "SPATIAL", "ADD"].includes(b))
         ? ["KEY"]
         : null,
     ),

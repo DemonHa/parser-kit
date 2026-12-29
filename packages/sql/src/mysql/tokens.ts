@@ -3,7 +3,7 @@
 // CREATE INDEX, `dml.ts` for DML, `session.ts` for session statements), and
 // the `@@` system-variable reader expressions and SET share.
 
-import { describeFound, type ParseContext, type Token } from "@parser-kit/core";
+import { describeFound, type ParseContext, type Span, type Token } from "@parser-kit/core";
 import { INTRODUCER_CHARSETS, KEYWORDS_BOTH, NEVER_NAMES } from "./keywords";
 import { type MysqlTokenType, rawName } from "./lexer";
 
@@ -177,4 +177,33 @@ export const readSysVarParts = (ctx: Ctx, set: boolean): { scope?: SysVarScope; 
   if (parts.length === 0 || parts.length > 2) return fail();
   if (parts.length === 2 && NOT_FIRST_OF_TWO.has(parts[0]!.toLowerCase())) return fail();
   return scope === undefined ? { parts } : { scope, parts };
+};
+
+/** An account: `name [@host]` (a name or a string, `string` keeping which), or `CURRENT_USER [()]`. */
+export type User =
+  | { kind: "user"; name: string; string?: true; host?: string; span: Span }
+  | { kind: "currentUser"; parens?: true; span: Span };
+
+/** An account at the cursor: `CURRENT_USER [()]`, or a name or a string, then the host as MySQL's `@` token after it. */
+export const readUser = (ctx: Ctx): User => {
+  const start = ctx.position();
+  const tok = ctx.peek();
+  if (tok?.type === "ident" && tok.value === "current_user") {
+    ctx.next();
+    if (!isPunc(ctx.peek(), "(")) return { kind: "currentUser", span: ctx.spanFrom(start) };
+    ctx.next();
+    expectPunc(ctx, ")");
+    return { kind: "currentUser", parens: true, span: ctx.spanFrom(start) };
+  }
+  let node: Omit<Extract<User, { kind: "user" }>, "span">;
+  if (tok?.type === "string") {
+    ctx.next();
+    node = { kind: "user", name: tok.value, string: true };
+  } else if (isNameToken(tok)) {
+    ctx.next();
+    node = { kind: "user", name: nameText(tok) };
+  } else return expected(ctx, "a user name");
+  // The host is MySQL's `@` straight after the name: our lexer's user-variable token (`@'h'`, `@h`).
+  if (ctx.peek()?.type === "uservar") node.host = ctx.next()!.value;
+  return { ...node, span: ctx.spanFrom(start) };
 };

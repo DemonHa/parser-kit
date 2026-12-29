@@ -1,6 +1,7 @@
 // The MySQL printers' name spellings, shared by the expression, table and query printers.
 
 import { INTRODUCER_CHARSETS } from "../keywords";
+import type { User } from "../tokens";
 
 /** A `@@` part's plain spelling: letters, digits, `_` and `$`, as the lexer reads a `@@` name. */
 const PLAIN_PART = /^[A-Za-z0-9_$]+$/;
@@ -39,4 +40,10 @@ export const PLAIN = {
     /^[A-Za-z0-9_]+$/.test(text) &&
     !/^(\d+|\d+[eE]\d.*|0x[0-9a-fA-F]+|0b[01]+)$/.test(text) &&
     !(text.startsWith("_") && INTRODUCER_CHARSETS.has(text.slice(1).toLowerCase())),
+};
+
+/** An account: a name backticked or a string as written, the host as a string; `str` is the mode's string printer. */
+export const printUser = (u: User, str: (value: string) => string): string => {
+  if (u.kind === "currentUser") return u.parens ? "CURRENT_USER()" : "CURRENT_USER";
+  return `${u.string ? str(u.name) : quoteName(u.name)}${u.host === undefined ? "" : `@${str(u.host)}`}`;
 };

@@ -18,6 +18,7 @@
 //   (column attributes, index options, table options, a reference's actions).
 
 import type { Position, Rule, Span } from "@parser-kit/core";
+import type { DdlStmt } from "./ddl";
 import type { DmlStmt } from "./dml";
 import type { Expr } from "./grammar";
 import type { MysqlTokenType } from "./lexer";
@@ -56,7 +57,7 @@ const op = (tok: Tok | null, ...ops: string[]): boolean => isOp(tok, ...ops);
 
 // --- the AST ---
 
-export type Stmt = CreateTable | CreateTableLike | CreateIndex | Query | DmlStmt | SessionStmt;
+export type Stmt = CreateTable | CreateTableLike | CreateIndex | Query | DmlStmt | SessionStmt | DdlStmt;
 export type StmtKind = Stmt["kind"];
 
 /** `CREATE [TEMPORARY] TABLE [IF NOT EXISTS] name [(items)] [options] [partitioning]`. */
@@ -310,7 +311,14 @@ export interface PartitionDef {
  * 1564, 1653, 1657) has refused one (`done`), the rest go unchecked, so the parser takes them.
  */
 interface DefChecks {
-  by: Partitioning["by"];
+  /**
+   * The partitioning type. Unknown in ALTER TABLE's ADD and REORGANIZE PARTITION, where the first
+   * definition's VALUES form fixes it for the rest (LESS THAN is RANGE, IN is LIST, none is HASH), as
+   * both servers check it then (`fromFirst`).
+   */
+  by: Partitioning["by"] | undefined;
+  /** Set when `by` came from the first definition, not from PARTITION BY (ALTER TABLE). */
+  fromFirst?: true;
   /** The COLUMNS list's length, for RANGE COLUMNS and LIST COLUMNS. */
   columns: number | undefined;
   /** SUBPARTITIONS n's value as MySQL keeps it (32 bits), if written. */
@@ -491,6 +499,39 @@ export interface TableBase {
 export interface TableRules {
   /** CREATE TABLE or CREATE INDEX, the cursor after CREATE (`start` on it). */
   create: (ctx: Ctx, start: ReturnType<Ctx["position"]>) => Stmt;
+  /**
+   * A column definition (`name type attributes [REFERENCES …]`). `follow` says what may come after
+   * it (CREATE TABLE's `,` or `)` by default); `references: false` refuses REFERENCES (ALTER TABLE's
+   * CHANGE and MODIFY, whose `field_def` has none).
+   */
+  readColumn: (ctx: Ctx, options?: ColumnOptions) => ColumnDef;
+  /** A key, index or constraint (CREATE TABLE's table-level ones), the cursor on its first word. */
+  readKey: (ctx: Ctx) => TableKey;
+  /** A column or a key, as CREATE TABLE's element list reads them. */
+  readTableItem: (ctx: Ctx) => TableItem;
+  /** Whether the cursor is on a word that starts a key (KEY, INDEX, PRIMARY, CONSTRAINT, …). */
+  startsKey: (ctx: Ctx) => boolean;
+  /** One table option at the cursor, or null. */
+  readTableOption: (ctx: Ctx) => TableOption | null;
+  /** `PARTITION BY …`, the cursor on PARTITION. */
+  readPartitioning: (ctx: Ctx) => Partitioning;
+  /**
+   * `(PARTITION …, …)`, the cursor on `(`, with the partitioning type unknown (ALTER TABLE's ADD and
+   * REORGANIZE PARTITION): the first definition fixes it for the rest.
+   */
+  readPartitionDefs: (ctx: Ctx) => PartitionDef[];
+  /** A column's default where ALTER TABLE takes one: a signed literal, NULL or `(expr)`. */
+  readAlterDefault: (ctx: Ctx) => DefaultValue;
+}
+
+/** How `readColumn` ends a column definition. */
+export interface ColumnOptions {
+  /** Whether the token at the cursor may follow the definition (CREATE TABLE: `,` or `)`). */
+  follow?: (ctx: Ctx) => boolean;
+  /** Whether REFERENCES may end it (default true). */
+  references?: boolean;
+  /** What to name in the error when nothing allowed follows (CREATE TABLE: `"," or ")"`). */
+  followWhat?: string;
 }
 
 /** A decimal number token: a field length (`1.5` yes, `1e2` and `0x10` no). */
@@ -510,7 +551,7 @@ const readLength = (ctx: Ctx): string => readNumberLike(ctx, DECIMAL, "a length"
  * number (`0x10`, `X'10'`); `ulonglong` (ulonglong_num) any number token but no hex; `real`
  * (real_ulong_num, real_ulonglong_num) a whole number under 2^64 or a hex number.
  */
-type NumberRule = "ulong" | "ulonglong" | "real";
+export type NumberRule = "ulong" | "ulonglong" | "real";
 const MAX_ULONGLONG = 2n ** 64n - 1n;
 
 /**
@@ -518,7 +559,7 @@ const MAX_ULONGLONG = 2n ** 64n - 1n;
  * value as MySQL takes it for a range check: the digits before any `.` or exponent (`1.9` is 1,
  * `1e9` is 1, `.5` is 0).
  */
-const readOptionNumber = (ctx: Ctx, rule: NumberRule): { text: string; value: bigint } => {
+export const readOptionNumber = (ctx: Ctx, rule: NumberRule): { text: string; value: bigint } => {
   const tok = ctx.peek();
   if (tok?.type === "hexstring" && rule !== "ulonglong") {
     ctx.next();
@@ -541,14 +582,14 @@ const readPlainString = (ctx: Ctx, what = "a string"): string => {
 };
 
 /** A table name: one or two parts. */
-const readTableName = (ctx: Ctx, what = "a table name"): string[] => {
+export const readTableName = (ctx: Ctx, what = "a table name"): string[] => {
   const parts = [readName(ctx, what)];
   if (eatPunc(ctx, ".")) parts.push(readPartAfterDot(ctx));
   return parts;
 };
 
 /** `(a, b, …)`, at least one name. */
-const readNameList = (ctx: Ctx, what = "a column name"): string[] => {
+export const readNameList = (ctx: Ctx, what = "a column name"): string[] => {
   expectPunc(ctx, "(");
   const names = [readName(ctx, what)];
   while (eatPunc(ctx, ",")) names.push(readName(ctx, what));
@@ -557,12 +598,12 @@ const readNameList = (ctx: Ctx, what = "a column name"): string[] => {
   return names;
 };
 
-const eatEquals = (ctx: Ctx): void => {
+export const eatEquals = (ctx: Ctx): void => {
   if (isOp(ctx.peek(), "=")) ctx.next();
 };
 
 /** A word from a fixed list, lower case. */
-const readChoice = <T extends string>(ctx: Ctx, choices: readonly T[], what: string): T => {
+export const readChoice = <T extends string>(ctx: Ctx, choices: readonly T[], what: string): T => {
   const tok = ctx.peek();
   if (tok?.type !== "ident" || !(choices as readonly string[]).includes(tok.value)) return expected(ctx, what);
   ctx.next();
@@ -1086,7 +1127,10 @@ export const tableRules = (base: TableBase): TableRules => {
     }
   };
 
-  const readColumn = (ctx: Ctx): ColumnDef => {
+  const tableFollow = (ctx: Ctx): boolean => isPunc(ctx.peek(), ",") || isPunc(ctx.peek(), ")");
+  const readColumn = (ctx: Ctx, options: ColumnOptions = {}): ColumnDef => {
+    const follow = options.follow ?? tableFollow;
+    const followWhat = options.followWhat ?? '"," or ")"';
     const start = ctx.position();
     const name = readName(ctx, "a column or a key");
     const dataType = readDataType(ctx);
@@ -1114,11 +1158,11 @@ export const tableRules = (base: TableBase): TableRules => {
       node.attributes.push(attribute);
       if (attribute.kind === "check") readEnforcement(ctx, attribute);
     }
-    if (isWord(ctx.peek(), "references")) {
+    if (options.references !== false && isWord(ctx.peek(), "references")) {
       node.references = readReferences(ctx);
-      if (!isPunc(ctx.peek(), ",") && !isPunc(ctx.peek(), ")")) return expected(ctx, '"," or ")"');
-    } else if (!isPunc(ctx.peek(), ",") && !isPunc(ctx.peek(), ")")) {
-      return expected(ctx, 'a column attribute or "," or ")"');
+      if (!follow(ctx)) return expected(ctx, followWhat);
+    } else if (!follow(ctx)) {
+      return expected(ctx, `a column attribute or ${followWhat}`);
     }
     return { ...node, span: ctx.spanFrom(start) };
   };
@@ -1597,6 +1641,11 @@ export const tableRules = (base: TableBase): TableRules => {
   const readValuesIn = (ctx: Ctx, checks: DefChecks): (PartitionValue | ValuesRow)[] => {
     const start = ctx.position();
     expectPunc(ctx, "(");
+    // ALTER TABLE: the columns are unknown, and the first value's width stands for them (a row's
+    // width, or 1 for a plain value).
+    if (checks.columns === undefined && checks.fromFirst) {
+      checks.columns = isPunc(ctx.peek(), "(") ? rowWidthAhead(ctx) : 1;
+    }
     const rows = checks.columns !== undefined && checks.columns > 1;
     const item = (c: Ctx): PartitionValue => {
       const at = c.position();
@@ -1634,6 +1683,16 @@ export const tableRules = (base: TableBase): TableRules => {
     expectWord(ctx, "partition");
     const name = readName(ctx, "a partition name");
     const node: Omit<PartitionDef, "span"> = { name, options: [] };
+    if (checks.by === undefined) {
+      // ALTER TABLE: the first definition's VALUES form fixes the type for the rest.
+      checks.by = isWord(ctx.peek(), "values")
+        ? isWord(ctx.peekAhead(1), "less")
+          ? "range"
+          : isWord(ctx.peekAhead(1), "in")
+            ? "list"
+            : undefined
+        : "hash";
+    }
     if (isWord(ctx.peek(), "values")) {
       const at = ctx.position();
       ctx.next();
@@ -1651,8 +1710,9 @@ export const tableRules = (base: TableBase): TableRules => {
           while (eatPunc(ctx, ",")) values.push(readPartitionValue(ctx, checks));
           expectPunc(ctx, ")");
           checkWidth(ctx, checks, values.length, from);
-          // Several values for RANGE without COLUMNS: a later check (errno 1657).
-          if (checks.columns === undefined && values.length > 1) checks.done = true;
+          // Several values for RANGE without COLUMNS: a later check (errno 1657), which ALTER TABLE, not
+          // knowing the columns, doesn't make.
+          if (checks.columns === undefined && values.length > 1 && !checks.fromFirst) checks.done = true;
           node.values = { lessThan: values };
         }
       } else if (eatWord(ctx, "in")) {
@@ -1698,6 +1758,42 @@ export const tableRules = (base: TableBase): TableRules => {
       refuse(ctx, checks, "Wrong number of subpartitions defined", start);
     }
     return { ...node, span: ctx.spanFrom(start) };
+  };
+
+  /** The width of the row at `(` after VALUES IN's `(`: its top-level commas plus one. */
+  const rowWidthAhead = (ctx: Ctx): number => {
+    let depth = 0;
+    let width = 1;
+    for (let i = 0; ; i++) {
+      const tok = ctx.peekAhead(i);
+      if (tok === null) return width;
+      if (isPunc(tok, "(")) depth++;
+      else if (isPunc(tok, ")")) {
+        depth--;
+        if (depth === 0) return width;
+      } else if (depth === 1 && isPunc(tok, ",")) width++;
+    }
+  };
+
+  const readPartitionDefs = (ctx: Ctx): PartitionDef[] => {
+    const checks: DefChecks = {
+      by: undefined,
+      fromFirst: true,
+      columns: undefined,
+      subpartitions: undefined,
+      done: false,
+    };
+    expectPunc(ctx, "(");
+    const definitions = [readPartitionDef(ctx, checks)];
+    while (eatPunc(ctx, ",")) definitions.push(readPartitionDef(ctx, checks));
+    expectPunc(ctx, ")");
+    return definitions;
+  };
+
+  /** ALTER TABLE's `SET DEFAULT` value: MySQL's `signed_literal_or_null`, or `(expr)` (no NOW form). */
+  const readAlterDefault = (ctx: Ctx): DefaultValue => {
+    if (isNow(ctx)) return expected(ctx, "a literal or a parenthesised expression");
+    return readDefault(ctx);
   };
 
   const readPartitioning = (ctx: Ctx): Partitioning => {
@@ -1881,8 +1977,18 @@ export const tableRules = (base: TableBase): TableRules => {
     if (eatWord(ctx, "temporary")) return readCreateTable(ctx, start, true);
     if (isWord(ctx.peek(), "table")) return readCreateTable(ctx, start, false);
     if (isWord(ctx.peek(), "index", "unique", "fulltext", "spatial")) return readCreateIndex(ctx, start);
-    return expected(ctx, "TABLE or INDEX");
+    return expected(ctx, "TABLE, INDEX, DATABASE or VIEW");
   };
 
-  return { create };
+  return {
+    create,
+    readColumn,
+    readKey,
+    readTableItem,
+    startsKey: (ctx) => word(ctx.peek(), ...KEY_LEADS),
+    readTableOption,
+    readPartitioning,
+    readPartitionDefs,
+    readAlterDefault,
+  };
 };

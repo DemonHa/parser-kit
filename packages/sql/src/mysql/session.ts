@@ -41,9 +41,11 @@ import {
   readName,
   readPartAfterDot,
   readSysVarParts,
+  readUser,
   SYSVAR_SCOPES,
   type SysVarScope,
   type Tok,
+  type User,
 } from "./tokens";
 
 const word = (tok: Tok | null, ...words: string[]): boolean => isWord(tok, ...words);
@@ -237,10 +239,8 @@ export interface DeallocatePrepare {
   span: Span;
 }
 
-/** An account: `name [@host]` (a name or a string, `string` keeping which), or `CURRENT_USER [()]`. */
-export type User =
-  | { kind: "user"; name: string; string?: true; host?: string; span: Span }
-  | { kind: "currentUser"; parens?: true; span: Span };
+/** An account (`readUser` in `tokens.ts`). */
+export type { User };
 
 /** SHOW's filter: `LIKE 'pattern'` (one plain string) or `WHERE expr`. */
 export type ShowFilter = { kind: "like"; pattern: string } | { kind: "where"; expr: Expr };
@@ -761,29 +761,6 @@ export const sessionRules = (base: SessionBase): SessionRules => {
 
   // --- users ---
 
-  const readUser = (ctx: Ctx): User => {
-    const start = ctx.position();
-    const tok = ctx.peek();
-    if (word(tok, "current_user")) {
-      ctx.next();
-      if (!punc(ctx.peek(), "(")) return { kind: "currentUser", span: ctx.spanFrom(start) };
-      ctx.next();
-      expectPunc(ctx, ")");
-      return { kind: "currentUser", parens: true, span: ctx.spanFrom(start) };
-    }
-    let node: Omit<Extract<User, { kind: "user" }>, "span">;
-    if (tok?.type === "string") {
-      ctx.next();
-      node = { kind: "user", name: tok.value, string: true };
-    } else if (isNameToken(tok)) {
-      ctx.next();
-      node = { kind: "user", name: nameText(tok) };
-    } else return expected(ctx, "a user name");
-    // The host is MySQL's `@` straight after the name: our lexer's user-variable token (`@'h'`, `@h`).
-    if (ctx.peek()?.type === "uservar") node.host = ctx.next()!.value;
-    return { ...node, span: ctx.spanFrom(start) };
-  };
-
   // --- SHOW ---
 
   const filter = (ctx: Ctx): ShowFilter | undefined => {
@@ -1032,7 +1009,7 @@ export const sessionRules = (base: SessionBase): SessionRules => {
   };
 
   return {
-    // DROP leads only DROP PREPARE here: M7 adds the rest.
+    // DROP leads only DROP PREPARE here; `ddl.ts` takes every other DROP.
     starts: (ctx) => word(ctx.peek(), ...LEADS),
     statement: (ctx) => {
       const start = ctx.position();

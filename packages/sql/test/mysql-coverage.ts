@@ -7,7 +7,8 @@
 // `mysql-coverage.test.ts` re-runs every row through this package's MySQL
 // statement grammar and node-sql-parser's MySQL mode, and fails when an outcome
 // moves, as pg-coverage.ts does for PostgreSQL. Areas mirror pg-coverage's; the
-// later MySQL slices add theirs (ALTER and other DDL).
+// later MySQL slices add theirs (M7a added ALTER, DROP, TRUNCATE, RENAME, databases and
+// views).
 //
 // "Accepts" only means "parses without throwing".
 
@@ -300,5 +301,63 @@ export const MYSQL_BATTERY: BatteryRow[] = [
     ["hand", "sql-lite", "EXECUTE stmt USING @id;"],
     ["hand", "sql-lite", "DEALLOCATE PREPARE stmt;"],
     ["hand", "sql-lite", "XA START 'trx1';"],
+  ]),
+  // ALTER TABLE, DROP, TRUNCATE, RENAME, databases and views (M7a): ORM migrations, mysqldump's DDL and hand-written.
+  ...section("ddl", [
+    ["orm", "both", "ALTER TABLE `users` ADD COLUMN `last_login_at` DATETIME NULL AFTER `email`;"],
+    ["orm", "sql-lite", "ALTER TABLE `users` ADD `phone` VARCHAR(32) NULL FIRST;"],
+    ["orm", "both", "ALTER TABLE `users` MODIFY `name` VARCHAR(255) NOT NULL;"],
+    ["orm", "both", "ALTER TABLE `users` CHANGE `name` `full_name` VARCHAR(255) NOT NULL;"],
+    ["orm", "both", "ALTER TABLE `users` DROP COLUMN `legacy_flag`;"],
+    ["orm", "both", "ALTER TABLE `users` RENAME COLUMN `email` TO `email_address`;"],
+    ["orm", "both", "ALTER TABLE `users` RENAME TO `members`;"],
+    ["orm", "both", "ALTER TABLE `users` ADD INDEX `users_email_index` (`email`);"],
+    ["orm", "both", "ALTER TABLE `users` ADD UNIQUE `users_email_unique` (`email`);"],
+    [
+      "orm",
+      "both",
+      "ALTER TABLE `posts` ADD CONSTRAINT `posts_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE;",
+    ],
+    ["orm", "both", "ALTER TABLE `posts` DROP FOREIGN KEY `posts_user_id_foreign`;"],
+    ["orm", "both", "ALTER TABLE `posts` DROP INDEX `posts_user_id_index`;"],
+    ["orm", "sql-lite", "ALTER TABLE `users` ALTER COLUMN `status` SET DEFAULT 'active';"],
+    ["orm", "sql-lite", "ALTER TABLE `users` RENAME INDEX `users_email_index` TO `users_mail_index`;"],
+    ["orm", "both", "ALTER TABLE `users` ADD COLUMN `a` INT, ADD COLUMN `b` INT, ALGORITHM=INPLACE, LOCK=NONE;"],
+    ["orm", "both", "DROP TABLE IF EXISTS `users`;"],
+    ["orm", "both", "TRUNCATE TABLE `sessions`;"],
+    ["orm", "both", "RENAME TABLE `users` TO `users_old`, `users_new` TO `users`;"],
+    ["mysqldump", "both", "/*!40000 ALTER TABLE `users` DISABLE KEYS */;"],
+    ["mysqldump", "both", "/*!40000 ALTER TABLE `users` ENABLE KEYS */;"],
+    [
+      "mysqldump",
+      "sql-lite",
+      "CREATE DATABASE /*!32312 IF NOT EXISTS*/ `shop` /*!40100 DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci */ /*!80016 DEFAULT ENCRYPTION='N' */;",
+    ],
+    ["mysqldump", "both", "/*!50001 DROP VIEW IF EXISTS `active_users`*/;"],
+    [
+      "mysqldump",
+      "both",
+      "/*!50001 CREATE ALGORITHM=UNDEFINED */ /*!50013 DEFINER=`root`@`localhost` SQL SECURITY DEFINER */ /*!50001 VIEW `active_users` AS select `users`.`id` AS `id` from `users` where (`users`.`active` = 1) */;",
+    ],
+    ["hand", "both", "CREATE DATABASE shop CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"],
+    ["hand", "sql-lite", "ALTER DATABASE shop CHARACTER SET utf8mb4;"],
+    ["hand", "both", "DROP DATABASE IF EXISTS shop;"],
+    ["hand", "both", "CREATE VIEW active_users AS SELECT id, email FROM users WHERE active = 1;"],
+    [
+      "hand",
+      "both",
+      "CREATE OR REPLACE VIEW order_totals (order_id, total) AS SELECT order_id, SUM(qty * price) FROM order_items GROUP BY order_id;",
+    ],
+    ["hand", "sql-lite", "ALTER VIEW active_users AS SELECT id FROM users;"],
+    ["hand", "both", "DROP VIEW IF EXISTS active_users;"],
+    ["hand", "both", "DROP INDEX users_email_index ON users;"],
+    [
+      "hand",
+      "sql-lite",
+      "ALTER TABLE events PARTITION BY RANGE (YEAR(created_at)) (PARTITION p2024 VALUES LESS THAN (2025), PARTITION pmax VALUES LESS THAN MAXVALUE);",
+    ],
+    ["hand", "sql-lite", "ALTER TABLE events DROP PARTITION p2024;"],
+    ["hand", "both", "ALTER TABLE users ENGINE = InnoDB;"],
+    ["hand", "sql-lite", "ALTER TABLE users CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"],
   ]),
 ];

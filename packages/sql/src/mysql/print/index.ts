@@ -19,6 +19,7 @@ import { INTRODUCER_CHARSETS, NEVER_NAMES } from "../keywords";
 import { createMysqlLexer } from "../lexer";
 import { type MysqlMode, modeKey, parsingModes } from "../modes";
 import type { Stmt } from "../tables";
+import { ddlFamily } from "./ddl";
 import { dmlFamily } from "./dml";
 import { BIT, binaryLevel, isLeadingInterval, LEVEL, levelOf, prefixOperandMin, SIMPLE, tailOf } from "./levels";
 import { atParts, EXPRESSION_SCOPES, PLAIN, quoteName } from "./names";
@@ -456,7 +457,22 @@ const buildPrinter = (modes: readonly MysqlMode[]): MysqlPrinter => {
     charset: (name) => charsetName(name, str),
     limitValue: (e) => queries.limitValue(e),
   });
-  const families = [tables.family, queries.family, dml.family, session.family] as const;
+  const ddl = ddlFamily({
+    str,
+    name: quoteName,
+    query: (q) => queries.query(q),
+    column: tables.column,
+    item: tables.item,
+    key: tables.key,
+    option: tables.option,
+    partitionDef: tables.partitionDef,
+    partitioning: tables.partitioning,
+    defaultValue: tables.defaultValue,
+    charset: tables.charset,
+    enforcement: tables.enforcement,
+    word: tables.word,
+  });
+  const families = [tables.family, queries.family, dml.family, session.family, ddl.family] as const;
   const noSharedKinds: Shared<typeof families> extends never ? true : false = true;
   void noSharedKinds;
   const printStatement = definePrinter<Stmt>()("kind", {
@@ -464,6 +480,7 @@ const buildPrinter = (modes: readonly MysqlMode[]): MysqlPrinter => {
     ...handlersOf(queries.family),
     ...handlersOf(dml.family),
     ...handlersOf(session.family),
+    ...handlersOf(ddl.family),
   });
 
   return {
