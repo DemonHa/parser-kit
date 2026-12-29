@@ -195,7 +195,7 @@ const buildPrinter = (): SqlitePrinter => {
   /** A child in its own delimited slot (an argument, a list item, a CASE part). */
   const free = (child: Expr): Doc => print(child);
 
-  const binaryDoc = (left: Doc, op: string, right: Doc): Doc => group([left, " ", op, indent([line, right])]);
+  const binaryDoc = (left: Doc, op: string, right: Doc): Doc => group([left, ` ${op}`, indent([line, right])]);
 
   /**
    * A node led by its left operand (an infix or postfix form), printed down

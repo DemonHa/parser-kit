@@ -219,11 +219,7 @@ export const buildTablesPrinter = (docs: ExprDocs): ((s: TableStmt) => Doc) => {
       case "createTable":
         if (s.optionsComma && s.options.length === 0) throw new NotPrintableError("a comma with no table option");
         return group([
-          "CREATE ",
-          s.temp === undefined ? "" : `${s.temp.toUpperCase()} `,
-          "TABLE ",
-          s.ifNotExists ? `IF NOT EXISTS ${objectName(s.name, "column")}` : objectName(s.name, "head"),
-          " ",
+          `CREATE ${s.temp === undefined ? "" : `${s.temp.toUpperCase()} `}TABLE ${s.ifNotExists ? `IF NOT EXISTS ${objectName(s.name, "column")}` : objectName(s.name, "head")} `,
           elements(s.columns, s.constraints),
           s.optionsComma ? "," : "",
           s.options.length === 0 ? "" : ` ${s.options.map((o) => o.toUpperCase()).join(", ")}`,
