@@ -449,7 +449,9 @@ internals and grammar-authoring gotchas.
     rows are `unprinted`.
   - `tokens.ts` holds the token predicates, `nameText`, the parse-context
     helpers (copied from MySQL's while `src/shared/` is locked; a follow-up
-    for S5) and `isNameIn(token, position)`. `lexer.ts`'s `quoteOf(token)`
+    for S5), `isNameIn(token, position)`, and (L5) `nameAt(ctx, position)`,
+    `windowKeyword(ctx)` and `nameLike(token)`, which every bare-name reader
+    uses (the `select.ts` bullet above says why). `lexer.ts`'s `quoteOf(token)`
     gives a quoted name's quote. A `.` before a digit is a number's even
     after a name (`t.1` is `t` and `.1`).
   - `engine-lists.ts` is generated (`scripts/sqlite-keywords.mjs`) from the
