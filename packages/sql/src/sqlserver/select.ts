@@ -313,6 +313,38 @@ export const afterMatch = (ctx: Ctx, offset: number): Tok | null => {
   }
 };
 
+/** Per parse: whether the `(` at an absolute token index opens a query (`opensQuery`). */
+const QUERIES = new WeakMap<Ctx, Map<number, boolean>>();
+
+/**
+ * Whether the `(` at `peekAhead(offset)` holds a query: SELECT right inside,
+ * or a `(` holding a query that a set operator or this `(`'s own `)` follows
+ * (`((SELECT 1 a))`, `((SELECT 1 a) UNION SELECT 2)`); otherwise, in FROM, it
+ * holds a join (`((t JOIN u ON 1 = 1))`, `((SELECT 1 a) x CROSS JOIN t)`).
+ * Each `(` is decided once per parse, from the innermost of a run outward, so
+ * deep runs stay linear.
+ */
+export const opensQuery = (ctx: Ctx, offset: number): boolean => {
+  const base = ctx.consumed();
+  let memo = QUERIES.get(ctx);
+  if (memo === undefined) {
+    memo = new Map();
+    QUERIES.set(ctx, memo);
+  }
+  const run: number[] = [];
+  for (let i = offset; isPunc(ctx.peekAhead(i), "(") && !memo.has(base + i); i++) run.push(i);
+  for (const at of run.reverse()) {
+    const next = ctx.peekAhead(at + 1);
+    let query = isWord(next, "select");
+    if (isPunc(next, "(") && memo.get(base + at + 1) === true) {
+      const after = afterMatch(ctx, at + 1);
+      query = isSetOperator(after) || isPunc(after, ")");
+    }
+    memo.set(base + at, query);
+  }
+  return memo.get(base + offset) ?? false;
+};
+
 // --- the rules ---
 
 export interface QueryDeps {
@@ -565,11 +597,8 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
   /** Whether `( word )` at the cursor is a legacy hint: one known hint word. */
   const legacyHintAhead = (ctx: Ctx): boolean => {
     const word = ctx.peekAhead(1);
-    return (
-      isPunc(ctx.peek(), "(") &&
-      word?.type === "ident" &&
-      (TABLE_HINTS.has(word.value) || HINTS_WITH_ARGS.has(word.value))
-    );
+    // INDEX too, which needs WITH (1018); SPATIAL_WINDOW_MAX_CELLS alone is a function's argument.
+    return isPunc(ctx.peek(), "(") && word?.type === "ident" && (TABLE_HINTS.has(word.value) || word.value === "index");
   };
 
   /** The legacy `(hint)`, the cursor on `(`: one plain hint word (two, or INDEX, need WITH: 1018). */
@@ -691,19 +720,16 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
       expectPunc(ctx, ")");
       return { kind: "values", rows, ...requiredAlias(ctx), span: ctx.spanFrom(start) };
     }
-    if (isPunc(next, "(")) {
-      // `((`: the inner group is a query when a set operator, ORDER BY or the outer `)` follows it.
-      const after = afterMatch(ctx, 1);
-      query = isSetOperator(after) || isWord(after, "order") || isPunc(after, ")");
-    }
+    // `((`: a query, or a join that starts with a parenthesis (decided before reading).
+    if (isPunc(next, "(")) query = opensQuery(ctx, 0);
     if (query) {
       const q = parenSubquery(ctx);
       return { kind: "derived", query: q, ...requiredAlias(ctx), span: ctx.spanFrom(start) };
     }
     ctx.next();
     const join = joinChain(ctx);
-    if (join.kind !== "join" && join.kind !== "apply") {
-      // `(t)` and `((t))` are 102 on the servers: parentheses hold a join.
+    if (join.kind !== "join" && join.kind !== "apply" && join.kind !== "parenJoin") {
+      // `(t)` and `((t))` are 102 on the servers: parentheses hold a join (`((t JOIN u ON …))` too).
       return refuse("Parentheses in FROM hold a join or a query", join.span);
     }
     expectPunc(ctx, ")");
@@ -955,7 +981,7 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
     if (isPunc(ctx.peek(), "(")) {
       ctx.next();
       if (isWord(ctx.peek(), "with")) return ctx.croak("A parenthesised query takes no WITH");
-      const query = readQuery(ctx, allow, false);
+      const query = readQuery(ctx, allow, false, false, false);
       expectPunc(ctx, ")");
       return { kind: "parenQuery", query, span: ctx.spanFrom(start) };
     }
@@ -970,8 +996,10 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
 
   /** 156 on the servers: a set operation's parenthesised operand takes no ORDER BY, even with TOP. */
   const ordered = (q: Query): void => {
-    if (q.kind === "parenQuery" && (q.query.orderBy !== undefined || q.query.offset !== undefined)) {
-      refuse("A set operation's operand takes no ORDER BY, even in parentheses", q.span);
+    for (let node: Query = q; node.kind === "parenQuery"; node = node.query) {
+      if (node.query.orderBy !== undefined || node.query.offset !== undefined) {
+        refuse("A set operation's operand takes no ORDER BY, even in parentheses", q.span);
+      }
     }
   };
 
@@ -1060,24 +1088,40 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
     const { span: _, ...rest } = body;
     return { ...rest, ...extra, span: ctx.spanFrom(start) } as Query;
   };
-  const topOf = (q: Query): Top | undefined => (q.kind === "select" ? q.top : undefined);
-
-  /** WITH TIES needs ORDER BY in the same query (1062 on the servers, a check made here). */
-  const checkTies = (q: Query): void => {
-    const visit = (node: Query, ordered: boolean): void => {
-      if (node.kind === "select") {
-        if (node.top?.withTies && !ordered && node.orderBy === undefined) {
-          refuse("TOP … WITH TIES needs ORDER BY", node.span);
-        }
-      } else if (node.kind === "setOperation") {
-        visit(node.left, false);
-        visit(node.right, false);
-      } else visit(node.query, ordered || node.orderBy !== undefined);
-    };
-    visit(q, q.orderBy !== undefined);
+  /** The TOP of a query's body, through its parentheses (10741 with OFFSET either way). */
+  const topOf = (q: Query): Top | undefined => {
+    let node = q;
+    while (node.kind === "parenQuery") node = node.query;
+    return node.kind === "select" ? node.top : undefined;
   };
 
-  function readQuery(ctx: Ctx, allow: Allow, allowWith: boolean): Query {
+  /**
+   * WITH TIES needs the ORDER BY of the query it ends (1062 on the servers, a
+   * check made here): its own, or one after the parentheses around it; a set
+   * operand has none. Checked once per whole query, with an explicit stack
+   * (set chains are left-deep).
+   */
+  const checkTies = (q: Query): void => {
+    const stack: [Query, boolean][] = [[q, false]];
+    for (let next = stack.pop(); next !== undefined; next = stack.pop()) {
+      const [node, outer] = next;
+      const ordered = outer || node.orderBy !== undefined;
+      if (node.kind === "select") {
+        if (node.top?.withTies && !ordered) refuse("TOP … WITH TIES needs ORDER BY", node.span);
+      } else if (node.kind === "setOperation") {
+        stack.push([node.left, false], [node.right, false]);
+      } else stack.push([node.query, ordered]);
+    }
+  };
+
+  /**
+   * A query. `allowWith` lets it start with WITH (a statement's or a view's);
+   * `statement` marks a statement's own query, the only one whose
+   * parenthesised body ORDER BY may follow (156 elsewhere); `whole` marks a
+   * whole query (not the inside of a parenthesised operand), where WITH TIES
+   * is checked.
+   */
+  function readQuery(ctx: Ctx, allow: Allow, allowWith: boolean, statement = false, whole = true): Query {
     const start = ctx.position();
     let withClause: Cte[] | undefined;
     if (isWord(ctx.peek(), "with")) {
@@ -1086,8 +1130,12 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
     }
     const first = operand(ctx, allow);
     const body = setChain(ctx, first, allow);
+    if (!statement && body.kind === "parenQuery" && isWord(ctx.peek(), "order", "offset")) {
+      // 156 on the servers: only a statement's own parenthesised query takes ORDER BY after it.
+      ctx.croak("ORDER BY follows a parenthesised query only in a statement's own query");
+    }
     const query = tail(ctx, body, start, withClause);
-    checkTies(query);
+    if (whole) checkTies(query);
     return query;
   }
 
@@ -1192,7 +1240,7 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
   };
 
   return {
-    statementQuery: (ctx) => readQuery(ctx, { assign: true, into: true }, true),
+    statementQuery: (ctx) => readQuery(ctx, { assign: true, into: true }, true, true),
     subquery,
     parenSubquery,
     view,

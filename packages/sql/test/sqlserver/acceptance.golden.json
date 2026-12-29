@@ -26154,6 +26154,63 @@
   },
   {
     "kind": "stmt",
+    "sql": "(SELECT TOP (1) WITH TIES a FROM t) ORDER BY a",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "((SELECT TOP (1) WITH TIES a FROM t)) ORDER BY a",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 a UNION (SELECT TOP (1) WITH TIES a FROM t)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          1062
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          1062
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "SELECT DISTINCT TOP 5 a FROM t",
     "modes": [
       "DEFAULT"
@@ -29000,6 +29057,80 @@
   },
   {
     "kind": "stmt",
+    "sql": "SELECT * FROM f(spatial_window_max_cells)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT * FROM t (spatial_window_max_cells)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT * FROM t (index)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          1018
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          1018
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT * FROM t (forceseek)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "SELECT * FROM t (SELECT 1)",
     "modes": [
       "DEFAULT"
@@ -29758,6 +29889,269 @@
   {
     "kind": "stmt",
     "sql": "SELECT * FROM (t CROSS APPLY f(t.a))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT a FROM ((t x JOIN u y ON 1 = 1))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT a FROM (((t x JOIN u y ON 1 = 1)))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT * FROM ((t JOIN u ON 1 = 1)) CROSS JOIN t AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT a FROM (((SELECT 1 a) x CROSS JOIN t))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT * FROM ((SELECT TOP 1 a FROM t) ORDER BY a) x",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT * FROM ((SELECT 1 a) ORDER BY a OFFSET 0 ROWS) x",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 WHERE EXISTS ((SELECT TOP 1 1 a) ORDER BY a)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 WHERE 1 = ANY ((SELECT TOP 1 1 a) ORDER BY a)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT ((SELECT TOP 1 1 a) ORDER BY a)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "WITH c AS ((SELECT TOP 1 1 a) ORDER BY a) SELECT * FROM c",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE VIEW v AS (SELECT TOP 1 a FROM t) ORDER BY a",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT * FROM t CROSS JOIN (u JOIN t AS v ON 1 = 1)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT * FROM t CROSS APPLY (u CROSS JOIN t AS v)",
     "modes": [
       "DEFAULT"
     ],
@@ -31663,6 +32057,29 @@
   },
   {
     "kind": "stmt",
+    "sql": "((SELECT TOP 1 a FROM t)) ORDER BY a OFFSET 0 ROWS",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          10741
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          10741
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "SELECT a FROM t ORDER BY",
     "modes": [
       "DEFAULT"
@@ -31938,6 +32355,29 @@
   {
     "kind": "stmt",
     "sql": "(SELECT TOP 1 1 ORDER BY 1) UNION SELECT 2",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 a UNION ((SELECT TOP 1 a FROM t ORDER BY a))",
     "modes": [
       "DEFAULT"
     ],

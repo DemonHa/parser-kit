@@ -109,6 +109,14 @@ const JOIN_WORDS = {
   cross: "CROSS",
 } as const;
 
+/**
+ * A join's right side. CROSS JOIN and APPLY read one source there, so a join
+ * on their right is parenthesised; a qualified join's right side reads back as
+ * written, its own ON first.
+ */
+const rightSide = (t: TableRef, single: boolean): Doc =>
+  single && (t.kind === "join" || t.kind === "apply") ? parens(group(tableRef(t))) : tableRef(t);
+
 export const tableRef = (t: TableRef): Doc => {
   switch (t.kind) {
     case "table": {
@@ -148,12 +156,12 @@ export const tableRef = (t: TableRef): Doc => {
       return [
         tableRef(t.left),
         line,
-        group([...head, indent([line, tableRef(t.right)])]),
+        group([...head, indent([line, rightSide(t.right, t.type === "cross")])]),
         t.on !== undefined ? indent([line, clause("ON", print(t.on))]) : "",
       ];
     }
     case "apply":
-      return [tableRef(t.left), line, group([`${kw(t.type)} APPLY`, indent([line, tableRef(t.right)])])];
+      return [tableRef(t.left), line, group([`${kw(t.type)} APPLY`, indent([line, rightSide(t.right, true)])])];
     case "parenJoin":
       return parens(group(tableRef(t.join)));
     default:

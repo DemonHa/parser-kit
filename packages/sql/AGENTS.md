@@ -761,7 +761,8 @@ internals and grammar-authoring gotchas.
     table-valued function call; a derived table and VALUES need an alias;
     a function has at most three parts (4122) and takes DEFAULT; joins wait
     for their ON on an explicit stack, CROSS takes no hint and no ON;
-    `(t)` alone is 102; GROUP BY takes expressions, `()`, ROLLUP / CUBE
+    `(t)` alone is 102; a CROSS JOIN's or APPLY's right side is one
+    source, so the printer parenthesises a join there; GROUP BY takes expressions, `()`, ROLLUP / CUBE
     (expressions and `(lists)`), GROUPING SETS (those and `()`, not nested)
     and the legacy WITH ROLLUP / CUBE; the WINDOW clause (2022) is read
     where `window name AS (` follows, and takes a name alone and a frame
@@ -776,8 +777,13 @@ internals and grammar-authoring gotchas.
     `(`, looked up in a per-parse parenthesis match table (`afterMatch`, a
     WeakMap keyed by the parse context, filled by one linear scan): in an
     expression, a set operator there makes the outer `(` a subquery; in
-    FROM, a set operator, ORDER BY or `)` makes it a derived table, else a
-    parenthesised join; `IN ((SELECT …))` is a subquery (the servers give no
+    FROM, a `(` holds a query when SELECT follows it, or when its inner `(`
+    holds one and a set operator or the outer `)` follows that (decided
+    from the innermost of a run outward, once each: `opensQuery`), and
+    otherwise a parenthesised join (`((t JOIN u ON 1 = 1))`); ORDER BY after
+    a parenthesised query body stands only in a statement's own query (156
+    in a subquery, CTE, derived table or view), and WITH TIES is held to the
+    ORDER BY of the whole query it ends, through its parentheses; `IN ((SELECT …))` is a subquery (the servers give no
     512 for a multi-row one), `IN ((SELECT 1), 2)` a list. Index ids and
     names stay apart in hints (`INDEX(1)` against `INDEX([1])`). The forms
     T5b adds croak "… not supported yet" where they start (below).

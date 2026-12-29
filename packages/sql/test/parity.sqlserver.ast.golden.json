@@ -59508,6 +59508,255 @@
     ]
   },
   {
+    "source": "(SELECT TOP (1) WITH TIES a FROM t) ORDER BY a",
+    "ast": [
+      {
+        "kind": "parenQuery",
+        "query": {
+          "kind": "select",
+          "top": {
+            "value": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 13
+                },
+                "end": {
+                  "row": 1,
+                  "col": 14
+                }
+              }
+            },
+            "parenthesised": true,
+            "withTies": true
+          },
+          "items": [
+            {
+              "kind": "expr",
+              "expr": {
+                "kind": "name",
+                "parts": [
+                  "a"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 26
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 27
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 26
+                },
+                "end": {
+                  "row": 1,
+                  "col": 27
+                }
+              }
+            }
+          ],
+          "from": [
+            {
+              "kind": "table",
+              "name": [
+                "t"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 33
+                },
+                "end": {
+                  "row": 1,
+                  "col": 34
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 1
+            },
+            "end": {
+              "row": 1,
+              "col": 34
+            }
+          }
+        },
+        "orderBy": [
+          {
+            "expr": {
+              "kind": "name",
+              "parts": [
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 45
+                },
+                "end": {
+                  "row": 1,
+                  "col": 46
+                }
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 46
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "((SELECT TOP (1) WITH TIES a FROM t)) ORDER BY a",
+    "ast": [
+      {
+        "kind": "parenQuery",
+        "query": {
+          "kind": "parenQuery",
+          "query": {
+            "kind": "select",
+            "top": {
+              "value": {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 14
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 15
+                  }
+                }
+              },
+              "parenthesised": true,
+              "withTies": true
+            },
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "name",
+                  "parts": [
+                    "a"
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 27
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 28
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 27
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 28
+                  }
+                }
+              }
+            ],
+            "from": [
+              {
+                "kind": "table",
+                "name": [
+                  "t"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 34
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 35
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 2
+              },
+              "end": {
+                "row": 1,
+                "col": 35
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 1
+            },
+            "end": {
+              "row": 1,
+              "col": 36
+            }
+          }
+        },
+        "orderBy": [
+          {
+            "expr": {
+              "kind": "name",
+              "parts": [
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 47
+                },
+                "end": {
+                  "row": 1,
+                  "col": 48
+                }
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 48
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "SELECT DISTINCT TOP 5 a FROM t",
     "ast": [
       {
@@ -65908,6 +66157,207 @@
     ]
   },
   {
+    "source": "SELECT * FROM f(spatial_window_max_cells)",
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "star",
+            "qualifier": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "from": [
+          {
+            "kind": "function",
+            "name": [
+              "f"
+            ],
+            "args": [
+              {
+                "kind": "name",
+                "parts": [
+                  "spatial_window_max_cells"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 40
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 41
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 41
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT * FROM t (spatial_window_max_cells)",
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "star",
+            "qualifier": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "from": [
+          {
+            "kind": "function",
+            "name": [
+              "t"
+            ],
+            "args": [
+              {
+                "kind": "name",
+                "parts": [
+                  "spatial_window_max_cells"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 17
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 41
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 42
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 42
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT * FROM t (forceseek)",
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "star",
+            "qualifier": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "from": [
+          {
+            "kind": "table",
+            "name": [
+              "t"
+            ],
+            "hints": {
+              "hints": [
+                {
+                  "name": "forceseek"
+                }
+              ],
+              "legacy": true,
+              "beforeAlias": true
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 27
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 27
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "SELECT * FROM (SELECT 1 a) x",
     "ast": [
       {
@@ -68933,6 +69383,1012 @@
           "end": {
             "row": 1,
             "col": 36
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT a FROM ((t x JOIN u y ON 1 = 1))",
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "name",
+              "parts": [
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "from": [
+          {
+            "kind": "parenJoin",
+            "join": {
+              "kind": "parenJoin",
+              "join": {
+                "kind": "join",
+                "type": "inner",
+                "left": {
+                  "kind": "table",
+                  "name": [
+                    "t"
+                  ],
+                  "alias": {
+                    "name": "x"
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 16
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 19
+                    }
+                  }
+                },
+                "right": {
+                  "kind": "table",
+                  "name": [
+                    "u"
+                  ],
+                  "alias": {
+                    "name": "y"
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 25
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 28
+                    }
+                  }
+                },
+                "on": {
+                  "kind": "binary",
+                  "op": "=",
+                  "left": {
+                    "kind": "number",
+                    "raw": "1",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 32
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 33
+                      }
+                    }
+                  },
+                  "right": {
+                    "kind": "number",
+                    "raw": "1",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 36
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 37
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 32
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 37
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 37
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 15
+                },
+                "end": {
+                  "row": 1,
+                  "col": 38
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 39
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 39
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT a FROM (((t x JOIN u y ON 1 = 1)))",
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "name",
+              "parts": [
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "from": [
+          {
+            "kind": "parenJoin",
+            "join": {
+              "kind": "parenJoin",
+              "join": {
+                "kind": "parenJoin",
+                "join": {
+                  "kind": "join",
+                  "type": "inner",
+                  "left": {
+                    "kind": "table",
+                    "name": [
+                      "t"
+                    ],
+                    "alias": {
+                      "name": "x"
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 17
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 20
+                      }
+                    }
+                  },
+                  "right": {
+                    "kind": "table",
+                    "name": [
+                      "u"
+                    ],
+                    "alias": {
+                      "name": "y"
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 26
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 29
+                      }
+                    }
+                  },
+                  "on": {
+                    "kind": "binary",
+                    "op": "=",
+                    "left": {
+                      "kind": "number",
+                      "raw": "1",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 33
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 34
+                        }
+                      }
+                    },
+                    "right": {
+                      "kind": "number",
+                      "raw": "1",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 37
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 38
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 33
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 38
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 17
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 38
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 39
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 15
+                },
+                "end": {
+                  "row": 1,
+                  "col": 40
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 41
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 41
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT * FROM ((t JOIN u ON 1 = 1)) CROSS JOIN t AS v",
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "star",
+            "qualifier": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "from": [
+          {
+            "kind": "join",
+            "type": "cross",
+            "left": {
+              "kind": "parenJoin",
+              "join": {
+                "kind": "parenJoin",
+                "join": {
+                  "kind": "join",
+                  "type": "inner",
+                  "left": {
+                    "kind": "table",
+                    "name": [
+                      "t"
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 16
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 17
+                      }
+                    }
+                  },
+                  "right": {
+                    "kind": "table",
+                    "name": [
+                      "u"
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 23
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 24
+                      }
+                    }
+                  },
+                  "on": {
+                    "kind": "binary",
+                    "op": "=",
+                    "left": {
+                      "kind": "number",
+                      "raw": "1",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 28
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 29
+                        }
+                      }
+                    },
+                    "right": {
+                      "kind": "number",
+                      "raw": "1",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 32
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 33
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 28
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 33
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 16
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 33
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 15
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 35
+                }
+              }
+            },
+            "right": {
+              "kind": "table",
+              "name": [
+                "t"
+              ],
+              "alias": {
+                "name": "v",
+                "as": true
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 47
+                },
+                "end": {
+                  "row": 1,
+                  "col": 53
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 53
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 53
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT a FROM (((SELECT 1 a) x CROSS JOIN t))",
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "name",
+              "parts": [
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "from": [
+          {
+            "kind": "parenJoin",
+            "join": {
+              "kind": "parenJoin",
+              "join": {
+                "kind": "join",
+                "type": "cross",
+                "left": {
+                  "kind": "derived",
+                  "query": {
+                    "kind": "select",
+                    "items": [
+                      {
+                        "kind": "expr",
+                        "expr": {
+                          "kind": "number",
+                          "raw": "1",
+                          "span": {
+                            "start": {
+                              "row": 1,
+                              "col": 24
+                            },
+                            "end": {
+                              "row": 1,
+                              "col": 25
+                            }
+                          }
+                        },
+                        "alias": "a",
+                        "aliasForm": "bare",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 24
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 27
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 17
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 27
+                      }
+                    }
+                  },
+                  "alias": {
+                    "name": "x"
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 16
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 30
+                    }
+                  }
+                },
+                "right": {
+                  "kind": "table",
+                  "name": [
+                    "t"
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 42
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 43
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 43
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 15
+                },
+                "end": {
+                  "row": 1,
+                  "col": 44
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 45
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 45
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT * FROM t CROSS JOIN (u JOIN t AS v ON 1 = 1)",
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "star",
+            "qualifier": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "from": [
+          {
+            "kind": "join",
+            "type": "cross",
+            "left": {
+              "kind": "table",
+              "name": [
+                "t"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            },
+            "right": {
+              "kind": "parenJoin",
+              "join": {
+                "kind": "join",
+                "type": "inner",
+                "left": {
+                  "kind": "table",
+                  "name": [
+                    "u"
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 28
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 29
+                    }
+                  }
+                },
+                "right": {
+                  "kind": "table",
+                  "name": [
+                    "t"
+                  ],
+                  "alias": {
+                    "name": "v",
+                    "as": true
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 35
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 41
+                    }
+                  }
+                },
+                "on": {
+                  "kind": "binary",
+                  "op": "=",
+                  "left": {
+                    "kind": "number",
+                    "raw": "1",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 45
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 46
+                      }
+                    }
+                  },
+                  "right": {
+                    "kind": "number",
+                    "raw": "1",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 49
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 50
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 45
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 50
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 28
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 50
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 27
+                },
+                "end": {
+                  "row": 1,
+                  "col": 51
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 51
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 51
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT * FROM t CROSS APPLY (u CROSS JOIN t AS v)",
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "star",
+            "qualifier": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "from": [
+          {
+            "kind": "apply",
+            "type": "cross",
+            "left": {
+              "kind": "table",
+              "name": [
+                "t"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            },
+            "right": {
+              "kind": "parenJoin",
+              "join": {
+                "kind": "join",
+                "type": "cross",
+                "left": {
+                  "kind": "table",
+                  "name": [
+                    "u"
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 29
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 30
+                    }
+                  }
+                },
+                "right": {
+                  "kind": "table",
+                  "name": [
+                    "t"
+                  ],
+                  "alias": {
+                    "name": "v",
+                    "as": true
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 42
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 48
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 29
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 48
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 28
+                },
+                "end": {
+                  "row": 1,
+                  "col": 49
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 49
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 49
           }
         }
       }

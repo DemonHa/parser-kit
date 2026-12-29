@@ -170,6 +170,47 @@ describe("the SQL Server query printer, default mode", () => {
     expect(one("(SELECT 1) UNION SELECT 2")).toMatchObject({ left: { kind: "parenQuery" } });
   });
 
+  it("parenthesises a join on the right of CROSS JOIN or APPLY", () => {
+    const table = (n: string): TableRef => ({ kind: "table", name: [n], span: SPAN });
+    const inner: TableRef = {
+      kind: "join",
+      type: "inner",
+      left: table("b"),
+      right: table("c"),
+      on: {
+        kind: "binary",
+        op: "=",
+        left: { kind: "number", raw: "1", span: SPAN },
+        right: { kind: "number", raw: "1", span: SPAN },
+        span: SPAN,
+      },
+      span: SPAN,
+    };
+    const from = (ref: TableRef): Query => ({
+      kind: "select",
+      items: [{ kind: "star", qualifier: [], span: SPAN }],
+      from: [ref],
+      span: SPAN,
+    });
+    expect(printer.stmt(from({ kind: "join", type: "cross", left: table("a"), right: inner, span: SPAN }))).toBe(
+      "SELECT * FROM a CROSS JOIN (b JOIN c ON 1 = 1)",
+    );
+    expect(printer.stmt(from({ kind: "apply", type: "outer", left: table("a"), right: inner, span: SPAN }))).toBe(
+      "SELECT * FROM a OUTER APPLY (b JOIN c ON 1 = 1)",
+    );
+    // A qualified join's right side reads back as written: its own ON comes first.
+    expect(printer.stmt(from({ ...inner, left: table("a"), right: { ...inner } }))).toBe(
+      "SELECT * FROM a JOIN b JOIN c ON 1 = 1 ON 1 = 1",
+    );
+  });
+
+  it("brackets a lone function argument spelled like a table hint", () => {
+    // oracle: hints: a bracketed word is an argument
+    expect(print("SELECT * FROM t ([NOLOCK])")).toBe("SELECT * FROM t([NOLOCK]);");
+    // oracle: hints: a hint with arguments in parentheses is a function's argument
+    expect(print("SELECT * FROM f(spatial_window_max_cells)")).toBe("SELECT * FROM f(spatial_window_max_cells);");
+  });
+
   it("prints a subquery TOP without doubled parentheses", () => {
     expect(print("SELECT TOP (SELECT 1) a FROM t")).toBe("SELECT TOP (SELECT 1) a FROM t;");
   });

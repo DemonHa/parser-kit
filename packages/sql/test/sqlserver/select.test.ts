@@ -230,6 +230,34 @@ describe("FROM", () => {
     // oracle: parentheses: one table
     expect(message("SELECT * FROM (t)")).toBe("Parentheses in FROM hold a join or a query (1:15)");
   });
+
+  it("reads doubled parentheses around a join as a parenthesised join, whatever its depth", () => {
+    // oracle: parentheses: a join in doubled parentheses
+    expect(one("SELECT a FROM ((t x JOIN u y ON 1 = 1))")).toMatchObject({
+      from: [{ kind: "parenJoin", join: { kind: "parenJoin", join: { kind: "join" } } }],
+    });
+    // oracle: parentheses: a join in tripled parentheses
+    expect(one("SELECT a FROM (((t x JOIN u y ON 1 = 1)))")).toMatchObject({
+      from: [{ kind: "parenJoin", join: { kind: "parenJoin", join: { kind: "parenJoin" } } }],
+    });
+    // oracle: parentheses: doubled, then a join
+    expect(one("SELECT * FROM ((t JOIN u ON 1 = 1)) CROSS JOIN t AS v")).toMatchObject({
+      from: [{ kind: "join", type: "cross", left: { kind: "parenJoin" } }],
+    });
+    // oracle: parentheses: tripled, a join starting with a derived table
+    expect(one("SELECT a FROM (((SELECT 1 a) x CROSS JOIN t))")).toMatchObject({
+      from: [{ kind: "parenJoin", join: { kind: "parenJoin", join: { kind: "join", left: { kind: "derived" } } } }],
+    });
+  });
+
+  it("reads a function argument spelled like a hint with arguments as an argument", () => {
+    // oracle: hints: a hint with arguments in parentheses is a function's argument
+    expect(one("SELECT * FROM f(spatial_window_max_cells)")).toMatchObject({
+      from: [{ kind: "function", args: [name("spatial_window_max_cells")] }],
+    });
+    // oracle: check: hints: legacy INDEX alone needs WITH (1018)
+    expect(message("SELECT * FROM t (index)")).toBe("More than one table hint, or INDEX, needs WITH ( … ) (1:17)");
+  });
 });
 
 describe("set operations and WITH", () => {
@@ -246,6 +274,48 @@ describe("set operations and WITH", () => {
     // oracle: set: no ORDER BY in a parenthesised operand
     expect(message("(SELECT 1 ORDER BY 1) UNION SELECT 2")).toBe(
       "A set operation's operand takes no ORDER BY, even in parentheses (1:0)",
+    );
+    // oracle: set: no ORDER BY in a doubly parenthesised operand
+    expect(message("SELECT 1 a UNION ((SELECT TOP 1 a FROM t ORDER BY a))")).toBe(
+      "A set operation's operand takes no ORDER BY, even in parentheses (1:17)",
+    );
+  });
+
+  it("let ORDER BY follow a parenthesised body only in a statement's own query", () => {
+    for (const text of [
+      // oracle: subquery: ORDER BY after a parenthesised derived table body
+      "SELECT * FROM ((SELECT TOP 1 a FROM t) ORDER BY a) x",
+      // oracle: subquery: OFFSET after a parenthesised derived table body
+      "SELECT * FROM ((SELECT 1 a) ORDER BY a OFFSET 0 ROWS) x",
+      // oracle: subquery: ORDER BY after a parenthesised EXISTS body
+      "SELECT 1 WHERE EXISTS ((SELECT TOP 1 1 a) ORDER BY a)",
+      // oracle: subquery: ORDER BY after a parenthesised ANY body
+      "SELECT 1 WHERE 1 = ANY ((SELECT TOP 1 1 a) ORDER BY a)",
+      // oracle: subquery: ORDER BY after a parenthesised scalar body
+      "SELECT ((SELECT TOP 1 1 a) ORDER BY a)",
+      // oracle: with: ORDER BY after a parenthesised CTE body
+      "WITH c AS ((SELECT TOP 1 1 a) ORDER BY a) SELECT * FROM c",
+      // oracle: view: ORDER BY after a parenthesised body
+      "CREATE VIEW v AS (SELECT TOP 1 a FROM t) ORDER BY a",
+    ]) {
+      expect(() => parse(text), text).toThrow();
+    }
+    // oracle: set: doubled parentheses, then ORDER BY
+    expect(parse("((SELECT 1)) ORDER BY 1")).toHaveLength(1);
+    // oracle: check: order: TOP inside parentheses with OFFSET (10741)
+    expect(message("((SELECT TOP 1 a FROM t)) ORDER BY a OFFSET 0 ROWS")).toBe(
+      "A query with OFFSET takes no TOP (1:0)",
+    );
+  });
+
+  it("hold WITH TIES to the ORDER BY of the query it ends", () => {
+    // oracle: top: WITH TIES, ordered outside its parentheses
+    expect(parse("(SELECT TOP (1) WITH TIES a FROM t) ORDER BY a")).toHaveLength(1);
+    // oracle: top: WITH TIES, ordered outside doubled parentheses
+    expect(parse("((SELECT TOP (1) WITH TIES a FROM t)) ORDER BY a")).toHaveLength(1);
+    // oracle: check: top: WITH TIES in a set operand (1062)
+    expect(message("SELECT 1 a UNION (SELECT TOP (1) WITH TIES a FROM t)")).toBe(
+      "TOP … WITH TIES needs ORDER BY (1:18)",
     );
   });
 
@@ -368,9 +438,9 @@ describe("depth and time", () => {
     expect(parse(nested)).toHaveLength(1);
     const parens = `SELECT * FROM ${"(".repeat(500)}SELECT 1 a${")".repeat(500)} x`;
     expect(parse(parens)).toHaveLength(1);
-    const chain = `SELECT 1${" UNION SELECT 1".repeat(5000)}`;
+    const chain = `SELECT 1${" UNION SELECT 1".repeat(10_000)}`;
     expect(parse(chain)).toHaveLength(1);
-    const joins = `SELECT * FROM t${" JOIN t ON 1 = 1".repeat(5000)}`;
+    const joins = `SELECT * FROM t${" JOIN t ON 1 = 1".repeat(10_000)}`;
     expect(parse(joins)).toHaveLength(1);
   });
 

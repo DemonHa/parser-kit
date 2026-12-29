@@ -75,6 +75,9 @@ const TOP: StmtRow[] = [
   ok("SELECT TOP 1 PERCENT WITH TIES a FROM t ORDER BY a", "top: PERCENT WITH TIES"),
   refused("SELECT TOP (5) WITH TIES a FROM t", "top: WITH TIES needs ORDER BY (1062)", [1062]),
   ok("SELECT TOP 1 WITH TIES 1 ORDER BY 1", "top: WITH TIES with no FROM"),
+  ok("(SELECT TOP (1) WITH TIES a FROM t) ORDER BY a", "top: WITH TIES, ordered outside its parentheses"),
+  ok("((SELECT TOP (1) WITH TIES a FROM t)) ORDER BY a", "top: WITH TIES, ordered outside doubled parentheses"),
+  refused("SELECT 1 a UNION (SELECT TOP (1) WITH TIES a FROM t)", "top: WITH TIES in a set operand (1062)", [1062]),
   ok("SELECT DISTINCT TOP 5 a FROM t", "top: after DISTINCT"),
   no("SELECT TOP 5 DISTINCT a FROM t", "top: before DISTINCT"),
   no("SELECT TOP 1", "top: needs items"),
@@ -240,6 +243,13 @@ const HINTS: StmtRow[] = [
   ok("SELECT * FROM t (FOO) x", "hints: a function call with an alias"),
   ok("SELECT * FROM dbo.t (FOO)", "hints: a qualified function call"),
   ok("SELECT * FROM t ([NOLOCK])", "hints: a bracketed word is an argument"),
+  ok(
+    "SELECT * FROM f(spatial_window_max_cells)",
+    "hints: a hint with arguments in parentheses is a function's argument",
+  ),
+  ok("SELECT * FROM t (spatial_window_max_cells)", "hints: a hint with arguments alone in parentheses is an argument"),
+  refused("SELECT * FROM t (index)", "hints: legacy INDEX alone needs WITH (1018)", [1018]),
+  ok("SELECT * FROM t (forceseek)", "hints: legacy FORCESEEK, lower case"),
   no("SELECT * FROM t (SELECT 1)", "hints: a query isn't an argument"),
   no("SELECT * FROM t x (SELECT 1)", "hints: a query after an alias"),
   refused(
@@ -288,6 +298,25 @@ const SOURCES: StmtRow[] = [
   ok("SELECT * FROM ((SELECT 1 a) x CROSS JOIN t)", "parentheses: a join starting with a derived table"),
   ok("SELECT * FROM t JOIN (u JOIN t AS v ON 1 = 1) ON 1 = 1", "parentheses: a join's right side"),
   ok("SELECT * FROM (t CROSS APPLY f(t.a))", "parentheses: an APPLY"),
+  ok("SELECT a FROM ((t x JOIN u y ON 1 = 1))", "parentheses: a join in doubled parentheses"),
+  ok("SELECT a FROM (((t x JOIN u y ON 1 = 1)))", "parentheses: a join in tripled parentheses"),
+  ok("SELECT * FROM ((t JOIN u ON 1 = 1)) CROSS JOIN t AS v", "parentheses: doubled, then a join"),
+  ok("SELECT a FROM (((SELECT 1 a) x CROSS JOIN t))", "parentheses: tripled, a join starting with a derived table"),
+  no(
+    "SELECT * FROM ((SELECT TOP 1 a FROM t) ORDER BY a) x",
+    "subquery: ORDER BY after a parenthesised derived table body",
+  ),
+  no(
+    "SELECT * FROM ((SELECT 1 a) ORDER BY a OFFSET 0 ROWS) x",
+    "subquery: OFFSET after a parenthesised derived table body",
+  ),
+  no("SELECT 1 WHERE EXISTS ((SELECT TOP 1 1 a) ORDER BY a)", "subquery: ORDER BY after a parenthesised EXISTS body"),
+  no("SELECT 1 WHERE 1 = ANY ((SELECT TOP 1 1 a) ORDER BY a)", "subquery: ORDER BY after a parenthesised ANY body"),
+  no("SELECT ((SELECT TOP 1 1 a) ORDER BY a)", "subquery: ORDER BY after a parenthesised scalar body"),
+  no("WITH c AS ((SELECT TOP 1 1 a) ORDER BY a) SELECT * FROM c", "with: ORDER BY after a parenthesised CTE body"),
+  no("CREATE VIEW v AS (SELECT TOP 1 a FROM t) ORDER BY a", "view: ORDER BY after a parenthesised body"),
+  ok("SELECT * FROM t CROSS JOIN (u JOIN t AS v ON 1 = 1)", "parentheses: a join on the right of CROSS JOIN"),
+  ok("SELECT * FROM t CROSS APPLY (u CROSS JOIN t AS v)", "parentheses: a join on the right of APPLY"),
 ];
 
 const JOINS: StmtRow[] = [
@@ -410,6 +439,11 @@ const ORDERING: StmtRow[] = [
   no("SELECT a FROM t ORDER BY a OFFSET 1 ROWS FETCH 1 ROWS ONLY", "order: FETCH needs FIRST or NEXT"),
   no("SELECT a FROM t ORDER BY a OFFSET 1 FETCH NEXT 1 ROWS ONLY", "order: OFFSET needs ROWS"),
   refused("SELECT TOP 1 a FROM t ORDER BY a OFFSET 1 ROWS", "order: TOP with OFFSET (10741)", [10741]),
+  refused(
+    "((SELECT TOP 1 a FROM t)) ORDER BY a OFFSET 0 ROWS",
+    "order: TOP inside parentheses with OFFSET (10741)",
+    [10741],
+  ),
   no("SELECT a FROM t ORDER BY", "order: needs items"),
   no("SELECT 1 ORDER BY 1 UNION SELECT 2", "order: before a set operator"),
 ];
@@ -428,6 +462,7 @@ const SET_OPERATIONS: StmtRow[] = [
   ok("(SELECT 1) UNION SELECT 2", "set: a statement starting with a parenthesis"),
   no("(SELECT 1 ORDER BY 1) UNION SELECT 2", "set: no ORDER BY in a parenthesised operand"),
   no("(SELECT TOP 1 1 ORDER BY 1) UNION SELECT 2", "set: no ORDER BY in an operand, even with TOP"),
+  no("SELECT 1 a UNION ((SELECT TOP 1 a FROM t ORDER BY a))", "set: no ORDER BY in a doubly parenthesised operand"),
   ok("SELECT 1 UNION SELECT 2 ORDER BY 1 OFFSET 0 ROWS", "set: ORDER BY and OFFSET after the whole"),
   ok("SELECT 1 UNION (SELECT 2 UNION SELECT 3)", "set: a parenthesised right operand"),
   no("SELECT 1 UNION", "set: needs a right operand"),
