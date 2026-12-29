@@ -1600,6 +1600,48 @@ FROM
 -- SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT EXISTS PATH N'$')) j
 SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (`a` INT EXISTS PATH N'$')) `j`;
 
+-- SELECT 1 FROM ({OJ t} JOIN u ON 1)
+SELECT 1 FROM ({ OJ `t` } JOIN `u` ON 1);
+
+-- SELECT 1 FROM {OJ t} NATURAL JOIN u
+SELECT 1 FROM { OJ `t` } NATURAL JOIN `u`;
+
+-- SELECT 1 FROM t NATURAL JOIN ({OJ u} , t AS v)
+SELECT 1 FROM `t` NATURAL JOIN ({ OJ `u` }, `t` AS `v`);
+
+-- SELECT 1 FROM {OJ {OJ t} LEFT JOIN u ON 1}
+SELECT 1 FROM { OJ { OJ `t` } LEFT JOIN `u` ON 1 };
+
+-- SELECT 1 FROM {OJ t LEFT JOIN {OJ u} ON 1}
+SELECT 1 FROM { OJ `t` LEFT JOIN { OJ `u` } ON 1 };
+
+-- SELECT 1 FROM {OJ JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$')) j}
+SELECT 1 FROM { OJ JSON_TABLE('[]', '$' COLUMNS (`a` INT PATH '$')) `j` };
+
+-- SELECT 1 FROM {OJ (SELECT 1) d}
+SELECT 1 FROM { OJ (SELECT 1) `d` };
+
+-- SELECT 1 FROM t JOIN {OJ u LEFT JOIN t AS v ON 1} ON 1
+SELECT 1 FROM `t` JOIN { OJ `u` LEFT JOIN `t` AS `v` ON 1 } ON 1;
+
+-- SELECT 1 FROM t STRAIGHT_JOIN {OJ u LEFT JOIN t AS v ON 1} ON 1
+SELECT 1 FROM `t` STRAIGHT_JOIN { OJ `u` LEFT JOIN `t` AS `v` ON 1 } ON 1;
+
+-- SELECT 1 FROM t LEFT JOIN {OJ u LEFT JOIN t AS v ON 1} ON 1
+SELECT 1 FROM `t` LEFT JOIN { OJ `u` LEFT JOIN `t` AS `v` ON 1 } ON 1;
+
+-- SELECT 1 FROM t CROSS JOIN {OJ u}
+SELECT 1 FROM `t` CROSS JOIN { OJ `u` };
+
+-- SELECT 1 FROM t, {OJ u LEFT JOIN t AS v ON 1}
+SELECT 1 FROM `t`, { OJ `u` LEFT JOIN `t` AS `v` ON 1 };
+
+-- SELECT 1 FROM (t, {OJ u LEFT JOIN t AS v ON 1})
+SELECT 1 FROM (`t`, { OJ `u` LEFT JOIN `t` AS `v` ON 1 });
+
+-- SELECT 1 FROM (JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$')) j, t)
+SELECT 1 FROM (JSON_TABLE('[]', '$' COLUMNS (`a` INT PATH '$')) `j`, `t`);
+
 -- SELECT `users`.`id`, `users`.`email`, COUNT(`orders`.`id`) AS `order_count`, SUM(`orders`.`total`) AS `spent` FROM `users` LEFT JOIN `orders` ON `orders`.`user_id` = `users`.`id` AND `orders`.`status` <> 'cancelled' WHERE `users`.`created_at` >= '2024-01-01' GROUP BY `users`.`id`, `users`.`email` HAVING COUNT(`orders`.`id`) > 2 ORDER BY `spent` DESC LIMIT 20 OFFSET 40
 SELECT
   `users`.`id`,

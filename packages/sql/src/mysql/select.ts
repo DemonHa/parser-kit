@@ -786,9 +786,12 @@ export const queryRules = (base: QueryBase): QueryRules => {
     const items = [readJoins(ctx, first)];
     while (eatPunc(ctx, ",")) items.push(readJoinChain(ctx));
     expectPunc(ctx, ")");
-    // A lone derived table can't be parenthesised with its alias: `((SELECT 1 a) d)`.
-    if (items.length === 1 && items[0]!.kind === "derived") {
-      return ctx.croak("A derived table can't be parenthesised alone", start, ctx.position());
+    // Alone in parentheses MySQL takes a table or a join (single_table_parens, joined_table_parens):
+    // not a derived table (`((SELECT 1 a) d)`), JSON_TABLE or { OJ }; a list may hold any of them.
+    const alone = items.length === 1 ? items[0]!.kind : undefined;
+    if (alone === "derived" || alone === "jsonTable" || alone === "oj") {
+      const what = alone === "derived" ? "A derived table" : alone === "jsonTable" ? "JSON_TABLE" : "{ OJ }";
+      return ctx.croak(`${what} can't be parenthesised alone`, start, ctx.position());
     }
     return { kind: "parens", items, span: ctx.spanFrom(start) };
   };
@@ -799,7 +802,10 @@ export const queryRules = (base: QueryBase): QueryRules => {
     if (punc(tok, "{")) {
       ctx.next();
       expectWord(ctx, "oj");
+      const at = ctx.position();
       const ref = readJoinChain(ctx);
+      // Its content is a table factor or a join (esc_table_reference): a { OJ } only inside a join.
+      if (ref.kind === "oj") return ctx.croak("{ OJ } directly in { OJ }", at, ctx.position());
       expectPunc(ctx, "}");
       return { kind: "oj", ref, span: ctx.spanFrom(start) };
     }
@@ -915,8 +921,13 @@ export const queryRules = (base: QueryBase): QueryRules => {
       const join = readJoinKind(ctx);
       if (join !== null) {
         pending.push({ left: current, join });
+        const at = ctx.position();
         current = readFactor(ctx);
-        if (join.natural) current = close(pending.pop()!, {});
+        if (join.natural) {
+          // NATURAL's right side is a table_factor, which { OJ } is not.
+          if (current.kind === "oj") return ctx.croak("NATURAL JOIN takes no { OJ }", at, ctx.position());
+          current = close(pending.pop()!, {});
+        }
         continue;
       }
       const frame = pending.at(-1);

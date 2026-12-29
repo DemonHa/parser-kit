@@ -57565,5 +57565,407 @@
         "status": "rejected"
       }
     }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM (JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$')) j)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM ((JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$')) j))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM ({OJ t LEFT JOIN u ON 1})",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM ({OJ t})",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM ({OJ t} JOIN u ON 1)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM ( { OJ `t` } JOIN `u` ON ? )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM ( { OJ `t` } JOIN `u` ON ? )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM t NATURAL JOIN {OJ u LEFT JOIN t AS v ON 1}",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM {OJ t} NATURAL JOIN u",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM { OJ `t` } NATURAL JOIN `u`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM { OJ `t` } NATURAL JOIN `u`"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM t NATURAL JOIN ({OJ u} , t AS v)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM `t` NATURAL JOIN ( { OJ `u` } , `t` AS `v` )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM `t` NATURAL JOIN ( { OJ `u` } , `t` AS `v` )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM {OJ {OJ t}}",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM {OJ {OJ t LEFT JOIN u ON 1}}",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM {OJ {OJ t} LEFT JOIN u ON 1}",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM { OJ { OJ `t` } LEFT JOIN `u` ON ? }"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM { OJ { OJ `t` } LEFT JOIN `u` ON ? }"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM {OJ t LEFT JOIN {OJ u} ON 1}",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM { OJ `t` LEFT JOIN { OJ `u` } ON ? }"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM { OJ `t` LEFT JOIN { OJ `u` } ON ? }"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM {OJ (JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$')) j)}",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM {OJ JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$')) j}",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM { OJ JSON_TABLE ( ?, ... FIELDS ( `a` INTEGER PATH ? ) ) `j` }"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM { OJ JSON_TABLE ( ?, ... FIELDS ( `a` INTEGER PATH ? ) ) `j` }"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM {OJ (SELECT 1) d}",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM { OJ ( SELECT ? ) `d` }"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM { OJ ( SELECT ? ) `d` }"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM t JOIN {OJ u LEFT JOIN t AS v ON 1} ON 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM `t` JOIN { OJ `u` LEFT JOIN `t` AS `v` ON ? } ON ?"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM `t` JOIN { OJ `u` LEFT JOIN `t` AS `v` ON ? } ON ?"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM t STRAIGHT_JOIN {OJ u LEFT JOIN t AS v ON 1} ON 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM `t` STRAIGHT_JOIN { OJ `u` LEFT JOIN `t` AS `v` ON ? } ON ?"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM `t` STRAIGHT_JOIN { OJ `u` LEFT JOIN `t` AS `v` ON ? } ON ?"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM t LEFT JOIN {OJ u LEFT JOIN t AS v ON 1} ON 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM `t` LEFT JOIN { OJ `u` LEFT JOIN `t` AS `v` ON ? } ON ?"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM `t` LEFT JOIN { OJ `u` LEFT JOIN `t` AS `v` ON ? } ON ?"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM t CROSS JOIN {OJ u}",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM `t` CROSS JOIN { OJ `u` }"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM `t` CROSS JOIN { OJ `u` }"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM t, {OJ u LEFT JOIN t AS v ON 1}",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM `t` , { OJ `u` LEFT JOIN `t` AS `v` ON ? }"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM `t` , { OJ `u` LEFT JOIN `t` AS `v` ON ? }"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM (t, {OJ u LEFT JOIN t AS v ON 1})",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM ( `t` , { OJ `u` LEFT JOIN `t` AS `v` ON ? } )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM ( `t` , { OJ `u` LEFT JOIN `t` AS `v` ON ? } )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM (JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$')) j, t)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM ( JSON_TABLE ( ?, ... FIELDS ( `a` INTEGER PATH ? ) ) `j` , `t` )"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM ( JSON_TABLE ( ?, ... FIELDS ( `a` INTEGER PATH ? ) ) `j` , `t` )"
+      }
+    }
   }
 ]

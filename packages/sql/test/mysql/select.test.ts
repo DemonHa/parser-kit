@@ -377,4 +377,25 @@ describe("derived column lists, export options and JSON_TABLE's literals", () =>
     // oracle: json_table: a hex path
     fails("SELECT * FROM JSON_TABLE('[]', 0x24 COLUMNS (a INT PATH '$')) j", /Expected a path/);
   });
+
+  it("takes JSON_TABLE and { OJ } where MySQL's table_reference does, and nowhere narrower", () => {
+    // oracle: from: JSON_TABLE parenthesised alone
+    fails("SELECT 1 FROM (JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$')) j)", /can't be parenthesised alone/);
+    // oracle: from: OJ parenthesised alone
+    fails("SELECT 1 FROM ({OJ t LEFT JOIN u ON 1})", /can't be parenthesised alone/);
+    // oracle: from: NATURAL JOIN an OJ
+    fails("SELECT 1 FROM t NATURAL JOIN {OJ u LEFT JOIN t AS v ON 1}", /NATURAL JOIN takes no \{ OJ \}/);
+    // oracle: from: an OJ directly in an OJ
+    fails("SELECT 1 FROM {OJ {OJ t}}", /\{ OJ \} directly in \{ OJ \}/);
+    // oracle: from: an OJ in a list in parentheses
+    expect(tree("SELECT 1 FROM (t, {OJ u LEFT JOIN t AS v ON 1})").body.from[0].items[1].kind).toBe("oj");
+    // oracle: from: JSON_TABLE in a list in parentheses
+    expect(tree("SELECT 1 FROM (JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$')) j, t)").body.from[0].items[0].kind).toBe(
+      "jsonTable",
+    );
+    // oracle: from: an OJ on JOIN's right
+    expect(tree("SELECT 1 FROM t JOIN {OJ u LEFT JOIN t AS v ON 1} ON 1").body.from[0].right.kind).toBe("oj");
+    // oracle: from: an OJ joined inside an OJ
+    expect(tree("SELECT 1 FROM {OJ {OJ t} LEFT JOIN u ON 1}").body.from[0].ref.left.kind).toBe("oj");
+  });
 });
