@@ -120,6 +120,50 @@ internals and grammar-authoring gotchas.
   until its row is added. The MySQL parity and family goldens sit with
   PostgreSQL's (`test/parity.mysql.*.golden.json`,
   `test/stringify.mysql.*.golden.sql`).
+- `src/sqlite/` — the SQLite dialect, unexported until it ships, built slice
+  by slice from the signed-off "SQLite dialect plan"
+  (https://claude.ai/artifact/GzCSTy3ZQA7gLYn7waPpZn; §5.1 has a card per
+  PR). SQLite 3.55 is the target, and what 3.39 accepts parses too (the union
+  rule: a form either engine accepts parses). So far: the lexer.
+  - `lexer.ts` follows `tokenize.c`, checked against the engine: `"…"`,
+    `` `…` `` and `[…]` names (`qident`; `[…]` ends at the first `]`), `'…'`
+    strings with `''` only, `x'…'` blobs, numbers with `_` separators (each
+    between two digits), `?`/`?NNN` and `:` `@` `#` `$` parameters with TCL
+    suffixes (`$a::b(c)`), `--` and non-nesting `/* */` comments (an
+    unterminated one runs to the end; `/*` as the last two characters is `/`
+    and `*`). It has no context. Every error is SQLite's
+    `unrecognized token: "<text>"`, spanning the text the engine quotes,
+    which is where `sqlite3_error_offset` points. Things the engine showed
+    that the plan's §2 didn't say: `#a` is a parameter (a lone `#` is the
+    error); `\v` is whitespace only inside a run another whitespace
+    character starts (`spaceReader`); a hex number running into name
+    characters (`0x1g`, `0x1_`) is one error on 3.55 but a number and an
+    alias on 3.39, so the lexer takes 3.39's split (rows for L2:
+    `only: "3.39"`); NUL is refused anywhere (the C API ends a statement
+    there; a JS string has none). The parse stream folds unquoted names'
+    ASCII letters; `rawName(token)` gives them back (`mapped`/`fold`/`rawName`
+    copy MySQL's while `src/shared/` is locked). `quoted.ts`'s reader isn't
+    used: SQLite stops at a NUL, and `[…]` has no doubling.
+  - For the grammar (L3 on): `#1` lexes as a parameter, which `parse.y`
+    refuses outside nested parses as `near "#1": syntax error`; `?NNN` lexes
+    whatever its digits, and `?0` and `?32767` up are the grammar's
+    `variable number must be between ?1 and ?32766`; a reserved word is
+    refused after a dot too (`t.order` is a syntax error, unlike MySQL); a
+    `.` before a digit is a number's even after a name (`t.1` is `t` and
+    `.1`). `tokens.ts` holds the token helpers the rule files will use.
+  - `keywords.ts`: the 147 keywords, the 58 refused as a column name and the
+    seven `JOIN_KW` words, hand-checked on both engines until L2 generates
+    them (`engine-lists.golden.json`).
+
+  `test/sqlite/` holds its tests: `lexer.test.ts` (each case marked
+  `// probed` was prepared on both engines), `lexer-cases.ts` (whole
+  statements, each valid up to its bad token), `lexer-reference.test.ts`
+  (the lexer on the published core 0.3.1), `keywords.test.ts`, and
+  `lexer-engine.test.ts`, which holds the lexer to SQLite 3.55
+  (`@sqlite.org/sqlite-wasm`, a devDependency loaded lazily) when
+  `SQLITE_ENGINE=1`: the engine refuses a case's token exactly when the
+  lexer does, with the same message and offset (UTF-8 bytes). It is
+  temporary: L2's oracle replaces it and deletes it.
 - `src/postgres/` — the PostgreSQL dialect: `lexer.ts` (tokens, folding,
   strings, psql script lexers), `grammar.ts` (AST types, reserved words, the
   Pratt table, one rule per statement, the two root grammars), `ast.ts` (the
