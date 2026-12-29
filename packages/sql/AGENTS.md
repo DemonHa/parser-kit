@@ -1396,7 +1396,9 @@ internals and grammar-authoring gotchas.
   - `print/`: `createSqlserverPrinter()`, one printer for every mode (`expr`,
     `stmt` and `statements`, which ends every statement with `;` unless
     `semicolons: "between"`; a MERGE's doc ends in its own `;`, so `stmt`
-    prints it and `statements` neither doubles nor drops it). It brackets a
+    prints it and `statements` neither doubles nor drops it; T6b's IF / ELSE
+    and BEGIN…END add their own `;` after a nested MERGE, so it prints `;;`
+    there, which both servers and the parser read as an empty statement). It brackets a
     name part only where the bare spelling would read otherwise (a reserved
     word, not a regular identifier, `next`, `using`, which is a keyword
     inside a MERGE), never writes `"…"` (a string under QUOTED_IDENTIFIER
@@ -1551,7 +1553,8 @@ internals and grammar-authoring gotchas.
     EXEC rule, so EXEC's T9 forms (`WITH RESULT SETS`, `AT`) reach it there
     too. A nested statement reader (IF,
     BEGIN…END, a module body) gets MERGE's `;` check from the MERGE rule and
-    its printed `;` from print/dml.ts, so it adds nothing for them. FOR
+    its printed `;` from print/dml.ts (a reader that adds its own prints
+    `;;`, which reads back alike). FOR
     UPDATE in a cursor makes `update` a recovery stop inside DECLARE CURSOR.
   - `modes.ts` maps the mode list (`QUOTED_IDENTIFIER_OFF`, the one SET option
     that changes parsing) to the lexer flags; `tokens.ts` holds the currency
