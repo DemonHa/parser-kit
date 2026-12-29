@@ -121,9 +121,10 @@ internals and grammar-authoring gotchas.
   PostgreSQL's (`test/parity.mysql.*.golden.json`,
   `test/stringify.mysql.*.golden.sql`).
 - `src/sqlite/` — the SQLite dialect, unexported until it ships, built slice
-  by slice from the signed-off "SQLite dialect plan"
-  (https://claude.ai/artifact/GzCSTy3ZQA7gLYn7waPpZn; §5.1 has a card per
-  PR). SQLite 3.55 is the target, and what 3.39 accepts parses too (the union
+  by slice from the signed-off "SQLite dialect plan", the maintainers'
+  published page (https://claude.ai/artifact/GzCSTy3ZQA7gLYn7waPpZn, shared
+  by them; §5.1 has a card per PR). What a later slice needs from it is
+  repeated here or in the code. SQLite 3.55 is the target, and what 3.39 accepts parses too (the union
   rule: a form either engine accepts parses). So far: the lexer.
   - `lexer.ts` follows `tokenize.c`, checked against the engine: `"…"`,
     `` `…` `` and `[…]` names (`qident`; `[…]` ends at the first `]`), `'…'`
@@ -158,7 +159,7 @@ internals and grammar-authoring gotchas.
   `test/sqlite/` holds its tests: `lexer.test.ts` (each case marked
   `// probed` was prepared on both engines), `lexer-cases.ts` (whole
   statements, each valid up to its bad token), `lexer-reference.test.ts`
-  (the lexer on the published core 0.3.1), `keywords.test.ts`, and
+  (the lexer on the published core 0.3.1), `keywords.test.ts`, `tokens.test.ts`, and
   `lexer-engine.test.ts`, which holds the lexer to SQLite 3.55
   (`@sqlite.org/sqlite-wasm`, a devDependency loaded lazily) when
   `SQLITE_ENGINE=1`: the engine refuses a case's token exactly when the
