@@ -21,9 +21,12 @@ internals and grammar-authoring gotchas.
   exported from here; `NotPrintableError` is defined here but public only
   through each dialect's `index.ts`. `lexer/comments.ts` sets parse-lexer
   comments aside and collects their spans for `format` (one sink for every
-  dialect: a collection is synchronous and nests); `lexer/quoted.ts` reads a
-  quoted body (doubled quotes, an optional continuation, croaking on a missing
-  close). `print/flat.ts` is the one-line layout fast path, `print/docs.ts` the
+  dialect: a collection is synchronous and nests) and holds `skipBlockComment`,
+  the nested `/* … */` body skipper PostgreSQL's lexer uses (each dialect
+  keeps its own comment reader around it, with its token type and unterminated
+  message, because a shared reader or a module of its own grew PostgreSQL's
+  parse-only entry); `lexer/quoted.ts` reads a quoted body (doubled quotes, an
+  optional continuation, croaking on a missing close). `print/flat.ts` is the one-line layout fast path, `print/docs.ts` the
   doc helpers (`commaList`, `parens`, `parenList`, `clause`, `words`,
   `firstText`, `lastText`, `firstChar`, `mayOpenWithParen`),
   `print/errors.ts` `NotPrintableError`, `print/registry.ts` the statement
@@ -154,6 +157,91 @@ internals and grammar-authoring gotchas.
   until its row is added. The MySQL parity and family goldens sit with
   PostgreSQL's (`test/parity.mysql.*.golden.json`,
   `test/stringify.mysql.*.golden.sql`).
+- `src/sqlite/` — the SQLite dialect, unexported until it ships, built slice
+  by slice from the signed-off "SQLite dialect plan", the maintainers'
+  published page (https://claude.ai/artifact/GzCSTy3ZQA7gLYn7waPpZn, shared by
+  them; §5.1 has a card per PR). What a later slice needs from it is repeated
+  here or in the code. SQLite 3.55 is the target, and what 3.39 accepts parses
+  too (the union rule: a form either engine accepts parses). So far: the
+  lexer.
+  - `lexer.ts` follows `tokenize.c`, checked against the engine: `"…"`,
+    `` `…` `` and `[…]` names (`qident`; `[…]` ends at the first `]`),
+    `'…'` strings with `''` only, `x'…'` blobs, numbers with `_` separators
+    (each between two digits), `?`/`?NNN` and `:` `@` `#` `$` parameters
+    with TCL suffixes (`$a::b(c)`), `--` and non-nesting `/* */` comments
+    (an unterminated one runs to the end; `/*` as the last two characters is
+    `/` and `*`). It has no context. Every error is SQLite's
+    `unrecognized token: "<text>"`, spanning the bad token, which starts
+    where `sqlite3_error_offset` points, and quoting the engine's text. A
+    misplaced digit separator (`1_`, `1._5`) is no lexing error: SQLite
+    reports it from the grammar, with offset -1, so the lexer hands the
+    number out and `separatorError(text)` gives SQLite's
+    message (quoting its half-dequoted copy: `1_2_` is `122_`). Things the
+    engine showed that the plan's §2 didn't say: `#a` is a parameter (a lone
+    `#` is the error); `\v` is whitespace only inside a run another whitespace
+    character starts (`spaceReader`); a hex number running into name
+    characters (`0x1g`, `0x1_`) is one error on 3.55 but a number and an alias
+    on 3.39, so the lexer takes 3.39's split (not before a `$`, which 3.39
+    reads as a parameter and refuses too) (rows for L2: `only: "3.39"`); NUL
+    is refused anywhere (the C API ends a statement there; a JS string has
+    none). The parse stream folds unquoted names' ASCII letters;
+    `rawName(token)` gives them back (`mapped`/`fold`/`rawName` copy MySQL's
+    while `src/shared/` is locked). `quoted.ts`'s reader isn't used: SQLite
+    stops at a NUL, and `[…]` has no doubling.
+  - For the grammar (L3 on): call `separatorError` when a number term is
+    reduced, which SQLite does after reading one more token (so `select 1_ !`
+    reports the `!`, and `select 1_ + 'a` the `1_`). `#1` lexes as a
+    parameter, which `parse.y` refuses outside nested parses as `near "#1":
+    syntax error`; `?NNN` lexes whatever its digits, and `?0` and `?32767` up
+    are the grammar's `variable number must be between ?1 and ?32766`; a
+    reserved word is refused after a dot too (`t.order` is a syntax error,
+    unlike MySQL); a `.` before a digit is a number's even after a name (`t.1`
+    is `t` and `.1`). `tokens.ts` holds the token predicates and `nameText`;
+    the parse-context helpers come with the grammar.
+  - `keywords.ts`: the 147 keywords, the 58 refused as a column name and the
+    seven `JOIN_KW` words, hand-checked on both engines until L2 generates
+    them (`engine-lists.golden.json`).
+
+  `test/sqlite/` holds its tests: `lexer.test.ts` (each case marked `//
+  probed` was prepared on both engines), `lexer-cases.ts` (whole statements,
+  each valid up to its bad token), `lexer-reference.test.ts` (the lexer on the
+  published core 0.3.1), `keywords.test.ts`, `tokens.test.ts`, and
+  `lexer-engine.test.ts`, which holds the lexer to SQLite 3.55
+  (`@sqlite.org/sqlite-wasm`, a devDependency loaded lazily) when
+  `SQLITE_ENGINE=1`: the engine refuses a case's token exactly when the lexer
+  does, with the same message and offset (UTF-8 bytes). It is temporary: L2's
+  oracle replaces it and deletes it.
+- `src/sqlserver/` — the SQL Server dialect (2022, plus what 2019 accepts),
+  unexported until it ships: only the lexer so far.
+  - `lexer.ts` reads SQL Server's tokens for each QUOTED_IDENTIFIER setting
+    (ON: `"x"` is a name; OFF: a string), following what SQL Server 2019 and
+    2022 answered in the dialect plan's spike where that differs from the docs
+    or ScriptDom: `[…]` names, `'…'` and `N'…'` (an uppercase `N` touching the
+    quote), line continuations (backslash and a line break) removed inside
+    quoted forms, money after any of 34 currency symbols (`$` alone is money
+    0), `0x…` binary (`0x` alone included), nested block comments (the shared
+    `skipBlockComment` in a reader of its own), `@` variables, `@@` system
+    functions, `#temp` names and `$` words (`$action`). Overlong names (128;
+    116 for a bare `#temp` name) and empty quoted names croak where they stand.
+    The parse lexers fold bare names and `$` words' ASCII letters, and
+    `rawName(token)` gives them back as written. The script lexers also read
+    `GO [count]` lines as `go` tokens: `GO` first on its line (so no definition
+    treats `comment` as trivia: the `GO` reader checks that no token, comment
+    included, ends on its row before it) with only blanks and a `--` comment after it. sqlcmd's own
+    rules (its client errors, and its non-nesting comment scan for `GO`) are
+    the script splitter's, not the lexer's.
+  - `modes.ts` maps the mode list (`QUOTED_IDENTIFIER_OFF`, the one SET option
+    that changes parsing) to the lexer flags; `tokens.ts` holds the currency
+    symbols, operators and `$` words; `server-lists.ts` the 179 reserved
+    words, written by hand from the docs' list minus the six both servers take
+    as names, until the oracle generates it.
+
+  `test/sqlserver/` holds its tests: `lexer.test.ts`, `lexer-cases.ts` and
+  `lexer-reference.test.ts` (the lexer on the published core 0.3.1, for each
+  setting, with and without `GO` lines). A test marked `// T0b: <fact>` states
+  what the servers answered in the plan's spike, until the oracle's row
+  replaces it with `// oracle:`; `// server-check` marks a form stated without
+  a server answer.
 - `src/postgres/` — the PostgreSQL dialect: `lexer.ts` (tokens, folding,
   strings, psql script lexers), `grammar.ts` (AST types, reserved words, the
   Pratt table, one rule per statement, the two root grammars), `ast.ts` (the
@@ -239,9 +327,10 @@ internals and grammar-authoring gotchas.
 
 Only `build/`, `src/` and the changelog are published (`files` in `package.json`), plus the files npm always adds; CI's Package
 job (`../../scripts/verify-packages.sh`) fails if tests, benches, goldens or
-fixtures reach the tarball. `src/mysql` and `build/*/mysql` are left out of
-`files` until the MySQL dialect ships, and the same job fails if any of them
-reaches the tarball.
+fixtures reach the tarball. Each unshipped dialect's `src/<dialect>` and
+`build/*/<dialect>` (MySQL's, SQLite's and SQL Server's so far) are left out
+of `files` until that dialect ships, and the same job fails if any of them
+reaches the tarball (one list of unshipped dialects there).
 
 ## Rules
 
@@ -253,8 +342,8 @@ reaches the tarball.
   the root grammars) stays internal: export it from the dialect's `index.ts`
   only on purpose. A new dialect gets its own directory, a subpath in
   `package.json` `exports` and `typesVersions`, and a check in
-  `scripts/verify-packages.sh`. MySQL's directory exists before its subpath,
-  which is added when the dialect ships.
+  `scripts/verify-packages.sh`. MySQL's and SQL Server's directories exist
+  before their subpaths, which are added when each dialect ships.
 - **New AST fields are optional and left out when absent**, so trees for input
   that doesn't use the construct stay byte-identical (see the README's AST
   conventions).

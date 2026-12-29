@@ -81,6 +81,10 @@
     "src",
     "!src/mysql",
     "!build/*/mysql",
+    "!src/sqlserver",
+    "!build/*/sqlserver",
+    "!src/sqlite",
+    "!build/*/sqlite",
     "CHANGELOG.md"
   ],
   "publishConfig": {
@@ -97,6 +101,7 @@
   },
   "devDependencies": {
     "@parser-kit/core-0.3.1": "catalog:",
+    "@sqlite.org/sqlite-wasm": "catalog:",
     "fast-check": "catalog:",
     "libpg-query": "catalog:",
     "mysql2": "catalog:",
