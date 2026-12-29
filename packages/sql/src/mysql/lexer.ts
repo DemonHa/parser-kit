@@ -16,8 +16,8 @@ import { withoutComments } from "../shared/lexer/comments";
 import { readQuotedBody } from "../shared/lexer/quoted";
 import { INTRODUCER_CHARSETS } from "./keywords";
 
-// The MySQL 8.4 / 8.0 lexer. Unexported until the dialect ships: the grammar
-// (later slices) is its only user. It follows MySQL's own scanner
+// The MySQL 8.4 / 8.0 lexer, public only as `mysql.lexer` and (through
+// `script.ts`) `mysql.scriptLexer`. It follows MySQL's own scanner
 // (`sql_lex.cc`) and manual, not PostgreSQL's: backticked names, `'…'` and
 // `"…"` strings with backslash escapes, `#` and `-- ` comments, versioned
 // comments whose content is SQL, `@` and `@@` variables, and a closed list of

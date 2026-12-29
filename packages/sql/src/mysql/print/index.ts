@@ -1,4 +1,5 @@
-// The MySQL expression printer. Unexported until the dialect ships.
+// The MySQL printer, public only through `mysql.stringify`, `stringifyScript`
+// and `format` (`../index.ts`).
 //
 // A printer prints for its own mode set (the target), from a mode-neutral
 // AST: the tree records meaning, not spelling, so one tree prints validly in
@@ -11,7 +12,7 @@
 // bare where the bare spelling reads back as the same call.
 
 import { createInputStream } from "@parser-kit/core";
-import { type Doc, definePrinter, group, indent, join, line } from "@parser-kit/core/print";
+import { type Doc, definePrinter, group, indent, join, line, type Printable } from "@parser-kit/core/print";
 import { commaList, firstChar, parenList, parens } from "../../shared/print/docs";
 import { NotPrintableError } from "../../shared/print/errors";
 import { layoutFor } from "../../shared/print/layout";
@@ -39,13 +40,21 @@ export interface MysqlPrintOptions {
   /** Spaces per indent level, or the indent string. Default 2. */
   indent?: number | string;
   /**
-   * Which statements `statements` ends with `;`: every one (`"always"`, the
+   * Which statements `stringify` (and the printer's `statements`) ends with `;`: every one (`"always"`, the
    * default), all but the last (`"between"`), or none (`"never"`).
    */
   semicolons?: "always" | "between" | "never";
 }
 
+/** What `stringify` takes: statements (one or a list) or an expression, parsed or built by hand (spans optional). */
+export type MysqlStringifyInput = Printable<Stmt> | readonly Printable<Stmt>[] | Printable<Expr>;
+
 export interface MysqlPrinter {
+  /**
+   * Statements (a list, or one) as `statements` prints them, or an expression as `expr` does. Statements
+   * are told from expressions by kind: no kind is both.
+   */
+  stringify(node: MysqlStringifyInput, options?: MysqlPrintOptions): string;
   /** An expression as MySQL text, for this printer's mode set. */
   expr(e: Expr, options?: MysqlPrintOptions): string;
   /** One statement, without its `;`. */
@@ -497,33 +506,47 @@ const buildPrinter = (modes: readonly MysqlMode[]): MysqlPrinter => {
   const families = [tables.family, queries.family, dml.family, session.family, ddl.family, accounts.family] as const;
   const noSharedKinds: Shared<typeof families> extends never ? true : false = true;
   void noSharedKinds;
-  const printStatement = definePrinter<Stmt>()("kind", {
+  // `stringify` tells a statement from an expression by kind, so no kind may be both.
+  const disjointKinds: [Extract<Expr["kind"], Stmt["kind"]>] extends [never] ? true : false = true;
+  void disjointKinds;
+  const handlers = {
     ...handlersOf(tables.family),
     ...handlersOf(queries.family),
     ...handlersOf(dml.family),
     ...handlersOf(session.family),
     ...handlersOf(ddl.family),
     ...handlersOf(accounts.family),
-  });
+  };
+  const printStatement = definePrinter<Stmt>()("kind", handlers);
 
+  // Every statement kind, from the families' handlers; no expression kind is one.
+  const statementKinds: ReadonlySet<string> = new Set(Object.keys(handlers));
   const stmt = (s: Stmt, options?: MysqlPrintOptions) => layoutFor(options)(printStatement(s));
+  const expr = (e: Expr, options?: MysqlPrintOptions) => layoutFor(options)(print(e));
+  const statements = (list: readonly Stmt[], options?: MysqlPrintOptions): string => {
+    const layout = layoutFor(options);
+    const semicolons = options?.semicolons ?? "always";
+    return list
+      .map((s, i) =>
+        layout(
+          semicolons === "always" || (semicolons === "between" && i < list.length - 1)
+            ? [printStatement(s), ";"]
+            : printStatement(s),
+        ),
+      )
+      .join("\n");
+  };
   return {
-    expr: (e, options) => layoutFor(options)(print(e)),
+    expr,
     stmt,
+    statements,
+    stringify: (node, options) => {
+      // The printers read no span, so a tree without spans prints as one with them.
+      if (Array.isArray(node)) return statements(node as readonly Stmt[], options);
+      const one = node as Stmt | Expr;
+      return statementKinds.has(one.kind) ? statements([one as Stmt], options) : expr(one as Expr, options);
+    },
     stringifyScript: scriptPrinter(stmt, noBackslash),
     format: (text, options) => formatScript(modes, stmt, noBackslash, text, options),
-    statements: (list, options) => {
-      const layout = layoutFor(options);
-      const semicolons = options?.semicolons ?? "always";
-      return list
-        .map((s, i) =>
-          layout(
-            semicolons === "always" || (semicolons === "between" && i < list.length - 1)
-              ? [printStatement(s), ";"]
-              : printStatement(s),
-          ),
-        )
-        .join("\n");
-    },
   };
 };

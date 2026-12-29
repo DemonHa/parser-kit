@@ -163,10 +163,10 @@ export interface Limit {
 
 export type Locking =
   | { kind: "lockInShareMode"; span: Span }
-  | { kind: "for"; mode: "update" | "share"; of?: LockedTable[]; wait?: "nowait" | "skip locked"; span: Span };
+  | { kind: "for"; mode: "update" | "share"; of?: LockingTable[]; wait?: "nowait" | "skip locked"; span: Span };
 
 /** A table FOR UPDATE or FOR SHARE names after OF: `t`, `db.t`, with `.*` or without (table_ident_opt_wild). */
-export interface LockedTable {
+export interface LockingTable {
   name: string[];
   wild?: true;
 }
@@ -519,7 +519,7 @@ export const queryRules = (base: QueryBase): QueryRules => {
     const mode = eatWord(ctx, "update") ? "update" : eatWord(ctx, "share") ? "share" : expected(ctx, "UPDATE or SHARE");
     const node: Omit<Extract<Locking, { kind: "for" }>, "span"> = { kind: "for", mode };
     if (eatWord(ctx, "of")) {
-      const lockedTable = (): LockedTable => {
+      const lockedTable = (): LockingTable => {
         const name = [readName(ctx, "a table name")];
         while (eatPunc(ctx, ".")) {
           if (isOp(ctx.peek(), "*")) {

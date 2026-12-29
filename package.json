@@ -12,6 +12,7 @@
     "format": "biome format --write .",
     "bench": "vitest bench --run",
     "bench:save": "vitest bench --run --outputJson=bench-baseline.json && node scripts/normalize-baseline.mjs",
+    "bench:merge": "node scripts/merge-baseline.mjs",
     "bench:compare": "vitest bench --run --compare=bench-baseline.json",
     "oracle:mysql": "node scripts/mysql-oracle.mjs",
     "oracle:sqlite": "node scripts/sqlite-oracle.mjs",

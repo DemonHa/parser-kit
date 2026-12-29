@@ -12,6 +12,7 @@ Every block below is a complete module that the parser-kit repo type-checks and 
 - [Print and format](#print-and-format)
 - [psql scripts and pg_dump output](#psql-scripts-and-pg_dump-output)
 - [Tokens for highlighting](#tokens-for-highlighting)
+- [MySQL](#mysql)
 
 ## Parse, and handle errors
 
@@ -250,3 +251,83 @@ tokens.map((token) => token.type); // → ["ident", "string", "comment", "ident"
 ```
 
 Keywords are `ident` tokens here: the lexer folds identifiers and the grammar tells keywords apart by value. A highlighter needs its own keyword list.
+
+## MySQL
+
+(unreleased) `@parser-kit/sql/mysql`. Names keep their case, and each `withMode` object reads and prints for its own sql_mode.
+
+```ts
+import { ParseError } from "@parser-kit/core";
+import { mysql, type Stmt } from "@parser-kit/sql/mysql";
+
+const [stmt]: Stmt[] = mysql.parse("SELECT `id`, name FROM `Users` WHERE id = ?");
+stmt?.kind; // → "query"
+const table = stmt?.kind === "query" && stmt.body.kind === "select" ? stmt.body.from?.[0] : undefined;
+table?.kind === "table" && table.name; // → ["Users"]
+
+mysql.diagnose("SELECT 1;\nSELECT FROM WHERE;\nDELETE FROM t WHERE id = 1;").ast.map((s) => s.kind); // → ["query", "delete"]
+mysql.parse("SELECT count (*)"); // throws: Expected an expression but found "*"
+mysql.withMode(["IGNORE_SPACE"]).parse("SELECT count (*)").length; // → 1
+
+const pipes = mysql.withMode(["PIPES_AS_CONCAT"]);
+mysql.stringify(mysql.parse("select 'a' || 'b'")); // → "SELECT 'a' OR 'b';"
+pipes.stringify(pipes.parse("select 'a' || 'b'")); // → "SELECT 'a' || 'b';"
+mysql.stringify(pipes.parse("select 'a' || 'b'")); // → "SELECT CONCAT('a', 'b');"
+mysql.withMode(["STRICT_TRANS_TABLES"]) === mysql; // → true
+
+try {
+  mysql.withMode(["ANSI" as never]);
+} catch (error) {
+  error instanceof ParseError; // → false
+  (error as Error).message; // → "Unknown or combined sql_mode name: ANSI"
+}
+```
+
+Scripts follow the mysql client: `DELIMITER`, `\g` and `\G` are client commands, and `format` keeps comments and whole-statement versioned comments.
+
+```ts
+import { mysql } from "@parser-kit/sql/mysql";
+
+const items = mysql.parseScript("DELIMITER ;;\nCREATE TRIGGER t_bi BEFORE INSERT ON t FOR EACH ROW BEGIN\n  SET NEW.a = 1;\nEND;;\nDELIMITER ;\nSELECT * FROM t\\G\n");
+items.map((item) => (item.kind === "clientCommand" ? item.command : item.kind)); // → ["delimiter", "createTrigger", "delimiter", "query", "ego"]
+mysql.stringifyScript(items); // → "DELIMITER ;;\nCREATE TRIGGER `t_bi` BEFORE INSERT ON `t` FOR EACH ROW BEGIN\n  SET NEW.a = 1;\nEND;;\nDELIMITER ;\nSELECT * FROM `t`\\G\n"
+
+mysql.format("/*!40101 SET NAMES utf8mb4 */;\nselect /*!40001 SQL_NO_CACHE */ a from t; # done\n"); // → "/*!40101 SET NAMES utf8mb4 */;\nSELECT SQL_NO_CACHE `a` FROM `t`; # done\n"
+
+// A dump with a stored procedure: diagnoseScript reports it and reads the rest.
+const { ast, errors } = mysql.diagnoseScript("DELIMITER ;;\nCREATE PROCEDURE p() BEGIN SELECT 1; END;;\nDELIMITER ;\nSELECT 2;\n");
+ast.map((item) => item.kind); // → ["clientCommand", "clientCommand", "query"]
+errors.length; // → 1
+```
+
+Bundles that only parse import `@parser-kit/sql/mysql/parser`; tools that print use the full entry's types.
+
+```ts
+import type { FormatOptions, MysqlDialect, MysqlScriptPrintOptions, MysqlSqlMode, StringifyInput, StringifyOptions, StringifyScriptInput, StringifyScriptOptions } from "@parser-kit/sql/mysql";
+import { mysql as parser, type Diagnosis, type MysqlParser, type MysqlTokenType, type Stmt } from "@parser-kit/sql/mysql/parser";
+import { mysql, NotPrintableError } from "@parser-kit/sql/mysql";
+
+const modes: MysqlSqlMode[] = ["ANSI_QUOTES"];
+const ansi: MysqlParser = parser.withMode(modes);
+"stringify" in ansi; // → false
+const result: Diagnosis<Stmt[]> = ansi.diagnose('SELECT "a"');
+result.ast.length; // → 1
+const token: MysqlTokenType = "ident";
+token; // → "ident"
+
+const dialect: MysqlDialect = mysql;
+const input: StringifyInput = mysql.parse("select 1");
+const options: StringifyOptions = { width: 80, semicolons: "never" };
+dialect.stringify(input, options); // → "SELECT 1"
+const items: StringifyScriptInput = mysql.parseScript("select 1;");
+const scriptOptions: StringifyScriptOptions & MysqlScriptPrintOptions & FormatOptions = { width: 80 };
+mysql.stringifyScript(items, scriptOptions); // → "SELECT 1;\n"
+
+// A trigger body prints only for the sql_mode it was read under.
+const trigger = mysql.parse("CREATE TRIGGER tr BEFORE INSERT ON t FOR EACH ROW SET NEW.a = 1");
+try {
+  mysql.withMode(["ANSI_QUOTES"]).stringify(trigger);
+} catch (error) {
+  error instanceof NotPrintableError && error.kind; // → "rawBody"
+}
+```

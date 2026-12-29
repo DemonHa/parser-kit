@@ -62,6 +62,33 @@ verify() {
   fi
 }
 
+# @parser-kit/sql's dialects beside PostgreSQL, whose checks are written out
+# below. Every one is built, but only a dialect with a `ship` line is published
+# and checked as a consumer would use it: its name (also the subpath and the
+# exported object), its type prefix (`MysqlDialect`), then the budgets in bytes
+# min+gz of /<name>/parser, /<name>, and its printer and formatter (the
+# difference). A ship PR adds its line here and nothing else in this script;
+# every dialect without one must stay out of the tarball. MySQL's budgets are
+# the first multiple of 256 at or above its measured size + 1% (55,175, 73,819
+# and 18,644 bytes when it shipped, December 2026).
+ALL_DIALECTS="mysql sqlite sqlserver"
+SHIPPED=()
+ship() { SHIPPED+=("$*"); }
+ship mysql Mysql 55808 74752 18944
+
+SHIPPED_NAMES=""
+SQL_REQUIRED=()
+for line in "${SHIPPED[@]}"; do
+  read -r d _ <<<"$line"
+  case " $ALL_DIALECTS " in *" $d "*) ;; *) echo "::error::ship $d: not in ALL_DIALECTS"; exit 1 ;; esac
+  SHIPPED_NAMES="$SHIPPED_NAMES $d"
+  for f in esm/$d/index esm/$d/parser cjs/$d/index cjs/$d/parser; do SQL_REQUIRED+=("build/$f.js" "build/$f.d.ts"); done
+done
+UNSHIPPED=""
+for d in $ALL_DIALECTS; do
+  case " $SHIPPED_NAMES " in *" $d "*) ;; *) UNSHIPPED="$UNSHIPPED $d" ;; esac
+done
+
 # core's opt-in ./print entry and its ./print/testing helpers ship in both
 # formats, with declarations.
 verify packages/core parser-kit-core "" build/esm/print/index.js build/cjs/print/index.js \
@@ -71,13 +98,13 @@ verify packages/core parser-kit-core "" build/esm/print/index.js build/cjs/print
 # a parse-only entry that leaves the printer out (`@parser-kit/sql/postgres/parser`).
 verify packages/sql parser-kit-sql "" build/esm/postgres/index.js build/cjs/postgres/index.js \
   build/esm/postgres/index.d.ts build/cjs/postgres/index.d.ts build/esm/postgres/parser.js \
-  build/cjs/postgres/parser.js build/esm/postgres/parser.d.ts build/cjs/postgres/parser.d.ts
+  build/cjs/postgres/parser.js build/esm/postgres/parser.d.ts build/cjs/postgres/parser.d.ts "${SQL_REQUIRED[@]}"
 # Each dialect is built but not shipped until it is complete: `files` in
 # packages/sql/package.json leaves out src/<dialect> and build/*/<dialect>, one
-# pair of lines per dialect. Checked here for every unshipped dialect, right
-# after the sql tarball is listed (each `verify` call rewrites the list). A ship
-# PR removes its dialect from this list.
-for d in mysql sqlite sqlserver; do
+# pair of lines per dialect. Checked here for every unshipped dialect (those
+# without a `ship` line above), right after the sql tarball is listed (each
+# `verify` call rewrites the list).
+for d in $UNSHIPPED; do
   if grep -E "^package/(src|build/[^/]+)/$d/" "$WORK/entries.txt"; then
     echo "::error::packages/sql: the unshipped $d dialect leaked into the tarball"
     exit 1
@@ -256,6 +283,67 @@ node cjs.cjs
 node dbml-esm.mjs
 node dbml-cjs.cjs
 
+# Each shipped dialect, as a consumer loads it from ESM and CJS: the subpath
+# exports its object and the shared NotPrintableError (the root's and
+# /postgres's class), the parse-only entry the object alone, without the printer
+# and sharing its parsing methods, and the object parses, prints, recovers with
+# core's ParseError and formats with comments kept. Written once; `load` is
+# `import` or `require`.
+dialect_check() {
+  local d=$1 format=$2 load
+  if [ "$format" = ESM ]; then
+    load="const root = await import(\"@parser-kit/sql\"); const pg = await import(\"@parser-kit/sql/postgres\"); const core = await import(\"@parser-kit/core\"); const full = await import(\"@parser-kit/sql/$d\"); const parseOnly = await import(\"@parser-kit/sql/$d/parser\");"
+  else
+    load="const root = require(\"@parser-kit/sql\"); const pg = require(\"@parser-kit/sql/postgres\"); const core = require(\"@parser-kit/core\"); const full = require(\"@parser-kit/sql/$d\"); const parseOnly = require(\"@parser-kit/sql/$d/parser\");"
+  fi
+  cat > "dialect-$d.$([ "$format" = ESM ] && echo mjs || echo cjs)" <<JS
+$([ "$format" = ESM ] && echo "" || echo "(async () => {")
+$load
+const name = "$d", where = "sql/$d ($format)";
+const fail = (msg) => { throw new Error(where + ": " + msg); };
+const keys = (m) => Object.keys(m).filter((k) => k !== "default" && k !== "module.exports").sort().join();
+if (keys(full) !== ["NotPrintableError", name].sort().join()) fail("unexpected exports " + keys(full));
+if (keys(parseOnly) !== name) fail("unexpected /parser exports " + keys(parseOnly));
+if (full.NotPrintableError !== root.NotPrintableError || full.NotPrintableError !== pg.NotPrintableError) fail("NotPrintableError is not the root's and /postgres's class");
+const d = full[name], p = parseOnly[name];
+if ("stringify" in p || "stringifyScript" in p || "format" in p) fail("/parser is not parse-only");
+for (const k of ["parse", "diagnose", "parseScript", "diagnoseScript", "lexer", "scriptLexer"]) {
+  if (p[k] !== d[k]) fail("/parser's " + k + " is not the full object's: two copies loaded");
+}
+const [stmt] = d.parse("SELECT 1");
+if (!stmt) fail("parse failed");
+if (d.parse(d.stringify(d.parse("SELECT 1")))[0]?.kind !== stmt.kind) fail("stringify does not read back");
+if (!(d.diagnose("SELECT FROM WHERE").errors[0] instanceof core.ParseError)) fail("diagnose does not report core's ParseError");
+if (!d.format("select 1 -- c").includes("-- c")) fail("format dropped a comment");
+console.log("$format ok: @parser-kit/sql/" + name + " parses, prints and formats; /" + name + "/parser parses");
+$([ "$format" = ESM ] && echo "" || echo "})().catch((e) => { console.error(e); process.exit(1); });")
+JS
+  node "dialect-$d.$([ "$format" = ESM ] && echo mjs || echo cjs)"
+}
+for d in $SHIPPED_NAMES; do
+  dialect_check "$d" ESM
+  dialect_check "$d" CJS
+done
+
+# MySQL's own API beyond the common shape: sql_mode objects (parse-only from
+# /mysql/parser), IGNORE_SPACE, and mysql client scripts.
+cat > mysql-extras.mjs <<'JS'
+import { mysql } from "@parser-kit/sql/mysql";
+import { mysql as parser } from "@parser-kit/sql/mysql/parser";
+const fail = (msg) => { throw new Error(`sql/mysql: ${msg}`); };
+const ansi = parser.withMode(["ANSI_QUOTES"]);
+if ("stringify" in ansi || "format" in ansi || ansi !== parser.withMode(["ANSI_QUOTES", "STRICT_TRANS_TABLES"])) fail("/mysql/parser withMode is not a kept parse-only object");
+if (mysql.withMode(["ANSI_QUOTES"]).parse !== ansi.parse || mysql.withMode([]) !== mysql) fail("withMode objects are not shared");
+if (mysql.parse('SELECT "a"')[0].body.items[0].expr.kind !== "string" || ansi.parse('SELECT "a"')[0].body.items[0].expr.kind !== "name") fail("ANSI_QUOTES changes nothing");
+let spaced = false;
+try { mysql.parse("SELECT count (*)"); } catch { spaced = true; }
+if (!spaced || mysql.withMode(["IGNORE_SPACE"]).parse("SELECT count (*)")[0].body.items[0].expr.kind !== "aggregate") fail("IGNORE_SPACE is not respected");
+const kinds = mysql.parseScript("DELIMITER ;;\nSELECT 1;;\nSELECT 2\\G\n").map((item) => item.kind).join();
+if (kinds !== "clientCommand,query,query,clientCommand") fail(`parseScript read ${kinds}`);
+console.log("ESM ok: @parser-kit/sql/mysql's withMode, IGNORE_SPACE and client scripts");
+JS
+node mysql-extras.mjs
+
 # The declarations, AST types included, must resolve for a TypeScript consumer
 # from both an ES module and a CommonJS one, through the root and the subpath.
 cat > consumer.mts <<'TS'
@@ -299,6 +387,48 @@ TS
 "$ROOT/node_modules/.bin/tsc" --noEmit --strict --target es2022 --module commonjs --moduleResolution node --ignoreDeprecations 5.0 \
   legacy.ts
 echo "TypeScript ok: @parser-kit/sql/postgres and /postgres/parser types resolve under moduleResolution node"
+
+# Each shipped dialect's types, from ESM and CJS (nodenext) and under the legacy
+# `node` resolution (through `typesVersions`). The root has none of them: every
+# dialect but PostgreSQL is subpath only.
+for line in "${SHIPPED[@]}"; do
+  read -r d P _ <<<"$line"
+  cat > "consumer-$d.mts" <<TS
+import { $d, NotPrintableError, type FormatOptions, type ${P}Dialect, type ${P}Parser, type ${P}TokenType, type ScriptItem, type Stmt, type StringifyOptions } from "@parser-kit/sql/$d";
+import { $d as parser } from "@parser-kit/sql/$d/parser";
+// @ts-expect-error -- the root has no ${P} types: the dialect is subpath only
+import type { ${P}Dialect as RootDialect } from "@parser-kit/sql";
+const stmts: Stmt[] = parser.parse("SELECT 1");
+const items: ScriptItem[] = [...$d.parseScript("SELECT 1"), ...$d.diagnose("x").ast];
+export const dialect: ${P}Dialect = $d;
+export const parseOnly: ${P}Parser = parser;
+export const token: ${P}TokenType = "ident";
+const options: StringifyOptions = { width: 80 };
+export const text: string = $d.stringify(stmts, options) + $d.format("SELECT 1", { width: 80 } satisfies FormatOptions) + items.length;
+export const isError: boolean = new NotPrintableError("x") instanceof Error;
+export type Unused = RootDialect;
+TS
+  cat > "consumer-$d.cts" <<TS
+import full = require("@parser-kit/sql/$d");
+import parser = require("@parser-kit/sql/$d/parser");
+export const items: full.ScriptItem[] = [...parser.$d.parse("SELECT 1"), ...full.$d.diagnoseScript("x").ast];
+export const text: string = full.$d.stringify(parser.$d.parse("SELECT 1"), { width: 80 } satisfies full.StringifyOptions) + full.$d.format("SELECT 1");
+export const dialect: full.${P}Dialect = full.$d;
+TS
+  "$ROOT/node_modules/.bin/tsc" --noEmit --strict --module nodenext --moduleResolution nodenext \
+    "consumer-$d.mts" "consumer-$d.cts"
+  cat > "legacy-$d.ts" <<TS
+import { $d, type FormatOptions, type Stmt, type StringifyOptions } from "@parser-kit/sql/$d";
+import { $d as parser, type ${P}Parser } from "@parser-kit/sql/$d/parser";
+export const stmts: Stmt[] = parser.parse("SELECT 1");
+export const parseOnly: ${P}Parser = parser;
+const options: StringifyOptions = { width: 80 };
+export const text: string = $d.stringify(stmts, options) + $d.format("SELECT 1", { width: 80 } satisfies FormatOptions);
+TS
+  "$ROOT/node_modules/.bin/tsc" --noEmit --strict --target es2022 --module commonjs --moduleResolution node --ignoreDeprecations 5.0 \
+    "legacy-$d.ts"
+  echo "TypeScript ok: @parser-kit/sql/$d and /$d/parser types resolve from ESM and CJS (nodenext) and under moduleResolution node"
+done
 
 cat > dbml-consumer.mts <<'TS'
 import type { ParseError } from "@parser-kit/core";
@@ -447,6 +577,40 @@ check_size "@parser-kit/sql/postgres/parser" "$PARSER_SIZE" 62720
 check_size "@parser-kit/sql/postgres" "$POSTGRES_SIZE" 90368
 check_size "@parser-kit/sql" "$ROOT_SIZE" 90368
 check_size "the PostgreSQL printer and formatter (/postgres less /postgres/parser)" $((POSTGRES_SIZE - PARSER_SIZE)) 27648
+# The root is PostgreSQL's alone (every other dialect is subpath only): its
+# bundle is /postgres's, give or take the entry's own few bytes, so no other
+# dialect reaches it. Its exports are pinned in esm.mjs and cjs.cjs.
+if [ "$ROOT_SIZE" -gt $((POSTGRES_SIZE + 64)) ]; then
+  echo "::error::@parser-kit/sql is $ROOT_SIZE bytes min+gz, more than /postgres's $POSTGRES_SIZE: another dialect reached the root"
+  exit 1
+fi
+echo "Root ok: @parser-kit/sql is /postgres's size ($ROOT_SIZE vs $POSTGRES_SIZE bytes) and exports NotPrintableError and postgres only"
+for line in "${SHIPPED[@]}"; do
+  read -r d P parser_budget full_budget printer_budget <<<"$line"
+  d_parser=$(size_of "@parser-kit/sql/$d/parser")
+  d_full=$(size_of "@parser-kit/sql/$d")
+  check_size "@parser-kit/sql/$d/parser" "$d_parser" "$parser_budget"
+  check_size "@parser-kit/sql/$d" "$d_full" "$full_budget"
+  check_size "the $P printer and formatter (/$d less /$d/parser)" $((d_full - d_parser)) "$printer_budget"
+done
+# A bare import (`import "@parser-kit/sql/mysql"`, for its types or by
+# mistake) keeps nothing: the build stubs declare `sideEffects: false` and the
+# default objects are built lazily. An empty bundle gzips to 20 bytes.
+check_bare() {
+  echo "import \"$1\";" > bare-entry.mjs
+  local size
+  size=$("$ROOT/node_modules/.bin/esbuild" bare-entry.mjs --bundle --minify --format=esm --log-level=error | gzip -9 | wc -c)
+  if [ "$size" -gt 64 ]; then
+    echo "::error::a bare import of $1 bundles to $size bytes min+gz: something in it doesn't tree-shake"
+    exit 1
+  fi
+  echo "Tree-shaking ok: a bare import of $1 bundles to $size bytes"
+}
+for entry in @parser-kit/sql @parser-kit/sql/postgres @parser-kit/sql/postgres/parser; do check_bare "$entry"; done
+for d in $SHIPPED_NAMES; do
+  check_bare "@parser-kit/sql/$d"
+  check_bare "@parser-kit/sql/$d/parser"
+done
 # @parser-kit/dbml's whole entry, @parser-kit/core included: about 13.3 KB at
 # its first release, 15,690 bytes with the DBML 13 syntax, and 16,538 bytes
 # (December 2026) with the workspace loader, which took it over the earlier
