@@ -136,7 +136,13 @@ export interface TableQuery {
 /** `VALUES ROW(…), …`. */
 export interface ValuesQuery {
   kind: "values";
-  rows: { items: (Expr | { kind: "default"; span: Span })[]; span: Span }[];
+  rows: { items: (Expr | DefaultKeyword)[]; span: Span }[];
+  span: Span;
+}
+
+/** The DEFAULT keyword as a value: a VALUES row's item, an assignment's value (not `DEFAULT(col)`). */
+export interface DefaultKeyword {
+  kind: "default";
   span: Span;
 }
 
@@ -294,6 +300,10 @@ export interface QueryRules {
   readSubquery: (ctx: Ctx) => Query;
   /** A statement's root query: the query-level INTO is allowed. */
   rootQuery: (ctx: Ctx) => Query;
+  /** The same, its WITH already read (the statement's WITH, which UPDATE and DELETE may take instead). */
+  rootQueryAfterWith: (ctx: Ctx, start: Span["start"], withClause: With) => Query;
+  /** `WITH [RECURSIVE] cte, …`, the cursor on WITH. */
+  readWith: (ctx: Ctx) => With;
   /** Continues a query whose first operand is read: set operations, then ORDER BY, LIMIT, locking. */
   continueQuery: (ctx: Ctx, first: QueryBody) => Query;
   /** `OVER w` or `OVER (spec)`, the cursor on OVER. */
@@ -302,6 +312,20 @@ export interface QueryRules {
   orderItems: (ctx: Ctx) => OrderItem[];
   /** A window call's count or offset: a whole number, `?`, a user variable or a stored-program variable. */
   stableInteger: (ctx: Ctx) => Expr;
+  /** A FROM list (table_references); `dual: false` refuses DUAL (UPDATE, DELETE). */
+  readFrom: (ctx: Ctx, dual?: boolean) => TableRef[];
+  /** An alias: `[AS] name`, or (`strings`) `[AS] 'text'`; `implicit` decides a bare name. */
+  readAlias: (ctx: Ctx, strings: boolean, implicit: (ctx: Ctx) => boolean) => Alias | undefined;
+  /** Whether the name at the cursor is an implicit alias (QUALIFY is one only where no expression follows). */
+  aliasHere: (ctx: Ctx) => boolean;
+  /** One LIMIT value: a whole number under 2^64, `?` or a stored-program variable. */
+  limitValue: (ctx: Ctx) => Expr;
+  /** FIELDS (`lines: false`) or LINES options, at least one. */
+  exportOptions: (ctx: Ctx, lines: boolean) => ExportOption[];
+  /** One string, hex or bit literal (MySQL's text_string). */
+  exportValue: (ctx: Ctx) => ExportOption["value"];
+  /** SELECT's item list (DO's). */
+  selectItems: (ctx: Ctx) => SelectItem[];
 }
 
 /** Whether a query starts at the cursor: SELECT, WITH, TABLE, or VALUES followed by ROW. */
@@ -326,13 +350,13 @@ const SELECT_OPTIONS = new Set([
 ]);
 const MAX_ULONGLONG = 2n ** 64n - 1n;
 
-const readTableName = (ctx: Ctx, what = "a table name"): string[] => {
+export const readTableName = (ctx: Ctx, what = "a table name"): string[] => {
   const parts = [readName(ctx, what)];
   if (eatPunc(ctx, ".")) parts.push(readPartAfterDot(ctx));
   return parts;
 };
 /** One plain string token: no N prefix, no introducer, no join. */
-const readPlainString = (ctx: Ctx, what = "a string"): string => {
+export const readPlainString = (ctx: Ctx, what = "a string"): string => {
   const tok = ctx.peek();
   if (tok?.type !== "string") return expected(ctx, what);
   return ctx.next()!.value;
@@ -344,6 +368,8 @@ const readNames = (ctx: Ctx, what = "a column name"): string[] => {
   expectPunc(ctx, ")");
   return names;
 };
+/** A partition list after PARTITION: `(p, …)`, not empty. */
+export const readPartitions = (ctx: Ctx): string[] => readNames(ctx, "a partition name");
 
 export const queryRules = (base: QueryBase): QueryRules => {
   // Every expression is read directly (`expr.parse` adds a frame per nesting level through a subquery).
@@ -895,7 +921,7 @@ export const queryRules = (base: QueryBase): QueryRules => {
     const node: Omit<Extract<TableRef, { kind: "table" }>, "span"> = { kind: "table", name, hints: [] };
     if (word(ctx.peek(), "partition")) {
       ctx.next();
-      node.partitions = readNames(ctx, "a partition name");
+      node.partitions = readPartitions(ctx);
     }
     // TABLESAMPLE is a clause only before SYSTEM or BERNOULLI; otherwise it is a name (8.0).
     const sampleAhead = () =>
@@ -1010,8 +1036,9 @@ export const queryRules = (base: QueryBase): QueryRules => {
   };
   const readJoinChain = (ctx: Ctx): TableRef => readJoins(ctx, readFactor(ctx));
 
-  const readFrom = (ctx: Ctx): TableRef[] => {
-    if (word(ctx.peek(), "dual")) {
+  /** A FROM list; `dual: false` (UPDATE, DELETE) refuses DUAL, which is then a reserved word. */
+  const readFrom = (ctx: Ctx, dual = true): TableRef[] => {
+    if (dual && word(ctx.peek(), "dual")) {
       const tok = ctx.next()!;
       return [{ kind: "dual", span: tok.position }];
     }
@@ -1047,6 +1074,29 @@ export const queryRules = (base: QueryBase): QueryRules => {
       more = eatPunc(ctx, ",");
     }
     return selectClauses(ctx, start, { kind: "select", options, items, windows: [] });
+  };
+
+  /**
+   * SELECT's item list, for DO: a copy of readSelect's inline loop, which stays inline so that a
+   * subquery costs one frame less per nesting level (dml.test.ts holds the two to the same trees).
+   */
+  const selectItems = (ctx: Ctx): SelectItem[] => {
+    const items: SelectItem[] = [];
+    const itemsStart = ctx.position();
+    let more = true;
+    if (isOp(ctx.peek(), "*")) {
+      const tok = ctx.next()!;
+      items.push({ expr: { kind: "star", parts: [], span: tok.position }, span: ctx.spanFrom(itemsStart) });
+      more = eatPunc(ctx, ",");
+    }
+    while (more) {
+      const at = ctx.position();
+      const item = expr.parse(ctx);
+      const alias = item.kind === "star" ? undefined : readAlias(ctx, true, aliasHere);
+      items.push({ expr: item, ...(alias && { alias }), span: ctx.spanFrom(at) });
+      more = eatPunc(ctx, ",");
+    }
+    return items;
   };
 
   /** The clauses after a SELECT's items: apart from readSelect, whose frame each nesting level holds. */
@@ -1220,6 +1270,13 @@ export const queryRules = (base: QueryBase): QueryRules => {
     return finishQuery(ctx, start, withClause, body, root);
   }
 
+  /** A statement's root query after its WITH: readQuery's body, apart so readQuery adds no frame. */
+  function rootQueryAfterWith(ctx: Ctx, start: Span["start"], withClause: With): Query {
+    const first = word(ctx.peek(), "select") ? readSelect(ctx) : readOperand(ctx, false);
+    const body = closedByInto(first) ? first : readSetChain(ctx, first);
+    return finishQuery(ctx, start, withClause, body, true);
+  }
+
   function continueQuery(ctx: Ctx, first: QueryBody): Query {
     return finishQuery(ctx, first.span.start, undefined, readSetChain(ctx, first), false);
   }
@@ -1240,9 +1297,18 @@ export const queryRules = (base: QueryBase): QueryRules => {
     query,
     readSubquery: readQuery,
     rootQuery: (ctx) => readQuery(ctx, true),
+    rootQueryAfterWith,
+    readWith,
     continueQuery,
     over,
     orderItems,
     stableInteger,
+    readFrom,
+    readAlias,
+    aliasHere,
+    limitValue,
+    exportOptions,
+    exportValue: readExportValue,
+    selectItems,
   };
 };

@@ -1,5 +1,5 @@
-// R1 for MySQL expressions, CREATE TABLE statements and queries: generated text
-// (arbitraries.ts, table-arbitraries.ts, query-arbitraries.ts) parses, prints back to the same tree
+// R1 for MySQL expressions, CREATE TABLE statements, queries and DML: generated text
+// (arbitraries.ts, table-arbitraries.ts, query-arbitraries.ts, dml-arbitraries.ts) parses, prints back to the same tree
 // and prints the same again, at every width, under each mode set in the matrix. Seeded and capped as the PostgreSQL property tests are
 // (harness/property.ts).
 
@@ -9,6 +9,7 @@ import { roundTrips, run, TIMEOUT } from "../harness/property";
 import { WIDTHS } from "../harness/round-trip";
 import { mysqlExpressions, mysqlStatements } from "../mysql-adapter";
 import { expression } from "./arbitraries";
+import { dml } from "./dml-arbitraries";
 import { MODE_SETS, type ModeSetName } from "./expression-corpus";
 import { query } from "./query-arbitraries";
 import { createTable } from "./table-arbitraries";
@@ -62,6 +63,25 @@ describe("MySQL queries, generated", () => {
       () => {
         fc.assert(
           fc.property(query(), (text) => {
+            const failures = roundTrips(d, text, OPTION_SETS);
+            if (failures.length > 0) throw new Error(failures.join("\n"));
+          }),
+          run(100),
+        );
+      },
+      TIMEOUT,
+    );
+  }
+});
+
+describe("MySQL DML statements, generated", () => {
+  for (const set of Object.keys(MODE_SETS) as ModeSetName[]) {
+    const d = mysqlStatements(MODE_SETS[set]);
+    it(
+      `R1: print back to the same tree, ${set}`,
+      () => {
+        fc.assert(
+          fc.property(dml(), (text) => {
             const failures = roundTrips(d, text, OPTION_SETS);
             if (failures.length > 0) throw new Error(failures.join("\n"));
           }),

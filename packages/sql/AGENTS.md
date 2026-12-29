@@ -41,8 +41,8 @@ internals and grammar-authoring gotchas.
   `test/shared-lexer.test.ts`, `test/shared-print.test.ts` and
   `test/shared-grammar.test.ts` pin their contracts.
 - `src/mysql/` — the MySQL dialect, unexported until it ships: the lexer, the
-  expression grammar and printer, queries, and CREATE TABLE and CREATE INDEX
-  so far.
+  expression grammar and printer, queries, CREATE TABLE and CREATE INDEX, and
+  DML so far.
   - `lexer.ts` reads MySQL 8.4 / 8.0 tokens for each pair of lexing flags
     (ANSI_QUOTES, NO_BACKSLASH_ESCAPES); versioned comments (`/*!NNNNN … */`)
     lex their content as SQL through a lexer mode. The parse stream folds
@@ -62,7 +62,13 @@ internals and grammar-authoring gotchas.
     set (memoised): the expression rules, with the `Expr` types, and the
     `statement` (one statement, as the server's digest takes it) and
     `statements` (`;`-separated, recovering at each `;`) roots (`ast.ts`, the
-    export list, comes with the exports). Its expression rules follow
+    export list, comes with the exports), which dispatch on a statement's
+    first word (a statement's WITH is read once, then UPDATE, DELETE or the
+    query takes it). `FUNCTION_SYMBOLS` lists the function words MySQL's lexer
+    reads as a function token, never a name, when `(` touches them (or follows
+    whitespace alone under IGNORE_SPACE): `CALL count()` and `INSERT INTO
+    now(a) …` are syntax errors, while a comment, a space (without
+    IGNORE_SPACE) or a dot before the word makes it a name. Its expression rules follow
     `sql_yacc.yy`'s layers, so constructs appear only where the server allows
     them; the upper layers are short climbing loops to keep deep nesting off
     the stack's limit.
@@ -105,6 +111,21 @@ internals and grammar-authoring gotchas.
     PARTITIONS 0. `qualify` after a derived table is 8.0's alias where a
     column list and the end of a table reference follow (8.4 reads a clause
     there and stops at that 1248).
+  - `dml.ts`: INSERT and REPLACE (VALUES, SET and query sources, ON
+    DUPLICATE KEY UPDATE, the row alias), UPDATE and DELETE (single- and
+    multi-table), LOAD DATA and LOAD XML (with the bulk load's and 8.4's
+    clauses), DO and CALL, with their types, built by `grammar.ts` over its
+    expression rules and `select.ts`'s readers (table references, items,
+    WITH, ORDER BY, LIMIT values, export options). Spellings the digest keeps
+    are kept as written (INTO, VALUE, `:=`, AS, option lists in source order,
+    DELETE's repeats included, `t.*` targets, LINES or ROWS, FIELDS or
+    COLUMNS); CHARSET folds to CHARACTER SET and a character set written as a
+    string to its name, as the digest check's declared rewrites already fold
+    them. LOAD DATA's MEMORY size is a number or MySQL's IDENT_sys (no
+    keyword; `` `1G` `` too), and the tree keeps which. `VALUES ROW(…)` after INSERT is a query (it takes ORDER
+    BY and no row alias), `VALUES (…)` isn't; at DELETE's head LOW_PRIORITY,
+    QUICK and IGNORE are always options (`DELETE quick.* FROM quick` is a
+    syntax error); the query after INSERT takes no query-level INTO.
   - `print/`: `createMysqlPrinter(modes)` prints a mode-neutral tree for its own
     mode set: `expr`, `stmt` and `statements` (with `semicolons`). `levels.ts` is
     the layer ladder its parentheses (and the test generator) follow;
@@ -113,22 +134,27 @@ internals and grammar-authoring gotchas.
     prints a query's spellings as written (less the folds above) and adds
     parentheses only where the tree lacks ones the grammar needs (a built set
     operation's operand, an item ending in a string before a string alias
-    written without AS); `names.ts` quotes names.
+    written without AS); `dml.ts` the DML family, which prints the spellings
+    the tree keeps and takes queries, references and items from the query
+    family; `names.ts` quotes names (always backticked, so a function word
+    before `(` reads back as a name).
 
   `test/mysql/` holds its tests: `lexer.test.ts`, `lexer-cases.ts` and
   `lexer-reference.test.ts` (the lexer on the published core 0.3.1);
-  `expression.test.ts`, `tables.test.ts` and `select.test.ts` (trees, spans,
-  messages); `expression-print.test.ts`, `tables-print.test.ts` (with
-  `tables-corpus.ts`), `select-print.test.ts` (with `select-corpus.ts`),
-  `property.test.ts` (with `arbitraries.ts`, `table-arbitraries.ts` and
-  `query-arbitraries.ts`) and
+  `expression.test.ts`, `tables.test.ts`, `select.test.ts` and `dml.test.ts`
+  (trees, spans, messages); `expression-print.test.ts`, `tables-print.test.ts`
+  (with `tables-corpus.ts`), `select-print.test.ts` (with `select-corpus.ts`),
+  `dml-print.test.ts` (with `dml-corpus.ts`), `property.test.ts` (with
+  `arbitraries.ts`, `table-arbitraries.ts`, `query-arbitraries.ts` and
+  `dml-arbitraries.ts`) and
   `cross-mode.test.ts` (the round trips through `harness/`, with
   `../mysql-adapter.ts`, and printing for another mode); and the server oracle.
   `oracle-corpus.ts` lists whole statements read by hand (`sql` rows; those
   marked `query` are also held to the statement parser, under each of their
   modes), `expression-rows.ts` expressions (`expr` rows, sent as `SELECT 0,
-  <expr> AS v`), and `table-rows.ts` CREATE TABLE and CREATE INDEX statements
-  and `query-rows.ts` queries (`stmt` rows, sent as written). `oracle.test.ts` asks MySQL 8.4 and 8.0 about
+  <expr> AS v`), and `table-rows.ts` CREATE TABLE and CREATE INDEX statements,
+  `query-rows.ts` queries and `dml-rows.ts` DML (`stmt` rows, sent as
+  written). `oracle.test.ts` asks MySQL 8.4 and 8.0 about
   each (`pnpm oracle:mysql`) and pins the answers in `acceptance.golden.json`
   and the servers' lists in `server-lists.golden.json`. A digest failure is
   classed through a server-side PREPARE: `rejected` (a syntax error, 1064 or
@@ -141,8 +167,11 @@ internals and grammar-authoring gotchas.
   server); tables created from a statement and from its printed form show
   alike in a scratch database, whose SHOW CREATE TABLE text must itself parse
   and re-create the table (`oracle-fixtures.ts` names the tables each needs);
-  and a query and its printed form return the same rows over the query
-  database's fixtures `t` and `u`, in order where the query fixes it. `acceptance.test.ts` holds
+  a query and its printed form return the same rows over the query
+  database's fixtures `t` and `u`, in order where the query fixes it; and a
+  DML statement and its printed form, each run in a transaction that is
+  rolled back, report the same affected-row count and leave the same `t` and
+  `u` (`effectUnrunnable` in `oracle-fixtures.ts` names what it skips). `acceptance.test.ts` holds
   the rows to the goldens without a server. An `sql` row's `expect` is what
   this package's reading of MySQL says 8.4 answers (`accepted`, `rejected` or
   `invalid`), with `v80` where 8.0 differs; an `expr` or `stmt` row's `expect`
