@@ -54,8 +54,7 @@ const script = (set: ModeSetName) => {
     proceduralStatement().map((p) => `${p};`),
   );
   const batch = fc.oneof(
-    commented(fc.oneof(table(), query(), moduleStatement())),
-    commented(fc.oneof(table(), query(), dml())),
+    commented(fc.oneof(table(), query(), moduleStatement(), dml())),
     fc.array(commented(small), { minLength: 0, maxLength: 3 }).map((pieces) => pieces.join("\n")),
   );
   const go = fc.constantFrom("GO", "GO 2", "go -- end of batch");
