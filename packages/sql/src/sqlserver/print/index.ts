@@ -60,6 +60,22 @@ const printStatement = (s: Stmt): Doc => {
       return printTableStatement(s);
     case "drop":
     case "dropIndex":
+    case "createSchema":
+    case "alterSchema":
+    case "createType":
+    case "createSequence":
+    case "alterSequence":
+    case "createSynonym":
+    case "createDatabase":
+    case "createUser":
+    case "alterUser":
+    case "createRole":
+    case "alterRole":
+    case "createLogin":
+    case "alterLogin":
+    case "grant":
+    case "deny":
+    case "revoke":
       return printObjectStatement(s);
     case "setOnOff":
     case "setValue":

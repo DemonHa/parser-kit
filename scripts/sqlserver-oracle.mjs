@@ -19,12 +19,15 @@
 //       started another way), only runs the oracle test with -u; its script
 //       rows then need SQLSERVER_ORACLE_SQLCMD, a sqlcmd 18 on this machine
 //       (with the containers below running, they use each image's own).
-//       Otherwise starts both images with docker, runs the test with -u, and
-//       removes the containers.
+//       Otherwise starts both images with docker, runs the test with -u (with
+//       SQLSERVER_ORACLE_SECURITY=1: the objects check creates logins and
+//       databases only on these throwaway containers), and removes the
+//       containers.
 //   node scripts/sqlserver-oracle.mjs --start-only
 //       Starts both images and leaves them running, appending the two URLs as
-//       SQLSERVER_ORACLE_2022=… and SQLSERVER_ORACLE_2019=… lines to the file
-//       $GITHUB_ENV names (or printing them). For CI.
+//       SQLSERVER_ORACLE_2022=… and SQLSERVER_ORACLE_2019=… lines, and
+//       SQLSERVER_ORACLE_SECURITY=1, to the file $GITHUB_ENV names (or
+//       printing them). For CI.
 //   node scripts/sqlserver-oracle.mjs --snapshot-only-failure <vitest JSON report>
 //       Exits 0 only when every failed assertion in the report is a golden's
 //       file-snapshot mismatch, so CI uploads regenerated goldens only then
@@ -35,6 +38,7 @@ import { randomBytes } from "node:crypto";
 import { appendFileSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { startedEnv } from "./sqlserver-oracle-env.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const CONFIG = JSON.parse(readFileSync(join(ROOT, "scripts/sqlserver-oracle.json"), "utf8"));
@@ -169,15 +173,18 @@ if (mode === "--snapshot-only-failure") {
     // Mask the password in the log before it reaches the environment file.
     console.log(`::add-mask::${PASSWORD}`);
     console.log(`::add-mask::${encodeURIComponent(PASSWORD)}`);
-    for (const [name, url] of Object.entries(urls)) appendFileSync(process.env.GITHUB_ENV, `${name}=${url}\n`);
+    for (const line of startedEnv(urls)) appendFileSync(process.env.GITHUB_ENV, `${line}\n`);
   } else {
-    for (const [name, url] of Object.entries(urls)) console.log(`${name}=${url}`);
+    for (const line of startedEnv(urls)) console.log(line);
   }
 } else if (mode === undefined) {
   if (SERVERS.every((server) => process.env[server.env])) process.exit(runOracle({}));
   let status = 1;
   try {
-    status = runOracle(await startAll());
+    // The containers are this script's own, so the objects check may create logins and databases there.
+    status = runOracle(
+      Object.fromEntries(startedEnv(await startAll()).map((line) => line.split(/=(.*)/s).slice(0, 2))),
+    );
   } finally {
     removeAll();
   }

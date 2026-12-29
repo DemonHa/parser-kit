@@ -227,13 +227,17 @@ describe("the SQL Server oracle corpus", () => {
     expect(sessionChange(script("SELECT 1\nGO 2\n"))).toBeUndefined();
   });
 
-  it("gives table rows setups that set no session state, and snapshot exemptions that name their reason", () => {
-    // Only FILESTREAM is parse-only on SQL Server on Linux (the dialect plan's spike, T0b): every other
-    // exemption is an error the servers give when they build the table, named by its number.
+  it("gives table and object rows setups that set no session state, and exemptions that name their reason", () => {
+    // Of the table rows, only FILESTREAM is parse-only on SQL Server on Linux (the dialect plan's spike, T0b):
+    // every other snapshot exemption is an error the servers give when they build the table, named by its
+    // number. T8's object rows may also be parse-only, never run (`parseOnly`): a reason, not an answer.
     for (const row of ORACLE_ROWS) {
       if (!("stmt" in row)) continue;
       for (const batch of [row.setup ?? []].flat()) {
         expect(/\b(PARSEONLY|NOEXEC)\b/i.test(batch), `a setup sets PARSEONLY or NOEXEC: ${label(row)}`).toBe(false);
+      }
+      if (row.parseOnly !== undefined) {
+        expect(row.parseOnly.trim().length, `an empty parseOnly reason: ${label(row)}`).toBeGreaterThan(5);
       }
       const reasons = typeof row.snapshot === "string" ? [row.snapshot] : Object.values(row.snapshot ?? {});
       for (const reason of reasons) {

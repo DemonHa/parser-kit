@@ -321,7 +321,7 @@ const STRETCH: OptionSpec = { later: "REMOTE_DATA_ARCHIVE (Stretch Database)" };
  * CREATE TABLE's own options (`WITH (…)` after the table): the servers refuse
  * any other name (102). Each says what its value takes.
  */
-const TABLE_OPTIONS: Readonly<Record<string, OptionSpec>> = {
+export const TABLE_OPTIONS: Readonly<Record<string, OptionSpec>> = {
   data_compression: { words: ["none", "row", "page", "columnstore", "columnstore_archive"], partitions: true },
   xml_compression: { words: ON_OFF, partitions: true },
   system_versioning: { ...VERSIONING, once: true },
@@ -548,7 +548,7 @@ export interface TableRules {
    * A table type's `( items )` (T6b: a function's `RETURNS @t TABLE`, DECLARE's
    * `@t TABLE`; T8's CREATE TYPE … AS TABLE takes the same): the cursor on `(`.
    */
-  tableTypeItems(ctx: Ctx): TableItem[];
+  tableTypeItems(ctx: Ctx, createType?: boolean): TableItem[];
 }
 
 export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRules => {
@@ -1378,8 +1378,9 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
     };
   };
 
-  // CREATE / ALTER VIEW are select.ts's (grammar.ts sends them there first).
-  const KINDS_LATER = ["schema", "type", "sequence", "synonym", "database", "user", "role", "login"];
+  // CREATE / ALTER VIEW are select.ts's, and T8's kinds objects.ts's (grammar.ts sends them there first);
+  // ALTER TYPE and ALTER SYNONYM don't exist, so they get ALTER's own message.
+  const KINDS_LATER: readonly string[] = [];
 
   const create = (ctx: Ctx): TableStmt => {
     const start = ctx.position();
@@ -1574,7 +1575,7 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
    * constraint, REFERENCES / FOREIGN KEY, NOT FOR REPLICATION, PERSISTED, and a
    * trailing comma. A filtered index is the servers' 1900 check, left to them.
    */
-  const tableTypeItems = (ctx: Ctx): TableItem[] => {
+  const tableTypeItems = (ctx: Ctx, createType = false): TableItem[] => {
     expectPunc(ctx, "(");
     const items: TableItem[] = [];
     do items.push(tableItem(ctx, false));
@@ -1586,17 +1587,24 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
       if ("name" in c && c.name !== undefined && c.kind !== "index") refuse("named constraint", c.span);
       if (c.kind === "foreignKey") refuse("foreign key", c.span);
       if (c.kind === "check" && c.notForReplication) refuse("NOT FOR REPLICATION", c.span);
+      // T8: CREATE TYPE … AS TABLE also refuses a key's or an index's ON (156), which DECLARE's reads.
+      if (createType && (c.kind === "primaryKey" || c.kind === "unique" || c.kind === "index") && c.on !== undefined) {
+        ctx.croak("A table type's constraints and indexes take no ON", c.span.start, c.span.end);
+      }
     };
     for (const item of items) {
       if (item.kind === "column" || item.kind === "computedColumn") {
-        if (item.kind === "computedColumn" && item.persisted) refuse("PERSISTED", item.span);
+        // T8: CREATE TYPE … AS TABLE takes PERSISTED.
+        if (item.kind === "computedColumn" && item.persisted && !createType) refuse("PERSISTED", item.span);
         for (const a of item.attributes) {
           if (a.kind === "sparse") refuse("SPARSE", a.span);
           else if (a.kind === "filestream") refuse("FILESTREAM", a.span);
           else if (a.kind === "identity" && a.notForReplication) refuse("NOT FOR REPLICATION", a.span);
+          // T8: and ENCRYPTED (102), which DECLARE's reads.
+          else if (a.kind === "encrypted" && createType) refuse("ENCRYPTED", a.span);
           else constraint(a);
         }
-      } else if (item.kind !== "period" && item.kind !== "index") constraint(item);
+      } else if (item.kind !== "period") constraint(item);
     }
     return items;
   };

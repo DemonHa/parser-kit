@@ -1,4 +1,4 @@
-// The SQL Server DROP statements' printer (T6) through the shared runners
+// The SQL Server object statements' printer (DROP, T6a; T8's statements) through the shared runners
 // (harness/): P1 (parses back to the same tree) and P2 (idempotent) at every
 // width under each QUOTED_IDENTIFIER setting, P3 (the width-80 family golden,
 // which pins every node kind) and P4 (every variant and field read), plus the
@@ -16,6 +16,22 @@ const KINDS: Record<ObjectKind, true> = {
   drop: true,
   dropIndex: true,
   dropIndexItem: true,
+  createSchema: true,
+  alterSchema: true,
+  createType: true,
+  createSequence: true,
+  alterSequence: true,
+  createSynonym: true,
+  createDatabase: true,
+  createUser: true,
+  alterUser: true,
+  createRole: true,
+  alterRole: true,
+  createLogin: true,
+  alterLogin: true,
+  grant: true,
+  deny: true,
+  revoke: true,
 };
 
 const casesOf = (set: ModeSetName): Case<Stmt>[] => {
@@ -25,7 +41,7 @@ const casesOf = (set: ModeSetName): Case<Stmt>[] => {
 };
 
 for (const set of Object.keys(MODE_SETS) as ModeSetName[]) {
-  describe(`the SQL Server DROP statements' printer, ${set}`, () => {
+  describe(`the SQL Server object statements' printer, ${set}`, () => {
     const d = sqlserverStatements(MODE_SETS[set]);
     const cases = casesOf(set);
 
@@ -61,7 +77,7 @@ const kindsIn = (value: unknown, into = new Set<string>()): Set<string> => {
   return into;
 };
 
-describe("the SQL Server DROP statements' printer, default mode", () => {
+describe("the SQL Server object statements' printer, default mode", () => {
   const d = sqlserverStatements();
   const pinned = OBJECT_PRINTER_CASES.flatMap((source) => d.parse(source).map((stmt) => ({ source, stmt })));
 

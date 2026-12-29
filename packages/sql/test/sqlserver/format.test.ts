@@ -25,6 +25,8 @@ import { SELECT_ON_ONLY, SELECT_STATEMENTS } from "./select-corpus";
 import { TABLE_STATEMENTS, TABLES_ON_ONLY } from "./tables-corpus";
 
 const LAYOUTS = [{}, { width: 60 }, { width: 1, indent: "\t" }] as const;
+/** Sources per test. */
+const PART = 400;
 
 /** A bare word sqlcmd reads as a command when it starts a line. */
 const COMMAND_WORD = /(^|[^\w[@#$."'])(go|exit|quit|reset|ed)(?![\w@#$])/i;
@@ -79,17 +81,23 @@ for (const set of Object.keys(MODE_SETS) as ModeSetName[]) {
       expect(sameTrees(d, pairs)).toEqual([]);
     });
 
+    // In parts, so no single test runs long on a busy runner (vitest's 5 s default).
+    const parts = (texts: readonly string[]): string[][] => {
+      const out: string[][] = [];
+      for (let i = 0; i < texts.length; i += PART) out.push(texts.slice(i, i + PART));
+      return out;
+    };
     for (const layout of LAYOUTS) {
-      it(`keeps the script, is idempotent and keeps every comment, at ${JSON.stringify(layout)}`, () => {
-        expect(formatInvariants(d, sources, layout)).toEqual([]);
-        expect(
-          formatInvariants(
-            d,
-            pairs.map((p) => p.text),
-            layout,
-          ),
-        ).toEqual([]);
-      });
+      for (const [kind, texts] of [
+        ["sources", sources],
+        ["commented sources", pairs.map((p) => p.text)],
+      ] as const) {
+        for (const [i, part] of parts(texts).entries()) {
+          it(`keeps the script, is idempotent and keeps every comment, at ${JSON.stringify(layout)}: ${kind}, part ${i + 1}`, () => {
+            expect(formatInvariants(d, part, layout)).toEqual([]);
+          });
+        }
+      }
     }
   });
 }
