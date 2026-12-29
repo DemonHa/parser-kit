@@ -154,6 +154,13 @@ describe("the MySQL query printer, default mode", () => {
     );
   });
 
+  it("prints qualify as a derived table's alias quoted, so 8.4 reads it as one too", () => {
+    const print = (text: string) => createMysqlPrinter().stmt(createMysqlGrammar().statement.parse(text));
+    expect(print("SELECT 1 FROM (SELECT 1 a) qualify (b) WHERE 1")).toBe(
+      "SELECT 1 FROM (SELECT 1 `a`) `qualify` (`b`) WHERE 1",
+    );
+  });
+
   it("prints export options and JSON_TABLE's literals as written", () => {
     const print = (text: string) => createMysqlPrinter().stmt(createMysqlGrammar().statement.parse(text));
     expect(print("SELECT 1 INTO OUTFILE 'f' FIELDS TERMINATED BY 0x2c LINES TERMINATED BY x'0d0a'")).toBe(

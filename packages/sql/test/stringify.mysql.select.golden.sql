@@ -1678,6 +1678,33 @@ SELECT 1 FROM `t`, `u` FOR UPDATE OF `t`.*, `u`;
 -- WITH c AS (SELECT 1) SELECT 1 FROM DUAL INTO @x
 WITH `c` AS (SELECT 1) SELECT 1 FROM DUAL INTO @x;
 
+-- SELECT 1 FROM (SELECT 1 a) qualify (b) WHERE 1
+SELECT 1 FROM (SELECT 1 `a`) `qualify` (`b`) WHERE 1;
+
+-- SELECT 1 FROM (SELECT 1 a) qualify (b)
+SELECT 1 FROM (SELECT 1 `a`) `qualify` (`b`);
+
+-- SELECT 1 FROM (SELECT 1 a) qualify (b) JOIN t ON 1
+SELECT 1 FROM (SELECT 1 `a`) `qualify` (`b`) JOIN `t` ON 1;
+
+-- SELECT 1 FROM (SELECT 1 a) qualify (b), t
+SELECT 1 FROM (SELECT 1 `a`) `qualify` (`b`), `t`;
+
+-- SELECT 1 FROM t, LATERAL (SELECT 1 a) qualify (b) WHERE 1
+SELECT 1 FROM `t`, LATERAL (SELECT 1 `a`) `qualify` (`b`) WHERE 1;
+
+-- SELECT 1 FROM (SELECT 1 a) qualify (b) UNION SELECT 1
+SELECT 1 FROM (SELECT 1 `a`) `qualify` (`b`) UNION SELECT 1;
+
+-- SELECT 1 FROM (SELECT 1 a) qualify (`b`, c) WINDOW w AS ()
+SELECT 1 FROM (SELECT 1 `a`) `qualify` (`b`, `c`) WINDOW `w` AS ();
+
+-- SELECT 1 FROM (SELECT 1 a) qualify (a) + 1
+SELECT 1 FROM (SELECT 1 `a`) QUALIFY `a` + 1;
+
+-- SELECT 1 FROM (SELECT 1 a) qualify (b) IS NULL
+SELECT 1 FROM (SELECT 1 `a`) QUALIFY `b` IS NULL;
+
 -- SELECT `users`.`id`, `users`.`email`, COUNT(`orders`.`id`) AS `order_count`, SUM(`orders`.`total`) AS `spent` FROM `users` LEFT JOIN `orders` ON `orders`.`user_id` = `users`.`id` AND `orders`.`status` <> 'cancelled' WHERE `users`.`created_at` >= '2024-01-01' GROUP BY `users`.`id`, `users`.`email` HAVING COUNT(`orders`.`id`) > 2 ORDER BY `spent` DESC LIMIT 20 OFFSET 40
 SELECT
   `users`.`id`,

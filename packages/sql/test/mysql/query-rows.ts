@@ -1031,4 +1031,47 @@ export const QUERY_ROWS: StmtRow[] = [
   no("SELECT a FROM t LOCK IN SHARE MODE OF t", "locking: LOCK IN SHARE MODE OF"),
   ok("WITH c AS (SELECT 1) SELECT 1 FROM DUAL INTO @x", "into: at the end after WITH"),
   no("WITH c AS (SELECT 1) (SELECT 1 FROM DUAL INTO @x)", "into: parenthesised after WITH"),
+
+  // --- qualify after a derived table, ROLLUP() before another item ---
+  ok(
+    "SELECT 1 FROM (SELECT 1 a) qualify (b) WHERE 1",
+    "check: qualify as a derived table alias with columns, before WHERE (1248)",
+    { only: "8.0" },
+  ),
+  ok("SELECT 1 FROM (SELECT 1 a) qualify (b)", "check: qualify as a derived table alias with columns (1248)", {
+    only: "8.0",
+  }),
+  ok(
+    "SELECT 1 FROM (SELECT 1 a) qualify (b) JOIN t ON 1",
+    "check: qualify as a derived table alias with columns, before JOIN (1248)",
+    { only: "8.0" },
+  ),
+  ok(
+    "SELECT 1 FROM (SELECT 1 a) qualify (b), t",
+    "check: qualify as a derived table alias with columns, before a comma (1248)",
+    { only: "8.0" },
+  ),
+  ok(
+    "SELECT 1 FROM t, LATERAL (SELECT 1 a) qualify (b) WHERE 1",
+    "check: qualify as a LATERAL alias with columns (1248)",
+    {
+      only: "8.0",
+    },
+  ),
+  ok(
+    "SELECT 1 FROM (SELECT 1 a) qualify (b) UNION SELECT 1",
+    "check: qualify as a derived table alias with columns, before UNION (1248)",
+    { only: "8.0" },
+  ),
+  ok(
+    "SELECT 1 FROM (SELECT 1 a) qualify (`b`, c) WINDOW w AS ()",
+    "check: qualify as a derived table alias with two columns (1248)",
+    { only: "8.0" },
+  ),
+  ok("SELECT 1 FROM (SELECT 1 a) qualify (a) + 1", "check: QUALIFY after a derived table without an alias (1248)"),
+  ok(
+    "SELECT 1 FROM (SELECT 1 a) qualify (b) IS NULL",
+    "check: QUALIFY IS NULL after a derived table without an alias (1248)",
+  ),
+  no("SELECT 1 FROM t GROUP BY ROLLUP (b), c", "clauses: ROLLUP() then another item"),
 ];

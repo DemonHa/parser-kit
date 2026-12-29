@@ -124052,6 +124052,1547 @@
     ]
   },
   {
+    "source": "SELECT 1 FROM (SELECT 1 a) qualify (b) WHERE 1",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "derived",
+              "query": {
+                "kind": "query",
+                "body": {
+                  "kind": "select",
+                  "options": [],
+                  "items": [
+                    {
+                      "expr": {
+                        "kind": "number",
+                        "raw": "1",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 22
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 23
+                          }
+                        }
+                      },
+                      "alias": {
+                        "name": "a"
+                      },
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 22
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 25
+                        }
+                      }
+                    }
+                  ],
+                  "windows": [],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 15
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 25
+                    }
+                  }
+                },
+                "locking": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 15
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 25
+                  }
+                }
+              },
+              "alias": {
+                "name": "qualify"
+              },
+              "columns": [
+                "b"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 38
+                }
+              }
+            }
+          ],
+          "where": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 45
+              },
+              "end": {
+                "row": 1,
+                "col": 46
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 46
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 46
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT 1 FROM (SELECT 1 a) qualify (b)",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "derived",
+              "query": {
+                "kind": "query",
+                "body": {
+                  "kind": "select",
+                  "options": [],
+                  "items": [
+                    {
+                      "expr": {
+                        "kind": "number",
+                        "raw": "1",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 22
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 23
+                          }
+                        }
+                      },
+                      "alias": {
+                        "name": "a"
+                      },
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 22
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 25
+                        }
+                      }
+                    }
+                  ],
+                  "windows": [],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 15
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 25
+                    }
+                  }
+                },
+                "locking": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 15
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 25
+                  }
+                }
+              },
+              "alias": {
+                "name": "qualify"
+              },
+              "columns": [
+                "b"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 38
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 38
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 38
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT 1 FROM (SELECT 1 a) qualify (b) JOIN t ON 1",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "join",
+              "type": "inner",
+              "left": {
+                "kind": "derived",
+                "query": {
+                  "kind": "query",
+                  "body": {
+                    "kind": "select",
+                    "options": [],
+                    "items": [
+                      {
+                        "expr": {
+                          "kind": "number",
+                          "raw": "1",
+                          "span": {
+                            "start": {
+                              "row": 1,
+                              "col": 22
+                            },
+                            "end": {
+                              "row": 1,
+                              "col": 23
+                            }
+                          }
+                        },
+                        "alias": {
+                          "name": "a"
+                        },
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 22
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 25
+                          }
+                        }
+                      }
+                    ],
+                    "windows": [],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 15
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 25
+                      }
+                    }
+                  },
+                  "locking": [],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 15
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 25
+                    }
+                  }
+                },
+                "alias": {
+                  "name": "qualify"
+                },
+                "columns": [
+                  "b"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 14
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 38
+                  }
+                }
+              },
+              "right": {
+                "kind": "table",
+                "name": [
+                  "t"
+                ],
+                "hints": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 44
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 45
+                  }
+                }
+              },
+              "on": {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 49
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 50
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 50
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 50
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 50
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT 1 FROM (SELECT 1 a) qualify (b), t",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "derived",
+              "query": {
+                "kind": "query",
+                "body": {
+                  "kind": "select",
+                  "options": [],
+                  "items": [
+                    {
+                      "expr": {
+                        "kind": "number",
+                        "raw": "1",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 22
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 23
+                          }
+                        }
+                      },
+                      "alias": {
+                        "name": "a"
+                      },
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 22
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 25
+                        }
+                      }
+                    }
+                  ],
+                  "windows": [],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 15
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 25
+                    }
+                  }
+                },
+                "locking": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 15
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 25
+                  }
+                }
+              },
+              "alias": {
+                "name": "qualify"
+              },
+              "columns": [
+                "b"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 38
+                }
+              }
+            },
+            {
+              "kind": "table",
+              "name": [
+                "t"
+              ],
+              "hints": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 40
+                },
+                "end": {
+                  "row": 1,
+                  "col": 41
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 41
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 41
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT 1 FROM t, LATERAL (SELECT 1 a) qualify (b) WHERE 1",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "table",
+              "name": [
+                "t"
+              ],
+              "hints": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            },
+            {
+              "kind": "derived",
+              "query": {
+                "kind": "query",
+                "body": {
+                  "kind": "select",
+                  "options": [],
+                  "items": [
+                    {
+                      "expr": {
+                        "kind": "number",
+                        "raw": "1",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 33
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 34
+                          }
+                        }
+                      },
+                      "alias": {
+                        "name": "a"
+                      },
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 33
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 36
+                        }
+                      }
+                    }
+                  ],
+                  "windows": [],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 26
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 36
+                    }
+                  }
+                },
+                "locking": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 26
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 36
+                  }
+                }
+              },
+              "lateral": true,
+              "alias": {
+                "name": "qualify"
+              },
+              "columns": [
+                "b"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 17
+                },
+                "end": {
+                  "row": 1,
+                  "col": 49
+                }
+              }
+            }
+          ],
+          "where": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 56
+              },
+              "end": {
+                "row": 1,
+                "col": 57
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 57
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 57
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT 1 FROM (SELECT 1 a) qualify (b) UNION SELECT 1",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "setOp",
+          "op": "union",
+          "left": {
+            "kind": "select",
+            "options": [],
+            "items": [
+              {
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "windows": [],
+            "from": [
+              {
+                "kind": "derived",
+                "query": {
+                  "kind": "query",
+                  "body": {
+                    "kind": "select",
+                    "options": [],
+                    "items": [
+                      {
+                        "expr": {
+                          "kind": "number",
+                          "raw": "1",
+                          "span": {
+                            "start": {
+                              "row": 1,
+                              "col": 22
+                            },
+                            "end": {
+                              "row": 1,
+                              "col": 23
+                            }
+                          }
+                        },
+                        "alias": {
+                          "name": "a"
+                        },
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 22
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 25
+                          }
+                        }
+                      }
+                    ],
+                    "windows": [],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 15
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 25
+                      }
+                    }
+                  },
+                  "locking": [],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 15
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 25
+                    }
+                  }
+                },
+                "alias": {
+                  "name": "qualify"
+                },
+                "columns": [
+                  "b"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 14
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 38
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 38
+              }
+            }
+          },
+          "right": {
+            "kind": "select",
+            "options": [],
+            "items": [
+              {
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 52
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 53
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 52
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 53
+                  }
+                }
+              }
+            ],
+            "windows": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 45
+              },
+              "end": {
+                "row": 1,
+                "col": 53
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 53
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 53
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT 1 FROM (SELECT 1 a) qualify (`b`, c) WINDOW w AS ()",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [
+            {
+              "name": "w",
+              "spec": {
+                "kind": "windowSpec",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 56
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 58
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 51
+                },
+                "end": {
+                  "row": 1,
+                  "col": 58
+                }
+              }
+            }
+          ],
+          "from": [
+            {
+              "kind": "derived",
+              "query": {
+                "kind": "query",
+                "body": {
+                  "kind": "select",
+                  "options": [],
+                  "items": [
+                    {
+                      "expr": {
+                        "kind": "number",
+                        "raw": "1",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 22
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 23
+                          }
+                        }
+                      },
+                      "alias": {
+                        "name": "a"
+                      },
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 22
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 25
+                        }
+                      }
+                    }
+                  ],
+                  "windows": [],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 15
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 25
+                    }
+                  }
+                },
+                "locking": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 15
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 25
+                  }
+                }
+              },
+              "alias": {
+                "name": "qualify"
+              },
+              "columns": [
+                "b",
+                "c"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 43
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 58
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 58
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT 1 FROM (SELECT 1 a) qualify (a) + 1",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "derived",
+              "query": {
+                "kind": "query",
+                "body": {
+                  "kind": "select",
+                  "options": [],
+                  "items": [
+                    {
+                      "expr": {
+                        "kind": "number",
+                        "raw": "1",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 22
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 23
+                          }
+                        }
+                      },
+                      "alias": {
+                        "name": "a"
+                      },
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 22
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 25
+                        }
+                      }
+                    }
+                  ],
+                  "windows": [],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 15
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 25
+                    }
+                  }
+                },
+                "locking": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 15
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 25
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 26
+                }
+              }
+            }
+          ],
+          "qualify": {
+            "kind": "binary",
+            "op": "+",
+            "left": {
+              "kind": "name",
+              "parts": [
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 36
+                },
+                "end": {
+                  "row": 1,
+                  "col": 37
+                }
+              }
+            },
+            "right": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 41
+                },
+                "end": {
+                  "row": 1,
+                  "col": 42
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 36
+              },
+              "end": {
+                "row": 1,
+                "col": 42
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 42
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 42
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT 1 FROM (SELECT 1 a) qualify (b) IS NULL",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "derived",
+              "query": {
+                "kind": "query",
+                "body": {
+                  "kind": "select",
+                  "options": [],
+                  "items": [
+                    {
+                      "expr": {
+                        "kind": "number",
+                        "raw": "1",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 22
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 23
+                          }
+                        }
+                      },
+                      "alias": {
+                        "name": "a"
+                      },
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 22
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 25
+                        }
+                      }
+                    }
+                  ],
+                  "windows": [],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 15
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 25
+                    }
+                  }
+                },
+                "locking": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 15
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 25
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 26
+                }
+              }
+            }
+          ],
+          "qualify": {
+            "kind": "isNull",
+            "operand": {
+              "kind": "name",
+              "parts": [
+                "b"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 36
+                },
+                "end": {
+                  "row": 1,
+                  "col": 37
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 36
+              },
+              "end": {
+                "row": 1,
+                "col": 46
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 46
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 46
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "SELECT `users`.`id`, `users`.`email`, COUNT(`orders`.`id`) AS `order_count`, SUM(`orders`.`total`) AS `spent` FROM `users` LEFT JOIN `orders` ON `orders`.`user_id` = `users`.`id` AND `orders`.`status` <> 'cancelled' WHERE `users`.`created_at` >= '2024-01-01' GROUP BY `users`.`id`, `users`.`email` HAVING COUNT(`orders`.`id`) > 2 ORDER BY `spent` DESC LIMIT 20 OFFSET 40",
     "ast": [
       {

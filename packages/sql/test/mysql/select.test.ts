@@ -430,4 +430,36 @@ describe("the forms review probed: FROM, INTO, JSON_TABLE, windows and locking",
     // oracle: locking: OF a bare star
     fails("SELECT a FROM t FOR UPDATE OF *", /Expected a table name/);
   });
+
+  it("reads qualify after a derived table as 8.0's alias where a column list and a clause end follow", () => {
+    // 8.4 reads QUALIFY as a clause there and stops at the missing alias (1248), so 8.0's reading is
+    // the one either server takes.
+    const derived = (text: string) => tree(text).body.from[0];
+    // oracle: check: qualify as a derived table alias with columns, before WHERE (1248)
+    expect(derived("SELECT 1 FROM (SELECT 1 a) qualify (b) WHERE 1")).toMatchObject({
+      alias: { name: "qualify" },
+      columns: ["b"],
+    });
+    // oracle: check: qualify as a derived table alias with columns (1248)
+    expect(derived("SELECT 1 FROM (SELECT 1 a) qualify (b)")).toMatchObject({
+      alias: { name: "qualify" },
+      columns: ["b"],
+    });
+    // oracle: check: qualify as a LATERAL alias with columns (1248)
+    expect(tree("SELECT 1 FROM t, LATERAL (SELECT 1 a) qualify (b) WHERE 1").body.from[1]).toMatchObject({
+      alias: { name: "qualify" },
+      columns: ["b"],
+    });
+    // oracle: check: QUALIFY after a derived table without an alias (1248)
+    const clause = tree("SELECT 1 FROM (SELECT 1 a) qualify (a) + 1");
+    expect(clause.body.from[0].alias).toBeUndefined();
+    expect(clause.body.qualify).toMatchObject({ kind: "binary", op: "+" });
+  });
+
+  it("needs the rest well formed after a derived table without an alias, though 1248 ends MySQL's parse", () => {
+    // MySQL raises 1248 as it closes the derived table and reads no further (`SELECT 1 FROM
+    // (SELECT 1) ) ) )` is 1248 on both servers); the parser reads on, as after PARTITIONS 0.
+    // server-check: no row, since the parser refuses what the servers answer with 1248.
+    fails("SELECT 1 FROM (SELECT 1) ) ) )", /Expected the end of the statement/);
+  });
 });

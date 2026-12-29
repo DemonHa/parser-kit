@@ -92,6 +92,12 @@ internals and grammar-authoring gotchas.
     its definition (`… [IGNORE|REPLACE] [AS] query`). Its readers that nest
     (joins, set operations) loop rather than recurse, and a subquery calls
     the SELECT reader directly, so deep nesting stays off the stack's limit.
+    One exception, pinned in `select.test.ts`: MySQL raises 1248 (a derived
+    table without an alias) as it closes the derived table and reads no
+    further, while the parser still needs the rest well formed, as after
+    PARTITIONS 0. `qualify` after a derived table is 8.0's alias where a
+    column list and the end of a table reference follow (8.4 reads a clause
+    there and stops at that 1248).
   - `print/`: `createMysqlPrinter(modes)` prints a mode-neutral tree for its own
     mode set: `expr`, `stmt` and `statements` (with `semicolons`). `levels.ts` is
     the layer ladder its parentheses (and the test generator) follow;
@@ -133,7 +139,7 @@ internals and grammar-authoring gotchas.
   `invalid`), with `v80` where 8.0 differs; an `expr` or `stmt` row's `expect`
   is what the parser does: it parses exactly when either server's grammar took
   the text (`accepted` or `invalid`), with `only` where just one accepts (the
-  two exceptions under `tables.ts` above have no rows), and an `invalid`
+  exceptions under `tables.ts` and `select.ts` above have no rows), and an `invalid`
   answer needs a `check:` note naming the check. `lax` marks where
   this package is deliberately laxer (never on `stmt` rows).
   `../mysql-coverage.ts` is the MySQL coverage battery against node-sql-parser.

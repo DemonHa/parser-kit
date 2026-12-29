@@ -58246,5 +58246,191 @@
         "status": "rejected"
       }
     }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM (SELECT 1 a) qualify (b) WHERE 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1248
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM ( SELECT ? `a` ) `qualify` ( `b` ) WHERE ?"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM (SELECT 1 a) qualify (b)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1248
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM ( SELECT ? `a` ) `qualify` ( `b` )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM (SELECT 1 a) qualify (b) JOIN t ON 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1248
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM ( SELECT ? `a` ) `qualify` ( `b` ) JOIN `t` ON ?"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM (SELECT 1 a) qualify (b), t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1248
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM ( SELECT ? `a` ) `qualify` ( `b` ) , `t`"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM t, LATERAL (SELECT 1 a) qualify (b) WHERE 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1248
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM `t` , LATERAL ( SELECT ? `a` ) `qualify` ( `b` ) WHERE ?"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM (SELECT 1 a) qualify (b) UNION SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1248
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM ( SELECT ? `a` ) `qualify` ( `b` ) UNION SELECT ?"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM (SELECT 1 a) qualify (`b`, c) WINDOW w AS ()",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1248
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM ( SELECT ? `a` ) `qualify` ( `b` , `c` ) WINDOW `w` AS ( )"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM (SELECT 1 a) qualify (a) + 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1248
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM (SELECT 1 a) qualify (b) IS NULL",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1248
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM t GROUP BY ROLLUP (b), c",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
   }
 ]

@@ -386,6 +386,50 @@ export const queryRules = (base: QueryBase): QueryRules => {
    */
   const aliasHere = (ctx: Ctx): boolean => !word(ctx.peek(), "qualify") || !base.expressionAfterNext(ctx);
 
+  /** What can follow a derived table's alias and column list, and can't continue an expression after `)`. */
+  const AFTER_DERIVED = new Set([
+    "join",
+    "inner",
+    "cross",
+    "left",
+    "right",
+    "natural",
+    "straight_join",
+    "on",
+    "using",
+    "where",
+    "group",
+    "having",
+    "window",
+    "qualify",
+    "order",
+    "limit",
+    "into",
+    "for",
+    "lock",
+    "union",
+    "except",
+    "intersect",
+  ]);
+  /**
+   * Whether `qualify` after a derived table is 8.0's alias with a column list (`qualify (b) WHERE 1`):
+   * a list of names in parentheses, then what ends a table reference. 8.4 reads a clause there and
+   * stops at the missing alias (1248), so where 8.0's reading parses it is the one either server takes.
+   */
+  const qualifyWithColumns = (ctx: Ctx): boolean => {
+    if (!word(ctx.peek(), "qualify") || !isPunc(ctx.peekAhead(1), "(")) return false;
+    let i = 2;
+    for (;;) {
+      if (!isNameToken(ctx.peekAhead(i))) return false;
+      i++;
+      if (isPunc(ctx.peekAhead(i), ")")) break;
+      if (!isPunc(ctx.peekAhead(i), ",")) return false;
+      i++;
+    }
+    const after = ctx.peekAhead(i + 1);
+    return after === null || [";", ")", "}", ","].some((p) => isPunc(after, p)) || word(after, ...AFTER_DERIVED);
+  };
+
   // --- ORDER BY, LIMIT, locking, INTO ---
 
   const orderItems = (ctx: Ctx): OrderItem[] => {
@@ -760,7 +804,7 @@ export const queryRules = (base: QueryBase): QueryRules => {
 
   /** A derived table's alias and column list, after its `( query )`. */
   const finishDerived = (ctx: Ctx, start: Span["start"], query: Query, lateral: boolean): TableRef => {
-    const alias = readAlias(ctx, false, aliasHere);
+    const alias = readAlias(ctx, false, (c) => qualifyWithColumns(c) || aliasHere(c));
     const node: Omit<Extract<TableRef, { kind: "derived" }>, "span"> = { kind: "derived", query };
     if (lateral) node.lateral = true;
     if (alias) node.alias = alias;
