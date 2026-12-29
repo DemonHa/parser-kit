@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest";
 import { commentedPairs, formatInvariants, sameTrees } from "../harness/format";
 import { MODE_SETS, type ModeSetName, sqlserverScripts } from "../sqlserver-adapter";
 import { ON_ONLY, STATEMENTS } from "./expression-corpus";
+import { MODULE_ON_ONLY, MODULE_STATEMENTS } from "./module-corpus";
 import {
   OBJECT_STATEMENTS,
   OBJECTS_ON_ONLY,
@@ -37,9 +38,17 @@ const sourcesOf = (set: ModeSetName): string[] => {
     ...SELECT_STATEMENTS,
     ...OBJECT_STATEMENTS,
     ...PROCEDURAL_STATEMENTS,
+    ...MODULE_STATEMENTS,
     ...SCRIPT_CASES,
     ...(on
-      ? [...ON_ONLY.statements, ...TABLES_ON_ONLY, ...SELECT_ON_ONLY, ...OBJECTS_ON_ONLY, ...PROCEDURAL_ON_ONLY]
+      ? [
+          ...ON_ONLY.statements,
+          ...TABLES_ON_ONLY,
+          ...SELECT_ON_ONLY,
+          ...OBJECTS_ON_ONLY,
+          ...PROCEDURAL_ON_ONLY,
+          ...MODULE_ON_ONLY,
+        ]
       : []),
   ];
   return [...new Set(all)].filter((text) => {

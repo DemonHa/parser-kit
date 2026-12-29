@@ -1,4 +1,5 @@
-// The SQL Server SET and USE statements' printer (T6) through the shared runners
+// The SQL Server procedural statements' printer (SET and USE, T6; IF, BEGIN…END,
+// DECLARE, EXEC and PRINT, T6b) through the shared runners
 // (harness/): P1 (parses back to the same tree) and P2 (idempotent) at every
 // width under each QUOTED_IDENTIFIER setting, P3 (the width-80 family golden,
 // which pins every node kind) and P4 (every variant and field read), plus the
@@ -19,6 +20,13 @@ const KINDS: Record<ProceduralKind, true> = {
   setIsolation: true,
   setVariable: true,
   use: true,
+  if: true,
+  block: true,
+  declare: true,
+  declareTable: true,
+  exec: true,
+  execString: true,
+  print: true,
 };
 
 const casesOf = (set: ModeSetName): Case<Stmt>[] => {
@@ -28,7 +36,7 @@ const casesOf = (set: ModeSetName): Case<Stmt>[] => {
 };
 
 for (const set of Object.keys(MODE_SETS) as ModeSetName[]) {
-  describe(`the SQL Server SET and USE statements' printer, ${set}`, () => {
+  describe(`the SQL Server procedural statements' printer, ${set}`, () => {
     const d = sqlserverStatements(MODE_SETS[set]);
     const cases = casesOf(set);
 
@@ -64,7 +72,7 @@ const kindsIn = (value: unknown, into = new Set<string>()): Set<string> => {
   return into;
 };
 
-describe("the SQL Server SET and USE statements' printer, default mode", () => {
+describe("the SQL Server procedural statements' printer, default mode", () => {
   const d = sqlserverStatements();
   const pinned = PROCEDURAL_PRINTER_CASES.flatMap((source) => d.parse(source).map((stmt) => ({ source, stmt })));
 

@@ -180,7 +180,8 @@ const tableItem = (item: TableItem): Doc => {
   }
 };
 
-const items = (list: readonly TableItem[]): Doc =>
+/** A table's or table type's `( items )`. */
+export const items = (list: readonly TableItem[]): Doc =>
   group(["(", indent([softline, commaList(list.map(tableItem))]), softline, ")"]);
 
 const namesOrAll = (list: readonly string[] | "all"): string => (list === "all" ? "ALL" : list.map(name).join(", "));

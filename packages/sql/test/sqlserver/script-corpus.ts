@@ -9,6 +9,7 @@
 import { createSqlserverGrammar } from "../../src/sqlserver/grammar";
 import { OBJECT_ROWS } from "./objects-rows";
 import type { StmtRow } from "./oracle-corpus";
+import { PROCEDURAL_ROWS } from "./procedural-rows";
 import { SESSION_ROWS } from "./script-rows";
 
 const readsUnder = (modes: string[], text: string): boolean => {
@@ -81,6 +82,29 @@ export const PROCEDURAL_PRINTER_CASES: readonly string[] = [
   "USE [go]",
   // Statements in a row, with no `;`.
   "USE master SET NOCOUNT ON SET @a = 1 SELECT @a",
+  // IF, BEGIN…END, DECLARE, EXEC and PRINT (T6b).
+  "IF 1 = 1 SELECT 1",
+  "IF EXISTS (SELECT * FROM sys.objects WHERE name = N'a long name to break the line') DROP TABLE dbo.t ELSE PRINT 'no'",
+  "IF 1=1 SELECT 1; ELSE IF 2=2 SELECT 2 ELSE BEGIN SELECT 3; SELECT 4 END",
+  "IF 1=1 IF 2=2 SELECT 1 ELSE SELECT 2",
+  "IF NOT EXISTS (SELECT 1) BEGIN CREATE TABLE t (a int) END",
+  "BEGIN SELECT 1 END",
+  "BEGIN BEGIN SET NOCOUNT ON; PRINT 'x' END END",
+  "BEGIN SELECT 1 END; WITH c AS (SELECT 1 a) SELECT a FROM c",
+  "DECLARE @a int",
+  "DECLARE @a int = 1, @b AS varchar(10) = 'x', @@c money, @ int",
+  "DECLARE @total decimal(12, 2) = (SELECT SUM(amount) FROM dbo.orders WHERE customer_id = 42)",
+  "DECLARE @t TABLE (a int PRIMARY KEY, b int DEFAULT 1, INDEX ix (b))",
+  "EXEC p",
+  "EXECUTE dbo.p 1, 'a', N'b', $1, 0x1, NULL, -1, - $5, DEFAULT, abc, [a b], [go], [select]",
+  "EXEC @r = p;2 @a = 1, @b = @x OUTPUT, @c = DEFAULT",
+  "EXEC @n",
+  "EXEC ..p",
+  "EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'The customers', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'customer'",
+  "EXEC ('SELECT 1' + @s + N'x')",
+  "PRINT 'a'",
+  "PRINT N'a long message, ' + CAST(@n AS nvarchar(10)) + N', and a tail long enough to break the line'",
+  "DECLARE @a int SET @a = 1 PRINT @a EXEC p @a",
 ];
 
 /** Scripts for the script printer and `format`: GO lines with and without counts, empty batches, SSMS's shape. */
@@ -93,6 +117,11 @@ export const SCRIPT_CASES: readonly string[] = [
   'SET QUOTED_IDENTIFIER OFF\nGO\nSELECT "x"\nGO\nSET QUOTED_IDENTIFIER ON\nGO\nSELECT "x" FROM t',
   'SET QUOTED_IDENTIFIER OFF; SELECT "a"; SET QUOTED_IDENTIFIER ON; SELECT "b" FROM t',
   "SELECT 1 AS [go]\nGO\nSELECT [exit], [quit] FROM [reset]",
+  // Modules, each alone in its batch (T6b).
+  "SET ANSI_NULLS ON\nGO\nCREATE PROCEDURE dbo.p @a int = 1 AS\nBEGIN\n  SET NOCOUNT ON;\n  SELECT @a;\nEND\nGO\nEXEC dbo.p 2\nGO",
+  "CREATE FUNCTION f() RETURNS int AS BEGIN RETURN 1 END\nGO\nCREATE TRIGGER tr ON t AFTER INSERT AS SELECT 1\nGO\nENABLE TRIGGER tr ON t",
+  "CREATE PROC p AS\n/*\nGO\n*/\nSELECT 'a\nGO\nb'\nGO",
+  'SET QUOTED_IDENTIFIER OFF\nGO\nCREATE PROC p AS SELECT "x"\nGO\nSET QUOTED_IDENTIFIER ON\nGO\nSELECT "x" FROM t',
 ];
 
 /** Malformed statements and scripts for the diagnostics golden. */
@@ -126,6 +155,14 @@ export const MALFORMED_SCRIPT_STATEMENTS: readonly string[] = [
 
 /** Malformed scripts for the diagnostics golden: errors per batch, refused GO lines. */
 export const MALFORMED_SCRIPTS: readonly string[] = [
+  // T6b: one error for a module refused, and recovery around blocks and ENABLE.
+  'SELECT 1 CREATE PROC p AS SET QUOTED_IDENTIFIER OFF SELECT 1\nGO\nCREATE TABLE "t" (a int)',
+  'CREATE PROC p @a AS SET QUOTED_IDENTIFIER OFF\nGO\nCREATE TABLE "t" (a int)',
+  'IF 1=1 CREATE PROC p AS SET QUOTED_IDENTIFIER OFF\nGO\nCREATE TABLE "t" (a int)',
+  "BEGIN SELECT (1 SELECT 2 END SELECT 3",
+  "IF 1=1 SELECT (1 ELSE SELECT 2\nSELECT 3",
+  "SELECT (1\nENABLE TRIGGER tr ON t\nSELECT 2",
+  "ALTER TABLE t ADD ( DROP COLUMN IF EXISTS a",
   "SELECT (1\nGO\nSELECT 2",
   "SELECT 1\nCREATE VIEW v AS SELECT 1\nGO\nCREATE VIEW v AS SELECT 1\nGO\nSELECT 2",
   "SELECT 1\nGO(2)\nSELECT 2",
@@ -141,7 +178,20 @@ export const MALFORMED_SCRIPTS: readonly string[] = [
 export const OBJECT_STATEMENTS: readonly string[] = both(OBJECT_PRINTER_CASES, OBJECT_ROWS);
 /** DROP statements read under QUOTED_IDENTIFIER ON alone. */
 export const OBJECTS_ON_ONLY: readonly string[] = onOnly(OBJECT_PRINTER_CASES, OBJECT_ROWS);
-/** SET and USE statements every suite reads under both QUOTED_IDENTIFIER settings. */
-export const PROCEDURAL_STATEMENTS: readonly string[] = both(PROCEDURAL_PRINTER_CASES, SESSION_ROWS);
-/** SET and USE statements read under QUOTED_IDENTIFIER ON alone. */
-export const PROCEDURAL_ON_ONLY: readonly string[] = onOnly(PROCEDURAL_PRINTER_CASES, SESSION_ROWS);
+/**
+ * Whether a source holds ENABLE or DISABLE TRIGGER at any depth: those sources
+ * are module-corpus.ts's, and no other corpus's.
+ */
+export const holdsEnableTrigger = (text: string): boolean => {
+  try {
+    return JSON.stringify(createSqlserverGrammar().statements.parse(text)).includes('"kind":"enableTrigger"');
+  } catch {
+    return /\b(enable|disable)\s+trigger\b/i.test(text);
+  }
+};
+const PROCEDURAL_SOURCE_ROWS = [...SESSION_ROWS, ...PROCEDURAL_ROWS].filter((row) => !holdsEnableTrigger(row.stmt));
+
+/** SET, USE, IF, BEGIN…END, DECLARE, EXEC and PRINT statements every suite reads under both QUOTED_IDENTIFIER settings. */
+export const PROCEDURAL_STATEMENTS: readonly string[] = both(PROCEDURAL_PRINTER_CASES, PROCEDURAL_SOURCE_ROWS);
+/** The same, read under QUOTED_IDENTIFIER ON alone. */
+export const PROCEDURAL_ON_ONLY: readonly string[] = onOnly(PROCEDURAL_PRINTER_CASES, PROCEDURAL_SOURCE_ROWS);

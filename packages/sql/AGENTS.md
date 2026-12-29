@@ -1102,8 +1102,12 @@ internals and grammar-authoring gotchas.
     COALESCE, NULLIF, LEFT and RIGHT (and CAST and CONVERT, forms of their
     own) are called. The statements need no `;` between them: a statement
     ends where the next one's first word stands (`STATEMENT_START`: `SELECT`,
-    `CREATE`, `ALTER`, `WITH`, `DROP`, `SET` and `USE` so far, WITH only
-    before a name; a slice that adds a statement adds its word), or at a `(`
+    `CREATE`, `ALTER`, `WITH`, `DROP`, `SET`, `USE`, `IF`, `BEGIN`,
+    `DECLARE`, `EXEC`, `EXECUTE` and `PRINT` so far, WITH only before a name;
+    a slice that adds a statement adds its word, unless the word isn't
+    reserved: ENABLE and DISABLE TRIGGER (T6b) start a statement only where
+    one starts, as on the servers, since `SELECT 1 enable` keeps `enable` an
+    alias and both servers refuse ENABLE after a `;`-less statement), or at a `(`
     (a parenthesised query), so no alias may be such a word, and `diagnose`
     recovers at `;` and at those words but WITH (`RECOVERY_START`: WITH stands
     inside statements all the time; DROP and SET do too, in ALTER TABLE, so a
@@ -1403,22 +1407,70 @@ internals and grammar-authoring gotchas.
     takes a scalar (no chained assignment, no DEFAULT, no condition); a
     property, method or CURSOR value croaks "… not supported yet" (T9). USE
     takes one name part, never a string or a variable. Rows:
-    `test/sqlserver/script-rows.ts`.
-  - **Notes for T6b** (procedure, function and trigger headers with opaque
-    bodies, IF / BEGIN…END / DECLARE / EXEC / PRINT, the module check, the
-    SSMS fixtures, schema import end to end): a body runs to its batch's end,
-    which the stream already gives as end of input; lex it with the batch's
-    setting and don't call `switchQuotedIdentifier` inside it (probed: a SET
-    QUOTED_IDENTIFIER in a CREATE PROCEDURE body switches nothing). IF's
-    statement reaches the switch through the SET rule unchanged (probed:
-    `IF 1=0 SET QUOTED_IDENTIFIER OFF` switches). Add 111 for PROCEDURE,
-    FUNCTION and TRIGGER beside the view's in `oneOrEmpty`, and replace
-    tables.ts's "CREATE / ALTER PROCEDURE | FUNCTION | TRIGGER … not supported
-    yet" croaks (where CREATE's and ALTER's kinds are dispatched). Script rows
-    take a `check:` per batch (`BatchExpect.check`); IF and BEGIN…END script
-    rows can move the `GO:` label row's `strict` once T9 reads labels.
+    `test/sqlserver/script-rows.ts`. T6b adds IF / ELSE (`;`s allowed before
+    ELSE, which binds the nearer IF), BEGIN…END (one or more statements, 319
+    inside), DECLARE (scalars in a list, or one `@t TABLE (…)` alone), EXEC /
+    EXECUTE (`[@r =] name [;n]` of up to four parts or a variable, arguments
+    `[@p =] value [OUTPUT]`: a literal, a minus before a number or money, a
+    variable, `@@` names, DEFAULT, or any non-reserved bare word, statement
+    words included: the servers read `EXEC p` ⏎ `THROW …` as an argument;
+    119 and 179 made here; `EXEC (string + @v …)`) and PRINT. Their statements
+    are read by grammar.ts's `statementAt` with `nested` (a view or module
+    there is 156; the list's end check takes END inside a block, and END / ELSE
+    after an error, so one mistake gives one error). Cursors, BEGIN TRAN /
+    TRY / …, `EXEC … WITH | AT | AS` and EXECUTE AS croak "… not supported
+    yet" (T9). Rows: `test/sqlserver/procedural-rows.ts`.
+  - `modules.ts` (T6b): CREATE [OR ALTER] | ALTER PROC[EDURE], FUNCTION and
+    TRIGGER, with headers parsed and bodies opaque (`OpaqueBody`: the text from
+    the first body token to the last, as written, from the script stream's
+    `sourceBetween`; T9 gives bodies trees), and ENABLE | DISABLE TRIGGER. A
+    body runs to its batch's end (the stream's end of input), is lexed in the
+    batch's setting and never parsed, so no SET in it switches
+    QUOTED_IDENTIFIER; a function's starts with BEGIN (RETURN when inline), a
+    trigger's or function's isn't empty, `EXTERNAL NAME` (CLR) croaks. What the
+    servers answered (`test/sqlserver/module-rows.ts`): names of two parts or
+    `.p` (166), `#p` for procedures only (1074), parameters `@p [AS] type
+    [VARYING] [NULL | NOT NULL] [= value] [OUTPUT | READONLY]` (a function's no
+    OUTPUT 181, cursor 5306, DEFAULT, VARYING), duplicates 134, options per kind
+    (195 / 487 for another, 1039 twice, 1052, 10796), trigger events (1034,
+    1098; DDL event names are the servers' 1084 / 1095 checks), 1094 for a
+    schema on a database or server trigger. Table types (`tables.ts`'s
+    `tableTypeItems`, a `TableRules` member: T4's items, then a pass refusing
+    SPARSE, FILESTREAM, named constraints, foreign keys, NOT FOR REPLICATION,
+    PERSISTED and a trailing comma). An error in a module drains the batch
+    (`drain`) first, so recovery never starts inside a body, except where the
+    servers read on (probed: a name with a database part, 166, and a module
+    inside IF / BEGIN…END, 156: a SET in the would-be body switches there).
+    111 for a module after a statement, beside the view's in `oneOrEmpty`. The
+    printer writes no `;` after a module, refuses one not alone in its list or
+    nested in IF / BEGIN…END, writes the header then `AS` then the body as
+    written (on AS's line when sqlcmd would read its first line as a command,
+    by `splitter` from a clean state: print/ reads script.ts there), and, in a
+    script, refuses a body holding a later GO or command line (read through a
+    one-batch root). `format` doesn't place comments inside a body again.
+  - **Notes for T9** (bodies as statements, the rest of the procedural
+    statements): replace `OpaqueBody` with statement lists in every module kind
+    (the modules golden's bodies move from text to trees; P1 checks them); a
+    function body is then one BEGIN…END or one RETURN and an optional `;` (156
+    after it: `MODULE_BODY_ROWS`, `pending T9`, become `stmt` rows); the
+    croaks above ("… not supported yet") are T9's; `drain` keeps recovery out
+    of bodies until they parse; an implicit EXEC (a batch's first statement a
+    bare procedure name) is still refused; THROW and other non-reserved
+    statement words follow ENABLE's rule (not in `STATEMENT_START`), and an
+    EXEC's bare-word argument already takes them; the `GO:` label row's
+    `strict` can move once labels parse. Whether a body's span starts right
+    after AS is open: a comment between AS and the first body token moves
+    before CREATE under `format`.
+  - **Notes for T10:** the fixtures (`test/fixtures/sqlserver/`, checked by
+    `fixtures.test.ts`, the oracle's fixture check and script rows) are the
+    README's schema-import examples; modules and ENABLE / DISABLE TRIGGER are
+    in the coverage battery.
   - **Notes for T7 and T8:** each adds its statement words to
-    `STATEMENT_START` / `RECOVERY_START`; T8 extends `objects.ts`,
+    `STATEMENT_START` / `RECOVERY_START` (a non-reserved word as ENABLE is
+    instead, above; T7's `INSERT … EXEC` can call procedural.ts's EXEC rule);
+    T8's CREATE TYPE … AS TABLE reuses `tableTypeItems`, and its catalog rows
+    may extend oracle.test.ts's `EMPTY_SCRATCH` (T6b drops database triggers,
+    modules and users first); T8 extends `objects.ts`,
     `print/objects.ts`, `objects-rows.ts`, `objects.test.ts`,
     `objects-print.test.ts` and `stringify.sqlserver.objects.golden.sql`
     (`DROP_LATER` lists the kinds it takes over). A row that sets a parse-time
@@ -1471,10 +1523,23 @@ internals and grammar-authoring gotchas.
   commented, at three layouts; a source holding a bare `go`, `exit`, `quit`,
   `reset` or `ed` stays out of the commented corpus, since a comment before it
   would start its line). `property.test.ts` adds R3 for every arbitrary and
-  R1–R3 for generated scripts. `../sqlserver-adapter.ts` gives the runners an
+  R1–R3 for generated scripts. T6b adds `modules.test.ts` (module and ENABLE /
+  DISABLE trees, bodies, messages) and `modules-print.test.ts` (P1–P4, the
+  family golden `../stringify.sqlserver.modules.golden.sql`, and the printer's
+  module rules) with `module-corpus.ts` (its printer cases and accepted rows;
+  ENABLE / DISABLE sources live there alone, `holdsEnableTrigger`; a body
+  holding `"` is read under ON alone, `MODULE_ON_ONLY`, and stays out of the
+  cross-mode test, since it means what its source's setting says),
+  `module-arbitraries.ts` (generated modules and procedural statements for
+  R1–R3), and `fixtures.test.ts` with `fixture-corpus.ts` (the SSMS-style
+  fixtures in `../fixtures/sqlserver/`: two hand-written in SSMS's shape, one
+  from sqlpackage's `/Action:Script`; each parses, prints and parses back to
+  the same tree, LF and CRLF, keeps its comments through `format`, and stays in
+  a scratch database: `outsideScratch`). `../sqlserver-adapter.ts` gives the runners an
   expression, a condition, a statements and a scripts adapter per mode (the
   scripts adapter's `parse` / `diagnose` are `parseScript` / `diagnoseScript`;
-  every adapter's `format` is print/format.ts's); the coverage battery
+  every adapter's `format` is print/format.ts's, and `bodiesWithoutComments`
+  normalises module bodies for format's same-tree check); the coverage battery
   measures through the scripts adapter. And the server oracle.
   `oracle-corpus.ts` lists the rows. `sql` rows are whole batches the parser
   doesn't read yet (the sentinels and `lexer-rows.ts`'s lexer rows; a row that
@@ -1595,7 +1660,25 @@ internals and grammar-authoring gotchas.
   eligible rows, and a quarter of the generated queries, must run on each
   server. The view check creates each accepted view row and its printed form
   in turn in the same database and compares the view's columns, flags (CHECK
-  OPTION, VIEW_METADATA, SCHEMABINDING, ENCRYPTION) and rows.
+  OPTION, VIEW_METADATA, SCHEMABINDING, ENCRYPTION) and rows. T6b adds three
+  checks in the scratch database, each guarded on the parsed tree
+  (`staysInScratch`: no ALL SERVER target, no trigger target in another
+  database, for the source and the re-parsed printed form alike). The module
+  check creates each accepted module row (after a fixed preamble, its `setup:`
+  and, for ALTER, a stub of the same return kind or trigger target) and its
+  printed form, under each of its modes, and compares the module snapshot
+  (module flags with uses_quoted_identifier and uses_ansi_nulls, EXECUTE AS by
+  name, parameters, numbered procedures, triggers and their events, returned
+  columns, extended properties; not `OBJECT_DEFINITION`, which keeps the
+  source text, so parameter defaults rest on the round trips and the PARSEONLY
+  pairs); temporary procedures are never created. The ENABLE / DISABLE check
+  runs only rows made of top-level ENABLE / DISABLE statements on an object or
+  DATABASE (ALL SERVER rows are PARSEONLY only: a server trigger sits outside
+  the scratch database) and compares every trigger's is_disabled. The fixture
+  check runs each fixture's batches, then its printed form's, each in a fresh
+  scratch database on a fresh session, and compares the catalogs (T4's table
+  snapshot and the module snapshot); `EMPTY_SCRATCH` drops database triggers,
+  modules and users first.
 - `src/postgres/` — the PostgreSQL dialect: `lexer.ts` (tokens, folding,
   strings, psql script lexers), `grammar.ts` (AST types, reserved words, the
   Pratt table, one rule per statement, the two root grammars), `ast.ts` (the
