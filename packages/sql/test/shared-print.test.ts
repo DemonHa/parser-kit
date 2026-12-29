@@ -42,11 +42,13 @@ describe("flat", () => {
     expect(flat("a", -1)).toBeNull();
   });
 
-  it("at a finite `max`, leaves to `render` an ifBreak before the first line of a later top-level group", () => {
+  it("leaves to `render` an ifBreak before the first line of a later top-level group", () => {
     // `render` measures the second group in its break mode while deciding the first.
     const doc: Doc = [group(["a", softline, "b"]), group([ifBreak(",xxxxxxxxxxxx", ""), softline, "c"])];
     expect(flat(doc, 10)).toBeNull();
-    expect(flat(doc)).toBe("abc");
+    // At width Infinity too (where `render` gives "abc" all the same).
+    expect(flat(doc)).toBeNull();
+    expect(layoutFor(undefined)(doc)).toBe("abc");
     // In the first group, or after a later group's first line, it doesn't matter.
     expect(
       flat([group([ifBreak("xxxxxxxxxxxx", ""), "a"]), group(["b", softline, ifBreak("xxxxxxxxxxxx", "")])], 10),
