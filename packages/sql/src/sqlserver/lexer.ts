@@ -293,8 +293,8 @@ const operatorReader = readers.custom<SqlserverTokenType>("op", {
 // --- GO lines (script lexers) ---
 
 // `GO`, any case, first on its line (no token, comment included, ends on its
-// row before it), then an optional count after blanks, then only blanks and
-// an optional `--` comment to the end of the line. The token covers `GO` and
+// row before it), then an optional count after spaces or tabs, then only
+// spaces or tabs and an optional `--` comment to the end of the line. The token covers `GO` and
 // its count; the comment lexes as a comment. Anything else on the line keeps
 // `GO` a name (`GO;`, `GOTO`, `GO2`, `GO /* x */`). sqlcmd also refuses some
 // near misses (`GO /* x */`, `GO(2)`) and doesn't nest comments when it looks

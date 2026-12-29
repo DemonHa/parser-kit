@@ -307,6 +307,10 @@ describe("numbers", () => {
     expect(lex("1e+ 1E-")).toEqual(["number 1e+", "number 1E-"]);
     // oracle: numbers: a sign after `e` belongs to the float, even before a letter
     expect(lex("1e+x 1e-a")).toEqual(["number 1e+", "ident x", "number 1e-", "ident a"]);
+    // oracle: numbers: a sign after `e` belongs to the float, even before `--`
+    expect(lex("1e--)")).toEqual(["number 1e-", "op -", "punc )"]);
+    // oracle: numbers: a `--` after the sign is a comment
+    expect(lex("1e+--)")).toEqual(["number 1e+", "comment )"]);
     // oracle: numbers: a letter after `e` doesn't end the float early
     expect(lex("1else 1ex")).toEqual(["number 1e", "ident lse", "number 1e", "ident x"]);
   });

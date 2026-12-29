@@ -629,6 +629,19 @@ export const LEXER_ROWS: SqlRow[] = [
     note: "numbers: a sign after `e` belongs to the float, even before a letter",
   },
   {
+    sql: "SELECT 1e--)\n",
+    expect: "rejected",
+    errors: [102],
+    lexer: { DEFAULT: tokens("ident SELECT", "number 1e-", "op -", "punc )") },
+    note: "numbers: a sign after `e` belongs to the float, even before `--`",
+  },
+  {
+    sql: "SELECT 1e+--)\n",
+    expect: "accepted",
+    lexer: { DEFAULT: tokens("ident SELECT", "number 1e+", "comment )") },
+    note: "numbers: a `--` after the sign is a comment",
+  },
+  {
     sql: "SELECT CASE WHEN 1 = 1 THEN 1else 0 END",
     expect: "rejected",
     errors: [102],

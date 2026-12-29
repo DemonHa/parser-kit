@@ -982,6 +982,46 @@
   },
   {
     "kind": "sql",
+    "sql": "SELECT 1e--)\n",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 1e+--)\n",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
     "sql": "SELECT CASE WHEN 1 = 1 THEN 1else 0 END",
     "modes": [
       "DEFAULT"
