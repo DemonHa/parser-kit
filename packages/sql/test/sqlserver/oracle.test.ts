@@ -314,10 +314,11 @@ const slice = (text: string, span: { start: { row: number; col: number }; end: {
 
 /**
  * Whether a tree, parsed from `text`, holds a form only SQL Server 2019 reads
- * this way: a TRIM with no side whose argument starts with a bare column or a
- * call spelled LEADING, TRAILING or BOTH (2022 reads the word as the side, or
- * refuses the text). A bracketed or quoted name (`[LEADING]`) reads alike on
- * both. The printer brackets such a column, which 2022 then reads too.
+ * this way: a TRIM with no side whose argument starts (through operators,
+ * COLLATE, members and methods) with a bare name, call or static type whose
+ * first word is LEADING, TRAILING or BOTH (2022 reads the word as the side, or
+ * refuses the text). A bracketed, quoted or parenthesised start reads alike on
+ * both; the printer writes those, which 2022 then reads too.
  */
 const only2019 = (tree: unknown, text: string): boolean =>
   nodesOf(tree).some((node) => {

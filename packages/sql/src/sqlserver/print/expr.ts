@@ -105,6 +105,36 @@ const leadingSideWord = (e: Expr): Expr | undefined => {
   }
 };
 
+/**
+ * Whether a node's text starts with a `$` word whose qualifier opens with an
+ * empty part (`.x.$IDENTITY`, `.$PARTITION.f(1)`): after a TRIM side word it
+ * would read as that word's qualifier (as 2019 reads `leading.x.$IDENTITY`),
+ * so the side form parenthesises it.
+ */
+const startsWithEmptyQualifier = (e: Expr): boolean => {
+  for (let node: Expr = e; ; ) {
+    switch (node.kind) {
+      case "dollar":
+        return node.qualifier?.[0] === "";
+      case "partition":
+        return node.database === "";
+      case "binary":
+        node = node.left;
+        break;
+      case "atTimeZone":
+      case "collate":
+        node = node.operand;
+        break;
+      case "member":
+      case "method":
+        node = node.object;
+        break;
+      default:
+        return false;
+    }
+  }
+};
+
 /** The first part bracketed, the rest as `dotted` prints them. */
 const firstBracketed = (parts: readonly string[]): string =>
   [bracket(parts[0]!), ...parts.slice(1).map(namePart)].join(".");
@@ -362,7 +392,13 @@ export const print = (e: Expr): Doc => {
           parens(
             group([
               e.side !== undefined ? `${kw(e.side)} ` : "",
-              e.chars !== undefined ? [print(e.chars), " FROM ", print(e.from)] : print(e.from),
+              e.chars !== undefined
+                ? [
+                    e.side !== undefined && startsWithEmptyQualifier(e.chars) ? parens(print(e.chars)) : print(e.chars),
+                    " FROM ",
+                    print(e.from),
+                  ]
+                : print(e.from),
             ]),
           ),
         ];

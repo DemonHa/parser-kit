@@ -291,6 +291,8 @@ export const SCALARS: readonly string[] = [
   "TRIM(leading::x FROM 'a')",
   "TRIM((leading(1)) FROM 'a')",
   "TRIM((leading(1)).x FROM 'a')",
+  "TRIM(LEADING (.x.$IDENTITY) FROM 'a')",
+  "TRIM(BOTH (.$PARTITION.pf(1)) + 1 FROM 'a')",
 ];
 
 /** Search conditions (the `condition` root). */

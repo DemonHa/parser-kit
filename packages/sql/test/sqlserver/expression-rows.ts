@@ -965,6 +965,18 @@ export const EXPRESSION_ROWS: (ExprRow | CondRow | StmtRow)[] = [
   ok("CASE WHEN 1 = 1 THEN 1 END.x", "members: after CASE"),
   ok("CURRENT_TIMESTAMP.x", "members: after a niladic word"),
   ok("$PARTITION.pf(1).x", "members: after $PARTITION"),
+  ok("LEFT('a', 1).x", "members: after LEFT"),
+  ok("RIGHT('a', 1).x", "members: after RIGHT"),
+  ok("COALESCE(a, 1).x", "members: after COALESCE"),
+  ok("NULLIF(a, 1).x", "members: after NULLIF"),
+  ok("CONVERT(int, 1).x", "members: after CONVERT"),
+  ok("TRY_CAST(1 AS int).x", "members: after TRY_CAST"),
+  ok("PARSE('1' AS int).x", "members: after PARSE"),
+  ok("TRIM(s).x", "members: after TRIM"),
+  ok("IIF(1 = 1, 1, 2).x", "members: after IIF"),
+  ok("USER.x", "members: after USER"),
+  ok("SESSION_USER.x", "members: after SESSION_USER"),
+  ok("(NEXT VALUE FOR s).x", "members: a parenthesised NEXT VALUE FOR"),
   ok("(1).[select]", "members: a bracketed reserved member"),
   ok('(1)."x"', "members: a quoted member (ON)"),
   ok("(1). x.y(1)", "members: blanks after the dot, a chain"),
@@ -1011,6 +1023,12 @@ export const EXPRESSION_ROWS: (ExprRow | CondRow | StmtRow)[] = [
     "TRIM: a bracketed side word before a $ pseudocolumn is its qualifier on both servers",
   ),
   ok("TRIM(both.$PARTITION.pf(1) FROM 'a')", "TRIM: a side word before $PARTITION is its database"),
+  ok(
+    "TRIM(LEADING (.x.$IDENTITY) FROM 'a')",
+    "TRIM: check: 195 on 2019, a side's parenthesised $ pseudocolumn with an empty qualifier part (2022)",
+    { errors2019: [195] },
+  ),
+  ok("TRIM(leading.x::z FROM 'a')", "TRIM: a side word, a dot and a static is the side (2022)"),
 
   // --- subqueries (T5) get rows in their slice ---
 
