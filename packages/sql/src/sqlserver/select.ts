@@ -296,6 +296,8 @@ export interface ProviderRowset {
 /** `OPENROWSET(BULK 'file', options)`, and SQL Server 2022's `WITH ( schema )` after it. */
 export interface BulkRowset {
   file: Expr;
+  /** `BULK ('file')`, which SQL Server 2022 takes. */
+  parenthesised?: true;
   options: BulkOption[];
   schema?: RowsetColumn[];
 }
@@ -865,6 +867,8 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
 
   /** An expression of the kinds `ok` admits (literals, variables), refused where it stands otherwise. */
   const literal = (ctx: Ctx, ok: (e: Expr) => boolean, what: string): Expr => {
+    // 102 on the servers: a literal slot takes no parentheses (the scalar reader would drop them).
+    if (isPunc(ctx.peek(), "(")) return expected(ctx, what);
     const e = deps.scalar(ctx);
     if (!ok(e)) refuse(`Expected ${what}`, e.span);
     return e;
@@ -886,11 +890,7 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
     "variable",
     "odbcLiteral",
   ]);
-  const point = (ctx: Ctx): Expr => {
-    // 102 on the servers: `AS OF ('2020')` (the scalar reader would drop the parentheses).
-    if (isPunc(ctx.peek(), "(")) return expected(ctx, "a literal or a variable");
-    return literal(ctx, (e) => POINT_KINDS.has(e.kind), "a literal or a variable");
-  };
+  const point = (ctx: Ctx): Expr => literal(ctx, (e) => POINT_KINDS.has(e.kind), "a literal or a variable");
 
   const readSystemTime = (ctx: Ctx): SystemTime => {
     ctx.next();
@@ -1113,11 +1113,14 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
     let provider: ProviderRowset | undefined;
     let bulk: BulkRowset | undefined;
     if (eatWord(ctx, "bulk")) {
+      // SQL Server 2022 takes the file in parentheses too (one file: a list is 102).
+      const parenthesised = eatPunc(ctx, "(");
       const file = stringLiteral(ctx, "a file name");
+      if (parenthesised) expectPunc(ctx, ")");
       const options: BulkOption[] = [];
       while (eatPunc(ctx, ",")) options.push(bulkOption(ctx));
       expectPunc(ctx, ")");
-      bulk = { file, options };
+      bulk = { file, ...(parenthesised && { parenthesised: true as const }), options };
       // SQL Server 2022: a schema for FORMAT = 'CSV' / 'PARQUET'.
       if (isWord(ctx.peek(), "with") && isPunc(ctx.peekAhead(1), "(")) bulk.schema = schema(ctx, false, true);
     } else {

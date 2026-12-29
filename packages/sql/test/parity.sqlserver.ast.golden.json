@@ -58164,7 +58164,7 @@
     ]
   },
   {
-    "source": "SELECT * FROM OPENQUERY([select], N'SELECT 1') q, OPENROWSET('SQLNCLI', 'x'; 'u'; 'p', db.dbo.t) r, OPENROWSET('SQLNCLI', 'x', 'SELECT 1'), OPENROWSET(BULK 'a', FORMATFILE = 'f', FIRSTROW = 2, ORDER (a, b DESC) UNIQUE, SINGLE_BLOB) s (c), OPENROWSET(BULK N'b', FORMAT = 'CSV') WITH (a int 1, b varchar(9) '$.b') AS w",
+    "source": "SELECT * FROM OPENQUERY([select], N'SELECT 1') q, OPENROWSET('SQLNCLI', 'x'; 'u'; 'p', db.dbo.t) r, OPENROWSET('SQLNCLI', 'x', 'SELECT 1'), OPENROWSET(BULK 'a', FORMATFILE = 'f', FIRSTROW = 2, ORDER (a, b DESC) UNIQUE, SINGLE_BLOB) s (c), OPENROWSET(BULK (N'b'), FORMAT = 'CSV') WITH (a int 1, b varchar(9) '$.b') AS w",
     "ast": [
       {
         "kind": "select",
@@ -58452,14 +58452,15 @@
                 "span": {
                   "start": {
                     "row": 1,
-                    "col": 255
+                    "col": 256
                   },
                   "end": {
                     "row": 1,
-                    "col": 259
+                    "col": 260
                   }
                 }
               },
+              "parenthesised": true,
               "options": [
                 {
                   "name": "format",
@@ -58469,11 +58470,11 @@
                     "span": {
                       "start": {
                         "row": 1,
-                        "col": 270
+                        "col": 272
                       },
                       "end": {
                         "row": 1,
-                        "col": 275
+                        "col": 277
                       }
                     }
                   }
@@ -58490,11 +58491,11 @@
                     "span": {
                       "start": {
                         "row": 1,
-                        "col": 285
+                        "col": 287
                       },
                       "end": {
                         "row": 1,
-                        "col": 288
+                        "col": 290
                       }
                     }
                   },
@@ -58504,11 +58505,11 @@
                     "span": {
                       "start": {
                         "row": 1,
-                        "col": 289
+                        "col": 291
                       },
                       "end": {
                         "row": 1,
-                        "col": 290
+                        "col": 292
                       }
                     }
                   }
@@ -58523,11 +58524,11 @@
                     "span": {
                       "start": {
                         "row": 1,
-                        "col": 294
+                        "col": 296
                       },
                       "end": {
                         "row": 1,
-                        "col": 304
+                        "col": 306
                       }
                     },
                     "args": [
@@ -58540,11 +58541,11 @@
                     "span": {
                       "start": {
                         "row": 1,
-                        "col": 305
+                        "col": 307
                       },
                       "end": {
                         "row": 1,
-                        "col": 310
+                        "col": 312
                       }
                     }
                   }
@@ -58562,7 +58563,7 @@
               },
               "end": {
                 "row": 1,
-                "col": 316
+                "col": 318
               }
             }
           }
@@ -58574,7 +58575,7 @@
           },
           "end": {
             "row": 1,
-            "col": 316
+            "col": 318
           }
         }
       }
@@ -133311,6 +133312,80 @@
           "end": {
             "row": 1,
             "col": 53
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT * FROM OPENROWSET(BULK ('f'), SINGLE_BLOB) r",
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "star",
+            "qualifier": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "from": [
+          {
+            "kind": "openrowset",
+            "bulk": {
+              "file": {
+                "kind": "string",
+                "value": "f",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
+              "parenthesised": true,
+              "options": [
+                {
+                  "name": "single_blob"
+                }
+              ]
+            },
+            "alias": {
+              "name": "r"
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 51
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 51
           }
         }
       }

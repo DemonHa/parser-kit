@@ -176,7 +176,7 @@ FROM
   OPENXML(@d, '/a', 2) WITH (a int '@x', b xml) x,
   OPENXML(@d, @p) WITH dbo.y AS z;
 
--- SELECT * FROM OPENQUERY([select], N'SELECT 1') q, OPENROWSET('SQLNCLI', 'x'; 'u'; 'p', db.dbo.t) r, OPENROWSET('SQLNCLI', 'x', 'SELECT 1'), OPENROWSET(BULK 'a', FORMATFILE = 'f', FIRSTROW = 2, ORDER (a, b DESC) UNIQUE, SINGLE_BLOB) s (c), OPENROWSET(BULK N'b', FORMAT = 'CSV') WITH (a int 1, b varchar(9) '$.b') AS w
+-- SELECT * FROM OPENQUERY([select], N'SELECT 1') q, OPENROWSET('SQLNCLI', 'x'; 'u'; 'p', db.dbo.t) r, OPENROWSET('SQLNCLI', 'x', 'SELECT 1'), OPENROWSET(BULK 'a', FORMATFILE = 'f', FIRSTROW = 2, ORDER (a, b DESC) UNIQUE, SINGLE_BLOB) s (c), OPENROWSET(BULK (N'b'), FORMAT = 'CSV') WITH (a int 1, b varchar(9) '$.b') AS w
 SELECT *
 FROM
   OPENQUERY([select], N'SELECT 1') q,
@@ -189,7 +189,10 @@ FROM
     ORDER (a, b DESC) UNIQUE,
     SINGLE_BLOB
   ) s (c),
-  OPENROWSET(BULK N'b', FORMAT = 'CSV') WITH (a int 1, b varchar(9) '$.b') AS w;
+  OPENROWSET(BULK (N'b'), FORMAT = 'CSV') WITH (
+    a int 1,
+    b varchar(9) '$.b'
+  ) AS w;
 
 -- SELECT * FROM CONTAINSTABLE(dbo.t, *, 'x', LANGUAGE 1033, 10) k, FREETEXTTABLE(t, (a, b), @s, 5) AS f, CONTAINSTABLE(t, PROPERTY(a, 'Title'), N'x') g, FREETEXTTABLE(t, a, 'y', LANGUAGE 'English') h, [OPENJSON](1) i, dbo.[openquery](2) m
 SELECT *

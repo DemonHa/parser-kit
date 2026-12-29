@@ -293,8 +293,10 @@ export const tableRef = (t: TableRef): Doc => {
       return [call("OPENQUERY", [namePart(t.server), print(t.query)]), alias(t.alias)];
     case "openrowset": {
       let args: Doc[];
-      if (t.bulk !== undefined) args = [["BULK ", print(t.bulk.file)], ...t.bulk.options.map(bulkOption)];
-      else if (t.provider !== undefined) {
+      if (t.bulk !== undefined) {
+        const file = print(t.bulk.file);
+        args = [["BULK ", t.bulk.parenthesised ? ["(", file, ")"] : file], ...t.bulk.options.map(bulkOption)];
+      } else if (t.provider !== undefined) {
         const p = t.provider;
         const source =
           p.user !== undefined && p.password !== undefined

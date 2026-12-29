@@ -853,6 +853,31 @@ const NAMESPACES: StmtRow[] = [
   ok("WITH XMLNAMESPACES ('urn:a' AS a) SELECT 1 x SELECT 2", "xmlnamespaces: two statements with no semicolon"),
 ];
 
+// A literal slot takes a literal token, never a parenthesised one (102 on both servers), except 2022's BULK file.
+const PARENTHESISED: StmtRow[] = [
+  no("SELECT a FROM t OPTION (MAXDOP (1))", "literal: MAXDOP in parentheses"),
+  no("SELECT a FROM t OPTION (LABEL = ('x'))", "literal: LABEL in parentheses"),
+  no("SELECT a FROM t OPTION (USE PLAN ('x'))", "literal: USE PLAN in parentheses"),
+  no("SELECT a FROM t OPTION (USE HINT (('A')))", "literal: a USE HINT name in parentheses"),
+  no("SELECT a FROM t OPTION (OPTIMIZE FOR (@p = (1)))", "literal: an OPTIMIZE FOR value in parentheses", {
+    declare: "@p int",
+  }),
+  no("SELECT * FROM OPENQUERY(srv, ('SELECT 1'))", "literal: OPENQUERY's query in parentheses"),
+  no("SELECT * FROM OPENROWSET(('SQLNCLI'), 'x', 'SELECT 1') r", "literal: OPENROWSET's provider in parentheses"),
+  no("SELECT * FROM OPENROWSET(BULK 'f', FIRSTROW = (2), FORMATFILE = 'x') r", "literal: a BULK option in parentheses"),
+  only22("SELECT * FROM OPENROWSET(BULK ('f'), SINGLE_BLOB) r", "literal: a BULK file in parentheses (2022)"),
+  no("SELECT * FROM OPENXML((@d), '/r') x", "literal: OPENXML's handle in parentheses", { declare: "@d int" }),
+  no("SELECT * FROM OPENXML(@d, ('/r')) x", "literal: OPENXML's pattern in parentheses", { declare: "@d int" }),
+  no("SELECT * FROM OPENXML(@d, '/r', (1)) x", "literal: OPENXML's flags in parentheses", { declare: "@d int" }),
+  no("SELECT * FROM OPENJSON(N'[1]') WITH (a int ('$.a'))", "literal: an OPENJSON path in parentheses"),
+  no("SELECT * FROM CONTAINSTABLE(t, a, ('x')) c", "literal: a full-text search in parentheses"),
+  no("SELECT * FROM CONTAINSTABLE(t, a, 'x', LANGUAGE (1033)) c", "literal: LANGUAGE in parentheses"),
+  no("SELECT * FROM CONTAINSTABLE(t, a, 'x', (10)) c", "literal: a full-text top in parentheses"),
+  no("SELECT 1 FOR XML PATH(('x'))", "literal: a FOR XML tag in parentheses"),
+  no("SELECT 1 FOR XML RAW, ROOT(('x'))", "literal: a FOR XML root in parentheses"),
+  no("WITH XMLNAMESPACES (('u') AS p) SELECT 1", "literal: a namespace URI in parentheses"),
+];
+
 export const QUERY_TAIL_ROWS: StmtRow[] = [
   ...PIVOTS,
   ...SAMPLES,
@@ -866,4 +891,5 @@ export const QUERY_TAIL_ROWS: StmtRow[] = [
   ...FOR,
   ...OPTION,
   ...NAMESPACES,
+  ...PARENTHESISED,
 ];
