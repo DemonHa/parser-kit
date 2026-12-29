@@ -28804,13 +28804,15 @@
     "v84": {
       "DEFAULT": {
         "status": "invalid",
-        "errno": 1564
+        "errno": 1564,
+        "prepared": true
       }
     },
     "v80": {
       "DEFAULT": {
         "status": "invalid",
-        "errno": 1564
+        "errno": 1564,
+        "prepared": true
       }
     }
   },

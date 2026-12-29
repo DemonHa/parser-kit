@@ -82,7 +82,7 @@ const start = async (server) => {
         if (Date.now() > deadline) throw new Error(`${server.container} didn't answer within ${HEALTH_SECONDS} s`);
         await sleep(2000);
       }
-      // The execution check creates and drops a scratch database; the image grants the oracle user its own only.
+      // The execution and result checks create and drop scratch databases; the image grants the oracle user its own only.
       docker(
         "exec",
         server.container,
@@ -90,7 +90,7 @@ const start = async (server) => {
         "-uroot",
         `-p${CONFIG.password}`,
         "-e",
-        `GRANT ALL ON ${CONFIG.scratchDatabase}.* TO '${CONFIG.user}'@'%'`,
+        `GRANT ALL ON ${CONFIG.scratchDatabase}.* TO '${CONFIG.user}'@'%'; GRANT ALL ON ${CONFIG.queryDatabase}.* TO '${CONFIG.user}'@'%'`,
       );
       const port = docker("port", server.container, "3306/tcp").split("\n")[0].split(":").pop();
       return `mysql://${CONFIG.user}:${CONFIG.password}@127.0.0.1:${port}/${CONFIG.database}`;

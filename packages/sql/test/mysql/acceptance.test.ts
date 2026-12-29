@@ -60,20 +60,25 @@ const lexAll = (row: OracleRow): string[] => {
 
 describe("the MySQL oracle corpus", () => {
   it("has sentinels that prove the classifier and the setup", () => {
+    // Each sentinel's answer on both servers, by note: what proves the classifier and the setup.
+    const expected: Readonly<Record<string, { status: string; errno?: number }>> = {
+      "sentinel: a statement is accepted": { status: "accepted" },
+      "sentinel: a syntax error is rejected": { status: "rejected" },
+      "sentinel: the default database is set (otherwise naming a table is rejected)": { status: "accepted" },
+      "sentinel: a backslash escapes the closing quote": { status: "rejected" },
+      "sentinel: the text arrives unescaped and the session mode applies": { status: "accepted" },
+      // A check, whose errno PREPARE reports.
+      "sentinel: check: column length limit (1074)": { status: "invalid", errno: 1074 },
+    };
     const sentinels = ORACLE_ROWS.filter((row) => row.note.startsWith("sentinel:"));
-    expect(sentinels.length).toBe(6);
+    expect(sentinels.map((row) => row.note).sort()).toEqual(Object.keys(expected).sort());
     for (const row of sentinels) {
       const entry = entryOf(row);
+      const want = expected[row.note]!;
       for (const mode of modesOf(row)) {
-        if ("stmt" in row) {
-          // The classifier's sentinel: refused by a check, whose errno PREPARE reports.
-          for (const answer of [entry.v84[mode], entry.v80[mode]]) {
-            expect(answer, label(row)).toEqual({ status: "invalid", errno: 1074 });
-          }
-          continue;
+        for (const answer of [entry.v84[mode], entry.v80[mode]]) {
+          expect({ status: answer?.status, errno: answer?.errno }, label(row)).toEqual({ errno: undefined, ...want });
         }
-        expect(entry.v84[mode]?.status, label(row)).toBe(row.expect);
-        expect(entry.v80[mode]?.status, label(row)).toBe(row.expect);
       }
     }
   });

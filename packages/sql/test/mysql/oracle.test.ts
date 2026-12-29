@@ -20,10 +20,12 @@
 // prove the setup and the classifier.
 
 import { readFileSync } from "node:fs";
+import { createInputStream } from "@parser-kit/core";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import config from "../../../../scripts/mysql-oracle.json";
 import { createMysqlGrammar, type Expr } from "../../src/mysql/grammar";
+import { createMysqlLexer } from "../../src/mysql/lexer";
 import { createMysqlPrinter } from "../../src/mysql/print";
 import type { Stmt } from "../../src/mysql/tables";
 import { SEED } from "../harness/property";
@@ -33,6 +35,7 @@ import { CROSS_MODE, EXPRESSIONS, MODE_SETS, type ModeSetName } from "./expressi
 import {
   type ExprRow,
   kindOf,
+  modeFlags,
   modesOf,
   ORACLE_ROWS,
   type OracleRow,
@@ -49,8 +52,12 @@ const SYNTAX_ERRORS = new Set([1064, 1149]);
 /** PREPARE's answer for a statement that can't be prepared: no class can be read from it. */
 const NOT_PREPARABLE = 1295;
 
-/** One server's answer: `errno` is the check's, on `invalid` only; `digest` on `accepted` only. */
-export type Answer = { status: ServerStatus; errno?: number; digest?: string };
+/**
+ * One server's answer: `errno` is the check's, on `invalid` only; `digest` on `accepted` only.
+ * `prepared`: the text holds a `?`, which the digest refuses, so the answer is PREPARE's alone (in
+ * the query database, where its fixtures exist) and there is no digest.
+ */
+export type Answer = { status: ServerStatus; errno?: number; digest?: string; prepared?: true };
 /** One server's lists: every keyword (`WORD` or `WORD*` when reserved) and every character set, sorted. */
 export interface ServerLists {
   keywords: string[];
@@ -118,8 +125,26 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
         expect(found!.lc, `${server.env}: lc_messages`).toBe(config.lcMessages);
       }
 
+      for (const connection of connections) await ensureQueryDatabase((sql) => connection.query(sql));
+
       const ask = async (connection: (typeof connections)[number], sql: string, mode: string): Promise<Answer> => {
         await connection.query("SET SESSION sql_mode = ?", [mode === "DEFAULT" ? config.defaultMode : mode]);
+        if (holdsPlaceholder(sql, mode)) {
+          // The digest refuses any `?`: PREPARE alone classes the text, where the fixtures it names exist.
+          await connection.execute("SET @oracle_text = ?", [`${sql}\n/* oracle: no trailing-semicolon trim */`]);
+          await connection.query(`USE ${QUERY_DATABASE}`);
+          try {
+            await connection.query("PREPARE oracle_statement FROM @oracle_text");
+            await connection.query("DEALLOCATE PREPARE oracle_statement");
+            return { status: "accepted", prepared: true };
+          } catch (error) {
+            const errno = (error as { errno?: number }).errno ?? -1;
+            if (SYNTAX_ERRORS.has(errno)) return { status: "rejected", prepared: true };
+            return { status: "invalid", errno, prepared: true };
+          } finally {
+            await connection.query(`USE ${config.database}`);
+          }
+        }
         try {
           const [rows] = await connection.execute("SELECT STATEMENT_DIGEST_TEXT(?) AS digest", [sql]);
           return { status: "accepted", digest: (rows as { digest: string }[])[0]!.digest };
@@ -486,6 +511,44 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
 
 /** The scratch database the execution check creates and drops: never the database the oracle URL names. */
 const SCRATCH = config.scratchDatabase;
+/** The query checks' database: the fixtures `t` and `u`, made by `ensureQueryDatabase`. */
+const QUERY_DATABASE = config.queryDatabase;
+
+/** The fixtures query rows read: `a` is a unique key, `b` has duplicates and a NULL, `c` a NULL. */
+const QUERY_FIXTURES = [
+  "CREATE TABLE t (a INT PRIMARY KEY, b INT, c VARCHAR(10))",
+  "INSERT INTO t VALUES (1, 10, 'x'), (2, 20, NULL), (3, 20, 'y'), (4, NULL, 'z')",
+  "CREATE TABLE u (a INT PRIMARY KEY, b INT, c VARCHAR(10))",
+  "INSERT INTO u VALUES (1, 10, 'x'), (3, 30, 'w'), (5, 20, NULL)",
+];
+
+/**
+ * Makes the query database if missing and its fixtures afresh: idempotent, so the record test and
+ * the result check can each run alone, and a re-run starts clean.
+ */
+export const ensureQueryDatabase = async (query: (sql: string) => Promise<unknown>): Promise<void> => {
+  try {
+    await query(`CREATE DATABASE IF NOT EXISTS ${QUERY_DATABASE}`);
+  } catch (error) {
+    throw new Error(
+      `can't create the query database ${QUERY_DATABASE} (${(error as Error).message}); the oracle user needs \`GRANT ALL ON ${QUERY_DATABASE}.* TO …\``,
+    );
+  }
+  await query(`DROP TABLE IF EXISTS ${QUERY_DATABASE}.t, ${QUERY_DATABASE}.u`);
+  for (const sql of QUERY_FIXTURES)
+    await query(sql.replace(/^(CREATE TABLE|INSERT INTO) (\w)/, `$1 ${QUERY_DATABASE}.$2`));
+};
+
+/** Whether a text holds a `?` placeholder, as MySQL's lexer reads it under the mode. */
+export const holdsPlaceholder = (sql: string, mode: string): boolean => {
+  const stream = createMysqlLexer(modeFlags(mode)).parseLexer.tokenize(createInputStream(sql));
+  try {
+    for (let token = stream.next(); token !== null; token = stream.next()) if (token.type === "param") return true;
+  } catch {
+    return false;
+  }
+  return false;
+};
 /** Generated CREATE TABLE texts per mode set and server, for the digest and execution checks. */
 const GENERATED_TABLES = 100;
 /**
