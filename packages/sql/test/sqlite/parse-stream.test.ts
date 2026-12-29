@@ -64,6 +64,19 @@ describe.each(Object.entries(parseStreams))("the %s stream", (_, lexer) => {
     expect(tokens.map((t) => previousToken(t))).toEqual([null, tokens[0], tokens[1], tokens[2]]);
   });
 
+  it("hands out one object per token, whether peeked or read, and links it as read", () => {
+    const stream = lexer.tokenize(createInputStream("select a, b from t"));
+    const read: Tok[] = [];
+    for (let peeked = stream.peek(); peeked !== null; peeked = stream.peek()) {
+      expect(stream.peek()).toBe(peeked);
+      const token = stream.next()!;
+      expect(token).toBe(peeked);
+      expect(previousToken(token)).toBe(read.length === 0 ? null : read[read.length - 1]);
+      read.push(token);
+    }
+    expect(read.map((t) => t.value)).toEqual(["select", "a", ",", "b", "from", "t"]);
+  });
+
   it("places tokens in the text read, across comments and line breaks", () => {
     const text = "select a, /* c */\n  [b c] -- d\n  from t";
     const tokens = all(lexer, text);

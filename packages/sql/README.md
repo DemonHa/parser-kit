@@ -7,7 +7,7 @@ A fast, typed SQL parser for JavaScript and TypeScript, built with [`@parser-kit
 - **SQLite 3.55 and 3.39** as both versions' grammars read them, checked against SQLite itself, sqlite3 CLI scripts and `.dump` output included. See [Usage (SQLite dialect)](#usage-sqlite-dialect) and [SQLite coverage](#sqlite-coverage).
 - **MySQL 8.4 and 8.0** as both servers' grammars read them, every sql_mode that changes parsing included. See [Usage (MySQL dialect)](#usage-mysql-dialect) and [MySQL coverage](#mysql-coverage).
 - **Nearly all of PostgreSQL 17.** It accepts all 610 statements in the [coverage battery](#compared-with-node-sql-parser) (node-sql-parser: 235), and every statement in the [pg_dump corpus](#pg_dump-corpus). See [PostgreSQL coverage](#postgresql-coverage) for what is still missing.
-- **Fast.** 2–8× faster than [`node-sql-parser`](https://www.npmjs.com/package/node-sql-parser) at parsing PostgreSQL on most [benchmarks](#benchmarks) (1.1–1.3× on a bulk `INSERT`), 1.5–3× for MySQL and 1.5–2.8× for [SQLite](#sqlite-sqlitebenchts), measured only on input both parsers accept. SQLite's printing is still slower than node-sql-parser's `sqlify`.
+- **Fast.** 2–8× faster than [`node-sql-parser`](https://www.npmjs.com/package/node-sql-parser) at parsing PostgreSQL on most [benchmarks](#benchmarks) (1.1–1.3× on a bulk `INSERT`), 1.5–3× for MySQL and 1.6–2.8× for [SQLite](#sqlite-sqlitebenchts), measured only on input both parsers accept. SQLite's printing is still slower than node-sql-parser's `sqlify`.
 - **Typed.** Every node is a discriminated union member (`Stmt`, `Query`, `Expr`, …), exported for `switch (node.kind)`.
 - **Prints back to SQL.** `postgres.stringify` turns any tree, parsed or built by hand, back into PostgreSQL, on one line or laid out for a line width, and the output parses back to the same tree. See [Printing SQL](#printing-sql).
 - **Formats SQL, comments kept.** `postgres.format` reformats a script's text and keeps every comment. See [Formatting SQL](#formatting-sql).
@@ -986,7 +986,7 @@ Printing is about level with `sqlify`, which writes one line from its own AST, w
 | stringify (width 80) vs sqlify | 1,582–1,857 | 2,882–3,524 | 1.8–1.9× slower |
 | `parseScript` of the four `.dump` fixtures | 145–153 | — | @parser-kit/sql only |
 
-Parsing is 1.5–2.8× faster than node-sql-parser on every group, and the SQLite parser also accepts all 181 battery statements and mirrors SQLite's parse-time checks, where node-sql-parser accepts 65. Printing is slower than `sqlify`, which writes one line from its own AST, while `stringify` lays out a document for the width and quotes and checks every name; most of its time is in that layout. Printing is the noisiest group here: run warm and interleaved, compact printing is about level with `sqlify` and width 80 about 1.4× slower.
+Parsing is 1.6–2.8× faster than node-sql-parser on every group, and the SQLite parser also accepts all 181 battery statements and mirrors SQLite's parse-time checks, where node-sql-parser accepts 65. Printing is slower than `sqlify`, which writes one line from its own AST, while `stringify` lays out a document for the width and quotes and checks every name; most of its time is in that layout. Printing is the noisiest group here: run warm and interleaved, compact printing is about level with `sqlify` and width 80 about 1.4× slower.
 
 ### Methodology
 
