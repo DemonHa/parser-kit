@@ -25,16 +25,24 @@ export const holdsPlaceholder = (sql: string, mode: string): boolean => {
 
 /** A PREPARE error that means the grammar refused the text. */
 const SYNTAX_ERRORS = new Set([1064, 1149]);
-/** PREPARE's answer for a statement that can't be prepared: no class can be read from it. */
+/** PREPARE's answer for a statement it parsed but can't prepare. */
 const NOT_PREPARABLE = 1295;
 
-/** The class of a PREPARE refusal: a syntax error, or a check with its errno; throws when none can be read. */
+/**
+ * The class of a PREPARE refusal: a syntax error, or a check with its errno. PREPARE parses before it
+ * refuses a statement it can't prepare (1295): a syntax error or a parse-time check comes first. So
+ * for a text holding a `?` (`placeholder`: classed by PREPARE alone) 1295 is a check after the parse;
+ * after a digest refusal it means PREPARE parsed what the digest's parse refused, and this throws.
+ */
 export const classOfRefusal = (
   errno: number,
   what: string,
+  placeholder: boolean,
 ): { status: "rejected" } | { status: "invalid"; errno: number } => {
   if (SYNTAX_ERRORS.has(errno)) return { status: "rejected" };
-  if (errno === NOT_PREPARABLE) throw new Error(`${what}: can't be prepared, so its refusal can't be classed`);
+  if (errno === NOT_PREPARABLE && !placeholder) {
+    throw new Error(`${what}: the digest refused it but PREPARE parsed it (1295, not preparable)`);
+  }
   return { status: "invalid", errno };
 };
 
@@ -78,6 +86,28 @@ export const fixturesOf = (stmt: Stmt): { fixtures: string[]; table: string } | 
     case "loadData":
     case "do":
     case "callProcedure":
+    // Session statements change or read session state; the digest check covers them.
+    case "set":
+    case "setTransaction":
+    case "use":
+    case "lockTables":
+    case "lockInstance":
+    case "unlock":
+    case "startTransaction":
+    case "begin":
+    case "commit":
+    case "rollback":
+    case "rollbackTo":
+    case "savepoint":
+    case "releaseSavepoint":
+    case "xa":
+    case "xaRecover":
+    case "prepare":
+    case "execute":
+    case "deallocatePrepare":
+    case "show":
+    case "describe":
+    case "explain":
       return null;
     default: {
       const never: never = stmt;

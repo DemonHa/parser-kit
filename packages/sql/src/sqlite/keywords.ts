@@ -57,5 +57,15 @@ const byPosition = (pick: (lists: Record<string, readonly string[]>) => Readonly
  */
 export const PARSER_REFUSES: Readonly<Record<NamePosition, ReadonlySet<string>>> = byPosition(both);
 
-/** The keywords the printer quotes in each position: those either engine refuses there (upper case). */
-export const PRINTER_QUOTES: Readonly<Record<NamePosition, ReadonlySet<string>>> = byPosition(either);
+/**
+ * The keywords the printer quotes in each position: those either engine
+ * refuses there (upper case). A DEFAULT word adds NULL and the CURRENT_*
+ * words by hand: the probe prepares them, but as the literals, not words.
+ */
+export const PRINTER_QUOTES: Readonly<Record<NamePosition, ReadonlySet<string>>> = (() => {
+  const sets = byPosition(either);
+  return {
+    ...sets,
+    default: new Set([...sets.default, "NULL", "CURRENT_DATE", "CURRENT_TIME", "CURRENT_TIMESTAMP"]),
+  };
+})();

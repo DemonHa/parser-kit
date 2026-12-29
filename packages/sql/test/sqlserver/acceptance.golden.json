@@ -7276,6 +7276,7335 @@
     }
   },
   {
+    "kind": "expr",
+    "sql": "SELECT ROW_NUMBER() OVER (ORDER BY a) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER () AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER() AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) over (order by a rows unbounded preceding) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (PARTITION BY a, b ORDER BY c DESC ROWS UNBOUNDED PRECEDING) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (ORDER BY a ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (ORDER BY a RANGE BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (ORDER BY a ROWS BETWEEN CURRENT ROW AND 1 FOLLOWING) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (ORDER BY a ROWS CURRENT ROW) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (ORDER BY a ROWS 2 FOLLOWING) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (ORDER BY a ROWS BETWEEN 1 FOLLOWING AND 1 PRECEDING) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (ORDER BY a RANGE 1 PRECEDING) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (ORDER BY a ROWS 0 PRECEDING) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (ORDER BY a ROWS 01 PRECEDING) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (ORDER BY a ROWS 2147483647 PRECEDING) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (ORDER BY a ROWS 2147483648 PRECEDING) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (ORDER BY a ROWS 2.0 PRECEDING) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (ORDER BY a ROWS 1e1 PRECEDING) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (ORDER BY a ROWS -1 PRECEDING) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (ORDER BY a ROWS (2) PRECEDING) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "DECLARE @n int;\nSELECT SUM(a) OVER (ORDER BY a ROWS @n PRECEDING) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (ORDER BY a ROWS UNBOUNDED FOLLOWING) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (ORDER BY a ROWS BETWEEN UNBOUNDED FOLLOWING AND CURRENT ROW) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (ORDER BY a ROWS BETWEEN CURRENT ROW AND UNBOUNDED PRECEDING) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (ORDER BY a ROWS BETWEEN CURRENT ROW) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (ORDER BY a GROUPS UNBOUNDED PRECEDING) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (ORDER BY a NULLS FIRST) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (ROWS UNBOUNDED PRECEDING) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (PARTITION BY a ROWS UNBOUNDED PRECEDING) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          10756
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          10756
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (ORDER BY s COLLATE Latin1_General_CI_AS) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (PARTITION BY a COLLATE Latin1_General_CI_AS ORDER BY a COLLATE Latin1_General_CI_AS DESC) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (ORDER BY 1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (PARTITION BY 1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (ORDER BY a + 1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (ORDER BY a = 1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (PARTITION BY a = 1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (PARTITION BY a ASC) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (ORDER BY a ASC DESC) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (ORDER BY a ORDER BY b) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (ORDER BY a PARTITION BY b) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (PARTITION BY) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (ORDER BY a, ) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (PARTITION BY a) OVER () AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT COUNT(*) OVER () AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT COUNT(DISTINCT a) OVER () AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          10759
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          10759
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT f(a) OVER () AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          195
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          195
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(SUM(a) OVER ()) OVER () AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER () * 2 AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT - SUM(a) OVER () AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT [SUM](a) OVER () AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT a OVER () AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT (1) OVER () AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT LEFT('a', 1) OVER () AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT COALESCE(a, 1) OVER () AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(a AS int) OVER () AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT TRIM(s) OVER () AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          4113
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          4113
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT $PARTITION.pf(1) OVER () AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn UCASE('a')} OVER () AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT dbo.f(a) OVER () AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT dbo.SUM(a) OVER (PARTITION BY a) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT a.b.c.d.f(a) OVER () AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT dbo.SUM(a) OVER (ORDER BY a) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT dbo.f(a) OVER (w ROWS UNBOUNDED PRECEDING) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT NEXT VALUE FOR s OVER (ORDER BY a) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT NEXT VALUE FOR s OVER () AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          11718
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          11718
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER w AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER [w x] AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER [select] AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER \"w\" AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER \"w\" AS v",
+    "modes": [
+      "QUOTED_IDENTIFIER_OFF"
+    ],
+    "v2022": {
+      "QUOTED_IDENTIFIER_OFF": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "QUOTED_IDENTIFIER_OFF": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER rows AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER partition AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER over AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "DECLARE @w int;\nSELECT SUM(a) OVER @w AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (w ORDER BY c) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (w PARTITION BY a) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (w ROWS UNBOUNDED PRECEDING) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (partition ORDER BY c) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (rows ORDER BY c) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER ([w] ORDER BY c) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT dbo.f(a) OVER (w PARTITION BY a) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (w) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (rows) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (w.x ORDER BY c) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (w w) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (select ORDER BY c) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER (ORDER BY a).x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) OVER w.x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT STRING_AGG(s, ',') WITHIN GROUP (ORDER BY s DESC) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT STRING_AGG(s, ',') WITHIN GROUP (ORDER BY s, a) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT STRING_AGG(s, ',') within group (order by s collate Latin1_General_CI_AS) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY a) OVER (PARTITION BY b) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY a) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          10753
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          10753
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY a) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          10757
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) WITHIN GROUP (ORDER BY a) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          10757
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          10757
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT STRING_AGG(s, ',') WITHIN GROUP (ORDER BY s) OVER () AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          4113
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          4113
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT dbo.f(a) WITHIN GROUP (ORDER BY a) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT COUNT(*) WITHIN GROUP (ORDER BY a) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT STRING_AGG(DISTINCT s, ',') WITHIN GROUP (ORDER BY s) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT STRING_AGG(ALL s, ',') WITHIN GROUP (ORDER BY s) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT LEFT(s, 1) WITHIN GROUP (ORDER BY s) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT STRING_AGG(s, ',') WITHIN GROUP () AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT STRING_AGG(s, ',') WITHIN GROUP (PARTITION BY s) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT STRING_AGG(s, ',') WITHIN GROUP (ORDER BY s ROWS UNBOUNDED PRECEDING) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT STRING_AGG(s, ',') WITHIN GROUP ORDER BY s AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT STRING_AGG(s, ',') WITHIN GROUP (ORDER BY s) WITHIN GROUP (ORDER BY s) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT COUNT(*) within",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 ignore, 2 respect, 3 nulls",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT FIRST_VALUE(a) IGNORE NULLS OVER (ORDER BY b) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          10753
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT LAST_VALUE(a) respect nulls over (order by b) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          10753
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT FIRST_VALUE(a) IGNORE NULLS OVER w AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          10753
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SUM(a) IGNORE NULLS OVER () AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          16208
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY a) IGNORE NULLS OVER () AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          16208
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          10753
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT FIRST_VALUE(a) IGNORE NULLS AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          10753
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT FIRST_VALUE(a) IGNORE NULL OVER (ORDER BY b) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          10753
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          10753
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT FIRST_VALUE(a IGNORE NULLS) OVER (ORDER BY b) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT dbo.f(a) IGNORE NULLS OVER () AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT FIRST_VALUE(a) RESPECT NULLS IGNORE NULLS OVER (ORDER BY b) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          10753
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT STRING_AGG(s, ',') IGNORE NULLS WITHIN GROUP (ORDER BY s) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_OBJECT('a': 1, 'b': s) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_OBJECT('a': NULL) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_OBJECT('a': NULL ABSENT ON NULL) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_OBJECT() AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          195
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_ARRAY() AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          195
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_ARRAY(1, NULL, 'x') AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          195
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "DECLARE @k nvarchar(10);\nSELECT JSON_OBJECT(@k: 1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_ARRAY(1, NULL NULL ON NULL) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_OBJECT('a': JSON_ARRAY(1, 2), 'b': JSON_OBJECT('c': 3)) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_OBJECT(s: 1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_OBJECT(NULL ON NULL) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_ARRAY(NULL ON NULL) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT json_object('a': 1 absent on null) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_OBJECT('a':1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_OBJECT('a' + 'b': 1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_OBJECT(a:1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_OBJECT(a.b :1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_OBJECT(a.[b]:1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_OBJECT((1).x :1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_OBJECT(null: 1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_OBJECT(absent: 1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_OBJECT('a': - 1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_OBJECT('a': 1).x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_OBJECT(a.b:1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_OBJECT([a].b:1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_OBJECT(x::y:1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_OBJECT(s COLLATE Latin1_General_CI_AS:1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_OBJECT(1 + a:1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_OBJECT('a', 1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          195
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_OBJECT('a': 1 = 1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_OBJECT('a': 1,) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_OBJECT('a': 1 'b': 2) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_OBJECT('a': 1, NULL ON NULL) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_OBJECT('a': 1 NULL ON NULL ABSENT ON NULL) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_ARRAY('a': 1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_ARRAY(1 ABSENT) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_ARRAY(*) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_ARRAY(DISTINCT 1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          195
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          195
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_ARRAY(1) OVER () AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          4113
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          195
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_OBJECT(select: 1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT dbo.JSON_ARRAY(1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT dbo.JSON_OBJECT('a': 1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT [JSON_OBJECT]('a': 1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT JSON_OBJECT(\"a\": 1) AS v",
+    "modes": [
+      "QUOTED_IDENTIFIER_OFF"
+    ],
+    "v2022": {
+      "QUOTED_IDENTIFIER_OFF": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "QUOTED_IDENTIFIER_OFF": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn UCASE('a')} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT { fn LCASE('A') } AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {FN UCASE ('a')} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn UCASE({fn LCASE('A')})} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn LEFT('abc', 1)} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn CONVERT(1, SQL_VARCHAR)} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn convert(1 + 1, sql_integer)} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn CONVERT(1, varchar)} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          155
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          155
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn EXTRACT(YEAR FROM d)} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn EXTRACT(yy FROM d)} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn TIMESTAMPADD(SQL_TSI_DAY, 1, d)} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn TIMESTAMPDIFF(SQL_TSI_DAY, d, d)} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn TIMESTAMPADD([SQL_TSI_DAY], 1, d)} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn TIMESTAMPADD(foo, 1, d)} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          155
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          155
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn CURRENT_TIMESTAMP} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn CURRENT_TIMESTAMP(3)} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn CURRENT_TIME} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn CURRENT_DATE()} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn DATABASE()} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn USER()} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn INSERT('abc', 1, 1, 'x')} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn TRUNCATE(1.5, 0)} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn x()} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          195
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          195
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn CAST(1)} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          195
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          195
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn UCASE()} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          174
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          174
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn UCASE('a')}.x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn CURRENT_TIMESTAMP(1, 2)} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          189
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          189
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn CURRENT_DATE} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn USER} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn CURRENT_USER} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn x} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn TRUNCATE(1)} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn INSERT()} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn dbo.f(1)} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn [ucase]('a')} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn CAST(1 AS int)} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn COALESCE(1, 2)} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn IIF(1 = 1, 1, 2)} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn COUNT(*)} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn f(DISTINCT 1)} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn UCASE('a') + 'b'} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn POSITION('a' IN 'b')} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn TIMESTAMPADD(SQL_TSI_DAY, 1, d) OVER ()} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn SUM(a) OVER ()} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          195
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          195
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn EXTRACT(WEEK FROM d)} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn EXTRACT([YEAR] FROM d)} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn EXTRACT(YEAR, d)} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          195
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          195
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn CONVERT(1, [SQL_VARCHAR])} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn CONVERT(1, SQL_VARCHAR(10))} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn CONVERT(int, 1)} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn UCASE('a') AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {fn} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {d '2020-01-02'} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {D N'2020-01-02'} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {ts '2020-01-02 10:20:30'} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {t '10:20:30'} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {guid '6F9619FF-8B86-D011-B42D-00C04FC964FF'} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT { d '2020-01-02' } + 1 AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {d '2020-01-02'}.x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {d \"2020-01-02\"} AS v",
+    "modes": [
+      "QUOTED_IDENTIFIER_OFF"
+    ],
+    "v2022": {
+      "QUOTED_IDENTIFIER_OFF": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "QUOTED_IDENTIFIER_OFF": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {d \"2020-01-02\"} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {d 1} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {d 'a' + 'b'} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          241,
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          241,
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {d '2020-01-02' COLLATE Latin1_General_CI_AS} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {x '1'} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          155
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          155
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {dt '2020-01-02'} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          155
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          155
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {oj 1} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT {escape '\\'} AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN CONTAINS(a, 'x') THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN FREETEXT(a, N'x') THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN contains (t.a, 'x') THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN CONTAINS((a, b.c), 'x') THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN CONTAINS((a), 'x') THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN CONTAINS(*, 'x', LANGUAGE 1033) THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN FREETEXT(t.*, 'x', LANGUAGE N'English') THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN CONTAINS((t.*), 'x') THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN CONTAINS((*), 'x', LANGUAGE 0x409) THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN CONTAINS(db.dbo.t.a, 'x') THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN CONTAINS(a..b, 'x') THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN CONTAINS($IDENTITY, 'x') THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN CONTAINS([select], 'x') THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN CONTAINS(PROPERTY(a, 'Title'), 'x') THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN CONTAINS(property(t.a, N'Title'), 'x') THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN CONTAINS(PROPERTY, 'x') THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "DECLARE @s nvarchar(10);\nSELECT CASE WHEN CONTAINS(a, @s) THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "DECLARE @s nvarchar(10), @l int;\nSELECT CASE WHEN CONTAINS(a, @s, LANGUAGE @l) THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "DECLARE @s nvarchar(10);\nSELECT CASE WHEN CONTAINS(a, @s + 'x') THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "DECLARE @s nvarchar(10);\nSELECT CASE WHEN CONTAINS(a, @s COLLATE Latin1_General_CI_AS) THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN CONTAINS(a, @@SERVERNAME) THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "DECLARE @l int;\nSELECT CASE WHEN CONTAINS(a, 'x', LANGUAGE @l + 1) THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN NOT CONTAINS(a, 'x') AND FREETEXT(b, 'y') OR 1 = 1 THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN IIF(CONTAINS(a, 'x'), 1, 0) = 1 THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN CONTAINS(a, \"x\", LANGUAGE \"English\") THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "QUOTED_IDENTIFIER_OFF"
+    ],
+    "v2022": {
+      "QUOTED_IDENTIFIER_OFF": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "QUOTED_IDENTIFIER_OFF": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN CONTAINS(a, \"x\") THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN CONTAINS(a, 'x' + 'y') THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN CONTAINS(a, s) THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN CONTAINS(a, CONCAT('x', 'y')) THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN CONTAINS(a, NULL) THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN CONTAINS(a, 'x' COLLATE Latin1_General_CI_AS) THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN CONTAINS(a, 'x', LANGUAGE 1.5) THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN CONTAINS(a, 'x', LANGUAGE -1) THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN CONTAINS(a, 'x', 1033) THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN CONTAINS(a) THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN CONTAINS(1, 'x') THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN CONTAINS((a, *), 'x') THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN CONTAINS(((a)), 'x') THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN CONTAINS((a, PROPERTY(b, 'T')), 'x') THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN CONTAINS(PROPERTY(a), 'x') THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN CONTAINS([PROPERTY](a, 'T'), 'x') THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "cond",
+    "sql": "SELECT CASE WHEN CONTAINS(a, 'x') = 1 THEN 1 ELSE 0 END AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CONTAINS(a, 'x') AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT geography::Point(1, 2, 4326).STAsText() AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT hierarchyid::GetRoot().ToString() AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT hierarchyid::Parse('/1/').GetLevel() AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT geography::Point(1, 2, 4326) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT x :: y AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT dbo.geography::Point(1, 2, 3) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT [geography]::[Point](1, 2, 3) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT x::[select] AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT x::\"y\"(1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT .x::y AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT next::x(1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT x::y() AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT x::y.z(1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT - x::y + 1 AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT a.b.c::z(1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          117
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          117
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT ..x::y AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          117
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          117
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT (1)::x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT f(1)::x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT x::y::z AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT x::y(1)::z AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT user::x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT x::select AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT x::1 AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT x::y(*) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT x::y(DISTINCT 1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT x::y(1) OVER () AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT x::\"y\" AS v",
+    "modes": [
+      "QUOTED_IDENTIFIER_OFF"
+    ],
+    "v2022": {
+      "QUOTED_IDENTIFIER_OFF": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "QUOTED_IDENTIFIER_OFF": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST('<a>5</a>' AS xml).value('(/a)[1]', 'int') AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST('<a>5</a>' AS xml).exist('/a') AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT (CAST('<a>5</a>' AS xml)).value('(/a)[1]', 'int') AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "DECLARE @x xml = '<a>5</a>';\nSELECT @x.value('(/a)[1]', 'int') AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT @@ROWCOUNT.x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT (1).x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT ($1).x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT (a).x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT (a.b).c AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT ($IDENTITY).x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a'.x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT N'a'.x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0x1.x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT NULL.x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT f(1).g(2).h AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          195
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          195
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT dbo.f(1).g AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT COUNT(*).x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CASE WHEN 1 = 1 THEN 1 END.x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CURRENT_TIMESTAMP.x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT $PARTITION.pf(1).x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT LEFT('a', 1).x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT RIGHT('a', 1).x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT COALESCE(a, 1).x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT NULLIF(a, 1).x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CONVERT(int, 1).x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT TRY_CAST(1 AS int).x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT PARSE('1' AS int).x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT TRIM(s).x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT IIF(1 = 1, 1, 2).x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT USER.x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT SESSION_USER.x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT (NEXT VALUE FOR s).x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT (1).[select] AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT (1).\"x\" AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT (1). x.y(1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT (1).x COLLATE Latin1_General_CI_AS AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT (1).\"x\" AS v",
+    "modes": [
+      "QUOTED_IDENTIFIER_OFF"
+    ],
+    "v2022": {
+      "QUOTED_IDENTIFIER_OFF": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "QUOTED_IDENTIFIER_OFF": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1.x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT $IDENTITY.x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT (1 = 1).x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT (1).select AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT (1).* AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT (1)..x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT (1).f(*) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT (1).f(DISTINCT 1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT (1).f() OVER () AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT (1).x::y AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1.x",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT TRIM(leading.x FROM 'a') AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT TRIM(leading.x) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT TRIM([leading].x FROM 'a') AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT TRIM(leading.f(1) FROM 'a') AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT TRIM(leading.a.f(1) FROM 'a') AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT TRIM(leading::x FROM 'a') AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT TRIM([leading]::x FROM 'a') AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT TRIM(leading.$IDENTITY FROM 'a') AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          1004
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT TRIM([leading].$IDENTITY FROM 'a') AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT TRIM(both.$PARTITION.pf(1) FROM 'a') AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT TRIM(LEADING (.x.$IDENTITY) FROM 'a') AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          195
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT TRIM(leading.x::z FROM 'a') AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
     "kind": "stmt",
     "sql": "SELECT x = 1",
     "modes": [

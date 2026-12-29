@@ -34,6 +34,9 @@ describe("statementKind", () => {
       ["drop table t", "drop"],
       ["begin", "other"],
       ["select 1 @", "select"],
+      // A quoted name is a column, never ADD CHECK / ADD CONSTRAINT.
+      ['alter table t add "check" int', "alter_add_column"],
+      ["alter table t add [constraint] int", "alter_add_column"],
     ];
     for (const [sql, kind] of cases) expect(statementKind(sql), sql).toBe(kind);
   });
@@ -112,5 +115,44 @@ describe("readAll", () => {
     expect(readAll("selec 1", { status: "rejected", message: 'near "selec": syntax error', statements: 0 })).toBe(
       false,
     );
+  });
+});
+
+// L4 mirrors the end-of-statement shape rules its statements raise: each is a
+// `check` in its own statement kind only, and stays `invalid` elsewhere (in
+// ADD COLUMN a STRICT or WITHOUT ROWID message depends on the target table).
+describe("the shape rules L4 mirrors", () => {
+  const SHAPES: [string, StatementKind, string][] = [
+    ["PRIMARY KEY missing on table z", "create_table", "without rowid key"],
+    ["AUTOINCREMENT not allowed on WITHOUT ROWID tables", "create_table", "without rowid autoincrement"],
+    ["missing datatype for z.a", "create_table", "strict datatype"],
+    ['unknown datatype for z.a: "INT(10)"', "create_table", "strict datatype"],
+    ["must have at least one non-generated column", "create_table", "generated only"],
+    ["Cannot add a PRIMARY KEY column", "alter_add_column", "add column key"],
+    ["Cannot add a UNIQUE column", "alter_add_column", "add column key"],
+    ["unsupported use of NULLS FIRST", "create_index", "index nulls"],
+  ];
+
+  it("are checks in their own kind, on both engines", () => {
+    for (const [message, kind, check] of SHAPES) {
+      for (const engine of ["3.55", "3.39"] as const) {
+        expect(classify(engine, kind, message), `${engine} ${kind}: ${message}`).toEqual({ classes: ["check"], check });
+      }
+    }
+  });
+
+  it("stay invalid in other kinds", () => {
+    const others: [string, StatementKind][] = [
+      ["missing datatype for t.d", "alter_add_column"],
+      ['unknown datatype for t.d: "foo"', "alter_add_column"],
+      ["PRIMARY KEY missing on table t", "alter_add_column"],
+      ["missing datatype for z.a", "select"],
+      ["PRIMARY KEY missing on table z", "select"],
+      ["Cannot add a UNIQUE column", "create_table"],
+      ["unsupported use of NULLS FIRST", "insert"],
+    ];
+    for (const [message, kind] of others) {
+      expect(classify("3.55", kind, message)?.classes, `${kind}: ${message}`).toEqual(["invalid"]);
+    }
   });
 });

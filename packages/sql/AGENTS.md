@@ -41,15 +41,21 @@ internals and grammar-authoring gotchas.
   `test/shared-lexer.test.ts`, `test/shared-print.test.ts` and
   `test/shared-grammar.test.ts` pin their contracts.
 - `src/mysql/` — the MySQL dialect, unexported until it ships: the lexer, the
-  expression grammar and printer, queries, CREATE TABLE and CREATE INDEX, and
-  DML so far.
+  expression grammar and printer, queries, CREATE TABLE and CREATE INDEX, DML
+  and session statements so far.
   - `lexer.ts` reads MySQL 8.4 / 8.0 tokens for each pair of lexing flags
     (ANSI_QUOTES, NO_BACKSLASH_ESCAPES); versioned comments (`/*!NNNNN … */`)
     lex their content as SQL through a lexer mode. The parse stream folds
     unquoted names' ASCII letters so keywords match exactly, and
     `rawName(token)` gives a name back as written (MySQL table names can be
     case-sensitive). Adjacent strings stay separate tokens: the grammar joins
-    them, where MySQL does.
+    them, where MySQL does. A `@@` name backticked right after `@@` is a
+    `qsysvar` token (one name, never a scope: `` @@`global.x` `` names the
+    variable `global.x`), and a backticked part after a dot is a `qident` token
+    of its own (`` @@global.`x` `` is `sysvar global.` then `qident x`), so the
+    grammar sees where each part starts; `readSysVarParts` (`tokens.ts`) reads a
+    `@@` variable's scope and one or two parts for expressions (GLOBAL, SESSION
+    and LOCAL are scopes there) and SET (PERSIST and PERSIST_ONLY too).
   - `modes.ts` maps sql_mode names to the five that change parsing (ANSI_QUOTES,
     NO_BACKSLASH_ESCAPES, PIPES_AS_CONCAT, HIGH_NOT_PRECEDENCE, IGNORE_SPACE:
     without it, a space-sensitive builtin followed by a space before `(` is a
@@ -64,9 +70,10 @@ internals and grammar-authoring gotchas.
     `statements` (`;`-separated, recovering at each `;`) roots (`ast.ts`, the
     export list, comes with the exports), which dispatch on a statement's
     first word (a statement's WITH is read once, then UPDATE, DELETE or the
-    query takes it). `FUNCTION_SYMBOLS` lists the function words MySQL's lexer
-    reads as a function token, never a name, when `(` touches them (or follows
-    whitespace alone under IGNORE_SPACE): `CALL count()` and `INSERT INTO
+    query takes it; `STATEMENT_WORDS` lists the words). `FUNCTION_SYMBOLS`
+    lists the function words MySQL's lexer reads as a function token, never
+    a name, when `(` touches them (or follows whitespace alone under
+    IGNORE_SPACE): `CALL count()` and `INSERT INTO
     now(a) …` are syntax errors, while a comment, a space (without
     IGNORE_SPACE) or a dot before the word makes it a name. Its expression rules follow
     `sql_yacc.yy`'s layers, so constructs appear only where the server allows
@@ -126,6 +133,28 @@ internals and grammar-authoring gotchas.
     BY and no row alias), `VALUES (…)` isn't; at DELETE's head LOW_PRIORITY,
     QUICK and IGNORE are always options (`DELETE quick.* FROM quick` is a
     syntax error); the query after INSERT takes no query-level INTO.
+  - `session.ts`: SET (user and system variables, NAMES, CHARACTER SET,
+    TRANSACTION), USE, LOCK and UNLOCK (TABLES and INSTANCE), transactions
+    (START TRANSACTION, BEGIN, COMMIT, ROLLBACK, SAVEPOINT, RELEASE SAVEPOINT,
+    XA), PREPARE, EXECUTE and DEALLOCATE, SHOW (every form both servers
+    take, 8.0's MASTER and SLAVE forms and 8.4's BINARY LOG STATUS by the union
+    rule), DESCRIBE and EXPLAIN (over queries, INSERT, REPLACE, UPDATE and
+    DELETE, WITH-led UPDATE and DELETE included), with their types, built by
+    `grammar.ts`. Spellings the digest keeps are kept as written (`:=`, the
+    scope words and `@@` forms, FROM or IN, INDEX, INDEXES or KEYS, SESSION or
+    LOCAL, STORAGE, DESC, the SAVEPOINT keyword, DROP or DEALLOCATE); what
+    MySQL's lexer reads as one token folds (DESCRIBE is EXPLAIN, SCHEMA is
+    DATABASE, SCHEMAS is DATABASES, FIELDS is COLUMNS, CHAR SET is CHARACTER
+    SET), and CHARSET folds to CHARACTER SET, as in M5's and M6a's statements.
+    SET's bare variable name follows the name rule less GLOBAL, LOCAL,
+    SESSION, PERSIST, PERSIST_ONLY and NAMES (and PASSWORD first, which leads
+    SET PASSWORD); GLOBAL, SESSION and LOCAL are never the first of two parts,
+    backticked or not. EXPLAIN reads a table (DESCRIBE's form) unless an option
+    or a reserved statement word follows it: `EXPLAIN do` and `EXPLAIN format`
+    name tables. SET PASSWORD, ROLE, DEFAULT ROLE and RESOURCE GROUP, and DROP
+    other than DROP PREPARE, wait for M7. A user (SHOW GRANTS FOR, SHOW CREATE
+    USER) is `CURRENT_USER [()]` or a name or string, `string` keeping which,
+    and its host the user-variable token that follows.
   - `print/`: `createMysqlPrinter(modes)` prints a mode-neutral tree for its own
     mode set: `expr`, `stmt` and `statements` (with `semicolons`). `levels.ts` is
     the layer ladder its parentheses (and the test generator) follow;
@@ -136,32 +165,40 @@ internals and grammar-authoring gotchas.
     operation's operand, an item ending in a string before a string alias
     written without AS); `dml.ts` the DML family, which prints the spellings
     the tree keeps and takes queries, references and items from the query
-    family; `names.ts` quotes names (always backticked, so a function word
+    family; `session.ts` the session family, which prints the spellings the
+    tree keeps, a `@@` variable's plain parts bare (a scope word first, with no
+    scope, backticked) and an EXPLAIN statement through the other families;
+    `names.ts` quotes names (always backticked, so a function word
     before `(` reads back as a name).
 
   `test/mysql/` holds its tests: `lexer.test.ts`, `lexer-cases.ts` and
   `lexer-reference.test.ts` (the lexer on the published core 0.3.1);
-  `expression.test.ts`, `tables.test.ts`, `select.test.ts` and `dml.test.ts`
-  (trees, spans, messages); `expression-print.test.ts`, `tables-print.test.ts`
-  (with `tables-corpus.ts`), `select-print.test.ts` (with `select-corpus.ts`),
-  `dml-print.test.ts` (with `dml-corpus.ts`), `property.test.ts` (with
-  `arbitraries.ts`, `table-arbitraries.ts`, `query-arbitraries.ts` and
-  `dml-arbitraries.ts`) and
+  `expression.test.ts`, `tables.test.ts`, `select.test.ts`, `dml.test.ts`
+  and `session.test.ts` (trees, spans, messages); `expression-print.test.ts`,
+  `tables-print.test.ts` (with `tables-corpus.ts`), `select-print.test.ts`
+  (with `select-corpus.ts`), `dml-print.test.ts` (with `dml-corpus.ts`),
+  `session-print.test.ts` (with `session-corpus.ts`), `property.test.ts` (with
+  `arbitraries.ts`, `table-arbitraries.ts`, `query-arbitraries.ts`,
+  `dml-arbitraries.ts` and `session-arbitraries.ts`) and
   `cross-mode.test.ts` (the round trips through `harness/`, with
   `../mysql-adapter.ts`, and printing for another mode); and the server oracle.
   `oracle-corpus.ts` lists whole statements read by hand (`sql` rows; those
   marked `query` are also held to the statement parser, under each of their
   modes), `expression-rows.ts` expressions (`expr` rows, sent as `SELECT 0,
   <expr> AS v`), and `table-rows.ts` CREATE TABLE and CREATE INDEX statements,
-  `query-rows.ts` queries and `dml-rows.ts` DML (`stmt` rows, sent as
-  written). `oracle.test.ts` asks MySQL 8.4 and 8.0 about
+  `query-rows.ts` queries, `dml-rows.ts` DML and `session-rows.ts` session
+  statements (`stmt` rows, sent as written; `setVariableKeywordRows` sends
+  every keyword as SET's variable name, `REAL_VARIABLE_KEYWORDS` naming the
+  ones that are real variables). `oracle.test.ts` asks MySQL 8.4 and 8.0 about
   each (`pnpm oracle:mysql`) and pins the answers in `acceptance.golden.json`
   and the servers' lists in `server-lists.golden.json`. A digest failure is
   classed through a server-side PREPARE: `rejected` (a syntax error, 1064 or
   1149) or `invalid` (a check MySQL makes while building its tree, with its
   errno); the digest refuses any `?`, so a text with a placeholder is classed
-  by PREPARE alone, in the query database. It also checks the printer against
-  the servers: expressions evaluate alike; statements digest alike (after a
+  by PREPARE alone, in the query database, where 1295 (a statement PREPARE
+  parsed but can't prepare, as SHOW WARNINGS) is `invalid` too: PREPARE
+  reports a syntax error first. After a digest refusal, 1295 throws. It also
+  checks the printer against the servers: expressions evaluate alike; statements digest alike (after a
   declared normalisation of the spellings the printer folds:
   `digest-normalise.ts`, held to cases by `digest-normalise.test.ts` without a
   server); tables created from a statement and from its printed form show
@@ -192,7 +229,9 @@ internals and grammar-authoring gotchas.
   them; §5.1 has a card per PR). What a later slice needs from it is repeated
   here or in the code. SQLite 3.55 is the target, and what 3.39 accepts parses
   too (the union rule: a form either engine accepts parses). So far: the
-  lexer, the engine oracle, and the expression grammar and printer.
+  lexer, the engine oracle, the expression grammar and printer, and the DDL
+  (L4: CREATE TABLE, CREATE INDEX, CREATE VIRTUAL TABLE, ALTER TABLE, DROP
+  TABLE / INDEX).
   - `lexer.ts` follows `tokenize.c`, checked against the engine: `"…"`,
     `` `…` `` and `[…]` names (`qident`; `[…]` ends at the first `]`),
     `'…'` strings with `''` only, `x'…'` blobs, numbers with `_` separators
@@ -214,14 +253,19 @@ internals and grammar-authoring gotchas.
     reads as a parameter and refuses too) (those oracle rows are `only: "3.39"`); NUL
     is refused anywhere (the C API ends a statement there; a JS string has
     none). The parse stream folds unquoted names' ASCII letters;
-    `rawName(token)` gives them back (`mapped`/`fold`/`rawName` copy MySQL's
+    `rawName(token)` gives them back, and `sourceBetween(first, last)` the
+    source text between two of its tokens, comments and spacing included
+    (SQLite quotes a STRICT column's declared type, and keeps virtual-table
+    arguments, as written) (`mapped`/`fold`/`rawName` copy MySQL's
     while `src/shared/` is locked). `quoted.ts`'s reader isn't used: SQLite
     stops at a NUL, and `[…]` has no doubling.
   - `grammar.ts`: `createSqliteGrammar()` (no modes; built once) gives the
-    `expression` root (one expression, the whole input) and the `expr` rule.
-    The statement roots (`statement`, `statements`) come with L4's first
-    statements, as MySQL's did. One precedence-climbing loop over `BP`, the
-    binding powers of `parse.y`'s `%left`/`%right` table (OR, AND, NOT,
+    `expression` root (one expression, the whole input), the `expr` rule, and
+    the statement roots: `statement` (one statement, an optional `;`, the
+    end) and `statements` (`;`-separated, empty ones skipped). Each statement
+    is read inside its own pending checks, which are raised before the next
+    statement is read (SQLite prepares one at a time). One
+    precedence-climbing loop over `BP`, the binding powers of `parse.y`'s `%left`/`%right` table (OR, AND, NOT,
     equality incl. IS/LIKE/BETWEEN/IN/ISNULL, comparison, bit, additive,
     multiplicative, `||`/`->`, COLLATE, prefix `- + ~`), hand-written so
     nesting costs few frames (1,000 levels of `(`, `-`, NOT and calls, and
@@ -246,13 +290,62 @@ internals and grammar-authoring gotchas.
     refused after a dot too (`t.order`); a string is a name part where
     `parse.y`'s `nm` takes one (`'t'.a`, `IN 't'`) and a type or collation
     word (`ids`). Subqueries, EXISTS and OVER are L5's.
+  - `tables.ts`: the DDL rules (`buildStatements`, given the expression rules
+    and the pending-check hook by `grammar.ts`) and their AST (`Stmt`). Names
+    are `parse.y`'s `nm` (the `column` list), types and collations `ids`, a
+    DEFAULT word `id`; IF right after CREATE TABLE / INDEX / VIRTUAL TABLE or
+    DROP TABLE / INDEX, and COLUMN right after ALTER TABLE … ADD / DROP /
+    RENAME / ALTER, start their clause. ALTER TABLE has eight forms, four of
+    them 3.55 only (DROP CONSTRAINT, ALTER [COLUMN] DROP NOT NULL and SET NOT
+    NULL, ADD [CONSTRAINT nm] CHECK). Column constraints come in any order
+    and repeat; `CONSTRAINT nm` is a constraint of its own; table constraints
+    may go without commas (kept as `noComma`), and a comma may come before
+    the first table option (`(a), STRICT`, kept as `optionsComma`). A
+    trailing bare GENERATED ALWAYS of the type before AS is the generated column's (`always`), else
+    it stays a type word, as `sqlite3AddColumn` trims it. Module arguments
+    are kept as written, split at top-level commas. CREATE TABLE … AS waits
+    for L5.
+
+    **Checks mirrored**, in SQLite's order and timing: as a constraint or list
+    item is reduced (pending checks): COLLATE or a direction in a column-name
+    list (`syntax error after column name "a"`), NULLS in a PRIMARY KEY or
+    UNIQUE list, a DEFAULT that isn't constant
+    (`sqlite3ExprIsConstantOrFunction`: no column, parameter or table, any
+    function call without FILTER, after SQLite's parse-time folds of `x IN
+    ()` and of an AND with an integer 0; RAISE parses, 3.39 takes it; the
+    boundary, agreed in review: L4 mirrors those two folds and no more of
+    SQLite's constant folder, so any further fold found later is accepted
+    as a `lax` row with a note and a follow-up, while what doesn't depend on
+    folding, columns, parameters, tables and FILTER, stays mirrored), DEFAULT and generated columns together, a bad storage word, a
+    second generated clause on one column, a column
+    REFERENCES of several columns, a FOREIGN KEY's column counts, an unknown
+    table option before a comma. **L4 mirrors the end-of-statement shape
+    rules** its statements raise, which L2 had left `invalid`: they depend on
+    the tokens alone and nothing defers them (they fire even when SQLite reads
+    its own schema). CREATE TABLE raises at most one, the first in
+    `sqlite3EndTable`'s order (STRICT column by column: `missing datatype` /
+    `unknown datatype for z.a: "<type as SQLite keeps it>"`; WITHOUT ROWID's
+    AUTOINCREMENT, then its PRIMARY KEY; generated columns only), and it
+    replaces an unknown last table option, whose check fired in the same
+    reduction (SQLite keeps the last message). ADD COLUMN's `Cannot add a
+    PRIMARY KEY / UNIQUE column` yields to the column's own checks
+    (`sqlite3AlterFinishAddColumn` returns once one is set). CREATE INDEX
+    refuses NULLS (before its table is looked up). Rules that come from name
+    resolution stay `invalid`. Precedent for L5 (`parameters are not allowed
+    in views`) and L6 (`trigger cannot use variables`): the same kind of rule,
+    for those slices to decide on the same test.
   - **Quotes are kept** (the `Expr` names' `quotes`, a call's or collation's
     `quote`): with DQS on (the default build, and 3.39 here) an unknown
     `"x"` falls back to the string `'x'` while `x`, `[x]` and `` `x` `` are
     errors, and a bare `true` is the constant where `"true"` is a column, so
     a parsed name prints in its own quote. A built name with none prints
     bare where its position takes the word, else double-quoted.
-  - `print/`: `createSqlitePrinter()` prints an expression (`expr`), keywords
+  - `print/`: `createSqlitePrinter()` prints an expression (`expr`), a
+    statement (`stmt`) and statements (`statements`, with `semicolons`:
+    `print/tables.ts` for the DDL: a table's elements one per line when it
+    doesn't fit, spellings kept: TEMP or TEMPORARY, COLUMN, a missing comma,
+    module arguments as written; a built DEFAULT that isn't a literal, a signed
+    literal or a word is parenthesised), keywords
     upper case, spellings as written (`==`/`=`, `!=`/`<>`, ISNULL/NOTNULL/NOT
     NULL, DISTINCT/ALL, ASC/DESC, number and parameter text). `levels.ts`
     holds each node's head (its top operator's binding power) and tail (how
@@ -283,9 +376,14 @@ internals and grammar-authoring gotchas.
     `NOT_BARE_ALIASES`, 70: those, the `JOIN_KW` words, INDEXED and
     LIKE/GLOB/REGEXP/MATCH, which after an expression are operators), so
     printed SQL reads back on 3.39 too. `JOIN_KW` (seven words) is a grammar
-    class, written by hand. Later slices add positions (table alias, function
-    name, pragma, collation, …) to `POSITIONS` in `oracle.test.ts`; a position
-    not yet recorded quotes on the strictest recorded list.
+    class, written by hand. L4 added the DDL positions: `head` (right after
+    CREATE TABLE and the like: the column list and IF), `altered` (right after
+    ALTER TABLE … ADD and the like: and COLUMN) and `default` (a DEFAULT
+    word: the column list and JOIN_KW, not NULL; the printer's set adds NULL
+    and CURRENT_* by hand, which the probe prepares as literals). Every other
+    DDL slot reads `column`, `type`, `collation` or `expr`. Later slices add
+    positions (table alias, pragma, …) to `POSITIONS` in `oracle.test.ts`; a
+    position not yet recorded quotes on the strictest recorded list.
 
   `test/sqlite/` holds its tests: `lexer.test.ts` (each case marked `//
   probed` was prepared on both engines), `lexer-cases.ts` (whole statements,
@@ -298,7 +396,14 @@ internals and grammar-authoring gotchas.
   `expression-corpus.ts`), `property.test.ts` (R1 over `arbitraries.ts`,
   which builds text from the binding powers by its own rules),
   `precedence-matrix.test.ts` (the matrix and span wrapper below, without an
-  engine); and the engine oracle:
+  engine); `tables.test.ts` (DDL trees, every check with its timing),
+  `tables-print.test.ts` (P1–P4 over `tables-corpus.ts`, the family golden
+  `test/stringify.sqlite.tables.golden.sql`; the statements' parity entries
+  are appended by `expression-print.test.ts`, the one writer of each parity
+  golden), `quoting.test.ts` (built names in every DDL position),
+  `schema-normalise.test.ts`, `property.test.ts`'s DDL R1 over
+  `table-arbitraries.ts`; the coverage battery `test/sqlite-coverage.ts`
+  (tables and indexes, virtual tables, ALTER/DROP); and the engine oracle:
   - **Engines.** SQLite 3.55.0 (`@sqlite.org/sqlite-wasm` 3.55.0-build1, DQS=0
     compiled in, `ENABLE_UNKNOWN_SQL_FUNCTION`, which acts only under
     `EXPLAIN`) and 3.39.3 (`sql.js` 1.8.0: DQS on, no FTS5, no error offset;
@@ -310,7 +415,8 @@ internals and grammar-authoring gotchas.
   - **`oracle.test.ts`** (`pnpm oracle:sqlite`; `--update` regenerates)
     prepares every row of `oracle-corpus.ts` on both engines against
     `fixtures/schema.sql` (`schema-floor.sql` for 3.39), statement by
-    statement, never stepping, and pins each engine's answer (class, message,
+    statement, never stepping (only the checks below run statements), and
+    pins each engine's answer (class, message,
     3.55's `sqlite3_error_offset` in UTF-8 bytes, which statement failed, how
     many were read) in `acceptance.golden.json`, and the keyword probes in
     `engine-lists.golden.json`. `expr` rows (`expression-rows.ts`) are sent
@@ -327,7 +433,25 @@ internals and grammar-authoring gotchas.
     engine can explain it (the others are counted), compiles as its text with
     every operand wrapped in parentheses by the parser's spans, and as its
     printed form; and generated constants (`arbitraries.ts`) evaluate as their
-    printed form. These are the only steps that run statements. It also
+    printed form. Check 3 (L4) runs every accepted `stmt` row
+    (`table-rows.ts`: the DDL, each check with its timing, a table of name
+    probes in every DDL slot) and its printed form (widths 80 and 1) in fresh
+    databases on the fixture schema and compares their schemas: every schema's
+    `sqlite_schema` rows, `pragma_table_list`, and per table and index
+    `pragma_table_xinfo` / `index_list` / `index_xinfo` / `foreign_key_list`,
+    types and defaults normalised (`schema-normalise.ts`), plus the bytecode of
+    probe queries over what no pragma shows (CHECK and generated expressions,
+    index expressions and WHEREs, each column's collation), and every stored
+    table and index statement must parse. A run-time error (an unknown module,
+    a STORED column added) must be the same for both forms. Conflict clauses,
+    constraint names and deferrability no pragma shows are held by P2. These
+    are the only steps that run statements. A row with `unprinted` (why) is
+    left out of the round trips and check 3: two STRICT types only 3.39
+    passes, by its text trim of a trailing `always` / `generated`, which reads
+    the spacing printing changes. A `stmt` row's `expect` follows
+    the union rule over the engines that didn't stop (`stopped`), and
+    `acceptance.test.ts` holds the parser's error to 3.55's message and
+    offset. It also
     prepares each `invalid` SELECT as a `CREATE TEMP VIEW` body, where
     neither engine resolves names, and fails if the message still fires.
     `acceptance.test.ts` holds the rows, their notes
@@ -350,9 +474,14 @@ internals and grammar-authoring gotchas.
     nothing, so the answer constrains nothing (`stopped:` note, and a DDL row
     may collide with a fixture name only then); `invalid`, raised by the final
     action or later (resolution, codegen), so the parser accepts, including
-    end-of-statement shape rules (`PRIMARY KEY missing`, `missing datatype`,
-    `parameters are not allowed in views`, marked `shape` there: mirroring one
-    would be a deliberate strictness, for the slice that parses it to decide);
+    end-of-statement shape rules not mirrored yet (`parameters are not allowed
+    in views`, `trigger cannot use variables`, marked `shape` there: for the
+    slice that parses each to decide, with L4's as precedent); L4 widened
+    `check` to the end-of-statement rules the tokens alone decide and nothing
+    defers, in their own statement kind only (`create_table`: STRICT types,
+    WITHOUT ROWID's key and AUTOINCREMENT, generated columns only;
+    `alter_add_column`: a PRIMARY KEY or UNIQUE column; `create_index`:
+    NULLS);
     and `limit`, a size limit, runtime or fixed (`lax: limit` note: the parser
     doesn't mirror it). A message can change class by statement kind (`no
     such table` is `stopped` in CREATE TRIGGER, `invalid` elsewhere), by
@@ -436,23 +565,58 @@ internals and grammar-authoring gotchas.
     such a word, and `diagnose` recovers at `;` and at that word (the roots'
     own loop, since core's `repeat` would skip a sync point it stops on). T3
     reads SELECT with its select list only; T5 adds the other clauses as
-    optional fields of the same node. Not parsed yet, each croaking "… not
-    supported yet" where it starts: windows (OVER), WITHIN GROUP, IGNORE /
-    RESPECT NULLS, JSON_OBJECT / JSON_ARRAY, ODBC escapes, CONTAINS and
-    FREETEXT, `::` calls and member access after a non-name value (T3b), and
-    subqueries (T5).
-  - For T3b (the expression forms T3a leaves): each croak above marks where
-    its form starts. Rows for those forms enter `expression-rows.ts` with
-    T3b (the union rule holds every parsed row to the parser), and a form
-    only 2022 reads joins `only2022` in `oracle.test.ts`. Member access after
-    a value must keep `(1).x` and `($1).x` parenthesised (the lexer reads `1.`
-    and `$1.` as numbers), and decide `TRIM(leading.x FROM y)`, which T3a
-    reads as the side LEADING with `.x` as its characters.
+    optional fields of the same node. Subqueries croak "subqueries are not
+    supported yet" where they start (T5).
+  - The rest of the expressions (T3b), each as both servers read it:
+    - **Windows:** OVER follows a one-part call that isn't reserved (star
+      calls too), a qualified call (a user-defined aggregate: no ORDER BY,
+      so no frame) and NEXT VALUE FOR; `OVER w` and `OVER (w …)` name a
+      window (2022), and in parentheses `partition` before BY and `rows` /
+      `range` before a bound start clauses, not names. A frame needs ORDER
+      BY or a window name (the servers' 10756 after PARTITION BY alone is a
+      check the parser makes); its offset is an unsigned integer token up to
+      2147483647. WITHIN GROUP follows a one-part call without `*`,
+      DISTINCT or ALL; IGNORE / RESPECT NULLS (2022) follow a one-part call
+      or its WITHIN GROUP and need OVER after them. `within`, `ignore` and
+      `respect` stay aliases where their clause doesn't follow.
+    - **JSON_OBJECT / JSON_ARRAY** (2022): `key: value` pairs, `NULL | ABSENT
+      ON NULL` after the last item with no comma. A key of more than one
+      token whose last token is a bare word touching its `:` is refused (the
+      servers lex `word:` as a label); the printer spaces every key that
+      isn't a literal (`key : value`).
+    - **ODBC escapes:** `{d | t | ts | guid 'value'}` and `{fn call}`, the
+      call one bare word: any non-reserved name with scalar arguments
+      (EXTRACT with its unit list), or one of the reserved words the servers
+      take there (`ODBC_RESERVED`, and CONVERT with an ODBC type word).
+      Another escape word is refused (155 on the servers); `{oj}` is FROM's.
+    - **CONTAINS / FREETEXT:** a condition-kind primary: columns (a name, a
+      `$` pseudocolumn, `*`, `t.*`, a parenthesised list, or PROPERTY), the
+      search a string or a lone variable, and `LANGUAGE` an integer, a
+      string, a binary or a lone variable. An undeclared variable's 137 hides
+      syntax errors after it, so oracle rows declare their variables.
+    - **Members, methods and statics:** every primary but a bare name (whose
+      dots `dottedParts` reads) and a bare `$` pseudocolumn takes `.member`
+      and `.method(args)`, parenthesised ones included (`(a).x`); `::` follows
+      only a name of one or two parts (empty parts count), once. The printer
+      parenthesises a member's object that is a name, a number, money, a `$`
+      pseudocolumn, NEXT VALUE FOR, or below the primary level (`(1).x`,
+      `($1).x`: the lexer reads `1.` and `$1.` as numbers).
+    - **TRIM's side word** is the side only where a FROM follows at TRIM's
+      depth and no `::`, dotted call or dotted `$` word follows it
+      (`TRIM(leading.x FROM y)` is the side with `.x`, as 2022 reads it;
+      `TRIM(leading.x)`, `TRIM(leading.f(1) FROM y)`, `TRIM(leading::x FROM
+      y)` and `TRIM(leading.$IDENTITY FROM y)` are 2019's column, call,
+      static and qualified `$` pseudocolumn). The printer brackets the first
+      part of a leading name, qualified call, static type, `$` pseudocolumn
+      qualifier or `$PARTITION` database spelled as a side word, parenthesises
+      a one-part call so spelled, and parenthesises a side's characters that
+      start with an empty-qualified `$` word (`TRIM(LEADING (.x.$IDENTITY)
+      FROM y)`).
   - `tables.ts`: CREATE TABLE, ALTER TABLE and CREATE INDEX (T4), as
     `tableRules({ scalar, condition, dataType })` closing over one grammar
     instance (`buildGrammar` passes T3a's scalar layers without
     `expression`'s trailing check, so `DEFAULT 0 NOT NULL` stops before NOT;
-    a follow-up folds that stop into the expression layer once T3b merges).
+    a follow-up folds that stop into the expression layer).
     What both servers answered, each a row of `test/sqlserver/table-rows.ts`:
     a column's attributes are an ordered head (COLLATE; FILESTREAM and
     SPARSE in either order; then one of MASKED, ENCRYPTED and GENERATED
@@ -470,8 +634,9 @@ internals and grammar-authoring gotchas.
     and checked by name and value; index and key options are read by shape
     (a bare word, or a plain number with MINUTES), the servers checking the
     name (155); the legacy WITH without parentheses differs by place (a key
-    takes `FILLFACTOR = n` alone, an inline index none, CREATE INDEX a list
-    of `name [= number]`) and folds into the list. The parser makes some of
+    takes `FILLFACTOR = n` alone, an inline index none, CREATE INDEX
+    `FILLFACTOR = n` and five bare names, any other being 153) and folds
+    into the list. The parser makes some of
     the servers' checks (`parserCheck` rows: 117, 142, 152, 173, 193, 319,
     4145, and a few more), and leaves the rest to them as `invalid`.
     Graph tables, FileTables, XML / spatial / full-text indexes, SWITCH,
@@ -556,7 +721,9 @@ internals and grammar-authoring gotchas.
   is under SET SHOWPLAN_XML ON): every accepted `expr` and `cond` row, and
   every accepted `stmt` row that is a SELECT,
   that binds only `a`, `b`, `c`, `s`, `d` (a derived table binds them) and
-  calls nothing volatile, the round-trip sources and generated expressions
+  calls nothing volatile (ODBC's NOW, CURDATE, CURTIME and CURRENT_* calls and `{t …}`
+  included; full-text predicates and named windows aren't evaluated), the
+  round-trip sources and generated expressions
   give the same value as their printed form (serialised on the server with
   FOR JSON, which keeps decimals, offsets and binary exactly; the client
   would not), the same type (`sys.dm_exec_describe_first_result_set`) and the
@@ -568,8 +735,8 @@ internals and grammar-authoring gotchas.
   alone. Every round-trip source and its printed form also get the same
   PARSEONLY answer. A source is asked, and evaluated, only of the servers
   that read it as its tree does: 2022-only forms (`only2022`) of 2022, and
-  2019's readings of a bare TRIM side word as a column or a call
-  (`only2019`) of 2019. A test marked `// oracle: <note>`
+  2019's readings of a bare TRIM side word as a column, a call or a static
+  type (`only2019`) of 2019. A test marked `// oracle: <note>`
   is confirmed by the row with that note; `// T0b: <fact>` marks what the plan's spike answered where no row
   can confirm it yet (sqlcmd's GO rules); `// server-check` marks a form
   stated without a server answer. The catalog-snapshot test creates every

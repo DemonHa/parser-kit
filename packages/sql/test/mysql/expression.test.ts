@@ -285,6 +285,42 @@ describe("names, variables and parameters", () => {
       ),
     );
   });
+
+  it("read a system variable's scope and parts as the servers do", () => {
+    const sys = (name: string, scope?: string) => ({ kind: "sysVar", ...(scope && { scope }), name });
+    // A name backticked right after `@@` is one name, never a scope (1193 on both servers).
+    // oracle: check: unknown variable (1193): variables: a backticked name holding a scope word is no scope
+    expect(tree("@@`global.sql_mode`")).toEqual(sys("global.sql_mode"));
+    expect(tree("@@global.`sql_mode`")).toEqual(sys("sql_mode", "global"));
+    // oracle: check: unknown variable (1193): variables: a backticked part, then a component
+    expect(tree("@@global.`a`.b")).toEqual(sys("a.b", "global"));
+    expect(tree("@@global.`a.b`")).toEqual(sys("a.b", "global"));
+    expect(tree("@@`x`.y")).toEqual(sys("x.y"));
+    expect(tree("@@global. sql_mode")).toEqual(sys("sql_mode", "global"));
+    // A space before the dot too, after a scope or a bare part.
+    // oracle: variables: a space before the scope's dot
+    expect(tree("@@global .sql_mode")).toEqual(sys("sql_mode", "global"));
+    // oracle: check: unknown variable (1193): variables: a space before a component's dot
+    expect(tree("@@sql_mode .x")).toEqual(sys("sql_mode.x"));
+    fails("@@global .local .x", /Expected a variable name/);
+    // At most two parts after the scope, and GLOBAL, SESSION or LOCAL never first of two.
+    // oracle: variables: a scope word first of two parts after a scope
+    fails("@@global.local.x", /Expected a variable name/);
+    fails("@@global.`local`.x", /Expected a variable name/);
+    fails("@@`global`.x", /Expected a variable name/);
+    fails("@@x.y.z", /Expected a variable name/);
+    fails("@@`x`.`y`.z", /Expected a variable name/);
+    // oracle: variables: a bare scope is no variable
+    fails("@@global", /Expected a variable name/);
+    expect(tree("@@global.global")).toEqual(sys("global", "global"));
+    fails("@@local", /Expected a variable name/);
+    // In an expression only GLOBAL, SESSION and LOCAL are scopes: `@@persist.x` names the variable
+    // `persist.x` (1193 on both servers), and `@@persist` is a name (SET reads all five as scopes).
+    // oracle: check: unknown variable (1193): variables: PERSIST is no scope in an expression
+    expect(tree("@@persist.sql_mode")).toEqual(sys("persist.sql_mode"));
+    expect(tree("@@persist_only")).toEqual(sys("persist_only"));
+    fails("@@persist.a.b", /Expected a variable name/);
+  });
 });
 
 describe("calls and keyword forms", () => {

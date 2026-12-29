@@ -28,11 +28,15 @@
 // `createSqlserverGrammar(modes)` builds one grammar per QUOTED_IDENTIFIER
 // setting, memoised by mode.
 //
-// Not parsed yet (T3b): windows (OVER), WITHIN GROUP, IGNORE / RESPECT NULLS,
-// JSON_OBJECT / JSON_ARRAY, ODBC escapes, full-text predicates, `::` calls and
-// member access after a non-name primary. Subqueries come with SELECT (T5).
-// Each croaks "… not supported yet" where it starts. CREATE TABLE, ALTER TABLE
-// and CREATE INDEX (T4) are tables.ts's, on these layers.
+// Every primary that isn't a bare name or `$` pseudocolumn takes member and
+// method access (`(1).x`, `f(1).g(2)`), and a name of one or two parts takes
+// `::` static members (`geography::Point(…)`). Calls take WITHIN GROUP,
+// IGNORE / RESPECT NULLS and OVER where the servers read them. JSON_OBJECT /
+// JSON_ARRAY, ODBC escapes (`{fn …}`, `{d '…'}`) and CONTAINS / FREETEXT (a
+// condition) have forms of their own. Subqueries come with SELECT (T5) and
+// croak "subqueries are not supported yet" where they start.
+// CREATE TABLE, ALTER TABLE and CREATE INDEX (T4) are tables.ts's, on these
+// layers.
 
 import {
   custom,
@@ -75,6 +79,50 @@ export interface DataType {
   span: Span;
 }
 
+/** An ORDER BY item of a window or a WITHIN GROUP. */
+export interface OrderItem {
+  expr: Expr;
+  direction?: "asc" | "desc";
+}
+
+/** One end of a window frame: UNBOUNDED, CURRENT ROW, or `n` rows or values away. */
+export interface FrameBound {
+  bound: "unbounded" | "current" | "offset";
+  /** PRECEDING or FOLLOWING (absent for CURRENT ROW). */
+  direction?: "preceding" | "following";
+  /** The unsigned integer, as written, for an `offset` bound. */
+  offset?: string;
+}
+
+/** `ROWS | RANGE start` or `ROWS | RANGE BETWEEN start AND end`. */
+export interface Frame {
+  unit: "rows" | "range";
+  start: FrameBound;
+  /** Present for BETWEEN. */
+  end?: FrameBound;
+}
+
+/** A call's OVER: `OVER w` (a window with only `name`) or `OVER ( … )`. */
+export interface Window {
+  kind: "window";
+  /** A named window (SQL Server 2022), alone or before the clauses. */
+  name?: string;
+  partitionBy?: Expr[];
+  orderBy?: OrderItem[];
+  frame?: Frame;
+  span: Span;
+}
+
+/** CONTAINS' and FREETEXT's columns: `*` or `t.*`, a list of columns (one, or several in parentheses), or PROPERTY. */
+export type FulltextColumns =
+  | { star: string[] }
+  | { list: Expr[] }
+  | {
+      /** The property's name, a string. */
+      property: Expr;
+      column: string[];
+    };
+
 /** The comparison operators, as the tree keeps them (`!=` apart from `<>`, as written). */
 export const COMPARISONS = ["=", "<>", "!=", "<", ">", "<=", ">=", "!<", "!>"] as const;
 export type Comparison = (typeof COMPARISONS)[number];
@@ -111,7 +159,46 @@ export type Expr =
    * call on the servers), or a qualified name. `star` is `COUNT(*)` and its
    * kin; `quantifier` is DISTINCT or ALL before the arguments.
    */
-  | { kind: "call"; name: string[]; args: Expr[]; quantifier?: "distinct" | "all"; star?: true; span: Span }
+  | {
+      kind: "call";
+      name: string[];
+      args: Expr[];
+      quantifier?: "distinct" | "all";
+      star?: true;
+      /** `WITHIN GROUP (ORDER BY …)`, after a one-part call. */
+      withinGroup?: OrderItem[];
+      /** IGNORE NULLS or RESPECT NULLS (SQL Server 2022), before OVER. */
+      nulls?: "ignore" | "respect";
+      over?: Window;
+      span: Span;
+    }
+  /** `object.name`: a member of a value that isn't a bare name (`(1).x`, `@x.y`). */
+  | { kind: "member"; object: Expr; name: string; span: Span }
+  /** `object.name(args)`: a method of a value that isn't a bare name (`CAST(x AS xml).value(…)`). */
+  | { kind: "method"; object: Expr; name: string; args: Expr[]; span: Span }
+  /** `type::name` or `type::name(args)`: a static member of a type of one or two parts. */
+  | { kind: "static"; type: string[]; name: string; args?: Expr[]; span: Span }
+  /** `JSON_OBJECT(key: value, … [NULL | ABSENT ON NULL])` (SQL Server 2022). */
+  | { kind: "jsonObject"; pairs: { key: Expr; value: Expr }[]; onNull?: "null" | "absent"; span: Span }
+  /** `JSON_ARRAY(value, … [NULL | ABSENT ON NULL])` (SQL Server 2022). */
+  | { kind: "jsonArray"; items: Expr[]; onNull?: "null" | "absent"; span: Span }
+  /** `{d '…'}`, `{t '…'}`, `{ts '…'}`, `{guid '…'}`. */
+  | { kind: "odbcLiteral"; type: "d" | "t" | "ts" | "guid"; value: string; national?: true; span: Span }
+  /**
+   * `{fn name(args)}`, or `{fn CURRENT_TIMESTAMP}` with no parentheses (`args`
+   * absent). ODBC's CONVERT keeps its type word in `type` (`CONVERT(x,
+   * SQL_VARCHAR)`), EXTRACT its unit in `unit` (`EXTRACT(YEAR FROM x)`).
+   */
+  | { kind: "odbcCall"; name: string; args?: Expr[]; type?: string; unit?: string; span: Span }
+  /** `CONTAINS | FREETEXT (columns, search [, LANGUAGE term])`: a condition. */
+  | {
+      kind: "fulltext";
+      predicate: "contains" | "freetext";
+      columns: FulltextColumns;
+      search: Expr;
+      language?: Expr;
+      span: Span;
+    }
   /** CURRENT_TIMESTAMP, CURRENT_USER, SESSION_USER, SYSTEM_USER, USER: no parentheses. */
   | { kind: "niladic"; name: string; span: Span }
   | { kind: "case"; operand?: Expr; whens: { when: Expr; result: Expr }[]; else?: Expr; span: Span }
@@ -119,7 +206,7 @@ export type Expr =
   | { kind: "cast"; expr: Expr; type: DataType; try?: true; span: Span }
   | { kind: "convert"; type: DataType; expr: Expr; style?: Expr; try?: true; span: Span }
   | { kind: "parse"; expr: Expr; type: DataType; culture?: Expr; try?: true; span: Span }
-  | { kind: "nextValue"; sequence: string[]; span: Span }
+  | { kind: "nextValue"; sequence: string[]; over?: Window; span: Span }
   /**
    * TRIM: `TRIM(x)`, `TRIM(chars FROM x)` and 2022's `TRIM(LEADING | TRAILING |
    * BOTH chars FROM x)`. A word LEADING, TRAILING or BOTH with no characters
@@ -200,13 +287,49 @@ const TYPE_WORDS: readonly string[][] = [
 /** Types whose length can't be `max` (error 156 on both servers). */
 const NO_MAX: ReadonlySet<string> = new Set(["char", "character", "nchar", "binary", "decimal", "numeric", "dec"]);
 
-/** The calls T3a doesn't parse yet, by lower-case one-part name. */
-const PENDING_CALLS: Readonly<Record<string, string>> = {
-  json_object: "JSON_OBJECT",
-  json_array: "JSON_ARRAY",
-  contains: "CONTAINS",
-  freetext: "FREETEXT",
+/** The largest window frame offset the servers read (2147483648 is error 102). */
+const MAX_FRAME_OFFSET = 2147483647;
+
+/** The ODBC literal escapes' type words. */
+const ODBC_LITERALS: ReadonlySet<string> = new Set(["d", "t", "ts", "guid"]);
+
+/**
+ * The reserved words `{fn …}` calls, each with the argument counts it takes
+ * (fewer or more are 102 on the servers, or a count check the parser makes);
+ * `bare` when it also stands with no parentheses. CONVERT has a form of its own.
+ */
+const ODBC_RESERVED: Readonly<Record<string, { min: number; max: number; bare?: true }>> = {
+  current_time: { min: 0, max: 1, bare: true },
+  current_timestamp: { min: 0, max: 1, bare: true },
+  current_date: { min: 0, max: 0 },
+  database: { min: 0, max: 0 },
+  user: { min: 0, max: 0 },
+  insert: { min: 1, max: Number.POSITIVE_INFINITY },
+  left: { min: 1, max: Number.POSITIVE_INFINITY },
+  right: { min: 1, max: Number.POSITIVE_INFINITY },
+  truncate: { min: 2, max: 2 },
 };
+
+/** The units ODBC's EXTRACT takes, lower case: six datepart names and their abbreviations. */
+const ODBC_EXTRACT_UNITS: ReadonlySet<string> = new Set([
+  "year",
+  "yy",
+  "yyyy",
+  "month",
+  "mm",
+  "m",
+  "day",
+  "dd",
+  "d",
+  "hour",
+  "hh",
+  "minute",
+  "mi",
+  "n",
+  "second",
+  "ss",
+  "s",
+]);
 
 // --- tokens ---
 
@@ -247,7 +370,6 @@ const readName = (ctx: Ctx, what = "a name"): string => {
 const refuse = (message: string, span: Span): never => {
   throw new ParseError(message, span.start, span.end);
 };
-const pending = (ctx: Ctx, what: string): never => ctx.croak(`${what} not supported yet`);
 const pendingSubquery = (ctx: Ctx): never => ctx.croak("subqueries are not supported yet");
 
 // --- scalars and conditions ---
@@ -266,6 +388,7 @@ export const isCondition = (e: Expr): boolean => {
     case "like":
     case "isNull":
     case "distinctFrom":
+    case "fulltext":
       return true;
     default:
       return false;
@@ -436,11 +559,29 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
   /** Level 9 and its postfixes, then COLLATE (level 8). */
   const postfix = (ctx: Ctx): Expr => {
     const start = ctx.position();
+    const opened = isPunc(ctx.peek(), "(");
     let e = primary(ctx);
-    // After a name every dot is read; a dot here follows a value or a call.
-    const tok = ctx.peek();
-    if (isPunc(tok, ".")) pending(ctx, "member access after a value is");
-    if (isOp(tok, "::")) pending(ctx, "`::` calls are");
+    // A bare name read every dot after it, and a `$` pseudocolumn takes none
+    // (`$IDENTITY.x` is 102); any other value takes members and methods,
+    // parenthesised ones included (`(a).x`, `($IDENTITY).x`).
+    if (opened || (e.kind !== "name" && e.kind !== "dollar")) {
+      for (;;) {
+        if (isPunc(ctx.peek(), ".")) {
+          if (isCondition(e)) refuse(NOT_A_VALUE, e.span);
+          ctx.next();
+          const name = readName(ctx, "a member name");
+          if (isPunc(ctx.peek(), "(")) {
+            const args = callArguments(ctx);
+            e = { kind: "method", object: e, name, args, span: ctx.spanFrom(start) };
+          } else {
+            e = { kind: "member", object: e, name, span: ctx.spanFrom(start) };
+          }
+          continue;
+        }
+        if (isOp(ctx.peek(), "::")) ctx.croak("`::` follows only a type name of one or two parts");
+        break;
+      }
+    }
     if (isWord(ctx.peek(), "collate")) {
       scalarOnly(e);
       ctx.next();
@@ -681,7 +822,7 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
         return dollar(ctx, start);
       case "punc":
         if (tok.value === "(") return parenthesised(ctx);
-        if (tok.value === "{") return pending(ctx, "ODBC escapes are");
+        if (tok.value === "{") return odbcEscape(ctx, start);
         if (tok.value === ".") return nameOrCall(ctx, start);
         break;
       case "qident":
@@ -734,6 +875,7 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     if (isPunc(ctx.peek(), ".") && isOp(ctx.peekAhead(1), "*")) {
       return ctx.croak("`qualifier.*` stands only in a select list or COUNT(*)");
     }
+    if (isOp(ctx.peek(), "::")) return staticMember(ctx, parts, start);
     if (isPunc(ctx.peek(), "(")) {
       if (parts.length === 1 && first.type === "qident") {
         ctx.croak("A quoted one-part name can't be called (only a bare one or a qualified one)");
@@ -744,14 +886,35 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     return { kind: "name", parts, span: ctx.spanFrom(start) };
   };
 
+  /** `type::name[(args)]`, the cursor on `::`. */
+  const staticMember = (ctx: Ctx, type: string[], start: Pos): Expr => {
+    if (type.length > 2) {
+      // Error 117 on the servers (a check, made here): too many prefixes.
+      ctx.croak("A type name before `::` has at most 2 parts", start, ctx.position());
+    }
+    ctx.next();
+    const name = readName(ctx, "a member name");
+    const args = isPunc(ctx.peek(), "(") ? callArguments(ctx) : undefined;
+    return { kind: "static", type, name, ...(args !== undefined && { args }), span: ctx.spanFrom(start) };
+  };
+
+  /** A method's or static's arguments, `( [expr, …] )`, the cursor on `(`: no `*`, no DISTINCT. */
+  const callArguments = (ctx: Ctx): Expr[] => {
+    ctx.next();
+    const args = isPunc(ctx.peek(), ")") ? [] : exprList(ctx);
+    expectPunc(ctx, ")");
+    return args;
+  };
+
   /** A plain call's arguments, the cursor on `(`. */
   const call = (ctx: Ctx, name: string[], start: Pos): Expr => {
     ctx.next();
     const one = name.length === 1 ? name[0]!.toLowerCase() : undefined;
-    const node: { kind: "call"; name: string[]; args: Expr[]; quantifier?: "distinct" | "all"; star?: true } = {
+    const node: Extract<Expr, { kind: "call" }> = {
       kind: "call",
       name,
       args: [],
+      span: undefined as unknown as Span,
     };
     if (isOp(ctx.peek(), "*") && one !== undefined && STAR_CALLS.has(one)) {
       ctx.next();
@@ -764,17 +927,127 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     if (one === "coalesce" && node.args.length < 2)
       ctx.croak("COALESCE takes at least 2 arguments", start, ctx.position());
     if (one === "nullif" && node.args.length !== 2) ctx.croak("NULLIF takes 2 arguments", start, ctx.position());
-    afterCall(ctx);
-    return { ...node, span: ctx.spanFrom(start) };
+    // The reserved calls (COALESCE, NULLIF, LEFT, RIGHT) take none of what follows (156 / 102).
+    const plain = one !== undefined && !RESERVED_CALLS.has(one);
+    if (
+      plain &&
+      !node.star &&
+      node.quantifier === undefined &&
+      isWord(ctx.peek(), "within") &&
+      isWord(ctx.peekAhead(1), "group")
+    ) {
+      ctx.next();
+      ctx.next();
+      expectPunc(ctx, "(");
+      node.withinGroup = orderBy(ctx);
+      expectPunc(ctx, ")");
+    }
+    if (plain && isWord(ctx.peek(), "ignore", "respect") && isWord(ctx.peekAhead(1), "nulls")) {
+      node.nulls = ctx.next()!.value as "ignore" | "respect";
+      ctx.next();
+      // Only before OVER (156 on SQL Server 2022 without it).
+      if (!isWord(ctx.peek(), "over")) expected(ctx, "OVER");
+    }
+    // A qualified call (a user-defined aggregate) takes a window with no ORDER BY.
+    if ((plain || one === undefined) && isWord(ctx.peek(), "over")) node.over = windowClause(ctx, one === undefined);
+    const { span: _, ...rest } = node;
+    return { ...rest, span: ctx.spanFrom(start) } as Expr;
   };
 
-  /** What T3a doesn't read after a call yet. */
-  const afterCall = (ctx: Ctx): void => {
+  /** `ORDER BY item [ASC | DESC], …`, the cursor on ORDER. */
+  const orderBy = (ctx: Ctx): OrderItem[] => {
+    expectWord(ctx, "order");
+    expectWord(ctx, "by");
+    const items: OrderItem[] = [];
+    do {
+      const expr = expression(ctx);
+      const direction = isWord(ctx.peek(), "asc", "desc") ? (ctx.next()!.value as "asc" | "desc") : undefined;
+      items.push({ expr, ...(direction !== undefined && { direction }) });
+    } while (eatPunc(ctx, ","));
+    return items;
+  };
+
+  /** Whether a token may start a frame bound (after ROWS or RANGE). */
+  const startsBound = (tok: Tok | null): boolean =>
+    isWord(tok, "unbounded", "current", "between") || tok?.type === "number";
+
+  /** `OVER name` or `OVER ( [name] [PARTITION BY …] [ORDER BY … [frame]] )`, the cursor on OVER. */
+  const windowClause = (ctx: Ctx, qualified: boolean): Window => {
+    const start = ctx.position();
+    ctx.next();
+    if (!isPunc(ctx.peek(), "(")) {
+      const name = readName(ctx, "a window name or `(`");
+      return { kind: "window", name, span: ctx.spanFrom(start) };
+    }
+    ctx.next();
+    const window: Omit<Window, "span"> = { kind: "window" };
     const tok = ctx.peek();
-    if (isWord(tok, "over")) pending(ctx, "windows (OVER) are");
-    if (isWord(tok, "within") && isWord(ctx.peekAhead(1), "group")) pending(ctx, "WITHIN GROUP is");
-    if (isWord(tok, "ignore", "respect") && isWord(ctx.peekAhead(1), "nulls"))
-      pending(ctx, "IGNORE NULLS and RESPECT NULLS are");
+    // A name first, unless it starts a clause: `partition` before BY, `rows` or `range` before a bound.
+    if (
+      isNameToken(tok) &&
+      !(isWord(tok, "partition") && isWord(ctx.peekAhead(1), "by")) &&
+      !(isWord(tok, "rows", "range") && startsBound(ctx.peekAhead(1)))
+    ) {
+      window.name = nameText(ctx.next()!);
+      if (isPunc(ctx.peek(), ")")) expected(ctx, "PARTITION BY, ORDER BY, ROWS or RANGE");
+    }
+    if (isWord(ctx.peek(), "partition") && isWord(ctx.peekAhead(1), "by")) {
+      ctx.next();
+      ctx.next();
+      window.partitionBy = exprList(ctx);
+    }
+    if (isWord(ctx.peek(), "order")) {
+      // 156 on the servers: a user-defined aggregate's window has no ORDER BY.
+      if (qualified) ctx.croak("A qualified call's window takes no ORDER BY");
+      window.orderBy = orderBy(ctx);
+    }
+    if (isWord(ctx.peek(), "rows", "range")) {
+      if (qualified) ctx.croak("A qualified call's window takes no frame");
+      // 10756 on the servers after PARTITION BY alone (a check, made here); 102 when it comes first.
+      if (window.orderBy === undefined && window.name === undefined) ctx.croak("A window frame needs ORDER BY");
+      window.frame = frame(ctx);
+    }
+    expectPunc(ctx, ")");
+    return { ...window, span: ctx.spanFrom(start) };
+  };
+
+  /** `ROWS | RANGE bound` or `ROWS | RANGE BETWEEN bound AND bound`, the cursor on ROWS or RANGE. */
+  const frame = (ctx: Ctx): Frame => {
+    const unit = ctx.next()!.value as "rows" | "range";
+    if (!eatWord(ctx, "between")) {
+      const start = frameBound(ctx);
+      if (start.bound === "unbounded" && start.direction === "following")
+        ctx.croak("A frame can't start UNBOUNDED FOLLOWING");
+      return { unit, start };
+    }
+    const start = frameBound(ctx);
+    if (start.bound === "unbounded" && start.direction === "following")
+      ctx.croak("A frame can't start UNBOUNDED FOLLOWING");
+    expectWord(ctx, "and");
+    const end = frameBound(ctx);
+    if (end.bound === "unbounded" && end.direction === "preceding") ctx.croak("A frame can't end UNBOUNDED PRECEDING");
+    return { unit, start, end };
+  };
+
+  const frameBound = (ctx: Ctx): FrameBound => {
+    if (eatWord(ctx, "current")) {
+      expectWord(ctx, "row");
+      return { bound: "current" };
+    }
+    let offset: string | undefined;
+    if (eatWord(ctx, "unbounded")) offset = undefined;
+    else {
+      const tok = ctx.peek();
+      if (tok?.type !== "number" || !/^\d+$/.test(tok.value) || Number(tok.value) > MAX_FRAME_OFFSET) {
+        return expected(ctx, "UNBOUNDED, CURRENT ROW or an unsigned integer");
+      }
+      offset = ctx.next()!.value;
+    }
+    const direction = isWord(ctx.peek(), "preceding", "following") ? ctx.next()!.value : undefined;
+    if (direction === undefined) return expected(ctx, "PRECEDING or FOLLOWING");
+    return offset === undefined
+      ? { bound: "unbounded", direction: direction as "preceding" | "following" }
+      : { bound: "offset", direction: direction as "preceding" | "following", offset };
   };
 
   /** An atom that starts with a word. */
@@ -812,7 +1085,8 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
       case "exists":
         return pendingSubquery(ctx);
     }
-    if (opens && PENDING_CALLS[word] !== undefined) return pending(ctx, `${PENDING_CALLS[word]} is`);
+    if (opens && (word === "json_object" || word === "json_array")) return jsonExpr(ctx, start);
+    if (opens && (word === "contains" || word === "freetext")) return fulltextExpr(ctx, start);
     if (NILADIC.has(word)) {
       if (opens) ctx.croak(`${word.toUpperCase()} takes no parentheses`, next!.position.start, next!.position.end);
       ctx.next();
@@ -942,9 +1216,14 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
       // cheap). Elsewhere it is the side form, whose own error stands.
       // A parenthesis that is empty or holds a top-level comma is a call's arguments
       // (`TRIM(LEADING(1, 2) FROM x)`), never the side's one expression.
+      // A dot after it is a column (`TRIM(leading.x)`, 2019) unless a FROM follows (2022's side
+      // with `.x`), and a dotted call (`TRIM(leading.f(1) FROM y)`, 2019 only) is never the side.
       const next = ctx.peekAhead(1);
-      const ambiguous = isOp(next, "-", "+") || isPunc(next, "(");
-      if (!ambiguous || (fromFollows(ctx) && !(isPunc(next, "(") && argumentList(ctx)))) {
+      const ambiguous = isOp(next, "-", "+") || isPunc(next, "(") || isPunc(next, ".");
+      if (
+        !(isPunc(next, ".") && dottedCall(ctx)) &&
+        (!ambiguous || (fromFollows(ctx) && !(isPunc(next, "(") && argumentList(ctx))))
+      ) {
         const { span: _, ...node } = trimSide.parse(ctx) as Extract<Expr, { kind: "trim" }>;
         return { ...node, span: ctx.spanFrom(start) };
       }
@@ -977,6 +1256,21 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
         depth--;
       } else if (depth === 0 && isWord(tok, "from")) return true;
     }
+  };
+
+  /**
+   * Whether TRIM's side word starts a dotted name that ends in `(` (a
+   * qualified call) or in a `$` word (`leading.$IDENTITY`, error 1004 on
+   * SQL Server 2022): forms only 2019's column reading takes.
+   */
+  const dottedCall = (ctx: Ctx): boolean => {
+    let i = 1;
+    while (isPunc(ctx.peekAhead(i), ".")) {
+      i++;
+      if (ctx.peekAhead(i)?.type === "dollar") return true;
+      if (isNameToken(ctx.peekAhead(i))) i++;
+    }
+    return isPunc(ctx.peekAhead(i), "(");
   };
 
   /** Whether the parenthesis after TRIM's side word is empty or holds a comma at its own depth. */
@@ -1013,8 +1307,251 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     ctx.next();
     ctx.next();
     const sequence = objectName(ctx, 3, "a sequence name");
-    if (isWord(ctx.peek(), "over")) pending(ctx, "NEXT VALUE FOR … OVER is");
-    return { kind: "nextValue", sequence, span: ctx.spanFrom(start) };
+    const over = isWord(ctx.peek(), "over") ? windowClause(ctx, false) : undefined;
+    return { kind: "nextValue", sequence, ...(over !== undefined && { over }), span: ctx.spanFrom(start) };
+  };
+
+  // --- JSON (SQL Server 2022) ---
+
+  /** Whether `NULL ON NULL` or `ABSENT ON NULL` starts at the cursor. */
+  const onNullAhead = (ctx: Ctx): boolean =>
+    isWord(ctx.peek(), "null", "absent") && isWord(ctx.peekAhead(1), "on") && isWord(ctx.peekAhead(2), "null");
+  const onNull = (ctx: Ctx): "null" | "absent" => {
+    const value = ctx.next()!.value as "null" | "absent";
+    ctx.next();
+    ctx.next();
+    return value;
+  };
+
+  /**
+   * A JSON_OBJECT key: any scalar. A key of more than one token whose last
+   * token is a bare word touching the `:` is refused: the servers read
+   * `word:` as a label (`a.b:1` is 102, `a.b :1` and `a:1` parse).
+   */
+  const jsonKey = (ctx: Ctx): Expr => {
+    let last: Tok | null = null;
+    let count = 0;
+    const tracked = new Proxy(ctx, {
+      get(target, property) {
+        if (property === "next")
+          return () => {
+            last = target.next();
+            count++;
+            return last;
+          };
+        const value = Reflect.get(target, property);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+    const key = expression(tracked);
+    const colon = ctx.peek();
+    const end = (last as Tok | null)?.position.end;
+    if (
+      count > 1 &&
+      (last as Tok | null)?.type === "ident" &&
+      isPunc(colon, ":") &&
+      end !== undefined &&
+      end.row === colon.position.start.row &&
+      end.col === colon.position.start.col
+    ) {
+      ctx.croak("A key that ends in a bare word needs a blank before `:` (SQL Server reads `word:` as a label)");
+    }
+    return key;
+  };
+
+  /** JSON_OBJECT or JSON_ARRAY, the cursor on its name. */
+  const jsonExpr = (ctx: Ctx, start: Pos): Expr => {
+    const object = ctx.next()!.value === "json_object";
+    ctx.next();
+    const pairs: { key: Expr; value: Expr }[] = [];
+    const items: Expr[] = [];
+    if (!isPunc(ctx.peek(), ")") && !onNullAhead(ctx)) {
+      do {
+        if (object) {
+          const key = jsonKey(ctx);
+          expectPunc(ctx, ":");
+          pairs.push({ key, value: expression(ctx) });
+        } else items.push(expression(ctx));
+      } while (eatPunc(ctx, ","));
+    }
+    const nulls = onNullAhead(ctx) ? onNull(ctx) : undefined;
+    expectPunc(ctx, ")");
+    const tail = { ...(nulls !== undefined && { onNull: nulls }), span: ctx.spanFrom(start) };
+    return object ? { kind: "jsonObject", pairs, ...tail } : { kind: "jsonArray", items, ...tail };
+  };
+
+  // --- ODBC escapes ---
+
+  /** `{fn call}` or `{d | t | ts | guid 'value'}`, the cursor on `{`. */
+  const odbcEscape = (ctx: Ctx, start: Pos): Expr => {
+    ctx.next();
+    const tok = ctx.peek();
+    if (tok?.type !== "ident") return expected(ctx, "fn, d, t, ts or guid");
+    let node: Expr;
+    if (tok.value === "fn") {
+      ctx.next();
+      node = odbcCall(ctx);
+    } else if (ODBC_LITERALS.has(tok.value)) {
+      ctx.next();
+      const value = ctx.peek();
+      if (value?.type !== "string" && value?.type !== "nstring") return expected(ctx, "a string");
+      ctx.next();
+      node = {
+        kind: "odbcLiteral",
+        type: tok.value as "d" | "t" | "ts" | "guid",
+        value: value.value,
+        ...(value.type === "nstring" && { national: true as const }),
+        span: tok.position,
+      };
+    } else {
+      // Error 155 on the servers for an unknown word (a check, made here); `oj` and `escape` are 102 / 156.
+      return ctx.croak(`Unknown ODBC escape ${rawName(tok)}`, tok.position.start, tok.position.end);
+    }
+    expectPunc(ctx, "}");
+    return { ...node, span: ctx.spanFrom(start) } as Expr;
+  };
+
+  /** The call inside `{fn …}`, the cursor on its name: one bare word, and nothing after the call. */
+  const odbcCall = (ctx: Ctx): Expr => {
+    const start = ctx.position();
+    const tok = ctx.peek();
+    if (tok?.type !== "ident") return expected(ctx, "a function name");
+    const word = tok.value;
+    const reserved = isReserved(tok);
+    const forms = ODBC_RESERVED[word];
+    if (reserved && forms === undefined && word !== "convert") return expected(ctx, "a function name");
+    ctx.next();
+    const name = rawName(tok);
+    if (!isPunc(ctx.peek(), "(")) {
+      if (forms?.bare) return { kind: "odbcCall", name, span: ctx.spanFrom(start) };
+      return expected(ctx, '"("');
+    }
+    ctx.next();
+    if (word === "convert") {
+      const expr = expression(ctx);
+      expectPunc(ctx, ",");
+      const type = ctx.peek();
+      if (type?.type !== "ident") return expected(ctx, "an ODBC type name");
+      ctx.next();
+      expectPunc(ctx, ")");
+      return { kind: "odbcCall", name, args: [expr], type: rawName(type), span: ctx.spanFrom(start) };
+    }
+    if (word === "extract") {
+      const unit = ctx.peek();
+      if (unit?.type !== "ident" || !ODBC_EXTRACT_UNITS.has(unit.value)) {
+        return expected(ctx, "YEAR, MONTH, DAY, HOUR, MINUTE or SECOND");
+      }
+      ctx.next();
+      expectWord(ctx, "from");
+      const expr = expression(ctx);
+      expectPunc(ctx, ")");
+      return { kind: "odbcCall", name, args: [expr], unit: rawName(unit), span: ctx.spanFrom(start) };
+    }
+    const args = isPunc(ctx.peek(), ")") ? [] : exprList(ctx);
+    expectPunc(ctx, ")");
+    if (forms !== undefined && (args.length < forms.min || args.length > forms.max)) {
+      const counts = forms.min === forms.max ? `${forms.min}` : forms.max === 1 ? "at most 1" : `at least ${forms.min}`;
+      ctx.croak(
+        `{fn ${word.toUpperCase()}} takes ${counts} argument${counts.endsWith("1") ? "" : "s"}`,
+        start,
+        ctx.position(),
+      );
+    }
+    return { kind: "odbcCall", name, args, span: ctx.spanFrom(start) };
+  };
+
+  // --- CONTAINS and FREETEXT ---
+
+  /** A column of CONTAINS or FREETEXT: a dotted name (empty parts too) or a `$` pseudocolumn. */
+  const fulltextColumn = (ctx: Ctx): Expr => {
+    const start = ctx.position();
+    if (ctx.peek()?.type === "dollar") return dollar(ctx, start);
+    if (!isNameToken(ctx.peek()) && !isPunc(ctx.peek(), ".")) return expected(ctx, "a column name");
+    const parts = dottedParts(ctx);
+    if (isPunc(ctx.peek(), ".") && ctx.peekAhead(1)?.type === "dollar") {
+      ctx.next();
+      return dollar(ctx, start, parts);
+    }
+    return { kind: "name", parts, span: ctx.spanFrom(start) };
+  };
+
+  /** `q.*` at the cursor, or null with nothing read. */
+  const fulltextStar = (ctx: Ctx): { star: string[] } | null => {
+    if (isOp(ctx.peek(), "*")) {
+      ctx.next();
+      return { star: [] };
+    }
+    let i = isNameToken(ctx.peekAhead(0)) ? 1 : 0;
+    for (;;) {
+      if (!isPunc(ctx.peekAhead(i), ".")) return null;
+      if (isOp(ctx.peekAhead(i + 1), "*")) break;
+      i++;
+      if (isNameToken(ctx.peekAhead(i))) i++;
+    }
+    const star = dottedParts(ctx);
+    ctx.next();
+    ctx.next();
+    return { star };
+  };
+
+  /** A search string's or language term's variable: a lone `@v` (no operator after it, no `@@` function). */
+  const variableOnly = (ctx: Ctx): Expr | null => (ctx.peek()?.type === "variable" ? primary(ctx) : null);
+
+  /** CONTAINS or FREETEXT, the cursor on its name. */
+  const fulltextExpr = (ctx: Ctx, start: Pos): Expr => {
+    const predicate = ctx.next()!.value as "contains" | "freetext";
+    ctx.next();
+    let columns: FulltextColumns;
+    if (isPunc(ctx.peek(), "(")) {
+      ctx.next();
+      const star = fulltextStar(ctx);
+      if (star !== null) columns = star;
+      else {
+        const list = [fulltextColumn(ctx)];
+        while (eatPunc(ctx, ",")) list.push(fulltextColumn(ctx));
+        columns = { list };
+      }
+      expectPunc(ctx, ")");
+    } else if (isWord(ctx.peek(), "property") && isPunc(ctx.peekAhead(1), "(")) {
+      ctx.next();
+      ctx.next();
+      const column = fulltextColumn(ctx);
+      if (column.kind !== "name") return refuse("Expected a column name", column.span);
+      expectPunc(ctx, ",");
+      const tok = ctx.peek();
+      if (tok?.type !== "string" && tok?.type !== "nstring") return expected(ctx, "a property name string");
+      const property = primary(ctx);
+      expectPunc(ctx, ")");
+      columns = { property, column: column.parts };
+    } else {
+      columns = fulltextStar(ctx) ?? { list: [fulltextColumn(ctx)] };
+    }
+    expectPunc(ctx, ",");
+    const tok = ctx.peek();
+    const search =
+      tok?.type === "string" || tok?.type === "nstring"
+        ? primary(ctx)
+        : (variableOnly(ctx) ?? expected(ctx, "a search string or a variable"));
+    let language: Expr | undefined;
+    if (eatPunc(ctx, ",")) {
+      expectWord(ctx, "language");
+      const term = ctx.peek();
+      const literal =
+        term?.type === "string" ||
+        term?.type === "nstring" ||
+        term?.type === "binary" ||
+        (term?.type === "number" && /^\d+$/.test(term.value));
+      language = literal ? primary(ctx) : (variableOnly(ctx) ?? expected(ctx, "a language number, string or variable"));
+    }
+    expectPunc(ctx, ")");
+    return {
+      kind: "fulltext",
+      predicate,
+      columns,
+      search,
+      ...(language !== undefined && { language }),
+      span: ctx.spanFrom(start),
+    };
   };
 
   // --- the SELECT list ---

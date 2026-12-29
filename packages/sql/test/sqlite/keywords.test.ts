@@ -37,7 +37,7 @@ describe("the SQLite keyword data", () => {
     expect(rest).toEqual(["GLOB", "INDEXED", "LIKE", "MATCH", "REGEXP"]);
   });
 
-  it("has a set per expression name position: the grammar's (both refuse) and the printer's (either refuses)", () => {
+  it("has a set per name position: the grammar's (both refuse) and the printer's (either refuses)", () => {
     const sizes = Object.fromEntries(
       Object.entries(PRINTER_QUOTES).map(([position, set]) => [
         position,
@@ -54,6 +54,9 @@ describe("the SQLite keyword data", () => {
       collation: [66, 66],
       type: [66, 66],
       intable: [58, 58],
+      head: [59, 59],
+      altered: [59, 59],
+      default: [64, 68],
     });
     // A word starting another construct is no bare name in an expression.
     const extra = (set: ReadonlySet<string>) => [...set].filter((word) => !NOT_COLUMN_NAMES.has(word)).sort();
@@ -63,6 +66,19 @@ describe("the SQLite keyword data", () => {
     expect([...PRINTER_QUOTES.function].filter((word) => !PARSER_REFUSES.function.has(word)).sort()).toEqual(
       [...JOIN_KW].sort(),
     );
+    // The DDL positions (L4): IF starts IF [NOT] EXISTS right after CREATE TABLE and the like, COLUMN the keyword
+    // right after ALTER TABLE … ADD; a DEFAULT word is `id`, so the JOIN_KW words are refused and NULL is the literal.
+    expect(extra(PARSER_REFUSES.head)).toEqual(["IF"]);
+    expect(extra(PARSER_REFUSES.altered)).toEqual(["COLUMN"]);
+    expect(extra(PARSER_REFUSES.default)).toEqual([...JOIN_KW].sort());
+    expect([...NOT_COLUMN_NAMES].filter((word) => !PARSER_REFUSES.default.has(word))).toEqual(["NULL"]);
+    // The printer quotes NULL and the CURRENT_* words as a DEFAULT word: bare, they read as the literals.
+    expect([...PRINTER_QUOTES.default].filter((word) => !PARSER_REFUSES.default.has(word)).sort()).toEqual([
+      "CURRENT_DATE",
+      "CURRENT_TIME",
+      "CURRENT_TIMESTAMP",
+      "NULL",
+    ]);
   });
 
   it("are folded to lower case by the parse lexer however they are written", () => {

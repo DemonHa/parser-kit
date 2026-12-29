@@ -106,6 +106,69 @@ b]
 'a
 b'
 
+-- SUM(a) OVER (PARTITION BY a, b ORDER BY c DESC, d ASC ROWS UNBOUNDED PRECEDING)
+SUM(a) OVER (PARTITION BY a, b ORDER BY c DESC, d ASC ROWS UNBOUNDED PRECEDING)
+
+-- SUM(a) OVER (ORDER BY a ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)
+SUM(a) OVER (ORDER BY a ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)
+
+-- NEXT VALUE FOR s OVER (ORDER BY a)
+NEXT VALUE FOR s OVER (ORDER BY a)
+
+-- SUM(a) OVER w
+SUM(a) OVER w
+
+-- SUM(a) OVER (w ORDER BY c)
+SUM(a) OVER (w ORDER BY c)
+
+-- PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY a) OVER (PARTITION BY b)
+PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY a) OVER (PARTITION BY b)
+
+-- FIRST_VALUE(a) IGNORE NULLS OVER (ORDER BY b)
+FIRST_VALUE(a) IGNORE NULLS OVER (ORDER BY b)
+
+-- JSON_OBJECT(a:1, a.b :2, [a].[b]: 3, (1).x : 4, x::y :5)
+JSON_OBJECT(a : 1, a.b : 2, a.b : 3, (1).x : 4, x::y : 5)
+
+-- JSON_ARRAY(1, NULL NULL ON NULL)
+JSON_ARRAY(1, NULL NULL ON NULL)
+
+-- {fn CONVERT(1, SQL_VARCHAR)}
+{fn CONVERT(1, SQL_VARCHAR)}
+
+-- {fn EXTRACT(YEAR FROM d)}
+{fn EXTRACT(YEAR FROM d)}
+
+-- {fn CURRENT_TIMESTAMP}
+{fn CURRENT_TIMESTAMP}
+
+-- {D N'2020-01-02'}
+{d N'2020-01-02'}
+
+-- geography::Point(1, 2, 4326).STAsText()
+geography::Point(1, 2, 4326).STAsText()
+
+-- x::y
+x::y
+
+-- @x.value('a', 'int')
+@x.value('a', 'int')
+
+-- ($1).x
+($1).x
+
+-- (NEXT VALUE FOR s).x
+(NEXT VALUE FOR s).x
+
+-- (1).[select].[a b]([c])
+(1).[select].[a b](c)
+
+-- TRIM(leading::x FROM 'a')
+TRIM([leading]::x FROM 'a')
+
+-- TRIM((leading(1)).x FROM 'a')
+TRIM((leading(1)).x FROM 'a')
+
 -- a ! = 1
 a != 1
 
@@ -126,6 +189,15 @@ a IS NOT NULL
 
 -- a IS NOT DISTINCT FROM b + 1
 a IS NOT DISTINCT FROM b + 1
+
+-- CONTAINS((a, b.c), 'x')
+CONTAINS((a, b.c), 'x')
+
+-- FREETEXT(t.*, 'x', LANGUAGE N'English')
+FREETEXT(t.*, 'x', LANGUAGE N'English')
+
+-- CONTAINS(PROPERTY(a, 'Title'), 'x')
+CONTAINS(PROPERTY(a, 'Title'), 'x')
 
 -- SELECT 1, 2
 SELECT 1, 2;

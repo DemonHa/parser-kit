@@ -21,7 +21,7 @@ const set = (column: string[], value: unknown) => ({ column, value });
 
 describe("statements", () => {
   it("dispatch on their first word, and say what may start one", () => {
-    fails("SHOW TABLES", 'Expected a statement but found "show" (1:0)');
+    fails("FLUSH TABLES", 'Expected a statement but found "flush" (1:0)');
     fails("", "Expected a statement but found end of input");
     // oracle: update: WITH
     expect(tree("WITH c AS (SELECT 1 AS k) UPDATE t SET b = 1")).toMatchObject({ kind: "update", with: {} });

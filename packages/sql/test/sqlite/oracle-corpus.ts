@@ -7,7 +7,7 @@
 // rows and the lexer to those answers. So a row both pins what the engines do
 // and fails the ordinary suite when this package stops reading it that way.
 //
-// Three kinds of row so far (the statement slices add `stmt` rows, from L4):
+// Four kinds of row so far:
 // - `sql`: a whole statement, with what this package's reading of SQLite says
 //   each engine answers. The sentinels, which prove the setup and the
 //   classifier (oracle-classes.ts), come first.
@@ -18,6 +18,8 @@
 // - `expr`: an expression (expression-rows.ts), sent as `SELECT <expr>` + a
 //   newline + `AS v`, with what the parser does: it parses what either
 //   engine's grammar took.
+// - `stmt`: a statement (table-rows.ts, L4's DDL), sent as written, with what
+//   the parser does, by the same rule.
 //
 // Notes are unique. A row whose answer is a `check` has a note starting
 // `parse-check: <the check's name>`, a `stopped` one `stopped: `, a `limit`
@@ -27,6 +29,7 @@ import { readFileSync } from "node:fs";
 import { EXPRESSION_ROWS, type ExprRow } from "./expression-rows";
 import { LEXER_CASES } from "./lexer-cases";
 import type { EngineName, Refusal, Status } from "./oracle-classes";
+import { type StmtRow, TABLE_ROWS } from "./table-rows";
 
 export interface SqlRow {
   sql: string;
@@ -46,18 +49,19 @@ export interface LexRow {
   note: string;
 }
 
-export type { ExprRow };
-export type OracleRow = SqlRow | LexRow | ExprRow;
-export type RowKind = "sql" | "lex" | "expr";
+export type { ExprRow, StmtRow };
+export type OracleRow = SqlRow | LexRow | ExprRow | StmtRow;
+export type RowKind = "sql" | "lex" | "expr" | "stmt";
 
 /** The statement an `expr` row is sent as: the `AS` ends the expression, the newline any line comment before it. */
 export const exprStatement = (expr: string): string => `SELECT ${expr}\nAS v`;
 /** The UTF-8 bytes before an `expr` row's expression in its statement. */
 export const EXPR_PREFIX = Buffer.byteLength("SELECT ");
 
-export const kindOf = (row: OracleRow): RowKind => ("sql" in row ? "sql" : "lex" in row ? "lex" : "expr");
+export const kindOf = (row: OracleRow): RowKind =>
+  "sql" in row ? "sql" : "lex" in row ? "lex" : "stmt" in row ? "stmt" : "expr";
 export const textOf = (row: OracleRow): string =>
-  "sql" in row ? row.sql : "lex" in row ? row.lex : exprStatement(row.expr);
+  "sql" in row ? row.sql : "lex" in row ? row.lex : "stmt" in row ? row.stmt : exprStatement(row.expr);
 export const rowKey = (kind: RowKind, text: string): string => JSON.stringify([kind, text]);
 
 /** One engine's answer to a row. */
@@ -205,6 +209,6 @@ const LEX_ROWS: LexRow[] = LEXER_CASES.map((text) => {
   return { lex: text, ...extra, note: `${prefix}lexer: ${text}` };
 });
 
-export const ORACLE_ROWS: readonly OracleRow[] = [...SQL_ROWS, ...LEX_ROWS, ...EXPRESSION_ROWS];
+export const ORACLE_ROWS: readonly OracleRow[] = [...SQL_ROWS, ...LEX_ROWS, ...EXPRESSION_ROWS, ...TABLE_ROWS];
 /** The `lex` extras, so a test can check that each names a real case. */
 export const LEX_EXTRA_CASES: readonly string[] = Object.keys(LEX_EXTRAS);

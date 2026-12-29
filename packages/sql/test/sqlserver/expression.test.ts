@@ -398,25 +398,417 @@ describe("calls and special forms", () => {
     expect(() => scalar("TRIM(LEADING 'x' FROM)")).toThrow('Expected an expression but found ")" (1:21)');
     expect(() => scalar("TRIM(LEADING 'x' FORM a)")).toThrow('Expected FROM but found "form" (1:17)');
     expect(() => scalar("TRIM(LEADING 'x' FROM a")).toThrow('Expected ")" but found end of input (1:23)');
+    // oracle: TRIM: a side word then a dotted name with no FROM is a column (2019)
+    expect(scalar("TRIM(leading.x)")).toEqual({ kind: "trim", from: name("leading", "x") });
+    // oracle: TRIM: a side word, a dot and FROM is the side with a dotted name (2022)
+    expect(scalar("TRIM(leading.x FROM 'a')")).toMatchObject({ side: "leading", chars: name("", "x") });
+    // oracle: TRIM: check: 1004 on 2022, a side word before a qualified $ pseudocolumn is its qualifier (2019)
+    expect(scalar("TRIM(leading.$IDENTITY FROM 'a')")).toMatchObject({
+      chars: { kind: "dollar", qualifier: ["leading"] },
+    });
     // oracle: TRIM: FROM needs characters before it
     expect(() => scalar("TRIM(FROM 'a')")).toThrow('Expected an expression but found "from"');
   });
 
-  it("refuse what later slices add, where it starts", () => {
-    expect(() => scalar("SUM(a) OVER ()")).toThrow("windows (OVER) are not supported yet (1:7)");
-    expect(() => scalar("STRING_AGG(a, ',') WITHIN GROUP (ORDER BY a)")).toThrow("WITHIN GROUP is not supported yet");
-    expect(() => scalar("FIRST_VALUE(a) IGNORE NULLS")).toThrow("IGNORE NULLS and RESPECT NULLS are not supported yet");
-    expect(() => scalar("JSON_OBJECT('a': 1)")).toThrow("JSON_OBJECT is not supported yet (1:0)");
-    expect(() => cond("CONTAINS(a, 'x')")).toThrow("CONTAINS is not supported yet");
-    expect(() => scalar("{fn UCASE('a')}")).toThrow("ODBC escapes are not supported yet");
-    expect(() => scalar("geography::Point(1, 2, 3)")).toThrow("`::` calls are not supported yet");
-    expect(() => scalar("f(1).g")).toThrow("member access after a value is not supported yet");
-    expect(() => scalar("(1).x")).toThrow("member access after a value is not supported yet");
-    expect(() => scalar("NEXT VALUE FOR s OVER (ORDER BY a)")).toThrow("NEXT VALUE FOR … OVER is not supported yet");
+  it("refuse subqueries, which come with SELECT (T5), where they start", () => {
     expect(() => scalar("(SELECT 1)")).toThrow("subqueries are not supported yet (1:1)");
     expect(() => cond("EXISTS (SELECT 1)")).toThrow("subqueries are not supported yet (1:0)");
     expect(() => cond("a IN (SELECT 1)")).toThrow("subqueries are not supported yet (1:6)");
     expect(() => cond("a = ANY (SELECT 1)")).toThrow("subqueries are not supported yet (1:4)");
+  });
+});
+
+const call = (fn: string, args: unknown[], more: object = {}) => ({ kind: "call", name: [fn], args, ...more });
+const order = (expr: unknown, direction?: string) => ({ expr, ...(direction !== undefined && { direction }) });
+
+describe("windows", () => {
+  it("read OVER with its clauses and frames", () => {
+    // oracle: windows: OVER with ORDER BY
+    expect(scalar("ROW_NUMBER() OVER (ORDER BY a)")).toEqual(
+      call("ROW_NUMBER", [], { over: { kind: "window", orderBy: [order(name("a"))] } }),
+    );
+    // oracle: windows: an empty OVER
+    expect(scalar("SUM(a) OVER ()")).toEqual(call("SUM", [name("a")], { over: { kind: "window" } }));
+    // oracle: windows: every clause
+    expect(scalar("SUM(a) OVER (PARTITION BY a, b ORDER BY c DESC ROWS UNBOUNDED PRECEDING)")).toMatchObject({
+      over: {
+        partitionBy: [name("a"), name("b")],
+        orderBy: [order(name("c"), "desc")],
+        frame: { unit: "rows", start: { bound: "unbounded", direction: "preceding" } },
+      },
+    });
+    // oracle: windows: ROWS BETWEEN
+    expect(scalar("SUM(a) OVER (ORDER BY a ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)")).toMatchObject({
+      over: {
+        frame: {
+          unit: "rows",
+          start: { bound: "offset", direction: "preceding", offset: "1" },
+          end: { bound: "current" },
+        },
+      },
+    });
+    // oracle: windows: lower case
+    expect(scalar("SUM(a) over (order by a rows unbounded preceding)")).toMatchObject({ over: { frame: {} } });
+    // oracle: windows: a windowed call is a primary
+    expect(scalar("SUM(a) OVER () * 2")).toMatchObject({ kind: "binary", op: "*", left: { over: {} } });
+    // oracle: windows: NEXT VALUE FOR takes OVER
+    expect(scalar("NEXT VALUE FOR s OVER (ORDER BY a)")).toMatchObject({
+      kind: "nextValue",
+      over: { orderBy: [order(name("a"))] },
+    });
+    // oracle: windows: a qualified call's window takes PARTITION BY
+    expect(scalar("dbo.SUM(a) OVER (PARTITION BY a)")).toMatchObject({ name: ["dbo", "SUM"], over: {} });
+  });
+
+  it("read named windows, and clause words as names where no clause follows", () => {
+    // oracle: windows: a named window (2022)
+    expect(scalar("SUM(a) OVER w")).toMatchObject({ over: { kind: "window", name: "w" } });
+    // oracle: windows: a bracketed reserved window name (2022)
+    expect(scalar("SUM(a) OVER [select]")).toMatchObject({ over: { name: "select" } });
+    // oracle: windows: partition names a window before ORDER BY (2022)
+    expect(scalar("SUM(a) OVER (partition ORDER BY c)")).toMatchObject({ over: { name: "partition", orderBy: [{}] } });
+    // oracle: windows: rows names a window before ORDER BY (2022)
+    expect(scalar("SUM(a) OVER (rows ORDER BY c)")).toMatchObject({ over: { name: "rows" } });
+    // oracle: windows: a named window takes a frame (2022)
+    expect(scalar("SUM(a) OVER (w ROWS UNBOUNDED PRECEDING)")).toMatchObject({ over: { name: "w", frame: {} } });
+    // oracle: windows: member access after a named window (2022)
+    expect(scalar("SUM(a) OVER w.x")).toMatchObject({ kind: "member", object: { over: { name: "w" } }, name: "x" });
+  });
+
+  it("refuse what the servers refuse", () => {
+    // oracle: windows: a name in parentheses needs a clause
+    expect(() => scalar("SUM(a) OVER (w)")).toThrow('Expected PARTITION BY, ORDER BY, ROWS or RANGE but found ")"');
+    // oracle: windows: check: 10756, a frame with no ORDER BY
+    expect(() => scalar("SUM(a) OVER (PARTITION BY a ROWS UNBOUNDED PRECEDING)")).toThrow(
+      "A window frame needs ORDER BY (1:28)",
+    );
+    // oracle: windows: a frame first needs ORDER BY
+    expect(() => scalar("SUM(a) OVER (ROWS UNBOUNDED PRECEDING)")).toThrow("A window frame needs ORDER BY");
+    // oracle: windows: an offset past int
+    expect(() => scalar("SUM(a) OVER (ORDER BY a ROWS 2147483648 PRECEDING)")).toThrow(
+      'Expected UNBOUNDED, CURRENT ROW or an unsigned integer but found "2147483648"',
+    );
+    // oracle: windows: a decimal offset
+    expect(() => scalar("SUM(a) OVER (ORDER BY a ROWS 2.0 PRECEDING)")).toThrow("an unsigned integer");
+    // oracle: windows: no short UNBOUNDED FOLLOWING
+    expect(() => scalar("SUM(a) OVER (ORDER BY a ROWS UNBOUNDED FOLLOWING)")).toThrow(
+      "A frame can't start UNBOUNDED FOLLOWING",
+    );
+    // oracle: windows: no frame ends UNBOUNDED PRECEDING
+    expect(() => scalar("SUM(a) OVER (ORDER BY a ROWS BETWEEN CURRENT ROW AND UNBOUNDED PRECEDING)")).toThrow(
+      "A frame can't end UNBOUNDED PRECEDING",
+    );
+    // oracle: windows: a qualified call's window takes no ORDER BY
+    expect(() => scalar("dbo.SUM(a) OVER (ORDER BY a)")).toThrow("A qualified call's window takes no ORDER BY");
+    // oracle: windows: a qualified call's window takes no frame
+    expect(() => scalar("dbo.f(a) OVER (w ROWS UNBOUNDED PRECEDING)")).toThrow(
+      "A qualified call's window takes no frame",
+    );
+    // oracle: windows: a reserved call takes no OVER
+    expect(() => scalar("LEFT('a', 1) OVER ()")).toThrow('Expected the end of the expression but found "over"');
+    // oracle: windows: check: 4113, TRIM is no window function
+    expect(() => scalar("TRIM(s) OVER ()")).toThrow('Expected the end of the expression but found "over"');
+    // oracle: windows: a condition is no ORDER BY item
+    expect(() => scalar("SUM(a) OVER (ORDER BY a = 1)")).toThrow("a condition can't be a value here");
+  });
+});
+
+describe("WITHIN GROUP and IGNORE / RESPECT NULLS", () => {
+  it("read them after a one-part call", () => {
+    // oracle: within group: STRING_AGG
+    expect(scalar("STRING_AGG(s, ',') WITHIN GROUP (ORDER BY s DESC)")).toEqual(
+      call("STRING_AGG", [name("s"), { kind: "string", value: "," }], { withinGroup: [order(name("s"), "desc")] }),
+    );
+    // oracle: within group: then OVER
+    expect(scalar("PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY a) OVER (PARTITION BY b)")).toMatchObject({
+      withinGroup: [{}],
+      over: { partitionBy: [name("b")] },
+    });
+    // oracle: nulls: check: 10753 on 2019, IGNORE NULLS (2022)
+    expect(scalar("FIRST_VALUE(a) IGNORE NULLS OVER (ORDER BY b)")).toMatchObject({ nulls: "ignore", over: {} });
+    // oracle: nulls: check: 10753 on 2019, RESPECT NULLS, lower case (2022)
+    expect(scalar("LAST_VALUE(a) respect nulls over (order by b)")).toMatchObject({ nulls: "respect" });
+  });
+
+  it("leave within, ignore and respect to the alias reader where their clause doesn't follow", () => {
+    // oracle: within group: within is an alias
+    expect(stmts("SELECT COUNT(*) within")).toMatchObject([{ items: [{ alias: "within" }] }]);
+    // oracle: within group: ignore, respect and nulls are aliases
+    expect(stmts("SELECT 1 ignore, 2 respect, 3 nulls")).toMatchObject([
+      { items: [{ alias: "ignore" }, { alias: "respect" }, { alias: "nulls" }] },
+    ]);
+  });
+
+  it("refuse what the servers refuse", () => {
+    // oracle: nulls: check: 10753 on 2019, IGNORE NULLS needs OVER (156 on 2022)
+    expect(() => scalar("FIRST_VALUE(a) IGNORE NULLS")).toThrow("Expected OVER but found end of input (1:27)");
+    // oracle: within group: not after a qualified call
+    expect(() => scalar("dbo.f(a) WITHIN GROUP (ORDER BY a)")).toThrow('found "within"');
+    // oracle: within group: not after DISTINCT
+    expect(() => scalar("STRING_AGG(DISTINCT s, ',') WITHIN GROUP (ORDER BY s)")).toThrow('found "within"');
+    // oracle: within group: no frame
+    expect(() => scalar("STRING_AGG(s, ',') WITHIN GROUP (ORDER BY s ROWS UNBOUNDED PRECEDING)")).toThrow(
+      'Expected ")" but found "rows"',
+    );
+  });
+});
+
+describe("JSON_OBJECT and JSON_ARRAY", () => {
+  const str = (value: string) => ({ kind: "string", value });
+  it("read pairs, items and ON NULL", () => {
+    // oracle: json: an object
+    expect(scalar("JSON_OBJECT('a': 1, 'b': s)")).toEqual({
+      kind: "jsonObject",
+      pairs: [
+        { key: str("a"), value: n("1") },
+        { key: str("b"), value: name("s") },
+      ],
+    });
+    // oracle: json: ABSENT ON NULL
+    expect(scalar("JSON_OBJECT('a': NULL ABSENT ON NULL)")).toMatchObject({ onNull: "absent" });
+    // oracle: json: NULL ON NULL
+    expect(scalar("JSON_ARRAY(1, NULL NULL ON NULL)")).toEqual({
+      kind: "jsonArray",
+      items: [n("1"), { kind: "null" }],
+      onNull: "null",
+    });
+    // oracle: json: an empty object with its clause
+    expect(scalar("JSON_OBJECT(NULL ON NULL)")).toEqual({ kind: "jsonObject", pairs: [], onNull: "null" });
+    // oracle: json: NULL as key
+    expect(scalar("JSON_OBJECT(null: 1)")).toMatchObject({ pairs: [{ key: { kind: "null" } }] });
+    // oracle: json: one bare word touching its colon
+    expect(scalar("JSON_OBJECT(a:1)")).toMatchObject({ pairs: [{ key: name("a") }] });
+    // oracle: json: a dotted key spaced from its colon
+    expect(scalar("JSON_OBJECT(a.b :1)")).toMatchObject({ pairs: [{ key: name("a", "b") }] });
+    // oracle: json: a key ending in a bracketed part touching its colon
+    expect(scalar("JSON_OBJECT(a.[b]:1)")).toMatchObject({ pairs: [{ key: name("a", "b") }] });
+    // oracle: json: a qualified JSON_ARRAY is an ordinary call
+    expect(scalar("dbo.JSON_ARRAY(1)")).toMatchObject({ kind: "call", name: ["dbo", "JSON_ARRAY"] });
+    // oracle: json: a double-quoted string key (OFF, 2022)
+    expect(stripSpans(off.expression.parse('JSON_OBJECT("a": 1)'))).toMatchObject({ pairs: [{ key: str("a") }] });
+  });
+
+  it("refuse a key whose last bare word touches its colon, and what the servers refuse", () => {
+    const label = "A key that ends in a bare word needs a blank before `:`";
+    // oracle: json: a dotted key touching its colon (a label)
+    expect(() => scalar("JSON_OBJECT(a.b:1)")).toThrow(`${label}`);
+    // oracle: json: a static key touching its colon
+    expect(() => scalar("JSON_OBJECT(x::y:1)")).toThrow(label);
+    // oracle: json: a collation touching its colon
+    expect(() => scalar("JSON_OBJECT(s COLLATE Latin1_General_CI_AS:1)")).toThrow(label);
+    // oracle: json: an expression ending in a bare name touching its colon
+    expect(() => scalar("JSON_OBJECT(1 + a:1)")).toThrow(label);
+    // oracle: json: check: 195 on 2019, where JSON_OBJECT is no function; a comma is no colon
+    expect(() => scalar("JSON_OBJECT('a', 1)")).toThrow('Expected ":" but found ","');
+    // oracle: json: no comma before the clause
+    expect(() => scalar("JSON_OBJECT('a': 1, NULL ON NULL)")).toThrow('Expected ":" but found "on"');
+    // oracle: json: check: 195, DISTINCT makes JSON_ARRAY an unknown function
+    expect(() => scalar("JSON_ARRAY(DISTINCT 1)")).toThrow('Expected an expression but found "distinct"');
+    // oracle: json: a condition is no value
+    expect(() => scalar("JSON_OBJECT('a': 1 = 1)")).toThrow("a condition can't be a value here");
+  });
+});
+
+describe("ODBC escapes", () => {
+  it("read calls and literals", () => {
+    // oracle: odbc: a function
+    expect(scalar("{fn UCASE('a')}")).toEqual({
+      kind: "odbcCall",
+      name: "UCASE",
+      args: [{ kind: "string", value: "a" }],
+    });
+    // oracle: odbc: CONVERT to an ODBC type
+    expect(scalar("{fn CONVERT(1, SQL_VARCHAR)}")).toEqual({
+      kind: "odbcCall",
+      name: "CONVERT",
+      args: [n("1")],
+      type: "SQL_VARCHAR",
+    });
+    // oracle: odbc: EXTRACT with an abbreviation
+    expect(scalar("{fn EXTRACT(yy FROM d)}")).toEqual({
+      kind: "odbcCall",
+      name: "EXTRACT",
+      args: [name("d")],
+      unit: "yy",
+    });
+    // oracle: odbc: CURRENT_TIMESTAMP with no parentheses
+    expect(scalar("{fn CURRENT_TIMESTAMP}")).toEqual({ kind: "odbcCall", name: "CURRENT_TIMESTAMP" });
+    // oracle: odbc: nested
+    expect(scalar("{fn UCASE({fn LCASE('A')})}")).toMatchObject({ args: [{ kind: "odbcCall", name: "LCASE" }] });
+    // oracle: odbc: a date in capitals, an N string
+    expect(scalar("{D N'2020-01-02'}")).toEqual({
+      kind: "odbcLiteral",
+      type: "d",
+      value: "2020-01-02",
+      national: true,
+    });
+    // oracle: odbc: a literal as an operand
+    expect(scalar("{ d '2020-01-02' } + 1")).toMatchObject({ kind: "binary", left: { kind: "odbcLiteral" } });
+    // oracle: odbc: a double-quoted string (OFF)
+    expect(stripSpans(off.expression.parse('{d "2020-01-02"}'))).toMatchObject({ value: "2020-01-02" });
+  });
+
+  it("refuse what the servers refuse", () => {
+    // oracle: odbc: check: 155, an unknown escape (refused)
+    expect(() => scalar("{x '1'}")).toThrow("Unknown ODBC escape x (1:1)");
+    // oracle: odbc: {oj} belongs to FROM
+    expect(() => scalar("{oj 1}")).toThrow("Unknown ODBC escape oj");
+    // oracle: odbc: check: 189, CURRENT_TIMESTAMP takes at most one argument
+    expect(() => scalar("{fn CURRENT_TIMESTAMP(1, 2)}")).toThrow("{fn CURRENT_TIMESTAMP} takes at most 1 argument");
+    // oracle: odbc: TRUNCATE takes two arguments
+    expect(() => scalar("{fn TRUNCATE(1)}")).toThrow("{fn TRUNCATE} takes 2 arguments");
+    // oracle: odbc: CURRENT_DATE needs parentheses
+    expect(() => scalar("{fn CURRENT_DATE}")).toThrow('Expected "(" but found "}"');
+    // oracle: odbc: CAST is no ODBC function
+    expect(() => scalar("{fn CAST(1 AS int)}")).toThrow('Expected ")" but found "as"');
+    // oracle: odbc: COALESCE is no ODBC function
+    expect(() => scalar("{fn COALESCE(1, 2)}")).toThrow('Expected a function name but found "coalesce"');
+    // oracle: odbc: one call between the braces
+    expect(() => scalar("{fn UCASE('a') + 'b'}")).toThrow('Expected "}" but found "+"');
+    // oracle: odbc: EXTRACT takes six units
+    expect(() => scalar("{fn EXTRACT(WEEK FROM d)}")).toThrow("Expected YEAR, MONTH, DAY, HOUR, MINUTE or SECOND");
+    // oracle: odbc: a literal takes a string
+    expect(() => scalar("{d 1}")).toThrow('Expected a string but found "1"');
+  });
+});
+
+describe("CONTAINS and FREETEXT", () => {
+  it("read their columns, search and language", () => {
+    const x = { kind: "string", value: "x" };
+    // oracle: fulltext: CONTAINS
+    expect(cond("CONTAINS(a, 'x')")).toEqual({
+      kind: "fulltext",
+      predicate: "contains",
+      columns: { list: [name("a")] },
+      search: x,
+    });
+    // oracle: fulltext: one column in parentheses
+    expect(cond("CONTAINS((a), 'x')")).toEqual(cond("CONTAINS(a, 'x')"));
+    // oracle: fulltext: a column list
+    expect(cond("CONTAINS((a, b.c), 'x')")).toMatchObject({ columns: { list: [name("a"), name("b", "c")] } });
+    // oracle: fulltext: every column, a language number
+    expect(cond("CONTAINS(*, 'x', LANGUAGE 1033)")).toMatchObject({ columns: { star: [] }, language: n("1033") });
+    // oracle: fulltext: a qualified star in parentheses
+    expect(cond("CONTAINS((t.*), 'x', LANGUAGE 0x409)")).toMatchObject({ columns: { star: ["t"] } });
+    // oracle: fulltext: PROPERTY
+    expect(cond("CONTAINS(PROPERTY(a, 'Title'), 'x')")).toMatchObject({
+      columns: { property: { value: "Title" }, column: ["a"] },
+    });
+    // oracle: fulltext: PROPERTY alone is a column
+    expect(cond("CONTAINS(PROPERTY, 'x')")).toMatchObject({ columns: { list: [name("PROPERTY")] } });
+    // oracle: fulltext: a $ pseudocolumn
+    expect(cond("CONTAINS($IDENTITY, 'x')")).toMatchObject({ columns: { list: [{ kind: "dollar" }] } });
+    // oracle: fulltext: variables as search and language
+    expect(cond("CONTAINS(a, @s, LANGUAGE @l)")).toMatchObject({
+      search: { kind: "variable", name: "@s" },
+      language: { kind: "variable" },
+    });
+    // oracle: fulltext: inside NOT, AND and OR
+    expect(isCondition(cond("NOT CONTAINS(a, 'x') AND FREETEXT(b, 'y') OR 1 = 1"))).toBe(true);
+  });
+
+  it("are conditions, and refuse what the servers refuse", () => {
+    // oracle: fulltext: a condition is no value
+    expect(() => scalar("CONTAINS(a, 'x')")).toThrow("a condition can't be a value here");
+    // oracle: fulltext: a condition doesn't compare
+    expect(() => cond("CONTAINS(a, 'x') = 1")).toThrow("comparisons and predicates don't chain");
+    // oracle: fulltext: a search starting with a string is one string
+    expect(() => cond("CONTAINS(a, 'x' + 'y')")).toThrow('Expected ")" but found "+"');
+    // oracle: fulltext: a variable search takes no operator
+    expect(() => cond("CONTAINS(a, @s + 'x')")).toThrow('Expected ")" but found "+"');
+    // oracle: fulltext: a column is no search
+    expect(() => cond("CONTAINS(a, s)")).toThrow('Expected a search string or a variable but found "s"');
+    // oracle: fulltext: no star in a list
+    expect(() => cond("CONTAINS((a, *), 'x')")).toThrow('Expected a column name but found "*"');
+    // oracle: fulltext: PROPERTY takes a name
+    expect(() => cond("CONTAINS(PROPERTY(a), 'x')")).toThrow('Expected "," but found ")"');
+    // oracle: fulltext: a quoted name is no search (ON)
+    expect(() => cond('CONTAINS(a, "x")')).toThrow("Expected a search string or a variable");
+  });
+});
+
+describe("`::` statics, members and methods", () => {
+  it("read a static after a name of one or two parts", () => {
+    // oracle: static: a static method, then a method
+    expect(scalar("geography::Point(1, 2, 4326).STAsText()")).toEqual({
+      kind: "method",
+      object: { kind: "static", type: ["geography"], name: "Point", args: [n("1"), n("2"), n("4326")] },
+      name: "STAsText",
+      args: [],
+    });
+    // oracle: static: a property, blanks around
+    expect(scalar("x :: y")).toEqual({ kind: "static", type: ["x"], name: "y" });
+    // oracle: static: a two-part type
+    expect(scalar("dbo.geography::Point(1, 2, 3)")).toMatchObject({ type: ["dbo", "geography"] });
+    // oracle: static: an empty first part
+    expect(scalar(".x::y")).toMatchObject({ type: ["", "x"] });
+    // oracle: static: next as a type
+    expect(scalar("next::x(1)")).toMatchObject({ kind: "static", type: ["next"] });
+    // oracle: static: a primary
+    expect(scalar("- x::y + 1")).toMatchObject({
+      kind: "binary",
+      left: { kind: "unary", operand: { kind: "static" } },
+    });
+  });
+
+  it("read members and methods after any value that isn't a bare name", () => {
+    // oracle: members: an xml method on CAST
+    expect(scalar("CAST('<a>5</a>' AS xml).value('(/a)[1]', 'int')")).toMatchObject({
+      kind: "method",
+      object: { kind: "cast" },
+      name: "value",
+      args: [{}, {}],
+    });
+    // oracle: members: a parenthesised name
+    expect(scalar("(a).x")).toEqual({ kind: "member", object: name("a"), name: "x" });
+    // oracle: members: a parenthesised $ pseudocolumn
+    expect(scalar("($IDENTITY).x")).toMatchObject({ kind: "member", object: { kind: "dollar" } });
+    // oracle: members: parenthesised money
+    expect(scalar("($1).x")).toMatchObject({ object: { kind: "money", raw: "$1" } });
+    // oracle: members: check: 195, a chain after an unknown function
+    expect(scalar("f(1).g(2).h")).toMatchObject({
+      kind: "member",
+      name: "h",
+      object: { kind: "method", name: "g", object: { kind: "call" } },
+    });
+    // oracle: members: after $PARTITION
+    expect(scalar("$PARTITION.pf(1).x")).toMatchObject({ kind: "member", object: { kind: "partition" } });
+    // oracle: members: COLLATE after a member
+    expect(scalar("(1).x COLLATE Latin1_General_CI_AS")).toMatchObject({
+      kind: "collate",
+      operand: { kind: "member" },
+    });
+    // oracle: members: a bracketed reserved member
+    expect(scalar("(1).[select]")).toMatchObject({ name: "select" });
+    // A name keeps reading its dots: `a.b(1)` stays a qualified call.
+    expect(scalar("a.b(1)")).toMatchObject({ kind: "call", name: ["a", "b"] });
+  });
+
+  it("refuse what the servers refuse", () => {
+    // oracle: static: check: 117, three parts before `::`
+    expect(() => scalar("a.b.c::z(1)")).toThrow("A type name before `::` has at most 2 parts (1:0)");
+    // oracle: static: not after a call
+    expect(() => scalar("f(1)::x")).toThrow("`::` follows only a type name of one or two parts");
+    // oracle: static: once
+    expect(() => scalar("x::y::z")).toThrow("`::` follows only a type name of one or two parts");
+    // oracle: static: a reserved word is no member
+    expect(() => scalar("x::select")).toThrow('Expected a member name but found "select"');
+    // oracle: members: not after a $ pseudocolumn
+    expect(() => scalar("$IDENTITY.x")).toThrow('Expected the end of the expression but found "."');
+    // oracle: members: a condition has no members
+    expect(() => scalar("(1 = 1).x")).toThrow("a condition can't be a value here");
+    // oracle: members: no star
+    expect(() => scalar("(1).*")).toThrow('Expected a member name but found "*"');
+    // oracle: members: no star argument
+    expect(() => scalar("(1).f(*)")).toThrow('Expected an expression but found "*"');
+    // oracle: members: a method takes no window
+    expect(() => scalar("(1).f() OVER ()")).toThrow('Expected the end of the expression but found "over"');
+  });
+
+  it("nest deeply without overflowing", () => {
+    expect(() => scalar(`(1)${".f(1)".repeat(500)}`)).not.toThrow();
+    expect(() => scalar(`${"{fn UCASE(".repeat(200)}'a'${")}".repeat(200)}`)).not.toThrow();
+    expect(() => scalar(`${"SUM(".repeat(200)}a${") OVER ()".repeat(200)}`)).not.toThrow();
   });
 });
 

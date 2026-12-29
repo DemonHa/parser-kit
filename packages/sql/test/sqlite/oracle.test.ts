@@ -32,6 +32,7 @@ import { describe, expect, it } from "vitest";
 import config from "../../../../scripts/sqlite-oracle.json";
 import { createSqliteGrammar, type Expr } from "../../src/sqlite/grammar";
 import { createSqlitePrinter } from "../../src/sqlite/print";
+import type { Stmt } from "../../src/sqlite/tables";
 import { expression } from "./arbitraries";
 import { classify, type EngineName, type Refusal, type Status, statementKind } from "./oracle-classes";
 import {
@@ -45,6 +46,7 @@ import {
   textOf,
 } from "./oracle-corpus";
 import { precedenceMatrix, wrapBySpans } from "./precedence-matrix";
+import { defaultForm, normaliseType } from "./schema-normalise";
 
 /** The engine lists: every 3.55 keyword, and the ones each engine refuses in each recorded name position. */
 export interface EngineLists {
@@ -60,13 +62,20 @@ export type Position =
   | "function"
   | "collation"
   | "type"
-  | "intable";
+  | "intable"
+  | "head"
+  | "altered"
+  | "default";
 
 /** What a probe prepared to: its first result column's name (null when it failed), and the engine's message. */
 interface Probed {
   name: string | undefined | null;
   message: string | null;
 }
+
+/** Whether a probe failed in the tokenizer or the grammar (rather than preparing, or failing later). */
+const refusedBySyntax = (p: Probed): boolean =>
+  p.name === null && p.message !== null && /syntax error|^incomplete input$|^unrecognized token/.test(p.message);
 
 /**
  * The probe for a keyword in each position, and whether the engine took the
@@ -103,6 +112,12 @@ export const POSITIONS: Record<
   },
   type: { probe: (word) => `select cast(1 as ${word})`, took: (p) => p.name !== null },
   intable: { probe: (word) => `select 1 in ${word}`, took: (p, word) => p.message === `no such table: ${word}` },
+  // The DDL positions (L4), where the word is a name unless the grammar refuses it. The other DDL slots read
+  // the `column` list (`parse.y`'s `nm`), types and collations the `type` and `collation` ones, sortlists `expr`.
+  head: { probe: (word) => `create table ${word}(a)`, took: (p) => !refusedBySyntax(p) },
+  altered: { probe: (word) => `alter table t add ${word}`, took: (p) => !refusedBySyntax(p) },
+  // NULL and CURRENT_* prepare here as literals, not words: keywords.ts adds them to the printer's set by hand.
+  default: { probe: (word) => `create table z(a default ${word})`, took: (p) => !refusedBySyntax(p) },
 };
 
 const enabled = process.env.SQLITE_ORACLE === "1";
@@ -120,12 +135,25 @@ interface Engine {
   explain(sql: string): { program: string } | { error: string };
   /** Runs `sql` on the shared connection and gives its first row as JSON, or the error's message. */
   evaluate(sql: string): string;
+  /** A fresh connection on the fixture schema, for the statements check 3 runs. */
+  scratch(): Scratch;
+  close(): void;
+}
+
+/** A fresh connection that runs statements (check 3). */
+interface Scratch {
+  /** Runs `sql` (statements and all): null, or the error's message. */
+  run(sql: string): string | null;
+  /** Every row of a query, as arrays. Throws on an error. */
+  rows(sql: string): unknown[][];
   close(): void;
 }
 
 const openPrimary = async (): Promise<Engine & { keywords(): string[] }> => {
   const { default: init } = await import("@sqlite.org/sqlite-wasm");
   const sqlite3 = await init();
+  // The oo1 API warns on every failed step; the oracle's expected run-time errors (checks 2 and 3) are its own.
+  sqlite3.config.warn = () => {};
   const { capi, wasm } = sqlite3;
   const spec = config.engines["3.55"];
   expect(capi.sqlite3_libversion(), "3.55: sqlite3_libversion").toBe(spec.version);
@@ -229,6 +257,21 @@ const openPrimary = async (): Promise<Engine & { keywords(): string[] }> => {
       }
     },
     keywords,
+    scratch: () => {
+      const db = open();
+      return {
+        run: (sql) => {
+          try {
+            db.exec(sql);
+            return null;
+          } catch (error) {
+            return (error as Error).message.replace(/^SQLITE_\w+: sqlite3 result code \d+: /, "");
+          }
+        },
+        rows: (sql) => db.exec({ sql, rowMode: "array", returnValue: "resultRows" }) as unknown[][],
+        close: () => db.close(),
+      };
+    },
     close: () => {
       shared.close();
       shared = undefined as never;
@@ -291,6 +334,21 @@ const openFloor = async (): Promise<Engine> => {
       } catch (error) {
         return `error: ${(error as Error).message}`;
       }
+    },
+    scratch: () => {
+      const db = open();
+      return {
+        run: (sql) => {
+          try {
+            db.exec(sql);
+            return null;
+          } catch (error) {
+            return (error as Error).message;
+          }
+        },
+        rows: (sql) => db.exec(sql)[0]?.values ?? [],
+        close: () => db.close(),
+      };
     },
     close: () => shared.close(),
   };
@@ -524,4 +582,207 @@ describe.skipIf(!enabled)("the SQLite engine oracle", () => {
       floor.close();
     }
   });
+
+  // Check 3 (plan §3.3): every accepted DDL row and its printed form (widths 80 and 1) build the same schema,
+  // each run in a fresh database on the fixture schema. A run-time error (an unknown module, a STORED column
+  // added) must be the same for both forms.
+  it("builds the same schema from every DDL row and its printed form", { timeout: 300_000 }, async () => {
+    const primary = await openPrimary();
+    const floor = await openFloor();
+    try {
+      const statements = createSqliteGrammar().statements;
+      const printer = createSqlitePrinter();
+      const golden = new Map(
+        (JSON.parse(readFileSync(new URL("./acceptance.golden.json", import.meta.url), "utf8")) as GoldenEntry[]).map(
+          (entry) => [rowKey(entry.kind, entry.sql), entry],
+        ),
+      );
+      const failures: string[] = [];
+      const counts = { schema: 0, error: 0, notAccepted: 0, unprinted: 0 };
+      const errors = new Map<string, number>();
+      for (const row of ORACLE_ROWS) {
+        if (!("stmt" in row) || row.expect !== "accepted") continue;
+        if (row.unprinted !== undefined) {
+          counts.unprinted++;
+          continue;
+        }
+        const tree = statements.parse(row.stmt);
+        const entry = golden.get(rowKey("stmt", row.stmt))!;
+        for (const engine of [primary, floor] as Engine[]) {
+          if (entry[engine.name].status !== "accepted") {
+            counts.notAccepted++;
+            continue;
+          }
+          const source = engine.scratch();
+          try {
+            const sourceError = source.run(row.stmt);
+            const expected = sourceError === null ? describeSchema(source) : null;
+            let byError = sourceError !== null;
+            for (const width of [80, 1]) {
+              const printed = printer.statements(tree, { width });
+              const other = engine.scratch();
+              try {
+                const printedError = other.run(printed);
+                const where = `${engine.name}, width ${width}: ${JSON.stringify(row.stmt)} printed ${JSON.stringify(printed)}`;
+                if (sourceError !== null || printedError !== null) {
+                  if (sourceError !== printedError) {
+                    failures.push(
+                      `${where}: ran with ${JSON.stringify(sourceError)}, printed ${JSON.stringify(printedError)}`,
+                    );
+                  }
+                  byError = true;
+                  continue;
+                }
+                const got = describeSchema(other);
+                for (const problem of got.problems) failures.push(`${where}: ${problem}`);
+                if (got.text !== expected!.text)
+                  failures.push(`${where}: the schemas differ\n${diffLines(expected!.text, got.text)}`);
+              } finally {
+                other.close();
+              }
+            }
+            for (const problem of expected?.problems ?? [])
+              failures.push(`${engine.name} ${JSON.stringify(row.stmt)}: ${problem}`);
+            if (byError) {
+              counts.error++;
+              const reason = `${engine.name}: ${sourceError ?? "the printed form failed"}`;
+              errors.set(reason, (errors.get(reason) ?? 0) + 1);
+            } else counts.schema++;
+          } finally {
+            source.close();
+          }
+        }
+      }
+      console.log(`[sqlite oracle] schemas: ${JSON.stringify(counts)}`);
+      console.log(`[sqlite oracle] compared by their run-time error: ${JSON.stringify(Object.fromEntries(errors))}`);
+      expect(failures).toEqual([]);
+      expect(counts.schema).toBeGreaterThan(200);
+    } finally {
+      primary.close();
+      floor.close();
+    }
+  });
 });
+
+/** The first lines where two schema descriptions differ. */
+const diffLines = (a: string, b: string): string => {
+  const left = a.split("\n");
+  const right = b.split("\n");
+  const out: string[] = [];
+  for (let i = 0; i < Math.max(left.length, right.length) && out.length < 6; i++) {
+    if (left[i] !== right[i]) out.push(`  - ${left[i]}\n  + ${right[i]}`);
+  }
+  return out.join("\n");
+};
+
+const SCHEMAS = ["main", "temp", "aux"];
+const str = (text: string) => `'${text.replaceAll("'", "''")}'`;
+const ident = (text: string) => `"${text.replaceAll('"', '""')}"`;
+
+/** A core span's text in `sql` (rows split on \n, UTF-16 columns). */
+const slice = (sql: string, span: { start: { row: number; col: number }; end: { row: number; col: number } }) => {
+  const rows = sql.split("\n");
+  const at = ({ row, col }: { row: number; col: number }) =>
+    rows.slice(0, row - 1).reduce((n, line) => n + line.length + 1, 0) + col;
+  return sql.slice(at(span.start), at(span.end));
+};
+
+/**
+ * What check 3 compares in a database: for every schema, its `sqlite_schema`
+ * rows (type, name, tbl_name), `pragma_table_list`, and per table and index
+ * the pragmas (types and defaults normalised: schema-normalise.ts); and, read
+ * from each stored statement parsed with this parser, the bytecode of probe
+ * queries over what no pragma shows: CHECK and generated expressions, index
+ * expressions and WHEREs, each column's collation. Every stored table and
+ * index statement must parse.
+ */
+const describeSchema = (db: Scratch): { text: string; problems: string[] } => {
+  const statements = createSqliteGrammar().statements;
+  const problems: string[] = [];
+  const lines: string[] = [];
+  const json = (value: unknown) => JSON.stringify(value);
+  const explain = (sql: string): string => {
+    try {
+      // A virtual table's cursor names its object's address (`vtab:D99A0`), which differs per connection.
+      return json(db.rows(`EXPLAIN ${sql}`).map((row) => row.slice(1))).replace(/"vtab:[0-9A-F]+"/g, '"vtab"');
+    } catch (error) {
+      return `error: ${(error as Error).message}`;
+    }
+  };
+  const defaultValue = (text: string | null): unknown => {
+    const form = defaultForm(text);
+    if (form === null || "tree" in form) return form;
+    try {
+      return db.rows(`SELECT quote(${form.evaluate}), typeof(${form.evaluate})`)[0];
+    } catch (error) {
+      return `error: ${(error as Error).message}`;
+    }
+  };
+  lines.push(json(db.rows("SELECT schema, name, type, ncol, wr, strict FROM pragma_table_list ORDER BY schema, name")));
+  for (const schema of SCHEMAS) {
+    const objects = db.rows(`SELECT type, name, tbl_name, sql FROM ${schema}.sqlite_schema ORDER BY type, name`) as [
+      string,
+      string,
+      string,
+      string | null,
+    ][];
+    for (const [type, name, table, sql] of objects) {
+      lines.push(json([schema, type, name, table]));
+      if (type !== "table" && type !== "index") continue;
+      const prefix = `${ident(schema)}.`;
+      if (type === "table") {
+        const columns = db.rows(`SELECT * FROM pragma_table_xinfo(${str(name)}, ${str(schema)})`);
+        lines.push(
+          json(
+            columns.map(([cid, col, colType, notnull, dflt, pk, hidden]) => [
+              cid,
+              col,
+              normaliseType(colType as string),
+              notnull,
+              defaultValue(dflt as string | null),
+              pk,
+              hidden,
+            ]),
+          ),
+        );
+        for (const [, col] of columns) {
+          lines.push(
+            `collation ${name}.${col}: ${explain(`SELECT ${ident(col as string)} = 'x' FROM ${prefix}${ident(name)}`)}`,
+          );
+        }
+        lines.push(json(db.rows(`SELECT * FROM pragma_index_list(${str(name)}, ${str(schema)}) ORDER BY name`)));
+        lines.push(json(db.rows(`SELECT * FROM pragma_foreign_key_list(${str(name)}, ${str(schema)})`)));
+      } else {
+        lines.push(json(db.rows(`SELECT * FROM pragma_index_xinfo(${str(name)}, ${str(schema)})`)));
+      }
+      if (sql === null) continue;
+      let stmt: Stmt;
+      try {
+        stmt = statements.parse(sql)[0]!;
+      } catch (error) {
+        problems.push(`the stored ${type} ${name} doesn't parse: ${(error as Error).message}: ${sql}`);
+        continue;
+      }
+      const from = `${prefix}${ident(table)}`;
+      if (stmt.kind === "createTable") {
+        const exprs = [
+          ...stmt.columns.flatMap((c) =>
+            c.constraints.flatMap((k) => (k.kind === "check" || k.kind === "generated" ? [k.expr] : [])),
+          ),
+          ...stmt.constraints.flatMap((k) => (k.kind === "check" ? [k.expr] : [])),
+        ];
+        exprs.forEach((e, i) =>
+          lines.push(`expr ${name} ${i}: ${explain(`SELECT ${slice(sql, e.span)} FROM ${from}`)}`),
+        );
+      } else if (stmt.kind === "createIndex") {
+        const where = stmt.where === undefined ? "" : ` WHERE ${slice(sql, stmt.where.span)}`;
+        stmt.columns.forEach((item, i) =>
+          lines.push(
+            `index ${name} ${i}: ${explain(`SELECT ${slice(sql, (item.expr as Expr).span)} FROM ${from}${where}`)}`,
+          ),
+        );
+      }
+    }
+  }
+  return { text: lines.join("\n"), problems };
+};

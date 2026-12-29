@@ -100,6 +100,34 @@ const build = ({ evaluable = false, v2019 = false }: ExpressionOptions) => {
       fc.tuple(s(), s(), s()).map(([x, y, z]) => atom(`CASE ${x.t} WHEN ${y.t} THEN ${z.t} ELSE 0 END`)),
       stringLeaf.map((x) => ({ t: `${x.t} COLLATE Latin1_General_CS_AS`, level: LEVEL.collate })),
       ...(evaluable ? [] : [s().map((x) => atom(`dbo.f(${x.t})`)), fc.constant(atom("NEXT VALUE FOR s"))]),
+      // T3b: windows over leaves (never nested in an aggregate), ordered by a column (a
+      // constant ORDER BY item is a run-time error), ODBC, members and statics
+      fc
+        .tuple(
+          fc.constantFrom("SUM", "MAX", "COUNT"),
+          leaf,
+          fc.constantFrom("a", "b", "c"),
+          fc.constantFrom("", " DESC"),
+        )
+        .map(([fn, x, y, dir]) => atom(`${fn}(${at(x, LEVEL.additive)}) OVER (ORDER BY ${y}${dir})`)),
+      fc
+        .tuple(leaf, fc.constantFrom("a", "b", "c"))
+        .map(([x, y]) => atom(`SUM(${x.t}) OVER (PARTITION BY ${x.t} ORDER BY ${y} ROWS UNBOUNDED PRECEDING)`)),
+      fc.constantFrom("a", "b", "c").map((y) => atom(`ROW_NUMBER() OVER (ORDER BY ${y})`)),
+      s().map((x) => atom(`{fn ABS(${x.t})}`)),
+      stringLeaf.map((x) => atom(`{fn UCASE(${x.t})}`)),
+      fc.constant(atom("{d '2020-01-02'}")),
+      fc.constant(atom("CAST('<a>5</a>' AS xml).value('(/a)[1]', 'int')")),
+      fc.constant(atom("hierarchyid::Parse('/1/').GetLevel()")),
+      ...(v2019
+        ? []
+        : [
+            fc.tuple(s(), s()).map(([x, y]) => atom(`JSON_OBJECT('k': ${x.t}, s : ${y.t})`)),
+            fc
+              .tuple(s(), fc.boolean())
+              .map(([x, nulls]) => atom(`JSON_ARRAY(${x.t}, NULL${nulls ? " NULL ON NULL" : ""})`)),
+          ]),
+      ...(evaluable ? [] : [s().map((x) => atom(`(${x.t}).m(1).p`)), fc.constant(atom("x::y"))]),
     );
     return {
       scalar: fc.oneof(

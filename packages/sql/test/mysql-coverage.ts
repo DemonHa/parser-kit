@@ -1,12 +1,13 @@
 // A MySQL coverage battery: realistic CREATE TABLE and CREATE INDEX statements,
 // in the forms schema import meets (mysqldump output, ORM migrations, hand-written
-// DDL), queries (ORM, reporting and hand-written) and DML (ORM writes and
-// upserts, mysqldump's INSERTs, hand-written joins, LOAD DATA, CALL), each
-// recorded with which of the two parsers accepts it.
+// DDL), queries (ORM, reporting and hand-written), DML (ORM writes and
+// upserts, mysqldump's INSERTs, hand-written joins, LOAD DATA, CALL) and session
+// statements (mysqldump's preamble and locks, transactions, SET, SHOW, EXPLAIN),
+// each recorded with which of the two parsers accepts it.
 // `mysql-coverage.test.ts` re-runs every row through this package's MySQL
 // statement grammar and node-sql-parser's MySQL mode, and fails when an outcome
 // moves, as pg-coverage.ts does for PostgreSQL. Areas mirror pg-coverage's; the
-// later MySQL slices add theirs (session statements, ALTER and other DDL).
+// later MySQL slices add theirs (ALTER and other DDL).
 //
 // "Accepts" only means "parses without throwing".
 
@@ -133,8 +134,6 @@ export const MYSQL_BATTERY: BatteryRow[] = [
       "both",
       "INSERT INTO `users` VALUES (1,'a@example.com','Ann','2024-01-01 00:00:00'),(2,'b@example.com','Bob',NULL);",
     ],
-    // M6b, the session statements, reads LOCK TABLES.
-    ["mysqldump", "node", "LOCK TABLES `users` WRITE;"],
     ["mysqldump", "both", "INSERT INTO `logs` VALUES (1,'line one\\nline two',0x89504E47),(2,'',NULL);"],
     ["hand", "both", "INSERT INTO archive (id, total) SELECT id, total FROM orders WHERE created_at < '2020-01-01';"],
     [
@@ -269,5 +268,37 @@ export const MYSQL_BATTERY: BatteryRow[] = [
     ["handwritten", "both", "CREATE FULLTEXT INDEX ft ON t (body);"],
     ["handwritten", "both", "CREATE INDEX i ON t (a) ALGORITHM=INPLACE LOCK=NONE;"],
     ["handwritten", "sql-lite", "CREATE TABLE t (a POINT NOT NULL SRID 4326, SPATIAL INDEX (a));"],
+  ]),
+  ...section("session", [
+    ["mysqldump", "sql-lite", "SET NAMES utf8mb4;"],
+    ["mysqldump", "both", "/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;"],
+    ["mysqldump", "both", "/*!40014 SET @OLD_UNIQUE_CHECKS=@@UNIQUE_CHECKS, UNIQUE_CHECKS=0 */;"],
+    ["mysqldump", "both", "/*!40103 SET TIME_ZONE='+00:00' */;"],
+    ["mysqldump", "both", "/*!40101 SET SQL_MODE=@OLD_SQL_MODE */;"],
+    ["mysqldump", "both", "LOCK TABLES `users` WRITE;"],
+    ["mysqldump", "both", "UNLOCK TABLES;"],
+    ["orm", "both", "SET autocommit = 0;"],
+    ["orm", "sql-lite", "START TRANSACTION;"],
+    ["orm", "sql-lite", "COMMIT;"],
+    ["orm", "sql-lite", "ROLLBACK;"],
+    ["orm", "sql-lite", "SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED;"],
+    ["orm", "sql-lite", "SAVEPOINT sp1;"],
+    ["orm", "sql-lite", "ROLLBACK TO SAVEPOINT sp1;"],
+    ["orm", "sql-lite", "RELEASE SAVEPOINT sp1;"],
+    ["hand", "both", "USE shop;"],
+    ["hand", "both", "SET @total = 0;"],
+    ["hand", "both", "SHOW TABLES;"],
+    ["hand", "both", "SHOW CREATE TABLE `users`;"],
+    ["hand", "sql-lite", "SHOW FULL COLUMNS FROM users LIKE 'e%';"],
+    ["hand", "both", "SHOW INDEX FROM users;"],
+    ["hand", "sql-lite", "SHOW VARIABLES LIKE 'max_connections';"],
+    ["hand", "both", "SHOW GRANTS FOR 'app'@'%';"],
+    ["hand", "both", "DESCRIBE users;"],
+    ["hand", "sql-lite", "EXPLAIN SELECT * FROM users WHERE id = 1;"],
+    ["hand", "sql-lite", "EXPLAIN FORMAT=JSON UPDATE users SET name = 'x' WHERE id = 1;"],
+    ["hand", "sql-lite", "PREPARE stmt FROM 'SELECT * FROM users WHERE id = ?';"],
+    ["hand", "sql-lite", "EXECUTE stmt USING @id;"],
+    ["hand", "sql-lite", "DEALLOCATE PREPARE stmt;"],
+    ["hand", "sql-lite", "XA START 'trx1';"],
   ]),
 ];

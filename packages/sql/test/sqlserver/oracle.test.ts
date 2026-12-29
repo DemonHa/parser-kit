@@ -37,7 +37,7 @@ import { readFileSync } from "node:fs";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import config from "../../../../scripts/sqlserver-oracle.json";
-import { createSqlserverGrammar, type Expr, type Stmt } from "../../src/sqlserver/grammar";
+import { createSqlserverGrammar, type Expr, type Stmt, type Window } from "../../src/sqlserver/grammar";
 import { createSqlserverPrinter } from "../../src/sqlserver/print";
 import type { ColumnAttribute, CreateIndex, InlineIndex, Option } from "../../src/sqlserver/tables";
 import { condition, expression } from "./arbitraries";
@@ -151,6 +151,13 @@ const VOLATILE = new Set([
   "newsequentialid",
   "rand",
   "crypt_gen_random",
+  // ODBC's (`{fn NOW()}`, `{fn CURRENT_TIMESTAMP}`)
+  "now",
+  "curdate",
+  "curtime",
+  "current_date",
+  "current_time",
+  "current_timestamp",
 ]);
 /** Forms only SQL Server 2022 reads, so a tree holding one is evaluated on 2022 alone. */
 const ONLY_2022_OPS = new Set(["<<", ">>"]);
@@ -182,8 +189,17 @@ const evaluable = (tree: unknown, declared: ReadonlySet<string> = new Set()): bo
         return n.name.toLowerCase() !== "current_timestamp";
       case "call":
         return n.name.length === 1 && !VOLATILE.has(n.name[0]!.toLowerCase());
+      case "odbcCall":
+        return !VOLATILE.has(n.name.toLowerCase());
+      // `{t '…'}` takes today's date.
+      case "odbcLiteral":
+        return n.type !== "t";
+      // A full-text predicate needs a full-text index.
+      case "fulltext":
+        return false;
       default:
-        return true;
+        // A named window is unbound without the WINDOW clause (T5).
+        return !((node as { kind: string }).kind === "window" && (node as unknown as Window).name !== undefined);
     }
   });
 /** Whether a tree holds a form SQL Server 2019 doesn't read. */
@@ -194,7 +210,14 @@ const only2022 = (tree: unknown): boolean =>
       (n.kind === "binary" && ONLY_2022_OPS.has(n.op)) ||
       n.kind === "distinctFrom" ||
       (n.kind === "trim" && n.side !== undefined) ||
-      (n.kind === "call" && ["greatest", "least"].includes(n.name.join(".").toLowerCase())) ||
+      (n.kind === "call" &&
+        (n.nulls !== undefined ||
+          ["greatest", "least", "approx_percentile_cont", "approx_percentile_disc"].includes(
+            n.name.join(".").toLowerCase(),
+          ))) ||
+      n.kind === "jsonObject" ||
+      n.kind === "jsonArray" ||
+      ((node as { kind: string }).kind === "window" && (node as unknown as Window).name !== undefined) ||
       only2022Table(node)
     );
   });
@@ -320,22 +343,34 @@ const slice = (text: string, span: { start: { row: number; col: number }; end: {
 
 /**
  * Whether a tree, parsed from `text`, holds a form only SQL Server 2019 reads
- * this way: a TRIM with no side whose argument starts with a bare column or a
- * call spelled LEADING, TRAILING or BOTH (2022 reads the word as the side, or
- * refuses the text). A bracketed or quoted name (`[LEADING]`) reads alike on
- * both. The printer brackets such a column, which 2022 then reads too.
+ * this way: a TRIM with no side whose argument starts (through operators,
+ * COLLATE, members and methods) with a bare name, call or static type whose
+ * first word is LEADING, TRAILING or BOTH (2022 reads the word as the side, or
+ * refuses the text). A bracketed, quoted or parenthesised start reads alike on
+ * both; the printer writes those, which 2022 then reads too.
  */
 const only2019 = (tree: unknown, text: string): boolean =>
   nodesOf(tree).some((node) => {
     const n = node as unknown as Expr;
     if (n.kind !== "trim" || n.side !== undefined) return false;
     let first: Expr = n.chars ?? n.from;
-    while (first.kind === "binary" || first.kind === "atTimeZone" || first.kind === "collate") {
-      first = first.kind === "binary" ? first.left : first.operand;
+    for (;;) {
+      if (first.kind === "binary") first = first.left;
+      else if (first.kind === "atTimeZone" || first.kind === "collate") first = first.operand;
+      else if (first.kind === "member" || first.kind === "method") first = first.object;
+      else break;
     }
-    const bare = first.kind === "call" || (first.kind === "name" && !/^["[]/.test(slice(text, first.span)));
-    const word = first.kind === "name" ? first.parts : first.kind === "call" ? first.name : [];
-    return bare && word.length === 1 && /^(leading|trailing|both)$/i.test(word[0]!);
+    // Bare as written: a name, a call or a static type whose text starts with the word itself.
+    const word =
+      first.kind === "name"
+        ? first.parts
+        : first.kind === "call"
+          ? first.name
+          : first.kind === "static"
+            ? first.type
+            : [];
+    const bare = word.length > 0 && !/^["[(]/.test(slice(text, first.span));
+    return bare && /^(leading|trailing|both)$/i.test(word[0]!);
   });
 
 /** How many generated expressions and conditions each server evaluates per mode. */

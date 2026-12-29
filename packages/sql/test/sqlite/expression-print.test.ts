@@ -11,8 +11,9 @@ import { NOT_COLUMN_NAMES, PRINTER_QUOTES } from "../../src/sqlite/keywords";
 import { createSqlitePrinter } from "../../src/sqlite/print";
 import { parityAst, parityDiagnostics, serialise } from "../harness/parity";
 import { familyGolden, idempotent, parsesBack, printedCoverage, WIDTHS } from "../harness/round-trip";
-import { sqliteExpressions } from "../sqlite-adapter";
+import { sqliteExpressions, sqliteStatements } from "../sqlite-adapter";
 import { EXPRESSIONS, MALFORMED, PRINTER_CASES } from "./expression-corpus";
+import { MALFORMED_STATEMENTS, STATEMENTS } from "./tables-corpus";
 
 /** Every expression variant; the type checker keeps the list complete. */
 const KINDS: Record<ExprKind, true> = {
@@ -87,16 +88,21 @@ describe("the SQLite expression printer", () => {
     }
   });
 
+  // The expressions' entries, then the statements' (tables-corpus.ts): one test per golden file.
   it("pins every AST, spans included", async () => {
-    const { failures, text } = parityAst(d, EXPRESSIONS);
-    expect(failures).toEqual([]);
+    const expressions = parityAst(d, EXPRESSIONS);
+    const statements = parityAst(sqliteStatements(), STATEMENTS);
+    expect([...expressions.failures, ...statements.failures]).toEqual([]);
+    const text = serialise([...JSON.parse(expressions.text), ...JSON.parse(statements.text)]);
     await expect(text).toMatchFileSnapshot("../parity.sqlite.ast.golden.json");
   });
 
   it("pins every diagnostic", async () => {
-    const { failures, text } = parityDiagnostics(d, MALFORMED);
-    expect(failures).toEqual([]);
-    await expect(serialise(JSON.parse(text))).toMatchFileSnapshot("../parity.sqlite.diagnostics.golden.json");
+    const expressions = parityDiagnostics(d, MALFORMED);
+    const statements = parityDiagnostics(sqliteStatements(), MALFORMED_STATEMENTS);
+    expect([...expressions.failures, ...statements.failures]).toEqual([]);
+    const text = serialise([...JSON.parse(expressions.text), ...JSON.parse(statements.text)]);
+    await expect(text).toMatchFileSnapshot("../parity.sqlite.diagnostics.golden.json");
   });
 
   it("refuses every malformed case", () => {
