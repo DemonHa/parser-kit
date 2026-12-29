@@ -13,11 +13,15 @@ import type * as PostgresTypes from "../src/postgres/index";
 import * as postgresEntry from "../src/postgres/index";
 import type * as ParserTypes from "../src/postgres/parser";
 import * as parserEntry from "../src/postgres/parser";
+import type * as SqliteTypes from "../src/sqlite/index";
+import * as sqliteEntry from "../src/sqlite/index";
+import type * as SqliteParserTypes from "../src/sqlite/parser";
+import * as sqliteParserEntry from "../src/sqlite/parser";
 
 // The package's public surface: `src/index.ts` is what `@parser-kit/sql`
 // resolves to, `src/<dialect>/index.ts` is `@parser-kit/sql/<dialect>` and
 // `src/<dialect>/parser.ts` is `@parser-kit/sql/<dialect>/parser`, for
-// PostgreSQL and MySQL. A value disappearing from (or appearing in) any of
+// PostgreSQL, MySQL and SQLite. A value disappearing from (or appearing in) any of
 // them is an API change for npm consumers, so the lists are pinned here.
 // The root carries PostgreSQL only; every other dialect is subpath only. The built ESM/CJS entry points are
 // checked against a packed tarball in CI's "Package" job.
@@ -506,4 +510,187 @@ it("types the MySQL results with the AST types", () => {
   expectTypeOf<RootTypes.Mysql.Stmt>();
   // @ts-expect-error -- nor MySQL's prefixed types
   expectTypeOf<RootTypes.MysqlDialect>();
+});
+
+describe("sqlite", () => {
+  const { sqlite } = sqliteEntry;
+  const { sqlite: parser } = sqliteParserEntry;
+  const PARSE_KEYS = ["complete", "diagnose", "diagnoseScript", "lexer", "parse", "parseScript", "scriptLexer"];
+
+  it("exports the dialect object and the shared printer error from /sqlite, the object alone from /sqlite/parser", () => {
+    expect(Object.keys(sqliteEntry).sort()).toEqual(["NotPrintableError", "sqlite"]);
+    expect(Object.keys(sqliteParserEntry).sort()).toEqual(["sqlite"]);
+    // One class for every dialect, so one `instanceof` check catches any printer's.
+    expect(sqliteEntry.NotPrintableError).toBe(postgresEntry.NotPrintableError);
+    expect(sqliteEntry.NotPrintableError).toBe(mysqlEntry.NotPrintableError);
+    expect(sqliteEntry.NotPrintableError).toBe(entry.NotPrintableError);
+    // The root stays PostgreSQL's alone.
+    expect(Object.keys(entry).sort()).toEqual(["NotPrintableError", "postgres"]);
+  });
+
+  it("has the dialect methods, complete and the lexers, and is frozen", () => {
+    expect(Object.keys(sqlite).sort()).toEqual([...PARSE_KEYS, "format", "stringify", "stringifyScript"].sort());
+    expect(Object.isFrozen(sqlite)).toBe(true);
+    expect(Object.isFrozen(sqlite.lexer)).toBe(true);
+    expect(Object.isFrozen(sqlite.scriptLexer)).toBe(true);
+  });
+
+  it("is the parse-only object plus the printer, sharing every parsing member", () => {
+    expect(Object.keys(parser).sort()).toEqual(PARSE_KEYS);
+    expect(Object.isFrozen(parser)).toBe(true);
+    for (const key of PARSE_KEYS as (keyof typeof parser)[]) expect(parser[key]).toBe(sqlite[key]);
+  });
+
+  it("parses strictly, and recovers per statement", () => {
+    expect(sqlite.parse("SELECT 1; SELECT 2")).toHaveLength(2);
+    expect(() => sqlite.parse("SELECT FROM WHERE")).toThrow(ParseError);
+    const { ast, errors } = sqlite.diagnose("SELECT 1;\nSELECT FROM WHERE;\nSELECT 2;\nselec 3;");
+    expect(ast.map((stmt) => stmt.kind)).toEqual(["select", "select"]);
+    expect(errors).toHaveLength(2);
+    expect(errors[0]).toBeInstanceOf(ParseError);
+  });
+
+  it("reads sqlite3 CLI scripts and says when a statement is complete", () => {
+    const items = sqlite.parseScript(".mode csv\n# a comment\nselect 1;\n");
+    expect(items.map((item) => item.kind)).toEqual(["dotCommand", "select"]);
+    expect(sqlite.stringifyScript(items)).toBe(".mode csv\nSELECT 1;");
+    expect(sqlite.diagnoseScript("select (;\n.print x\nselect 2;").errors).toHaveLength(1);
+    expect(sqlite.complete("select 1")).toBe(false);
+    expect(sqlite.complete("select 1;")).toBe(true);
+    expect(sqlite.complete("create trigger t after insert on x begin select 1;")).toBe(false);
+    expect(sqlite.complete("create trigger t after insert on x begin select 1; end;")).toBe(true);
+  });
+
+  it("prints statements and expressions, and formats with comments kept", () => {
+    const stmts = sqlite.parse("select a,b from t where x=1; delete from t");
+    expect(sqlite.stringify(stmts)).toBe("SELECT a, b FROM t WHERE x = 1;\nDELETE FROM t;");
+    expect(sqlite.stringify(stmts[0]!, { semicolons: "never" })).toBe("SELECT a, b FROM t WHERE x = 1");
+    const [query] = sqlite.parse("select 1 + 2");
+    const item = query?.kind === "select" && query.query.body.kind === "select" ? query.query.body.items[0] : null;
+    expect(item?.kind === "expr" ? sqlite.stringify(item.expr) : null).toBe("1 + 2");
+    expect(sqlite.format("select 1; -- one\n/* two */ select 2")).toBe("SELECT 1; -- one\n/* two */\nSELECT 2;\n");
+  });
+
+  it("works with its methods detached", () => {
+    const { parse, diagnose, parseScript, diagnoseScript, complete, stringify, stringifyScript, format } = sqlite;
+    expect(stringify(parse("select 1"))).toBe("SELECT 1;");
+    expect(format("select 1 -- one")).toBe("SELECT 1; -- one\n");
+    expect(stringifyScript(parseScript(".print x\nselect 1;"))).toBe(".print x\nSELECT 1;");
+    expect(["SELECT 1", "SELECT 2"].map(parse)).toHaveLength(2);
+    expect(diagnose("SELECT 1").errors).toEqual([]);
+    expect(diagnoseScript("SELECT 1").errors).toEqual([]);
+    expect(["select 1", "select 1;"].map(complete)).toEqual([false, true]);
+  });
+
+  it("tokenizes with comments kept, and dot-commands in scriptLexer only", () => {
+    const types = (lexer: Lexer<SqliteTypes.SqliteTokenType>, text: string) => {
+      const stream = lexer.tokenize(createInputStream(text));
+      const out: string[] = [];
+      for (let token = stream.next(); token !== null; token = stream.next()) out.push(token.type);
+      return out;
+    };
+    expect(types(sqlite.lexer, "SELECT 1 -- c")).toEqual(["ident", "number", "comment"]);
+    expect(types(sqlite.scriptLexer, ".mode csv\nSELECT 1;")).toEqual(["dotcommand", "ident", "number", "punc"]);
+    expect(typeof sqlite.lexer.labels).toBe("object");
+    expect(parser.lexer).toBe(sqlite.lexer);
+  });
+
+  it("throws the shared NotPrintableError for a tree it can't print", () => {
+    expect(() => sqlite.stringifyScript([{ kind: "dotCommand", text: "no dot" }])).toThrow(
+      postgresEntry.NotPrintableError,
+    );
+  });
+
+  // The parse-only entry must not load the printer, or it would weigh as much as the full one in a bundle.
+  it("keeps the printer out of the parse-only entry's imports", () => {
+    const imports = (file: string) =>
+      [...readFileSync(new URL(file, import.meta.url), "utf8").matchAll(/^import .* from "([^"]+)";/gm)].map(
+        (m) => m[1],
+      );
+    expect(imports("../src/sqlite/parser.ts")).toEqual([
+      "@parser-kit/core",
+      "../dialect",
+      "./ast",
+      "./grammar",
+      "./lexer",
+      "./script",
+    ]);
+    for (const file of ["grammar", "lexer", "script", "tables", "select", "dml", "session", "tokens", "keywords"]) {
+      expect(imports(`../src/sqlite/${file}.ts`).filter((path) => path?.includes("print"))).toEqual([]);
+    }
+  });
+
+  // `src/sqlite/ast.ts` lists the AST types explicitly, so the rule files' values and plumbing stay out of the
+  // public types. Every type each rule file exports must be on it or on that file's internal list here.
+  it("re-exports every AST type the rule files declare", () => {
+    const INTERNAL: Record<string, string[]> = {
+      dml: ["DmlKit", "Dml"],
+      grammar: ["SqliteGrammar"],
+      lexer: ["SqliteTokenType", "SqliteLexers"],
+      script: ["CliLine", "ScriptScan"],
+      select: ["QueryKit", "Queries"],
+      session: ["SessionKit", "Session"],
+      tables: ["ExprKit", "Statements"],
+    };
+    const source = readFileSync(new URL("../src/sqlite/ast.ts", import.meta.url), "utf8");
+    for (const [file, internal] of Object.entries(INTERNAL)) {
+      const declared = [
+        ...readFileSync(new URL(`../src/sqlite/${file}.ts`, import.meta.url), "utf8").matchAll(
+          /^export (?:type|interface) (\w+)/gm,
+        ),
+      ].map((m) => m[1]!);
+      const block = new RegExp(`export type \\{([^}]*)\\} from "\\./${file}"`).exec(source)?.[1] ?? "";
+      const listed = block
+        .split(",")
+        .map((name) => name.trim())
+        .filter(Boolean);
+      expect(listed.sort(), file).toEqual(declared.filter((name) => !internal.includes(name)).sort());
+    }
+    expect([...source.matchAll(/from "\.\/(\w+)"/g)].map((m) => m[1]).sort()).toEqual(Object.keys(INTERNAL).sort());
+  });
+});
+
+it("types the SQLite results with the AST types", () => {
+  type Stmt = SqliteTypes.Stmt;
+  type ScriptItem = SqliteTypes.ScriptItem;
+  const { sqlite } = sqliteEntry;
+  expectTypeOf(sqlite).toEqualTypeOf<SqliteTypes.SqliteDialect>();
+  expectTypeOf(sqlite.parse).returns.toEqualTypeOf<Stmt[]>();
+  expectTypeOf(sqlite.diagnose).returns.toEqualTypeOf<{ ast: Stmt[]; errors: ParseError[] }>();
+  expectTypeOf(sqlite.parseScript).returns.toEqualTypeOf<ScriptItem[]>();
+  expectTypeOf(sqlite.diagnoseScript).returns.toEqualTypeOf<{ ast: ScriptItem[]; errors: ParseError[] }>();
+  expectTypeOf(sqlite.complete).toEqualTypeOf<(text: string) => boolean>();
+  expectTypeOf(sqlite.lexer).toEqualTypeOf<Lexer<SqliteTypes.SqliteTokenType>>();
+  expectTypeOf(sqlite.stringify).toEqualTypeOf<
+    (node: SqliteTypes.StringifyInput, options?: SqliteTypes.StringifyOptions) => string
+  >();
+  expectTypeOf(sqlite.stringifyScript).toEqualTypeOf<
+    (items: SqliteTypes.StringifyScriptInput, options?: SqliteTypes.StringifyScriptOptions) => string
+  >();
+  expectTypeOf(sqlite.format).toEqualTypeOf<(text: string, options?: SqliteTypes.FormatOptions) => string>();
+  expectTypeOf<SqliteTypes.FormatOptions>().toEqualTypeOf<SqliteTypes.StringifyScriptOptions>();
+  expectTypeOf<SqliteTypes.SqliteFormatOptions>().toEqualTypeOf<SqliteTypes.FormatOptions>();
+  expectTypeOf<SqliteTypes.SqliteScriptPrintOptions>().toEqualTypeOf<SqliteTypes.StringifyScriptOptions>();
+  // Hand-built trees print without spans.
+  expectTypeOf<Printable<Stmt>>().toMatchTypeOf<SqliteTypes.StringifyInput>();
+  expectTypeOf<readonly Printable<Stmt>[]>().toMatchTypeOf<SqliteTypes.StringifyInput>();
+  expectTypeOf<Printable<SqliteTypes.Expr>>().toMatchTypeOf<SqliteTypes.StringifyInput>();
+  expectTypeOf<readonly Printable<ScriptItem>[]>().toEqualTypeOf<SqliteTypes.StringifyScriptInput>();
+  expectTypeOf<SqliteTypes.DotCommand>().toMatchTypeOf<ScriptItem>();
+  expectTypeOf<SqliteTypes.TableStmt>().toMatchTypeOf<Stmt>();
+  expectTypeOf<SqliteTypes.DmlStmt>().toMatchTypeOf<Stmt>();
+  expectTypeOf<SqliteTypes.SessionStmt>().toMatchTypeOf<Stmt>();
+  expectTypeOf<SqliteTypes.SqliteDialect>().toMatchTypeOf<SqliteTypes.SqliteParser>();
+  expectTypeOf(sqliteParserEntry.sqlite).toEqualTypeOf<SqliteParserTypes.SqliteParser>();
+  expectTypeOf<SqliteParserTypes.Stmt>().toEqualTypeOf<Stmt>();
+  // @ts-expect-error -- the parse-only object has no printer
+  expectTypeOf(sqliteParserEntry.sqlite.stringify);
+  // @ts-expect-error -- the factories are not public, not even as types
+  expectTypeOf<typeof SqliteTypes.createSqliteGrammar>();
+  // @ts-expect-error -- nor the rule plumbing
+  expectTypeOf<SqliteTypes.QueryKit>();
+  // @ts-expect-error -- the root has no SQLite types: SQLite is subpath only
+  expectTypeOf<RootTypes.Sqlite.Stmt>();
+  // @ts-expect-error -- nor SQLite's prefixed types
+  expectTypeOf<RootTypes.SqliteDialect>();
 });

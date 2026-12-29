@@ -70,11 +70,13 @@ verify() {
 # difference). A ship PR adds its line here and nothing else in this script;
 # every dialect without one must stay out of the tarball. MySQL's budgets are
 # the first multiple of 256 at or above its measured size + 1% (55,175, 73,819
-# and 18,644 bytes when it shipped, December 2026).
+# and 18,644 bytes when it shipped, December 2026); SQLite's the same way (24,821,
+# 35,652 and 10,831 bytes when it shipped, December 2026).
 ALL_DIALECTS="mysql sqlite sqlserver"
 SHIPPED=()
 ship() { SHIPPED+=("$*"); }
 ship mysql Mysql 55808 74752 18944
+ship sqlite Sqlite 25088 36096 11008
 
 SHIPPED_NAMES=""
 SQL_REQUIRED=()
@@ -343,6 +345,23 @@ if (kinds !== "clientCommand,query,query,clientCommand") fail(`parseScript read 
 console.log("ESM ok: @parser-kit/sql/mysql's withMode, IGNORE_SPACE and client scripts");
 JS
 node mysql-extras.mjs
+
+# SQLite's own API beyond the common shape: `complete`, per-statement recovery,
+# and sqlite3 CLI scripts with dot-commands.
+cat > sqlite-extras.mjs <<'JS'
+import { sqlite } from "@parser-kit/sql/sqlite";
+import { sqlite as parser } from "@parser-kit/sql/sqlite/parser";
+const fail = (msg) => { throw new Error(`sql/sqlite: ${msg}`); };
+if (parser.complete !== sqlite.complete) fail("/sqlite/parser's complete is not the full object's");
+if (sqlite.complete("select 1") || !sqlite.complete("select 1;") || sqlite.complete("create trigger t after insert on x begin select 1;")) fail("complete is not sqlite3_complete");
+const { ast, errors } = sqlite.diagnose("select 1; selec 2; select 3;");
+if (ast.length !== 2 || errors.length !== 1) fail("diagnose does not recover per statement");
+const script = ".mode csv\nselect 1;\n.print done";
+if (sqlite.parseScript(script).map((item) => item.kind).join() !== "dotCommand,select,dotCommand") fail("parseScript lost a dot-command");
+if (sqlite.stringifyScript(sqlite.parseScript(script)) !== ".mode csv\nSELECT 1;\n.print done") fail("stringifyScript failed");
+console.log("ESM ok: @parser-kit/sql/sqlite's complete, per-statement diagnose and CLI scripts");
+JS
+node sqlite-extras.mjs
 
 # The declarations, AST types included, must resolve for a TypeScript consumer
 # from both an ES module and a CommonJS one, through the root and the subpath.

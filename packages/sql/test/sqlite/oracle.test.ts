@@ -41,7 +41,7 @@ import { describe, expect, it } from "vitest";
 import { dump } from "../../../../scripts/sqlite-dump.mjs";
 import config from "../../../../scripts/sqlite-oracle.json";
 import { type CreateTrigger, isDmlStmt } from "../../src/sqlite/dml";
-import { createSqliteGrammar, type Expr, type Statement } from "../../src/sqlite/grammar";
+import { createSqliteGrammar, type Expr, type Stmt } from "../../src/sqlite/grammar";
 import { createSqlitePrinter } from "../../src/sqlite/print";
 import { format } from "../../src/sqlite/print/format";
 import type { Query } from "../../src/sqlite/select";
@@ -1250,7 +1250,7 @@ describe.skipIf(!enabled)("the SQLite engine oracle", () => {
       for (const row of SESSION_ROWS) {
         if (row.expect !== "accepted") continue;
         const tree = statements.parse(row.stmt);
-        const pragmas = tree.filter((s): s is Extract<Statement, { kind: "pragma" }> => s.kind === "pragma");
+        const pragmas = tree.filter((s): s is Extract<Stmt, { kind: "pragma" }> => s.kind === "pragma");
         if (pragmas.length === 0) continue;
         for (const engine of [primary, floor] as Engine[]) {
           if (golden.get(rowKey("stmt", row.stmt))![engine.name].status !== "accepted") {
@@ -1306,7 +1306,7 @@ const goldenEntries = (): Map<string, GoldenEntry> =>
   );
 
 /** Whether a statement is a PRAGMA, or an EXPLAIN of one: it acts while prepared. */
-const hasPragma = (s: Statement): boolean => s.kind === "pragma" || (s.kind === "explain" && s.stmt.kind === "pragma");
+const hasPragma = (s: Stmt): boolean => s.kind === "pragma" || (s.kind === "explain" && s.stmt.kind === "pragma");
 
 /**
  * A statement's result rows on `db` (with `explain`, every column but the
@@ -1327,7 +1327,7 @@ const compiled = (db: Scratch, sql: string, explain = true): string => {
  * span), or null when the row is a session statement's or holds L6's DML or a
  * trigger.
  */
-const ddlOf = (trees: Statement[]): { tree: Statement[]; text: (sql: string) => string } | null => {
+const ddlOf = (trees: Stmt[]): { tree: Stmt[]; text: (sql: string) => string } | null => {
   // L6's DML and triggers (EXPLAIN looked through) are check 1's, the effect check's and the trigger check's.
   if (trees.some((s) => isDmlStmt(s.kind === "explain" ? s.stmt : s))) return null;
   if (trees.every((s) => !isSessionStmt(s))) return { tree: trees, text: (sql) => sql };
@@ -1537,7 +1537,7 @@ const describeSchema = (db: Scratch, ctas: ReadonlyMap<string, Query>): { text: 
       if (type === "view") {
         // A view's columns are named from its query's text where unaliased (column-names.ts): those are compared by
         // position. Its query is held by the bytecode of reading it.
-        let view: Statement | undefined;
+        let view: Stmt | undefined;
         try {
           view = sql === null ? undefined : statements.parse(sql)[0];
         } catch (error) {
@@ -1604,7 +1604,7 @@ const describeSchema = (db: Scratch, ctas: ReadonlyMap<string, Query>): { text: 
         lines.push(json(db.rows(`SELECT * FROM pragma_index_xinfo(${str(name)}, ${str(schema)})`)));
       }
       if (sql === null) continue;
-      let stmt: Statement;
+      let stmt: Stmt;
       try {
         stmt = statements.parse(sql)[0]!;
       } catch (error) {

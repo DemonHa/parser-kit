@@ -7,13 +7,13 @@
 
 import { ParseError, stripSpans } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
-import { createSqliteGrammar, type Statement } from "../../src/sqlite/grammar";
+import { createSqliteGrammar, type Stmt } from "../../src/sqlite/grammar";
 import { frameError, joinTypeError } from "../../src/sqlite/select";
 
-const parse = (text: string): Statement => createSqliteGrammar().statement.parse(text);
-const parseAll = (text: string): Statement[] => createSqliteGrammar().statements.parse(text);
+const parse = (text: string): Stmt => createSqliteGrammar().statement.parse(text);
+const parseAll = (text: string): Stmt[] => createSqliteGrammar().statements.parse(text);
 const tree = (text: string) => stripSpans(parse(text));
-const query = (text: string) => (parse(text) as Extract<Statement, { kind: "select" }>).query;
+const query = (text: string) => (parse(text) as Extract<Stmt, { kind: "select" }>).query;
 /** The error a text gets: its message and the text from where it points. */
 const error = (text: string): { message: string; at: string } => {
   try {

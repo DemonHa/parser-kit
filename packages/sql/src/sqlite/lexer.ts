@@ -10,7 +10,7 @@ import {
   type TokenStream,
 } from "@parser-kit/core";
 import { withoutComments } from "../shared/lexer/comments";
-import { type ScriptScan, scanScript } from "./script";
+import { type ScriptScan, scanScript, statementEnds } from "./script";
 
 // The SQLite 3.55 lexer (3.39 accepted too). Unexported until the dialect
 // ships: the grammar (later slices) is its only user. It follows SQLite's own
@@ -486,6 +486,13 @@ export interface SqliteLexers {
   scriptLexer: Lexer<SqliteTokenType>;
   /** `parseLexer` for a sqlite3 CLI script, with the same CLI lines (the `#` lines reported as comments). */
   scriptParseLexer: Lexer<SqliteTokenType>;
+  /**
+   * `parseLexer` that reads its whole input first and records where
+   * `sqlite3_complete` ends each statement (`statementEnds`), so a diagnosis
+   * can resume after a failed statement (`scriptScanOf`). Only `sqlite.diagnose`
+   * uses it; `parse` keeps `parseLexer`, which reads as it goes.
+   */
+  recoveringParseLexer: Lexer<SqliteTokenType>;
 }
 
 // --- the CLI's lines ---
@@ -578,7 +585,7 @@ interface Recorded {
   text: string;
   /** Where each row starts in `text` (row 1 at 0). */
   rows: number[];
-  /** For a script, its whole text's scan (where statements end, by `sqlite3_complete`). */
+  /** For a script or a recovering parse, its whole text's scan (where statements end, by `sqlite3_complete`). */
   scan?: ScriptScan;
 }
 
@@ -625,7 +632,7 @@ export const offsetOf = (token: Token<SqliteTokenType>, position: Position): num
   return source === undefined ? undefined : source.rows[position.row - 1]! + position.col;
 };
 
-/** The scan of the script the script parse stream that read `token` reads; undefined for other tokens. */
+/** The scan of the text the script or recovering parse stream that read `token` reads; undefined for other tokens. */
 export const scriptScanOf = (token: Token<SqliteTokenType>): ScriptScan | undefined => tokenSources.get(token)?.scan;
 
 // --- the token before ---
@@ -680,6 +687,13 @@ export const createSqliteLexer = (): SqliteLexers => {
         tokenize: (input) => {
           const text = drain(input);
           return script.tokenize(withCliLines(createInputStream(text), scanScript(text)));
+        },
+      },
+      recoveringParseLexer: {
+        labels: plain.labels,
+        tokenize: (input) => {
+          const text = drain(input);
+          return plain.parseTokenize(createInputStream(text), { text: "", rows: [0], scan: statementEnds(text) });
         },
       },
       scriptParseLexer: {

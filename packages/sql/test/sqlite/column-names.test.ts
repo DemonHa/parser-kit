@@ -5,12 +5,12 @@
 // named case is `(a) + (b)`, which printing renames `a + b`.
 
 import { describe, expect, it } from "vitest";
-import { createSqliteGrammar, type Statement } from "../../src/sqlite/grammar";
+import { createSqliteGrammar, type Stmt } from "../../src/sqlite/grammar";
 import { createSqlitePrinter } from "../../src/sqlite/print";
 import { allStable, comparableNames, comparableReturning } from "./column-names";
 
 const query = (text: string) =>
-  (createSqliteGrammar().statement.parse(text) as Extract<Statement, { kind: "select" }>).query;
+  (createSqliteGrammar().statement.parse(text) as Extract<Stmt, { kind: "select" }>).query;
 
 describe("the result-column naming rule", () => {
   it("compares no name of an unaliased expression: `(a) + (b)` prints as `a + b`", () => {
@@ -62,7 +62,7 @@ describe("the result-column naming rule", () => {
 
   it("holds RETURNING (L6) to the same rule: a star over the target is stable, `(a) + (b)` isn't", () => {
     const returning = (text: string) => {
-      const stmt = createSqliteGrammar().statement.parse(text) as Extract<Statement, { kind: "delete" }>;
+      const stmt = createSqliteGrammar().statement.parse(text) as Extract<Stmt, { kind: "delete" }>;
       return stmt.returning!;
     };
     expect(comparableReturning(returning("delete from t returning *, a, b as x"), ["a", "b", "c", "a", "x"])).toEqual([

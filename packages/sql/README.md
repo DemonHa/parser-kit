@@ -2,8 +2,9 @@
 
 [![npm](https://img.shields.io/npm/v/@parser-kit/sql.svg)](https://www.npmjs.com/package/@parser-kit/sql)
 
-A fast, typed SQL parser for JavaScript and TypeScript, built with [`@parser-kit/core`](https://www.npmjs.com/package/@parser-kit/core). Its dialects are **PostgreSQL 17** (`@parser-kit/sql/postgres`) and **MySQL 8.4**, with what 8.0 accepts (`@parser-kit/sql/mysql`); more are planned. It turns SQL into a span-annotated AST with exported TypeScript types, reads whole psql, pg_dump, mysql client and mysqldump scripts, and can recover from errors for editor tooling.
+A fast, typed SQL parser for JavaScript and TypeScript, built with [`@parser-kit/core`](https://www.npmjs.com/package/@parser-kit/core). Its dialects are **PostgreSQL 17** (`@parser-kit/sql/postgres`), **MySQL 8.4**, with what 8.0 accepts (`@parser-kit/sql/mysql`), and **SQLite 3.55**, with what 3.39 accepts (`@parser-kit/sql/sqlite`); more are planned. It turns SQL into a span-annotated AST with exported TypeScript types, reads whole psql, pg_dump, mysql client, mysqldump and sqlite3 CLI scripts, and can recover from errors for editor tooling.
 
+- **SQLite 3.55 and 3.39** as both versions' grammars read them, checked against SQLite itself, sqlite3 CLI scripts and `.dump` output included. See [Usage (SQLite dialect)](#usage-sqlite-dialect) and [SQLite coverage](#sqlite-coverage).
 - **MySQL 8.4 and 8.0** as both servers' grammars read them, every sql_mode that changes parsing included. See [Usage (MySQL dialect)](#usage-mysql-dialect) and [MySQL coverage](#mysql-coverage).
 - **Nearly all of PostgreSQL 17.** It accepts all 610 statements in the [coverage battery](#compared-with-node-sql-parser) (node-sql-parser: 235), and every statement in the [pg_dump corpus](#pg_dump-corpus). See [PostgreSQL coverage](#postgresql-coverage) for what is still missing.
 - **Fast.** 2–8× faster than [`node-sql-parser`](https://www.npmjs.com/package/node-sql-parser) at parsing on most [benchmarks](#benchmarks) (1.1–1.3× on a bulk `INSERT`), measured only on input both parsers accept.
@@ -343,6 +344,97 @@ The printer and formatter add about 18 KB minified and gzipped to the parser's 5
 import { mysql, type Stmt } from "@parser-kit/sql/mysql/parser";
 ```
 
+## Usage (SQLite dialect)
+
+SQLite's object is `sqlite`, imported from `@parser-kit/sql/sqlite` (it is not on the package root). It reads SQLite 3.55, and also what 3.39 accepts: a statement parses when either version's grammar takes it. It has the same methods as `postgres`, plus `complete`:
+
+| Method | Reads | Returns |
+|---|---|---|
+| `sqlite.parse(sql)` | SQL as SQLite reads it, statements separated by `;` | `Stmt[]`, or throws a `ParseError` |
+| `sqlite.diagnose(sql)` | the same, recovering after each failed statement | `{ ast: Stmt[], errors: ParseError[] }` |
+| `sqlite.parseScript(text)` | a sqlite3 CLI script, `.dump` output included | `ScriptItem[]` (`Stmt` or `DotCommand`), or throws a `ParseError` |
+| `sqlite.diagnoseScript(text)` | the same, recovering after each failed statement and at each dot-command | `{ ast: ScriptItem[], errors: ParseError[] }` |
+| `sqlite.complete(text)` | text | whether it ends a complete statement, as SQLite's `sqlite3_complete` says |
+| `sqlite.lexer` / `sqlite.scriptLexer` | tokens, comments included; the script lexer adds `dotcommand` tokens and reads `#` lines as comments | a `Lexer<SqliteTokenType>` |
+| `sqlite.stringify(node, options?)` | statements (a list or one) or an expression | SQL text |
+| `sqlite.stringifyScript(items, options?)` | `parseScript`'s items | a sqlite3 CLI script |
+| `sqlite.format(text, options?)` | a whole script | the script reformatted, every comment kept |
+
+```ts
+import { sqlite, type Stmt } from "@parser-kit/sql/sqlite";
+
+const ast: Stmt[] = sqlite.parse('CREATE TABLE "User" (id INTEGER PRIMARY KEY AUTOINCREMENT, [email] TEXT NOT NULL UNIQUE) STRICT');
+sqlite.parse("select 1a");
+// Parse Error: unrecognized token: "1a" (1:7)
+```
+
+The node types (`Stmt`, `Query`, `Expr`, `ScriptItem`, `DotCommand`, …) are exported unqualified from `@parser-kit/sql/sqlite`, with `SqliteDialect`, `SqliteParser`, `SqliteTokenType`, `Diagnosis`, `NotPrintableError` and the printer's types (`StringifyOptions`, `StringifyScriptOptions`, `FormatOptions`, `StringifyInput`, `StringifyScriptInput`, and `SqliteScriptPrintOptions` and `SqliteFormatOptions`, the same types as `StringifyScriptOptions`). Their shapes are SQLite's own. Names are kept as written, with the quote they were written in (`"x"`, `` `x` `` or `[x]`, in a `quote` or `quotes` field) and their case: SQLite compares names case-insensitively, so the AST doesn't fold them. Comments are not in the AST. The methods don't use `this`, so they can be detached.
+
+The parser reads what SQLite's grammar reads, including the checks SQLite makes while it parses (an unknown table option, `?0`, ORDER BY before UNION, the statements a trigger body refuses), with SQLite's messages. Like SQLite's own parser, it doesn't resolve names: SQL that SQLite refuses only after parsing (an unknown table or function, a row value misused) parses.
+
+### Errors and recovery
+
+`sqlite.diagnose` reports one error per failed statement, the first, as SQLite stops there, and goes on after the statement's end as `sqlite3_complete` finds it: the first `;` after the error, outside quotes and comments, or for CREATE TRIGGER the `;` after its `END`. The statements around it parse.
+
+```ts
+const { ast, errors } = sqlite.diagnose("select 1;\nselect from where;\ninsert into t values (1);");
+ast.map((stmt) => stmt.kind); // ["select", "insert"]
+errors[0].message; // 'Expected an expression but found "from" (2:7)'
+```
+
+`sqlite.complete(text)` is `sqlite3_complete`, which the sqlite3 CLI uses to decide when to run what it has read: a REPL or an editor can feed lines until it says yes. Empty text and a trigger without its `END;` are not complete.
+
+### sqlite3 CLI scripts
+
+`sqlite.parse` reads SQL as SQLite receives it. `sqlite.parseScript` reads a file as the `sqlite3` command-line shell runs it, `.dump` output included (its rules are a port of the 3.55 shell's line reader, held to the real CLI):
+
+- A line that starts with `.` where a statement would start is a **dot-command** (`.mode csv`, `.headers on`): a `{ kind: "dotCommand", text, span }` item, one line, kept as written and never read further. Heredoc dot-commands (`.import <<EOF`) and `.if` blocks are read one line each, so their bodies parse as SQL.
+- A line that starts with `#` there is a **comment**, as the CLI drops it. SQLite itself refuses `#`, so `sqlite.parse` and `sqlite.diagnose` report both kinds of line as errors.
+- The CLI runs what it has read each time a line ends a complete statement. A statement that such a line end falls inside (it would reach SQLite in pieces) is refused with `a statement can't run over a sqlite3 CLI line`.
+- `diagnoseScript` reports one error per failed statement, as `diagnose` does, and resumes at a dot-command too. The CLI instead skips the rest of what it read at once.
+
+```ts
+const items = sqlite.parseScript("PRAGMA foreign_keys=OFF;\nBEGIN TRANSACTION;\nCREATE TABLE t(a);\nINSERT INTO t VALUES(1);\nCOMMIT;\n.mode csv\n# dropped by the CLI\nselect * from t;\n");
+items.map((item) => (item.kind === "dotCommand" ? item.text : item.kind));
+// ["pragma", "begin", "createTable", "insert", "commit", ".mode csv", "select"]
+```
+
+### Printing and formatting (SQLite)
+
+`sqlite.stringify` and `sqlite.stringifyScript` take `width` (default `Infinity`, one line per statement), `indent` and, for `stringify`, `semicolons`. Keywords print upper case, and the tree's spellings and quotes are kept (`LIMIT 5, 10`, `[a]`, `x'ab'`, `1_000`). `stringifyScript` ends every statement with `;` and prints each dot-command as written.
+
+```ts
+sqlite.stringify(sqlite.parse("select [a], `b`, \"c\" from t where x=?1 limit 5, 10"));
+// SELECT [a], `b`, "c" FROM t WHERE x = ?1 LIMIT 5, 10;
+```
+
+**Printing can rename result columns.** SQLite names an unaliased result column by its source text, so `select (a) + (b) from t` names its column `(a) + (b)`, and its printed form, `SELECT a + b FROM t;`, names it `a + b`. Give a column an alias when its name matters. Printed SQL is otherwise held to SQLite itself: the same bytecode for queries and DML, the same values for expressions and the same schema for DDL.
+
+`sqlite.format(text, options?)` reads a script as `parseScript` does, prints it as `stringifyScript` does and keeps every comment, placed as `postgres.format` places them (one inside a statement moves to just before it); `#` lines and dot-commands stay where they were.
+
+```ts
+sqlite.format("-- users\ncreate table t (a int /* key */, b text);\n.mode csv\n# shell comment\nselect a from t; -- done\n");
+```
+
+```sql
+-- users
+/* key */
+CREATE TABLE t (a int, b text);
+.mode csv
+# shell comment
+SELECT a FROM t; -- done
+```
+
+`NotPrintableError` (the same class `@parser-kit/sql/postgres` exports) is thrown for a hand-built tree the printer can't write back as SQLite would read it: a `dotCommand` whose text isn't one line starting with `.`, a table with no columns, a name of more than its parts allow. Its `kind` describes what can't be printed.
+
+### Bundles that only parse (SQLite)
+
+The printer and formatter add about 11 KB minified and gzipped to the parser's 25 KB. Code that only parses can import `@parser-kit/sql/sqlite/parser`: the same `sqlite` object without `stringify`, `stringifyScript` and `format` (a `SqliteParser`), with the same AST types. Nothing is built when either entry is imported: the grammar, lexers and printer are built on first use.
+
+```ts
+import { sqlite, type Stmt } from "@parser-kit/sql/sqlite/parser";
+```
+
 ## AST conventions
 
 - **Spans.** Statements, expressions, column definitions and constraints have a `span: { start, end }`. Structural parts such as select items, FROM items, CTE entries, `ORDER BY` items, locking clauses and assignments don't. Each end is a `{ row, col }`, with a 1-based `row` and a 0-based `col` (the `(1:26)` in error messages). A span starts and ends at real tokens, so a comment after a node is outside its span. `stripSpans` from `@parser-kit/core` removes them recursively, and the unit tests compare span-stripped trees.
@@ -390,10 +482,12 @@ The package lives at [`packages/sql`](https://github.com/DemonHa/parser-kit/tree
 | `src/index.ts` | The package root, `@parser-kit/sql`: the `postgres` object, with its AST types as the `Postgres` namespace. Other dialects are on their subpaths only |
 | `src/mysql/` | The MySQL dialect: the lexer, one rule file per statement family (`grammar.ts`, `select.ts`, `tables.ts`, `dml.ts`, `session.ts`, `ddl.ts`, `accounts.ts`), the client-script splitter and reader (`split.ts`, `script.ts`), the sql_mode names (`modes.ts`) and the printer and formatter (`print/`) |
 | `src/mysql/ast.ts`, `parser.ts`, `index.ts` | The public AST types (an explicit list), the parse-only `mysql` object (`@parser-kit/sql/mysql/parser`) and the full one (`@parser-kit/sql/mysql`); `dialect.ts` builds the parse-only objects, one per mode set, lazily |
+| `src/sqlite/` | The SQLite dialect: the lexer, one rule file per statement family (`grammar.ts`, `tables.ts`, `select.ts`, `dml.ts`, `session.ts`), the sqlite3 CLI script reader and `sqlite3_complete` (`script.ts`), the keyword lists generated from the engines (`engine-lists.ts`) and the printer and formatter (`print/`) |
+| `src/sqlite/ast.ts`, `parser.ts`, `index.ts` | The public AST types (an explicit list), the parse-only `sqlite` object (`@parser-kit/sql/sqlite/parser`) and the full one (`@parser-kit/sql/sqlite`) |
 | `src/shared/` | Dialect-neutral pieces the dialects build on: comment collection, grammar helpers, the printer's family registry and `NotPrintableError` |
 | `src/postgres/print/` | The printer, AST back to SQL, one module per statement family, and the formatter (`format.ts`). Public only through `postgres.stringify`, `postgres.stringifyScript` and `postgres.format` |
 | `test/postgres.test.ts` | Unit tests, one `describe` per feature |
-| `test/entry.test.ts` | Pins the five entries' exports (the root, `/postgres`, `/postgres/parser`, `/mysql`, `/mysql/parser`) and the `postgres` and `mysql` objects' shapes |
+| `test/entry.test.ts` | Pins the seven entries' exports (the root, `/postgres`, `/postgres/parser`, `/mysql`, `/mysql/parser`, `/sqlite`, `/sqlite/parser`) and the `postgres`, `mysql` and `sqlite` objects' shapes |
 | `test/psql-split.ts` | A test helper that splits a dump file into statements the way psql does |
 | `test/corpus.ts` | The statements the benchmark measures and the parity golden pins |
 | `test/harness/` + `test/harness.test.ts` + `test/postgres-adapter.ts` | The test runners every dialect uses (round trips, `format`'s check, property runs, parity, coverage), each taking a dialect adapter and returning its result (failures, a golden's text, or a coverage report); PostgreSQL's adapter; and a test that breaks one behaviour per runner to prove it reports it |
@@ -783,6 +877,42 @@ It is held to the servers themselves: every statement in its corpus (about 23,00
 - **Long-tail DDL:** CREATE / ALTER TABLESPACE, LOGFILE GROUP, SERVER, ALTER INSTANCE, CREATE / ALTER RESOURCE GROUP and CREATE SPATIAL REFERENCE SYSTEM (their DROP forms parse).
 - The parser checks syntax only: what MySQL refuses while building its tree (a default its type doesn't allow, an unknown collation, a name that doesn't exist) parses.
 
+## SQLite coverage
+
+### SQLite: what's supported
+
+SQLite 3.55, and what 3.39 accepts: CREATE TABLE (free-form type names, column constraints in any order with conflict clauses, generated columns, table constraints, STRICT, WITHOUT ROWID, AS query), CREATE INDEX (expressions, collations, partial), CREATE VIRTUAL TABLE (module arguments kept as written), ALTER TABLE (RENAME, RENAME COLUMN, ADD, DROP COLUMN, ALTER COLUMN SET / DROP NOT NULL, ADD / DROP CONSTRAINT), views, triggers and DROP; queries (WITH and MATERIALIZED, compound queries, VALUES, every join kind, INDEXED BY, table-valued functions, window functions with GROUPS and EXCLUDE, FILTER, NULLS FIRST / LAST, both LIMIT forms, `->` and `->>`); INSERT and REPLACE (OR conflict, DEFAULT VALUES, upsert chains, RETURNING), UPDATE (OR, FROM, row-value SET, RETURNING), DELETE; PRAGMA, ATTACH / DETACH, transactions and savepoints, VACUUM [INTO], ANALYZE, REINDEX, the EXPLAIN [QUERY PLAN] prefix; every literal and parameter form (`x'..'` blobs, hex, `1_000` digit separators, `?`, `?NNN`, `:name`, `@name`, `$name` with TCL suffixes); and sqlite3 CLI scripts.
+
+It is held to SQLite itself, in-process (no server): every statement in its corpus (about 4,400 rows, keyword probes included) is prepared on SQLite 3.55 (the official WASM build) and 3.39 (sql.js), and the parser accepts a text exactly when either version's grammar does, with SQLite's error positions and its parse-time checks' messages (`pnpm oracle:sqlite`). The printer is held to it too (above), and the script splitter to `sqlite3_complete` and the real 3.55 CLI.
+
+### SQLite compared with node-sql-parser
+
+`test/sqlite-coverage.ts` is a battery of 181 statements in the forms schema import meets: Prisma, Drizzle, Django, Rails, knex and Sequelize migrations and queries, sqlite3 `.dump` output, and hand-written SQL. @parser-kit/sql accepts all 181; node-sql-parser 5.1.0 in its Sqlite mode accepts 65. Every statement node-sql-parser accepts, @parser-kit/sql accepts too. "Accepts" only means "parses without throwing".
+
+| Area | Statements | Both | @parser-kit/sql only |
+|---|---:|---:|---:|
+| tables and indexes | 31 | 12 | 19 |
+| virtual tables | 5 | 0 | 5 |
+| ALTER/DROP | 13 | 6 | 7 |
+| queries | 35 | 14 | 21 |
+| views | 7 | 5 | 2 |
+| DML | 23 | 9 | 14 |
+| upserts | 9 | 0 | 9 |
+| triggers | 7 | 5 | 2 |
+| pragmas and session | 35 | 2 | 33 |
+| dumps | 16 | 12 | 4 |
+
+### sqlite3 .dump corpus
+
+`test/sqlite/fixtures/dump/` holds the real sqlite3 3.55 CLI's `.dump` of four databases: ORM-style tables and rows, views and triggers with partial and expression indexes, generated columns, STRICT and WITHOUT ROWID tables, FTS5 and R*Tree tables with their shadow tables, and the Chinook sample schema. Each parses whole through `parseScript`, every statement prints and parses back to the same tree, and `format` keeps every comment; the oracle runs each dump and its formatted text on SQLite 3.55 and checks they build the same database.
+
+### SQLite: not yet supported
+
+- **Optional-build syntax:** `ORDER BY` and `LIMIT` on UPDATE and DELETE (`SQLITE_ENABLE_UPDATE_DELETE_LIMIT`) and `WITHIN GROUP` (`SQLITE_ENABLE_ORDERED_SET_AGGREGATES`) are refused, as the stock builds refuse them.
+- **A target version:** the parser reads the union of 3.55 and 3.39; there is no option to accept only one version's syntax. Versions before 3.39 are read as far as their syntax is a subset.
+- **libSQL and SQLCipher** extensions, and the CLI's heredoc dot-commands and `.if` blocks (read one line at a time).
+- The parser checks syntax only: what SQLite refuses after parsing (an unknown table, column, function or module) parses.
+
 ## Benchmarks
 
 Three bench files compare @parser-kit/sql's parsing with node-sql-parser 5.1.0 in PostgreSQL mode, and a fourth (`stringify.bench.ts`) its printing with `sqlify`. **Every head-to-head group uses only input both parsers accept,** except the malformed-input group, whose inputs both parsers reject. `postgres.workloads.bench.ts` checks this at load time and refuses to run if either parser rejects a workload. PostgreSQL syntax that node-sql-parser rejects (`DELETE … RETURNING`, `FOR UPDATE SKIP LOCKED`, `ALTER TABLE … RENAME COLUMN`, …) is left out of the comparisons. A real application's SQL would include some of it.
@@ -835,6 +965,26 @@ The bulk `INSERT` is the closest workload. Nearly all of that input is literals 
 | stringify (width 80) vs sqlify | 810–1,293 | 1,091–1,858 | 1.3–1.4× slower |
 
 Printing is about level with `sqlify`, which writes one line from its own AST, while `stringify` lays out a document for the width and backticks and checks every name.
+
+### SQLite (`sqlite.bench.ts`)
+
+`sqlite.parse` against node-sql-parser 5.1.0 in Sqlite mode, on the coverage battery's statements both accept, by area; and `sqlite.stringify` against `sqlify`, each printing its own parser's AST. One run on the machine below, the committed baseline:
+
+| Group | @parser-kit/sql ops/s | node-sql-parser ops/s | Relative |
+|---|---:|---:|---|
+| tables and indexes | 533 | 949 | 1.8× slower |
+| ALTER/DROP | 3,771 | 5,311 | 1.4× slower |
+| queries | 649 | 855 | 1.3× slower |
+| views | 1,823 | 2,007 | 1.1× slower |
+| DML | 1,790 | 1,589 | 1.1× faster |
+| triggers | 1,098 | 1,753 | 1.6× slower |
+| pragmas and session | 15,983 | 25,684 | 1.6× slower |
+| dumps | 620 | 744 | 1.2× slower |
+| stringify (compact) vs sqlify | 1,901 | 3,275 | 1.7× slower |
+| stringify (width 80) vs sqlify | 2,126 | 3,275 | 1.5× slower |
+| `parseScript` of the four `.dump` fixtures | 29 | — | @parser-kit/sql only |
+
+Unlike the other dialects, the SQLite parser is slower than node-sql-parser on most of the statements both accept; it hasn't been tuned for speed yet. It also accepts all 181 battery statements and mirrors SQLite's parse-time checks, where node-sql-parser accepts 65.
 
 ### Methodology
 

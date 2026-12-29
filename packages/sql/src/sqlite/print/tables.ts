@@ -21,8 +21,8 @@ import type {
   Deferrable,
   Name,
   References,
-  Stmt,
   TableConstraint,
+  TableStmt,
 } from "../tables";
 import { nameIn } from "./names";
 
@@ -79,7 +79,7 @@ const bareDefault = (e: Expr): boolean => {
   }
 };
 
-export const buildTablesPrinter = (docs: ExprDocs): ((s: Stmt) => Doc) => {
+export const buildTablesPrinter = (docs: ExprDocs): ((s: TableStmt) => Doc) => {
   const defaultDoc = (value: Expr, parens: boolean): Doc => {
     if (parens || !bareDefault(value)) return ["DEFAULT (", docs.expr(value), ")"];
     if (value.kind === "name") return `DEFAULT ${nameIn(value.parts[0]!, value.quotes?.[0], "default")}`;
@@ -214,7 +214,7 @@ export const buildTablesPrinter = (docs: ExprDocs): ((s: Stmt) => Doc) => {
     return group(["(", indent([softline, items]), softline, ")"]);
   };
 
-  return (s: Stmt): Doc => {
+  return (s: TableStmt): Doc => {
     switch (s.kind) {
       case "createTable":
         if (s.optionsComma && s.options.length === 0) throw new NotPrintableError("a comma with no table option");

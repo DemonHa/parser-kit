@@ -139,6 +139,7 @@ jobs:
           sqlite=(
             ':(glob)packages/sql/src/sqlite/**'
             ':(glob)packages/sql/test/sqlite/**'
+            ':(glob)packages/sql/test/sqlite-*'
             ':(glob)scripts/sqlite-*'
           )
           sqlserver=(

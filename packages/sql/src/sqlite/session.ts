@@ -21,7 +21,7 @@
 // identify the object to be reindexed`) the parser accepts.
 
 import type { Position, Span } from "@parser-kit/core";
-import type { Expr, QualifiedName, Statement } from "./grammar";
+import type { Expr, QualifiedName, Stmt } from "./grammar";
 import { quoteOf } from "./lexer";
 import type { Name } from "./tables";
 import {
@@ -84,7 +84,7 @@ export type SessionStmt =
   | { kind: "analyze"; name?: QualifiedName; span: Span }
   | { kind: "reindex"; name?: QualifiedName; span: Span }
   /** `EXPLAIN [QUERY PLAN] stmt`; `stmt` is any statement but another EXPLAIN. */
-  | { kind: "explain"; queryPlan?: true; stmt: Exclude<Statement, { kind: "explain" }>; span: Span };
+  | { kind: "explain"; queryPlan?: true; stmt: Exclude<Stmt, { kind: "explain" }>; span: Span };
 
 export type SessionKind = SessionStmt["kind"];
 
@@ -121,14 +121,14 @@ const SESSION_KINDS: ReadonlySet<string> = new Set<SessionKind>([
 ]);
 
 /** Whether a statement is one of this file's. */
-export const isSessionStmt = (s: Statement): s is SessionStmt => SESSION_KINDS.has(s.kind);
+export const isSessionStmt = (s: Stmt): s is SessionStmt => SESSION_KINDS.has(s.kind);
 
 // --- the rules ---
 
 export interface SessionKit {
   expr(ctx: Ctx): Expr;
   /** The statement dispatch, for EXPLAIN's statement. */
-  statement(ctx: Ctx): Statement;
+  statement(ctx: Ctx): Stmt;
 }
 
 export interface Session {
@@ -299,7 +299,7 @@ export const buildSession = (kit: SessionKit): Session => {
         if (queryPlan) expectWord(ctx, "plan");
         // `cmd` follows: no second EXPLAIN (it isn't a statement word there).
         if (isWord(ctx.peek(), "explain")) return expected(ctx, "a statement");
-        const stmt = kit.statement(ctx) as Exclude<Statement, { kind: "explain" }>;
+        const stmt = kit.statement(ctx) as Exclude<Stmt, { kind: "explain" }>;
         return { kind: "explain", ...(queryPlan && { queryPlan: true as const }), stmt, span: spanFrom(start, ctx) };
       }
     }

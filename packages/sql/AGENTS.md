@@ -4,14 +4,14 @@ Workspace rules, commands and the plan and PR review loops are in the root
 `AGENTS.md`; this file adds what is specific to this package.
 
 A typed SQL parser built on `@parser-kit/core`. Its shipped dialects are
-PostgreSQL 17 (`gram.y` is the target) and MySQL 8.4 / 8.0, each a dialect
-object of the same shape (`postgres`, `mysql`): `parse` / `diagnose` (SQL as
+PostgreSQL 17 (`gram.y` is the target), MySQL 8.4 / 8.0 and SQLite 3.55 / 3.39,
+each a dialect object of the same shape (`postgres`, `mysql`, `sqlite`): `parse` / `diagnose` (SQL as
 the server receives it), `parseScript` / `diagnoseScript` (whole scripts, as
-psql or the mysql client runs them), the `lexer` / `scriptLexer` tokenizers,
+psql, the mysql client or the sqlite3 CLI runs them), the `lexer` / `scriptLexer` tokenizers,
 and `stringify` / `stringifyScript` / `format`. Each lives in its own
 `src/<dialect>/` directory with its own subpath exports
-(`@parser-kit/sql/<dialect>` and the parse-only `/<dialect>/parser`). SQLite
-and SQL Server are being built beside them, unshipped. See `README.md` here for the user-facing guide, the coverage
+(`@parser-kit/sql/<dialect>` and the parse-only `/<dialect>/parser`). SQL Server
+is being built beside them, unshipped. See `README.md` here for the user-facing guide, the coverage
 survey and the contributor checklist, and `../core/AGENTS.md` for the kit's
 internals and grammar-authoring gotchas.
 
@@ -439,8 +439,8 @@ internals and grammar-authoring gotchas.
   query's outcome and holds the dumps to `parseScript`, `diagnoseScript`, the
   printer and `format`; `script.test.ts`, `script-print.test.ts` and
   `format.test.ts` hold the rest.
-- `src/sqlite/` — the SQLite dialect, unexported until it ships, built slice
-  by slice from the signed-off "SQLite dialect plan", the maintainers'
+- `src/sqlite/` — the SQLite dialect, shipped (L9) as `@parser-kit/sql/sqlite`
+  and `@parser-kit/sql/sqlite/parser`, built slice by slice from the signed-off "SQLite dialect plan", the maintainers'
   published page (https://claude.ai/artifact/GzCSTy3ZQA7gLYn7waPpZn, shared by
   them; §5.1 has a card per PR). What a later slice needs from it is repeated
   here or in the code. SQLite 3.55 is the target, and what 3.39 accepts parses
@@ -710,7 +710,12 @@ internals and grammar-authoring gotchas.
     a break inside never reaches SQLite whole. complete.c can miss a trigger
     whose head holds a `\v` (`create \vtrigger …`) and end it at a `;` in its
     body when the body goes on to the next line. `statement` and `statements` are unchanged (`statements`' `diagnose`
-    still stops at the first error). sql.js 1.8.0 has no `sqlite3_complete`, so
+    still stops at the first error, and `parse` uses `statements`); the
+    `statementsDiagnosis` root (L9) is `sqlite.diagnose`: it recovers as
+    `script` does, sharing `skipStatement`, with no CLI lines, over
+    `recoveringParseLexer`, which reads the whole input first and records
+    `statementEnds(text)` (the complete.c machine without CLI lines) where
+    `scriptScanOf` finds it. sql.js 1.8.0 has no `sqlite3_complete`, so
     completeness is checked on 3.55 only.
   - **Quotes are kept** (the `Expr` names' `quotes`, a call's or collation's
     `quote`): with DQS on (the default build, and 3.39 here) an unknown
@@ -1555,7 +1560,7 @@ internals and grammar-authoring gotchas.
 Only `build/`, `src/` and the changelog are published (`files` in `package.json`), plus the files npm always adds; CI's Package
 job (`../../scripts/verify-packages.sh`) fails if tests, benches, goldens or
 fixtures reach the tarball. Each unshipped dialect's `src/<dialect>` and
-`build/*/<dialect>` (SQLite's and SQL Server's so far) are left out of
+`build/*/<dialect>` (SQL Server's so far) are left out of
 `files` until that dialect ships, and the same job fails if any of them
 reaches the tarball: every dialect without a `ship` line in the script.
 The build's `package.json` stubs (`scripts/write-dist-pkgjson.mjs`) declare
@@ -1565,7 +1570,7 @@ check in the same job).
 ## Rules
 
 - **The public API is `src/index.ts` and each shipped dialect's
-  `src/<dialect>/index.ts` and `parser.ts` (PostgreSQL, MySQL).** Removing or
+  `src/<dialect>/index.ts` and `parser.ts` (PostgreSQL, MySQL, SQLite).** Removing or
   renaming an export or a dialect method, or changing an AST node's shape, is
   a breaking change for npm consumers and needs a changeset that says so.
   `test/entry.test.ts` pins the exported values and the dialect objects' keys.
