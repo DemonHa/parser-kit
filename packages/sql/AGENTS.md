@@ -130,7 +130,7 @@ internals and grammar-authoring gotchas.
     2022 answer (the oracle below, and the dialect plan's spike for what
     PARSEONLY can't show) where that differs from the docs or ScriptDom:
     blanks (every C0 control, U+0085 and the Unicode spaces, U+200B
-    included), names (letters, letter numbers, `_`, `@`, `#` first; then also
+    included), names (letters, letter numbers, `_` (or U+FF3F), `@`, `#` first; then also
     marks, digits, connector punctuation, format characters and `$`; the
     server's Unicode tables are older, so a character added since is laxer
     here), `[…]` names, `'…'` and `N'…'` (an uppercase `N` touching the
