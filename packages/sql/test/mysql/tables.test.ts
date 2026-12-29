@@ -104,7 +104,8 @@ describe("statements", () => {
 
   it("refuse other statements for now", () => {
     fails("FLUSH TABLES", /Expected a statement but found "flush"/);
-    fails("CREATE VIEW v AS SELECT 1", /Expected TABLE or INDEX but found "view"/);
+    // oracle: create view: CREATE VIEW v
+    fails("CREATE VIEW v", /Expected AS but found end of input/);
     expect(tree("SELECT 1")).toMatchObject({ kind: "query", body: { kind: "select" } });
     expect(tree("INSERT INTO t VALUES (1)")).toMatchObject({ kind: "insert", source: { kind: "insertValues" } });
   });

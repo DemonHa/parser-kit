@@ -9,6 +9,7 @@ import { roundTrips, run, TIMEOUT } from "../harness/property";
 import { WIDTHS } from "../harness/round-trip";
 import { mysqlExpressions, mysqlStatements } from "../mysql-adapter";
 import { expression } from "./arbitraries";
+import { ddl } from "./ddl-arbitraries";
 import { dml } from "./dml-arbitraries";
 import { MODE_SETS, type ModeSetName } from "./expression-corpus";
 import { query } from "./query-arbitraries";
@@ -102,6 +103,26 @@ describe("MySQL DML statements, generated", () => {
       () => {
         fc.assert(
           fc.property(dml(), (text) => {
+            const failures = roundTrips(d, text, OPTION_SETS);
+            if (failures.length > 0) throw new Error(failures.join("\n"));
+          }),
+          run(100),
+        );
+      },
+      TIMEOUT,
+    );
+  }
+});
+
+describe("MySQL DDL statements, generated", () => {
+  for (const set of Object.keys(MODE_SETS) as ModeSetName[]) {
+    const d = mysqlStatements(MODE_SETS[set]);
+    const highNot = MODE_SETS[set].includes("HIGH_NOT_PRECEDENCE" as never);
+    it(
+      `R1: print back to the same tree, ${set}`,
+      () => {
+        fc.assert(
+          fc.property(ddl({ highNot }), (text) => {
             const failures = roundTrips(d, text, OPTION_SETS);
             if (failures.length > 0) throw new Error(failures.join("\n"));
           }),

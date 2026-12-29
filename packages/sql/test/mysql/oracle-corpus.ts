@@ -11,6 +11,7 @@
 
 import { createMysqlGrammar } from "../../src/mysql/grammar";
 import { lexFlags, modeKey, modesOfString } from "../../src/mysql/modes";
+import { DDL_ROWS, ddlKeywordRows } from "./ddl-rows";
 import { DML_ROWS } from "./dml-rows";
 import { callKeywordRows, HAND_ROWS, keywordRows } from "./expression-rows";
 import { QUERY_ROWS } from "./query-rows";
@@ -613,4 +614,6 @@ export const ORACLE_ROWS: OracleRow[] = [
   ...DML_ROWS,
   ...SESSION_ROWS,
   ...setVariableKeywordRows(),
+  ...DDL_ROWS,
+  ...ddlKeywordRows(),
 ];

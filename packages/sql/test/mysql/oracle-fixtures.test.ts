@@ -8,6 +8,7 @@ import {
   effectUnrunnable,
   fixturesOf,
   holdsPlaceholder,
+  namesOtherDatabase,
   orderFixed,
   unrunnable,
 } from "./oracle-fixtures";
@@ -17,24 +18,27 @@ const U = "CREATE TABLE u (b INT PRIMARY KEY)";
 
 describe("the execution check's fixtures", () => {
   it("make u for a statement that names it anywhere", () => {
-    expect(of("CREATE TABLE t (a INT REFERENCES u (b))")).toEqual({ fixtures: [U], table: "t" });
-    expect(of("CREATE TABLE t (a INT, FOREIGN KEY (a) REFERENCES u (b))")).toEqual({ fixtures: [U], table: "t" });
-    expect(of("CREATE TABLE t LIKE u")).toEqual({ fixtures: [U], table: "t" });
-    expect(of("CREATE TABLE t AS SELECT b FROM u")).toEqual({ fixtures: [U], table: "t" });
-    expect(of("CREATE TABLE t AS TABLE u")).toEqual({ fixtures: [U], table: "t" });
+    expect(of("CREATE TABLE t (a INT REFERENCES u (b))")).toEqual({ fixtures: [U], show: { table: "t" } });
+    expect(of("CREATE TABLE t (a INT, FOREIGN KEY (a) REFERENCES u (b))")).toEqual({
+      fixtures: [U],
+      show: { table: "t" },
+    });
+    expect(of("CREATE TABLE t LIKE u")).toEqual({ fixtures: [U], show: { table: "t" } });
+    expect(of("CREATE TABLE t AS SELECT b FROM u")).toEqual({ fixtures: [U], show: { table: "t" } });
+    expect(of("CREATE TABLE t AS TABLE u")).toEqual({ fixtures: [U], show: { table: "t" } });
     expect(of("CREATE TABLE t AS SELECT 1 AS a FROM DUAL WHERE EXISTS (SELECT b FROM u)")).toEqual({
       fixtures: [U],
-      table: "t",
+      show: { table: "t" },
     });
-    expect(of("CREATE TABLE t (a INT)")).toEqual({ fixtures: [], table: "t" });
+    expect(of("CREATE TABLE t (a INT)")).toEqual({ fixtures: [], show: { table: "t" } });
   });
 
   it("make an index's table under the name the statement gives it", () => {
     const TABLE = "(a INT, b INT, c TEXT, user_id INT, status VARCHAR(20), total INT)";
-    expect(of("CREATE INDEX i ON t (a)")).toEqual({ fixtures: [`CREATE TABLE t ${TABLE}`], table: "t" });
+    expect(of("CREATE INDEX i ON t (a)")).toEqual({ fixtures: [`CREATE TABLE t ${TABLE}`], show: { table: "t" } });
     expect(of("CREATE INDEX i ON count (a)")).toEqual({
       fixtures: [`CREATE TABLE \`count\` ${TABLE}`],
-      table: "count",
+      show: { table: "count" },
     });
   });
 
@@ -82,6 +86,117 @@ describe("the execution check's fixtures", () => {
     ]) {
       expect(of(text), text).toBeNull();
     }
+  });
+  it("refuse to run any statement that names a database that may exist: only the scratch one is changed", () => {
+    for (const text of [
+      "DROP TABLE oracle_query.t",
+      "TRUNCATE oracle_query.u",
+      "ALTER TABLE t RENAME oracle_query.t",
+      "ALTER TABLE t RENAME oracle.t",
+      "RENAME TABLE t TO oracle.t",
+      "ALTER TABLE oracle_ddl.t ADD b INT",
+      "DROP VIEW oracle.v",
+      "CREATE VIEW v AS SELECT * FROM oracle_query.t",
+      "CREATE VIEW v AS SELECT oracle_query.t.a FROM t",
+      "CREATE TABLE oracle.t2 (a INT)",
+      "CREATE INDEX i ON oracle_query.t (a)",
+      "ALTER TABLE t UNION = (oracle_query.t)",
+      "CREATE TABLE t2 (a INT) ENGINE = MERGE UNION = (t, oracle_query.t)",
+    ]) {
+      expect(namesOtherDatabase(createMysqlGrammar().statement.parse(text)), text).not.toBeNull();
+      expect(of(text), text).toBeNull();
+    }
+    // `db` and `select` name databases that don't exist on the servers: the statement fails there alike.
+    expect(namesOtherDatabase(createMysqlGrammar().statement.parse("DROP TABLE IF EXISTS t, db.u"))).toBeNull();
+    expect(namesOtherDatabase(createMysqlGrammar().statement.parse("ALTER TABLE select.t ADD b INT"))).toBeNull();
+    // A column's table qualifier is no database.
+    expect(namesOtherDatabase(createMysqlGrammar().statement.parse("CREATE VIEW v AS SELECT t.a FROM t"))).toBeNull();
+    // ALTER TABLE's ORDER BY names columns: `t.a` is a table's column, `oracle.t.a` a database's.
+    expect(namesOtherDatabase(createMysqlGrammar().statement.parse("ALTER TABLE t ORDER BY t.a"))).toBeNull();
+    expect(namesOtherDatabase(createMysqlGrammar().statement.parse("ALTER TABLE t ORDER BY oracle.t.a"))).toBe(
+      "oracle",
+    );
+  });
+
+  it("have no target for DDL that changes server state beyond the scratch database", () => {
+    for (const text of [
+      "CREATE DATABASE d",
+      "ALTER DATABASE d READ ONLY = 1",
+      "DROP DATABASE d",
+      "DROP FUNCTION f",
+      "DROP PROCEDURE p",
+      "DROP EVENT e",
+      "DROP TABLESPACE ts",
+      "DROP LOGFILE GROUP g",
+      "DROP SERVER s",
+      "DROP SPATIAL REFERENCE SYSTEM 4326",
+      "DROP RESOURCE GROUP g",
+    ]) {
+      expect(of(text), text).toBeNull();
+    }
+  });
+
+  it("make ALTER TABLE's table, partitioned for a partition command, with a foreign key to drop", () => {
+    const BASE = "CREATE TABLE t (a INT, c INT, KEY k (a), CONSTRAINT c CHECK (c > 0)";
+    const RANGE = " PARTITION BY RANGE (a) (PARTITION p0 VALUES LESS THAN (10), PARTITION p1 VALUES LESS THAN (20))";
+    expect(of("ALTER TABLE t ADD b INT")).toEqual({ fixtures: [`${BASE})`], show: { table: "t" } });
+    expect(of("ALTER TABLE t DROP PARTITION p0")).toEqual({ fixtures: [`${BASE})${RANGE}`], show: { table: "t" } });
+    // u first: the foreign key `f` to drop references it.
+    expect(of("ALTER TABLE t DROP FOREIGN KEY f")).toEqual({
+      fixtures: [U, `${BASE}, CONSTRAINT f FOREIGN KEY (a) REFERENCES u (b))`],
+      show: { table: "t" },
+    });
+    // The table is shown by its last new name after RENAME, and EXCHANGE's table is made.
+    expect(of("ALTER TABLE t RENAME TO t2, RENAME t3")).toEqual({ fixtures: [`${BASE})`], show: { table: "t3" } });
+    expect(of("ALTER TABLE t EXCHANGE PARTITION p0 WITH TABLE w")).toEqual({
+      fixtures: [`${BASE})${RANGE}`, "CREATE TABLE `w` (a INT, b INT, c INT)", "INSERT INTO `w` VALUES (1, 2, 3)"],
+      show: { table: "t" },
+    });
+    expect(of("ALTER TABLE t ADD FOREIGN KEY (a) REFERENCES u (b)")).toMatchObject({ fixtures: [U, `${BASE})`] });
+  });
+
+  it("make every table DROP, TRUNCATE and RENAME name, each with a row, and show the scratch database's list", () => {
+    const T = ["CREATE TABLE t (a INT, b INT, c INT)", "INSERT INTO t VALUES (1, 2, 3)"];
+    expect(of("DROP TABLE t, `x`")).toEqual({
+      fixtures: [...T, "CREATE TABLE `x` (a INT, b INT, c INT)", "INSERT INTO `x` VALUES (1, 2, 3)"],
+      show: { list: true },
+    });
+    // A permanent `t` for DROP TEMPORARY: a printed form that lost TEMPORARY would drop it.
+    expect(of("DROP TEMPORARY TABLE t")).toEqual({ fixtures: T, show: { list: true } });
+    expect(of("TRUNCATE TABLE t")).toEqual({ fixtures: T, show: { list: true } });
+    expect(of("RENAME TABLE t TO t2, t2 TO t3")).toEqual({
+      fixtures: [...T, "CREATE TABLE `t2` (a INT, b INT, c INT)", "INSERT INTO `t2` VALUES (1, 2, 3)"],
+      show: { list: true },
+    });
+    expect(of("DROP TABLE u")).toEqual({ fixtures: [U], show: { list: true } });
+    expect(of("DROP INDEX k ON t")).toEqual({
+      fixtures: ["CREATE TABLE t (a INT, b INT, KEY `k` (b))"],
+      show: { list: true, table: "t" },
+    });
+    expect(of("DROP INDEX `PRIMARY` ON t")).toEqual({
+      fixtures: ["CREATE TABLE t (a INT, b INT, PRIMARY KEY (b))"],
+      show: { list: true, table: "t" },
+    });
+  });
+
+  it("make views over t, and the view itself for ALTER VIEW, CREATE OR REPLACE VIEW and DROP VIEW", () => {
+    const T = ["CREATE TABLE t (a INT, b INT, c INT)", "INSERT INTO t VALUES (1, 2, 3)"];
+    expect(of("CREATE VIEW v AS SELECT a FROM t JOIN w")).toEqual({
+      fixtures: [...T, "CREATE TABLE `w` (a INT, b INT, c INT)", "INSERT INTO `w` VALUES (1, 2, 3)"],
+      show: { view: "v" },
+    });
+    expect(of("ALTER VIEW v AS SELECT 1")).toEqual({
+      fixtures: [...T, "CREATE VIEW `v` AS SELECT 1 AS x"],
+      show: { view: "v" },
+    });
+    expect(of("CREATE OR REPLACE VIEW v AS SELECT 1")).toEqual({
+      fixtures: [...T, "CREATE VIEW `v` AS SELECT 1 AS x"],
+      show: { view: "v" },
+    });
+    expect(of("DROP VIEW v, w")).toEqual({
+      fixtures: [...T, "CREATE VIEW `v` AS SELECT a FROM t", "CREATE VIEW `w` AS SELECT a FROM t"],
+      show: { list: true },
+    });
   });
 });
 

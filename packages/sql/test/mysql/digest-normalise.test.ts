@@ -57,6 +57,12 @@ describe("the digest normalisation", () => {
     differ("PARTITION BY LINEAR KEY ( `a` )", "PARTITION BY LINEAR PRIMARY KEY ( `a` )");
   });
 
+  it("reads INDEX as KEY after ALTER TABLE's ADD, where the printer folds it as CREATE TABLE's", () => {
+    same("ALTER TABLE `t` ADD INDEX ( `a` )", "ALTER TABLE `t` ADD KEY ( `a` )");
+    same("ALTER TABLE `t` ADD INDEX `i` ( `a` )", "ALTER TABLE `t` ADD KEY `i` ( `a` )");
+    differ("ALTER TABLE `t` ADD INDEX ( `a` )", "ALTER TABLE `t` ADD ( `a` )");
+  });
+
   it("reads INDEX as KEY at an element's start, not in INDEX DIRECTORY after a comma", () => {
     same("CREATE TABLE `t` ( `a` INTEGER , INDEX ( `a` ) )", "CREATE TABLE `t` ( `a` INTEGER , KEY ( `a` ) )");
     same(

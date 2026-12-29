@@ -59,13 +59,115 @@ const namesU = (node: unknown): boolean => {
   return Object.entries(n).some(([key, value]) => key !== "span" && namesU(value));
 };
 
+/** The databases that exist on the oracle's servers: the execution check never runs a statement naming one. */
+const NONEXISTENT_DATABASES = new Set(["db", "select"]);
+
 /**
- * The fixtures a table statement needs, and the table to show after it; null for a statement the
- * execution check doesn't run (a query).
+ * The first database a statement names, by qualifier, that may exist on the servers (anything but the
+ * nonexistent `db` and `select`), or null. The execution check runs every accepted row as the oracle
+ * user, who may change `oracle`, `oracle_ddl` and `oracle_query`: a DDL statement naming one of them
+ * (`DROP TABLE oracle_query.t`) would change tables outside the scratch database, so it isn't run.
  */
-export const fixturesOf = (stmt: Stmt): { fixtures: string[]; table: string } | null => {
+export const namesOtherDatabase = (stmt: Stmt): string | null => {
+  let found: string | null = null;
+  const qualifier = (value: unknown): void => {
+    if (found !== null || !Array.isArray(value) || value.length < 2 || typeof value[0] !== "string") return;
+    if (!NONEXISTENT_DATABASES.has(value[0].toLowerCase())) found = value[0];
+  };
+  const visit = (node: unknown): void => {
+    if (found !== null || node === null || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item);
+      return;
+    }
+    const n = node as Record<string, unknown>;
+    // ALTER TABLE's ORDER BY names columns: only a three-part name (`db.t.a`) names a database.
+    if (n.kind === "orderBy" && Array.isArray(n.items)) {
+      for (const item of n.items as { name: string[] }[]) if (item.name.length === 3) qualifier(item.name);
+      return;
+    }
+    for (const key of ["name", "table", "from", "to", "like"]) qualifier(n[key]);
+    // DROP's lists, and a MERGE table's UNION option.
+    for (const key of ["names", "tables"])
+      if (Array.isArray(n[key])) for (const name of n[key] as unknown[]) qualifier(name);
+    // A column reference `db.t.a` names a database too.
+    if (n.kind === "name" && Array.isArray(n.parts) && n.parts.length === 3) qualifier(n.parts);
+    for (const [key, value] of Object.entries(n)) if (key !== "span") visit(value);
+  };
+  visit(stmt);
+  return found;
+};
+
+/** What the execution check shows after a statement: a table, a view, or the scratch database's tables. */
+export type Show = { table: string } | { view: string } | { list: true; table?: string };
+
+/** A plain table fixture of the given name, with one row: three INT columns `a`, `b`, `c`. */
+const plainTable = (name: string): string[] => {
+  const quoted = name === "t" ? "t" : `\`${name.replace(/`/g, "``")}\``;
+  return [`CREATE TABLE ${quoted} (a INT, b INT, c INT)`, `INSERT INTO ${quoted} VALUES (1, 2, 3)`];
+};
+/** The tables a query reads, unqualified: `FROM t`, `JOIN u`, `TABLE t`. */
+const tablesRead = (node: unknown, into: Set<string>): Set<string> => {
+  if (Array.isArray(node)) for (const item of node) tablesRead(item, into);
+  else if (node !== null && typeof node === "object") {
+    const n = node as Record<string, unknown>;
+    if ((n.kind === "table" || n.kind === "tableQuery") && Array.isArray(n.name) && n.name.length === 1) {
+      into.add(n.name[0] as string);
+    }
+    for (const [key, value] of Object.entries(n)) if (key !== "span") tablesRead(value, into);
+  }
+  return into;
+};
+/** Fixtures for unqualified table names, `u` the shared FK target, each made once. */
+const tableFixtures = (names: Iterable<string>, made: Set<string>): string[] => {
+  const out: string[] = [];
+  for (const name of names) {
+    if (made.has(name)) continue;
+    made.add(name);
+    out.push(...(name === "u" ? ["CREATE TABLE u (b INT PRIMARY KEY)"] : plainTable(name)));
+  }
+  return out;
+};
+
+/** The table the execution check runs ALTER TABLE on: `a` and `c` columns, a key `k`, a check `c`, a foreign key `f`. */
+export const alterFixture = (stmt: Extract<Stmt, { kind: "alterTable" }>): string[] => {
+  const name = stmt.name.at(-1)!;
+  const table = name === "t" ? "t" : `\`${name.replace(/`/g, "``")}\``;
+  const partitioned = stmt.items.some(
+    (item) =>
+      [
+        "addPartition",
+        "dropPartition",
+        "partitionOp",
+        "coalescePartition",
+        "reorganizePartition",
+        "exchangePartition",
+      ].includes(item.kind) ||
+      (item.kind === "tablespace" && item.partitions !== undefined),
+  );
+  const foreign = stmt.items.some((item) => item.kind === "dropKey" && item.what === "foreign key");
+  return [
+    `CREATE TABLE ${table} (a INT, c INT, KEY k (a), CONSTRAINT c CHECK (c > 0)${
+      foreign ? ", CONSTRAINT f FOREIGN KEY (a) REFERENCES u (b)" : ""
+    })${partitioned ? " PARTITION BY RANGE (a) (PARTITION p0 VALUES LESS THAN (10), PARTITION p1 VALUES LESS THAN (20))" : ""}`,
+  ];
+};
+
+/**
+ * The fixtures a table statement needs, and what to show after it; null for a statement the execution
+ * check doesn't run: a query, a statement that changes server state beyond the scratch database
+ * (databases, routines, tablespaces, servers, resource groups, session statements), and any statement
+ * that names a database that may exist (`namesOtherDatabase`).
+ */
+export const fixturesOf = (stmt: Stmt): { fixtures: string[]; show: Show } | null => {
+  if (namesOtherDatabase(stmt) !== null) return null;
   const fixtures: string[] = [];
-  if (namesU(stmt)) fixtures.push("CREATE TABLE u (b INT PRIMARY KEY)");
+  const made = new Set<string>();
+  if (namesU(stmt)) {
+    fixtures.push("CREATE TABLE u (b INT PRIMARY KEY)");
+    made.add("u");
+  }
+  const one = (parts: readonly string[]): string[] => (parts.length === 1 ? [parts[0]!] : []);
   switch (stmt.kind) {
     case "createIndex": {
       // The table the index is on, by its own name (`t`, or `count` in `CREATE INDEX i ON count (a)`).
@@ -78,11 +180,63 @@ export const fixturesOf = (stmt: Stmt): { fixtures: string[]; table: string } | 
             ? `CREATE TABLE ${table} (a POINT NOT NULL SRID 0)`
             : `CREATE TABLE ${table} (a INT, b INT, c TEXT, user_id INT, status VARCHAR(20), total INT)`,
       );
-      return { fixtures, table: stmt.table.at(-1)! };
+      return { fixtures, show: { table: stmt.table.at(-1)! } };
     }
     case "createTable":
     case "createTableLike":
-      return { fixtures, table: stmt.name.at(-1)! };
+      return { fixtures, show: { table: stmt.name.at(-1)! } };
+    case "alterTable": {
+      // The foreign key `f` to drop references u.
+      if (stmt.items.some((item) => item.kind === "dropKey" && item.what === "foreign key")) {
+        fixtures.push(...tableFixtures(["u"], made));
+      }
+      fixtures.push(...alterFixture(stmt));
+      made.add(stmt.name.at(-1)!);
+      // EXCHANGE PARTITION's other table.
+      for (const item of stmt.items)
+        if (item.kind === "exchangePartition") fixtures.push(...tableFixtures(one(item.table), made));
+      // After RENAME, the table goes by its last new name.
+      const renamed = stmt.items.filter((item) => item.kind === "rename").at(-1);
+      return { fixtures, show: { table: renamed === undefined ? stmt.name.at(-1)! : renamed.name.at(-1)! } };
+    }
+    case "dropTable":
+      // DROP TEMPORARY TABLE gets a permanent table: a printed form that lost TEMPORARY would drop it.
+      fixtures.push(...tableFixtures(stmt.names.flatMap(one), made));
+      return { fixtures, show: { list: true } };
+    case "truncate":
+      fixtures.push(...tableFixtures(one(stmt.name), made));
+      return { fixtures, show: { list: true } };
+    case "renameTable":
+      fixtures.push(
+        ...tableFixtures(
+          stmt.pairs.flatMap((pair) => one(pair.from)),
+          made,
+        ),
+      );
+      return { fixtures, show: { list: true } };
+    case "dropIndex": {
+      const table = stmt.table.at(-1)!;
+      const quoted = table === "t" ? "t" : `\`${table.replace(/`/g, "``")}\``;
+      // The index to drop: the primary key is the index named PRIMARY.
+      const index =
+        stmt.name.toUpperCase() === "PRIMARY" ? "PRIMARY KEY (b)" : `KEY \`${stmt.name.replace(/`/g, "``")}\` (b)`;
+      if (stmt.table.length === 1) fixtures.push(`CREATE TABLE ${quoted} (a INT, b INT, ${index})`);
+      return { fixtures, show: { list: true, table } };
+    }
+    case "dropView":
+      fixtures.push(...tableFixtures(["t"], made));
+      for (const name of stmt.names.flatMap(one))
+        fixtures.push(`CREATE VIEW \`${name.replace(/`/g, "``")}\` AS SELECT a FROM t`);
+      return { fixtures, show: { list: true } };
+    case "createView":
+    case "alterView": {
+      fixtures.push(...tableFixtures(["t", ...tablesRead(stmt.query, new Set())], made));
+      // ALTER VIEW and CREATE OR REPLACE VIEW change a view that exists.
+      if (stmt.kind === "alterView" || stmt.orReplace) {
+        fixtures.push(`CREATE VIEW \`${stmt.name.at(-1)!.replace(/`/g, "``")}\` AS SELECT 1 AS x`);
+      }
+      return { fixtures, show: { view: stmt.name.at(-1)! } };
+    }
     case "query":
     case "insert":
     case "update":
@@ -112,6 +266,17 @@ export const fixturesOf = (stmt: Stmt): { fixtures: string[]; table: string } | 
     case "show":
     case "describe":
     case "explain":
+      return null;
+    // These change server state beyond the scratch database; the digest check covers them.
+    case "dropDatabase":
+    case "dropRoutine":
+    case "dropTablespace":
+    case "dropLogfileGroup":
+    case "dropServer":
+    case "dropSpatialReferenceSystem":
+    case "dropResourceGroup":
+    case "createDatabase":
+    case "alterDatabase":
       return null;
     default: {
       const never: never = stmt;

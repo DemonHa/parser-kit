@@ -231,7 +231,8 @@ describe("PREPARE, EXECUTE and DEALLOCATE", () => {
     expect(tree("DROP PREPARE s")).toEqual({ kind: "deallocatePrepare", keyword: "drop", name: "s" });
     // oracle: execute: a function word before (
     fails("EXECUTE count()", /Expected the end of the statement but found "\("/);
-    fails("DROP TABLE t", /Expected PREPARE but found "table"/);
+    // oracle: drop table: DROP TABLE
+    fails("DROP TABLE", /Expected a table name but found end of input/);
   });
 });
 

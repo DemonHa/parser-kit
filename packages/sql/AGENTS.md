@@ -41,8 +41,8 @@ internals and grammar-authoring gotchas.
   `test/shared-lexer.test.ts`, `test/shared-print.test.ts` and
   `test/shared-grammar.test.ts` pin their contracts.
 - `src/mysql/` — the MySQL dialect, unexported until it ships: the lexer, the
-  expression grammar and printer, queries, CREATE TABLE and CREATE INDEX, DML
-  and session statements so far.
+  expression grammar and printer, queries, CREATE TABLE and CREATE INDEX, DML,
+  session statements, and ALTER and the other DDL (M7a) so far.
   - `lexer.ts` reads MySQL 8.4 / 8.0 tokens for each pair of lexing flags
     (ANSI_QUOTES, NO_BACKSLASH_ESCAPES); versioned comments (`/*!NNNNN … */`)
     lex their content as SQL through a lexer mode. The parse stream folds
@@ -87,7 +87,8 @@ internals and grammar-authoring gotchas.
     through `functionTokenAt` / `nameBeforeParen` (`tokens.ts`) and
     `tableBeforeParen` (`select.ts`): CREATE TABLE's and CREATE INDEX's table,
     key and index names, REFERENCES, a key part before its length, CTE names,
-    derived tables' aliases, INSERT's and LOAD's table, the row alias, CALL. A
+    derived tables' aliases, INSERT's and LOAD's table, the row alias, CALL, a
+    view's name. A
     keyword in both versions' lists is never MySQL's IDENT_sys, so one-part and
     unquoted it is a call only where MySQL has a form: `CALLABLE_KEYWORDS`
     (probed for every keyword), the reserved `RESERVED_CALLS` and the forms;
@@ -114,7 +115,15 @@ internals and grammar-authoring gotchas.
     SUBPARTITIONS 0, which ends MySQL's parse, the parser still needs the
     rest well formed. Type names follow the server's lexer (`int4` is
     `int`); keyword-only variants fold; what MySQL takes repeated or in
-    either order keeps its order. `tokens.ts` holds the token helpers the rule files use.
+    either order keeps its order. `tableRules` also returns the readers ALTER
+    TABLE reuses: `readColumn` (with what may follow a definition, and
+    whether REFERENCES may end it), `readKey`, `readTableItem`,
+    `readTableOption`, `readPartitioning`, `readPartitionDefs` (a definition
+    list whose partitioning type is unknown: the first definition's VALUES
+    form fixes it for the rest, and the first VALUES IN item's width stands
+    for the columns, as both servers check them) and `readAlterDefault`.
+    `tokens.ts` holds the token helpers the rule files use, and `readUser`
+    (an account: SHOW, a view's DEFINER).
   - `select.ts`: queries (SELECT, set operations, WITH, TABLE, VALUES, the
     query-level ORDER BY, LIMIT, locking and INTO; FROM with its joins, hints,
     derived tables, LATERAL and JSON_TABLE; WINDOW and QUALIFY), with their
@@ -172,10 +181,35 @@ internals and grammar-authoring gotchas.
     .x`), though a backticked one or one touching its dot is a part (`SET
     persist.x`). EXPLAIN reads a table (DESCRIBE's form) unless an option or a
     reserved statement word follows it: `EXPLAIN do` and `EXPLAIN format` name
-    tables. SET PASSWORD, ROLE, DEFAULT ROLE and RESOURCE GROUP, and DROP other
-    than DROP PREPARE, wait for M7. A user (SHOW GRANTS FOR, SHOW CREATE USER)
-    is `CURRENT_USER [()]` or a name or string, `string` keeping which, and its
-    host the user-variable token that follows.
+    tables. SET PASSWORD, ROLE, DEFAULT ROLE and RESOURCE GROUP wait for M7b;
+    DROP is `ddl.ts`'s but for DROP PREPARE. A user (SHOW GRANTS FOR, SHOW
+    CREATE USER; `readUser` in `tokens.ts`) is `CURRENT_USER [()]` or a name or
+    string, `string` keeping which, and its host the user-variable token that
+    follows.
+  - `ddl.ts` (M7a): ALTER TABLE (every item, the modifiers, table options, the
+    partitioning tail and the standalone partition and tablespace commands),
+    DROP (every object but TRIGGER, USER and ROLE, which wait for M7b, and
+    PREPARE, which `session.ts` reads), TRUNCATE, RENAME TABLE, CREATE and
+    ALTER DATABASE, and CREATE and ALTER VIEW, with their types, built by
+    `grammar.ts` over `tables.ts`'s readers and the query rule. `oneStatement`
+    peeks the word after CREATE: DATABASE, SCHEMA and a view's prefix (OR,
+    ALGORITHM, DEFINER, SQL) go here, TABLE and INDEX to `tables.ts`. ALTER
+    TABLE reads MySQL's `alter_list`: comma-separated items (an action, a run of
+    space-separated table options, or ALGORITHM, LOCK and {WITH | WITHOUT}
+    VALIDATION), then `PARTITION BY …` or `REMOVE PARTITIONING` with no comma;
+    a standalone command (DISCARD | IMPORT TABLESPACE, ADD, DROP, REBUILD, …
+    PARTITION, SECONDARY_LOAD) follows modifiers only and ends the statement,
+    and ORDER BY takes every comma after it. Spellings the digest keeps are kept
+    as written (COLUMN, KEY or INDEX in DROP and RENAME, TABLE or TABLES, TO, AS
+    or `=` after RENAME, LOCAL or NO_WRITE_TO_BINLOG, DEFAULT before a database
+    option, STORAGE); SCHEMA folds to DATABASE, CHAR SET and CHARSET to
+    CHARACTER SET, and a key ADD adds prints as CREATE TABLE's do (INDEX as KEY,
+    a rewrite the digest check declares).
+    Where a word may lead an action (`ALTER TABLE t DROP <word>`, `ADD`,
+    `CHANGE`, `MODIFY`, `RENAME`, `TRUNCATE`, ALTER DATABASE's optional name),
+    the general name rule decides, as both servers do for every keyword
+    (`ddlKeywordRows`). A view's query is the query rule: INTO inside a query
+    specification (a later check, 1350), never the trailing query-level INTO.
   - `print/`: `createMysqlPrinter(modes)` prints a mode-neutral tree for its own
     mode set: `expr`, `stmt` and `statements` (with `semicolons`). `levels.ts` is
     the layer ladder its parentheses (and the test generator) follow;
@@ -187,30 +221,36 @@ internals and grammar-authoring gotchas.
     written without AS); `dml.ts` the DML family, which prints the spellings
     the tree keeps and takes queries, references and items from the query
     family; `session.ts` the session family, which prints the spellings the
-    tree keeps and an EXPLAIN statement through the other families;
+    tree keeps and an EXPLAIN statement through the other families; `ddl.ts`
+    the DDL family, which prints the spellings the tree keeps and columns,
+    keys, options and partitioning through the tables family;
     `names.ts` quotes names (always backticked, so a function word
-    before `(` reads back as a name) and holds `atParts`, which prints a `@@`
+    before `(` reads back as a name), prints an account (`printUser`, for SHOW
+    and a view's DEFINER) and holds `atParts`, which prints a `@@`
     variable's parts for SET and expressions alike: a plain part bare, and a
     part holding a dot, an empty one or a scope word first with no scope
     backticked (SET passes its five scopes, an expression its three).
 
   `test/mysql/` holds its tests: `lexer.test.ts`, `lexer-cases.ts` and
   `lexer-reference.test.ts` (the lexer on the published core 0.3.1);
-  `expression.test.ts`, `tables.test.ts`, `select.test.ts`, `dml.test.ts`
-  and `session.test.ts` (trees, spans, messages); `expression-print.test.ts`,
+  `expression.test.ts`, `tables.test.ts`, `select.test.ts`, `dml.test.ts`,
+  `session.test.ts` and `ddl.test.ts` (trees, spans, messages); `expression-print.test.ts`,
   `tables-print.test.ts` (with `tables-corpus.ts`), `select-print.test.ts`
   (with `select-corpus.ts`), `dml-print.test.ts` (with `dml-corpus.ts`),
-  `session-print.test.ts` (with `session-corpus.ts`), `property.test.ts` (with
+  `session-print.test.ts` (with `session-corpus.ts`), `ddl-print.test.ts` (with
+  `ddl-corpus.ts`), `property.test.ts` (with
   `arbitraries.ts`, `table-arbitraries.ts`, `query-arbitraries.ts`,
-  `dml-arbitraries.ts` and `session-arbitraries.ts`) and
+  `dml-arbitraries.ts`, `session-arbitraries.ts` and `ddl-arbitraries.ts`) and
   `cross-mode.test.ts` (the round trips through `harness/`, with
   `../mysql-adapter.ts`, and printing for another mode); and the server oracle.
   `oracle-corpus.ts` lists whole statements read by hand (`sql` rows; those
   marked `query` are also held to the statement parser, under each of their
   modes), `expression-rows.ts` expressions (`expr` rows, sent as `SELECT 0,
   <expr> AS v`), and `table-rows.ts` CREATE TABLE and CREATE INDEX statements,
-  `query-rows.ts` queries, `dml-rows.ts` DML and `session-rows.ts` session
-  statements (`stmt` rows, sent as written; `setVariableKeywordRows` sends
+  `query-rows.ts` queries, `dml-rows.ts` DML, `session-rows.ts` session
+  statements and `ddl-rows.ts` DDL (`stmt` rows, sent as written;
+  `ddlKeywordRows` sends every keyword in the nine positions where a word may
+  lead a DDL action or name; `setVariableKeywordRows` sends
   every keyword as SET's variable name, `REAL_VARIABLE_KEYWORDS` naming the
   ones that are real variables, and `callKeywordRows` (`expression-rows.ts`)
   every keyword as a one-part call, at `CALLABLE_KEYWORD_ARGS`'s arguments for
@@ -228,7 +268,13 @@ internals and grammar-authoring gotchas.
   `digest-normalise.ts`, held to cases by `digest-normalise.test.ts` without a
   server); tables created from a statement and from its printed form show
   alike in a scratch database, whose SHOW CREATE TABLE text must itself parse
-  and re-create the table (`oracle-fixtures.ts` names the tables each needs);
+  and re-create the table (`oracle-fixtures.ts` names the tables each needs),
+  and the same holds for ALTER TABLE (and generated ALTERs) and views (SHOW
+  CREATE VIEW), while DROP, TRUNCATE and RENAME compare the scratch database's
+  tables and views with their row counts; a statement naming a database that
+  may exist (`namesOtherDatabase`: any but `db` and `select`) is never run,
+  so only the scratch database changes, and database, routine, tablespace,
+  server and resource-group statements are left to the digest check;
   a query and its printed form return the same rows over the query
   database's fixtures `t` and `u`, in order where the query fixes it; and a
   DML statement and its printed form, each run in a transaction that is

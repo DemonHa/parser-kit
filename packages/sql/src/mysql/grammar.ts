@@ -32,6 +32,7 @@ import {
   repeat,
   type Span,
 } from "@parser-kit/core";
+import { ddlRules } from "./ddl";
 import { type Delete, type DmlStmt, dmlRules, type Insert, type Update } from "./dml";
 import { KEYWORDS_BOTH } from "./keywords";
 import { createMysqlLexer, followsComment, type MysqlTokenType, rawName } from "./lexer";
@@ -538,6 +539,9 @@ const STATEMENT_WORDS = [
   "execute",
   "deallocate",
   "drop",
+  "alter",
+  "truncate",
+  "rename",
   "show",
   "describe",
   "desc",
@@ -1861,6 +1865,7 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
     query: queries.query,
   });
   const dml = dmlRules({ readExpr: climb, literal, queries, functionSymbol });
+  const ddl = ddlRules({ tables, query: (ctx) => queries.query.parse(ctx), functionSymbol, highNot });
   const rootQuery = queries.rootQuery;
 
   /** A statement's WITH is read: UPDATE or DELETE take it, or the query does. */
@@ -1903,10 +1908,14 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
       if (isWord(tok, "with")) return afterWith(ctx, start);
       if (startsQuery(tok, ctx.peekAhead(1)) || isPunc(tok, "(")) return rootQuery(ctx);
       if (isWord(tok, "create")) {
+        // DATABASE, SCHEMA and the view forms are `ddl.ts`'s; TABLE and INDEX `tables.ts`'s.
+        const own = ddl.startsCreate(ctx);
         ctx.next();
-        return tables.create(ctx, start);
+        return own ? ddl.create(ctx, start) : tables.create(ctx, start);
       }
       if (dml.starts(ctx)) return dml.statement(ctx);
+      // Before the session statements: DROP is `ddl.ts`'s but for DROP PREPARE.
+      if (ddl.starts(ctx)) return ddl.statement(ctx);
       if (session.starts(ctx)) return session.statement(ctx);
       return expected(ctx, "a statement");
     },

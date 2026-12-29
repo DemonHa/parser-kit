@@ -400,5 +400,21 @@ export const tablesFamily = (base: TablePrintBase) => {
     },
     [],
   );
-  return { family, dataType, charset };
+  return {
+    family,
+    dataType,
+    charset,
+    charsetOption,
+    column,
+    item,
+    key,
+    option,
+    options,
+    partitionDef,
+    partitioning,
+    defaultValue,
+    enforcement,
+    identSys,
+    word,
+  };
 };

@@ -39,6 +39,7 @@ import { createMysqlGrammar, type Expr } from "../../src/mysql/grammar";
 import { createMysqlPrinter } from "../../src/mysql/print";
 import { SEED } from "../harness/property";
 import { expression } from "./arbitraries";
+import { alterTable, ddl } from "./ddl-arbitraries";
 import { FIRED, normaliseDigest, REWRITES } from "./digest-normalise";
 import { dml } from "./dml-arbitraries";
 import { CROSS_MODE, EXPRESSIONS, MODE_SETS, type ModeSetName } from "./expression-corpus";
@@ -59,6 +60,7 @@ import {
   fixturesOf,
   holdsPlaceholder,
   orderFixed,
+  type Show,
   unrunnable,
 } from "./oracle-fixtures";
 import { query } from "./query-arbitraries";
@@ -374,6 +376,10 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
           for (const text of fc.sample(session(), { numRuns: GENERATED_SESSION, seed: SEED })) {
             await compare(`generated session statement, ${set}`, text, mode);
           }
+          const highNot = modes.includes("HIGH_NOT_PRECEDENCE" as never);
+          for (const text of fc.sample(ddl({ highNot }), { numRuns: GENERATED_DDL, seed: SEED })) {
+            await compare(`generated DDL, ${set}`, text, mode);
+          }
           for (const text of fc.sample(createTable({ highNot: modes.includes("HIGH_NOT_PRECEDENCE" as never) }), {
             numRuns: GENERATED_TABLES,
             seed: SEED,
@@ -403,6 +409,8 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
       const failures: string[] = [];
       const skipped: string[] = [];
       let created = 0;
+      let alteredTotal = 0;
+      let definerSkipped = 0;
       for (const [i, connection] of connections.entries()) {
         const version = i === 0 ? "8.4" : "8.0";
         const query = (sql: string) => connection.query(sql);
@@ -415,19 +423,42 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
           );
         }
         await query(`USE ${SCRATCH}`);
-        /** Drops every table in the scratch database, and a temporary table of the name the statement made. */
-        const clean = async (table: string) => {
-          await query(`DROP TEMPORARY TABLE IF EXISTS \`${table.replace(/`/g, "``")}\``);
+        const quote = (name: string) => `\`${name.replace(/`/g, "``")}\``;
+        /** Drops every view and table in the scratch database, and a temporary table of the name the statement made. */
+        const clean = async (table: string | undefined) => {
+          if (table !== undefined) await query(`DROP TEMPORARY TABLE IF EXISTS ${quote(table)}`);
           await query("SET FOREIGN_KEY_CHECKS = 0");
           const [rows] = await connection.query(
-            "SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = ?",
+            "SELECT TABLE_NAME AS name, TABLE_TYPE AS type FROM information_schema.TABLES WHERE TABLE_SCHEMA = ?",
             [SCRATCH],
           );
-          for (const { name } of rows as { name: string }[]) await query(`DROP TABLE \`${name.replace(/`/g, "``")}\``);
+          for (const { name, type } of rows as { name: string; type: string }[]) {
+            await query(`DROP ${type === "VIEW" ? "VIEW" : "TABLE"} ${quote(name)}`);
+          }
           await query("SET FOREIGN_KEY_CHECKS = 1");
         };
-        /** Runs `text` after `fixtures`; the table's SHOW CREATE TABLE, or the statement's errno. */
-        const show = async (text: string, mode: string, fixtures: readonly string[], table: string) => {
+        /** The scratch database's tables and views, each base table with its row count. */
+        const list = async (): Promise<string[]> => {
+          const [rows] = await connection.query(
+            "SELECT TABLE_NAME AS name, TABLE_TYPE AS type FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? ORDER BY TABLE_NAME",
+            [SCRATCH],
+          );
+          const out: string[] = [];
+          for (const { name, type } of rows as { name: string; type: string }[]) {
+            if (type === "VIEW") out.push(`${name} view`);
+            else {
+              const [count] = await query(`SELECT COUNT(*) AS n FROM ${quote(name)}`);
+              out.push(`${name} ${(count as { n: number }[])[0]!.n}`);
+            }
+          }
+          return out;
+        };
+        /**
+         * Runs `text` after `fixtures`; what `what` names (the table's SHOW CREATE TABLE, the view's SHOW
+         * CREATE VIEW, or the scratch database's tables), or the statement's errno.
+         */
+        const show = async (text: string, mode: string, fixtures: readonly string[], what: Show) => {
+          const table = "table" in what ? what.table : undefined;
           await connection.query("SET SESSION sql_mode = ?", [mode === "DEFAULT" ? config.defaultMode : mode]);
           await clean(table);
           for (const fixture of fixtures) await query(fixture);
@@ -439,23 +470,32 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
             }
             // The START TRANSACTION table option holds the session until COMMIT or ROLLBACK.
             await query("COMMIT");
-            const [rows] = await query(`SHOW CREATE TABLE \`${table}\``);
-            return { show: (rows as Record<string, string>[])[0]!["Create Table"]! };
+            if ("view" in what) {
+              const [rows] = await query(`SHOW CREATE VIEW ${quote(what.view)}`);
+              return { show: (rows as Record<string, string>[])[0]!["Create View"]! };
+            }
+            const shown = table === undefined ? undefined : await query(`SHOW CREATE TABLE ${quote(table)}`);
+            const created =
+              shown === undefined ? undefined : (shown[0] as Record<string, string>[])[0]!["Create Table"]!;
+            if ("list" in what)
+              return { show: [...(await list()), ...(created === undefined ? [] : [created])].join("\n"), list: true };
+            return { show: created! };
           } finally {
             await clean(table);
           }
         };
-        /** Compares one statement; whether its original created the table. */
+        /** Compares one statement; whether its original ran. */
         const check = async (label: string, source: string, mode: string): Promise<boolean> => {
           const modes = mode === "DEFAULT" ? [] : mode.split(",");
           const stmt = createMysqlGrammar(modes).statement.parse(source);
-          // Table statements only: a query's tables are the result check's.
+          // Table statements only: a query's tables are the result check's. A statement that names a
+          // database other than the scratch one (`namesOtherDatabase`) gets null, and never runs.
           const target = fixturesOf(stmt);
           if (target === null) return false;
           const printed = createMysqlPrinter(modes).stmt(stmt);
-          const { fixtures, table } = target;
-          const before = await show(source, mode, fixtures, table);
-          const after = await show(printed, mode, fixtures, table);
+          const { fixtures, show: what } = target;
+          const before = await show(source, mode, fixtures, what);
+          const after = await show(printed, mode, fixtures, what);
           created++;
           // `db` and `select` (a reserved word before its dot) name databases that don't exist.
           const otherDatabase = /\b(db|select)\./.test(source);
@@ -469,7 +509,12 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
             );
             return false;
           }
-          if (before.show === undefined) return false;
+          // A DEFINER other than the oracle user needs a privilege it lacks (1227): counted, not compared.
+          if (before.errno === NO_DEFINER_PRIVILEGE && (stmt.kind === "createView" || stmt.kind === "alterView")) {
+            definerSkipped++;
+            return false;
+          }
+          if (before.show === undefined || "list" in before) return before.errno === undefined;
           // The server's own text parses, read as mysqldump reloads it: without NO_BACKSLASH_ESCAPES.
           const outputModes = modes.filter((m) => m !== "NO_BACKSLASH_ESCAPES");
           const outputMode = outputModes.length === 0 ? "DEFAULT" : outputModes.join(",");
@@ -484,23 +529,29 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
             );
             return true;
           }
-          // The server's text re-creates the table itself (`t`, or an index's table by its own name).
-          const outputFixtures = fixtures.filter(
-            (f) => !f.startsWith("CREATE TABLE t ") && !f.startsWith(`CREATE TABLE \`${table}\` `),
+          // The server's text re-creates the table or view itself (`t`, an index's table, an ALTER's table
+          // or a view by its own name): its fixtures go, and the tables it reads stay.
+          const own = "view" in what ? what.view : (what as { table: string }).table;
+          const outputFixtures = fixtures.filter((f) =>
+            "view" in what
+              ? !f.startsWith(`CREATE VIEW ${quote(own)} `)
+              : !f.startsWith("CREATE TABLE t ") &&
+                !f.startsWith(`CREATE TABLE ${quote(own)} `) &&
+                !(stmt.kind === "alterTable" && f.startsWith(`CREATE TABLE ${quote(stmt.name.at(-1)!)} `)),
           );
-          const again = await show(reprinted, outputMode, outputFixtures, table);
+          const again = await show(reprinted, outputMode, outputFixtures, what);
           // Where the server's own text, run as it is, doesn't make the same table either, the printer can't
           // be held to it: only the rows NOT_FIXPOINT names, and each is reported.
-          const raw = again.show === before.show ? again : await show(before.show, outputMode, outputFixtures, table);
+          const raw = again.show === before.show ? again : await show(before.show, outputMode, outputFixtures, what);
           if (again.show !== before.show && raw.show !== before.show) {
             if (NOT_FIXPOINT.has(label)) skipped.push(`${version} ${label}`);
             else
               failures.push(
-                `${version} ${label}: the server's own output doesn't re-create the table:\n  ${before.show}\n  ${JSON.stringify(raw)}`,
+                `${version} ${label}: the server's own output doesn't re-create it:\n  ${before.show}\n  ${JSON.stringify(raw)}`,
               );
           } else if (again.show !== before.show) {
             failures.push(
-              `${version} ${label}: the server's output, printed, makes another table:\n  ${before.show}\n  ${reprinted}\n  ${JSON.stringify(again)}`,
+              `${version} ${label}: the server's output, printed, makes another one:\n  ${before.show}\n  ${reprinted}\n  ${JSON.stringify(again)}`,
             );
           }
           return true;
@@ -515,20 +566,26 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
         for (const set of Object.keys(MODE_SETS) as ModeSetName[]) {
           const modes = MODE_SETS[set];
           const mode = modes.length === 0 ? "DEFAULT" : modes.join(",");
+          const highNot = modes.includes("HIGH_NOT_PRECEDENCE" as never);
           let executed = 0;
-          const texts = fc.sample(createTable({ highNot: modes.includes("HIGH_NOT_PRECEDENCE" as never) }), {
-            numRuns: GENERATED_TABLES,
-            seed: SEED,
-          });
+          const texts = fc.sample(createTable({ highNot }), { numRuns: GENERATED_TABLES, seed: SEED });
           for (const text of texts) if (await check(`generated, ${set}`, text, mode)) executed++;
           if (executed < texts.length * 0.9) {
             failures.push(`${version} generated, ${set}: only ${executed} of ${texts.length} tables could be created`);
+          }
+          // Generated ALTER TABLE statements over the fixture `alterFixture` makes.
+          let altered = 0;
+          const alters = fc.sample(alterTable({ highNot }), { numRuns: GENERATED_ALTERS, seed: SEED });
+          for (const text of alters) if (await check(`generated ALTER, ${set}`, text, mode)) altered++;
+          alteredTotal += altered;
+          if (altered < alters.length * ALTER_FLOOR) {
+            failures.push(`${version} generated ALTER, ${set}: only ${altered} of ${alters.length} ran`);
           }
         }
         await query(`DROP DATABASE ${SCRATCH}`);
       }
       console.log(
-        `[oracle] created ${created} tables and their printed forms; output not a fixpoint: ${skipped.join(", ") || "none"}`,
+        `[oracle] ran ${created} table statements and their printed forms (${alteredTotal} generated ALTERs ran); output not a fixpoint: ${skipped.join(", ") || "none"}; DEFINER rows skipped (1227): ${definerSkipped}`,
       );
       expect(failures).toEqual([]);
     } finally {
@@ -785,9 +842,22 @@ export const ensureQueryDatabase = async (query: (sql: string) => Promise<unknow
 const GENERATED_TABLES = 100;
 /**
  * Rows whose SHOW CREATE TABLE text, run again as it is, makes another table on the server itself: a
- * foreign key over a DESC key part gains an index of its own. The server-output check skips only these.
+ * foreign key over a DESC key part gains an index of its own; a column whose DEFAULT ALTER TABLE
+ * dropped shows none, and the text re-created gives it DEFAULT NULL. The server-output check skips
+ * only these.
  */
-const NOT_FIXPOINT = new Set(['row "foreign keys: a part order"']);
+const NOT_FIXPOINT = new Set([
+  'row "foreign keys: a part order"',
+  'row "alter table: ALTER TABLE t ALTER COLUMN a DROP DEFAULT"',
+]);
+/** Generated ALTER TABLE texts per mode set and server, for the digest and execution checks. */
+const GENERATED_ALTERS = 100;
+/** The share of generated ALTER TABLE statements that must run on their fixture (the rest compare errnos). */
+const ALTER_FLOOR = 0.5;
+/** Generated DDL texts per mode set and server, for the digest check. */
+const GENERATED_DDL = 100;
+/** A DEFINER other than the oracle user: SET_USER_ID (8.0) or SET_ANY_DEFINER (8.4) is needed. */
+const NO_DEFINER_PRIVILEGE = 1227;
 /** Errors that mean a fixture the statement needs is missing: a failure, never a match. */
 const MISSING_FIXTURE = new Set([1146, 1049, 1824]);
 

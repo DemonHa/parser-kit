@@ -72,7 +72,7 @@ export const MALFORMED_SESSION: readonly string[] = [
   "PREPARE s FROM 'a' 'b'",
   "EXECUTE s USING 1",
   "DEALLOCATE s",
-  "DROP TABLE t",
+  "DROP TABLE",
   "SHOW",
   "SHOW FULL DATABASES",
   "SHOW TABLES FROM db.x",

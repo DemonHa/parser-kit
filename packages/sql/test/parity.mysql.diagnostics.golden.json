@@ -299,13 +299,13 @@
     "ast": []
   },
   {
-    "source": "CREATE VIEW v AS SELECT 1",
+    "source": "CREATE VIEW v",
     "errors": [
       {
-        "message": "Expected TABLE or INDEX but found \"view\" (1:7)",
+        "message": "Expected AS but found end of input (1:13)",
         "end": {
           "row": 1,
-          "col": 11
+          "col": 13
         }
       }
     ],
@@ -1884,10 +1884,10 @@
     "ast": []
   },
   {
-    "source": "DROP TABLE t",
+    "source": "DROP TABLE",
     "errors": [
       {
-        "message": "Expected PREPARE but found \"table\" (1:5)",
+        "message": "Expected a table name but found end of input (1:10)",
         "end": {
           "row": 1,
           "col": 10
@@ -2255,6 +2255,682 @@
         "end": {
           "row": 1,
           "col": 30
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER TABLE",
+    "errors": [
+      {
+        "message": "Expected a table name but found end of input (1:11)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER TABLE t ADD",
+    "errors": [
+      {
+        "message": "Expected a column or a key but found end of input (1:17)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER TABLE t ADD b INT,",
+    "errors": [
+      {
+        "message": "Expected an ALTER TABLE action but found end of input (1:24)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER TABLE t ADD b INT ALGORITHM = INPLACE",
+    "errors": [
+      {
+        "message": "Expected a column attribute or \",\", FIRST, AFTER or the end of the statement but found \"algorithm\" (1:24)",
+        "end": {
+          "row": 1,
+          "col": 33
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER TABLE t ADD (b INT) FIRST",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"first\" (1:26)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER TABLE t ADD COLUMN IF NOT EXISTS b INT",
+    "errors": [
+      {
+        "message": "Expected a column or a key but found \"if\" (1:25)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER TABLE t CHANGE a b INT REFERENCES u (b)",
+    "errors": [
+      {
+        "message": "Expected a column attribute or \",\", FIRST, AFTER or the end of the statement but found \"references\" (1:29)",
+        "end": {
+          "row": 1,
+          "col": 39
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER TABLE t DROP COLUMN IF EXISTS a",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"if\" (1:26)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER TABLE t ALTER KEY k INVISIBLE",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"key\" (1:20)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER TABLE t ALTER COLUMN a SET DEFAULT a",
+    "errors": [
+      {
+        "message": "Expected a default value but found \"a\" (1:41)",
+        "end": {
+          "row": 1,
+          "col": 42
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER TABLE t ALTER COLUMN a SET DEFAULT CURRENT_TIMESTAMP",
+    "errors": [
+      {
+        "message": "Expected a literal or a parenthesised expression but found \"current_timestamp\" (1:41)",
+        "end": {
+          "row": 1,
+          "col": 58
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER TABLE t RENAME COLUMN a b",
+    "errors": [
+      {
+        "message": "Expected TO but found \"b\" (1:30)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER TABLE t ORDER BY a + 1",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"+\" (1:25)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER TABLE t ORDER BY a, ADD c INT",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"add\" (1:26)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER TABLE t ADD b INT, DISCARD TABLESPACE",
+    "errors": [
+      {
+        "message": "DISCARD TABLESPACE can't follow other ALTER TABLE actions (1:25)",
+        "end": {
+          "row": 1,
+          "col": 43
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER TABLE t DISCARD TABLESPACE, ADD b INT",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \",\" (1:32)",
+        "end": {
+          "row": 1,
+          "col": 33
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER TABLE t ALGORITHM = COPY, DISCARD TABLESPACE PARTITION BY HASH (a)",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"partition\" (1:51)",
+        "end": {
+          "row": 1,
+          "col": 60
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER TABLE t ADD b INT, PARTITION BY HASH (a)",
+    "errors": [
+      {
+        "message": "Expected an ALTER TABLE action but found \"partition\" (1:25)",
+        "end": {
+          "row": 1,
+          "col": 34
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER TABLE t CHECK PARTITION LOCAL p0",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"p0\" (1:36)",
+        "end": {
+          "row": 1,
+          "col": 38
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER TABLE t SECONDARY_LOAD PARTITION (ALL)",
+    "errors": [
+      {
+        "message": "Expected a partition name but found \"all\" (1:40)",
+        "end": {
+          "row": 1,
+          "col": 43
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER TABLE t COALESCE PARTITION 1.5",
+    "errors": [
+      {
+        "message": "Expected a whole number but found \"1.5\" (1:33)",
+        "end": {
+          "row": 1,
+          "col": 36
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER TABLE t ADD PARTITION (PARTITION p1 VALUES LESS THAN (1), PARTITION p2)",
+    "errors": [
+      {
+        "message": "RANGE partitions need VALUES LESS THAN (1:64)",
+        "end": {
+          "row": 1,
+          "col": 76
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER TABLE t ADD PARTITION (PARTITION p1 VALUES IN ((1), (2)))",
+    "errors": [
+      {
+        "message": "Row expressions in VALUES IN are only for LIST COLUMNS over several columns (1:52)",
+        "end": {
+          "row": 1,
+          "col": 53
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER TABLE t ADD PARTITION (PARTITION p1 VALUES IN (1), PARTITION p2 VALUES IN (MAXVALUE))",
+    "errors": [
+      {
+        "message": "MAXVALUE is only for VALUES LESS THAN (1:81)",
+        "end": {
+          "row": 1,
+          "col": 89
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER TABLE t ADD PARTITION (PARTITION p1 (SUBPARTITION s1), PARTITION p2)",
+    "errors": [
+      {
+        "message": "Wrong number of subpartitions defined (1:61)",
+        "end": {
+          "row": 1,
+          "col": 73
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER TABLE t ADD PARTITION (PARTITION p1 VALUES LESS THAN (10, 20), PARTITION p2 VALUES LESS THAN (RAND()))",
+    "errors": [
+      {
+        "message": "RAND() is not permitted in partitioning (1:100)",
+        "end": {
+          "row": 1,
+          "col": 106
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER TABLE count(a) ADD b INT",
+    "errors": [
+      {
+        "message": "Expected an ALTER TABLE action but found \"(\" (1:17)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "DROP TABLE t,",
+    "errors": [
+      {
+        "message": "Expected a table name but found end of input (1:13)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "DROP TEMPORARY VIEW v",
+    "errors": [
+      {
+        "message": "Expected TABLE or TABLES but found \"view\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "DROP INDEX k ON t ALGORITHM = INPLACE, LOCK = NONE",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \",\" (1:37)",
+        "end": {
+          "row": 1,
+          "col": 38
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "DROP INDEX IF EXISTS k ON t",
+    "errors": [
+      {
+        "message": "Expected an index name but found \"if\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "DROP DATABASE d.e",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \".\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "DROP FUNCTION f.g.h",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \".\" (1:17)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "DROP TABLESPACE IF EXISTS ts",
+    "errors": [
+      {
+        "message": "Expected a tablespace name but found \"if\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "DROP UNDO TABLESPACE ts WAIT",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"wait\" (1:24)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "DROP SPATIAL REFERENCE SYSTEM 18446744073709551616",
+    "errors": [
+      {
+        "message": "Expected a whole number but found \"18446744073709551616\" (1:30)",
+        "end": {
+          "row": 1,
+          "col": 50
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "TRUNCATE TABLE t, u",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \",\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "RENAME TABLE t AS u",
+    "errors": [
+      {
+        "message": "Expected TO but found \"as\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE DATABASE d CHARACTER SET DEFAULT",
+    "errors": [
+      {
+        "message": "Expected a character set but found \"default\" (1:32)",
+        "end": {
+          "row": 1,
+          "col": 39
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE DATABASE d, CHARSET utf8mb4",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \",\" (1:17)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE DATABASE d READ ONLY = 1",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"read\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER DATABASE d",
+    "errors": [
+      {
+        "message": "Expected a database option but found end of input (1:16)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER DATABASE d READ ONLY = 2",
+    "errors": [
+      {
+        "message": "Expected 0, 1 or DEFAULT but found \"2\" (1:29)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER DATABASE CHARSET utf8mb4",
+    "errors": [
+      {
+        "message": "Expected a database option but found \"utf8mb4\" (1:23)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE VIEW v",
+    "errors": [
+      {
+        "message": "Expected AS but found end of input (1:13)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE VIEW v () AS SELECT 1",
+    "errors": [
+      {
+        "message": "Expected a column name but found \")\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE VIEW count(a) AS SELECT 1",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"count\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE ALGORITHM MERGE VIEW v AS SELECT 1",
+    "errors": [
+      {
+        "message": "Expected \"=\" but found \"merge\" (1:17)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE ALGORITHM = DEFAULT VIEW v AS SELECT 1",
+    "errors": [
+      {
+        "message": "Expected UNDEFINED, MERGE or TEMPTABLE but found \"default\" (1:19)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE VIEW v AS SELECT 1 FROM t INTO @a",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"into\" (1:33)",
+        "end": {
+          "row": 1,
+          "col": 37
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE VIEW v AS SELECT 1 WITH CASCADED OPTION",
+    "errors": [
+      {
+        "message": "Expected CHECK but found \"option\" (1:40)",
+        "end": {
+          "row": 1,
+          "col": 46
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER VIEW v SELECT 1",
+    "errors": [
+      {
+        "message": "Expected AS but found \"select\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 19
         }
       }
     ],

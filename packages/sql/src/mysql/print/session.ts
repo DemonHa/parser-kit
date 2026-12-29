@@ -28,7 +28,7 @@ import type {
   Xid,
 } from "../session";
 import type { Stmt } from "../tables";
-import { atParts, PLAIN, SET_SCOPES } from "./names";
+import { atParts, PLAIN, printUser, SET_SCOPES } from "./names";
 
 const defineFamily = defineAnyFamily as DefineFamily<Stmt>;
 const kw = (word: string) => word.toUpperCase();
@@ -93,10 +93,7 @@ export const sessionFamily = (base: SessionPrintBase) => {
       ...(x.formatId === undefined ? [] : [expr(x.formatId)]),
     ]);
 
-  const user = (u: User): string => {
-    if (u.kind === "currentUser") return u.parens ? "CURRENT_USER()" : "CURRENT_USER";
-    return `${u.string ? str(u.name) : name(u.name)}${u.host === undefined ? "" : `@${str(u.host)}`}`;
-  };
+  const user = (u: User): string => printUser(u, str);
 
   const limit = (l: Limit | undefined): Doc[] =>
     l === undefined
