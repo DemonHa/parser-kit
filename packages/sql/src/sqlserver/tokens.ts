@@ -28,7 +28,9 @@ export const CURRENCY_SYMBOLS: ReadonlySet<string> = new Set([
 /**
  * SQL Server's operators, longest first. `*=` is the compound assignment (the
  * old `*=` outer join is the grammar's to reject); `<<` and `>>` are SQL
- * Server 2022's bit shifts.
+ * Server 2022's bit shifts. A lone `!` is no operator of its own: the
+ * grammar joins it to a following `=`, `<` or `>` (the servers accept
+ * `1 ! = 2`, blanks or comments between).
  */
 export const OPERATORS: readonly string[] = [
   "!<",
@@ -60,6 +62,7 @@ export const OPERATORS: readonly string[] = [
   "|",
   "^",
   "~",
+  "!",
 ];
 
 /**

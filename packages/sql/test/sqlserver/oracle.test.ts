@@ -1,8 +1,9 @@
 // The SQL Server oracle: asks SQL Server 2022 and 2019 about every row of
-// oracle-corpus.ts and pins their answers in acceptance.golden.json, and pins
+// oracle-corpus.ts and pins their answers in acceptance.golden.json, pins
 // the reserved words each refuses as a name in server-lists.golden.json
 // (src/sqlserver/server-lists.ts is generated from it by
-// scripts/sqlserver-keywords.mjs).
+// scripts/sqlserver-keywords.mjs), and checks the printer against the
+// servers by evaluation (below).
 //
 // Skipped unless SQLSERVER_ORACLE_2022 and SQLSERVER_ORACLE_2019 hold the two
 // servers' URLs. Run it with `pnpm oracle:sqlserver`
@@ -21,19 +22,39 @@
 // QUOTED_IDENTIFIER ON, and a QUOTED_IDENTIFIER_OFF row is preceded by
 // SET QUOTED_IDENTIFIER OFF, each its own batch. The sentinel rows prove the
 // setup and the classifier.
+//
+// Those sessions only parse. The evaluation test opens two more per server
+// with PARSEONLY off, one to run and describe, one under SET SHOWPLAN_XML ON:
+// an expression and its printed form must give the same value (serialised by
+// the server with FOR JSON, which keeps decimals, offsets and binary exactly),
+// the same type (sys.dm_exec_describe_first_result_set) and the same
+// QueryHash; a condition is evaluated inside CASE WHEN … THEN 1 ELSE 0 END,
+// and a statement row column by column. A row's pinned `value` is held to
+// both servers too.
 
+import { readFileSync } from "node:fs";
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import config from "../../../../scripts/sqlserver-oracle.json";
+import { createSqlserverGrammar, type Expr, type Stmt } from "../../src/sqlserver/grammar";
+import { createSqlserverPrinter } from "../../src/sqlserver/print";
+import { condition, expression } from "./arbitraries";
+import { CONDITIONS, SCALARS } from "./expression-corpus";
 import { CANDIDATES } from "./keyword-candidates";
 import {
+  type CondRow,
+  type ExprRow,
   kindOf,
   modesOf,
   ORACLE_ROWS,
   type OracleMode,
+  type OracleRow,
   type RowKind,
   rowKey,
   type ServerStatus,
+  type StmtRow,
   sentText,
+  wrap,
 } from "./oracle-corpus";
 import { open, type Session } from "./oracle-session";
 
@@ -81,10 +102,195 @@ const openAll = async (): Promise<Session[]> => {
   return sessions;
 };
 
+/**
+ * The answers the record test got in this run, by row key. The later checks
+ * read these, so a row added or changed since the golden was written is
+ * checked against what the servers say now; they fall back to the committed
+ * golden only when the record test didn't run (a `-t` run of another test).
+ */
+const RECORDED = new Map<string, GoldenEntry>();
+const committedGolden = (() => {
+  let map: Map<string, GoldenEntry> | undefined;
+  return () => {
+    map ??= new Map(
+      (JSON.parse(readFileSync(new URL("./acceptance.golden.json", import.meta.url), "utf8")) as GoldenEntry[]).map(
+        (entry) => [rowKey(entry.kind, entry.sql, entry.modes), entry],
+      ),
+    );
+    return map;
+  };
+})();
+/** A row's answer from one server under one of its modes: this run's, else the golden's. */
+const answerOf = (row: OracleRow, server: "v2022" | "v2019", mode: OracleMode): Answer | undefined => {
+  const key = rowKey(kindOf(row), sentText(row), modesOf(row));
+  return (RECORDED.get(key) ?? committedGolden().get(key))?.[server][mode];
+};
+
 const statusOf = (errors: number[]): Answer =>
   errors.length === 0
     ? { status: "accepted" }
     : { status: errors.some((n) => REJECTED.has(n)) ? "rejected" : "invalid", errors };
+
+// --- the evaluation check ---
+
+/** The names an evaluated expression may read, bound by a derived table on every run. */
+const BINDINGS = "FROM (VALUES (7, 2, 3, 'ab', CAST('2020-01-01 10:20:30' AS datetime2))) AS t(a, b, c, s, d)";
+const BOUND = new Set(["a", "b", "c", "s", "d"]);
+/** Calls whose value changes between two runs. */
+const VOLATILE = new Set([
+  "getdate",
+  "getutcdate",
+  "sysdatetime",
+  "sysutcdatetime",
+  "sysdatetimeoffset",
+  "newid",
+  "newsequentialid",
+  "rand",
+  "crypt_gen_random",
+]);
+/** Forms only SQL Server 2022 reads, so a tree holding one is evaluated on 2022 alone. */
+const ONLY_2022_OPS = new Set(["<<", ">>"]);
+
+const nodesOf = (value: unknown, out: { kind: string }[] = []): { kind: string }[] => {
+  if (Array.isArray(value)) for (const v of value) nodesOf(v, out);
+  else if (value !== null && typeof value === "object") {
+    if (typeof (value as { kind?: unknown }).kind === "string") out.push(value as { kind: string });
+    for (const v of Object.values(value)) nodesOf(v, out);
+  }
+  return out;
+};
+
+/** Whether the servers can evaluate a tree twice to the same value: bound names, declared variables, stable calls. */
+const evaluable = (tree: unknown, declared: ReadonlySet<string> = new Set()): boolean =>
+  nodesOf(tree).every((node) => {
+    const n = node as unknown as Expr;
+    switch (n.kind) {
+      case "name":
+        return n.parts.length === 1 && BOUND.has(n.parts[0]!.toLowerCase());
+      case "variable":
+        return declared.has(n.name.toLowerCase());
+      case "globalVariable":
+      case "dollar":
+      case "partition":
+      case "nextValue":
+        return false;
+      case "niladic":
+        return n.name.toLowerCase() !== "current_timestamp";
+      case "call":
+        return n.name.length === 1 && !VOLATILE.has(n.name[0]!.toLowerCase());
+      default:
+        return true;
+    }
+  });
+/** Whether a tree holds a form SQL Server 2019 doesn't read. */
+const only2022 = (tree: unknown): boolean =>
+  nodesOf(tree).some((node) => {
+    const n = node as unknown as Expr;
+    return (
+      (n.kind === "binary" && ONLY_2022_OPS.has(n.op)) ||
+      n.kind === "distinctFrom" ||
+      (n.kind === "trim" && n.side !== undefined) ||
+      (n.kind === "call" && ["greatest", "least"].includes(n.name.join(".").toLowerCase()))
+    );
+  });
+
+/** What a server made of one expression: its value (FOR JSON's text of `v`) or run-time error, type, and QueryHash. */
+interface Outcome {
+  value?: string;
+  error?: number;
+  /** Error numbers that say the server couldn't parse it. */
+  parse?: number[];
+  type?: string;
+  hash?: string | null;
+}
+
+const quoted = (text: string) => `N'${text.replace(/'/g, "''")}'`;
+const declaredNames = (declare?: string): Set<string> =>
+  new Set([...(declare ?? "").matchAll(/@\w+/g)].map((m) => m[0].toLowerCase()));
+
+/** Two sessions on one server, PARSEONLY off: one runs and describes, one is under SHOWPLAN_XML. */
+interface Evaluator {
+  evaluate(x: string, mode: OracleMode, declare?: string): Promise<Outcome>;
+  /** The result columns' names of one statement. */
+  columns(stmt: string, mode: OracleMode, declare?: string): Promise<string[] | number>;
+  close(): void;
+}
+
+const evaluator = async (url: string, server: (typeof servers)[number]): Promise<Evaluator> => {
+  const runner = await open(url, { byName: false });
+  const planner = await open(url, { byName: false });
+  const check = await runner.query(
+    "SELECT CAST(SERVERPROPERTY('ProductVersion') AS nvarchar(32)), @@LANGID, " +
+      "(SELECT compatibility_level FROM sys.databases WHERE name = DB_NAME())",
+  );
+  expect(check.rows[0], `${server.env}: version, language and level`).toEqual([
+    server.version,
+    config.langId,
+    server.compatibilityLevel,
+  ]);
+  let mode: OracleMode | undefined;
+  const setMode = async (next: OracleMode) => {
+    if (mode === next) return;
+    const set = `SET QUOTED_IDENTIFIER ${next === "DEFAULT" ? "ON" : "OFF"}`;
+    expect(await runner.batch(set)).toEqual([]);
+    expect(await planner.batch("SET SHOWPLAN_XML OFF")).toEqual([]);
+    expect(await planner.batch(set)).toEqual([]);
+    const want = next === "DEFAULT" ? 1 : 0;
+    for (const session of [runner, planner]) {
+      const { rows } = await session.query("SELECT SESSIONPROPERTY('QUOTED_IDENTIFIER')");
+      expect(rows[0]?.[0], `${server.env}: QUOTED_IDENTIFIER for ${next}`).toBe(want);
+    }
+    expect(await planner.batch("SET SHOWPLAN_XML ON")).toEqual([]);
+    mode = next;
+  };
+  return {
+    async evaluate(x, next, declare) {
+      await setMode(next);
+      const head = declare !== undefined ? `DECLARE ${declare};\n` : "";
+      const inner = `SELECT ${x} AS v ${BINDINGS}`;
+      const out: Outcome = {};
+      const run = await runner.query(
+        `${head}SELECT (SELECT ${x} AS v ${BINDINGS} FOR JSON PATH, INCLUDE_NULL_VALUES, WITHOUT_ARRAY_WRAPPER)`,
+      );
+      if (run.errors.some((n) => REJECTED.has(n))) return { parse: run.errors };
+      if (run.errors.length > 0) out.error = run.errors[0]!;
+      else out.value = String(run.rows.at(-1)?.[0]).slice('{"v":'.length, -1);
+      const described = await runner.query(
+        "SELECT system_type_name, max_length, precision, scale, collation_name, is_nullable, error_number " +
+          `FROM sys.dm_exec_describe_first_result_set(${quoted(inner)}, ${declare !== undefined ? quoted(declare) : "NULL"}, 0)`,
+      );
+      out.type = JSON.stringify(described.rows);
+      const plan = await planner.query(`${head}${inner}`);
+      const xml = plan.errors.length > 0 ? "" : String(plan.rows.at(-1)?.[0] ?? "");
+      out.hash = /QueryHash="(0x[0-9A-F]+)"/.exec(xml)?.[1] ?? null;
+      return out;
+    },
+    async columns(stmt, next, declare) {
+      await setMode(next);
+      const described = await runner.query(
+        `SELECT name, error_number FROM sys.dm_exec_describe_first_result_set(${quoted(stmt)}, ${declare !== undefined ? quoted(declare) : "NULL"}, 0)`,
+      );
+      const error = described.rows.find((row) => row[1] !== null)?.[1];
+      return typeof error === "number" ? error : described.rows.map((row) => String(row[0]));
+    },
+    close() {
+      runner.close();
+      planner.close();
+    },
+  };
+};
+
+/** Turns a row's span into the text it covers. */
+const slice = (text: string, span: { start: { row: number; col: number }; end: { row: number; col: number } }) => {
+  const lines = text.split("\n");
+  const offset = (p: { row: number; col: number }) =>
+    lines.slice(0, p.row - 1).reduce((n, line) => n + line.length + 1, 0) + p.col;
+  return text.slice(offset(span.start), offset(span.end));
+};
+
+/** How many generated expressions and conditions each server evaluates per mode. */
+const GENERATED = 120;
+const SEED = 20261229;
 
 describe.skipIf(!enabled)("the SQL Server oracle", () => {
   it("records each server's answer for every corpus row", { timeout: 600_000 }, async () => {
@@ -110,6 +316,7 @@ describe.skipIf(!enabled)("the SQL Server oracle", () => {
         for (const mode of modes) entry.v2022[mode] = await ask(sessions[0]!, sql, mode);
         for (const mode of modes) entry.v2019[mode] = await ask(sessions[1]!, sql, mode);
         golden.push(entry);
+        RECORDED.set(key, entry);
       }
       await expect(`${JSON.stringify(golden, null, 2)}\n`).toMatchFileSnapshot("./acceptance.golden.json");
     } finally {
@@ -135,5 +342,140 @@ describe.skipIf(!enabled)("the SQL Server oracle", () => {
     } finally {
       for (const session of sessions) session.close();
     }
+  });
+  it("evaluates each expression and its printed form alike", { timeout: 600_000 }, async () => {
+    const printer = createSqlserverPrinter();
+    const failures: string[] = [];
+    let compared = 0;
+    const names = ["v2022", "v2019"] as const;
+    for (const [i, url] of urls.entries()) {
+      const server = names[i]!;
+      const ev = await evaluator(url as string, servers[i]!);
+      try {
+        /** Compares a text with its printed form; returns the source's outcome. */
+        const compare = async (label: string, source: string, printed: string, mode: OracleMode, declare?: string) => {
+          compared++;
+          const before = await ev.evaluate(source, mode, declare);
+          const after = await ev.evaluate(printed, mode, declare);
+          if (before.parse !== undefined)
+            failures.push(`${server} ${label}: the server can't parse ${source}: ${before.parse}`);
+          else if (JSON.stringify(before) !== JSON.stringify(after)) {
+            failures.push(
+              `${server} ${label}: ${source} → ${JSON.stringify(before)}; printed ${printed} → ${JSON.stringify(after)}`,
+            );
+          }
+          return before;
+        };
+        const wrapCond = (text: string) => wrap("cond", text).slice("SELECT ".length, -" AS v".length);
+
+        for (const row of ORACLE_ROWS) {
+          if ("sql" in row) continue;
+          for (const mode of modesOf(row)) {
+            if (answerOf(row, server, mode)?.status !== "accepted") continue;
+            const grammar = createSqlserverGrammar(mode === "DEFAULT" ? [] : [mode]);
+            const declared = declaredNames(row.declare);
+            if ("stmt" in row) {
+              await compareStatements(row, mode, grammar.statements.parse(row.stmt), declared);
+              continue;
+            }
+            const isExpr = "expr" in row;
+            const text = isExpr ? (row as ExprRow).expr : (row as CondRow).cond;
+            const tree = (isExpr ? grammar.expression : grammar.condition).parse(text);
+            if (row.value === undefined && !evaluable(tree, declared)) continue;
+            const printed = printer.expr(tree);
+            const source = await compare(
+              `row "${row.note}"`,
+              isExpr ? text : wrapCond(text),
+              isExpr ? printed : wrapCond(printed),
+              mode,
+              row.declare,
+            );
+            const want = row.value;
+            if (want !== undefined) {
+              const got = typeof want === "string" ? source.value : source.error;
+              const expected = typeof want === "string" ? want : (want as { error: number }).error;
+              if (got !== expected)
+                failures.push(
+                  `${server} row "${row.note}": value ${JSON.stringify(source)}, pinned ${JSON.stringify(want)}`,
+                );
+            }
+          }
+        }
+
+        async function compareStatements(row: StmtRow, mode: OracleMode, stmts: Stmt[], declared: Set<string>) {
+          for (const [k, stmt] of stmts.entries()) {
+            const exprs = stmt.items.map((item) => (item.kind === "expr" ? item.expr : null));
+            if (exprs.some((e) => e === null || !evaluable(e, declared))) return;
+            const sourceText = slice(row.stmt, stmt.span);
+            const printedText = printer.stmt(stmt);
+            const before = await ev.columns(sourceText, mode, row.declare);
+            const after = await ev.columns(printedText, mode, row.declare);
+            compared++;
+            if (JSON.stringify(before) !== JSON.stringify(after)) {
+              failures.push(
+                `${server} row "${row.note}": columns ${JSON.stringify(before)}; printed ${printedText} → ${JSON.stringify(after)}`,
+              );
+            }
+            if (k === 0 && row.columns !== undefined && JSON.stringify(before) !== JSON.stringify(row.columns)) {
+              failures.push(
+                `${server} row "${row.note}": columns ${JSON.stringify(before)}, pinned ${JSON.stringify(row.columns)}`,
+              );
+            }
+            for (const [j, e] of exprs.entries()) {
+              const outcome = await compare(
+                `row "${row.note}", column ${j + 1}`,
+                slice(row.stmt, e!.span),
+                printer.expr(e!),
+                mode,
+                row.declare,
+              );
+              const pinned = Array.isArray(row.value) ? row.value[j] : undefined;
+              if (k === 0 && pinned !== undefined && outcome.value !== pinned) {
+                failures.push(
+                  `${server} row "${row.note}", column ${j + 1}: value ${JSON.stringify(outcome)}, pinned ${pinned}`,
+                );
+              }
+            }
+          }
+        }
+
+        // The printer's round-trip sources and generated expressions, under both modes.
+        for (const mode of ["DEFAULT", "QUOTED_IDENTIFIER_OFF"] as const) {
+          const grammar = createSqlserverGrammar(mode === "DEFAULT" ? [] : [mode]);
+          for (const [isExpr, sources] of [
+            [true, SCALARS],
+            [false, CONDITIONS],
+          ] as const) {
+            for (const text of sources) {
+              const tree = (isExpr ? grammar.expression : grammar.condition).parse(text);
+              if (!evaluable(tree) || (server === "v2019" && only2022(tree))) continue;
+              const printed = printer.expr(tree);
+              await compare(
+                `source, ${mode}`,
+                isExpr ? text : wrapCond(text),
+                isExpr ? printed : wrapCond(printed),
+                mode,
+              );
+            }
+          }
+          const options = { evaluable: true, v2019: server === "v2019" };
+          for (const text of fc.sample(expression(options), { numRuns: GENERATED, seed: SEED })) {
+            await compare(`generated, ${mode}`, text, printer.expr(grammar.expression.parse(text)), mode);
+          }
+          for (const text of fc.sample(condition(options), { numRuns: GENERATED, seed: SEED })) {
+            await compare(
+              `generated, ${mode}`,
+              wrapCond(text),
+              wrapCond(printer.expr(grammar.condition.parse(text))),
+              mode,
+            );
+          }
+        }
+      } finally {
+        ev.close();
+      }
+    }
+    console.log(`[oracle] compared ${compared} expressions and statements on both servers`);
+    expect(failures).toEqual([]);
   });
 });
