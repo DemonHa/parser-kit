@@ -32,6 +32,11 @@
 // and a statement row column by column. A row's pinned `value` is held to
 // both servers too. What evaluation can't reach, the last test asks under
 // PARSEONLY: each round-trip source and its printed form get the same answer.
+//
+// The last test checks the table statements' printer by building tables: each
+// table row (table-rows.ts) the parser reads and a server accepts is run, after
+// its setup, in a scratch database, and so is its printed form; the catalogs
+// they leave (catalog-snapshot.sql) must be equal.
 
 import { readFileSync } from "node:fs";
 import fc from "fast-check";
@@ -39,6 +44,7 @@ import { describe, expect, it } from "vitest";
 import config from "../../../../scripts/sqlserver-oracle.json";
 import { createSqlserverGrammar, type Expr, type Stmt, type Window } from "../../src/sqlserver/grammar";
 import { createSqlserverPrinter } from "../../src/sqlserver/print";
+import type { ColumnAttribute, CreateIndex, InlineIndex, Option } from "../../src/sqlserver/tables";
 import { condition, expression } from "./arbitraries";
 import { CONDITIONS, ON_ONLY, SCALARS, STATEMENTS } from "./expression-corpus";
 import { CANDIDATES } from "./keyword-candidates";
@@ -58,6 +64,8 @@ import {
   wrap,
 } from "./oracle-corpus";
 import { open, type Session } from "./oracle-session";
+import { TABLE_ROWS } from "./table-rows";
+import { TABLE_STATEMENTS, TABLES_ON_ONLY } from "./tables-corpus";
 
 /** One server's answer under one mode: `errors` (the batch's error numbers, in order) unless accepted. */
 export type Answer = { status: ServerStatus; errors?: number[] };
@@ -214,9 +222,35 @@ const only2022 = (tree: unknown): boolean =>
           ))) ||
       n.kind === "jsonObject" ||
       n.kind === "jsonArray" ||
-      ((node as { kind: string }).kind === "window" && (node as unknown as Window).name !== undefined)
+      ((node as { kind: string }).kind === "window" && (node as unknown as Window).name !== undefined) ||
+      only2022Table(node)
     );
   });
+
+/**
+ * Whether a table statement's node is a form only SQL Server 2022 reads: the
+ * LEDGER and XML_COMPRESSION options, a GENERATED ALWAYS column other than ROW,
+ * an ordered columnstore index, and ONLINE's WAIT_AT_LOW_PRIORITY in CREATE
+ * INDEX (155 on 2019).
+ */
+const only2022Table = (node: { kind: string }): boolean => {
+  const n = node as unknown as TableNode;
+  switch (n.kind) {
+    case "option":
+      return (
+        ["ledger", "xml_compression"].includes(n.name.toLowerCase()) ||
+        (n.name.toLowerCase() === "online" && n.options !== undefined)
+      );
+    case "generated":
+      return n.as !== "row";
+    case "createIndex":
+    case "index":
+      return n.order !== undefined;
+    default:
+      return false;
+  }
+};
+type TableNode = Option | Extract<ColumnAttribute, { kind: "generated" }> | CreateIndex | InlineIndex;
 
 /** What a server made of one expression: its value (FOR JSON's text of `v`) or run-time error, type, and QueryHash. */
 interface Outcome {
@@ -431,6 +465,8 @@ describe.skipIf(!enabled)("the SQL Server oracle", () => {
             const grammar = createSqlserverGrammar(mode === "DEFAULT" ? [] : [mode]);
             const declared = declaredNames(row.declare);
             if ("stmt" in row) {
+              // A `strict` row the servers accept is one the parser refuses.
+              if (row.expect !== "accepted") continue;
               await compareStatements(row, mode, grammar.statements.parse(row.stmt), declared);
               continue;
             }
@@ -460,6 +496,8 @@ describe.skipIf(!enabled)("the SQL Server oracle", () => {
 
         async function compareStatements(row: StmtRow, mode: OracleMode, stmts: Stmt[], declared: Set<string>) {
           for (const [k, stmt] of stmts.entries()) {
+            // Only SELECT has columns to evaluate; the table statements have the catalog snapshot.
+            if (stmt.kind !== "select") return;
             const exprs = stmt.items.map((item) => (item.kind === "expr" ? item.expr : null));
             if (exprs.some((e) => e === null || !evaluable(e, declared))) return;
             const sourceText = slice(row.stmt, stmt.span);
@@ -557,10 +595,12 @@ describe.skipIf(!enabled)("the SQL Server oracle", () => {
             const tree = grammar.condition.parse(text);
             return [wrap("cond", text), wrap("cond", printer.expr(tree)), tree, text];
           }),
-          ...[...STATEMENTS, ...(on ? ON_ONLY.statements : [])].map((text): Pair => {
-            const tree = grammar.statements.parse(text);
-            return [text, printer.statements(tree), tree, text];
-          }),
+          ...[...STATEMENTS, ...(on ? ON_ONLY.statements : []), ...TABLE_STATEMENTS, ...(on ? TABLES_ON_ONLY : [])].map(
+            (text): Pair => {
+              const tree = grammar.statements.parse(text);
+              return [text, printer.statements(tree), tree, text];
+            },
+          ),
         ];
         for (const [i, session] of sessions.entries()) {
           expect(await session.batch(`SET QUOTED_IDENTIFIER ${on ? "ON" : "OFF"}`)).toEqual([]);
@@ -584,4 +624,213 @@ describe.skipIf(!enabled)("the SQL Server oracle", () => {
     console.log(`[oracle] compared ${compared} printed forms under PARSEONLY`);
     expect(failures).toEqual([]);
   });
+
+  it("creates each table row's tables from the row and from its printed form alike", { timeout: 900_000 }, async () => {
+    // For every table row a server accepts under a mode (and the parser reads), on that server: a
+    // scratch database emptied (or made afresh, see EMPTY_SCRATCH), the row's setup, then the row, then the catalog snapshot; the same
+    // again with the printed form. The two snapshots must be equal, and the row must run, unless
+    // its `snapshot` names why not (then both texts must fail alike).
+    const printer = createSqlserverPrinter();
+    const started = Date.now();
+    const failures: string[] = [];
+    let compared = 0;
+    const names = ["v2022", "v2019"] as const;
+    await Promise.all(
+      urls.map(async (url, i) => {
+        const server = names[i]!;
+        const session = await open(url as string, { byName: false });
+        try {
+          const found = await session.query(
+            "SELECT CAST(SERVERPROPERTY('ProductVersion') AS nvarchar(32)), CAST(SERVERPROPERTY('InstanceDefaultDataPath') AS nvarchar(400))",
+          );
+          expect(found.rows[0]?.[0], `${server}: server version`).toBe(servers[i]!.version);
+          const path = String(found.rows[0]?.[1]);
+          const snapshotQuery = catalogQuery(server);
+          // A row that needed a fresh database leaves one the next row can't empty.
+          let dirty = true;
+          for (const row of TABLE_ROWS) {
+            if (!("stmt" in row) || row.expect !== "accepted") continue;
+            for (const mode of modesOf(row)) {
+              if (answerOf(row, server, mode)?.status !== "accepted") continue;
+              const exemption = typeof row.snapshot === "string" ? row.snapshot : row.snapshot?.[mode];
+              const tree = createSqlserverGrammar(mode === "DEFAULT" ? [] : [mode]).statements.parse(row.stmt);
+              const printed = printer.statements(tree);
+              const label = `${server} ${mode} "${row.note}"`;
+              const fresh = needsFresh(row);
+              const temps = tempNames(tree, row);
+              const before = await createIn(session, row, row.stmt, mode, path, snapshotQuery, temps, fresh || dirty);
+              const after = await createIn(session, row, printed, mode, path, snapshotQuery, temps, fresh);
+              dirty = fresh;
+              compared++;
+              if (before.setup.length > 0) failures.push(`${label}: its setup fails: ${before.setup.join(", ")}`);
+              else if (exemption !== undefined) {
+                if (before.errors.length === 0)
+                  failures.push(`${label}: runs, so its snapshot exemption (${exemption}) is stale`);
+                else if (JSON.stringify(before.errors) !== JSON.stringify(after.errors))
+                  failures.push(`${label}: fails with ${before.errors}; printed ${printed} fails with ${after.errors}`);
+              } else if (before.errors.length > 0) {
+                failures.push(`${label}: fails with ${before.errors} (give it a setup, or a snapshot exemption)`);
+              } else if (after.errors.length > 0) {
+                failures.push(`${label}: printed ${printed} fails with ${after.errors}`);
+              } else if (before.catalog !== after.catalog) {
+                failures.push(
+                  `${label}: the catalog differs from the printed form's: ${printed}\n  ${before.catalog}\n  ${after.catalog}`,
+                );
+              }
+            }
+          }
+          await dropScratch(session);
+        } finally {
+          session.close();
+        }
+      }),
+    );
+    console.log(
+      `[oracle] created ${compared} table rows and their printed forms in ${((Date.now() - started) / 1000).toFixed(1)} s`,
+    );
+    expect(failures).toEqual([]);
+  });
 });
+
+// --- the catalog-snapshot check ---
+
+const SCRATCH = "parser_kit_snapshot";
+
+/** The snapshot query for a server: lines marked `-- 2022` read columns SQL Server 2019's catalog lacks. */
+const catalogQuery = (server: "v2022" | "v2019"): string =>
+  readFileSync(new URL("./catalog-snapshot.sql", import.meta.url), "utf8")
+    .split("\n")
+    .filter((line) => server === "v2022" || !line.trimEnd().endsWith("-- 2022"))
+    .join("\n");
+
+/** The #temp and ##temp tables a row's statements and its setup create: they live in tempdb. */
+const tempNames = (tree: Stmt[], row: StmtRow): string[] => [
+  ...tree.flatMap((stmt) =>
+    stmt.kind === "createTable" && stmt.name.at(-1)!.startsWith("#") ? [stmt.name.at(-1)!] : [],
+  ),
+  ...[row.setup ?? []].flat().flatMap((batch) => [...batch.matchAll(/CREATE TABLE (#+\w+)/gi)].map((m) => m[1]!)),
+];
+
+/**
+ * Names the server makes up per creation, made the same: a default history
+ * table's object id, and tempdb's suffix on a local temp table's name (padded
+ * with `_` to 116 characters, then 12 hex digits).
+ */
+const normalise = (value: unknown): unknown => {
+  if (typeof value !== "string") return value;
+  const temp = /^(#[^#].{114})[0-9A-F]{12}$/s.exec(value);
+  if (temp !== null) return temp[1]!.replace(/_+$/, "");
+  return value.replace(/MSSQL_TemporalHistoryFor_\d+/g, "MSSQL_TemporalHistoryFor_<id>");
+};
+
+/**
+ * Empties the scratch database between runs: a fresh database for every run
+ * cost 0.11 s to 0.18 s to create, nearly 300 s for the corpus. Tables
+ * (system versioning off first, foreign keys before them), partition schemes
+ * and functions, types, schema collections, sequences, keys and schemas go;
+ * a filegroup can't always (a memory-optimized one never), so a row whose
+ * setup adds one, or that makes a ledger table (which can't be dropped
+ * outright), asks for a fresh database.
+ */
+const EMPTY_SCRATCH = `
+DECLARE @sql nvarchar(max) = N'';
+SELECT @sql += N'ALTER TABLE ' + QUOTENAME(SCHEMA_NAME(schema_id)) + N'.' + QUOTENAME(name) + N' SET (SYSTEM_VERSIONING = OFF);'
+  FROM sys.tables WHERE temporal_type = 2;
+SELECT @sql += N'ALTER TABLE ' + QUOTENAME(OBJECT_SCHEMA_NAME(parent_object_id)) + N'.' + QUOTENAME(OBJECT_NAME(parent_object_id))
+  + N' DROP CONSTRAINT ' + QUOTENAME(name) + N';' FROM sys.foreign_keys;
+EXEC (@sql);
+SET @sql = N'';
+SELECT @sql += N'DROP TABLE ' + QUOTENAME(SCHEMA_NAME(schema_id)) + N'.' + QUOTENAME(name) + N';' FROM sys.tables WHERE is_ms_shipped = 0;
+SELECT @sql += N'DROP VIEW ' + QUOTENAME(SCHEMA_NAME(schema_id)) + N'.' + QUOTENAME(name) + N';' FROM sys.views WHERE is_ms_shipped = 0;
+SELECT @sql += N'DROP PARTITION SCHEME ' + QUOTENAME(name) + N';' FROM sys.partition_schemes;
+EXEC (@sql);
+SET @sql = N'';
+SELECT @sql += N'DROP PARTITION FUNCTION ' + QUOTENAME(name) + N';' FROM sys.partition_functions;
+SELECT @sql += N'DROP TYPE ' + QUOTENAME(SCHEMA_NAME(schema_id)) + N'.' + QUOTENAME(name) + N';' FROM sys.types WHERE is_user_defined = 1;
+SELECT @sql += N'DROP XML SCHEMA COLLECTION ' + QUOTENAME(SCHEMA_NAME(schema_id)) + N'.' + QUOTENAME(name) + N';'
+  FROM sys.xml_schema_collections WHERE xml_collection_id > 1;
+SELECT @sql += N'DROP SEQUENCE ' + QUOTENAME(SCHEMA_NAME(schema_id)) + N'.' + QUOTENAME(name) + N';' FROM sys.sequences;
+SELECT @sql += N'DROP COLUMN ENCRYPTION KEY ' + QUOTENAME(name) + N';' FROM sys.column_encryption_keys;
+EXEC (@sql);
+SET @sql = N'';
+SELECT @sql += N'DROP COLUMN MASTER KEY ' + QUOTENAME(name) + N';' FROM sys.column_master_keys;
+SELECT @sql += N'DROP SCHEMA ' + QUOTENAME(name) + N';' FROM sys.schemas WHERE schema_id BETWEEN 5 AND 16383;
+IF EXISTS (SELECT 1 FROM sys.change_tracking_databases WHERE database_id = DB_ID())
+  SET @sql += N'ALTER DATABASE CURRENT SET CHANGE_TRACKING = OFF;';
+EXEC (@sql);
+`;
+
+/** Whether a row needs a database of its own: it adds a filegroup, or makes a ledger table. */
+const needsFresh = (row: StmtRow): boolean =>
+  /\bFILEGROUP\b|\bLEDGER\b/i.test([row.stmt, ...[row.setup ?? []].flat()].join("\n"));
+
+/** An empty scratch database, current on the session: emptied, or made afresh when asked or when emptying fails. */
+const resetScratch = async (session: Session, fresh: boolean): Promise<void> => {
+  if (!fresh && (await session.batch(`USE ${SCRATCH}`)).length === 0) {
+    const left = await session.query(
+      // Anything a row or its setup made that emptying missed: then a fresh database, not a leftover.
+      `${EMPTY_SCRATCH}
+SELECT name FROM sys.objects WHERE is_ms_shipped = 0 AND type NOT IN ('S', 'IT', 'SQ')
+UNION ALL SELECT name FROM sys.types WHERE is_user_defined = 1
+UNION ALL SELECT name FROM sys.partition_schemes UNION ALL SELECT name FROM sys.partition_functions
+UNION ALL SELECT name FROM sys.xml_schema_collections WHERE xml_collection_id > 1
+UNION ALL SELECT name FROM sys.column_encryption_keys UNION ALL SELECT name FROM sys.column_master_keys
+UNION ALL SELECT name FROM sys.schemas WHERE schema_id BETWEEN 5 AND 16383
+UNION ALL SELECT 'change tracking' FROM sys.change_tracking_databases WHERE database_id = DB_ID()`,
+    );
+    if (left.errors.length === 0 && left.rows.length === 0) return;
+  }
+  await dropScratch(session);
+  expect(await session.batch(`CREATE DATABASE ${SCRATCH}`)).toEqual([]);
+  expect(await session.batch(`USE ${SCRATCH}`)).toEqual([]);
+};
+
+const dropScratch = async (session: Session): Promise<void> => {
+  expect(await session.batch("USE master")).toEqual([]);
+  const drop = `IF DB_ID('${SCRATCH}') IS NOT NULL DROP DATABASE ${SCRATCH}`;
+  if ((await session.batch(drop)).includes(3702)) {
+    // Another connection still uses it (3702): take it over, then drop it.
+    expect(await session.batch(`ALTER DATABASE ${SCRATCH} SET SINGLE_USER WITH ROLLBACK IMMEDIATE`)).toEqual([]);
+    expect(await session.batch(drop)).toEqual([]);
+  }
+};
+
+/** Creates a row's text in an empty scratch database (a fresh one when `fresh`) after its setup: the errors, and the catalog it leaves. */
+const createIn = async (
+  session: Session,
+  row: StmtRow,
+  text: string,
+  mode: OracleMode,
+  path: string,
+  query: string,
+  temps: string[],
+  fresh: boolean,
+): Promise<{ setup: number[]; errors: number[]; catalog: string }> => {
+  await resetScratch(session, fresh);
+  expect(await session.batch("SET QUOTED_IDENTIFIER ON")).toEqual([]);
+  const setup: number[] = [];
+  for (const batch of [row.setup ?? []].flat()) {
+    setup.push(...(await session.batch(batch.replaceAll("{db}", SCRATCH).replaceAll("{path}", path))));
+  }
+  if (mode === "QUOTED_IDENTIFIER_OFF") expect(await session.batch("SET QUOTED_IDENTIFIER OFF")).toEqual([]);
+  const errors = await session.batch(text);
+  expect(await session.batch("SET QUOTED_IDENTIFIER ON")).toEqual([]);
+  /** The catalog's rows, each as JSON with made-up names normalised, sorted. */
+  const snapshot = async (filter: string): Promise<string[]> => {
+    const { rows, errors: failed } = await session.query(query.replaceAll("/*TABLES*/", filter));
+    expect(failed, "the catalog snapshot query").toEqual([]);
+    return rows.map((row) => JSON.stringify(row.map(normalise))).sort();
+  };
+  const catalog = await snapshot("");
+  if (temps.length > 0) {
+    expect(await session.batch("USE tempdb")).toEqual([]);
+    const ids = temps.map((name) => `OBJECT_ID(N'tempdb..${name.replace(/'/g, "''")}')`).join(", ");
+    catalog.push(...(await snapshot(`AND t.object_id IN (${ids})`)));
+    for (const name of temps)
+      await session.batch(
+        `IF OBJECT_ID(N'tempdb..${name.replace(/'/g, "''")}') IS NOT NULL DROP TABLE [${name.replace(/]/g, "]]")}]`,
+      );
+    expect(await session.batch(`USE ${SCRATCH}`)).toEqual([]);
+  }
+  return { setup, errors, catalog: catalog.join("\n") };
+};

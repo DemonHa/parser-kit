@@ -2039,5 +2039,559 @@
         }
       }
     ]
+  },
+  {
+    "source": "CREATE TABLE t ()",
+    "errors": [
+      {
+        "message": "Expected a column name but found \")\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a AS 1)",
+    "errors": [
+      {
+        "message": "A table needs a column with a data type (1:15)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a)",
+    "errors": [
+      {
+        "message": "Column a needs a data type (only a column named timestamp may leave it out) (1:16)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE #tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt (a int)",
+    "errors": [
+      {
+        "message": "A local temp table name has at most 116 characters (1:13)",
+        "end": {
+          "row": 1,
+          "col": 130
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE a.b.c.d (a int)",
+    "errors": [
+      {
+        "message": "A table name has at most 3 parts (1:13)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a int NOT NULL COLLATE Latin1_General_BIN)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"collate\" (1:31)",
+        "end": {
+          "row": 1,
+          "col": 38
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a int FILESTREAM)",
+    "errors": [
+      {
+        "message": "FILESTREAM follows only a type with a (MAX) length (1:22)",
+        "end": {
+          "row": 1,
+          "col": 32
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a varbinary(max) GENERATED ALWAYS AS ROW START)",
+    "errors": [
+      {
+        "message": "GENERATED ALWAYS doesn't follow a type with a (MAX) length (1:33)",
+        "end": {
+          "row": 1,
+          "col": 42
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a int IDENTITY(1))",
+    "errors": [
+      {
+        "message": "Expected \",\" but found \")\" (1:32)",
+        "end": {
+          "row": 1,
+          "col": 33
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a int IDENTITY(1e3, 1))",
+    "errors": [
+      {
+        "message": "IDENTITY takes a whole or decimal number, not an exponent (1:34)",
+        "end": {
+          "row": 1,
+          "col": 35
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a int CONSTRAINT c)",
+    "errors": [
+      {
+        "message": "Expected a constraint but found \")\" (1:34)",
+        "end": {
+          "row": 1,
+          "col": 35
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a int, REFERENCES u)",
+    "errors": [
+      {
+        "message": "A FOREIGN KEY in the item list is written FOREIGN KEY … REFERENCES (1:23)",
+        "end": {
+          "row": 1,
+          "col": 33
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a int, DEFAULT 0)",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"default\" (1:23)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a int) WITH (FOO = BAR)",
+    "errors": [
+      {
+        "message": "Unknown option FOO (1:29)",
+        "end": {
+          "row": 1,
+          "col": 32
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a int) WITH (DATA_COMPRESSION = XYZ)",
+    "errors": [
+      {
+        "message": "Expected NONE, ROW, PAGE, COLUMNSTORE, COLUMNSTORE_ARCHIVE but found \"xyz\" (1:48)",
+        "end": {
+          "row": 1,
+          "col": 51
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a int) WITH (DATA_COMPRESSION = ROW) ON [PRIMARY]",
+    "errors": [
+      {
+        "message": "Expected \";\" or the next statement but found \"on\" (1:53)",
+        "end": {
+          "row": 1,
+          "col": 55
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a varchar(max)) TEXTIMAGE_ON x TEXTIMAGE_ON y",
+    "errors": [
+      {
+        "message": "TEXTIMAGE_ON is written once (1:47)",
+        "end": {
+          "row": 1,
+          "col": 59
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a int) AS NODE",
+    "errors": [
+      {
+        "message": "graph tables are not supported yet (1:23)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE INDEX ix ON t ()",
+    "errors": [
+      {
+        "message": "Expected a column name but found \")\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE INDEX ix ON t (a) WITH (ONLINE = ON (MAXDOP = 1))",
+    "errors": [
+      {
+        "message": "Unknown option MAXDOP (1:44)",
+        "end": {
+          "row": 1,
+          "col": 50
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE INDEX ix ON t (a) WITH (FILLFACTOR = 8e1)",
+    "errors": [
+      {
+        "message": "Expected a number, not an exponent (1:47)",
+        "end": {
+          "row": 1,
+          "col": 48
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE XML INDEX ix ON t (a)",
+    "errors": [
+      {
+        "message": "CREATE XML INDEX is not supported yet (1:7)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE VIEW v AS SELECT 1",
+    "errors": [
+      {
+        "message": "CREATE VIEW is not supported yet (1:7)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 24
+                },
+                "end": {
+                  "row": 1,
+                  "col": 25
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 24
+              },
+              "end": {
+                "row": 1,
+                "col": 25
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 17
+          },
+          "end": {
+            "row": 1,
+            "col": 25
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER TABLE t ADD COLUMN b int",
+    "errors": [
+      {
+        "message": "ADD takes no COLUMN keyword (1:18)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER TABLE t ADD DEFAULT 0",
+    "errors": [
+      {
+        "message": "Expected FOR but found end of input (1:27)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER TABLE t SET (FOO = 1)",
+    "errors": [
+      {
+        "message": "Unknown option FOO (1:19)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER TABLE t SWITCH TO u",
+    "errors": [
+      {
+        "message": "ALTER TABLE … SWITCH is not supported yet (1:14)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TABLE t (a int,, b int) CREATE TABLE u (a int)",
+    "errors": [
+      {
+        "message": "Expected a column name but found \",\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "createTable",
+        "name": [
+          "u"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "type": {
+              "kind": "dataType",
+              "name": [
+                "int"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 49
+                },
+                "end": {
+                  "row": 1,
+                  "col": 52
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 47
+              },
+              "end": {
+                "row": 1,
+                "col": 52
+              }
+            }
+          }
+        ],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 31
+          },
+          "end": {
+            "row": 1,
+            "col": 53
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER TABLE t ADD COLUMN b int ALTER TABLE t ADD c int",
+    "errors": [
+      {
+        "message": "ADD takes no COLUMN keyword (1:18)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "alterTable",
+        "name": [
+          "t"
+        ],
+        "action": {
+          "kind": "add",
+          "items": [
+            {
+              "kind": "column",
+              "name": "c",
+              "type": {
+                "kind": "dataType",
+                "name": [
+                  "int"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 51
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 54
+                  }
+                }
+              },
+              "attributes": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 49
+                },
+                "end": {
+                  "row": 1,
+                  "col": 54
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 45
+            },
+            "end": {
+              "row": 1,
+              "col": 54
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 31
+          },
+          "end": {
+            "row": 1,
+            "col": 54
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER TABLE t WITH FOO ALTER COLUMN a int",
+    "errors": [
+      {
+        "message": "Expected ADD, ALTER COLUMN, DROP, CHECK, NOCHECK, ENABLE, DISABLE or SET but found \"with\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      },
+      {
+        "message": "Expected TABLE but found \"column\" (1:29)",
+        "end": {
+          "row": 1,
+          "col": 35
+        }
+      }
+    ],
+    "ast": []
   }
 ]

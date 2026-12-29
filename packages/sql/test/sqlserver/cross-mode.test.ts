@@ -12,6 +12,8 @@ import { run } from "../harness/property";
 import { WIDTHS } from "../harness/round-trip";
 import { condition, expression } from "./arbitraries";
 import { CONDITIONS, ON_ONLY, SCALARS, STATEMENTS } from "./expression-corpus";
+import { table } from "./table-arbitraries";
+import { TABLE_STATEMENTS, TABLES_ON_ONLY } from "./tables-corpus";
 
 const MODES = [[], ["QUOTED_IDENTIFIER_OFF"]] as const;
 const printer = createSqlserverPrinter();
@@ -45,6 +47,7 @@ describe("SQL Server printing, read under the other QUOTED_IDENTIFIER setting", 
         ...crossFailures("expression", [...SCALARS, ...(on ? ON_ONLY.scalars : [])], from),
         ...crossFailures("condition", CONDITIONS, from),
         ...crossFailures("statements", [...STATEMENTS, ...(on ? ON_ONLY.statements : [])], from),
+        ...crossFailures("statements", [...TABLE_STATEMENTS, ...(on ? TABLES_ON_ONLY : [])], from),
       ]).toEqual([]);
     });
   }
@@ -53,6 +56,7 @@ describe("SQL Server printing, read under the other QUOTED_IDENTIFIER setting", 
     for (const [root, arbitrary] of [
       ["expression", expression()],
       ["condition", condition()],
+      ["statements", table()],
     ] as const) {
       fc.assert(
         fc.property(arbitrary, (text) => {

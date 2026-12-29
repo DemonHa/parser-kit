@@ -35,6 +35,8 @@
 // JSON_ARRAY, ODBC escapes (`{fn …}`, `{d '…'}`) and CONTAINS / FREETEXT (a
 // condition) have forms of their own. Subqueries come with SELECT (T5) and
 // croak "subqueries are not supported yet" where they start.
+// CREATE TABLE, ALTER TABLE and CREATE INDEX (T4) are tables.ts's, on these
+// layers.
 
 import {
   custom,
@@ -51,6 +53,7 @@ import {
 import { createSqlserverLexer, rawName, type SqlserverTokenType } from "./lexer";
 import { lexFlags, modeKey, parsingModes, type SqlserverMode } from "./modes";
 import { RESERVED } from "./server-lists";
+import { type TableStmt, tableRules } from "./tables";
 
 type Ctx = ParseContext<SqlserverTokenType>;
 type Tok = Token<SqlserverTokenType>;
@@ -232,16 +235,19 @@ export type SelectItem =
   | { kind: "star"; qualifier: string[]; span: Span };
 
 /**
- * A statement. T3 reads one kind: SELECT with only its select list, the least
- * statement the roots need. T5 adds the other clauses as optional fields of
- * the same node, so these trees stay as they are.
+ * SELECT, with only its select list so far, the least statement the roots
+ * need. T5 adds the other clauses as optional fields of the same node, so
+ * these trees stay as they are.
  */
-export type Stmt = { kind: "select"; items: SelectItem[]; span: Span };
+export type SelectStmt = { kind: "select"; items: SelectItem[]; span: Span };
+
+/** A statement: SELECT (T3), and CREATE TABLE, ALTER TABLE and CREATE INDEX (T4, tables.ts). */
+export type Stmt = SelectStmt | TableStmt;
 
 // --- word lists ---
 
 /** The words that start a statement, so a statement with no `;` ends before one. Later slices add theirs. */
-export const STATEMENT_START: ReadonlySet<string> = new Set(["select"]);
+export const STATEMENT_START: ReadonlySet<string> = new Set(["select", "create", "alter"]);
 
 /** Reserved words a call may name (beside CAST and CONVERT, which have forms of their own). */
 export const RESERVED_CALLS: ReadonlySet<string> = new Set(["coalesce", "nullif", "left", "right"]);
@@ -1633,6 +1639,15 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     return { kind: "select", items, span: ctx.spanFrom(start) };
   };
 
+  // --- table statements (tables.ts) ---
+
+  const tables = tableRules({
+    // The scalar layers without `expression`'s trailing check: a DEFAULT stops before NOT NULL.
+    scalar: (ctx) => scalarOnly(scalar(ctx)),
+    condition,
+    dataType,
+  });
+
   // --- rules and roots ---
 
   const exprRule = makeRule<Expr, SqlserverTokenType>({
@@ -1649,6 +1664,8 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     parse: (ctx) => {
       const tok = ctx.peek();
       if (isWord(tok, "select")) return selectStatement(ctx);
+      if (isWord(tok, "create")) return tables.create(ctx);
+      if (isWord(tok, "alter")) return tables.alter(ctx);
       return expected(ctx, "a statement");
     },
     first: () => [...STATEMENT_START].map((value) => ({ type: "ident" as const, value })),

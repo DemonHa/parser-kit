@@ -418,6 +418,8 @@ export const LEXER_ROWS: SqlRow[] = [
     lexer: { DEFAULT: { error: /Identifier is too long \(more than 128 characters\)/ } },
     note: "names: a system function of 129 characters is error 103",
   },
+  // The CREATE TABLE rows below (and `CREATE TABLE "t"`) have `stmt` twins in table-rows.ts, which
+  // hold the parser to the same answers (the 116 and 128 limits, the quoted name in each mode).
   {
     sql: `CREATE TABLE #${"t".repeat(115)} (a int)`,
     expect: "accepted",
