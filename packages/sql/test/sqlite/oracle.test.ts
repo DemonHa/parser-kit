@@ -8,7 +8,7 @@
 // Skipped unless SQLITE_ORACLE=1, and the engines are imported only inside the
 // suite, so `pnpm test` on Node 18 and 20 never loads them (the WASM build
 // needs Node >= 22). Run it with `pnpm oracle:sqlite` (scripts/sqlite-oracle.mjs;
-// `--update` regenerates the goldens). CI's sqlite-oracle workflow runs it
+// `--update` regenerates the goldens). CI's sql-oracles workflow's sqlite job runs it
 // without -u, so an answer that moved fails there. acceptance.test.ts holds the
 // corpus to the goldens with no engine.
 //
