@@ -749,7 +749,8 @@ internals and grammar-authoring gotchas.
     `( expr )` (a subquery too), PERCENT, and WITH TIES only with ORDER BY;
     `@v = x` and the compound assignments stand only in a statement's own
     query (and a view's, where the servers report the variable undeclared),
-    every item or none (141), never with INTO (194) or in a set operation;
+    every item or none (141), never with INTO (194) or in a set operation,
+    and with ORDER BY only when it has FROM (156);
     INTO stands only in a statement's own query, in any set operand, `ON`
     a filegroup name or string; FROM names have up to four parts (a local
     temp name ≤ 116 characters, 193), a table alias is a name (never a

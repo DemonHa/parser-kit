@@ -45,6 +45,10 @@ describe("SELECT", () => {
     expect(one("SELECT TOP (SELECT 1) a FROM t")).toMatchObject({
       top: { value: { kind: "subquery", query: select1 }, parenthesised: true },
     });
+    // oracle: top: a set operation with a parenthesised operand first
+    expect(one("SELECT TOP ((SELECT 1) UNION SELECT 2) a FROM t")).toMatchObject({
+      top: { value: { kind: "subquery", query: { kind: "setOperation" } }, parenthesised: true },
+    });
     // oracle: top: a sign needs parentheses
     expect(message("SELECT TOP -1 a FROM t")).toBe('Expected a number or `(` but found "-" (1:11)');
     // oracle: check: top: WITH TIES needs ORDER BY (1062)
@@ -171,6 +175,16 @@ describe("variable assignment", () => {
     expect(message("SELECT @v = 1 FROM t UNION SELECT 2")).toBe(
       "A SELECT that assigns to variables can't be part of a set operation (1:0)",
     );
+    for (const text of [
+      // oracle: assign: no ORDER BY without FROM
+      "SELECT @v = 1 ORDER BY 1",
+      // oracle: assign: no ORDER BY after parentheses without FROM
+      "(SELECT @v = 1) ORDER BY 1",
+    ]) {
+      expect(message(text), text).toMatch(/^A SELECT that assigns to variables takes ORDER BY only with FROM/);
+    }
+    // oracle: assign: ORDER BY after parentheses with FROM
+    expect(parse("(SELECT @v = a FROM t) ORDER BY 1")).toHaveLength(1);
     // oracle: assign: not in a scalar subquery
     expect(message("SELECT (SELECT @v = 1)")).toBe("A subquery's SELECT can't assign to variables (1:15)");
   });

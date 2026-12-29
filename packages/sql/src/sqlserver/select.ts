@@ -493,8 +493,11 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
   const readTop = (ctx: Ctx): Top => {
     ctx.next();
     let top: Top;
-    if (isPunc(ctx.peek(), "(") && isWord(ctx.peekAhead(1), "select")) {
-      // `TOP (SELECT …)`: the parentheses are the subquery's own.
+    if (
+      isPunc(ctx.peek(), "(") &&
+      (isWord(ctx.peekAhead(1), "select") || (isPunc(ctx.peekAhead(1), "(") && isSetOperator(afterMatch(ctx, 1))))
+    ) {
+      // `TOP (SELECT …)`, `TOP ((SELECT 1) UNION SELECT 2)`: the parentheses are the subquery's own.
       const start = ctx.position();
       const query = parenSubquery(ctx);
       top = { value: { kind: "subquery", query, span: ctx.spanFrom(start) }, parenthesised: true };
@@ -1164,6 +1167,14 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
     }
     const first = operand(ctx, allow);
     const body = setChain(ctx, first, allow);
+    if (isWord(ctx.peek(), "order")) {
+      // 156 on the servers: an assigning SELECT with no FROM takes no ORDER BY, parenthesised or not.
+      let node: Query = body;
+      while (node.kind === "parenQuery") node = node.query;
+      if (node.kind === "select" && node.from === undefined && node.items.some((item) => item.kind === "assign")) {
+        ctx.croak("A SELECT that assigns to variables takes ORDER BY only with FROM");
+      }
+    }
     if (statement) {
       // 156 on the servers: a statement's own parenthesised query holds no ORDER BY, at any depth
       // (a view's, a derived table's or a subquery's may).
