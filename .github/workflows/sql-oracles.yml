@@ -1,0 +1,351 @@
+name: SQL oracles
+
+# Checks packages/sql's dialects against the real databases, one job per
+# dialect:
+#
+# - mysql: packages/sql/test/mysql/oracle.test.ts against MySQL 8.4 and 8.0
+#   (the images pinned in scripts/mysql-oracle.json). It fails when a server's
+#   answer differs from the committed goldens (acceptance.golden.json and
+#   server-lists.golden.json), when an expression and its printed form evaluate
+#   differently, when a statement and its printed form digest differently (after
+#   the declared normalisation), when a table created from a statement and one
+#   from its printed form show differently (SHOW CREATE TABLE, which must also
+#   parse and re-create the same table), or when a query and its printed form
+#   return different rows.
+# - sqlite: packages/sql/test/sqlite/oracle.test.ts against SQLite 3.55 (the
+#   official WASM build) and SQLite 3.39 (sql.js 1.8.0), both in-process: no
+#   Docker and no service (the engines are pinned in scripts/sqlite-oracle.json
+#   and the lockfile). It fails when an engine's answer differs from the
+#   committed goldens (acceptance.golden.json and engine-lists.golden.json), when
+#   a message isn't in oracle-classes.ts, or when an `invalid` SELECT doesn't
+#   defer inside a view.
+# - sqlserver: packages/sql/test/sqlserver/oracle.test.ts against SQL Server
+#   2022 and 2019 (the images pinned by digest in scripts/sqlserver-oracle.json).
+#   It fails when a server's answer differs from the committed goldens
+#   (acceptance.golden.json and server-lists.golden.json), or when a server
+#   isn't the pinned one.
+#
+# Each job runs only when its dialect's files, its oracle scripts, the shared
+# SQL code, core, the dependency files or this workflow change: the `changes`
+# job decides, since `on.<event>.paths` filters a whole workflow, not a job. A
+# job it doesn't need shows as skipped, never as failed. The workflow-level
+# `paths` below is a plain superset of the job filters (all of packages/sql,
+# say), so it can't fall behind them: a PR that touches none of it doesn't
+# start the workflow at all, and one that touches only, say, PostgreSQL's
+# files runs `changes` alone, with every dialect job skipped.
+#
+# These jobs are not in ci.yml because they are advisory and heavy (MySQL's and
+# SQL Server's start docker images), while ci.yml's jobs are the required
+# checks and run on every PR. They are advisory, not required checks: see
+# AGENTS.md (PR review loop) for how a red job is handled.
+#
+# Starting the SQL Server images accepts Microsoft's SQL Server Developer
+# edition licence (ACCEPT_EULA=Y), which this repository's owner accepted for
+# local runs and for this workflow; SQLSERVER_ORACLE_ACCEPT_EULA in the
+# sqlserver job records that. Each run makes a throwaway `sa` password, masked
+# in the log.
+#
+# Third-party actions are pinned to a commit SHA, as in ci.yml.
+
+on:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "packages/sql/**"
+      - "packages/core/src/**"
+      - "scripts/mysql-*"
+      - "scripts/sqlite-*"
+      - "scripts/sqlserver-*"
+      - "scripts/sqlserver-*/**"
+      - ".github/workflows/sql-oracles.yml"
+      - "vitest.config.ts"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+  push:
+    # TEMPORARY: ci/sql-oracles, for the PR's filter evidence; removed before the PR opens.
+    branches: ["main", "ci/sql-oracles"]
+    paths:
+      - "packages/sql/**"
+      - "packages/core/src/**"
+      - "scripts/mysql-*"
+      - "scripts/sqlite-*"
+      - "scripts/sqlserver-*"
+      - "scripts/sqlserver-*/**"
+      - ".github/workflows/sql-oracles.yml"
+      - "vitest.config.ts"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A PR's new push cancels its previous run. A push to main never cancels one:
+# each push run filters on what that push changed, so cancelling it could leave
+# a commit with no run of a dialect's job at all.
+concurrency:
+  group: sql-oracles-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    name: SQL oracle (changes)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      mysql: ${{ steps.filter.outputs.mysql }}
+      sqlite: ${{ steps.filter.outputs.sqlite }}
+      sqlserver: ${{ steps.filter.outputs.sqlserver }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+
+      # Compares a PR's base with its merge commit (everything the PR changes),
+      # or a push's `before` with its head (everything that push changed), and
+      # sets mysql / sqlite / sqlserver to true or false. Every job runs on
+      # workflow_dispatch, and whenever the comparison can't be made: no
+      # previous commit (a new branch), a base that can't be fetched (after a
+      # force-push), or a failing diff. Each list is the dialect's files, its
+      # scripts, the shared SQL code it uses, core, the dependency files and this
+      # workflow. Pathspecs use git's glob magic: `*` stays within a directory
+      # and `**` crosses them.
+      - name: Pick the dialects
+        id: filter
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          set -uo pipefail
+          common=(
+            ':(glob)packages/sql/src/shared/**'
+            ':(glob)packages/sql/test/harness/**'
+            ':(glob)packages/sql/package.json'
+            ':(glob)packages/core/src/**'
+            ':(glob).github/workflows/sql-oracles.yml'
+            ':(glob)vitest.config.ts'
+            ':(glob)package.json'
+            ':(glob)pnpm-lock.yaml'
+            ':(glob)pnpm-workspace.yaml'
+          )
+          mysql=(
+            ':(glob)packages/sql/src/mysql/**'
+            ':(glob)packages/sql/test/mysql/**'
+            ':(glob)packages/sql/test/mysql-*'
+            ':(glob)scripts/mysql-*'
+          )
+          sqlite=(
+            ':(glob)packages/sql/src/sqlite/**'
+            ':(glob)packages/sql/test/sqlite/**'
+            ':(glob)scripts/sqlite-*'
+          )
+          sqlserver=(
+            ':(glob)packages/sql/src/sqlserver/**'
+            ':(glob)packages/sql/test/sqlserver/**'
+            ':(glob)packages/sql/test/sqlserver-*'
+            ':(glob)packages/sql/test/fixtures/sqlserver/**'
+            ':(glob)scripts/sqlserver-*'
+            ':(glob)scripts/sqlserver-*/**'
+          )
+
+          run_all() {
+            echo "Every job runs: $1"
+            for d in mysql sqlite sqlserver; do echo "$d=true" >> "$GITHUB_OUTPUT"; done
+            exit 0
+          }
+
+          case "$EVENT" in
+            pull_request) base="$PR_BASE"; head="$(git rev-parse HEAD)" ;;
+            push) base="$BEFORE"; head="$AFTER" ;;
+            *) run_all "a $EVENT run" ;;
+          esac
+          if [[ -z "$base" || "$base" =~ ^0+$ ]]; then run_all "no previous commit to compare with"; fi
+          if ! git cat-file -e "$base^{commit}" 2>/dev/null \
+            && ! git fetch --no-tags --depth=1 origin "$base"; then
+            run_all "$base can't be fetched"
+          fi
+          echo "Comparing $base with $head"
+
+          for d in mysql sqlite sqlserver; do
+            case "$d" in
+              mysql) own=("${mysql[@]}") ;;
+              sqlite) own=("${sqlite[@]}") ;;
+              sqlserver) own=("${sqlserver[@]}") ;;
+            esac
+            if ! files="$(git diff --name-only "$base" "$head" -- "${common[@]}" "${own[@]}")"; then
+              run_all "git diff failed for $d"
+            fi
+            if [[ -n "$files" ]]; then
+              echo "$d: runs, for:"
+              while IFS= read -r f; do echo "  $f"; done <<< "$files"
+              echo "$d=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "$d: skipped, none of its files changed"
+              echo "$d=false" >> "$GITHUB_OUTPUT"
+            fi
+          done
+
+  mysql:
+    name: SQL oracle (mysql)
+    needs: changes
+    if: needs.changes.outputs.mysql == 'true'
+    runs-on: ubuntu-latest
+    # Server starts are bounded (scripts/mysql-oracle.mjs); this bounds a hung test run.
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: 24
+          cache: "pnpm"
+      - run: pnpm install --frozen-lockfile
+
+      # Pulls and starts both pinned images (with retries), waits until each
+      # answers, and appends MYSQL_ORACLE_84 / MYSQL_ORACLE_80 to $GITHUB_ENV.
+      - name: Start the servers
+        run: node scripts/mysql-oracle.mjs --start-only
+
+      - name: Oracle
+        id: oracle
+        run: >-
+          pnpm exec vitest run packages/sql/test/mysql/oracle.test.ts
+          --reporter=default --reporter=json --outputFile=oracle-report.json
+
+      # Only when every failure was a golden's snapshot mismatch: then the
+      # regenerated goldens are the servers' answers, to review and commit. An
+      # evaluation mismatch is never answered with a regenerated golden.
+      - name: Regenerate the goldens
+        id: regenerate
+        if: failure() && steps.oracle.outcome == 'failure'
+        run: |
+          node scripts/mysql-oracle.mjs --snapshot-only-failure oracle-report.json
+          pnpm exec vitest run packages/sql/test/mysql/oracle.test.ts -t "records each server's answer" -u
+      - name: Upload the regenerated goldens
+        if: failure() && steps.regenerate.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: oracle-goldens
+          path: |
+            packages/sql/test/mysql/acceptance.golden.json
+            packages/sql/test/mysql/server-lists.golden.json
+
+      - name: Server logs
+        if: failure()
+        run: |
+          docker logs parser-kit-oracle-84 2>&1 | tail -n 50 || true
+          docker logs parser-kit-oracle-80 2>&1 | tail -n 50 || true
+
+  sqlite:
+    name: SQL oracle (sqlite)
+    needs: changes
+    if: needs.changes.outputs.sqlite == 'true'
+    runs-on: ubuntu-latest
+    # A local run takes a few seconds; this bounds a hung test run.
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          # The WASM build needs Node >= 22.
+          node-version: 24
+          cache: "pnpm"
+      - run: pnpm install --frozen-lockfile
+
+      # Nothing to start: checks Node and the pinned engines, and appends
+      # SQLITE_ORACLE=1 to $GITHUB_ENV.
+      - name: Check the engines
+        run: node scripts/sqlite-oracle.mjs --start-only
+
+      - name: Oracle
+        id: oracle
+        run: >-
+          pnpm exec vitest run packages/sql/test/sqlite/oracle.test.ts
+          --reporter=default --reporter=json --outputFile=oracle-report.json
+
+      # A suite that skipped (SQLITE_ORACLE unset) must not pass.
+      - name: Check that the oracle ran
+        if: always() && steps.oracle.outcome != 'skipped'
+        run: node scripts/sqlite-oracle.mjs --tests-ran oracle-report.json
+
+      # Only when every failure was a golden's snapshot mismatch: then the
+      # regenerated goldens are the engines' answers, to review and commit. An
+      # unlisted message or a deferral failure is never answered with a
+      # regenerated golden.
+      - name: Regenerate the goldens
+        id: regenerate
+        if: failure() && steps.oracle.outcome == 'failure'
+        run: |
+          node scripts/sqlite-oracle.mjs --snapshot-only-failure oracle-report.json
+          pnpm exec vitest run packages/sql/test/sqlite/oracle.test.ts -t "records each engine's answer" -u \
+            --reporter=default --reporter=json --outputFile=regenerate-report.json
+          node scripts/sqlite-oracle.mjs --tests-ran regenerate-report.json
+      - name: Upload the regenerated goldens
+        if: failure() && steps.regenerate.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sqlite-oracle-goldens
+          path: |
+            packages/sql/test/sqlite/acceptance.golden.json
+            packages/sql/test/sqlite/engine-lists.golden.json
+
+  sqlserver:
+    name: SQL oracle (sqlserver)
+    needs: changes
+    if: needs.changes.outputs.sqlserver == 'true'
+    runs-on: ubuntu-latest
+    # Server starts are bounded (scripts/sqlserver-oracle.mjs); this bounds a hung run.
+    timeout-minutes: 30
+    env:
+      SQLSERVER_ORACLE_ACCEPT_EULA: "1"
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: 24
+          cache: "pnpm"
+      - run: pnpm install --frozen-lockfile
+
+      # Pulls and starts both pinned images (with retries), waits until each
+      # answers, logs the pull and start times, and appends
+      # SQLSERVER_ORACLE_2022 / SQLSERVER_ORACLE_2019 to $GITHUB_ENV.
+      - name: Start the servers
+        run: node scripts/sqlserver-oracle.mjs --start-only
+
+      - name: Oracle
+        id: oracle
+        run: >-
+          pnpm exec vitest run packages/sql/test/sqlserver/oracle.test.ts
+          --reporter=default --reporter=json --outputFile=oracle-report.json
+
+      # Only when every failure was a golden's snapshot mismatch: then the
+      # regenerated goldens are the servers' answers, to review and commit. A
+      # failed setup check is never answered with a regenerated golden.
+      - name: Regenerate the goldens
+        id: regenerate
+        if: failure() && steps.oracle.outcome == 'failure'
+        run: |
+          node scripts/sqlserver-oracle.mjs --snapshot-only-failure oracle-report.json
+          pnpm exec vitest run packages/sql/test/sqlserver/oracle.test.ts -u
+      - name: Upload the regenerated goldens
+        if: failure() && steps.regenerate.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sqlserver-oracle-goldens
+          path: |
+            packages/sql/test/sqlserver/acceptance.golden.json
+            packages/sql/test/sqlserver/server-lists.golden.json
+
+      - name: Server memory
+        if: always()
+        run: docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' || true
+
+      - name: Server logs
+        if: failure()
+        run: |
+          docker logs parser-kit-sqlserver-2022 2>&1 | tail -n 50 || true
+          docker logs parser-kit-sqlserver-2019 2>&1 | tail -n 50 || true
