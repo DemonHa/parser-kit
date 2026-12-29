@@ -30,8 +30,9 @@
 // form and compares the schemas they build; check 1 for the session
 // statements (L7) compiles each, and an EXPLAIN's statement, as its printed
 // form; the PRAGMA read-back runs each PRAGMA row's pragmas and its printed
-// form's on fresh connections and reads them back. Those are the only steps
-// that run statements, always on connections of their own.
+// form's on fresh connections and reads them back. Those, and check 2's
+// constant SELECTs (on the shared connection, which they leave as it was),
+// are the only steps that run statements.
 
 import { readFileSync } from "node:fs";
 import fc from "fast-check";

@@ -269,9 +269,9 @@ internals and grammar-authoring gotchas.
     statement slice adds its type there). One dispatch (`oneStatement`'s
     `dispatch`) sends a statement to its slice by its first word (the session
     words to session.ts, the rest to tables.ts); EXPLAIN reads its statement
-    through the same dispatch, so every later statement kind works under it. Each statement
-    is read inside its own pending checks, which are raised before the next
-    statement is read (SQLite prepares one at a time). One
+    through the same dispatch, so every later statement kind works under it.
+    Each statement is read inside its own pending checks, which are raised
+    before the next statement is read (SQLite prepares one at a time). One
     precedence-climbing loop over `BP`, the binding powers of `parse.y`'s `%left`/`%right` table (OR, AND, NOT,
     equality incl. IS/LIKE/BETWEEN/IN/ISNULL, comparison, bit, additive,
     multiplicative, `||`/`->`, COLLATE, prefix `- + ~`), hand-written so
@@ -499,8 +499,9 @@ internals and grammar-authoring gotchas.
     doesn't, so every value spelling is also a row on a pragma with a value
     (`user_version`, `cache_size`, `foreign_keys`, `journal_mode`, …). No row
     names a pragma that changes process-wide state (`BANNED_PRAGMAS`). These
-    are the only steps that run statements, each on connections of its own. A row with `unprinted` (why) is
-    left out of the round trips and check 3: two STRICT types only 3.39
+    checks and the constant evaluation (on the shared connection, which a
+    constant SELECT leaves as it was) are the only steps that run statements.
+    A row with `unprinted` (why) is left out of the round trips and check 3: two STRICT types only 3.39
     passes, by its text trim of a trailing `always` / `generated`, which reads
     the spacing printing changes. A `stmt` row's `expect` follows
     the union rule over the engines that didn't stop (`stopped`), and

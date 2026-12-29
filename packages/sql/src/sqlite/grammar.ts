@@ -1,7 +1,8 @@
 // The SQLite 3.55 expression grammar (3.39 accepted too: what either engine
 // accepts parses), and the statement roots (`statement`, `statements`) over
 // the DDL rules of tables.ts and the session statements of session.ts, which
-// raise each statement's pending checks before the next statement is read. Unexported until the dialect ships.
+// raise each statement's pending checks before the next statement is read.
+// Unexported until the dialect ships.
 //
 // SQLite's own grammar (`parse.y`, an LALR grammar) gives expressions a flat
 // precedence table (`%left`, `%right`), so this is one precedence-climbing

@@ -227,6 +227,28 @@ describe("the SQLite session grammar", () => {
       expect(tree("explain query plan begin")).toEqual({ kind: "explain", queryPlan: true, stmt: { kind: "begin" } });
       expect(tree("explain create table z(a)")).toMatchObject({ kind: "explain", stmt: { kind: "createTable" } });
       expect(tree("explain pragma user_version = 5")).toMatchObject({ stmt: { kind: "pragma" } });
+      // Every kind the grammar reads today, under EXPLAIN and EXPLAIN QUERY PLAN.
+      const kinds: [string, string][] = [
+        ["create index z on t(a)", "createIndex"],
+        ["create virtual table z using fts5(a)", "createVirtualTable"],
+        ["alter table t add d", "alterTable"],
+        ["drop table t", "dropTable"],
+        ["drop index ti", "dropIndex"],
+        ["commit", "commit"],
+        ["end", "commit"],
+        ["rollback to s", "rollback"],
+        ["savepoint s", "savepoint"],
+        ["release s", "release"],
+        ["attach 'f' as x", "attach"],
+        ["detach aux", "detach"],
+        ["vacuum into 'f'", "vacuum"],
+        ["analyze", "analyze"],
+        ["reindex", "reindex"],
+      ];
+      for (const [text, kind] of kinds) {
+        expect(tree(`explain ${text}`), text).toMatchObject({ kind: "explain", stmt: { kind } });
+        expect(tree(`explain query plan ${text}`), text).toMatchObject({ queryPlan: true, stmt: { kind } });
+      }
       // oracle: explain: twice
       expect(error("explain explain begin")).toEqual({
         message: 'Expected a statement but found "explain"',
