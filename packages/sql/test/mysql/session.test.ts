@@ -379,3 +379,46 @@ describe("depth", () => {
     expect((parse(`LOCK TABLES ${tables}`) as { tables: unknown[] }).tables).toHaveLength(10_000);
   });
 });
+
+describe("a word directly before a dot", () => {
+  it("is a name in SHOW and in SET's variable names", () => {
+    // oracle: dots: a reserved word before a touching dot in SHOW
+    expect(tree("SHOW COLUMNS FROM select.t")).toMatchObject({ table: { name: ["select", "t"] } });
+    const target = (text: string) => (tree(text) as { items: { target: unknown }[] }).items[0]!.target;
+    // oracle: check: unknown variable (1193): dots: CHARACTER before a touching dot is a variable's first part
+    expect(target("SET character.x = 1")).toEqual(sys(["character", "x"]));
+    // oracle: check: set: NAMES as a first part (1193)
+    expect(target("SET names.x = 1")).toEqual(sys(["names", "x"]));
+    // oracle: check: set: PASSWORD as a first part (1193)
+    expect(target("SET password.x = 1")).toEqual(sys(["password", "x"]));
+    // oracle: check: set: TRANSACTION as a first part (1193)
+    expect(target("SET transaction.x = 1")).toEqual(sys(["transaction", "x"]));
+    // oracle: check: unknown variable (1193): dots: PERSIST before a touching dot is a variable's first part
+    expect(target("SET persist.x = 1")).toEqual(sys(["persist", "x"]));
+    // oracle: check: set: PERSIST_ONLY as a first part (1193)
+    expect(target("SET persist_only.x = 1")).toEqual(sys(["persist_only", "x"]));
+    // oracle: check: set: PERSIST as a first part (1193)
+    expect(target("SET `persist`.x = 1")).toEqual(sys(["persist", "x"]));
+    // GLOBAL, SESSION and LOCAL are never the first of two parts.
+    // oracle: dots: SESSION before a touching dot is no variable's first part
+    fails("SET session.x = 1", /Expected a variable/);
+    // oracle: dots: LOCAL before a touching dot is no variable's first part
+    fails("SET local.x = 1", /Expected a variable/);
+  });
+
+  it("stays the keyword with a space: `SET persist .x` is refused", () => {
+    // oracle: dots: PERSIST, a space and a dot is the scope keyword
+    fails("SET persist .x = 1", /Expected a variable/);
+    // oracle: dots: PERSIST_ONLY, a space and a dot is the scope keyword
+    fails("SET persist_only .x = 1", /Expected a variable/);
+  });
+});
+
+describe("a function word touching `(` where a name may stand", () => {
+  it("is no CTE name after EXPLAIN", () => {
+    // oracle: function words: EXPLAIN's CTE name touching (
+    fails("EXPLAIN WITH count(a) AS (SELECT 1) SELECT * FROM count", /Expected a CTE name but found "count"/);
+    // oracle: function words: EXPLAIN's CTE name before a space
+    expect(tree("EXPLAIN WITH count (a) AS (SELECT 1) SELECT * FROM count")).toMatchObject({ kind: "explain" });
+  });
+});

@@ -1068,6 +1068,72 @@ export const TABLE_ROWS: StmtRow[] = [
     "names: option words are names",
   ),
   ok("CREATE TABLE `select` (`from` INT, `key` INT)", "names: reserved words backticked"),
+  // A word directly before a dot is a name to MySQL's scanner.
+  ok("CREATE TABLE select.t (a INT)", "dots: a reserved word before a touching dot in CREATE TABLE"),
+  // --- a function word touching `(` is MySQL's function token, never a name ---
+  no("CREATE TABLE count(a INT)", "function words: CREATE TABLE's name touching ("),
+  ok("CREATE TABLE count (a INT)", "function words: CREATE TABLE's name before a space and ("),
+  no("CREATE TABLE count (a INT)", "function words: CREATE TABLE's name before a space under IGNORE_SPACE", {
+    modes: ["IGNORE_SPACE"],
+  }),
+  ok("CREATE TABLE `count`(a INT)", "function words: CREATE TABLE's backticked name"),
+  ok("CREATE TABLE db.count(a INT)", "function words: CREATE TABLE's qualified name"),
+  no("CREATE INDEX i ON count(a)", "function words: CREATE INDEX's table touching ("),
+  ok("CREATE INDEX i ON count (a)", "function words: CREATE INDEX's table before a space and ("),
+  no("CREATE INDEX i ON count (a)", "function words: CREATE INDEX's table before a space under IGNORE_SPACE", {
+    modes: ["IGNORE_SPACE"],
+  }),
+  no("CREATE INDEX i ON t (count(10))", "function words: CREATE INDEX's key part touching its length"),
+  ok("CREATE INDEX i ON t (count (10))", "function words: CREATE INDEX's key part before a space and its length"),
+  no("CREATE TABLE t (count CHAR(20), KEY (count(10)))", "function words: a key part touching its length"),
+  ok("CREATE TABLE t (count CHAR(20), KEY (count (10)))", "function words: a key part before a space and its length"),
+  ok("CREATE TABLE t (count CHAR(20), KEY (`count`(10)))", "function words: a backticked key part touching its length"),
+  no(
+    "CREATE TABLE t (count CHAR(20), KEY (count (10)))",
+    "function words: a key part before a space under IGNORE_SPACE",
+    { modes: ["IGNORE_SPACE"] },
+  ),
+  no("CREATE TABLE t (a INT, KEY count(a))", "function words: a key name touching ( (KEY)"),
+  no("CREATE TABLE t (a INT, INDEX sum(a))", "function words: a key name touching ( (INDEX)"),
+  no("CREATE TABLE t (a INT, UNIQUE now(a))", "function words: a key name touching ( (UNIQUE)"),
+  no("CREATE TABLE t (a INT, UNIQUE KEY now(a))", "function words: a key name touching ( (UNIQUE KEY)"),
+  no("CREATE TABLE t (a INT, UNIQUE INDEX now(a))", "function words: a key name touching ( (UNIQUE INDEX)"),
+  no("CREATE TABLE t (a INT, PRIMARY KEY count(a))", "function words: a key name touching ( (PRIMARY KEY)"),
+  no("CREATE TABLE t (a INT, FULLTEXT now(a))", "function words: a key name touching ( (FULLTEXT)"),
+  no("CREATE TABLE t (a INT, FULLTEXT KEY now(a))", "function words: a key name touching ( (FULLTEXT KEY)"),
+  no("CREATE TABLE t (a INT, SPATIAL now(a))", "function words: a key name touching ( (SPATIAL)"),
+  no(
+    "CREATE TABLE t (a INT, FOREIGN KEY max(a) REFERENCES u(a))",
+    "function words: a key name touching ( (FOREIGN KEY)",
+  ),
+  no(
+    "CREATE TABLE t (a INT, CONSTRAINT c FOREIGN KEY max(a) REFERENCES u(a))",
+    "function words: a key name touching ( (CONSTRAINT … FOREIGN KEY)",
+  ),
+  ok("CREATE TABLE t (a INT, KEY count (a))", "function words: a key name before a space and ("),
+  ok("CREATE TABLE t (a INT, SPATIAL now (a))", "function words: a SPATIAL key name before a space and ("),
+  ok(
+    "CREATE TABLE t (a INT, FOREIGN KEY max (a) REFERENCES u(a))",
+    "function words: a FOREIGN KEY name before a space",
+  ),
+  ok("CREATE TABLE t (a INT, KEY `count`(a))", "function words: a backticked key name touching ("),
+  no("CREATE TABLE t (a INT, KEY count (a))", "function words: a key name before a space under IGNORE_SPACE", {
+    modes: ["IGNORE_SPACE"],
+  }),
+  ok("CREATE TABLE t (a INT, CONSTRAINT count CHECK (a > 0))", "function words: a CHECK constraint's name"),
+  no("CREATE TABLE t (a INT, FOREIGN KEY (a) REFERENCES max(a))", "function words: REFERENCES's table touching ("),
+  no("CREATE TABLE t (a INT REFERENCES count(a))", "function words: an inline REFERENCES's table touching ("),
+  ok(
+    "CREATE TABLE max (a INT PRIMARY KEY, b INT, FOREIGN KEY (b) REFERENCES max (a))",
+    "function words: REFERENCES's table before a space and (",
+  ),
+  ok("CREATE TABLE t (a INT REFERENCES count (a))", "function words: an inline REFERENCES's table before a space"),
+  ok("CREATE TABLE t (a INT, FOREIGN KEY (a) REFERENCES db.max(a))", "function words: REFERENCES's qualified table"),
+  no(
+    "CREATE TABLE t (a INT, FOREIGN KEY (a) REFERENCES max (a))",
+    "function words: REFERENCES's table before a space under IGNORE_SPACE",
+    { modes: ["IGNORE_SPACE"] },
+  ),
 ];
 
 /**

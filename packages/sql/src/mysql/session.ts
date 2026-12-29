@@ -42,7 +42,6 @@ import {
   readPartAfterDot,
   readSysVarParts,
   SYSVAR_SCOPES,
-  type SysVarPart,
   type SysVarScope,
   type Tok,
 } from "./tokens";
@@ -517,23 +516,29 @@ export const sessionRules = (base: SessionBase): SessionRules => {
   const bareVariable = (ctx: Ctx, first: boolean): string[] => {
     const tok = ctx.peek();
     const two = punc(ctx.peekAhead(1), ".");
-    let head: SysVarPart;
+    let head: string;
     if (two && word(tok, "default")) {
       // MySQL's `DEFAULT . name` (a structured variable: `SET DEFAULT.key_buffer_size = 1`).
       ctx.next();
-      head = { name: nameText(tok!) };
+      head = nameText(tok!);
     } else {
-      // Alone, no scope word, NAMES or (first) PASSWORD; first of two, no GLOBAL, SESSION or LOCAL.
+      // Alone, no scope word, NAMES or (first) PASSWORD; first of two, no scope word. A word a dot and
+      // a name touch is a name, not a keyword (a `qident` here): `SET persist.x` is the two parts,
+      // `SET persist .x` the scope keyword, and a syntax error.
       const refused =
         tok?.type === "ident" &&
-        (two ? NOT_FIRST_OF_TWO.has(tok.value) : NOT_VARIABLES.has(tok.value) || (first && tok.value === "password"));
-      if (!isNameToken(tok) || refused) return expected(ctx, "a variable");
+        (two
+          ? NOT_FIRST_OF_TWO.has(tok.value) || tok.value === "persist" || tok.value === "persist_only"
+          : NOT_VARIABLES.has(tok.value) || (first && tok.value === "password"));
+      // GLOBAL, SESSION and LOCAL are never the first of two parts, backticked or touching the dot.
+      const scopeFirst = two && isNameToken(tok) && NOT_FIRST_OF_TWO.has(nameText(tok).toLowerCase());
+      if (!isNameToken(tok) || refused || scopeFirst) return expected(ctx, "a variable");
       ctx.next();
-      head = tok.type === "qident" ? { name: tok.value, quoted: true } : { name: nameText(tok) };
+      head = nameText(tok);
     }
-    if (!eatPunc(ctx, ".")) return [head.name];
-    if (NOT_FIRST_OF_TWO.has(head.name.toLowerCase())) return expected(ctx, "a variable");
-    return [head.name, readPartAfterDot(ctx)];
+    if (!eatPunc(ctx, ".")) return [head];
+    if (NOT_FIRST_OF_TWO.has(head.toLowerCase())) return expected(ctx, "a variable");
+    return [head, readPartAfterDot(ctx)];
   };
 
   /** A system variable's value: an expression, DEFAULT, or a bare ON, ALL, BINARY, ROW or SYSTEM. */
@@ -576,8 +581,7 @@ export const sessionRules = (base: SessionBase): SessionRules => {
     let target: UserVar | SystemVariable;
     if (tok?.type === "uservar") target = userVar(ctx);
     else if (tok?.type === "sysvar" || tok?.type === "qsysvar") {
-      const { scope, parts } = readSysVarParts(ctx, true);
-      const name = parts.map((part) => part.name);
+      const { scope, parts: name } = readSysVarParts(ctx, true);
       target = { kind: "systemVariable", at: true, ...(scope && { scope }), name, span: ctx.spanFrom(start) };
     } else {
       let scope: SysVarScope | undefined;

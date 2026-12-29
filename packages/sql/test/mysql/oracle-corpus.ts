@@ -12,7 +12,7 @@
 import { createMysqlGrammar } from "../../src/mysql/grammar";
 import { lexFlags, modeKey, modesOfString } from "../../src/mysql/modes";
 import { DML_ROWS } from "./dml-rows";
-import { HAND_ROWS, keywordRows } from "./expression-rows";
+import { callKeywordRows, HAND_ROWS, keywordRows } from "./expression-rows";
 import { QUERY_ROWS } from "./query-rows";
 import { SESSION_ROWS, setVariableKeywordRows } from "./session-rows";
 import { columnKeywordRows, TABLE_ROWS } from "./table-rows";
@@ -592,10 +592,21 @@ const readWord = (word: string): "name" | "other" | "rejected" => {
   }
 };
 
+/** Whether the default-mode parser reads a text as one expression. */
+const parsesExpr = (text: string): boolean => {
+  try {
+    createMysqlGrammar().expression.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 export const ORACLE_ROWS: OracleRow[] = [
   ...SQL_ROWS,
   ...HAND_ROWS,
   ...keywordRows(readWord),
+  ...callKeywordRows(parsesExpr),
   ...TABLE_ROWS,
   ...columnKeywordRows(),
   ...QUERY_ROWS,

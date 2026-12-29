@@ -55,7 +55,12 @@ internals and grammar-authoring gotchas.
     of its own (`` @@global.`x` `` is `sysvar global.` then `qident x`), so the
     grammar sees where each part starts; `readSysVarParts` (`tokens.ts`) reads a
     `@@` variable's scope and one or two parts for expressions (GLOBAL, SESSION
-    and LOCAL are scopes there) and SET (PERSIST and PERSIST_ONLY too).
+    and LOCAL are scopes there) and SET (PERSIST and PERSIST_ONLY too), each part
+    as written (a backticked one may hold dots, or be empty). A word that a `.`
+    and a name character touch is a name to MySQL's scanner, never a keyword
+    (`select.t`; `select .t` and ``select.`t` `` keep the keyword): the lexer
+    types it `dotname`, which the tool lexer hands on as `ident` and the parse
+    stream as a `qident` as written (a character-set introducer stays one).
   - `modes.ts` maps sql_mode names to the five that change parsing (ANSI_QUOTES,
     NO_BACKSLASH_ESCAPES, PIPES_AS_CONCAT, HIGH_NOT_PRECEDENCE, IGNORE_SPACE:
     without it, a space-sensitive builtin followed by a space before `(` is a
@@ -77,8 +82,22 @@ internals and grammar-authoring gotchas.
     now(a) …` are syntax errors, while a comment, a space (without
     IGNORE_SPACE) or a dot before the word makes it a name. Its expression rules follow
     `sql_yacc.yy`'s layers, so constructs appear only where the server allows
-    them; the upper layers are short climbing loops to keep deep nesting off
-    the stack's limit.
+    them; the upper layers are short climbing loops to keep deep nesting off the
+    stack's limit. Every name that `(` may follow refuses a function word there
+    through `functionTokenAt` / `nameBeforeParen` (`tokens.ts`) and
+    `tableBeforeParen` (`select.ts`): CREATE TABLE's and CREATE INDEX's table,
+    key and index names, REFERENCES, a key part before its length, CTE names,
+    derived tables' aliases, INSERT's and LOAD's table, the row alias, CALL. A
+    keyword in both versions' lists is never MySQL's IDENT_sys, so one-part and
+    unquoted it is a call only where MySQL has a form: `CALLABLE_KEYWORDS`
+    (probed for every keyword), the reserved `RESERVED_CALLS` and the forms;
+    `status(1)` is the name `status` and a syntax error at `(` (`callableName`;
+    the printer backticks such a call). CHARACTER( is CHAR's form, and
+    SQL_TSI_<unit>( takes <unit>'s arity. INTERVAL( is the function when a scan
+    finds a comma at its own depth before its `)` and no query in it
+    (`intervalFunctionAhead`), not by a trial parse: nested INTERVAL( costs at
+    most the text's length times its nesting depth (a timing guard in
+    `expression.test.ts`).
   - `tables.ts`: CREATE TABLE (types, column attributes, generated columns,
     keys, foreign keys, CHECK, table options, partitioning, LIKE) and CREATE
     INDEX, with their types, built by `grammar.ts` over its expression rules.
@@ -146,15 +165,17 @@ internals and grammar-authoring gotchas.
     MySQL's lexer reads as one token folds (DESCRIBE is EXPLAIN, SCHEMA is
     DATABASE, SCHEMAS is DATABASES, FIELDS is COLUMNS, CHAR SET is CHARACTER
     SET), and CHARSET folds to CHARACTER SET, as in M5's and M6a's statements.
-    SET's bare variable name follows the name rule less GLOBAL, LOCAL,
-    SESSION, PERSIST, PERSIST_ONLY and NAMES (and PASSWORD first, which leads
-    SET PASSWORD); GLOBAL, SESSION and LOCAL are never the first of two parts,
-    backticked or not. EXPLAIN reads a table (DESCRIBE's form) unless an option
-    or a reserved statement word follows it: `EXPLAIN do` and `EXPLAIN format`
-    name tables. SET PASSWORD, ROLE, DEFAULT ROLE and RESOURCE GROUP, and DROP
-    other than DROP PREPARE, wait for M7. A user (SHOW GRANTS FOR, SHOW CREATE
-    USER) is `CURRENT_USER [()]` or a name or string, `string` keeping which,
-    and its host the user-variable token that follows.
+    SET's bare variable name follows the name rule less GLOBAL, LOCAL, SESSION,
+    PERSIST, PERSIST_ONLY and NAMES (and PASSWORD first, which leads SET
+    PASSWORD); GLOBAL, SESSION and LOCAL are never the first of two parts,
+    backticked or not; PERSIST and PERSIST_ONLY not as the keyword (`SET persist
+    .x`), though a backticked one or one touching its dot is a part (`SET
+    persist.x`). EXPLAIN reads a table (DESCRIBE's form) unless an option or a
+    reserved statement word follows it: `EXPLAIN do` and `EXPLAIN format` name
+    tables. SET PASSWORD, ROLE, DEFAULT ROLE and RESOURCE GROUP, and DROP other
+    than DROP PREPARE, wait for M7. A user (SHOW GRANTS FOR, SHOW CREATE USER)
+    is `CURRENT_USER [()]` or a name or string, `string` keeping which, and its
+    host the user-variable token that follows.
   - `print/`: `createMysqlPrinter(modes)` prints a mode-neutral tree for its own
     mode set: `expr`, `stmt` and `statements` (with `semicolons`). `levels.ts` is
     the layer ladder its parentheses (and the test generator) follow;
@@ -166,10 +187,12 @@ internals and grammar-authoring gotchas.
     written without AS); `dml.ts` the DML family, which prints the spellings
     the tree keeps and takes queries, references and items from the query
     family; `session.ts` the session family, which prints the spellings the
-    tree keeps, a `@@` variable's plain parts bare (a scope word first, with no
-    scope, backticked) and an EXPLAIN statement through the other families;
+    tree keeps and an EXPLAIN statement through the other families;
     `names.ts` quotes names (always backticked, so a function word
-    before `(` reads back as a name).
+    before `(` reads back as a name) and holds `atParts`, which prints a `@@`
+    variable's parts for SET and expressions alike: a plain part bare, and a
+    part holding a dot, an empty one or a scope word first with no scope
+    backticked (SET passes its five scopes, an expression its three).
 
   `test/mysql/` holds its tests: `lexer.test.ts`, `lexer-cases.ts` and
   `lexer-reference.test.ts` (the lexer on the published core 0.3.1);
@@ -189,7 +212,9 @@ internals and grammar-authoring gotchas.
   `query-rows.ts` queries, `dml-rows.ts` DML and `session-rows.ts` session
   statements (`stmt` rows, sent as written; `setVariableKeywordRows` sends
   every keyword as SET's variable name, `REAL_VARIABLE_KEYWORDS` naming the
-  ones that are real variables). `oracle.test.ts` asks MySQL 8.4 and 8.0 about
+  ones that are real variables, and `callKeywordRows` (`expression-rows.ts`)
+  every keyword as a one-part call, at `CALLABLE_KEYWORD_ARGS`'s arguments for
+  the ones MySQL calls). `oracle.test.ts` asks MySQL 8.4 and 8.0 about
   each (`pnpm oracle:mysql`) and pins the answers in `acceptance.golden.json`
   and the servers' lists in `server-lists.golden.json`. A digest failure is
   classed through a server-side PREPARE: `rejected` (a syntax error, 1064 or

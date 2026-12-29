@@ -51,6 +51,25 @@ export const readName = (ctx: Ctx, what = "a name"): string => {
   if (!isNameToken(tok)) return expected(ctx, what);
   return nameText(ctx.next()!);
 };
+/**
+ * Whether `(` makes the word at `ctx.peekAhead(offset)` MySQL's function token rather than a name:
+ * `functionSymbol` (the grammar's, per mode set) holds for it and the token after it. COUNT, NOW,
+ * SUM, … touching `(` (or spaced by whitespace alone under IGNORE_SPACE) are never names there.
+ */
+export const functionTokenAt = (
+  ctx: Ctx,
+  functionSymbol: (name: Tok, next: Tok | null) => boolean,
+  offset = 0,
+): boolean => {
+  const tok = ctx.peekAhead(offset);
+  return isNameToken(tok) && functionSymbol(tok, ctx.peekAhead(offset + 1));
+};
+/** A name that `(` may follow (a CTE's, `INSERT … AS row(a)`'s): refused where `(` makes it a function token. */
+export const nameBeforeParen = (
+  ctx: Ctx,
+  functionSymbol: (name: Tok, next: Tok | null) => boolean,
+  what: string,
+): string => (functionTokenAt(ctx, functionSymbol) ? expected(ctx, what) : readName(ctx, what));
 /** MySQL's IDENT_sys: a backticked name or a plain word that is no keyword (`ngram`, `4M`, not `comment`). */
 export const readIdentSys = (ctx: Ctx, what: string): string => {
   const tok = ctx.peek();
@@ -106,12 +125,6 @@ export type SysVarScope = "global" | "session" | "local" | "persist" | "persist_
 /** The scopes that can't be the first of two name parts, bare or backticked (`@@global.local.x`). */
 const NOT_FIRST_OF_TWO = new Set(["global", "session", "local"]);
 
-/** One part of a system variable's name, and whether it was written backticked. */
-export interface SysVarPart {
-  name: string;
-  quoted?: true;
-}
-
 /**
  * A `@@` system variable at the cursor (a `sysvar` or `qsysvar` token), as MySQL reads it: an
  * optional scope, then one or two name parts (`@@x`, `@@global.x`, `@@x.y`, `` @@global.`a`.b ``).
@@ -121,16 +134,16 @@ export interface SysVarPart {
  * LOCAL are never the first of two parts, and a scope alone names nothing (`@@global`). SET
  * (`set`) takes all five scopes; an expression only GLOBAL, SESSION and LOCAL.
  */
-export const readSysVarParts = (ctx: Ctx, set: boolean): { scope?: SysVarScope; parts: SysVarPart[] } => {
+export const readSysVarParts = (ctx: Ctx, set: boolean): { scope?: SysVarScope; parts: string[] } => {
   const scopes = set ? SYSVAR_SCOPES : EXPRESSION_SCOPES;
   const tok = ctx.peek();
   if (tok === null || (tok.type !== "sysvar" && tok.type !== "qsysvar")) return expected(ctx, "a system variable");
   const fail = (): never => ctx.croak(`Expected a variable name but found ${describeFound(tok)}`);
   ctx.next();
   let scope: SysVarScope | undefined;
-  const parts: SysVarPart[] = [];
+  const parts: string[] = [];
   let open = false;
-  if (tok.type === "qsysvar") parts.push({ name: tok.value, quoted: true });
+  if (tok.type === "qsysvar") parts.push(tok.value);
   else {
     const segments = tok.value.split(".");
     open = segments.length > 1 && segments.at(-1) === "";
@@ -146,7 +159,7 @@ export const readSysVarParts = (ctx: Ctx, set: boolean): { scope?: SysVarScope; 
       if (segments.length === 1 && !open) return fail();
       scope = segments.shift()!.toLowerCase() as SysVarScope;
     }
-    for (const segment of segments) parts.push({ name: segment });
+    for (const segment of segments) parts.push(segment);
   }
   // A part after a dot: the token's own trailing dot, or a `.` token after a part (spaced or after a
   // backticked one); more parts than two are refused below.
@@ -158,10 +171,10 @@ export const readSysVarParts = (ctx: Ctx, set: boolean): { scope?: SysVarScope; 
     const next = ctx.peek();
     if (next === null || (next.type !== "ident" && next.type !== "qident")) return fail();
     ctx.next();
-    parts.push(next.type === "qident" ? { name: next.value, quoted: true } : { name: rawName(next) });
+    parts.push(next.type === "qident" ? next.value : rawName(next));
     open = false;
   }
   if (parts.length === 0 || parts.length > 2) return fail();
-  if (parts.length === 2 && NOT_FIRST_OF_TWO.has(parts[0]!.name.toLowerCase())) return fail();
+  if (parts.length === 2 && NOT_FIRST_OF_TWO.has(parts[0]!.toLowerCase())) return fail();
   return scope === undefined ? { parts } : { scope, parts };
 };

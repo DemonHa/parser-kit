@@ -29,6 +29,15 @@ describe("the execution check's fixtures", () => {
     expect(of("CREATE TABLE t (a INT)")).toEqual({ fixtures: [], table: "t" });
   });
 
+  it("make an index's table under the name the statement gives it", () => {
+    const TABLE = "(a INT, b INT, c TEXT, user_id INT, status VARCHAR(20), total INT)";
+    expect(of("CREATE INDEX i ON t (a)")).toEqual({ fixtures: [`CREATE TABLE t ${TABLE}`], table: "t" });
+    expect(of("CREATE INDEX i ON count (a)")).toEqual({
+      fixtures: [`CREATE TABLE \`count\` ${TABLE}`],
+      table: "count",
+    });
+  });
+
   it("have no target for a query, which the execution check doesn't run", () => {
     expect(of("SELECT a FROM t")).toBeNull();
     expect(of("SELECT b FROM u")).toBeNull();

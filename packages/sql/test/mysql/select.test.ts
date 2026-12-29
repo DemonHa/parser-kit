@@ -536,3 +536,94 @@ describe("the forms review probed: FROM, INTO, JSON_TABLE, windows and locking",
     expect(tree("((SELECT 1 FROM DUAL INTO @x))").kind).toBe("query");
   });
 });
+
+describe("a word directly before a dot", () => {
+  // MySQL's scanner reads a word that a `.` and a name character touch as a name, never a keyword.
+  const body = (text: string) => tree(text).body;
+  it("is a name in every position, reserved or not", () => {
+    // oracle: dots: a reserved word before a touching dot is a table's database
+    expect(body("SELECT * FROM select.t").from).toEqual([table("select", "t")]);
+    expect(body("SELECT * FROM SELECT.T").from).toEqual([table("SELECT", "T")]);
+    // oracle: dots: a reserved word before a touching dot qualifies a column
+    expect(body("SELECT select.a FROM t").items[0].expr).toEqual(name("select", "a"));
+    // oracle: dots: a reserved word before a touching dot names a database, a table and a column
+    expect(body("SELECT select.t.a FROM t").items[0].expr).toEqual(name("select", "t", "a"));
+    // oracle: dots: a reserved word before a touching dot in WHERE
+    expect(body("SELECT 1 FROM t WHERE select.a = 1").where.left).toEqual(name("select", "a"));
+    // oracle: dots: a reserved word before a touching dot in ON
+    expect(body("SELECT * FROM t JOIN u ON select.a = u.a").from[0].on.left).toEqual(name("select", "a"));
+    // oracle: dots: INTERVAL before a touching dot is a name
+    expect(body("SELECT interval.a FROM t").items[0].expr).toEqual(name("interval", "a"));
+    // oracle: dots: DATABASE before a touching dot is a name
+    expect(body("SELECT database.t.a FROM t").items[0].expr).toEqual(name("database", "t", "a"));
+    // oracle: dots: DUAL before a touching dot is a table's database
+    expect(body("SELECT 1 AS v FROM DUAL.x").from).toEqual([table("DUAL", "x")]);
+    // oracle: dots: a digit-led name after a reserved word and a touching dot
+    expect(body("SELECT * FROM select.1t").from).toEqual([table("select", "1t")]);
+  });
+
+  it("stays the keyword with a space on either side of the dot, or a backticked name after it", () => {
+    // oracle: dots: a reserved word, a space and a dot is the keyword
+    fails("SELECT * FROM select .t", /Expected a table name but found "select"/);
+    // oracle: dots: a reserved word, a dot and a space is the keyword
+    fails("SELECT * FROM select. t", /Expected a table name but found "select"/);
+    // oracle: dots: a reserved word before a dot and a backticked name is the keyword
+    fails("SELECT * FROM select.`t`", /Expected a table name but found "select"/);
+    // oracle: dots: an introducer before a touching dot
+    fails("SELECT _utf8mb4.x FROM t", /character set introducer/);
+    // A reserved word alone is still refused as an alias.
+    fails("SELECT * FROM t AS select", /Expected an alias but found "select"/);
+  });
+});
+
+describe("a function word touching `(` where a name may stand", () => {
+  const IGNORE_SPACE = ["IGNORE_SPACE"];
+  it("is no CTE name", () => {
+    // oracle: function words: a CTE's name touching (
+    fails("WITH count(a) AS (SELECT 1) SELECT * FROM count", /Expected a CTE name but found "count"/);
+    // oracle: function words: a recursive CTE's name touching (
+    fails("WITH RECURSIVE max(x) AS (SELECT 1) SELECT 1", /Expected a CTE name but found "max"/);
+    // oracle: function words: a CTE's name before a space and (
+    expect(tree("WITH count (a) AS (SELECT 1) SELECT * FROM count").with.ctes[0]).toMatchObject({
+      name: "count",
+      columns: ["a"],
+    });
+    // oracle: function words: a backticked CTE name touching (
+    expect(tree("WITH `count`(a) AS (SELECT 1) SELECT * FROM `count`").with.ctes[0].name).toBe("count");
+    // oracle: function words: a CTE's name before a space under IGNORE_SPACE
+    fails("WITH count (a) AS (SELECT 1) SELECT 1", /Expected a CTE name but found "count"/, IGNORE_SPACE);
+    // No `(` follows: a name.
+    // oracle: function words: a CTE's name with no column list
+    expect(tree("WITH count AS (SELECT 1) SELECT * FROM count").with.ctes[0].name).toBe("count");
+  });
+
+  it("is no derived table's alias before its column list", () => {
+    // oracle: function words: a derived table's alias after AS touching (
+    fails("SELECT * FROM (SELECT 1) AS max(x)", /Expected an alias but found "max"/);
+    // oracle: function words: a derived table's alias without AS touching (
+    fails("SELECT * FROM (SELECT 1) max(x)", /found "max"/);
+    // oracle: function words: a derived table's alias after JOIN touching (
+    fails("SELECT * FROM t JOIN (SELECT 1) AS sum(x) ON 1", /Expected an alias but found "sum"/);
+    // oracle: function words: a LATERAL derived table's alias touching (
+    fails("SELECT * FROM LATERAL (SELECT 1) AS sum(x)", /Expected an alias but found "sum"/);
+    // oracle: function words: a derived table's alias before a space and (
+    expect(tree("SELECT * FROM (SELECT 1) AS max (x)").body.from[0]).toMatchObject({
+      alias: { name: "max" },
+      columns: ["x"],
+    });
+    expect(tree("SELECT * FROM (SELECT 1) max (x)").body.from[0]).toMatchObject({ alias: { name: "max" } });
+    // oracle: function words: a backticked derived alias touching (
+    expect(tree("SELECT * FROM (SELECT 1) AS `max`(x)").body.from[0]).toMatchObject({ alias: { name: "max" } });
+    // oracle: function words: a derived alias before a space under IGNORE_SPACE
+    fails("SELECT * FROM (SELECT 1) AS max (x)", /Expected an alias but found "max"/, IGNORE_SPACE);
+    // oracle: function words: a derived table's alias with no column list
+    expect(tree("SELECT * FROM (SELECT 1) AS max").body.from[0]).toMatchObject({ alias: { name: "max" } });
+  });
+});
+
+describe("ROLLUP", () => {
+  it("is no call name: `GROUP BY a, ROLLUP (b)` is refused", () => {
+    // oracle: calls: ROLLUP is no call in GROUP BY
+    fails("SELECT a FROM t GROUP BY a, ROLLUP (b)", /found "\("/);
+  });
+});

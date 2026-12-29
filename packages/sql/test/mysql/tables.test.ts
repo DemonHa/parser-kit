@@ -1035,3 +1035,97 @@ describe("nesting depth", () => {
     expect((tree(`CREATE TABLE t (${columns})`) as { items: unknown[] }).items).toHaveLength(1000);
   });
 });
+
+describe("a word directly before a dot", () => {
+  it("is a name", () => {
+    // oracle: dots: a reserved word before a touching dot in CREATE TABLE
+    expect((tree("CREATE TABLE select.t (a INT)") as { name: string[] }).name).toEqual(["select", "t"]);
+  });
+});
+
+describe("a function word touching `(` where a name may stand", () => {
+  // MySQL's scanner reads COUNT, NOW, SUM, … touching `(` (or spaced by whitespace alone under
+  // IGNORE_SPACE) as a function token, never a name: every name that `(` may follow refuses it.
+  const IGNORE_SPACE = ["IGNORE_SPACE"];
+  it("is refused as CREATE TABLE's name, spaced, backticked or qualified forms aside", () => {
+    // oracle: function words: CREATE TABLE's name touching (
+    fails("CREATE TABLE count(a INT)", /Expected a table name but found "count"/);
+    // oracle: function words: CREATE TABLE's name before a space and (
+    expect(tree("CREATE TABLE count (a INT)")).toMatchObject({ name: ["count"] });
+    // oracle: function words: CREATE TABLE's name before a space under IGNORE_SPACE
+    fails("CREATE TABLE count (a INT)", /Expected a table name but found "count"/, IGNORE_SPACE);
+    // oracle: function words: CREATE TABLE's backticked name
+    expect(tree("CREATE TABLE `count`(a INT)")).toMatchObject({ name: ["count"] });
+    // oracle: function words: CREATE TABLE's qualified name
+    expect(tree("CREATE TABLE db.count(a INT)")).toMatchObject({ name: ["db", "count"] });
+  });
+
+  it("is refused as CREATE INDEX's table and as a key part before its length", () => {
+    // oracle: function words: CREATE INDEX's table touching (
+    fails("CREATE INDEX i ON count(a)", /Expected a table name but found "count"/);
+    // oracle: function words: CREATE INDEX's table before a space and (
+    expect(tree("CREATE INDEX i ON count (a)")).toMatchObject({ table: ["count"] });
+    // oracle: function words: CREATE INDEX's table before a space under IGNORE_SPACE
+    fails("CREATE INDEX i ON count (a)", /Expected a table name but found "count"/, IGNORE_SPACE);
+    // oracle: function words: CREATE INDEX's key part touching its length
+    fails(
+      "CREATE INDEX i ON t (count(10))",
+      /Expected a column name or an expression in parentheses but found "count"/,
+    );
+    // oracle: function words: CREATE INDEX's key part before a space and its length
+    expect(tree("CREATE INDEX i ON t (count (10))")).toMatchObject({ parts: [{ column: "count", length: "10" }] });
+    // oracle: function words: a key part touching its length
+    fails("CREATE TABLE t (count CHAR(20), KEY (count(10)))", /found "count"/);
+    // oracle: function words: a key part before a space and its length
+    expect(key("KEY (count (10))")).toMatchObject({ parts: [{ column: "count", length: "10" }] });
+    // oracle: function words: a backticked key part touching its length
+    expect(key("KEY (`count`(10))")).toMatchObject({ parts: [{ column: "count", length: "10" }] });
+    // oracle: function words: a key part before a space under IGNORE_SPACE
+    fails("CREATE TABLE t (count CHAR(20), KEY (count (10)))", /found "count"/, IGNORE_SPACE);
+  });
+
+  it("is no key name", () => {
+    for (const [text, note] of [
+      ["KEY count(a)", "KEY"],
+      ["INDEX sum(a)", "INDEX"],
+      ["UNIQUE now(a)", "UNIQUE"],
+      ["UNIQUE KEY now(a)", "UNIQUE KEY"],
+      ["UNIQUE INDEX now(a)", "UNIQUE INDEX"],
+      ["PRIMARY KEY count(a)", "PRIMARY KEY"],
+      ["FULLTEXT now(a)", "FULLTEXT"],
+      ["FULLTEXT KEY now(a)", "FULLTEXT KEY"],
+      ["SPATIAL now(a)", "SPATIAL"],
+      ["FOREIGN KEY max(a) REFERENCES u(a)", "FOREIGN KEY"],
+      ["CONSTRAINT c FOREIGN KEY max(a) REFERENCES u(a)", "CONSTRAINT … FOREIGN KEY"],
+    ]) {
+      // oracle: function words: a key name touching ( (KEY)
+      expect(() => key(text!), note).toThrow(/Expected "\(" but found "(count|sum|now|max)"/);
+    }
+    // oracle: function words: a key name before a space and (
+    expect(key("KEY count (a)")).toMatchObject({ name: "count" });
+    expect(key("SPATIAL now (a)")).toMatchObject({ name: "now" });
+    expect(key("FOREIGN KEY max (a) REFERENCES u(a)")).toMatchObject({ name: "max" });
+    // oracle: function words: a backticked key name touching (
+    expect(key("KEY `count`(a)")).toMatchObject({ name: "count" });
+    // oracle: function words: a key name before a space under IGNORE_SPACE
+    fails("CREATE TABLE t (a INT, KEY count (a))", /Expected "\(" but found "count"/, IGNORE_SPACE);
+    // No `(` follows a CHECK constraint's name: it stays a name.
+    // oracle: function words: a CHECK constraint's name
+    expect(key("CONSTRAINT count CHECK (a > 0)")).toMatchObject({ constraint: "count" });
+  });
+
+  it("is refused as REFERENCES's table, table-level and inline", () => {
+    // oracle: function words: REFERENCES's table touching (
+    fails("CREATE TABLE t (a INT, FOREIGN KEY (a) REFERENCES max(a))", /Expected a table name but found "max"/);
+    // oracle: function words: an inline REFERENCES's table touching (
+    fails("CREATE TABLE t (a INT REFERENCES count(a))", /Expected a table name but found "count"/);
+    // oracle: function words: REFERENCES's table before a space and (
+    expect(key("FOREIGN KEY (a) REFERENCES max (a)")).toMatchObject({ references: { table: ["max"] } });
+    // oracle: function words: REFERENCES's qualified table
+    expect(key("FOREIGN KEY (a) REFERENCES db.max(a)")).toMatchObject({
+      references: { table: ["db", "max"] },
+    });
+    // oracle: function words: REFERENCES's table before a space under IGNORE_SPACE
+    fails("CREATE TABLE t (a INT, FOREIGN KEY (a) REFERENCES max (a))", /found "max"/, IGNORE_SPACE);
+  });
+});

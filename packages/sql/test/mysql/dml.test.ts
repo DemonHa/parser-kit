@@ -490,3 +490,28 @@ describe("nesting depth and length", () => {
     expect(parse(`UPDATE t SET ${Array(count).fill("a = 1").join(", ")}`).kind).toBe("update");
   });
 });
+
+describe("a word directly before a dot", () => {
+  it("is a name", () => {
+    // oracle: dots: a reserved word before a touching dot in INSERT
+    expect(tree("INSERT INTO select.t VALUES (1)").table).toEqual(["select", "t"]);
+  });
+});
+
+describe("a function word touching `(` where a name may stand", () => {
+  it("is no CTE name or derived alias in UPDATE and DELETE", () => {
+    // oracle: function words: a WITH-led UPDATE's CTE name touching (
+    fails("WITH max(x) AS (SELECT 1) UPDATE t SET a = 1", /Expected a CTE name but found "max"/);
+    // oracle: function words: a WITH-led DELETE's CTE name touching (
+    fails("WITH max(x) AS (SELECT 1) DELETE FROM t", /Expected a CTE name but found "max"/);
+    // oracle: function words: a WITH-led UPDATE's CTE name before a space
+    expect(tree("WITH max (x) AS (SELECT 1) UPDATE t SET a = 1").with.ctes[0].name).toBe("max");
+    // oracle: function words: a multi-table UPDATE's derived alias touching (
+    fails("UPDATE t, (SELECT 1) AS max(x) SET t.a = 1", /Expected an alias but found "max"/);
+    // oracle: function words: a multi-table UPDATE's derived alias before a space
+    expect(tree("UPDATE t, (SELECT 1) AS max (x) SET t.a = 1").tables[1]).toMatchObject({
+      alias: { name: "max" },
+      columns: ["x"],
+    });
+  });
+});

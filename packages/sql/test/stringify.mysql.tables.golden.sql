@@ -1453,6 +1453,58 @@ CREATE TABLE `status` (
 -- CREATE TABLE `select` (`from` INT, `key` INT)
 CREATE TABLE `select` (`from` INT, `key` INT);
 
+-- CREATE TABLE select.t (a INT)
+CREATE TABLE `select`.`t` (`a` INT);
+
+-- CREATE TABLE count (a INT)
+CREATE TABLE `count` (`a` INT);
+
+-- CREATE TABLE `count`(a INT)
+CREATE TABLE `count` (`a` INT);
+
+-- CREATE TABLE db.count(a INT)
+CREATE TABLE `db`.`count` (`a` INT);
+
+-- CREATE INDEX i ON count (a)
+CREATE INDEX `i` ON `count` (`a`);
+
+-- CREATE INDEX i ON t (count (10))
+CREATE INDEX `i` ON `t` (`count`(10));
+
+-- CREATE TABLE t (count CHAR(20), KEY (count (10)))
+CREATE TABLE `t` (`count` CHAR(20), KEY (`count`(10)));
+
+-- CREATE TABLE t (count CHAR(20), KEY (`count`(10)))
+CREATE TABLE `t` (`count` CHAR(20), KEY (`count`(10)));
+
+-- CREATE TABLE t (a INT, KEY count (a))
+CREATE TABLE `t` (`a` INT, KEY `count` (`a`));
+
+-- CREATE TABLE t (a INT, SPATIAL now (a))
+CREATE TABLE `t` (`a` INT, SPATIAL KEY `now` (`a`));
+
+-- CREATE TABLE t (a INT, FOREIGN KEY max (a) REFERENCES u(a))
+CREATE TABLE `t` (`a` INT, FOREIGN KEY `max` (`a`) REFERENCES `u` (`a`));
+
+-- CREATE TABLE t (a INT, KEY `count`(a))
+CREATE TABLE `t` (`a` INT, KEY `count` (`a`));
+
+-- CREATE TABLE t (a INT, CONSTRAINT count CHECK (a > 0))
+CREATE TABLE `t` (`a` INT, CONSTRAINT `count` CHECK (`a` > 0));
+
+-- CREATE TABLE max (a INT PRIMARY KEY, b INT, FOREIGN KEY (b) REFERENCES max (a))
+CREATE TABLE `max` (
+  `a` INT PRIMARY KEY,
+  `b` INT,
+  FOREIGN KEY (`b`) REFERENCES `max` (`a`)
+);
+
+-- CREATE TABLE t (a INT REFERENCES count (a))
+CREATE TABLE `t` (`a` INT REFERENCES `count` (`a`));
+
+-- CREATE TABLE t (a INT, FOREIGN KEY (a) REFERENCES db.max(a))
+CREATE TABLE `t` (`a` INT, FOREIGN KEY (`a`) REFERENCES `db`.`max` (`a`));
+
 -- CREATE TABLE `users` (`id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, `email` VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, `name` VARCHAR(100) DEFAULT NULL, `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, `updated_at` TIMESTAMP NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP, PRIMARY KEY (`id`), UNIQUE KEY `users_email_unique` (`email`), KEY `users_name_index` (`name`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
 CREATE TABLE `users` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,

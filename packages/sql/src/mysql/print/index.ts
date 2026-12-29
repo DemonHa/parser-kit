@@ -14,14 +14,14 @@ import { commaList, firstChar, parenList, parens } from "../../shared/print/docs
 import { NotPrintableError } from "../../shared/print/errors";
 import { layoutFor } from "../../shared/print/layout";
 import { handlersOf, type Shared } from "../../shared/print/registry";
-import { CALL_FALLBACK, CALL_FORMS, type CastType, type Expr, RESERVED_CALLS } from "../grammar";
+import { CALL_FALLBACK, CALL_FORMS, type CastType, callableName, type Expr, RESERVED_CALLS } from "../grammar";
 import { INTRODUCER_CHARSETS, NEVER_NAMES } from "../keywords";
 import { createMysqlLexer } from "../lexer";
 import { type MysqlMode, modeKey, parsingModes } from "../modes";
 import type { Stmt } from "../tables";
 import { dmlFamily } from "./dml";
 import { BIT, binaryLevel, isLeadingInterval, LEVEL, levelOf, prefixOperandMin, SIMPLE, tailOf } from "./levels";
-import { PLAIN, quoteName } from "./names";
+import { atParts, EXPRESSION_SCOPES, PLAIN, quoteName } from "./names";
 import { queriesFamily } from "./select";
 import { sessionFamily } from "./session";
 import { tablesFamily } from "./tables";
@@ -102,7 +102,9 @@ const bareCallName = (name: string): boolean => {
   if (word.startsWith("_") && INTRODUCER_CHARSETS.has(word.slice(1))) return false;
   if (CALL_FALLBACK.has(word)) return true;
   if (CALL_FORMS.has(word)) return false;
-  return RESERVED_CALLS.has(word) || !NEVER_NAMES.has(name.toUpperCase());
+  if (RESERVED_CALLS.has(word)) return true;
+  // A keyword MySQL doesn't call reads back as a name before `(`: it is backticked.
+  return !NEVER_NAMES.has(name.toUpperCase()) && callableName(name);
 };
 
 const buildPrinter = (modes: readonly MysqlMode[]): MysqlPrinter => {
@@ -173,15 +175,11 @@ const buildPrinter = (modes: readonly MysqlMode[]): MysqlPrinter => {
         return "?";
       case "userVar":
         return /^[A-Za-z0-9_$.]+$/.test(e.name) ? `@${e.name}` : `@${quoteName(e.name)}`;
-      case "sysVar": {
-        // A name that starts with a scope word and a dot would read back with another scope or not at
-        // all (`` @@`global.x` ``, `` @@session.`global.x` ``), and so would a scopeless scope word
-        // alone (`` @@`global` ``); after a scope the word alone reads back (`@@global.global`).
-        const first = /^(global|session|local)(\.|$)/i.exec(e.name);
-        const scoped = first !== null && (e.scope === undefined || first[2] === ".");
-        const name = /^[A-Za-z0-9_$.]+$/.test(e.name) && !scoped ? e.name : quoteName(e.name);
-        return `@@${e.scope !== undefined ? `${e.scope}.` : ""}${name}`;
-      }
+      case "sysVar":
+        // Each part as `atParts` prints it, against an expression's three scopes (GLOBAL, SESSION,
+        // LOCAL; SET passes its five): a part holding a dot, an empty part or one of those scope
+        // words first with no scope is backticked (`` @@`global.x` ``, `` @@x.`y.z` ``, `` @@`global` ``).
+        return `@@${e.scope !== undefined ? `${e.scope}.` : ""}${atParts(e.name, e.scope === undefined, EXPRESSION_SCOPES)}`;
       case "assign":
         return group([
           /^[A-Za-z0-9_$.]+$/.test(e.target) ? `@${e.target}` : `@${quoteName(e.target)}`,
@@ -364,6 +362,7 @@ const buildPrinter = (modes: readonly MysqlMode[]): MysqlPrinter => {
           "WEIGHT_STRING(",
           operand(e.expr, 0),
           e.as !== undefined ? ` AS ${kw(e.as.type)}(${e.as.length})` : "",
+          e.levels !== undefined ? `, ${e.levels.join(", ")}` : "",
           ")",
         ];
       case "match":
