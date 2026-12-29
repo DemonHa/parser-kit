@@ -422,6 +422,33 @@ describe("nested lists after ON, filegroups as strings, option signs, and period
   });
 });
 
+describe("empty filegroups, the wait list, and options written once", () => {
+  it("refuses an empty string as a filegroup", () => {
+    // oracle: storage: an empty string as a filegroup
+    expect(message("CREATE TABLE t (a int) ON ''")).toBe("A filegroup or partition scheme name can't be empty (1:26)");
+  });
+
+  it("reads WAIT_AT_LOW_PRIORITY's two options, in order", () => {
+    // oracle: options: a wait's options the other way round
+    expect(
+      message(
+        "CREATE INDEX i ON t (a) WITH (ONLINE = ON (WAIT_AT_LOW_PRIORITY (ABORT_AFTER_WAIT = SELF, MAX_DURATION = 1)))",
+      ),
+    ).toMatch(/WAIT_AT_LOW_PRIORITY takes MAX_DURATION, then ABORT_AFTER_WAIT/);
+  });
+
+  it("refuses an option written twice where the servers do", () => {
+    // oracle: options: MEMORY_OPTIMIZED twice
+    expect(message("CREATE TABLE t (a int) WITH (MEMORY_OPTIMIZED = ON, MEMORY_OPTIMIZED = ON)")).toBe(
+      "MEMORY_OPTIMIZED is written once (1:52)",
+    );
+    // oracle: options: LOCK_ESCALATION twice in SET
+    expect(one("ALTER TABLE t SET (LOCK_ESCALATION = AUTO, LOCK_ESCALATION = TABLE)").action).toMatchObject({
+      options: [{}, {}],
+    });
+  });
+});
+
 describe("the statement boundary and recovery", () => {
   it("ends a table statement where the next statement's first word stands", () => {
     // oracle: tables: a SELECT after a table, no semicolon

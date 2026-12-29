@@ -165,7 +165,11 @@ const createTable = fc
     fc.array(item, { maxLength: 4 }),
     onStorage,
     maybe(pick("TEXTIMAGE_ON [PRIMARY]", "FILESTREAM_ON fs", "TEXTIMAGE_ON fg FILESTREAM_ON [default]")),
-    maybe(fc.array(tableOption, { minLength: 1, maxLength: 2 }).map((o) => `WITH (${o.join(", ")})`)),
+    maybe(
+      fc
+        .uniqueArray(tableOption, { minLength: 1, maxLength: 2, selector: (o) => o.split(" ")[0] })
+        .map((o) => `WITH (${o.join(", ")})`),
+    ),
   )
   .map(([n, first, rest, on, tail, w]) => spaced(`CREATE TABLE ${n} (${[first, ...rest].join(", ")})`, on, tail, w));
 

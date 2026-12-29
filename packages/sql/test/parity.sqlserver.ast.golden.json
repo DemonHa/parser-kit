@@ -44692,6 +44692,76 @@
     ]
   },
   {
+    "source": "ALTER TABLE t SET (LOCK_ESCALATION = AUTO, LOCK_ESCALATION = TABLE)",
+    "ast": [
+      {
+        "kind": "alterTable",
+        "name": [
+          "t"
+        ],
+        "action": {
+          "kind": "set",
+          "options": [
+            {
+              "kind": "option",
+              "name": "LOCK_ESCALATION",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 19
+                },
+                "end": {
+                  "row": 1,
+                  "col": 41
+                }
+              },
+              "value": {
+                "word": "AUTO"
+              }
+            },
+            {
+              "kind": "option",
+              "name": "LOCK_ESCALATION",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 43
+                },
+                "end": {
+                  "row": 1,
+                  "col": 66
+                }
+              },
+              "value": {
+                "word": "TABLE"
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 14
+            },
+            "end": {
+              "row": 1,
+              "col": 67
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 67
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "CREATE INDEX ix ON t (a)",
     "ast": [
       {

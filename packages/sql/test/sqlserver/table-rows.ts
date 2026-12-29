@@ -989,6 +989,77 @@ export const TABLE_ROWS: (StmtRow | SqlRow)[] = [
     setup: "CREATE TABLE t (a int, period int, b int)",
   }),
 
+  // --- review round 4 ---
+  no("CREATE TABLE t (a int) ON ''", "storage: an empty string as a filegroup", { errors: [1038] }),
+  no("CREATE TABLE t (a int) ON N''(a)", "storage: an empty string as a partition scheme", { errors: [1038] }),
+  no("ALTER TABLE t SET (FILESTREAM_ON = '')", "alter: SET FILESTREAM_ON an empty string", { errors: [1038] }),
+  no(
+    "CREATE INDEX i ON t (a) WITH (ONLINE = ON (WAIT_AT_LOW_PRIORITY (MAX_DURATION = 1)))",
+    "options: a wait without ABORT_AFTER_WAIT",
+    {
+      errors: [102],
+    },
+  ),
+  no(
+    "CREATE INDEX i ON t (a) WITH (ONLINE = ON (WAIT_AT_LOW_PRIORITY (ABORT_AFTER_WAIT = SELF, MAX_DURATION = 1)))",
+    "options: a wait's options the other way round",
+    { errors: [102] },
+  ),
+  no(
+    "ALTER TABLE t DROP CONSTRAINT c WITH (WAIT_AT_LOW_PRIORITY (MAX_DURATION = 1))",
+    "options: DROP's wait without ABORT_AFTER_WAIT",
+    {
+      errors: [102],
+    },
+  ),
+  no("CREATE TABLE t (a int) WITH (MEMORY_OPTIMIZED = ON, MEMORY_OPTIMIZED = ON)", "options: MEMORY_OPTIMIZED twice", {
+    errors: [102, 102],
+  }),
+  no(
+    "CREATE TABLE t (a int) WITH (SYSTEM_VERSIONING = ON, SYSTEM_VERSIONING = ON)",
+    "options: SYSTEM_VERSIONING twice in CREATE TABLE",
+    {
+      errors: [102, 102],
+    },
+  ),
+  no("CREATE TABLE t (a int) WITH (LEDGER = ON, LEDGER = ON)", "options: LEDGER twice", {
+    errors: [102, 102],
+    errors2019: [102],
+  }),
+  no(
+    "CREATE TABLE t (a int) WITH (SYSTEM_VERSIONING = ON (HISTORY_RETENTION_PERIOD = 6 MONTHS, HISTORY_RETENTION_PERIOD = 6 MONTHS))",
+    "options: HISTORY_RETENTION_PERIOD twice",
+    { errors: [102] },
+  ),
+  no(
+    "CREATE TABLE t (a int) WITH (SYSTEM_VERSIONING = ON (DATA_CONSISTENCY_CHECK = ON, DATA_CONSISTENCY_CHECK = ON))",
+    "options: DATA_CONSISTENCY_CHECK twice",
+    {
+      errors: [102],
+    },
+  ),
+  no("CREATE TABLE t (a int) WITH (LEDGER = ON (LEDGER_VIEW = v, LEDGER_VIEW = w))", "options: LEDGER_VIEW twice", {
+    errors: [102],
+    errors2019: [102],
+  }),
+  no(
+    "CREATE TABLE t (a int) WITH (LEDGER = ON (LEDGER_VIEW = v (TRANSACTION_ID_COLUMN_NAME = x, TRANSACTION_ID_COLUMN_NAME = y)))",
+    "options: a ledger view column name twice",
+    {
+      errors: [102],
+    },
+  ),
+  ok("ALTER TABLE t SET (LOCK_ESCALATION = AUTO, LOCK_ESCALATION = TABLE)", "options: LOCK_ESCALATION twice in SET", {
+    setup: T,
+  }),
+  no(
+    "CREATE TABLE t (a int) WITH (SYSTEM_VERSIONING = ON (HISTORY_TABLE = dbo.h, HISTORY_TABLE = dbo.g))",
+    "options: HISTORY_TABLE twice",
+    {
+      errors: [102],
+    },
+  ),
+
   // --- CREATE INDEX ---
   ok("CREATE INDEX ix ON t (a)", "create index: a plain index", { setup: T }),
   ok(

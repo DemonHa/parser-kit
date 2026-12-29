@@ -318,10 +318,10 @@ const STRETCH: OptionSpec = { later: "REMOTE_DATA_ARCHIVE (Stretch Database)" };
 const TABLE_OPTIONS: Readonly<Record<string, OptionSpec>> = {
   data_compression: { words: ["none", "row", "page", "columnstore", "columnstore_archive"], partitions: true },
   xml_compression: { words: ON_OFF, partitions: true },
-  system_versioning: VERSIONING,
-  memory_optimized: { words: ON_OFF },
-  durability: { words: ["schema_only", "schema_and_data"] },
-  ledger: { words: ON_OFF, nested: "ledger" },
+  system_versioning: { ...VERSIONING, once: true },
+  memory_optimized: { words: ON_OFF, once: true },
+  durability: { words: ["schema_only", "schema_and_data"], once: true },
+  ledger: { words: ON_OFF, nested: "ledger", once: true },
   remote_data_archive: STRETCH,
 };
 /** ALTER TABLE … SET (…). */
@@ -361,22 +361,23 @@ const NESTED_OPTIONS: Readonly<Record<string, Readonly<Record<string, OptionSpec
     abort_after_wait: { words: ["none", "self", "blockers"] },
   },
   versioning: {
-    history_table: { name: 3 },
-    data_consistency_check: { words: ON_OFF },
+    history_table: { name: 3, once: true },
+    data_consistency_check: { words: ON_OFF, once: true },
     history_retention_period: {
       words: ["infinite"],
       units: ["day", "days", "week", "weeks", "month", "months", "year", "years"],
+      once: true,
     },
   },
   ledger: {
-    ledger_view: { name: 3, nested: "ledgerView" },
+    ledger_view: { name: 3, nested: "ledgerView", once: true },
     append_only: { words: ON_OFF },
   },
   ledgerView: {
-    transaction_id_column_name: { name: 1 },
-    sequence_number_column_name: { name: 1 },
-    operation_type_column_name: { name: 1 },
-    operation_type_desc_column_name: { name: 1 },
+    transaction_id_column_name: { name: 1, once: true },
+    sequence_number_column_name: { name: 1, once: true },
+    operation_type_column_name: { name: 1, once: true },
+    operation_type_desc_column_name: { name: 1, once: true },
   },
 };
 /** What one option of a fixed list takes after `=`. */
@@ -384,6 +385,8 @@ interface OptionSpec {
   words?: readonly string[];
   /** A plain number (then `units`, when given, may follow it). */
   number?: true;
+  /** Written at most once in its list (twice is 102); the others may repeat. */
+  once?: true;
   /** No minus sign (102). */
   unsigned?: true;
   /** No fraction (102). */
@@ -571,9 +574,16 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
    */
   const filegroup = (ctx: Ctx): string => {
     const tok = ctx.peek();
-    if (tok?.type === "string" || tok?.type === "nstring") return ctx.next()!.value;
+    if (tok?.type === "string" || tok?.type === "nstring") {
+      ctx.next();
+      return nonEmpty(tok);
+    }
     return readName(ctx, "a filegroup or partition scheme name");
   };
+
+  /** A string that names something: not empty (1038 on the servers, as for `[]`). */
+  const nonEmpty = (tok: Tok): string =>
+    tok.value === "" ? refuse("A filegroup or partition scheme name can't be empty", tok.position) : tok.value;
 
   // --- options ---
 
@@ -596,7 +606,15 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
   const optionList = (ctx: Ctx, specs?: Readonly<Record<string, OptionSpec>>): Option[] => {
     expectPunc(ctx, "(");
     const options = [option(ctx, specs)];
-    while (eatPunc(ctx, ",")) options.push(option(ctx, specs));
+    while (eatPunc(ctx, ",")) {
+      const tok = ctx.peek();
+      const next = option(ctx, specs);
+      const key = next.name.toLowerCase();
+      if (specs?.[key]?.once && options.some((o) => o.name.toLowerCase() === key)) {
+        ctx.croak(`${next.name.toUpperCase()} is written once`, tok!.position.start, tok!.position.end);
+      }
+      options.push(next);
+    }
     expectPunc(ctx, ")");
     return options;
   };
@@ -626,6 +644,13 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
       node.value = { storage: storage(ctx) };
     } else if (spec.bare) {
       node.options = optionList(ctx, NESTED_OPTIONS[spec.nested!]);
+      // WAIT_AT_LOW_PRIORITY takes both its options, in this order (102 otherwise).
+      if (
+        spec.nested === "wait" &&
+        node.options.map((o) => o.name.toLowerCase()).join() !== "max_duration,abort_after_wait"
+      ) {
+        ctx.croak("WAIT_AT_LOW_PRIORITY takes MAX_DURATION, then ABORT_AFTER_WAIT", start, ctx.position());
+      }
     } else {
       if (!eatOp(ctx, "=")) expected(ctx, '"="');
       node.value = optionValue(ctx, spec);
@@ -712,6 +737,8 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
     }
     if (spec.string && (tok?.type === "string" || tok?.type === "nstring")) {
       ctx.next();
+      // A string standing for a name (SET's FILESTREAM_ON) isn't empty.
+      if (spec.name !== undefined) nonEmpty(tok);
       return { string: tok.value, ...(tok.type === "nstring" && { national: true as const }) };
     }
     if (spec.name !== undefined && isNameToken(tok)) {
