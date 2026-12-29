@@ -5,7 +5,7 @@
 
 import { createInputStream, ParseError, type Span, type Token, type TokenStream } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
-import { collectComments, reportComments, withoutComments } from "../src/shared/lexer/comments";
+import { collectComments, reportComments, skipBlockComment, withoutComments } from "../src/shared/lexer/comments";
 import { type QuotedForm, readQuotedBody } from "../src/shared/lexer/quoted";
 
 const span = (col: number): Span => ({ start: { row: 1, col }, end: { row: 1, col: col + 1 } });
@@ -146,5 +146,41 @@ describe("readQuotedBody", () => {
   it("croaks with the form's message when the input ends inside the body", () => {
     expect(() => read("'abc", STRING)).toThrow(ParseError);
     expect(() => read("'abc", STRING)).toThrow("Unterminated string");
+  });
+});
+
+describe("skipBlockComment", () => {
+  // Single-line inputs, the cursor starting just past the opener.
+  const skip = (body: string) => {
+    const stream = createInputStream(body);
+    const pieces: string[] = [];
+    const closed = skipBlockComment(stream, (text) => pieces.push(text));
+    return { closed, pieces, rest: body.slice(stream.position().col) };
+  };
+
+  it("stops just past the matching `*/`, nesting at each `/*`", () => {
+    const { closed, pieces, rest } = skip(" a /* b /* c */ */ d */ tail");
+    expect(closed).toBe(true);
+    expect(rest).toBe(" tail");
+    // A nested opener or closer is one piece; the outermost closer isn't passed on.
+    expect(pieces.join("")).toBe(" a /* b /* c */ */ d ");
+    expect(pieces).toContain("/*");
+    expect(pieces).toContain("*/");
+  });
+
+  it("returns false with the cursor at the end when the input ends inside the comment", () => {
+    expect(skip(" a /* b */")).toMatchObject({ closed: false, rest: "" });
+    expect(skip("")).toMatchObject({ closed: false, rest: "" });
+  });
+
+  it("takes an opener or closer as a pair, so `/*/` opens a level and its `/` closes nothing", () => {
+    expect(skip("/*/ */ */!")).toMatchObject({ closed: true, rest: "!" });
+    expect(skip("**/!")).toMatchObject({ closed: true, rest: "!" });
+  });
+
+  it("works without an onChar callback", () => {
+    const stream = createInputStream("x /* y */ */z");
+    expect(skipBlockComment(stream)).toBe(true);
+    expect(stream.peek()).toBe("z");
   });
 });

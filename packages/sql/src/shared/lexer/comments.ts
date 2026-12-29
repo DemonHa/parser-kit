@@ -1,4 +1,4 @@
-import type { Span, TokenStream } from "@parser-kit/core";
+import type { InputStream, Span, TokenStream } from "@parser-kit/core";
 
 // --- comments set aside ---
 // A dialect's parse lexers drop every comment token, and some of its readers
@@ -55,4 +55,39 @@ export const withoutComments = <T extends string>(tokens: TokenStream<T>): Token
     croak: tokens.croak,
     position: tokens.position,
   };
+};
+
+// --- nested block comments ---
+// `/* … */` comments that nest, as PostgreSQL's and SQL Server's do: each `/*`
+// inside one opens a level and each `*/` closes one. Each dialect keeps its own
+// reader around this (its token type, its message for running off the end); a
+// shared reader factory cost PostgreSQL's parse-only entry bytes, and so did a
+// module of its own, which is why this sits here.
+
+/**
+ * Skips a `/* … *\/` body with the cursor just past its opener. Returns true
+ * with the cursor past the matching `*\/`, or false, with the cursor at the end,
+ * when the input ends first. `onChar` gets the body's text piece by piece: a
+ * nested `/*` or `*\/` as one piece, the outermost closer not at all.
+ */
+export const skipBlockComment = (stream: InputStream, onChar?: (text: string) => void): boolean => {
+  let depth = 1;
+  for (;;) {
+    // Peek first: `next()` at the end of input still advances the position.
+    const char = stream.peek();
+    if (char === "") return false;
+    stream.next();
+    if (char === "*" && stream.peek() === "/") {
+      stream.next();
+      depth -= 1;
+      if (depth === 0) return true;
+      onChar?.("*/");
+    } else if (char === "/" && stream.peek() === "*") {
+      stream.next();
+      depth += 1;
+      onChar?.("/*");
+    } else {
+      onChar?.(char);
+    }
+  }
 };
