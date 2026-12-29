@@ -1,0 +1,1887 @@
+[
+  {
+    "kind": "sql",
+    "sql": "SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT (1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT * FROM no_such_table",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT @x",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          137
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          137
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT * FROM \"t\"",
+    "modes": [
+      "QUOTED_IDENTIFIER_OFF",
+      "DEFAULT"
+    ],
+    "v2022": {
+      "QUOTED_IDENTIFIER_OFF": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      },
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "QUOTED_IDENTIFIER_OFF": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      },
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 0\u0000AS\u0000a0, 1\u0001AS\u0001a1, 2\u0002AS\u0002a2, 3\u0003AS\u0003a3, 4\u0004AS\u0004a4, 5\u0005AS\u0005a5, 6\u0006AS\u0006a6, 7\u0007AS\u0007a7, 8\bAS\ba8, 9\tAS\ta9, 10\nAS\na10, 11\u000bAS\u000ba11, 12\fAS\fa12, 13\rAS\ra13, 14\u000eAS\u000ea14, 15\u000fAS\u000fa15, 16\u0010AS\u0010a16, 17\u0011AS\u0011a17, 18\u0012AS\u0012a18, 19\u0013AS\u0013a19, 20\u0014AS\u0014a20, 21\u0015AS\u0015a21, 22\u0016AS\u0016a22, 23\u0017AS\u0017a23, 24\u0018AS\u0018a24, 25\u0019AS\u0019a25, 26\u001aAS\u001aa26, 27\u001bAS\u001ba27, 28\u001cAS\u001ca28, 29\u001dAS\u001da29, 30\u001eAS\u001ea30, 31\u001fAS\u001fa31, 32ASa32, 33 AS a33, 34 AS a34, 35 AS a35, 36 AS a36, 37 AS a37, 38 AS a38, 39 AS a39, 40 AS a40, 41 AS a41, 42 AS a42, 43 AS a43, 44 AS a44, 45 AS a45, 46​AS​a46, 47 AS a47, 48 AS a48, 49 AS a49, 50 AS a50, 51　AS　a51",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT\u00001",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 1AS a, 2AS b, 3AS c",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 1﻿AS a",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 1 AS a$b#c, 2 AS éß, 3 AS 名前, 4 AS _x, 5 AS x1, 6 AS a@b",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 1 AS éx",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 1 AS a𝐀b",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 1 AS a‌b, 2 AS a‍b, 3 AS a⁠b, 4 AS a᠎b, 5 AS a﻿b, 6 AS a‿b, 7 AS Ⅰb, 8 AS ʰb, 9 AS aःb, 10 AS ＿b",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 1 AS ‿b",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 1 AS a­b",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT * FROM #",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "DECLARE @ int; SELECT @",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT @@",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          137
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          137
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT a£1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT a¢",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 1 AS aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 1 AS aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          103
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          103
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 1 AS [aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          103
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          103
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "DECLARE @aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa int",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "DECLARE @aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa int",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          103
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          103
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT @@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          103,
+          137
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          103,
+          137
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "CREATE TABLE #ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt (a int)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "CREATE TABLE #tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt (a int)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          193
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          193
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT * FROM [#tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt]",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          193
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          193
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 1 AS #tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt, #tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt FROM x",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "CREATE TABLE ##tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt (a int)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "CREATE TABLE [##ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt] (a int)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          103
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          103
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 1 AS []",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          1038
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          1038
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 1 AS \"\"",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          1038
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          1038
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT \"\"",
+    "modes": [
+      "QUOTED_IDENTIFIER_OFF"
+    ],
+    "v2022": {
+      "QUOTED_IDENTIFIER_OFF": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "QUOTED_IDENTIFIER_OFF": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT N'a' AS b",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT n'a' AS b",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT N 'a' AS b",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT N\"a\" + 1",
+    "modes": [
+      "QUOTED_IDENTIFIER_OFF"
+    ],
+    "v2022": {
+      "QUOTED_IDENTIFIER_OFF": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "QUOTED_IDENTIFIER_OFF": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 1 AS [\\\n], 2 AS \"\\\n\"",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 1 AS [aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          103
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          103
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 1 AS [aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\\n]",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 1 AS [aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]]], 2 AS \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\"\"",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 1 AS [aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]]]",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          103
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          103
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 1 AS [a\\\r\nb]",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 1e AS a",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 1e+ AS a, 1E- AS b",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 1e-a b FROM t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 1e--)\n",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 1e+--)\n",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT CASE WHEN 1 = 1 THEN 1else 0 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 1a",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 1a AS b",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 1.2.3",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 0x AS a, 0x1 AS b, 0x1F AS c, 0xabc AS d",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 0X1F AS a",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 0xZZ AS a",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 0x1g AS a",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT $1 AS m0, ¢1 AS m1, £1 AS m2, ¤1 AS m3, ¥1 AS m4, ৲1 AS m5, ৳1 AS m6, ฿1 AS m7, ៛1 AS m8, ₠1 AS m9, ₡1 AS m10, ₢1 AS m11, ₣1 AS m12, ₤1 AS m13, ₥1 AS m14, ₦1 AS m15, ₧1 AS m16, ₨1 AS m17, ₩1 AS m18, ₪1 AS m19, ₫1 AS m20, €1 AS m21, ₭1 AS m22, ₮1 AS m23, ₯1 AS m24, ₰1 AS m25, ₱1 AS m26, ﷼1 AS m27, ﹩1 AS m28, ＄1 AS m29, ￠1 AS m30, ￡1 AS m31, ￥1 AS m32, ￦1 AS m33",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT ₹1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT ₽1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT ₿1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT ₲1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT $ AS a",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT $ 5 AS a, $  6 AS b",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT $\t5 AS a",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT $\n5",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT $1e3 AS a",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT $IDENTITY, $ROWGUID FROM t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT $action",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT $PARTITION.pf(1)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT $foo",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          126
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          126
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT $Ⅰx, $＿x",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          126
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          126
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT /* a /* b */ c */ 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT -- x\r1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT -- x 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 'a' || 'b'",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 1 << 2 AS a, 8 >> 1 AS b",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 1 AS [select] FROM [from]",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 1 AS select",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT * FROM select",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT status FROM status AS status",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT [1a], [1e3] FROM [1a] AS [1e3]",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT * FROM 1a",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT [a]]b], [a.b], [a b], [a'b], [a\"b] FROM [t]]1]",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT \"a\"\"b\", \"a]b\" FROM \"t.1\"",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT #a, @@ROWCOUNT FROM #t AS #u",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 1 AS @a",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "DECLARE @t TABLE (a int); SELECT @t.a FROM @t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT \"x\" FROM t",
+    "modes": [
+      "DEFAULT",
+      "QUOTED_IDENTIFIER_OFF"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      },
+      "QUOTED_IDENTIFIER_OFF": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      },
+      "QUOTED_IDENTIFIER_OFF": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "SELECT 1 AS \"x\"",
+    "modes": [
+      "DEFAULT",
+      "QUOTED_IDENTIFIER_OFF"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      },
+      "QUOTED_IDENTIFIER_OFF": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      },
+      "QUOTED_IDENTIFIER_OFF": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "sql",
+    "sql": "CREATE TABLE \"t\" (a int)",
+    "modes": [
+      "DEFAULT",
+      "QUOTED_IDENTIFIER_OFF"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      },
+      "QUOTED_IDENTIFIER_OFF": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      },
+      "QUOTED_IDENTIFIER_OFF": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  }
+]

@@ -1,0 +1,11 @@
+{
+  "numFailedTests": 0,
+  "testResults": [
+    {
+      "name": "packages/sql/test/sqlite/oracle.test.ts",
+      "status": "failed",
+      "message": "Error: Failed to load url sql.js",
+      "assertionResults": []
+    }
+  ]
+}

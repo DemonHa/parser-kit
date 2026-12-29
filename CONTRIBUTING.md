@@ -41,6 +41,8 @@ pnpm lint:fix
 pnpm build         # tsc → packages/{core,sql,dbml}/build/{esm,cjs}
 pnpm bench         # @parser-kit/sql vs node-sql-parser, @parser-kit/dbml vs @dbml/core
 pnpm oracle:mysql  # the MySQL server oracle; needs docker, or MYSQL_ORACLE_84 / MYSQL_ORACLE_80
+pnpm oracle:sqlite  # the SQLite engine oracle, in-process (Node >= 22); --update rewrites its goldens
+pnpm oracle:sqlserver  # the SQL Server oracle; needs docker and SQLSERVER_ORACLE_ACCEPT_EULA=1, or SQLSERVER_ORACLE_2022 / _2019
 ```
 
 `pre-commit` runs `pnpm lint && pnpm test`, and `commit-msg` runs commitlint.
@@ -94,7 +96,39 @@ pnpm oracle:mysql                # starts both pinned images with docker, runs t
 node scripts/mysql-keywords.mjs  # after server-lists.golden.json moves: regenerates src/mysql/server-lists.ts
 ```
 
-Without docker, start the servers yourself and set `MYSQL_ORACLE_84` and `MYSQL_ORACLE_80` to their URLs (`mysql://user:password@host:port/database`); they must match the versions and flags in `scripts/mysql-oracle.json`, which the oracle checks first, and the user needs `GRANT ALL ON oracle_ddl.* TO …` and `GRANT ALL ON oracle_query.* TO …` for the two scratch databases (the docker runner grants them). Never point the oracle at a server holding data you care about. The goldens are regenerated only this way: while those two variables are exported, `pnpm test -- -u` would rewrite them too, so unset them before regenerating other goldens. The `mysql-oracle` workflow runs the oracle on PRs that touch the SQL package; it is advisory. When only a golden is stale it uploads the regenerated goldens as an artifact; an evaluation, digest or execution mismatch is never answered that way.
+Without docker, start the servers yourself and set `MYSQL_ORACLE_84` and `MYSQL_ORACLE_80` to their URLs (`mysql://user:password@host:port/database`); they must match the versions and flags in `scripts/mysql-oracle.json`, which the oracle checks first, and the user needs `GRANT ALL ON oracle_ddl.* TO …` and `GRANT ALL ON oracle_query.* TO …` for the two scratch databases (the docker runner grants them). Never point the oracle at a server holding data you care about. The goldens are regenerated only this way: while those two variables are exported, `pnpm test -- -u` would rewrite them too, so unset them before regenerating other goldens. The `mysql` job of the `sql-oracles` workflow runs the oracle on PRs that touch MySQL's dialect files (`src/mysql/`, `test/mysql/`, `test/mysql-*`), its scripts (`scripts/mysql-*`), the shared SQL code (`src/shared/`, `test/harness/`), core's source, the dependency files or the workflow; it is advisory. When only a golden is stale it uploads the regenerated goldens as an artifact; an evaluation, digest or execution mismatch is never answered that way.
+
+## SQLite oracle
+
+The SQLite dialect is checked against SQLite itself: 3.55 (`@sqlite.org/sqlite-wasm`, the official WASM build) and 3.39, the oldest version the dialect accepts (`sql.js` 1.8.0, which bundles 3.39.3). Both run inside the vitest process, so there is no Docker and no server; both are test-only devDependencies of `packages/sql`, pinned in the catalog and checked against `scripts/sqlite-oracle.json`. The WASM build needs Node 22 or later; the oracle runs on Node 24 in CI.
+
+- **Corpus.** `packages/sql/test/sqlite/oracle-corpus.ts` lists `sql` rows (whole statements, with what this package's reading of SQLite says each engine answers; the sentinels prove the setup and the classifier) and `lex` rows (every case in `lexer-cases.ts`). The parser's `expr` and `stmt` rows come with the grammar.
+- **Oracle.** `oracle.test.ts` prepares every row on both engines (`sqlite3_prepare_v3`, never stepped) against a fixture schema (`fixtures/schema.sql`; `schema-floor.sql` for 3.39, without FTS5), statement by statement, and pins the answers in `acceptance.golden.json`. A refusal is classed from its message by `oracle-classes.ts`: `rejected` (the tokenizer or the grammar), `check` (a parse-time shape rule the parser mirrors; the row's note starts `parse-check: <name>`), `stopped` (a name check partway through, after which the engine read nothing: `stopped:`), `invalid` (after the parse: the parser accepts) or `limit` (a size limit: `lax: limit`). A message no rule covers fails the run. The oracle also probes every keyword as a column name and as a bare alias on both engines, into `engine-lists.golden.json`, and checks that each `invalid` SELECT prepares inside a view, where the engines don't resolve names.
+- **Ordinary suite.** `acceptance.test.ts` holds the corpus to the goldens on every `pnpm test`, with no engine: each row's answers and notes, and the lexer, which must fail exactly where the engines' tokenizer does (same message, same offset) and read all of what either engine parses.
+
+```sh
+pnpm oracle:sqlite                # checks the engines, runs the oracle against the goldens
+pnpm oracle:sqlite --update       # rewrites the goldens from the engines' answers, then runs the whole oracle against them
+node scripts/sqlite-keywords.mjs  # after engine-lists.golden.json moves: regenerates src/sqlite/engine-lists.ts
+```
+
+The goldens are regenerated only this way. While `SQLITE_ORACLE=1` is exported (`node scripts/sqlite-oracle.mjs --start-only` prints it outside CI), `pnpm test -- -u` would rewrite them too, so unset it before regenerating other goldens. The `sqlite` job of the `sql-oracles` workflow runs the oracle on PRs that touch the SQLite dialect (or the shared code and the dependency files); it is advisory, fails when the suite was skipped, and uploads regenerated goldens as an artifact only when a golden was stale.
+
+## SQL Server oracle
+
+The SQL Server dialect is checked against real servers, SQL Server 2022 and 2019 (Developer edition containers, pinned by digest in `scripts/sqlserver-oracle.json`).
+
+- **Licence.** Starting the images accepts Microsoft's SQL Server Developer edition licence (`ACCEPT_EULA=Y`). The runner starts them only when `SQLSERVER_ORACLE_ACCEPT_EULA=1` says you accept it; the `sqlserver` job of the `sql-oracles` workflow sets it, on the repository owner's acceptance. Each run makes a throwaway `sa` password, which never leaves the run.
+- **Corpus.** `packages/sql/test/sqlserver/oracle-corpus.ts` holds the sentinel rows and `lexer-rows.ts` the lexer's: whole batches the parser doesn't read yet (`sql` rows), each with what this package's reading of T-SQL says SQL Server 2022 answers (`v2019` where 2019 differs), the error numbers where they tell the readings apart, and the lexer's reading under each mode it runs in (`DEFAULT`, or `QUOTED_IDENTIFIER_OFF`).
+- **Oracle.** `oracle.test.ts` sends each row to both servers as one batch on a connection with `SET PARSEONLY ON`, so nothing runs or binds, and pins every error number the batch reports in `acceptance.golden.json`: no error is `accepted`, a syntax error (102, 103, 105, 113, 156, 193, 1038) `rejected`, any other error `invalid`, which needs a `check:` note. It also probes every word on Microsoft's reserved, ODBC and future keyword lists (`keyword-candidates.ts`) as `SELECT 1 AS <word>` and pins those refused in `server-lists.golden.json`, from which `scripts/sqlserver-keywords.mjs` generates `src/sqlserver/server-lists.ts`.
+- **Ordinary suite.** `acceptance.test.ts` holds the corpus to those goldens on every `pnpm test`, with no server: each row's answers, its lexer reading under every mode, and `server-lists.ts`. A row with no golden entry fails it, naming `pnpm oracle:sqlserver`.
+
+```sh
+SQLSERVER_ORACLE_ACCEPT_EULA=1 pnpm oracle:sqlserver  # starts both pinned images with docker, runs the oracle, rewrites the goldens
+node scripts/sqlserver-keywords.mjs                   # after server-lists.golden.json moves: regenerates src/sqlserver/server-lists.ts
+```
+
+Without docker, start the servers yourself and set `SQLSERVER_ORACLE_2022` and `SQLSERVER_ORACLE_2019` to their URLs (`mssql://user:password@host:port`, percent-encoding the password); no licence opt-in is asked for then. The oracle first checks each against `scripts/sqlserver-oracle.json` (version, `@@LANGID` 0 for English messages, the database's default compatibility level), and connects with encryption on and the server's certificate trusted, as for a throwaway local server. Never point it at a server holding data you care about. The goldens are regenerated only this way: while those two variables are exported, `pnpm test -- -u` would rewrite them too, so unset them before regenerating other goldens. The `sqlserver` job of the `sql-oracles` workflow runs the oracle on PRs that touch SQL Server's files (or the shared code and the dependency files); it is advisory. When only a golden is stale it uploads the regenerated goldens as the `sqlserver-oracle-goldens` artifact; a failed setup check is never answered that way.
 
 ## Releases
 

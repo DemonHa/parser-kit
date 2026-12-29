@@ -106,6 +106,8 @@
     "libpg-query": "catalog:",
     "mysql2": "catalog:",
     "node-sql-parser": "catalog:",
+    "sql.js": "catalog:",
+    "tedious": "catalog:",
     "tsc-alias": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

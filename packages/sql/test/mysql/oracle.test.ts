@@ -6,7 +6,7 @@
 // Skipped unless MYSQL_ORACLE_84 and MYSQL_ORACLE_80 hold the two servers'
 // URLs. Run it with `pnpm oracle:mysql` (scripts/mysql-oracle.mjs), which
 // starts the servers when they aren't given and regenerates the golden; CI's
-// mysql-oracle workflow runs it without -u, so a server answer that moved
+// sql-oracles workflow's mysql job runs it without -u, so a server answer that moved
 // fails there. acceptance.test.ts holds the corpus to the golden without a
 // server.
 //

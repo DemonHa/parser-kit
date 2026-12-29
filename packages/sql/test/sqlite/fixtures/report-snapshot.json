@@ -1,0 +1,24 @@
+{
+  "numFailedTests": 1,
+  "testResults": [
+    {
+      "name": "packages/sql/test/sqlite/oracle.test.ts",
+      "status": "failed",
+      "message": "",
+      "assertionResults": [
+        {
+          "title": "records each engine's answer for every corpus row",
+          "status": "failed",
+          "failureMessages": [
+            "Error: Snapshot `the SQLite engine oracle > records each engine's answer for every corpus row 1` mismatched"
+          ]
+        },
+        {
+          "title": "defers every `invalid` SELECT to after the parse",
+          "status": "passed",
+          "failureMessages": []
+        }
+      ]
+    }
+  ]
+}

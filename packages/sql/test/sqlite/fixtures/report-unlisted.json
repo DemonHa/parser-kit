@@ -1,0 +1,24 @@
+{
+  "numFailedTests": 1,
+  "testResults": [
+    {
+      "name": "packages/sql/test/sqlite/oracle.test.ts",
+      "status": "failed",
+      "message": "",
+      "assertionResults": [
+        {
+          "title": "records each engine's answer for every corpus row",
+          "status": "failed",
+          "failureMessages": [
+            "AssertionError: expected [ '3.55: no rule in oracle-classes.ts for \"something new\" (select): row \"x\"' ] to deeply equal []"
+          ]
+        },
+        {
+          "title": "defers every `invalid` SELECT to after the parse",
+          "status": "passed",
+          "failureMessages": []
+        }
+      ]
+    }
+  ]
+}
