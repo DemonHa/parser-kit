@@ -16,7 +16,8 @@ import { CURRENCY_SYMBOLS, OPERATORS } from "./tokens";
 // The SQL Server 2022 / 2019 lexer. Unexported until the dialect ships: the
 // grammar (later slices) is its only user. It follows what the servers answer
 // (the SQL Server oracle, test/sqlserver/oracle-corpus.ts, and the dialect
-// plan's spike) where that differs from Microsoft's docs or from ScriptDom: `[…]` names (and `"…"` under QUOTED_IDENTIFIER ON), `'…'` and
+// plan's spike) where that differs from Microsoft's docs or from
+// ScriptDom: `[…]` names (and `"…"` under QUOTED_IDENTIFIER ON), `'…'` and
 // `N'…'` strings with `''`, line continuations inside them, money literals
 // after any of 34 currency symbols, `0x…` binary literals, nested block
 // comments, `@` variables, `@@` system functions, `#temp` names and `$` words.
@@ -230,7 +231,7 @@ const numberReader = readers.custom<SqlserverTokenType>("number", {
 
 // A currency symbol, then spaces (U+0020 only: a tab ends it), a sign and digits with an
 // optional fraction, no exponent; the spaces and sign only when digits follow.
-// A symbol alone is money 0. The value drops the blanks: `$ -5` is `$-5`.
+// A symbol alone is money 0. The value drops the spaces: `$ -5` is `$-5`.
 // `$` directly followed by a letter or `_` is a `$word` instead.
 const moneyReader = readers.custom<SqlserverTokenType>("money", {
   startsWith: (char) => CURRENCY_SYMBOLS.has(char),

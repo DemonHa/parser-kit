@@ -168,7 +168,8 @@ internals and grammar-authoring gotchas.
   readings apart, and the lexer's reading under each mode the row runs in
   (`DEFAULT`, `QUOTED_IDENTIFIER_OFF`, asked in the listed order).
   `oracle.test.ts` sends each to SQL Server 2022 and 2019 as one batch under
-  `SET PARSEONLY ON` (`pnpm oracle:sqlserver`; the client is `tedious`) and
+  `SET PARSEONLY ON` (`pnpm oracle:sqlserver`; the client is `tedious`, in
+  `oracle-session.ts`, which fails a request that ends without a server error) and
   pins every error number in `acceptance.golden.json`: no error is
   `accepted`, a syntax error (102, 103, 105, 113, 156, 193, 1038)
   `rejected`, any other `invalid`, which needs a `check:` note. It also probes

@@ -22,7 +22,6 @@
 // SET QUOTED_IDENTIFIER OFF, each its own batch. The sentinel rows prove the
 // setup and the classifier.
 
-import type { Connection } from "tedious";
 import { describe, expect, it } from "vitest";
 import config from "../../../../scripts/sqlserver-oracle.json";
 import { CANDIDATES } from "./keyword-candidates";
@@ -36,6 +35,7 @@ import {
   type ServerStatus,
   sentText,
 } from "./oracle-corpus";
+import { open, type Session } from "./oracle-session";
 
 /** One server's answer under one mode: `errors` (the batch's error numbers, in order) unless accepted. */
 export type Answer = { status: ServerStatus; errors?: number[] };
@@ -58,58 +58,6 @@ const servers = [config.servers.v2022, config.servers.v2019] as const;
 const urls = servers.map((server) => process.env[server.env]);
 const enabled = urls.every((url) => url !== undefined && url !== "");
 const REJECTED = new Set<number>(config.rejectedErrors);
-
-/** A connection that sends whole batches and collects every error a batch reports. */
-interface Session {
-  /** The error numbers the batch reported, in order; empty when it was accepted. */
-  batch(sql: string): Promise<number[]>;
-  /** The first row of a query's result, by column name. */
-  row(sql: string): Promise<Record<string, unknown>>;
-  close(): void;
-}
-
-const open = async (url: string): Promise<Session> => {
-  const { Connection, Request } = await import("tedious");
-  const { hostname, port, username, password, pathname } = new URL(url);
-  const connection: Connection = new Connection({
-    server: hostname,
-    authentication: {
-      type: "default",
-      options: { userName: decodeURIComponent(username), password: decodeURIComponent(password) },
-    },
-    options: {
-      port: Number(port),
-      database: pathname.length > 1 ? decodeURIComponent(pathname.slice(1)) : config.database,
-      // Throwaway local servers with self-signed certificates.
-      encrypt: true,
-      trustServerCertificate: true,
-      rowCollectionOnRequestCompletion: true,
-      useColumnNames: true,
-      requestTimeout: 30_000,
-    },
-  });
-  await new Promise<void>((done, fail) => connection.connect((error) => (error ? fail(error) : done())));
-  let errors: number[] = [];
-  connection.on("errorMessage", (message) => errors.push(message.number));
-  const run = (sql: string) =>
-    new Promise<Record<string, { value: unknown }>[]>((done) => {
-      errors = [];
-      const request = new Request(sql, (_error, _count, rows) => done((rows ?? []) as never));
-      connection.execSqlBatch(request);
-    });
-  return {
-    async batch(sql) {
-      await run(sql);
-      return errors;
-    },
-    async row(sql) {
-      const rows = await run(sql);
-      if (errors.length > 0) throw new Error(`${sql}: errors ${errors.join(", ")}`);
-      return Object.fromEntries(Object.entries(rows[0] ?? {}).map(([name, column]) => [name, column.value]));
-    },
-    close: () => connection.close(),
-  };
-};
 
 /** Opens a session on each server, checks it is the pinned server, and turns PARSEONLY on. */
 const openAll = async (): Promise<Session[]> => {

@@ -622,6 +622,13 @@ export const LEXER_ROWS: SqlRow[] = [
     note: "numbers: `1e+` and `1e-` are floats",
   },
   {
+    sql: "SELECT 1e-a b FROM t",
+    expect: "rejected",
+    errors: [102],
+    lexer: { DEFAULT: tokens("ident SELECT", "number 1e-", "ident a", "ident b", "ident FROM", "ident t") },
+    note: "numbers: a sign after `e` belongs to the float, even before a letter",
+  },
+  {
     sql: "SELECT CASE WHEN 1 = 1 THEN 1else 0 END",
     expect: "rejected",
     errors: [102],

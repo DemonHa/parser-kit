@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
+import { batchOutcome } from "./oracle-session";
 
 const script = fileURLToPath(new URL("../../../../scripts/sqlserver-oracle.mjs", import.meta.url));
 const check = (fixture: string) =>
@@ -60,5 +61,20 @@ describe("the licence gate", () => {
     expect(stderr).toContain("accepts Microsoft's SQL Server Developer edition licence");
     expect(stderr).toContain("SQLSERVER_ORACLE_ACCEPT_EULA=1");
     expect(existsSync(called)).toBe(false);
+  });
+});
+
+describe("a batch's outcome", () => {
+  it("is the server's error numbers, none when it was accepted", () => {
+    expect(batchOutcome(undefined, [])).toEqual([]);
+    // A server error also fails the request: its numbers are the answer.
+    expect(batchOutcome(new Error("Incorrect syntax near '1'."), [102])).toEqual([102]);
+  });
+
+  it("throws when the request failed without a server error (a timeout, a dropped connection)", () => {
+    // Otherwise the row, and every row after a dropped connection, would be recorded as accepted.
+    expect(() => batchOutcome(new Error("Timeout: Request failed to complete in 30000ms"), [])).toThrow(
+      "the request failed without a server error: Timeout: Request failed to complete in 30000ms",
+    );
   });
 });

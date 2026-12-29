@@ -959,6 +959,29 @@
   },
   {
     "kind": "sql",
+    "sql": "SELECT 1e-a b FROM t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
     "sql": "SELECT CASE WHEN 1 = 1 THEN 1else 0 END",
     "modes": [
       "DEFAULT"
