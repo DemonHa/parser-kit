@@ -809,7 +809,7 @@ describe.skipIf(!enabled)("the SQLite engine oracle", () => {
   // with the same message. An EXPLAIN's statement is compared on its own, and with QUERY PLAN its plan rows
   // too. A row with a PRAGMA (which acts while prepared) runs on fresh connections; the others share one
   // connection per engine, which EXPLAIN never changes. An EXPLAIN of DDL is check 3's: its program embeds
-  // the statement's text.
+  // the statement's text. An EXPLAIN of a query (L5) is compared here, as a session statement is.
   it("compiles every session statement as its printed form", { timeout: 300_000 }, async () => {
     const primary = await openPrimary();
     const floor = await openFloor();
@@ -818,7 +818,7 @@ describe.skipIf(!enabled)("the SQLite engine oracle", () => {
       const printer = createSqlitePrinter();
       const golden = goldenEntries();
       const failures: string[] = [];
-      const counts = { program: 0, error: 0, plans: 0, notParsed: 0, ddl: 0 };
+      const counts = { program: 0, error: 0, plans: 0, notParsed: 0, ddl: 0, queries: 0 };
       for (const engine of [primary, floor] as Engine[]) {
         const shared = engine.scratch();
         try {
@@ -837,7 +837,8 @@ describe.skipIf(!enabled)("the SQLite engine oracle", () => {
                 try {
                   return tree.flatMap((stmt): string[] => {
                     const target = stmt.kind === "explain" ? stmt.stmt : stmt;
-                    if (!isSessionStmt(target)) {
+                    if (target.kind === "select") counts.queries++;
+                    else if (!isSessionStmt(target)) {
                       counts.ddl++;
                       return [];
                     }
@@ -870,6 +871,8 @@ describe.skipIf(!enabled)("the SQLite engine oracle", () => {
       console.log(`[sqlite oracle] session statements compiled: ${JSON.stringify(counts)}`);
       expect(failures).toEqual([]);
       expect(counts.program).toBeGreaterThan(400);
+      // EXPLAIN over a query (L5's, moved from L7's PENDING_L5) is compared here, its plan rows too.
+      expect(counts.queries).toBeGreaterThanOrEqual(4);
     } finally {
       primary.close();
       floor.close();
@@ -971,7 +974,8 @@ const compiled = (db: Scratch, sql: string, explain = true): string => {
 const ddlOf = (trees: Statement[]): { tree: Statement[]; text: (sql: string) => string } | null => {
   if (trees.every((s) => !isSessionStmt(s))) return { tree: trees, text: (sql) => sql };
   const [only] = trees;
-  if (trees.length === 1 && only!.kind === "explain" && !isSessionStmt(only!.stmt)) {
+  // An EXPLAIN over a query (L5) is the session check's: a query runs nothing, and its program holds no text.
+  if (trees.length === 1 && only!.kind === "explain" && !isSessionStmt(only!.stmt) && only!.stmt.kind !== "select") {
     const stmt = only!.stmt;
     return { tree: [stmt], text: (sql) => slice(sql, stmt.span) };
   }

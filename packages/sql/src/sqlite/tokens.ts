@@ -86,7 +86,7 @@ export const windowKeyword = (ctx: Ctx): boolean => {
  * Whether the token at the cursor is a name in `position` (a quoted name, or
  * a word the grammar doesn't refuse there) and not a window keyword there.
  * Every reader that takes a bare word as a name asks this, not `isNameIn`
- * (a test holds grammar.ts, tables.ts and select.ts to it).
+ * (a test holds grammar.ts, tables.ts, select.ts and session.ts to it).
  */
 export const nameAt = (ctx: Ctx, position: NamePosition): boolean =>
   isNameIn(ctx.peek(), position) && !windowKeyword(ctx);

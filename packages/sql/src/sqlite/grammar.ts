@@ -858,7 +858,7 @@ const buildGrammar = (): SqliteGrammar => {
     numberedParameters: (ctx) => numbered.get(ctx) ?? 0,
   });
 
-  /** The statement dispatch: a session word to session.ts, the rest to the DDL rules. */
+  /** The statement dispatch: a session word to session.ts, SELECT, VALUES or WITH to select.ts (L5), the rest to the DDL rules. */
   const dispatch = (ctx: Ctx): Statement => {
     const tok = ctx.peek();
     if (tok !== null && tok.type === "ident" && SESSION_WORDS.has(tok.value)) return session.statement(ctx);

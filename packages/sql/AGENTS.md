@@ -577,7 +577,8 @@ internals and grammar-authoring gotchas.
     alone. Check 1 for the session rows (`session-rows.ts`, L7) compiles every
     statement the parser reads (`accepted` or `invalid`) and its printed form
     (widths 80 and 1), statement by statement, and an EXPLAIN's statement on
-    its own (with QUERY PLAN, its plan rows too): the same bytecode, or the
+    its own (with QUERY PLAN, its plan rows too; an EXPLAIN over a query,
+    L5, too): the same bytecode, or the
     same error; a row with a PRAGMA on fresh connections, the others on one
     connection per engine. The PRAGMA read-back runs each accepted PRAGMA
     row's pragmas and their printed forms on fresh connections, then reads
