@@ -1,6 +1,5 @@
 // The SQLite session and maintenance printer: PRAGMA, transactions and
 // savepoints, ATTACH, DETACH, VACUUM, ANALYZE, REINDEX and EXPLAIN.
-// Unexported until the dialect ships.
 //
 // Keywords print upper case and spellings as written (`=`, `==` or `(…)`, a
 // PRAGMA number's sign, COMMIT or END, TRANSACTION, SAVEPOINT, DATABASE, a
@@ -13,7 +12,7 @@
 
 import type { Doc } from "@parser-kit/core/print";
 import { NotPrintableError } from "../../shared/print/errors";
-import type { Expr, QualifiedName, Statement } from "../grammar";
+import type { Expr, QualifiedName, Stmt } from "../grammar";
 import type { NamePosition } from "../keywords";
 import type { PragmaValue, SessionStmt } from "../session";
 import type { Name } from "../tables";
@@ -24,7 +23,7 @@ export interface SessionDocs {
   expr(e: Expr): Doc;
   /** An expression on one line, as `expr` prints it. */
   exprText(e: Expr): string;
-  statement(s: Statement): Doc;
+  statement(s: Stmt): Doc;
 }
 
 const name = (n: Name, position: NamePosition = "column"): string => nameIn(n.name, n.quote, position);
@@ -118,7 +117,7 @@ export const buildSessionPrinter = (docs: SessionDocs) => {
       case "reindex":
         return `${s.kind.toUpperCase()}${s.name === undefined ? "" : ` ${fullname(s.name)}`}`;
       case "explain":
-        if ((s.stmt as Statement).kind === "explain") throw new NotPrintableError("an EXPLAIN of an EXPLAIN");
+        if ((s.stmt as Stmt).kind === "explain") throw new NotPrintableError("an EXPLAIN of an EXPLAIN");
         return [s.queryPlan ? "EXPLAIN QUERY PLAN " : "EXPLAIN ", docs.statement(s.stmt)];
       default: {
         const never: never = s;

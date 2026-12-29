@@ -1,6 +1,5 @@
 // The SQLite query printer: SELECT, compounds, WITH, VALUES, FROM and joins,
 // the clauses after them, and the window specifications OVER prints.
-// Unexported until the dialect ships.
 //
 // Keywords print upper case and spellings as written (DISTINCT / ALL, AS in
 // aliases, the join words, `LIMIT a, b`, UNION ALL, MATERIALIZED); a parsed

@@ -544,8 +544,11 @@ export interface TableRules {
   tableName(ctx: Ctx, what?: string): string[];
   /** `WITH (options)` of a fixed list, when it stands here, else no options. */
   withList(ctx: Ctx, specs: Readonly<Record<string, OptionSpec>>): Option[];
-  /** One item of a CREATE TABLE list, for a table type (objects.ts). */
-  tableItem(ctx: Ctx): TableItem;
+  /**
+   * A table type's `( items )` (T6b: a function's `RETURNS @t TABLE`, DECLARE's
+   * `@t TABLE`; T8's CREATE TYPE … AS TABLE takes the same): the cursor on `(`.
+   */
+  tableTypeItems(ctx: Ctx, createType?: boolean): TableItem[];
 }
 
 export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRules => {
@@ -1375,9 +1378,9 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
     };
   };
 
-  // CREATE / ALTER VIEW are select.ts's (grammar.ts sends them there first).
-  // T8's kinds are objects.ts's (grammar.ts sends them there first).
-  const KINDS_LATER = ["procedure", "proc", "function", "trigger"];
+  // CREATE / ALTER VIEW are select.ts's, and T8's kinds objects.ts's (grammar.ts sends them there first);
+  // ALTER TYPE and ALTER SYNONYM don't exist, so they get ALTER's own message.
+  const KINDS_LATER: readonly string[] = [];
 
   const create = (ctx: Ctx): TableStmt => {
     const start = ctx.position();
@@ -1391,8 +1394,15 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
     if (isWord(tok, "xml", "spatial", "fulltext") && isWord(ctx.peekAhead(1), "index")) {
       return ctx.croak(`CREATE ${tok!.value.toUpperCase()} INDEX is not supported yet`);
     }
-    if (isWord(tok, "or") || (tok?.type === "ident" && KINDS_LATER.includes(tok.value))) {
-      return ctx.croak(`CREATE ${isWord(tok, "or") ? "OR ALTER" : tok!.value.toUpperCase()} is not supported yet`);
+    // CREATE OR ALTER VIEW, PROCEDURE, FUNCTION and TRIGGER are dispatched before this: whatever else
+    // follows OR ALTER is a plain syntax error.
+    if (isWord(tok, "or")) {
+      ctx.next();
+      expectWord(ctx, "alter");
+      return expected(ctx, "VIEW, PROCEDURE, FUNCTION or TRIGGER");
+    }
+    if (tok?.type === "ident" && KINDS_LATER.includes(tok.value)) {
+      return ctx.croak(`CREATE ${tok.value.toUpperCase()} is not supported yet`);
     }
     return expected(ctx, "TABLE or INDEX");
   };
@@ -1557,11 +1567,47 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
     return { kind: "alterTable", name, action, span: ctx.spanFrom(start) };
   };
 
-  return {
-    create,
-    alter,
-    tableName,
-    withList: (ctx, specs) => withList(ctx, specs),
-    tableItem: (ctx) => tableItem(ctx, false),
+  // --- table types (T6b) ---
+
+  /**
+   * A table type's items: T4's item rule, then what a table type refuses, at
+   * each item (both servers, 102 or 156): SPARSE, FILESTREAM, a named
+   * constraint, REFERENCES / FOREIGN KEY, NOT FOR REPLICATION, PERSISTED, and a
+   * trailing comma. A filtered index is the servers' 1900 check, left to them.
+   */
+  const tableTypeItems = (ctx: Ctx, createType = false): TableItem[] => {
+    expectPunc(ctx, "(");
+    const items: TableItem[] = [];
+    do items.push(tableItem(ctx, false));
+    while (eatPunc(ctx, ","));
+    expectPunc(ctx, ")");
+    const refuse = (what: string, span: Span): never =>
+      ctx.croak(`A table type takes no ${what}`, span.start, span.end);
+    const constraint = (c: Constraint | ColumnAttribute): void => {
+      if ("name" in c && c.name !== undefined && c.kind !== "index") refuse("named constraint", c.span);
+      if (c.kind === "foreignKey") refuse("foreign key", c.span);
+      if (c.kind === "check" && c.notForReplication) refuse("NOT FOR REPLICATION", c.span);
+      // T8: CREATE TYPE … AS TABLE also refuses a key's or an index's ON (156), which DECLARE's reads.
+      if (createType && (c.kind === "primaryKey" || c.kind === "unique" || c.kind === "index") && c.on !== undefined) {
+        ctx.croak("A table type's constraints and indexes take no ON", c.span.start, c.span.end);
+      }
+    };
+    for (const item of items) {
+      if (item.kind === "column" || item.kind === "computedColumn") {
+        // T8: CREATE TYPE … AS TABLE takes PERSISTED.
+        if (item.kind === "computedColumn" && item.persisted && !createType) refuse("PERSISTED", item.span);
+        for (const a of item.attributes) {
+          if (a.kind === "sparse") refuse("SPARSE", a.span);
+          else if (a.kind === "filestream") refuse("FILESTREAM", a.span);
+          else if (a.kind === "identity" && a.notForReplication) refuse("NOT FOR REPLICATION", a.span);
+          // T8: and ENCRYPTED (102), which DECLARE's reads.
+          else if (a.kind === "encrypted" && createType) refuse("ENCRYPTED", a.span);
+          else constraint(a);
+        }
+      } else if (item.kind !== "period") constraint(item);
+    }
+    return items;
   };
+
+  return { create, alter, tableName, withList: (ctx, specs) => withList(ctx, specs), tableTypeItems };
 };

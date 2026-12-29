@@ -16,7 +16,7 @@ pnpm test
 | Path | What it is |
 |---|---|
 | `packages/core` | `@parser-kit/core` — the published toolkit |
-| `packages/sql` | `@parser-kit/sql` — the published SQL parser, one directory per dialect under `src/`. Shipped: postgres, mysql (each exported as its object, `postgres` or `mysql`, on its subpath `@parser-kit/sql/<dialect>` and the parse-only `/<dialect>/parser`; the root re-exports PostgreSQL alone). SQLite and SQL Server are built but not yet shipped. Plus its benchmarks, coverage batteries and dump corpora |
+| `packages/sql` | `@parser-kit/sql` — the published SQL parser, one directory per dialect under `src/`. Shipped: postgres, mysql, sqlite (each exported as its object, `postgres`, `mysql` or `sqlite`, on its subpath `@parser-kit/sql/<dialect>` and the parse-only `/<dialect>/parser`; the root re-exports PostgreSQL alone). SQL Server is built but not yet shipped. Plus its benchmarks, coverage batteries and dump corpora |
 | `packages/dbml` | `@parser-kit/dbml` — the published DBML parser and printer, one grammar module per construct under `src/grammar/`, plus its corpus, parity goldens, differential test against `@dbml/core` and benchmarks |
 | `examples/js-lite` | A JavaScript subset. Not published |
 | `plugins/parser-kit` | The Claude Code plugin (marketplace in `.claude-plugin/`) with agent skills for the packages' users. `test/skills/` tests it; the rules are in `AGENTS.md` under "Agent skills" |
@@ -121,6 +121,8 @@ node scripts/sqlite-keywords.mjs  # after engine-lists.golden.json moves: regene
 ```
 
 The goldens are regenerated only this way. While `SQLITE_ORACLE=1` is exported (`node scripts/sqlite-oracle.mjs --start-only` prints it outside CI), `pnpm test -- -u` would rewrite them too, so unset it before regenerating other goldens. The `sqlite` job of the `sql-oracles` workflow runs the oracle on PRs that touch the SQLite dialect (or the shared code and the dependency files); it is advisory, fails when the suite was skipped, and uploads regenerated goldens as an artifact only when a golden was stale.
+
+The sqlite3 `.dump` fixtures (`packages/sql/test/sqlite/fixtures/dump/*.sql`) are the real sqlite3 3.55 CLI's output, each database built from `fixtures/dump/sources/` (provenance and licences in that folder's `README.md`). Regenerate them only with that CLI, or with `pnpm oracle:sqlite --dumps` as a fallback, whose output the oracle holds equal to the CLI's; never with `pnpm test -- -u`.
 
 ## SQL Server oracle
 

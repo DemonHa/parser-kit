@@ -238,21 +238,19 @@ describe("CREATE TYPE", () => {
   it("refuses what a table type's items don't take", () => {
     // oracle: create type: no named constraint
     expect(errorOf("CREATE TYPE t AS TABLE (a int CONSTRAINT pk PRIMARY KEY)")).toBe(
-      "A table type's constraints are unnamed (1:24)",
+      "A table type takes no named constraint (1:30)",
     );
     // oracle: create type: no foreign key
-    expect(errorOf("CREATE TYPE t AS TABLE (a int REFERENCES x (a))")).toBe(
-      "A table type's columns take no foreign key (1:24)",
-    );
+    expect(errorOf("CREATE TYPE t AS TABLE (a int REFERENCES x (a))")).toBe("A table type takes no foreign key (1:30)");
     // oracle: create type: no NOT FOR REPLICATION on IDENTITY
     expect(errorOf("CREATE TYPE t AS TABLE (a int IDENTITY NOT FOR REPLICATION)")).toBe(
-      "A table type's columns take no NOT FOR REPLICATION (1:24)",
+      "A table type takes no NOT FOR REPLICATION (1:30)",
     );
     // oracle: create type: no SPARSE
-    expect(errorOf("CREATE TYPE t AS TABLE (a int SPARSE NULL)")).toBe("A table type's columns take no SPARSE (1:24)");
+    expect(errorOf("CREATE TYPE t AS TABLE (a int SPARSE NULL)")).toBe("A table type takes no SPARSE (1:30)");
     // oracle: create type: no index ON
     expect(errorOf("CREATE TYPE t AS TABLE (a int, INDEX ix (a) ON [PRIMARY])")).toBe(
-      "A table type's indexes take no ON (1:31)",
+      "A table type's constraints and indexes take no ON (1:31)",
     );
     // oracle: create type: no trailing comma
     expect(errorOf("CREATE TYPE t AS TABLE (a int,)")).toBe('Expected a column name but found ")" (1:30)');
@@ -490,5 +488,58 @@ describe("GRANT, DENY and REVOKE", () => {
     const { ast, errors } = grammar.statements.diagnose("GRANT FOO TO u DENY SELECT TO u");
     expect(errors).toHaveLength(1);
     expect(ast?.map((s) => s.kind)).toEqual(["deny"]);
+  });
+});
+
+describe("review round 3: passwords, table types and CREATE SCHEMA's place", () => {
+  it("reads a login's OLD_PASSWORD only after a string, and a user's password with no flags", () => {
+    // oracle: alter login: OLD_PASSWORD after a hash
+    expect(errorOf("ALTER LOGIN l WITH PASSWORD = 0x0200 OLD_PASSWORD = 'pw'")).toBe(
+      "OLD_PASSWORD follows a password string, not a hash (1:37)",
+    );
+    // oracle: alter user: no MUST_CHANGE
+    expect(errorOf("ALTER USER u WITH PASSWORD = 'pw' MUST_CHANGE")).toBe(
+      'Expected ";" or the next statement but found "must_change" (1:34)',
+    );
+    // oracle: alter user: no HASHED
+    expect(errorOf("ALTER USER u WITH PASSWORD = 0x0200 HASHED")).toBe(
+      'Expected ";" or the next statement but found "hashed" (1:36)',
+    );
+    // oracle: alter user: a hash, then OLD_PASSWORD
+    expect(tree("ALTER USER u WITH PASSWORD = 0x0200 OLD_PASSWORD = 'pw'")).toEqual({
+      kind: "alterUser",
+      name: "u",
+      options: [{ option: "password", value: { form: "binary", value: "0200" }, oldPassword: { value: "pw" } }],
+    });
+  });
+
+  it("refuses ON and ENCRYPTED in a table type, and takes PERSISTED", () => {
+    // oracle: create type: no key ON
+    expect(errorOf("CREATE TYPE t AS TABLE (a int PRIMARY KEY ON [PRIMARY])")).toBe(
+      "A table type's constraints and indexes take no ON (1:30)",
+    );
+    // oracle: create type: no table key ON
+    expect(errorOf("CREATE TYPE t AS TABLE (a int, PRIMARY KEY (a) ON [PRIMARY])")).toBe(
+      "A table type's constraints and indexes take no ON (1:31)",
+    );
+    // oracle: create type: no index ON
+    expect(errorOf("CREATE TYPE t AS TABLE (a int, INDEX ix (a) ON [PRIMARY])")).toBe(
+      "A table type's constraints and indexes take no ON (1:31)",
+    );
+    // oracle: create type: no ENCRYPTED
+    expect(
+      errorOf(
+        "CREATE TYPE t AS TABLE (a int ENCRYPTED WITH (COLUMN_ENCRYPTION_KEY = k, ENCRYPTION_TYPE = DETERMINISTIC, ALGORITHM = 'x'))",
+      ),
+    ).toBe("A table type takes no ENCRYPTED (1:30)");
+    // oracle: create type: a persisted computed column
+    expect(grammar.statements.parse("CREATE TYPE t AS TABLE (a int, b AS a PERSISTED)")).toHaveLength(1);
+  });
+
+  it("refuses CREATE SCHEMA inside IF or BEGIN…END", () => {
+    // oracle: create schema: inside IF
+    expect(errorOf("IF 1 = 1 CREATE SCHEMA s")).toBe("CREATE SCHEMA can't stand inside IF or BEGIN…END (1:9)");
+    // oracle: create schema: inside BEGIN…END
+    expect(errorOf("BEGIN CREATE SCHEMA s END")).toBe("CREATE SCHEMA can't stand inside IF or BEGIN…END (1:6)");
   });
 });

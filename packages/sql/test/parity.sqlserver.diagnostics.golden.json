@@ -4066,7 +4066,7 @@
     "source": "CREATE TYPE t8_t AS TABLE (a int CONSTRAINT pk PRIMARY KEY)",
     "errors": [
       {
-        "message": "A table type's constraints are unnamed (1:27)",
+        "message": "A table type takes no named constraint (1:33)",
         "end": {
           "row": 1,
           "col": 58
@@ -4079,7 +4079,7 @@
     "source": "CREATE TYPE t8_t AS TABLE (a int REFERENCES x (a))",
     "errors": [
       {
-        "message": "A table type's columns take no foreign key (1:27)",
+        "message": "A table type takes no foreign key (1:33)",
         "end": {
           "row": 1,
           "col": 49
@@ -4187,6 +4187,13 @@
         "end": {
           "row": 1,
           "col": 13
+        }
+      },
+      {
+        "message": "Expected an expression but found \"exists\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 20
         }
       }
     ],
@@ -4558,6 +4565,809 @@
         }
       }
     ]
+  },
+  {
+    "source": "CREATE PROC p",
+    "errors": [
+      {
+        "message": "Expected AS but found end of input (1:13)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE PROC p @a int, AS SELECT 1",
+    "errors": [
+      {
+        "message": "Expected a parameter but found \"as\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE PROC p WITH FOO AS SELECT 1",
+    "errors": [
+      {
+        "message": "FOO isn't an option of a procedure (1:19)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE FUNCTION f() RETURNS int AS SELECT 1",
+    "errors": [
+      {
+        "message": "Expected BEGIN but found \"select\" (1:35)",
+        "end": {
+          "row": 1,
+          "col": 41
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE FUNCTION f() RETURNS TABLE AS BEGIN RETURN END",
+    "errors": [
+      {
+        "message": "Expected RETURN but found \"begin\" (1:37)",
+        "end": {
+          "row": 1,
+          "col": 42
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TRIGGER tr ON t AFTER INSERT, INSERT AS SELECT 1",
+    "errors": [
+      {
+        "message": "INSERT is written once (1:37)",
+        "end": {
+          "row": 1,
+          "col": 43
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE TRIGGER tr ON t AFTER INSERT AS",
+    "errors": [
+      {
+        "message": "Expected a body but found end of input (1:38)",
+        "end": {
+          "row": 1,
+          "col": 38
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE PROC p AS EXTERNAL NAME a.b.c",
+    "errors": [
+      {
+        "message": "CLR modules are not supported yet (1:17)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE OR ALTER TABLE t (a int)",
+    "errors": [
+      {
+        "message": "Expected VIEW, PROCEDURE, FUNCTION or TRIGGER but found \"table\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ENABLE TRIGGER tr",
+    "errors": [
+      {
+        "message": "Expected ON but found end of input (1:17)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ENABLE TRIGGER dbo.tr ON DATABASE",
+    "errors": [
+      {
+        "message": "A database or server trigger's name has no schema (1:15)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE PROC p AS SELECT 'a",
+    "errors": [
+      {
+        "message": "Unterminated string (1:24)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT 1 CREATE PROC p AS SET QUOTED_IDENTIFIER OFF SELECT 1\nGO\nCREATE TABLE \"t\" (a int)",
+    "errors": [
+      {
+        "message": "CREATE PROCEDURE must be the first statement in its batch (1:9)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "batch",
+        "statements": [
+          {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "go": {
+          "span": {
+            "start": {
+              "row": 2,
+              "col": 0
+            },
+            "end": {
+              "row": 2,
+              "col": 2
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 2,
+            "col": 2
+          }
+        }
+      },
+      {
+        "kind": "batch",
+        "statements": [
+          {
+            "kind": "createTable",
+            "name": [
+              "t"
+            ],
+            "items": [
+              {
+                "kind": "column",
+                "name": "a",
+                "type": {
+                  "kind": "dataType",
+                  "name": [
+                    "int"
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 3,
+                      "col": 20
+                    },
+                    "end": {
+                      "row": 3,
+                      "col": 23
+                    }
+                  }
+                },
+                "attributes": [],
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 18
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 23
+                  }
+                }
+              }
+            ],
+            "options": [],
+            "span": {
+              "start": {
+                "row": 3,
+                "col": 0
+              },
+              "end": {
+                "row": 3,
+                "col": 24
+              }
+            }
+          }
+        ],
+        "go": null,
+        "span": {
+          "start": {
+            "row": 3,
+            "col": 0
+          },
+          "end": {
+            "row": 3,
+            "col": 24
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE PROC p @a AS SET QUOTED_IDENTIFIER OFF\nGO\nCREATE TABLE \"t\" (a int)",
+    "errors": [
+      {
+        "message": "Expected a type name but found \"set\" (1:20)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "batch",
+        "statements": [],
+        "go": {
+          "span": {
+            "start": {
+              "row": 2,
+              "col": 0
+            },
+            "end": {
+              "row": 2,
+              "col": 2
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 2,
+            "col": 2
+          }
+        }
+      },
+      {
+        "kind": "batch",
+        "statements": [
+          {
+            "kind": "createTable",
+            "name": [
+              "t"
+            ],
+            "items": [
+              {
+                "kind": "column",
+                "name": "a",
+                "type": {
+                  "kind": "dataType",
+                  "name": [
+                    "int"
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 3,
+                      "col": 20
+                    },
+                    "end": {
+                      "row": 3,
+                      "col": 23
+                    }
+                  }
+                },
+                "attributes": [],
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 18
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 23
+                  }
+                }
+              }
+            ],
+            "options": [],
+            "span": {
+              "start": {
+                "row": 3,
+                "col": 0
+              },
+              "end": {
+                "row": 3,
+                "col": 24
+              }
+            }
+          }
+        ],
+        "go": null,
+        "span": {
+          "start": {
+            "row": 3,
+            "col": 0
+          },
+          "end": {
+            "row": 3,
+            "col": 24
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "IF 1=1 CREATE PROC p AS SET QUOTED_IDENTIFIER OFF\nGO\nCREATE TABLE \"t\" (a int)",
+    "errors": [
+      {
+        "message": "CREATE PROCEDURE can't stand inside IF or BEGIN…END (1:7)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      },
+      {
+        "message": "Expected a table name but found \"t\" (3:13)",
+        "end": {
+          "row": 3,
+          "col": 16
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "batch",
+        "statements": [
+          {
+            "kind": "setOnOff",
+            "options": [
+              "QUOTED_IDENTIFIER"
+            ],
+            "on": false,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 24
+              },
+              "end": {
+                "row": 1,
+                "col": 49
+              }
+            }
+          }
+        ],
+        "go": {
+          "span": {
+            "start": {
+              "row": 2,
+              "col": 0
+            },
+            "end": {
+              "row": 2,
+              "col": 2
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 2,
+            "col": 2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "BEGIN SELECT (1 SELECT 2 END SELECT 3",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"select\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "batch",
+        "statements": [
+          {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "2",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 23
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 24
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 23
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 24
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 24
+              }
+            }
+          },
+          {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "3",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 36
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 37
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 36
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 37
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 29
+              },
+              "end": {
+                "row": 1,
+                "col": 37
+              }
+            }
+          }
+        ],
+        "go": null,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 37
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "IF 1=1 SELECT (1 ELSE SELECT 2\nSELECT 3",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"else\" (1:17)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "batch",
+        "statements": [
+          {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "2",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 29
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 30
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 29
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 30
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 22
+              },
+              "end": {
+                "row": 1,
+                "col": 30
+              }
+            }
+          },
+          {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "3",
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 2,
+                "col": 0
+              },
+              "end": {
+                "row": 2,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "go": null,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 2,
+            "col": 8
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT (1\nENABLE TRIGGER tr ON t\nSELECT 2",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"enable\" (2:0)",
+        "end": {
+          "row": 2,
+          "col": 6
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "batch",
+        "statements": [
+          {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "2",
+                  "span": {
+                    "start": {
+                      "row": 3,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 3,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 3,
+                "col": 0
+              },
+              "end": {
+                "row": 3,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "go": null,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 3,
+            "col": 8
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER TABLE t ADD ( DROP COLUMN IF EXISTS a",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"(\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      },
+      {
+        "message": "DROP COLUMN is not supported yet (1:25)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      },
+      {
+        "message": "Expected an expression but found \"exists\" (1:35)",
+        "end": {
+          "row": 1,
+          "col": 41
+        }
+      }
+    ],
+    "ast": []
   },
   {
     "source": "SELECT (1\nGO\nSELECT 2",

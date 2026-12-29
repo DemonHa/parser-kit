@@ -8,7 +8,7 @@
 
 import { describe, expect, it } from "vitest";
 import { NotPrintableError } from "../../src/shared/print/errors";
-import { createSqliteGrammar, type Expr, type Statement } from "../../src/sqlite/grammar";
+import { createSqliteGrammar, type Expr, type Stmt } from "../../src/sqlite/grammar";
 import { createSqlitePrinter } from "../../src/sqlite/print";
 import type { PragmaValue, SessionKind, SessionStmt } from "../../src/sqlite/session";
 import { familyGolden, idempotent, parsesBack, printedCoverage, WIDTHS } from "../harness/round-trip";
@@ -35,8 +35,8 @@ const KINDS = [...Object.keys(SESSION_KINDS), ...Object.keys(PRAGMA_VALUE_KINDS)
 
 const d = sqliteStatements();
 const cases = STATEMENTS.flatMap((source) => d.parse(source).map((stmt) => ({ source, stmt })));
-const parse = (text: string): Statement => createSqliteGrammar().statement.parse(text);
-const print = (s: Statement, width?: number): string => createSqlitePrinter().stmt(s, { width });
+const parse = (text: string): Stmt => createSqliteGrammar().statement.parse(text);
+const print = (s: Stmt, width?: number): string => createSqlitePrinter().stmt(s, { width });
 const session = <K extends SessionKind>(text: string, kind: K) => {
   const s = parse(text);
   expect(s.kind).toBe(kind);
@@ -146,7 +146,7 @@ describe("the SQLite session printer", () => {
   });
 
   it("refuses to print a tree no text reads back as", () => {
-    const throws = (s: object, what: string) => expect(() => print(s as Statement), what).toThrow(NotPrintableError);
+    const throws = (s: object, what: string) => expect(() => print(s as Stmt), what).toThrow(NotPrintableError);
     const pragma = session("pragma x = 1", "pragma");
     const number = (raw: string) => ({ ...pragma, value: { kind: "pragmaNumber", raw, span: pragma.span } });
     throws(number("1_000"), "a digit-separated number");

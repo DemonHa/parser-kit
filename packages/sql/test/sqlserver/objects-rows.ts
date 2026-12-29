@@ -993,6 +993,45 @@ export const T8_ROWS: readonly StmtRow[] = [
   ok("CREATE ROLE [t8_r2]", "create role: a bracketed scratch name"),
   // --- create synonym ---
   ok("CREATE SYNONYM t8_s1.sy FOR dbo.t", "create synonym: in a scratch schema", { setup: [S1] }),
+  // --- alter login ---
+  no("ALTER LOGIN t8_l1 WITH PASSWORD = 0x0200 OLD_PASSWORD = 'pw'", "alter login: OLD_PASSWORD after a hash", {
+    errors: [102],
+  }),
+  no("ALTER LOGIN t8_l1 WITH PASSWORD = 0x0200 HASHED OLD_PASSWORD = 'pw'", "alter login: OLD_PASSWORD after HASHED", {
+    errors: [102],
+  }),
+  // --- alter user ---
+  no("ALTER USER t8_u1 WITH PASSWORD = 'pw' MUST_CHANGE", "alter user: no MUST_CHANGE", { errors: [102] }),
+  no("ALTER USER t8_u1 WITH PASSWORD = 'pw' UNLOCK", "alter user: no UNLOCK", { errors: [102] }),
+  no("ALTER USER t8_u1 WITH PASSWORD = 0x0200 HASHED", "alter user: no HASHED", { errors: [102] }),
+  ok("ALTER USER t8_u1 WITH PASSWORD = 0x0200", "alter user: a hash", {
+    parseOnly: "a hash would set a known password",
+  }),
+  ok("ALTER USER t8_u1 WITH PASSWORD = 0x0200 OLD_PASSWORD = 'pw'", "alter user: a hash, then OLD_PASSWORD", {
+    parseOnly: "a hash would set a known password",
+  }),
+  // --- create user ---
+  no("CREATE USER t8_u1 WITH PASSWORD = 0x0200", "create user: no hash", { errors: [102] }),
+  no("CREATE USER t8_u1 WITH PASSWORD = 'pw' MUST_CHANGE", "create user: no MUST_CHANGE", { errors: [102] }),
+  no("CREATE USER t8_u1 WITH PASSWORD = 'pw' OLD_PASSWORD = 'pw'", "create user: no OLD_PASSWORD", { errors: [102] }),
+  // --- create type ---
+  no("CREATE TYPE t8_t AS TABLE (a int PRIMARY KEY ON [PRIMARY])", "create type: no key ON", { errors: [156] }),
+  no("CREATE TYPE t8_t AS TABLE (a int, PRIMARY KEY (a) ON [PRIMARY])", "create type: no table key ON", {
+    errors: [156],
+  }),
+  no("CREATE TYPE t8_t AS TABLE (a int UNIQUE ON [PRIMARY])", "create type: no unique ON", { errors: [156] }),
+  no("CREATE TYPE t8_t AS TABLE (a int INDEX ix ON [PRIMARY])", "create type: no column index ON", { errors: [156] }),
+  ok("CREATE TYPE t8_t AS TABLE (a int, b AS a PERSISTED)", "create type: a persisted computed column", { setup: [] }),
+  ok("CREATE TYPE t8_t AS TABLE (a int, INDEX ix (a) FILESTREAM_ON fg)", "create type: an index's FILESTREAM_ON", {
+    snapshot: "1921: a table type's index takes no FILESTREAM_ON",
+  }),
+  // --- create schema ---
+  no("IF 1 = 1 CREATE SCHEMA t8_s1", "create schema: inside IF", { errors: [156] }),
+  no("BEGIN CREATE SCHEMA t8_s1 END", "create schema: inside BEGIN…END", { errors: [156] }),
+  // --- grant ---
+  ok("IF 1 = 1 GRANT SELECT TO t8_u1", "grant: inside IF", {
+    parseOnly: "an IF, which the objects check's allowlist doesn't read",
+  }),
 ];
 
 /** Every object row: T6a's DROP rows, then T8's. */

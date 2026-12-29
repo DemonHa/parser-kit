@@ -168,7 +168,7 @@ export const printObjectStatement = (s: ObjectStmt): Doc => {
         s.name !== undefined && name(s.name),
         s.authorization !== undefined && `AUTHORIZATION ${name(s.authorization)}`,
       );
-      // Each element on a line of its own: a view's body would otherwise read the next element's words.
+      // Each element on a line of its own, as scripts lay them out (a layout choice: a blank separates them as well).
       return [head, ...s.elements.flatMap((e) => [hardline, element(e)])];
     }
     case "alterSchema":

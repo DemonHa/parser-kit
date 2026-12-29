@@ -11,7 +11,9 @@
 // - a comment inside a statement's span moves to just before the statement, on
 //   a line of its own, in source order;
 // - a `--` comment on a GO line stays on it (`GO -- c`);
-// - comments after the last GO line (no batch) end the output.
+// - comments after the last GO line (no batch) end the output;
+// - a comment inside a module's body (T6b) is part of the body's text, which is
+//   printed as written: it isn't placed again.
 //
 // Comments are copied verbatim (each line break in a block comment written as
 // an LF, a line comment without a trailing CR). One blank line is kept where
@@ -65,7 +67,12 @@ export const format = (text: string, options?: SqlserverPrintOptions, modes: rea
       text: raw.startsWith("--") ? raw.replace(/\r+$/, "") : raw.replace(/\r\n?/g, "\n"),
     });
   }
-  const comments = [...byStart.values()].sort((a, b) => a.start - b.start);
+  // Comments inside a module body are in its text already.
+  const bodies = batches.flatMap((b) =>
+    b.statements.flatMap((s) => ("body" in s && s.body.kind === "opaqueBody" ? [offset(s.body.span)] : [])),
+  );
+  const inBody = (c: Comment) => bodies.some(([from, to]) => c.start >= from && c.end <= to);
+  const comments = [...byStart.values()].filter((c) => !inBody(c)).sort((a, b) => a.start - b.start);
   let next = 0;
   const take = (before: number): Comment[] => {
     const taken: Comment[] = [];

@@ -3,8 +3,8 @@
 // RETURNING), UPDATE (OR, AS, INDEXED BY / NOT INDEXED, SET with row-value
 // items, FROM, WHERE, RETURNING), DELETE, each after an optional WITH, and
 // CREATE TRIGGER with its body steps. After SQLite 3.55's `parse.y` (3.39
-// accepted too: what either engine accepts parses). Unexported until the
-// dialect ships; grammar.ts builds it over the expression and query rules.
+// accepted too: what either engine accepts parses). grammar.ts builds it over
+// the expression and query rules.
 //
 // A trigger body step is read by the same readers in trigger mode, which
 // refuse what `trigger_cmd` refuses (DEFAULT VALUES, WITH before INSERT,

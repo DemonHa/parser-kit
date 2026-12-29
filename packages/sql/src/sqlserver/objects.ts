@@ -20,9 +20,10 @@
 //   156). ALTER SCHEMA s TRANSFER [OBJECT | TYPE | XML SCHEMA COLLECTION ::]
 //   name. DROP SCHEMA [IF EXISTS] one one-part name.
 // - CREATE TYPE name FROM type [NULL | NOT NULL] | AS TABLE (items) [WITH
-//   (options)]: a table type's items are a table's, less named constraints,
-//   foreign keys, NOT FOR REPLICATION, FILESTREAM, SPARSE, ENCRYPTED, an index's ON
-//   and a trailing comma (102 / 156). EXTERNAL NAME (CLR) croaks.
+//   (options)]: a table type's items are tables.ts's `tableTypeItems` (as
+//   DECLARE's `@t TABLE` reads them), and CREATE TYPE also refuses a key's or
+//   an index's ON and ENCRYPTED (102 / 156) and takes PERSISTED. EXTERNAL NAME
+//   (CLR) croaks.
 // - CREATE / ALTER SEQUENCE's options in any order, each once (11712); ALTER
 //   takes RESTART and no AS or START (11711, 11710), and needs one (11715).
 //   Its numbers are signed decimal literals.
@@ -445,7 +446,16 @@ const COLUMN_PERMISSIONS = new Set(["SELECT", "UPDATE", "REFERENCES", "ALL"]);
 const CLASS_WORDS = Math.max(...CLASSES.map((c) => c.split(" ").length));
 
 /** Which principal options each statement takes, and what each one's value is. */
-type ValueKind = "name" | "nameOrNull" | "string" | "password" | "binary" | "onOff" | "language" | "loginLanguage";
+type ValueKind =
+  | "name"
+  | "nameOrNull"
+  | "string"
+  | "password"
+  | "userPassword"
+  | "binary"
+  | "onOff"
+  | "language"
+  | "loginLanguage";
 const USER_OPTIONS: Readonly<Record<string, ValueKind>> = {
   default_schema: "name",
   default_language: "language",
@@ -457,7 +467,7 @@ const ALTER_USER_OPTIONS: Readonly<Record<string, ValueKind>> = {
   name: "name",
   default_schema: "nameOrNull",
   login: "name",
-  password: "password",
+  password: "userPassword",
   default_language: "language",
   allow_encrypted_value_modifications: "onOff",
 };
@@ -758,42 +768,14 @@ export const objectRules = ({ dataType, view }: ObjectDeps): ObjectRules => {
     }
     if (!eatWords(ctx, "as", "table")) expected(ctx, "FROM or AS TABLE");
     const open = ctx.position();
-    expectPunc(ctx, "(");
-    const table: TableItem[] = [];
-    do table.push(tableTypeItem(ctx, tables));
-    while (eatPunc(ctx, ","));
-    expectPunc(ctx, ")");
+    // A table type's items, as a function's RETURNS @t TABLE and DECLARE's @t TABLE read them (tables.ts).
+    const table = tables.tableTypeItems(ctx, true);
     if (!table.some((item) => item.kind === "column")) {
       // 102 on the servers: a table type needs a column that isn't computed.
       ctx.croak("A table type needs a column with a data type", open, ctx.position());
     }
     const options = tables.withList(ctx, TABLE_OPTIONS);
     return { kind: "createType", name, table, options, span: ctx.spanFrom(start) };
-  };
-
-  /** One item of a table type: a table's item, less what the servers refuse there (102 or 156). */
-  const tableTypeItem = (ctx: Ctx, tables: TableRules): TableItem => {
-    const start = ctx.position();
-    const item = tables.tableItem(ctx);
-    const refuse = (what: string): never => ctx.croak(`A table type's ${what}`, start, ctx.lastEnd());
-    const check = (c: { kind: string; name?: string; notForReplication?: true; on?: unknown }): void => {
-      if (
-        "name" in c &&
-        c.name !== undefined &&
-        c.kind !== "column" &&
-        c.kind !== "computedColumn" &&
-        c.kind !== "index"
-      )
-        refuse("constraints are unnamed");
-      if (c.kind === "foreignKey") refuse("columns take no foreign key");
-      if (c.notForReplication) refuse("columns take no NOT FOR REPLICATION");
-      if (c.kind === "filestream" || c.kind === "encrypted" || c.kind === "sparse")
-        refuse(`columns take no ${c.kind.toUpperCase()}`);
-      if (c.kind === "index" && c.on !== undefined) refuse("indexes take no ON");
-    };
-    check(item);
-    if (item.kind === "column" || item.kind === "computedColumn") for (const a of item.attributes) check(a);
-    return item;
   };
 
   // --- sequences ---
@@ -959,13 +941,31 @@ export const objectRules = ({ dataType, view }: ObjectDeps): ObjectRules => {
         const s = stringValue(ctx, "a password string");
         return { option, value: { form: "string", ...s } };
       }
-      default: {
-        // PASSWORD: a string (or a hash, with HASHED), then HASHED, MUST_CHANGE and UNLOCK, or OLD_PASSWORD.
+      case "userPassword": {
+        // ALTER USER's PASSWORD: a string or a hash (no HASHED, MUST_CHANGE or UNLOCK: 102), then OLD_PASSWORD.
         const out: PrincipalOption = { option };
         if (tok?.type === "binary") {
           ctx.next();
           out.value = { form: "binary", value: tok.value };
         } else out.value = { form: "string", ...stringValue(ctx, "a password") };
+        if (eatWord(ctx, "old_password")) {
+          expectEquals(ctx);
+          out.oldPassword = stringValue(ctx, "a password");
+        }
+        return out;
+      }
+      default: {
+        // A login's PASSWORD: a string (or a hash, with HASHED), then HASHED, MUST_CHANGE and UNLOCK, or
+        // OLD_PASSWORD after a string only (102 after a hash).
+        const out: PrincipalOption = { option };
+        if (tok?.type === "binary") {
+          ctx.next();
+          out.value = { form: "binary", value: tok.value };
+        } else out.value = { form: "string", ...stringValue(ctx, "a password") };
+        const hashed = isWord(ctx.peek(), "hashed") ? 1 : 0;
+        if (out.value.form === "binary" && isWord(ctx.peekAhead(hashed), "old_password")) {
+          return ctx.croak("OLD_PASSWORD follows a password string, not a hash");
+        }
         if (eatWord(ctx, "old_password")) {
           expectEquals(ctx);
           out.oldPassword = stringValue(ctx, "a password");

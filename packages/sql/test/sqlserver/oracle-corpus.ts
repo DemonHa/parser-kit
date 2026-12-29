@@ -16,8 +16,10 @@ import { lexFlags } from "../../src/sqlserver/modes";
 import { COMMAND_LINE } from "../../src/sqlserver/script";
 import { EXPRESSION_ROWS } from "./expression-rows";
 import { LEXER_ROWS } from "./lexer-rows";
+import { MODULE_BODY_ROWS, MODULE_ROWS } from "./module-rows";
 import { OBJECT_ROWS } from "./objects-rows";
 import { permissionRows } from "./permission-rows";
+import { PROCEDURAL_ROWS } from "./procedural-rows";
 import { QUERY_TAIL_ROWS } from "./query-tail-rows";
 import { SCRIPT_ROWS, SESSION_ROWS } from "./script-rows";
 import { SELECT_ROWS, SUBQUERY_EXPRS } from "./select-rows";
@@ -113,10 +115,12 @@ export interface CondRow extends ParsedRow {
 export interface StmtRow extends ParsedRow {
   stmt: string;
   /**
-   * For the catalog-snapshot check (table and object rows): batches run in the
-   * scratch database before the statement, never under PARSEONLY (so they
-   * aren't part of the row's golden key). `{db}` is the scratch database's name
-   * and `{path}` the server's default data path (table rows).
+   * For the checks that run rows in the scratch database (table rows' catalog
+   * snapshot; T6b's module check and ENABLE / DISABLE TRIGGER check; T8's
+   * objects check): batches run there before the statement, never under
+   * PARSEONLY (so they aren't part of the row's golden key). `{db}` is the
+   * scratch database's name and `{path}` the server's default data path (table
+   * rows).
    */
   setup?: string | string[];
   /**
@@ -299,4 +303,7 @@ export const ORACLE_ROWS: OracleRow[] = [
   ...permissionRows(),
   ...SESSION_ROWS,
   ...SCRIPT_ROWS,
+  ...MODULE_ROWS,
+  ...MODULE_BODY_ROWS,
+  ...PROCEDURAL_ROWS,
 ];

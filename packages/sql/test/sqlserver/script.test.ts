@@ -341,6 +341,95 @@ describe("the QUOTED_IDENTIFIER switch", () => {
   });
 });
 
+describe("modules in scripts (T6b)", () => {
+  it("refuses a procedure, function or trigger after a statement in its batch (111), resetting at GO", () => {
+    // oracle: modules: a procedure after a statement in its batch
+    expect(errorOf(() => parse("SELECT 1\nCREATE PROCEDURE p AS SELECT 1"))).toBe(
+      "CREATE PROCEDURE must be the first statement in its batch (2:0)",
+    );
+    // oracle: modules: a function after a statement in its batch
+    expect(errorOf(() => parse("SELECT 1\nCREATE FUNCTION f() RETURNS int AS BEGIN RETURN 1 END"))).toBe(
+      "CREATE FUNCTION must be the first statement in its batch (2:0)",
+    );
+    // oracle: modules: each module first in its batch
+    expect(
+      shape("SELECT 1\nGO\nCREATE PROC p AS SELECT 1\nGO\nCREATE TRIGGER tr ON t AFTER INSERT AS SELECT 1"),
+    ).toEqual([
+      ["select", "GO"],
+      ["createProcedure", "GO"],
+      ["createTrigger", null],
+    ]);
+  });
+
+  it("ends a body at its GO line", () => {
+    // oracle: modules: a body ends at its GO line
+    const [first] = parse("CREATE PROC p AS\nSELECT 1\nSELECT 2\nGO\nSELECT 3");
+    expect((first!.statements[0] as { body: { text: string } }).body.text).toBe("SELECT 1\nSELECT 2");
+  });
+
+  it("switches QUOTED_IDENTIFIER through IF's SET, never inside a body", () => {
+    // oracle: modules: IF reaches the switch through SET
+    expect(errorOf(() => parse('IF 1=0 SET QUOTED_IDENTIFIER OFF\nGO\nCREATE TABLE "t" (a int)'))).toMatch(/^Expected/);
+    // oracle: modules: a SET in a body switches nothing, there or after
+    expect(
+      shape('CREATE PROC p AS\nSET QUOTED_IDENTIFIER OFF\nCREATE TABLE "t" (a int)\nGO\nCREATE TABLE "t" (a int)'),
+    ).toEqual([
+      ["createProcedure", "GO"],
+      ["createTable", null],
+    ]);
+  });
+
+  it("gives a refused module one error, its body unread, as the servers do", () => {
+    // oracle: modules: a module refused for 111 switches nothing
+    expect(
+      diagnose('SELECT 1 CREATE PROC p AS SET QUOTED_IDENTIFIER OFF SELECT 1\nGO\nCREATE TABLE "t" (a int)'),
+    ).toEqual({
+      batches: [1, 1],
+      errors: ["CREATE PROCEDURE must be the first statement in its batch (1:9)"],
+    });
+    // oracle: modules: after a header's syntax error, a SET in the body switches nothing
+    expect(diagnose('CREATE PROC p @a AS SET QUOTED_IDENTIFIER OFF\nGO\nCREATE TABLE "t" (a int)').errors).toHaveLength(
+      1,
+    );
+    // oracle: modules: after a function body not starting with BEGIN, a SET switches nothing
+    expect(
+      diagnose('CREATE FUNCTION f() RETURNS int AS SELECT 1 SET QUOTED_IDENTIFIER OFF\nGO\nCREATE TABLE "t" (a int)')
+        .errors,
+    ).toHaveLength(1);
+  });
+
+  it("reads on after a module refused inside IF, or a name with a database part, as the servers do (a SET there switches)", () => {
+    // oracle: modules: after a module refused inside IF, a SET in its would-be body switches
+    expect(diagnose('IF 1=1 CREATE PROC p AS SET QUOTED_IDENTIFIER OFF\nGO\nCREATE TABLE "t" (a int)').errors).toEqual([
+      "CREATE PROCEDURE can't stand inside IF or BEGIN…END (1:7)",
+      'Expected a table name but found "t" (3:13)',
+    ]);
+    // oracle: modules: after a database part in the name, a SET in the body switches
+    expect(diagnose('CREATE PROC a.b.c AS SET QUOTED_IDENTIFIER OFF\nGO\nCREATE TABLE "t" (a int)').errors).toEqual([
+      "A module's name can't name a database (1:12)",
+      'Expected a table name but found "t" (3:13)',
+    ]);
+  });
+
+  it("recovers around blocks, IF's ELSE and ENABLE with one error for one mistake", () => {
+    expect(diagnose("BEGIN SELECT (1 SELECT 2 END SELECT 3").errors).toEqual([
+      'Expected ")" but found "select" (1:16)',
+    ]);
+    expect(diagnose("IF 1=1 SELECT (1 ELSE SELECT 2\nSELECT 3").errors).toHaveLength(1);
+    // ENABLE isn't a recovery word: recovery skips it and resyncs at the next statement word.
+    expect(diagnose("SELECT (1\nENABLE TRIGGER tr ON t\nSELECT 2")).toEqual({
+      batches: [1],
+      errors: ['Expected ")" but found "enable" (2:0)'],
+    });
+    // A stray END with no earlier error is still an error.
+    expect(diagnose("SELECT 1 END").errors).toEqual(['Expected ";" or the next statement but found "end" (1:9)']);
+  });
+
+  it("stops recovery at the IF of IF EXISTS after an earlier error, the new sync point's cost", () => {
+    expect(diagnose("ALTER TABLE t ADD ( DROP COLUMN IF EXISTS a").errors).toHaveLength(3);
+  });
+});
+
 describe("the script printer", () => {
   const printer = createSqlserverPrinter();
   const print = (text: string) => printer.script(parse(text));

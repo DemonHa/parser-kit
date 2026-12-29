@@ -180,7 +180,7 @@ const tableItem = (item: TableItem): Doc => {
   }
 };
 
-/** A table's (or a table type's) item list in parentheses. */
+/** A table's or table type's `( items )`. */
 export const items = (list: readonly TableItem[]): Doc =>
   group(["(", indent([softline, commaList(list.map(tableItem))]), softline, ")"]);
 
