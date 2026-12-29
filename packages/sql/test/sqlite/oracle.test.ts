@@ -188,7 +188,9 @@ interface Scratch {
   close(): void;
 }
 
-const openPrimary = async (): Promise<Engine & { keywords(): string[]; complete(sql: string): boolean }> => {
+const openPrimary = async (): Promise<
+  Engine & { keywords(): string[]; complete(sql: string): boolean; tail(sql: string): number | undefined }
+> => {
   const { default: init } = await import("@sqlite.org/sqlite-wasm");
   const sqlite3 = await init();
   // The oo1 API warns on every failed step; the oracle's expected run-time errors (checks 2 and 3) are its own.
@@ -316,6 +318,22 @@ const openPrimary = async (): Promise<Engine & { keywords(): string[]; complete(
     },
     keywords,
     complete: (sql) => capi.sqlite3_complete(sql) === 1,
+    // Where `sqlite3_prepare_v3` stops reading `sql` (its tail, UTF-8 bytes), when it prepares the first statement.
+    tail: (sql) => {
+      const stack = wasm.pstack.pointer;
+      const [text] = wasm.allocCString(sql, true) as [number, number];
+      try {
+        const ppStmt = wasm.pstack.allocPtr() as number;
+        const pzTail = wasm.pstack.allocPtr() as number;
+        const rc = capi.sqlite3_prepare_v3(shared.pointer!, text, -1, 0, ppStmt, pzTail);
+        const stmt = wasm.peekPtr(ppStmt);
+        if (stmt) capi.sqlite3_finalize(stmt);
+        return rc === 0 ? (wasm.peekPtr(pzTail) as number) - text : undefined;
+      } finally {
+        wasm.dealloc(text);
+        wasm.pstack.restore(stack);
+      }
+    },
     scratch: () => {
       const db = open();
       return {
@@ -425,11 +443,12 @@ const openFloor = async (): Promise<Engine> => {
 
 // --- scripts: SQLite's own split ---
 
-/** tokenize.c's whitespace (\v inside a run too) and comments, from `at`: where the next token starts. */
+/** tokenize.c's whitespace and comments, from `at`: where the next token starts. A \v counts only inside a run another whitespace character began. */
 const skipBlank = (text: string, from: number): number => {
   let at = from;
   for (;;) {
-    if (/[ \t\n\f\r\v]/.test(text[at] ?? "")) at++;
+    if (/[ \t\n\f\r]/.test(text[at] ?? "") || (text[at] === "\v" && at > from && /[ \t\n\f\r\v]/.test(text[at - 1]!)))
+      at++;
     else if (text.startsWith("--", at)) {
       const lf = text.indexOf("\n", at);
       at = lf < 0 ? text.length : lf + 1;
@@ -442,27 +461,49 @@ const skipBlank = (text: string, from: number): number => {
 
 /**
  * `text`'s statements as SQLite itself splits them, with no code of this
- * package's: from each statement's start (past whitespace and comments), the
- * first `;` where 3.55's `sqlite3_complete` calls the text complete ends it;
- * with none, the rest is the last one. Empty statements (`;`) are left out.
+ * package's. From each statement's start (past whitespace and comments),
+ * `sqlite3_prepare_v3`'s tail ends it where 3.55 prepares it; where it refuses
+ * the statement, the first `;` where 3.55's `sqlite3_complete` calls the text
+ * complete ends it, as the CLI cuts its input before preparing. With neither,
+ * the rest is the last statement (`rest`). Empty statements (`;`) are left out.
  * UTF-16 ranges, the start at the first token, the end after the `;`.
  */
-const engineSplit = (text: string, complete: (sql: string) => boolean): [number, number][] => {
-  const out: [number, number][] = [];
+const engineSplit = (
+  text: string,
+  engine: { complete(sql: string): boolean; tail(sql: string): number | undefined },
+): { range: [number, number]; rest?: true }[] => {
+  const out: { range: [number, number]; rest?: true }[] = [];
   let start = skipBlank(text, 0);
   while (start < text.length) {
-    let end = -1;
-    for (let k = text.indexOf(";", start); k >= 0; k = text.indexOf(";", k + 1)) {
-      if (complete(text.slice(start, k + 1))) {
-        end = k + 1;
-        break;
+    const rest = text.slice(start);
+    const tail = engine.tail(rest);
+    let end = tail === undefined ? -1 : start + Buffer.from(rest).subarray(0, tail).toString().length;
+    if (end <= start) {
+      end = -1;
+      for (let k = text.indexOf(";", start); k >= 0; k = text.indexOf(";", k + 1)) {
+        if (engine.complete(text.slice(start, k + 1))) {
+          end = k + 1;
+          break;
+        }
       }
     }
     if (end < 0) {
-      out.push([start, text.trimEnd().length]);
+      out.push({ range: [start, text.length], rest: true });
       break;
     }
-    if (end > start + 1) out.push([start, end]);
+    // prepare's tail stops after the statement's `;` or, for the last one, at the end of the text.
+    const statement = text.slice(start, end);
+    if (/[^\s;]/.test(statement.replace(/--[^\n]*(\n|$)|\/\*[\s\S]*?(\*\/|$)/g, ""))) {
+      // prepare skips empty statements before one: the statement starts at its first token.
+      let first = start;
+      while (text[first] === ";") first = skipBlank(text, first + 1);
+      const trimmed = statement.endsWith(";") ? end : start + statement.trimEnd().length;
+      out.push(
+        statement.endsWith(";") || tail !== undefined
+          ? { range: [first, trimmed] }
+          : { range: [first, trimmed], rest: true },
+      );
+    }
     start = skipBlank(text, end);
   }
   return out;
@@ -542,15 +583,18 @@ describe.skipIf(!enabled)("the SQLite engine oracle", () => {
         seen.add(key);
         if ("dump" in row) {
           const text = dumpText(row.dump);
-          const split = engineSplit(text, primary.complete).map((range) => ({ range: byteRange(text, range) }));
+          const split = engineSplit(text, primary).map(({ range, rest }) => ({
+            range: byteRange(text, range),
+            ...(rest && { rest }),
+          }));
           splits.push({ kind: "dump", sql: row.dump, split });
           continue;
         }
         const text = row.script;
         const split: SplitStatement[] = [];
-        for (const range of engineSplit(text, primary.complete)) {
+        for (const { range, rest } of engineSplit(text, primary)) {
           const statement = text.slice(...range);
-          const one: SplitStatement = { range: byteRange(text, range) };
+          const one: SplitStatement = { range: byteRange(text, range), ...(rest && { rest }) };
           for (const engine of [primary, floor] as Engine[]) {
             const { offset, ...answer } = engine.ask(statement, statementKind(statement) === "pragma");
             let status: Status = "accepted";

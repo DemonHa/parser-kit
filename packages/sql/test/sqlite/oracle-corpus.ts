@@ -24,9 +24,11 @@
 //
 // Two more kinds (L8), outside ORACLE_ROWS, whose entries go after every
 // other in the golden:
-// - `script`: several statements (script-rows.ts), split by 3.55's own
-//   `sqlite3_complete` and prepared statement by statement on both engines,
-//   with `sqlite3_complete` for every prefix that ends at a `;`;
+// - `script`: several statements (script-rows.ts), split by 3.55 itself
+//   (`sqlite3_prepare_v3`'s tail, or where it refuses a statement, the first
+//   `;` `sqlite3_complete` completes it at) and prepared statement by
+//   statement on both engines, with `sqlite3_complete` for every prefix that
+//   ends at a `;`;
 // - `dump`: a dump fixture (fixtures/dump/), by file name: its statements as
 //   the same split finds them, ranges only (oracle.test.ts runs the dumps
 //   themselves).
@@ -100,9 +102,11 @@ export interface GoldenEntry {
   "3.39": Answer;
 }
 
-/** One statement of a `script` or `dump` entry: its UTF-8 byte range (first token to the end of its `;`, or of the text), and for a script each engine's answer to it alone. */
+/** One statement of a `script` or `dump` entry: its UTF-8 byte range (first token to the end of its `;`, or of its last text), and for a script each engine's answer to it alone. */
 export interface SplitStatement {
   range: [number, number];
+  /** The incomplete rest of the text: no `;` ended it, and the engine didn't prepare it. */
+  rest?: true;
   "3.55"?: Answer;
   "3.39"?: Answer;
 }

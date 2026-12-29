@@ -23,8 +23,8 @@
 // (each line break in a block comment written as an LF; a `--` comment's or a
 // `#` line's trailing CRs dropped), so no comment is lost or changed. Every
 // comment ends up outside any statement and is followed by a line break, so it
-// can't run into the SQL around it (but an unterminated block comment, which
-// runs to the end of the script, so the output ends without a line break); a `#` line, which starts its row, always
+// can't run into the SQL around it, except an unterminated block comment,
+// which runs to the end, so the output then ends without a line break; a `#` line, which starts its row, always
 // stands on a line of its own at column 0, where the CLI drops it again. One
 // blank line is kept where the source had at least one between two units.
 import { createInputStream, type Position, type Span } from "@parser-kit/core";

@@ -136,7 +136,7 @@ describe("SQLite DML and triggers, generated", () => {
 describe("SQLite scripts, generated", () => {
   const d = sqliteScripts();
   // Each case parses a script of up to four statements and formats it twice: capped at 50 runs, well under
-  // vitest's 5 s on CI's slowest runner (harness/property.ts's rule).
+  // vitest's 5 s on CI's slowest runner (harness/property.ts's rule): 0.7 s on Node 22 locally.
   it(
     "R1: reads every generated item, formats it idempotently keeping every comment, and ends each statement where SQLite does",
     () => {
@@ -151,7 +151,8 @@ describe("SQLite scripts, generated", () => {
             if (found !== undefined) throw new Error(found);
           }
         }),
-        run(50),
+        // harness/property.ts's `run` is typed for string arbitraries; its fields (seed, numRuns) fit any.
+        run(50) as unknown as fc.Parameters<[{ text: string; items: number; statements: number }]>,
       );
     },
     TIMEOUT,

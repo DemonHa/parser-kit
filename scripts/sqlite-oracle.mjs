@@ -27,13 +27,16 @@
 //   node scripts/sqlite-oracle.mjs --dumps
 //       The fallback for a machine without the sqlite3 CLI: runs each source in
 //       packages/sql/test/sqlite/fixtures/dump/sources/ on a fresh 3.55 database
-//       and writes its dump (sqlite-dump.mjs) beside it. The committed dumps are
-//       the real CLI's (that folder's README), and oracle.test.ts holds this
+//       and writes its dump (sqlite-dump.mjs) to fixtures/dump/<name>.sql.
+//       The committed dumps are the real CLI's (that folder's README), and
+//       oracle.test.ts holds this
 //       script's output to them byte for byte, so a regeneration this way must
 //       change nothing unless a source changed, and its PR says it was made so.
 //
-// The last two read a JSON file and nothing else: oracle-runner.test.ts runs
-// them under `pnpm test` on Node 18 and 20, where the engines can't load. So
+// --snapshot-only-failure and --tests-ran read a JSON file and nothing else:
+// oracle-runner.test.ts runs them under `pnpm test` on Node 18 and 20, where the
+// engines can't load. --dumps refuses a bad argument before it checks Node or
+// loads an engine, so the runner test checks that part on every Node too. So
 // this file imports only `node:` modules at the top, and loads the engines
 // (devDependencies of packages/sql) only in the modes that check them.
 

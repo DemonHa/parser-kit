@@ -136,6 +136,22 @@ describe("scanScript: the CLI's lines and the statement ends", () => {
     expect(cliLines("select 1;\n/* a\n*/ \v\n.print DOT\n")).toEqual([".print DOT"]); // probed (3.55 CLI)
   });
 
+  it("strips a line's leading whitespace, \\v included, where the buffer is empty, as the CLI does", () => {
+    // probed (3.55 CLI): the trigger is seen, so `.print X` inside its body is SQL (near ".": syntax error).
+    expect(
+      cliLines(
+        "create table x(a);\n \vcreate trigger t after insert on x begin select 1;\n.print X\nselect 2; end;\n.print DOT\n",
+      ),
+    ).toEqual([".print DOT"]);
+    expect(cliLines(" \vcreate trigger t after insert on x begin select 1;\n# note\nselect 2; end;")).toEqual([]);
+    // Not where the buffer holds a statement: there `\v` is "other". probed (3.55 CLI): `.print X` runs.
+    expect(
+      cliLines(
+        "create table x(a);\nselect 0; \vcreate trigger t after insert on x begin select 1;\n.print X\nselect 2; end;\n",
+      ),
+    ).toEqual([".print X"]);
+  });
+
   it("reads `go` and `/` lines as SQL: the stock CLI has no legacy terminators", () => {
     expect(cliLines("select 1\ngo\n.print X\n")).toEqual([]); // probed (3.55 CLI): near ".": syntax error
     expect(scanScript("select 1\n/\n").ends).toEqual([]); // probed (3.55 CLI): incomplete input
@@ -270,6 +286,13 @@ describe("diagnoseScript (the script root's recovery)", () => {
       errors: ['unrecognized token: "^" (2:7)'],
     });
     expect(diagnose("^; select 2;")).toEqual({ items: ["select"], errors: ['unrecognized token: "^" (1:0)'] });
+  });
+
+  it("resumes after a trigger's END after a line's leading \\v", () => {
+    expect(
+      diagnose("select 0;\n \vcreate trigger t after insert on x begin select 1 from;\nselect 2; end;\nselect 3;")
+        .items,
+    ).toEqual(["select", "select"]);
   });
 
   it("stops skipping at a dot-command", () => {

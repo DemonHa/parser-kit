@@ -823,12 +823,17 @@ internals and grammar-authoring gotchas.
     text). **Scripts (L8):** `script` rows (`script-rows.ts`) and `dump` rows
     (each fixture by file name) sit outside `ORACLE_ROWS`, with their entries
     after every other in `acceptance.golden.json`: the oracle splits each text
-    with 3.55's own `sqlite3_complete` (from each statement's start, the first
-    `;` that completes it) and records each statement's UTF-8 range (first
+    with 3.55 itself (from each statement's start, `sqlite3_prepare_v3`'s tail,
+    or where it refuses the statement, the first `;` that `sqlite3_complete`
+    completes it at, as the CLI cuts its input before preparing; a rest no `;`
+    ends is marked `rest`) and records each statement's UTF-8 range (first
     token to the end of its `;`), for a script each statement's answers on
     both engines and `sqlite3_complete` for every prefix ending at a `;`;
     `acceptance.test.ts` holds `complete`, `scanScript` and the `script` root to
-    them, and `dump-corpus.test.ts` the dumps. The oracle also holds
+    them (`scanScript`'s ends at `;` tokens: complete.c also ends one at a `;`
+    inside a TCL parameter's `$a(;)`, which prepare reads as one token), and
+    `dump-corpus.test.ts` the dumps. `readAll`'s trigger-END rule is held to
+    `scanScript` on every `stmt` and `script` row (`oracle-classes.test.ts`). The oracle also holds
     `scripts/sqlite-dump.mjs` (shell.c's `.dump`, with no engine import) to
     every committed dump byte for byte, runs each dump on a fresh database
     (DEFENSIVE off) and checks it dumps to itself, and runs its formatted text

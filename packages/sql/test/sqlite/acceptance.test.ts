@@ -539,18 +539,39 @@ describe("the SQLite statement grammar (DDL and queries) against the engines", (
   });
 });
 
-// L8: the `script` rows, split by SQLite 3.55's own `sqlite3_complete` and
+// L8: the `script` rows, split by SQLite 3.55 itself (prepare's tail, else `sqlite3_complete`) and
 // prepared statement by statement (oracle.test.ts), against `complete`,
 // `scanScript` and the `script` root.
 describe("SQLite scripts against the engines", () => {
   const scripts = SPLIT_ROWS.flatMap((row) => ("script" in row ? [row] : []));
   const entryFor = (row: (typeof scripts)[number]) => SPLITS.get(splitKey(row))!;
   const utf8 = (text: string, index: number) => Buffer.byteLength(text.slice(0, index));
-  /** The statement ends `scanScript` finds, as UTF-8 byte offsets after each `;`, empty statements left out. */
+  /**
+   * The statement ends `scanScript` finds at a `;` token (complete.c also ends one at a `;` inside a token, a
+   * TCL parameter's `$a(;)`, where the script root never resumes), as UTF-8 byte offsets after each `;`,
+   * empty statements left out.
+   */
   const scanEnds = (text: string): number[] => {
     const out: number[] = [];
+    const semicolons = new Set<number>();
+    const lines = [0];
+    for (let i = text.indexOf("\n"); i !== -1; i = text.indexOf("\n", i + 1)) lines.push(i + 1);
+    const stream = createSqliteLexer().lexer.tokenize(createInputStream(text));
+    for (;;) {
+      let token: ReturnType<typeof stream.next>;
+      try {
+        token = stream.next();
+      } catch {
+        // A tokenizer error: the lexer consumed the bad character, so reading goes on after it.
+        continue;
+      }
+      if (token === null) break;
+      if (token.type === "punc" && token.value === ";") {
+        semicolons.add(lines[token.position.end.row - 1]! + token.position.end.col);
+      }
+    }
     let previous = 0;
-    for (const end of scanScript(text).ends) {
+    for (const end of scanScript(text).ends.filter((end) => semicolons.has(end))) {
       const statement = text
         .slice(previous, end - 1)
         .replace(/--[^\n]*(\n|$)|\/\*[\s\S]*?(\*\/|$)/g, " ")
@@ -563,7 +584,7 @@ describe("SQLite scripts against the engines", () => {
   const parsedBy = (answer: Answer | undefined) => answer !== undefined && parsed(answer.status);
 
   it("has rows, each with its split and its completeness answers", () => {
-    expect(scripts.length).toBeGreaterThan(50);
+    expect(scripts.length).toBeGreaterThan(90);
     for (const row of scripts) {
       const entry = entryFor(row);
       expect(entry.complete?.length, row.note).toBe((row.script.match(/;/g) ?? []).length + 1);
@@ -589,12 +610,10 @@ describe("SQLite scripts against the engines", () => {
   it("ends statements where the engine's split does (scanScript)", () => {
     const differences: string[] = [];
     for (const row of scripts) {
-      const { split, complete: answers } = entryFor(row);
-      // The split's last statement is the incomplete rest when no `;` completed it: then it ends the text, which
-      // sqlite3_complete calls incomplete, and its last `;` (if any) ends nothing.
-      const tail = Buffer.byteLength(row.script.trimEnd());
+      const { split } = entryFor(row);
+      // The incomplete rest (no `;` ended it) ends no statement, whatever its last character.
       const engine = split
-        .filter(({ range: [, end] }, i) => !(i === split.length - 1 && end === tail && answers!.at(-1) === false))
+        .filter(({ rest }) => rest === undefined)
         .filter(
           ({ range: [, end] }) =>
             Buffer.from(row.script)
@@ -638,7 +657,13 @@ describe("SQLite scripts against the engines", () => {
       failing += refused.filter(Boolean).length;
       // Each error belongs to the statement whose range holds it (the last one starting at or before it).
       const at = errors.map((error) => byteOffset(row.script, error.start));
-      const owner = at.map((offset) => split.findLastIndex(({ range: [start] }) => start <= offset));
+      const owner = at.map((offset) => {
+        let found = -1;
+        split.forEach(({ range: [start] }, i) => {
+          if (start <= offset) found = i;
+        });
+        return found;
+      });
       const expected = refused.flatMap((no, i) => (no ? [i] : []));
       if (JSON.stringify(owner) !== JSON.stringify(expected)) {
         differences.push(

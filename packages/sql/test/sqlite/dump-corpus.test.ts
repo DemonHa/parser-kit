@@ -1,7 +1,7 @@
 // The dump fixtures (fixtures/dump/: the real sqlite3 3.55 CLI's `.dump` of
 // each source in fixtures/dump/sources/), checked as PostgreSQL's pg_dump
 // corpus is (pg-dump-corpus.test.ts), with no engine: every file parses whole
-// as a script; its statements are the ones SQLite's own `sqlite3_complete`
+// as a script; its statements are the ones SQLite 3.55's own
 // split finds (recorded by the oracle in acceptance.golden.json), starting and
 // ending where that split says; and every statement prints, parses back to the
 // same tree and prints the same again at each width. No statement fails: a
@@ -33,7 +33,7 @@ const offsetOf = (text: string, { row, col }: { row: number; col: number }) => {
 };
 
 describe("the SQLite dump fixtures", () => {
-  it("are at least four files, each with the engine's split recorded", () => {
+  it("are the four files, each with the engine's split recorded", () => {
     expect(DUMP_ROWS.map((row) => row.dump)).toEqual(["chinook.sql", "fts.sql", "orm.sql", "triggers.sql"]);
     for (const row of DUMP_ROWS) {
       expect(golden.has(rowKey("dump", row.dump)), `${row.dump}: regenerate with \`pnpm oracle:sqlite --update\``).toBe(

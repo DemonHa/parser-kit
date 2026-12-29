@@ -102,8 +102,6 @@ export interface ScriptScan {
   lines: CliLine[];
   /** The UTF-16 offset right after each `;` that ends a statement, as `sqlite3_complete` ends one, in order. */
   ends: number[];
-  /** Whether `sqlite3_complete` would call the text (CLI lines left out) complete. */
-  complete: boolean;
 }
 
 /**
@@ -113,7 +111,7 @@ export interface ScriptScan {
  * character makes the line the CLI's, and the machine skips it, as the CLI
  * never passes it to SQLite.
  */
-const scan = (text: string, cli: boolean): ScriptScan => {
+const scan = (text: string, cli: boolean): ScriptScan & { complete: boolean } => {
   const lines: CliLine[] = [];
   const ends: number[] = [];
   let state = State.Nothing;
@@ -143,6 +141,16 @@ const scan = (text: string, cli: boolean): ScriptScan => {
         i = lf + 1;
         row++;
         continue;
+      }
+      // Into an empty buffer the CLI copies a line without its leading
+      // whitespace (isspace: \v too), so a \v there is no "other".
+      if (state === State.Nothing) {
+        let j = i;
+        while (j < n && /[ \t\v\f\r]/.test(text[j]!)) j++;
+        if (j > i) {
+          i = j;
+          continue;
+        }
       }
     }
     let token: number;
@@ -236,7 +244,10 @@ export const complete = (text: string): boolean => scan(text, false).complete;
  * Reads `text` as the sqlite3 CLI does: its dot-command and `#` lines, and
  * where its statements end, by `sqlite3_complete`'s machine (see above).
  */
-export const scanScript = (text: string): ScriptScan => scan(text, true);
+export const scanScript = (text: string): ScriptScan => {
+  const { lines, ends } = scan(text, true);
+  return { lines, ends };
+};
 
 /** A CLI dot-command in a script, kept as written: SQLite never sees it. */
 export interface DotCommand {
