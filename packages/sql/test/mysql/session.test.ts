@@ -119,6 +119,11 @@ describe("SET", () => {
     fails("SET a.b.c = 1", /Expected "=" or ":="/);
     // oracle: set: @@ a scope word first of two after a scope
     fails("SET @@global.local.x = 1", /Expected a variable name/);
+    // oracle: set: @@ a space before the scope's dot
+    expect(tree("SET @@session . autocommit = 1")).toMatchObject({
+      items: [{ target: sys(["autocommit"], { at: true, scope: "session" }) }],
+    });
+    expect(tree("SET @@sql_mode .x = 1")).toMatchObject({ items: [{ target: sys(["sql_mode", "x"], { at: true }) }] });
     expect(tree("SET @@persist.x = 1, @@`persist`.x = 2")).toMatchObject({
       items: [{ target: sys(["x"], { at: true, scope: "persist" }) }, { target: sys(["persist", "x"], { at: true }) }],
     });

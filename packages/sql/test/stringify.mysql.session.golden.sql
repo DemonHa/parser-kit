@@ -181,6 +181,18 @@ SET @@x.y = 1;
 -- SET @@`x`.`y` = 1
 SET @@x.y = 1;
 
+-- SET @@global .sql_mode = 'a'
+SET @@global.sql_mode = 'a';
+
+-- SET @@session . autocommit = 1
+SET @@session.autocommit = 1;
+
+-- SET @@sql_mode .x = 1
+SET @@sql_mode.x = 1;
+
+-- SET @@`x` .y = 1
+SET @@x.y = 1;
+
 -- SET @@`a-b`.`1` = 1
 SET @@`a-b`.`1` = 1;
 

@@ -116,7 +116,8 @@ export interface SysVarPart {
  * A `@@` system variable at the cursor (a `sysvar` or `qsysvar` token), as MySQL reads it: an
  * optional scope, then one or two name parts (`@@x`, `@@global.x`, `@@x.y`, `` @@global.`a`.b ``).
  * A bare scope word first is the scope; a name backticked right after `@@` never is. After a dot
- * the next part may be a separate token (`` @@global.`x` ``, `@@global. x`). GLOBAL, SESSION and
+ * the next part may be a separate token (`` @@global.`x` ``, `@@global. x`), and the dot too
+ * (`@@global .x`, `@@x .y`). GLOBAL, SESSION and
  * LOCAL are never the first of two parts, and a scope alone names nothing (`@@global`). SET
  * (`set`) takes all five scopes; an expression only GLOBAL, SESSION and LOCAL.
  */
@@ -135,6 +136,11 @@ export const readSysVarParts = (ctx: Ctx, set: boolean): { scope?: SysVarScope; 
     open = segments.length > 1 && segments.at(-1) === "";
     if (open) segments.pop();
     if (segments.some((segment) => segment === "")) fail();
+    // A dot after the token, spaced (`@@global .x`), continues the name as the token's own dot does.
+    if (!open && isPunc(ctx.peek(), ".")) {
+      ctx.next();
+      open = true;
+    }
     if (scopes.has(segments[0]!.toLowerCase())) {
       // A scope alone names nothing: `@@global` is a syntax error.
       if (segments.length === 1 && !open) return fail();
@@ -142,10 +148,11 @@ export const readSysVarParts = (ctx: Ctx, set: boolean): { scope?: SysVarScope; 
     }
     for (const segment of segments) parts.push({ name: segment });
   }
-  // A part after a dot: the token's own trailing dot, or a `.` after a backticked part.
+  // A part after a dot: the token's own trailing dot, or a `.` token after a part (spaced or after a
+  // backticked one); more parts than two are refused below.
   for (;;) {
     if (!open) {
-      if (!parts.at(-1)?.quoted || !isPunc(ctx.peek(), ".")) break;
+      if (!isPunc(ctx.peek(), ".")) break;
       ctx.next();
     }
     const next = ctx.peek();

@@ -3364,6 +3364,80 @@
   },
   {
     "kind": "expr",
+    "sql": "SELECT 0, @@global .sql_mode AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? , @@GLOBAL . `sql_mode` AS `v`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? , @@GLOBAL . `sql_mode` AS `v`"
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0, @@sql_mode .x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1193
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1193
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0, @@`x` .y AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1193
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1193
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0, @@global .local .x AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "expr",
     "sql": "SELECT 0, @@global.global AS v",
     "modes": [
       "DEFAULT"
@@ -73139,6 +73213,99 @@
       "DEFAULT": {
         "status": "invalid",
         "errno": 1193
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SET @@global .sql_mode = 'a'",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SET @@GLOBAL . `sql_mode` = ?"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SET @@GLOBAL . `sql_mode` = ?"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SET @@session . autocommit = 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SET @@SESSION . `autocommit` = ?"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SET @@SESSION . `autocommit` = ?"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SET @@sql_mode .x = 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1193
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1193
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SET @@`x` .y = 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1193
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1193
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SET @@x .y .z = 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
       }
     }
   },

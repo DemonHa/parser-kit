@@ -5465,6 +5465,64 @@
     ]
   },
   {
+    "source": "@@global .sql_mode",
+    "ast": [
+      {
+        "kind": "sysVar",
+        "scope": "global",
+        "name": "sql_mode",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 18
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "@@sql_mode .x",
+    "ast": [
+      {
+        "kind": "sysVar",
+        "name": "sql_mode.x",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 13
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "@@`x` .y",
+    "ast": [
+      {
+        "kind": "sysVar",
+        "name": "x.y",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 8
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "@@global.global",
     "ast": [
       {
@@ -171792,6 +171850,266 @@
           "end": {
             "row": 1,
             "col": 17
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET @@global .sql_mode = 'a'",
+    "ast": [
+      {
+        "kind": "set",
+        "items": [
+          {
+            "kind": "setVariable",
+            "target": {
+              "kind": "systemVariable",
+              "at": true,
+              "scope": "global",
+              "name": [
+                "sql_mode"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 4
+                },
+                "end": {
+                  "row": 1,
+                  "col": 22
+                }
+              }
+            },
+            "value": {
+              "kind": "string",
+              "value": "a",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 25
+                },
+                "end": {
+                  "row": 1,
+                  "col": 28
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 4
+              },
+              "end": {
+                "row": 1,
+                "col": 28
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 28
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET @@session . autocommit = 1",
+    "ast": [
+      {
+        "kind": "set",
+        "items": [
+          {
+            "kind": "setVariable",
+            "target": {
+              "kind": "systemVariable",
+              "at": true,
+              "scope": "session",
+              "name": [
+                "autocommit"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 4
+                },
+                "end": {
+                  "row": 1,
+                  "col": 26
+                }
+              }
+            },
+            "value": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 29
+                },
+                "end": {
+                  "row": 1,
+                  "col": 30
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 4
+              },
+              "end": {
+                "row": 1,
+                "col": 30
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 30
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET @@sql_mode .x = 1",
+    "ast": [
+      {
+        "kind": "set",
+        "items": [
+          {
+            "kind": "setVariable",
+            "target": {
+              "kind": "systemVariable",
+              "at": true,
+              "name": [
+                "sql_mode",
+                "x"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 4
+                },
+                "end": {
+                  "row": 1,
+                  "col": 17
+                }
+              }
+            },
+            "value": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 20
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 4
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 21
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET @@`x` .y = 1",
+    "ast": [
+      {
+        "kind": "set",
+        "items": [
+          {
+            "kind": "setVariable",
+            "target": {
+              "kind": "systemVariable",
+              "at": true,
+              "name": [
+                "x",
+                "y"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 4
+                },
+                "end": {
+                  "row": 1,
+                  "col": 12
+                }
+              }
+            },
+            "value": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 15
+                },
+                "end": {
+                  "row": 1,
+                  "col": 16
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 4
+              },
+              "end": {
+                "row": 1,
+                "col": 16
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 16
           }
         }
       }

@@ -297,6 +297,12 @@ describe("names, variables and parameters", () => {
     expect(tree("@@global.`a.b`")).toEqual(sys("a.b", "global"));
     expect(tree("@@`x`.y")).toEqual(sys("x.y"));
     expect(tree("@@global. sql_mode")).toEqual(sys("sql_mode", "global"));
+    // A space before the dot too, after a scope or a bare part.
+    // oracle: variables: a space before the scope's dot
+    expect(tree("@@global .sql_mode")).toEqual(sys("sql_mode", "global"));
+    // oracle: check: unknown variable (1193): variables: a space before a component's dot
+    expect(tree("@@sql_mode .x")).toEqual(sys("sql_mode.x"));
+    fails("@@global .local .x", /Expected a variable name/);
     // At most two parts after the scope, and GLOBAL, SESSION or LOCAL never first of two.
     // oracle: variables: a scope word first of two parts after a scope
     fails("@@global.local.x", /Expected a variable name/);
