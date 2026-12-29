@@ -1162,6 +1162,53 @@ export const TABLE_ROWS: (StmtRow | SqlRow)[] = [
     modes: BOTH,
   }),
 
+  // --- review round 7: index option values ---
+  no("CREATE INDEX i ON t (a) WITH (PAD_INDEX = FOO)", "options: PAD_INDEX takes ON or OFF", { errors: [102] }),
+  no("CREATE INDEX i ON t (a) WITH (PAD_INDEX = PAGE)", "options: PAD_INDEX = PAGE", { errors: [102] }),
+  no("CREATE INDEX i ON t (a) WITH (PAD_INDEX = NULL)", "options: PAD_INDEX = NULL", { errors: [156] }),
+  no("CREATE INDEX i ON t (a) WITH (ONLINE = FOO)", "options: ONLINE takes ON or OFF", { errors: [102] }),
+  no("CREATE INDEX i ON t (a) WITH (DATA_COMPRESSION = FOO)", "options: an index's DATA_COMPRESSION takes its words", {
+    errors: [102],
+  }),
+  no("CREATE INDEX i ON t (a) WITH (FILLFACTOR = ON)", "options: FILLFACTOR takes a number", { errors: [156] }),
+  no("CREATE INDEX i ON t (a) WITH (DATA_COMPRESSION = ON)", "options: DATA_COMPRESSION = ON", { errors: [156] }),
+  no("CREATE TABLE t (a int PRIMARY KEY WITH (PAD_INDEX = NULL))", "options: a key's PAD_INDEX = NULL", {
+    errors: [156],
+  }),
+  no(
+    "ALTER TABLE t ADD CONSTRAINT p PRIMARY KEY (a) WITH (PAD_INDEX = FOO)",
+    "options: ADD a key with PAD_INDEX = FOO",
+    {
+      errors: [102],
+    },
+  ),
+  check("CREATE INDEX i ON t (a) WITH (FOO = ON)", "options: an unknown index option with ON (155)", { errors: [155] }),
+  no("CREATE INDEX i ON t (a) WITH (FOO = BAR)", "options: an unknown index option with a word", {
+    errors: [155, 102],
+  }),
+  check(
+    "CREATE TABLE t (a int) WITH (SYSTEM_VERSIONING = ON (HISTORY_TABLE = .h))",
+    "options: a history table with an empty leading part (13539)",
+    {
+      snapshot: "13539: SYSTEM_VERSIONING needs a period",
+    },
+  ),
+  ok(
+    "CREATE TABLE t (a int) WITH (LEDGER = ON (LEDGER_VIEW = .v, APPEND_ONLY = ON))",
+    "options: a ledger view with an empty leading part (2022)",
+    {
+      only: "2022",
+      errors2019: [102],
+    },
+  ),
+  no(
+    "CREATE TABLE t (a int ENCRYPTED WITH (COLUMN_ENCRYPTION_KEY = .k, ENCRYPTION_TYPE = DETERMINISTIC, ALGORITHM = 'x'))",
+    "options: a column encryption key with a leading dot",
+    {
+      errors: [102],
+    },
+  ),
+
   // --- CREATE INDEX ---
   ok("CREATE INDEX ix ON t (a)", "create index: a plain index", { setup: T }),
   ok(

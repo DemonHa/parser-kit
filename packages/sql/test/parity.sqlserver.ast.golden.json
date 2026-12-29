@@ -45621,6 +45621,259 @@
     ]
   },
   {
+    "source": "CREATE INDEX i ON t (a) WITH (FOO = ON)",
+    "ast": [
+      {
+        "kind": "createIndex",
+        "name": "i",
+        "table": [
+          "t"
+        ],
+        "columns": [
+          {
+            "name": "a"
+          }
+        ],
+        "options": [
+          {
+            "kind": "option",
+            "name": "FOO",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 30
+              },
+              "end": {
+                "row": 1,
+                "col": 38
+              }
+            },
+            "value": {
+              "word": "ON"
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 39
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a int) WITH (SYSTEM_VERSIONING = ON (HISTORY_TABLE = .h))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "type": {
+              "kind": "dataType",
+              "name": [
+                "int"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "options": [
+          {
+            "kind": "option",
+            "name": "SYSTEM_VERSIONING",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 29
+              },
+              "end": {
+                "row": 1,
+                "col": 72
+              }
+            },
+            "value": {
+              "word": "ON"
+            },
+            "options": [
+              {
+                "kind": "option",
+                "name": "HISTORY_TABLE",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 53
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 71
+                  }
+                },
+                "value": {
+                  "name": [
+                    "",
+                    "h"
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 73
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a int) WITH (LEDGER = ON (LEDGER_VIEW = .v, APPEND_ONLY = ON))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "type": {
+              "kind": "dataType",
+              "name": [
+                "int"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "options": [
+          {
+            "kind": "option",
+            "name": "LEDGER",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 29
+              },
+              "end": {
+                "row": 1,
+                "col": 77
+              }
+            },
+            "value": {
+              "word": "ON"
+            },
+            "options": [
+              {
+                "kind": "option",
+                "name": "LEDGER_VIEW",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 42
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 58
+                  }
+                },
+                "value": {
+                  "name": [
+                    "",
+                    "v"
+                  ]
+                }
+              },
+              {
+                "kind": "option",
+                "name": "APPEND_ONLY",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 60
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 76
+                  }
+                },
+                "value": {
+                  "word": "ON"
+                }
+              }
+            ]
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 78
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "CREATE INDEX ix ON t (a)",
     "ast": [
       {

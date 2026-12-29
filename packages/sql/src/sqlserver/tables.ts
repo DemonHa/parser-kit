@@ -23,8 +23,9 @@
 // - CREATE TABLE's options, and ALTER TABLE's SET, CHANGE_TRACKING, ALTER
 //   COLUMN and DROP options, and a column's ENCRYPTED options, are fixed lists
 //   (an unknown name is 102; REMOTE_DATA_ARCHIVE, Stretch Database, is refused
-//   as not supported yet); index and key options are read by shape, and the
-//   servers check their names (155).
+//   as not supported yet); an index or key option the servers know takes its
+//   own values (INDEX_OPTIONS), and an unknown name takes ON, OFF or a number,
+//   the servers checking the name (155).
 // - The legacy `WITH FILLFACTOR = n, PAD_INDEX` index options fold to the
 //   parenthesised list, a bare option name to `= ON`.
 
@@ -418,8 +419,33 @@ const ACTIONS: readonly [string[], ReferenceAction["action"]][] = [
   [["set", "default"], "set default"],
 ];
 
-/** The index options that take a minus sign (the servers then check the value: 129, 304); others refuse it (102). */
-const SIGNED_INDEX_OPTIONS: ReadonlySet<string> = new Set(["fillfactor", "maxdop"]);
+/**
+ * The index and key options the servers know, with the values their grammar
+ * takes for each (another value is 102 or 156). An unknown name takes ON, OFF
+ * or a number, and the servers check the name (155). FILLFACTOR and MAXDOP
+ * take a minus sign (129, 304: checks); the others refuse one (102).
+ */
+const INDEX_ON_OFF: OptionSpec = { words: ON_OFF };
+const INDEX_OPTIONS: Readonly<Record<string, OptionSpec>> = {
+  pad_index: INDEX_ON_OFF,
+  sort_in_tempdb: INDEX_ON_OFF,
+  ignore_dup_key: INDEX_ON_OFF,
+  statistics_norecompute: INDEX_ON_OFF,
+  statistics_incremental: INDEX_ON_OFF,
+  drop_existing: INDEX_ON_OFF,
+  resumable: INDEX_ON_OFF,
+  allow_row_locks: INDEX_ON_OFF,
+  allow_page_locks: INDEX_ON_OFF,
+  optimize_for_sequential_key: INDEX_ON_OFF,
+  online: { words: ON_OFF, nested: "online" },
+  data_compression: { words: ["none", "row", "page", "columnstore", "columnstore_archive"], partitions: true },
+  xml_compression: { words: ON_OFF, partitions: true },
+  fillfactor: { number: true },
+  maxdop: { number: true },
+  max_duration: { number: true, units: ["minutes", "minute"], unsigned: true, whole: true },
+  compression_delay: { number: true, units: ["minutes", "minute"], unsigned: true },
+  bucket_count: { number: true, unsigned: true },
+};
 
 /** The comparisons a filtered index's WHERE takes. */
 const FILTER_COMPARISONS: ReadonlySet<string> = new Set(["=", "<>", "!=", "<", ">", "<=", ">=", "!<", "!>"]);
@@ -606,8 +632,9 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
   /**
    * `( option, … )`, the cursor on `(`. With `specs`, the names and values are
    * the ones the servers' grammar takes in that list (any other is 102);
-   * without, an index option is read by shape (a bare word or a plain number,
-   * with a unit of minutes) and the servers check its name (155).
+   * without, an index or key option: a known one (INDEX_OPTIONS) takes its
+   * values, and an unknown one ON, OFF or a number, the servers checking its
+   * name (155).
    */
   const optionList = (ctx: Ctx, specs?: Readonly<Record<string, OptionSpec>>): Option[] => {
     expectPunc(ctx, "(");
@@ -640,11 +667,15 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
     ctx.next();
     const node: Option = { kind: "option", name: rawName(tok), span: ctx.spanFrom(start) };
     if (spec === undefined) {
-      // An index option, by shape.
+      // An index or key option: a known one takes its values; an unknown one ON, OFF or a number.
       if (!eatOp(ctx, "=")) expected(ctx, '"="');
-      node.value = indexValue(ctx, tok.value);
-      if (tok.value === "online" && isPunc(ctx.peek(), "(")) node.options = optionList(ctx, NESTED_OPTIONS.online);
-      if (tok.value === "data_compression" || tok.value === "xml_compression") partitionsAfter(ctx, node);
+      const known = Object.hasOwn(INDEX_OPTIONS, tok.value) ? INDEX_OPTIONS[tok.value] : undefined;
+      if (known === undefined) node.value = unknownIndexValue(ctx);
+      else {
+        node.value = optionValue(ctx, known);
+        nestedAfter(ctx, node, known);
+        if (known.partitions) partitionsAfter(ctx, node);
+      }
     } else if (spec.move) {
       expectWord(ctx, "to");
       node.value = { storage: storage(ctx) };
@@ -660,14 +691,18 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
     } else {
       if (!eatOp(ctx, "=")) expected(ctx, '"="');
       node.value = optionValue(ctx, spec);
-      // A nested list follows ON (`SYSTEM_VERSIONING = OFF (…)` is 102), or LEDGER_VIEW's name.
-      const v = node.value;
-      const on = v !== undefined && (("word" in v && v.word.toLowerCase() === "on") || "name" in v);
-      if (spec.nested !== undefined && on && isPunc(ctx.peek(), "("))
-        node.options = optionList(ctx, NESTED_OPTIONS[spec.nested]);
+      nestedAfter(ctx, node, spec);
       if (spec.partitions) partitionsAfter(ctx, node);
     }
     return { ...node, span: ctx.spanFrom(start) };
+  };
+
+  /** A nested list after ON (`SYSTEM_VERSIONING = OFF (…)` is 102), or after LEDGER_VIEW's name. */
+  const nestedAfter = (ctx: Ctx, node: Option, spec: OptionSpec): void => {
+    const v = node.value;
+    const on = v !== undefined && (("word" in v && v.word.toLowerCase() === "on") || "name" in v);
+    if (spec.nested !== undefined && on && isPunc(ctx.peek(), "("))
+      node.options = optionList(ctx, NESTED_OPTIONS[spec.nested]);
   };
 
   const partitionsAfter = (ctx: Ctx, node: Option): void => {
@@ -708,22 +743,12 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
     return value;
   };
 
-  /**
-   * An index option's value: a bare word (ON, OFF, PAGE, SELF), or a plain
-   * number with an optional MINUTES. A minus only on the options that take one
-   * (FILLFACTOR, MAXDOP: the servers check the value), and MAX_DURATION whole.
-   */
-  const indexValue = (ctx: Ctx, name: string): OptionValue => {
+  /** An unknown index option's value: ON, OFF or an unsigned number (with MINUTES); the servers check the name (155). */
+  const unknownIndexValue = (ctx: Ctx): OptionValue => {
     const tok = ctx.peek();
-    if (tok?.type === "ident" && !isPunc(ctx.peekAhead(1), ".")) {
-      ctx.next();
-      return { word: rawName(tok) };
-    }
-    if (tok?.type !== "number" && !isOp(tok, "-", "+")) return expected(ctx, "a word or a number");
-    const number = plainNumber(ctx, "a number", {
-      minus: SIGNED_INDEX_OPTIONS.has(name),
-      whole: name === "max_duration",
-    });
+    if (isWord(tok, "on", "off")) return { word: rawName(ctx.next()!) };
+    if (tok?.type !== "number") return expected(ctx, "ON, OFF or a number");
+    const number = plainNumber(ctx, "a number", { minus: false });
     if (isWord(ctx.peek(), "minutes", "minute")) return { number, unit: rawName(ctx.next()!) };
     return { number };
   };
@@ -747,7 +772,8 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
       if (spec.name !== undefined) nonEmpty(tok);
       return { string: tok.value, ...(tok.type === "nstring" && { national: true as const }) };
     }
-    if (spec.name !== undefined && isNameToken(tok)) {
+    // A name of several parts may start with a dot (`HISTORY_TABLE = .h`); a one-part one (102) may not.
+    if (spec.name !== undefined && (isNameToken(tok) || (spec.name > 1 && isPunc(tok, ".")))) {
       const at = ctx.position();
       const name = tableName(ctx, "a name");
       if (name.length > spec.name)

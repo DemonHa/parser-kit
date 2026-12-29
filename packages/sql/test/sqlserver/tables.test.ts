@@ -496,6 +496,28 @@ describe("a filtered index's WHERE", () => {
   });
 });
 
+describe("index option values, and names with an empty leading part", () => {
+  it("takes the value words each known index option takes", () => {
+    // oracle: options: PAD_INDEX takes ON or OFF
+    expect(message("CREATE INDEX i ON t (a) WITH (PAD_INDEX = FOO)")).toMatch(/Expected ON, OFF/);
+    // oracle: options: FILLFACTOR takes a number
+    expect(message("CREATE INDEX i ON t (a) WITH (FILLFACTOR = ON)")).toMatch(/Expected/);
+    // oracle: options: an unknown index option with a word
+    expect(message("CREATE INDEX i ON t (a) WITH (FOO = BAR)")).toMatch(/Expected ON, OFF or a number/);
+    // oracle: check: options: an unknown index option with ON (155)
+    expect(one("CREATE INDEX i ON t (a) WITH (FOO = ON)").options).toMatchObject([
+      { name: "FOO", value: { word: "ON" } },
+    ]);
+  });
+
+  it("reads a history table or ledger view whose name starts with a dot", () => {
+    // oracle: check: options: a history table with an empty leading part (13539)
+    expect(one("CREATE TABLE t (a int) WITH (SYSTEM_VERSIONING = ON (HISTORY_TABLE = .h))").options).toMatchObject([
+      { options: [{ value: { name: ["", "h"] } }] },
+    ]);
+  });
+});
+
 describe("the statement boundary and recovery", () => {
   it("ends a table statement where the next statement's first word stands", () => {
     // oracle: tables: a SELECT after a table, no semicolon

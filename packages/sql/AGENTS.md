@@ -636,10 +636,11 @@ internals and grammar-authoring gotchas.
     which the servers read as its name. Option lists: CREATE TABLE's, SET's, CHANGE_TRACKING's,
     ENCRYPTED's, ALTER COLUMN's and DROP's are fixed (an unknown name is 102;
     Stretch Database's REMOTE_DATA_ARCHIVE croaks "not supported yet") and
-    checked by name and value; index and key options are read by shape
-    (a bare word, or a number with an optional MINUTES: no plus sign, a minus
-    only on FILLFACTOR and MAXDOP, MAX_DURATION whole), the servers checking the
-    name (155); the legacy WITH without parentheses differs by place (a key
+    checked by name and value; an index or key option the servers know
+    takes its own values (`INDEX_OPTIONS`: ON / OFF, DATA_COMPRESSION's words,
+    or a number, with no plus sign, a minus only on FILLFACTOR and MAXDOP,
+    MAX_DURATION whole), and an unknown name ON, OFF or a number, the servers
+    checking the name (155); the legacy WITH without parentheses differs by place (a key
     takes `FILLFACTOR = n` alone, an inline index none, CREATE INDEX
     `FILLFACTOR = n` and five bare names, any other being 153) and folds
     into the list. The parser makes some of
