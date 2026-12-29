@@ -20,9 +20,11 @@
 // - A column needs a type, except one named timestamp (a rowversion column);
 //   a table needs one column that isn't computed.
 // - Table positions take empty leading and middle name parts (`db..t`, `.t`).
-// - CREATE TABLE's own options are a fixed list (an unknown one is 102); index
-//   and constraint options are read by shape, and the servers check their
-//   names (155).
+// - CREATE TABLE's options, and ALTER TABLE's SET, CHANGE_TRACKING, ALTER
+//   COLUMN and DROP options, and a column's ENCRYPTED options, are fixed lists
+//   (an unknown name is 102; REMOTE_DATA_ARCHIVE, Stretch Database, is refused
+//   as not supported yet); index and key options are read by shape, and the
+//   servers check their names (155).
 // - The legacy `WITH FILLFACTOR = n, PAD_INDEX` index options fold to the
 //   parenthesised list, a bare option name to `= ON`.
 
@@ -282,9 +284,15 @@ export type AlterAction =
   | { kind: "set"; options: Option[]; span: Span };
 
 export type DropItem =
-  /** `COLUMN [IF EXISTS] a, b`, or a bare `[IF EXISTS] a` (no keyword: a constraint or a column by name). */
-  | { kind: "dropColumn"; keyword: boolean; ifExists?: true; names: string[]; options: Option[]; span: Span }
+  /** `COLUMN [IF EXISTS] a, b`: no options (`DROP COLUMN a WITH (…)` is 319). */
+  | { kind: "dropColumn"; ifExists?: true; names: string[]; span: Span }
   | { kind: "dropConstraint"; ifExists?: true; names: string[]; options: Option[]; span: Span }
+  /**
+   * A bare `[IF EXISTS] name [WITH (…)]`. The servers drop a constraint by
+   * that name, or, after a COLUMN item, a column (`DROP COLUMN a, b WITH (…)`
+   * drops columns a and b: options are taken on a name after the first).
+   */
+  | { kind: "dropName"; ifExists?: true; name: string; options: Option[]; span: Span }
   | { kind: "dropPeriod"; span: Span };
 
 export type TableKind =
@@ -298,12 +306,14 @@ export type TableKind =
 
 // --- word lists ---
 
-/**
- * CREATE TABLE's own options (`WITH (…)` after the table): the servers refuse
- * any other name (102). Values by option; `null` takes a nested list only.
- */
 const ON_OFF = ["on", "off"] as const;
 const VERSIONING: OptionSpec = { words: ON_OFF, nested: "versioning" };
+/** Stretch Database's option, which the servers still read (deprecated; a later slice). */
+const STRETCH: OptionSpec = { later: "REMOTE_DATA_ARCHIVE (Stretch Database)" };
+/**
+ * CREATE TABLE's own options (`WITH (…)` after the table): the servers refuse
+ * any other name (102). Each says what its value takes.
+ */
 const TABLE_OPTIONS: Readonly<Record<string, OptionSpec>> = {
   data_compression: { words: ["none", "row", "page", "columnstore", "columnstore_archive"], partitions: true },
   xml_compression: { words: ON_OFF, partitions: true },
@@ -311,11 +321,15 @@ const TABLE_OPTIONS: Readonly<Record<string, OptionSpec>> = {
   memory_optimized: { words: ON_OFF },
   durability: { words: ["schema_only", "schema_and_data"] },
   ledger: { words: ON_OFF, nested: "ledger" },
+  remote_data_archive: STRETCH,
 };
 /** ALTER TABLE … SET (…). */
 const SET_OPTIONS: Readonly<Record<string, OptionSpec>> = {
   lock_escalation: { words: ["auto", "table", "disable"] },
   system_versioning: VERSIONING,
+  // A filegroup, or a string (`'NULL'`); a partition scheme is 102.
+  filestream_on: { name: 1, string: true },
+  remote_data_archive: STRETCH,
 };
 /** ENABLE CHANGE_TRACKING WITH (…). */
 const CHANGE_TRACKING_OPTIONS: Readonly<Record<string, OptionSpec>> = { track_columns_updated: { words: ON_OFF } };
@@ -378,6 +392,8 @@ interface OptionSpec {
   string?: true;
   /** A name of at most this many parts. */
   name?: number;
+  /** Read by the servers, refused here as not supported yet, naming it. */
+  later?: string;
   /** A nested list may follow the value. */
   nested?: string;
   /** `ON PARTITIONS (…)` may follow the value. */
@@ -573,9 +589,13 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
     const start = ctx.position();
     const tok = ctx.peek();
     if (tok?.type !== "ident") return expected(ctx, "an option name");
-    const spec = specs?.[tok.value];
+    // An own property only: `constructor` is no option.
+    const spec = specs !== undefined && Object.hasOwn(specs, tok.value) ? specs[tok.value] : undefined;
     if (specs !== undefined && spec === undefined) {
       return ctx.croak(`Unknown option ${rawName(tok)}`, tok.position.start, tok.position.end);
+    }
+    if (spec?.later !== undefined) {
+      return ctx.croak(`${spec.later} is not supported yet`, tok.position.start, tok.position.end);
     }
     ctx.next();
     const node: Option = { kind: "option", name: rawName(tok), span: ctx.spanFrom(start) };
@@ -737,7 +757,8 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
   /**
    * A constraint after its optional `CONSTRAINT name`, the cursor on its first
    * word; `table` when it stands in the item list (it then takes its column
-   * list), and `forColumn` for ALTER TABLE's `DEFAULT … FOR col`.
+   * list), and `add` in ALTER TABLE's ADD list (where a DEFAULT takes `FOR
+   * col [WITH VALUES]`).
    */
   const constraint = (ctx: Ctx, start: Pos, name: string | undefined, table: boolean, add = false): Constraint => {
     const named = name !== undefined ? { name } : {};
@@ -784,6 +805,8 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
       while (isWord(ctx.peek(), "on") && isWord(ctx.peekAhead(1), "delete", "update")) {
         ctx.next();
         const on = ctx.next()!.value as "delete" | "update";
+        // 156 on the servers: each action once.
+        if (actions.some((a) => a.on === on)) ctx.croak(`ON ${on.toUpperCase()} is written once`);
         const found = ACTIONS.find(([words]) => words.every((w, i) => isWord(ctx.peekAhead(i), w)));
         if (found === undefined) return expected(ctx, "NO ACTION, CASCADE, SET NULL or SET DEFAULT");
         for (const _ of found[0]) ctx.next();
@@ -843,7 +866,7 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
 
   // --- columns ---
 
-  /** Words that start an inline index's or a key's own parts, so a bare name isn't read past them. */
+  /** An inline index, in the item list (`table`) or on a column, the cursor on INDEX. */
   const inlineIndex = (ctx: Ctx, table: boolean): InlineIndex => {
     const start = ctx.position();
     expectWord(ctx, "index");
@@ -852,7 +875,8 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
     const clustered = isWord(ctx.peek(), "clustered", "nonclustered")
       ? (ctx.next()!.value as "clustered" | "nonclustered")
       : undefined;
-    const hash = eatWord(ctx, "hash");
+    // HASH stands alone or after NONCLUSTERED (after CLUSTERED, 102).
+    const hash = clustered !== "clustered" && eatWord(ctx, "hash");
     const columnstore = !hash && eatWord(ctx, "columnstore");
     let columns: IndexColumn[] | undefined;
     let order: string[] | undefined;
@@ -1205,7 +1229,10 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
     const tok = ctx.peek();
     if (isWord(tok, "table")) return createTable(ctx, start);
     if (isWord(tok, "unique", "clustered", "nonclustered", "index", "columnstore")) return createIndex(ctx, start);
-    if (isWord(tok, "xml", "spatial", "fulltext", "primary") && isWord(ctx.peekAhead(1), "index", "xml")) {
+    if (isWord(tok, "primary") && isWord(ctx.peekAhead(1), "xml")) {
+      return ctx.croak("CREATE PRIMARY XML INDEX is not supported yet");
+    }
+    if (isWord(tok, "xml", "spatial", "fulltext") && isWord(ctx.peekAhead(1), "index")) {
       return ctx.croak(`CREATE ${tok!.value.toUpperCase()} INDEX is not supported yet`);
     }
     if (isWord(tok, "or") || (tok?.type === "ident" && KINDS_LATER.includes(tok.value))) {
@@ -1233,8 +1260,9 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
       if (eatWords(ctx, "not", "for", "replication")) property = "not for replication";
       else if (isWord(tok, "rowguidcol", "persisted", "sparse", "hidden", "masked")) {
         property = ctx.next()!.value as typeof property;
-        if (property === "masked" && add && isWord(ctx.peek(), "with")) {
-          ctx.next();
+        if (property === "masked" && add) {
+          // ADD MASKED names its function (102 without); DROP MASKED takes none.
+          expectWord(ctx, "with");
           expectPunc(ctx, "(");
           expectWord(ctx, "function");
           if (!eatOp(ctx, "=")) expected(ctx, '"="');
@@ -1270,23 +1298,41 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
       const column = eatWord(ctx, "column");
       const constraint = !column && eatWord(ctx, "constraint");
       const ifExists = eatWords(ctx, "if", "exists");
+      const exists = ifExists ? { ifExists: true as const } : {};
       const names = [readName(ctx, column ? "a column name" : "a constraint or column name")];
-      // `COLUMN a, b` lists columns; elsewhere a comma starts the next item.
+      if (!column && !constraint) {
+        items.push({
+          kind: "dropName",
+          ...exists,
+          name: names[0]!,
+          options: withList(ctx, DROP_OPTIONS),
+          span: ctx.spanFrom(start),
+        });
+        continue;
+      }
+      // `COLUMN a, b` lists columns; elsewhere a comma starts the next item. A name with options
+      // after it is a bare item of its own (which the servers drop as a column after COLUMN).
       while (
         column &&
         isPunc(ctx.peek(), ",") &&
         isNameToken(ctx.peekAhead(1)) &&
-        !isWord(ctx.peekAhead(1), "period")
+        !isWord(ctx.peekAhead(1), "period") &&
+        !(isWord(ctx.peekAhead(2), "with") && isPunc(ctx.peekAhead(3), "("))
       ) {
         ctx.next();
         names.push(readName(ctx));
       }
-      const options = withList(ctx, DROP_OPTIONS);
-      const exists = ifExists ? { ifExists: true as const } : {};
+      // DROP COLUMN takes no options (a WITH after it is 319, a statement of its own).
       items.push(
         constraint
-          ? { kind: "dropConstraint", ...exists, names, options, span: ctx.spanFrom(start) }
-          : { kind: "dropColumn", keyword: column, ...exists, names, options, span: ctx.spanFrom(start) },
+          ? {
+              kind: "dropConstraint",
+              ...exists,
+              names,
+              options: withList(ctx, DROP_OPTIONS),
+              span: ctx.spanFrom(start),
+            }
+          : { kind: "dropColumn", ...exists, names, span: ctx.spanFrom(start) },
       );
     } while (eatPunc(ctx, ","));
     return items;

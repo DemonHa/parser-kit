@@ -20907,6 +20907,355 @@
   },
   {
     "kind": "stmt",
+    "sql": "CREATE TABLE t (a int) WITH (constructor = x)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ALTER TABLE t SET (constructor = x)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ALTER TABLE t DROP COLUMN a WITH (ONLINE = ON)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          319
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          319
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ALTER TABLE t DROP COLUMN b, c WITH (ONLINE = OFF)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ALTER TABLE t DROP pk WITH (ONLINE = OFF), COLUMN b",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a int, INDEX ix CLUSTERED HASH (a))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a int, INDEX ix HASH (a))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          10789
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          10789
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a int, b int REFERENCES u ON UPDATE CASCADE ON UPDATE NO ACTION)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a int, b int REFERENCES u ON DELETE CASCADE ON UPDATE NO ACTION ON DELETE CASCADE)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ALTER TABLE t ALTER COLUMN c ADD MASKED",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ALTER TABLE t ALTER COLUMN c DROP MASKED WITH (FUNCTION = 'default()')",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ALTER TABLE t SET (FILESTREAM_ON = [default])",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ALTER TABLE t SET (LOCK_ESCALATION = AUTO, FILESTREAM_ON = 'NULL')",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ALTER TABLE t SET (FILESTREAM_ON = ps(a))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ALTER TABLE t SET (REMOTE_DATA_ARCHIVE = ON (MIGRATION_STATE = PAUSED))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a int) WITH (REMOTE_DATA_ARCHIVE = ON (FILTER_PREDICATE = NULL, MIGRATION_STATE = OUTBOUND))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PRIMARY XML INDEX ix ON t (a)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "CREATE INDEX ix ON t (a)",
     "modes": [
       "DEFAULT"

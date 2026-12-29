@@ -1,0 +1,26 @@
+{
+  "numFailedTests": 2,
+  "testResults": [
+    {
+      "name": "packages/sql/test/sqlserver/oracle.test.ts",
+      "status": "failed",
+      "message": "",
+      "assertionResults": [
+        {
+          "title": "records each server's answer for every corpus row",
+          "status": "failed",
+          "failureMessages": [
+            "Error: Snapshot `the SQL Server oracle > records each server's answer for every corpus row 1` mismatched"
+          ]
+        },
+        {
+          "title": "creates each table row's tables from the row and from its printed form alike",
+          "status": "failed",
+          "failureMessages": [
+            "AssertionError: expected [ …(1) ] to deeply equal []\n+ \"v2022 DEFAULT \\\"free: IDENTITY NOT FOR REPLICATION\\\": the catalog differs from the printed form's: CREATE TABLE t (a int IDENTITY(1, 1));\""
+          ]
+        }
+      ]
+    }
+  ]
+}

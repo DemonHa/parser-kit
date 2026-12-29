@@ -72,8 +72,10 @@ const constraint = (table: boolean) =>
         table ? nameList.map((c) => `FOREIGN KEY ${c}`) : pick("", "FOREIGN KEY"),
         tableName.map((t) => `REFERENCES ${t}`),
         maybe(nameList),
-        fc.array(fc.tuple(pick("DELETE", "UPDATE"), pick("NO ACTION", "CASCADE", "SET NULL", "SET DEFAULT")), {
+        // Each action at most once (twice is 156).
+        fc.uniqueArray(fc.tuple(pick("DELETE", "UPDATE"), pick("NO ACTION", "CASCADE", "SET NULL", "SET DEFAULT")), {
           maxLength: 2,
+          selector: ([on]) => on,
         }),
         pick("", "NOT FOR REPLICATION"),
       )
@@ -219,7 +221,11 @@ const alterTable = fc
           pick("ADD", "DROP"),
           pick("ROWGUIDCOL", "PERSISTED", "NOT FOR REPLICATION", "SPARSE", "HIDDEN", "MASKED"),
         )
-        .map(([c, a, p]) => `ALTER COLUMN ${c} ${a} ${p}`),
+        // ADD MASKED names its function.
+        .map(
+          ([c, a, p]) =>
+            `ALTER COLUMN ${c} ${a} ${p}${a === "ADD" && p === "MASKED" ? " WITH (FUNCTION = 'default()')" : ""}`,
+        ),
       fc.array(dropItem, { minLength: 1, maxLength: 3 }).map((items) => `DROP ${items.join(", ")}`),
       fc.tuple(pick("ENABLE", "DISABLE"), pick("ALL", "tr", "tr, [a b]")).map(([e, n]) => `${e} TRIGGER ${n}`),
       pick("ENABLE CHANGE_TRACKING WITH (TRACK_COLUMNS_UPDATED = ON)", "DISABLE CHANGE_TRACKING"),

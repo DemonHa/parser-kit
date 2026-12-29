@@ -274,11 +274,11 @@ describe("ALTER TABLE", () => {
       kind: "drop",
       items: [
         { kind: "dropConstraint", ifExists: true, names: ["ck"], options: [] },
-        { kind: "dropColumn", keyword: true, names: ["a", "b"], options: [] },
+        { kind: "dropColumn", names: ["a", "b"] },
       ],
     });
     // oracle: alter: DROP a bare name
-    expect(one("ALTER TABLE t DROP b").action).toMatchObject({ items: [{ kind: "dropColumn", keyword: false }] });
+    expect(one("ALTER TABLE t DROP b").action).toMatchObject({ items: [{ kind: "dropName", name: "b" }] });
     // oracle: alter: ADD MASKED
     expect(one("ALTER TABLE t ALTER COLUMN b ADD MASKED WITH (FUNCTION = 'default()')").action).toEqual({
       kind: "alterColumnProperty",
@@ -296,6 +296,54 @@ describe("ALTER TABLE", () => {
     expect(message("ALTER TABLE t ADD DEFAULT 0")).toMatch(/Expected FOR/);
     // oracle: alter: WITH CHECK before DROP
     expect(message("ALTER TABLE t WITH CHECK DROP COLUMN a")).toMatch(/Expected ADD, CHECK CONSTRAINT/);
+  });
+});
+
+describe("review round 1", () => {
+  it("knows an option by its own name only", () => {
+    // oracle: options: an option named like an object property
+    expect(message("CREATE TABLE t (a int) WITH (constructor = x)")).toBe("Unknown option constructor (1:29)");
+    // oracle: options: a SET option named like an object property
+    expect(message("ALTER TABLE t SET (constructor = x)")).toBe("Unknown option constructor (1:19)");
+  });
+
+  it("gives DROP COLUMN's names no options: a name with them is a bare item", () => {
+    // oracle: check: alter: DROP COLUMN takes no options (319)
+    expect(message("ALTER TABLE t DROP COLUMN a WITH (ONLINE = ON)")).toMatch(/Expected ";" or the next statement/);
+    // oracle: alter: a name with options after DROP COLUMN's first is a bare item, dropped as a column
+    expect(one("ALTER TABLE t DROP COLUMN b, c WITH (ONLINE = OFF)").action).toMatchObject({
+      items: [
+        { kind: "dropColumn", names: ["b"] },
+        { kind: "dropName", name: "c", options: [{ name: "ONLINE" }] },
+      ],
+    });
+  });
+
+  it("takes HASH only after NONCLUSTERED or alone, and each reference action once", () => {
+    // oracle: indexes: HASH after CLUSTERED
+    expect(message("CREATE TABLE t (a int, INDEX ix CLUSTERED HASH (a))")).toMatch(/Expected/);
+    // oracle: free: ON UPDATE twice
+    expect(message("CREATE TABLE t (a int, b int REFERENCES u ON UPDATE CASCADE ON UPDATE NO ACTION)")).toMatch(
+      /ON UPDATE is written once/,
+    );
+  });
+
+  it("needs ADD MASKED's function", () => {
+    // oracle: alter: ADD MASKED without its function
+    expect(message("ALTER TABLE t ALTER COLUMN c ADD MASKED")).toMatch(/Expected WITH/);
+  });
+
+  it("reads SET (FILESTREAM_ON = …) and names what it doesn't read yet", () => {
+    // oracle: alter: SET FILESTREAM_ON a string
+    expect(one("ALTER TABLE t SET (LOCK_ESCALATION = AUTO, FILESTREAM_ON = 'NULL')").action).toMatchObject({
+      options: [{}, { name: "FILESTREAM_ON", value: { string: "NULL" } }],
+    });
+    // oracle: alter: SET REMOTE_DATA_ARCHIVE (Stretch Database)
+    expect(message("ALTER TABLE t SET (REMOTE_DATA_ARCHIVE = ON (MIGRATION_STATE = PAUSED))")).toBe(
+      "REMOTE_DATA_ARCHIVE (Stretch Database) is not supported yet (1:19)",
+    );
+    // oracle: create index: PRIMARY XML INDEX comes later
+    expect(message("CREATE PRIMARY XML INDEX ix ON t (a)")).toBe("CREATE PRIMARY XML INDEX is not supported yet (1:7)");
   });
 });
 

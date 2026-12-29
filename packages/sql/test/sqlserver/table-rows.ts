@@ -822,6 +822,63 @@ export const TABLE_ROWS: (StmtRow | SqlRow)[] = [
     setup: "CREATE TABLE t (a int CONSTRAINT pk PRIMARY KEY CLUSTERED)",
   }),
 
+  // --- review round 1 ---
+  no("CREATE TABLE t (a int) WITH (constructor = x)", "options: an option named like an object property", {
+    errors: [102],
+  }),
+  no("ALTER TABLE t SET (constructor = x)", "options: a SET option named like an object property", { errors: [102] }),
+  refused("ALTER TABLE t DROP COLUMN a WITH (ONLINE = ON)", "alter: DROP COLUMN takes no options (319)", [319]),
+  ok(
+    "ALTER TABLE t DROP COLUMN b, c WITH (ONLINE = OFF)",
+    "alter: a name with options after DROP COLUMN's first is a bare item, dropped as a column",
+    {
+      setup: "CREATE TABLE t (a int CONSTRAINT pk PRIMARY KEY CLUSTERED, b int, c int)",
+    },
+  ),
+  ok("ALTER TABLE t DROP pk WITH (ONLINE = OFF), COLUMN b", "alter: a bare item with options, then DROP COLUMN", {
+    setup: "CREATE TABLE t (a int CONSTRAINT pk PRIMARY KEY CLUSTERED, b int)",
+  }),
+  no("CREATE TABLE t (a int, INDEX ix CLUSTERED HASH (a))", "indexes: HASH after CLUSTERED", { errors: [102] }),
+  check("CREATE TABLE t (a int, INDEX ix HASH (a))", "indexes: a hash index on a disk table (10789)", {
+    errors: [10789],
+  }),
+  no("CREATE TABLE t (a int, b int REFERENCES u ON UPDATE CASCADE ON UPDATE NO ACTION)", "free: ON UPDATE twice", {
+    errors: [156],
+  }),
+  no(
+    "CREATE TABLE t (a int, b int REFERENCES u ON DELETE CASCADE ON UPDATE NO ACTION ON DELETE CASCADE)",
+    "free: ON DELETE twice",
+    {
+      errors: [156],
+    },
+  ),
+  no("ALTER TABLE t ALTER COLUMN c ADD MASKED", "alter: ADD MASKED without its function", { errors: [102] }),
+  no("ALTER TABLE t ALTER COLUMN c DROP MASKED WITH (FUNCTION = 'default()')", "alter: DROP MASKED with a function", {
+    errors: [156],
+  }),
+  ok("ALTER TABLE t SET (FILESTREAM_ON = [default])", "alter: SET FILESTREAM_ON", { setup: T, snapshot: FILESTREAM }),
+  ok("ALTER TABLE t SET (LOCK_ESCALATION = AUTO, FILESTREAM_ON = 'NULL')", "alter: SET FILESTREAM_ON a string", {
+    setup: T,
+  }),
+  no("ALTER TABLE t SET (FILESTREAM_ON = ps(a))", "alter: SET FILESTREAM_ON a partition scheme", { errors: [102] }),
+  no(
+    "ALTER TABLE t SET (REMOTE_DATA_ARCHIVE = ON (MIGRATION_STATE = PAUSED))",
+    "alter: SET REMOTE_DATA_ARCHIVE (Stretch Database)",
+    {
+      strict: "Stretch Database (REMOTE_DATA_ARCHIVE), deprecated, comes in a post-ship slice",
+    },
+  ),
+  no(
+    "CREATE TABLE t (a int) WITH (REMOTE_DATA_ARCHIVE = ON (FILTER_PREDICATE = NULL, MIGRATION_STATE = OUTBOUND))",
+    "options: REMOTE_DATA_ARCHIVE (Stretch Database)",
+    {
+      strict: "Stretch Database (REMOTE_DATA_ARCHIVE), deprecated, comes in a post-ship slice",
+    },
+  ),
+  no("CREATE PRIMARY XML INDEX ix ON t (a)", "create index: PRIMARY XML INDEX comes later", {
+    strict: "XML indexes come in a post-ship slice",
+  }),
+
   // --- CREATE INDEX ---
   ok("CREATE INDEX ix ON t (a)", "create index: a plain index", { setup: T }),
   ok(

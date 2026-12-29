@@ -46,6 +46,7 @@ const KINDS: Record<TableKind, true> = {
   changeTracking: true,
   set: true,
   dropColumn: true,
+  dropName: true,
   dropConstraint: true,
   dropPeriod: true,
   storage: true,

@@ -630,8 +630,9 @@ internals and grammar-authoring gotchas.
     positions take empty leading and middle name parts (`db..t`, `.t`), a
     local temp table's name at most 116 characters (193, bare or
     bracketed). Option lists: CREATE TABLE's, SET's, CHANGE_TRACKING's,
-    ENCRYPTED's, ALTER COLUMN's and DROP's are fixed (an unknown name is 102)
-    and checked by name and value; index and key options are read by shape
+    ENCRYPTED's, ALTER COLUMN's and DROP's are fixed (an unknown name is 102;
+    Stretch Database's REMOTE_DATA_ARCHIVE croaks "not supported yet") and
+    checked by name and value; index and key options are read by shape
     (a bare word, or a plain number with MINUTES), the servers checking the
     name (155); the legacy WITH without parentheses differs by place (a key
     takes `FILLFACTOR = n` alone, an inline index none, CREATE INDEX

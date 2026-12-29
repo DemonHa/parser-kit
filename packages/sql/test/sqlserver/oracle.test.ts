@@ -32,6 +32,11 @@
 // and a statement row column by column. A row's pinned `value` is held to
 // both servers too. What evaluation can't reach, the last test asks under
 // PARSEONLY: each round-trip source and its printed form get the same answer.
+//
+// The last test checks the table statements' printer by building tables: each
+// table row (table-rows.ts) the parser reads and a server accepts is run, after
+// its setup, in a scratch database, and so is its printed form; the catalogs
+// they leave (catalog-snapshot.sql) must be equal.
 
 import { readFileSync } from "node:fs";
 import fc from "fast-check";
@@ -622,7 +627,7 @@ describe.skipIf(!enabled)("the SQL Server oracle", () => {
 
   it("creates each table row's tables from the row and from its printed form alike", { timeout: 900_000 }, async () => {
     // For every table row a server accepts under a mode (and the parser reads), on that server: a
-    // fresh scratch database, the row's setup, then the row, then the catalog snapshot; the same
+    // scratch database emptied (or made afresh, see EMPTY_SCRATCH), the row's setup, then the row, then the catalog snapshot; the same
     // again with the printed form. The two snapshots must be equal, and the row must run, unless
     // its `snapshot` names why not (then both texts must fail alike).
     const printer = createSqlserverPrinter();
@@ -763,7 +768,15 @@ const needsFresh = (row: StmtRow): boolean =>
 const resetScratch = async (session: Session, fresh: boolean): Promise<void> => {
   if (!fresh && (await session.batch(`USE ${SCRATCH}`)).length === 0) {
     const left = await session.query(
-      `${EMPTY_SCRATCH}\nSELECT name FROM sys.objects WHERE is_ms_shipped = 0 AND type NOT IN ('S', 'IT', 'SQ')`,
+      // Anything a row or its setup made that emptying missed: then a fresh database, not a leftover.
+      `${EMPTY_SCRATCH}
+SELECT name FROM sys.objects WHERE is_ms_shipped = 0 AND type NOT IN ('S', 'IT', 'SQ')
+UNION ALL SELECT name FROM sys.types WHERE is_user_defined = 1
+UNION ALL SELECT name FROM sys.partition_schemes UNION ALL SELECT name FROM sys.partition_functions
+UNION ALL SELECT name FROM sys.xml_schema_collections WHERE xml_collection_id > 1
+UNION ALL SELECT name FROM sys.column_encryption_keys UNION ALL SELECT name FROM sys.column_master_keys
+UNION ALL SELECT name FROM sys.schemas WHERE schema_id BETWEEN 5 AND 16383
+UNION ALL SELECT 'change tracking' FROM sys.change_tracking_databases WHERE database_id = DB_ID()`,
     );
     if (left.errors.length === 0 && left.rows.length === 0) return;
   }

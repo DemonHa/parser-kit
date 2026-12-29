@@ -35,6 +35,10 @@ describe("the oracle workflow's regenerate check", () => {
     expect(check("report-mixed.json")).toBe(1);
   });
 
+  it("refuses a catalog-snapshot failure beside a golden mismatch: it writes no golden, so no regenerate fixes it", () => {
+    expect(check("report-catalog.json")).toBe(1);
+  });
+
   it("refuses a file that failed outside its tests, and a run with no failure", () => {
     expect(check("report-import.json")).toBe(1);
     expect(check("report-passed.json")).toBe(1);

@@ -187,13 +187,12 @@ const dropItem = (d: DropItem): Doc => {
       return "PERIOD FOR SYSTEM_TIME";
     case "dropConstraint":
       return words("CONSTRAINT", d.ifExists && "IF EXISTS", d.names.map(name).join(", "), withOptions(d.options));
+    case "dropColumn":
+      return words("COLUMN", d.ifExists && "IF EXISTS", d.names.map(name).join(", "));
+    case "dropName":
+      return words(d.ifExists && "IF EXISTS", name(d.name), withOptions(d.options));
     default:
-      return words(
-        d.keyword && "COLUMN",
-        d.ifExists && "IF EXISTS",
-        d.names.map(name).join(", "),
-        withOptions(d.options),
-      );
+      throw new NotPrintableError((d as { kind: string }).kind);
   }
 };
 

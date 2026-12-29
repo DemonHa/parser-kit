@@ -24484,13 +24484,11 @@
           "items": [
             {
               "kind": "dropColumn",
-              "keyword": true,
               "ifExists": true,
               "names": [
                 "a",
                 "b"
               ],
-              "options": [],
               "span": {
                 "start": {
                   "row": 1,
@@ -24600,11 +24598,8 @@
               }
             },
             {
-              "kind": "dropColumn",
-              "keyword": false,
-              "names": [
-                "c"
-              ],
+              "kind": "dropName",
+              "name": "c",
               "options": [],
               "span": {
                 "start": {
@@ -43368,6 +43363,377 @@
     ]
   },
   {
+    "source": "ALTER TABLE t DROP COLUMN b, c WITH (ONLINE = OFF)",
+    "ast": [
+      {
+        "kind": "alterTable",
+        "name": [
+          "t"
+        ],
+        "action": {
+          "kind": "drop",
+          "items": [
+            {
+              "kind": "dropColumn",
+              "names": [
+                "b"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 19
+                },
+                "end": {
+                  "row": 1,
+                  "col": 27
+                }
+              }
+            },
+            {
+              "kind": "dropName",
+              "name": "c",
+              "options": [
+                {
+                  "kind": "option",
+                  "name": "ONLINE",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 37
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 49
+                    }
+                  },
+                  "value": {
+                    "word": "OFF"
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 29
+                },
+                "end": {
+                  "row": 1,
+                  "col": 50
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 14
+            },
+            "end": {
+              "row": 1,
+              "col": 50
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 50
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER TABLE t DROP pk WITH (ONLINE = OFF), COLUMN b",
+    "ast": [
+      {
+        "kind": "alterTable",
+        "name": [
+          "t"
+        ],
+        "action": {
+          "kind": "drop",
+          "items": [
+            {
+              "kind": "dropName",
+              "name": "pk",
+              "options": [
+                {
+                  "kind": "option",
+                  "name": "ONLINE",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 28
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 40
+                    }
+                  },
+                  "value": {
+                    "word": "OFF"
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 19
+                },
+                "end": {
+                  "row": 1,
+                  "col": 41
+                }
+              }
+            },
+            {
+              "kind": "dropColumn",
+              "names": [
+                "b"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 43
+                },
+                "end": {
+                  "row": 1,
+                  "col": 51
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 14
+            },
+            "end": {
+              "row": 1,
+              "col": 51
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 51
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a int, INDEX ix HASH (a))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "type": {
+              "kind": "dataType",
+              "name": [
+                "int"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          },
+          {
+            "kind": "index",
+            "name": "ix",
+            "hash": true,
+            "columns": [
+              {
+                "name": "a"
+              }
+            ],
+            "options": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 23
+              },
+              "end": {
+                "row": 1,
+                "col": 40
+              }
+            }
+          }
+        ],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 41
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER TABLE t SET (FILESTREAM_ON = [default])",
+    "ast": [
+      {
+        "kind": "alterTable",
+        "name": [
+          "t"
+        ],
+        "action": {
+          "kind": "set",
+          "options": [
+            {
+              "kind": "option",
+              "name": "FILESTREAM_ON",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 19
+                },
+                "end": {
+                  "row": 1,
+                  "col": 44
+                }
+              },
+              "value": {
+                "name": [
+                  "default"
+                ]
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 14
+            },
+            "end": {
+              "row": 1,
+              "col": 45
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 45
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER TABLE t SET (LOCK_ESCALATION = AUTO, FILESTREAM_ON = 'NULL')",
+    "ast": [
+      {
+        "kind": "alterTable",
+        "name": [
+          "t"
+        ],
+        "action": {
+          "kind": "set",
+          "options": [
+            {
+              "kind": "option",
+              "name": "LOCK_ESCALATION",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 19
+                },
+                "end": {
+                  "row": 1,
+                  "col": 41
+                }
+              },
+              "value": {
+                "word": "AUTO"
+              }
+            },
+            {
+              "kind": "option",
+              "name": "FILESTREAM_ON",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 43
+                },
+                "end": {
+                  "row": 1,
+                  "col": 65
+                }
+              },
+              "value": {
+                "string": "NULL"
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 14
+            },
+            "end": {
+              "row": 1,
+              "col": 66
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 66
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "CREATE INDEX ix ON t (a)",
     "ast": [
       {
@@ -46784,11 +47150,9 @@
           "items": [
             {
               "kind": "dropColumn",
-              "keyword": true,
               "names": [
                 "b"
               ],
-              "options": [],
               "span": {
                 "start": {
                   "row": 1,
@@ -46838,13 +47202,11 @@
           "items": [
             {
               "kind": "dropColumn",
-              "keyword": true,
               "ifExists": true,
               "names": [
                 "b",
                 "c"
               ],
-              "options": [],
               "span": {
                 "start": {
                   "row": 1,
@@ -46893,11 +47255,8 @@
           "kind": "drop",
           "items": [
             {
-              "kind": "dropColumn",
-              "keyword": false,
-              "names": [
-                "b"
-              ],
+              "kind": "dropName",
+              "name": "b",
               "options": [],
               "span": {
                 "start": {
@@ -47019,12 +47378,10 @@
             },
             {
               "kind": "dropColumn",
-              "keyword": true,
               "names": [
                 "a",
                 "b"
               ],
-              "options": [],
               "span": {
                 "start": {
                   "row": 1,
@@ -47245,11 +47602,8 @@
           "kind": "drop",
           "items": [
             {
-              "kind": "dropColumn",
-              "keyword": false,
-              "names": [
-                "pk"
-              ],
+              "kind": "dropName",
+              "name": "pk",
               "options": [
                 {
                   "kind": "option",
@@ -47956,11 +48310,9 @@
           "items": [
             {
               "kind": "dropColumn",
-              "keyword": true,
               "names": [
                 "b"
               ],
-              "options": [],
               "span": {
                 "start": {
                   "row": 1,
