@@ -91,6 +91,7 @@ describe("SQLite queries, generated", () => {
     },
     TIMEOUT,
   );
+  // Capped at 100: 200 runs took 4.7 s of vitest's 5 s on CI's Node 18 runner (harness/property.ts's rule).
   it(
     "R1: print back to the same tree",
     () => {
@@ -99,7 +100,7 @@ describe("SQLite queries, generated", () => {
           const failures = roundTrips(d, text, OPTION_SETS);
           if (failures.length > 0) throw new Error(failures.join("\n"));
         }),
-        run(200),
+        run(100),
       );
     },
     TIMEOUT,
@@ -108,9 +109,10 @@ describe("SQLite queries, generated", () => {
 
 describe("SQLite DML and triggers, generated", () => {
   const d = sqliteStatements();
-  for (const [what, arb] of [
-    ["DML", dmlStatement],
-    ["triggers", triggerStatement],
+  // Capped at 100 for DML, whose statements carry generated queries: 200 runs took 4.6 s on CI's Node 18 runner.
+  for (const [what, arb, runs] of [
+    ["DML", dmlStatement, 100],
+    ["triggers", triggerStatement, 200],
   ] as const) {
     it(
       `R1: ${what} print back to the same tree`,
@@ -120,7 +122,7 @@ describe("SQLite DML and triggers, generated", () => {
             const failures = roundTrips(d, text, OPTION_SETS);
             if (failures.length > 0) throw new Error(failures.join("\n"));
           }),
-          run(200),
+          run(runs),
         );
       },
       TIMEOUT,
