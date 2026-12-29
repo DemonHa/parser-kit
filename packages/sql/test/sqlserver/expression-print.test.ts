@@ -232,6 +232,11 @@ describe("the SQL Server printer, default mode", () => {
     expect(print("TRIM([leading].x FROM 'a')")).toBe("TRIM([leading].x FROM 'a')");
     // A one-part call can't be bracketed (a quoted one-part name is never a call): parenthesised.
     expect(print("TRIM((leading(1)) FROM 'a')")).toBe("TRIM((leading(1)) FROM 'a')");
+    // oracle: TRIM: a bracketed side word before a $ pseudocolumn is its qualifier on both servers
+    expect(print("TRIM([leading].$IDENTITY FROM 'a')")).toBe("TRIM([leading].$IDENTITY FROM 'a')");
+    expect(print("TRIM([leading].$IDENTITY + 1 FROM 'a')")).toBe("TRIM([leading].$IDENTITY + 1 FROM 'a')");
+    // oracle: TRIM: a side word before $PARTITION is its database
+    expect(print("TRIM([both].$PARTITION.pf(1) FROM 'a')")).toBe("TRIM([both].$PARTITION.pf(1) FROM 'a')");
   });
 
   it('prints `"…"` aliases bracketed, so the text reads the same in both modes', () => {

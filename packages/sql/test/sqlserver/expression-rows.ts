@@ -999,6 +999,18 @@ export const EXPRESSION_ROWS: (ExprRow | CondRow | StmtRow)[] = [
     errors: [102],
   }),
   ok("TRIM([leading]::x FROM 'a')", "TRIM: a bracketed static type on both servers"),
+  ok(
+    "TRIM(leading.$IDENTITY FROM 'a')",
+    "TRIM: check: 1004 on 2022, a side word before a qualified $ pseudocolumn is its qualifier (2019)",
+    {
+      errors: [1004],
+    },
+  ),
+  ok(
+    "TRIM([leading].$IDENTITY FROM 'a')",
+    "TRIM: a bracketed side word before a $ pseudocolumn is its qualifier on both servers",
+  ),
+  ok("TRIM(both.$PARTITION.pf(1) FROM 'a')", "TRIM: a side word before $PARTITION is its database"),
 
   // --- subqueries (T5) get rows in their slice ---
 

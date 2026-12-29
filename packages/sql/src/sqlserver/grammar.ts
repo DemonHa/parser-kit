@@ -1252,11 +1252,16 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     }
   };
 
-  /** Whether TRIM's side word starts a dotted name that ends in `(`: a qualified call. */
+  /**
+   * Whether TRIM's side word starts a dotted name that ends in `(` (a
+   * qualified call) or in a `$` word (`leading.$IDENTITY`, error 1004 on
+   * SQL Server 2022): forms only 2019's column reading takes.
+   */
   const dottedCall = (ctx: Ctx): boolean => {
     let i = 1;
     while (isPunc(ctx.peekAhead(i), ".")) {
       i++;
+      if (ctx.peekAhead(i)?.type === "dollar") return true;
       if (isNameToken(ctx.peekAhead(i))) i++;
     }
     return isPunc(ctx.peekAhead(i), "(");
@@ -1441,7 +1446,7 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     if (forms !== undefined && (args.length < forms.min || args.length > forms.max)) {
       const counts = forms.min === forms.max ? `${forms.min}` : forms.max === 1 ? "at most 1" : `at least ${forms.min}`;
       ctx.croak(
-        `{fn ${word.toUpperCase()}} takes ${counts} argument${counts === "1" ? "" : "s"}`,
+        `{fn ${word.toUpperCase()}} takes ${counts} argument${counts.endsWith("1") ? "" : "s"}`,
         start,
         ctx.position(),
       );

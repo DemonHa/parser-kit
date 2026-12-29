@@ -402,6 +402,10 @@ describe("calls and special forms", () => {
     expect(scalar("TRIM(leading.x)")).toEqual({ kind: "trim", from: name("leading", "x") });
     // oracle: TRIM: a side word, a dot and FROM is the side with a dotted name (2022)
     expect(scalar("TRIM(leading.x FROM 'a')")).toMatchObject({ side: "leading", chars: name("", "x") });
+    // oracle: TRIM: check: 1004 on 2022, a side word before a qualified $ pseudocolumn is its qualifier (2019)
+    expect(scalar("TRIM(leading.$IDENTITY FROM 'a')")).toMatchObject({
+      chars: { kind: "dollar", qualifier: ["leading"] },
+    });
     // oracle: TRIM: FROM needs characters before it
     expect(() => scalar("TRIM(FROM 'a')")).toThrow('Expected an expression but found "from"');
   });

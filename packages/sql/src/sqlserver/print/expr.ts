@@ -84,6 +84,10 @@ const leadingSideWord = (e: Expr): Expr | undefined => {
         return SIDE_WORD.test(node.name[0]!) ? node : undefined;
       case "static":
         return SIDE_WORD.test(node.type[0]!) ? node : undefined;
+      case "dollar":
+        return node.qualifier !== undefined && SIDE_WORD.test(node.qualifier[0]!) ? node : undefined;
+      case "partition":
+        return node.database !== undefined && SIDE_WORD.test(node.database) ? node : undefined;
       case "member":
       case "method":
         node = node.object;
@@ -121,7 +125,7 @@ const leftOperand = (child: Expr, min: number, next: number): Doc =>
 
 const callDoc = (name: string, args: readonly Doc[]): Doc => [name, parenList(args)];
 
-/** Objects that print bare before `.member`: a postfix-safe primary whose text a dot can't join. */
+/** Objects that print parenthesised before `.member`, primaries though they are: a dot would join their text. */
 const MEMBER_UNSAFE = new Set<Expr["kind"]>(["name", "number", "money", "dollar", "nextValue"]);
 const memberObject = (o: Expr): Doc =>
   levelOf(o) === LEVEL.primary && !MEMBER_UNSAFE.has(o.kind) ? print(o) : parens(print(o));
@@ -193,10 +197,11 @@ export const print = (e: Expr): Doc => {
     case "globalVariable":
       return e.name;
     case "dollar":
-      return e.qualifier !== undefined ? `${dotted(e.qualifier)}.${e.name}` : e.name;
+      if (e.qualifier === undefined) return e.name;
+      return `${SIDE_SAFE.has(e) ? firstBracketed(e.qualifier) : dotted(e.qualifier)}.${e.name}`;
     case "partition":
       return callDoc(
-        `${e.database !== undefined ? `${namePart(e.database)}.` : ""}$PARTITION.${namePart(e.function)}`,
+        `${e.database !== undefined ? `${SIDE_SAFE.has(e) ? bracket(e.database) : namePart(e.database)}.` : ""}$PARTITION.${namePart(e.function)}`,
         e.args.map(print),
       );
     case "unary": {
