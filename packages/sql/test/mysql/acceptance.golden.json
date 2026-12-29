@@ -308489,6 +308489,42 @@
   },
   {
     "kind": "stmt",
+    "sql": "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = 'a\\'",
+    "modes": [
+      "NO_BACKSLASH_ESCAPES"
+    ],
+    "v84": {
+      "NO_BACKSLASH_ESCAPES": {
+        "status": "accepted",
+        "digest": "CREATE TRIGGER `g` BEFORE INSERT ON `t` FOR EACH ROW SET @? = ?"
+      }
+    },
+    "v80": {
+      "NO_BACKSLASH_ESCAPES": {
+        "status": "accepted",
+        "digest": "CREATE TRIGGER `g` BEFORE INSERT ON `t` FOR EACH ROW SET @? = ?"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = 'a\\'",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "CREATE USER u AND IDENTIFIED BY 'x'",
     "modes": [
       "DEFAULT"

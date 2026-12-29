@@ -1497,6 +1497,16 @@ export const TRIGGER_ROWS: StmtRow[] = [
     "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW BEGIN l: IF 1 THEN SET @a = 1; END IF; END",
     "create trigger: CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW BEGIN l: IF 1 THEN SET @a = 1; END IF; END",
   ),
+  // Read under its own sql_mode: the oracle's fixpoint reads SHOW CREATE TRIGGER's text under the mode
+  // the trigger was stored with, which the first row needs (without NO_BACKSLASH_ESCAPES its string never ends).
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = 'a\\'",
+    "create trigger: a backslash ending a string under NO_BACKSLASH_ESCAPES",
+    {
+      modes: ["NO_BACKSLASH_ESCAPES"],
+    },
+  ),
+  no("CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = 'a\\'", "create trigger: a backslash escaping a quote"),
 ];
 
 /** The positions `ddlKeywordRows` sends every keyword in, each with its note's name. */

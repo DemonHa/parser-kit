@@ -117,12 +117,14 @@ const BODY_QUALIFIERS = new Set(["new", "old", ...NONEXISTENT_DATABASES]);
 
 /**
  * The first qualifier a trigger body names that may be a real database, or null. The body is text until
- * M10, so this reads it as text: any name before a `.` (a table alias too: refusing more than needed is
- * safe), but NEW, OLD, `db` and `select`.
+ * M10, so this reads it as text: any name before a `.`, bare, backticked or double-quoted (a name under
+ * ANSI_QUOTES; a table alias or a string too: refusing more than needed is safe), but NEW, OLD, `db`
+ * and `select`.
  */
 export const bodyQualifier = (text: string): string | null => {
-  for (const match of text.matchAll(/([A-Za-z_$][\w$]*|`(?:[^`]|``)+`)\s*\.\s*[A-Za-z_$`*]/g)) {
-    const part = match[1]!.startsWith("`") ? match[1]!.slice(1, -1).replace(/``/g, "`") : match[1]!;
+  for (const match of text.matchAll(/([A-Za-z_$][\w$]*|`(?:[^`]|``)+`|"(?:[^"]|"")+")\s*\.\s*[A-Za-z_$`"*]/g)) {
+    const quote = match[1]![0];
+    const part = quote === "`" || quote === '"' ? match[1]!.slice(1, -1).replaceAll(quote + quote, quote) : match[1]!;
     if (!BODY_QUALIFIERS.has(part.toLowerCase())) return part;
   }
   return null;
@@ -656,6 +658,15 @@ export interface AccountPlan {
   strict1396: boolean;
 }
 
+/** Whether a tree holds an `IDENTIFIED WITH … AS hash` (`Auth` of kind `hash`), anywhere. */
+const holdsHash = (node: unknown): boolean => {
+  if (Array.isArray(node)) return node.some(holdsHash);
+  if (node === null || typeof node !== "object") return false;
+  const n = node as Record<string, unknown>;
+  if (n.kind === "hash" && typeof n.hash === "string") return true;
+  return Object.entries(n).some(([key, value]) => key !== "span" && holdsHash(value));
+};
+
 /** The account kinds the account check runs. */
 const ACCOUNT_KINDS = new Set([
   "createUser",
@@ -682,6 +693,9 @@ const ACCOUNT_KINDS = new Set([
  */
 export const accountFixturesOf = (stmt: Stmt): AccountPlan | null => {
   if (!ACCOUNT_KINDS.has(stmt.kind)) return null;
+  // A hash after AS is no password: a valid one in a committed row would put a known credential on a live
+  // account, so such a statement never runs (FINISH REGISTRATION's hash is a session-own statement's).
+  if (holdsHash(stmt)) return null;
   if (namesRealAccount(stmt) !== null || namesOtherDatabase(stmt) !== null) return null;
   type U = { name: string; host?: string };
   const plan: AccountPlan = { named: [], users: [], roles: [], tables: [], grants: [], strict1396: true };
@@ -757,6 +771,13 @@ export const accountFixturesOf = (stmt: Stmt): AccountPlan | null => {
       if (stmt.as !== undefined) {
         name([stmt.as.user as U]);
         users([stmt.as.user as U]);
+        // WITH ROLE names roles AS's account must hold: made, and granted to it.
+        const asRoles = Array.isArray(stmt.as.roles) ? stmt.as.roles : (stmt.as.roles as { except?: U[] })?.except;
+        if (asRoles !== undefined && typeof stmt.as.roles === "object") {
+          name(asRoles);
+          roles(asRoles);
+          plan.grants.push({ roles: asRoles.map(accountOf), to: [accountOf(stmt.as.user as U)] });
+        }
       }
       if (stmt.type === undefined || stmt.type === "table") tableLevel(stmt.level);
       break;
@@ -849,3 +870,25 @@ export const withPassword = <T extends Stmt>(
   for (const secret of secretsOf(copy)) secret.value = password;
   return { text: out, stmt: copy };
 };
+
+/**
+ * An error to throw in the run-time password's place: its message with the password masked, its errno
+ * kept, and none of the SQL text mysql2 attaches (`sql`), which a failed fixture would otherwise log.
+ */
+export const maskedError = (error: unknown, password: string): Error => {
+  const original = error as { message?: string; errno?: number };
+  const masked = new Error(
+    String(original.message ?? error)
+      .split(password)
+      .join("<password>"),
+  );
+  if (original.errno !== undefined) Object.assign(masked, { errno: original.errno });
+  return masked;
+};
+
+/**
+ * A stored trigger body (information_schema.TRIGGERS' ACTION_STATEMENT) with its runs of whitespace
+ * collapsed: the server keeps the spacing around a versioned comment's markers that a body crosses
+ * (`/*!50000 BEGIN *\/ SET …` is stored as `BEGIN  SET …`), where the printed body has one space.
+ */
+export const normaliseActionStatement = (body: string): string => body.replace(/\s+/g, " ");

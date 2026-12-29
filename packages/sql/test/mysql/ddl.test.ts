@@ -758,6 +758,13 @@ describe("CREATE TRIGGER", () => {
     ).toMatchObject({ kind: "createTrigger", body: { text: "BEGIN SET NEW.a = 1; END" } });
   });
 
+  it("reads the body under the statement's modes", () => {
+    // oracle: create trigger: a backslash ending a string under NO_BACKSLASH_ESCAPES
+    expect(body("SET @a = 'a\\'", ["NO_BACKSLASH_ESCAPES"])).toBe("SET @a = 'a\\'");
+    // oracle: create trigger: a backslash escaping a quote
+    fails(`${head}SET @a = 'a\\'`, /Unterminated string/);
+  });
+
   it("scans 1,000 nested blocks in linear time", () => {
     const nested = `${"BEGIN ".repeat(1000)}SET @a = 1;${" END;".repeat(999)} END`;
     const started = performance.now();

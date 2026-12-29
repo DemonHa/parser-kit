@@ -10,8 +10,10 @@ import {
   effectUnrunnable,
   fixturesOf,
   holdsPlaceholder,
+  maskedError,
   namesOtherDatabase,
   namesRealAccount,
+  normaliseActionStatement,
   orderFixed,
   SCRATCH_ACCOUNTS,
   secretsOf,
@@ -484,5 +486,87 @@ describe("the account check's fixtures (M7b)", () => {
     );
     // A plugin's AS hash is no password: never replaced (and such a row never runs).
     expect(secretsOf(createMysqlGrammar().statement.parse("CREATE USER m7b_u IDENTIFIED WITH p AS 'h'"))).toEqual([]);
+  });
+});
+
+describe("the account and trigger checks, round 1 of the PR review (M7b)", () => {
+  const stmt = (text: string, modes: string[] = []) => createMysqlGrammar(modes).statement.parse(text);
+
+  it("never runs a statement holding a hash, however AS is spaced", () => {
+    for (const text of [
+      "CREATE USER m7b_u IDENTIFIED WITH caching_sha2_password AS 'x'",
+      "CREATE USER m7b_u IDENTIFIED WITH caching_sha2_password AS'x'",
+      "CREATE USER m7b_u IDENTIFIED WITH caching_sha2_password AS/**/'x'",
+      "ALTER USER m7b_u IDENTIFIED WITH p AS 0x41",
+      "CREATE USER m7b_u IDENTIFIED WITH p INITIAL AUTHENTICATION IDENTIFIED WITH q AS 'h'",
+    ]) {
+      expect(accountFixturesOf(stmt(text)), text).toBeNull();
+    }
+  });
+
+  it("refuses a trigger body naming a database in double quotes under ANSI_QUOTES", () => {
+    const text = 'CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW INSERT INTO "oracle_query".t VALUES (1)';
+    expect(triggerFixturesOf(stmt(text, ["ANSI_QUOTES"]))).toBeNull();
+  });
+
+  it("masks the run-time password out of an error, and drops the SQL text it carries", () => {
+    const error = Object.assign(new Error("Operation CREATE USER failed for 'm7b_u'@'%' IDENTIFIED BY 's3cret'"), {
+      sql: "CREATE USER 'm7b_u'@'%' IDENTIFIED BY 's3cret'",
+      errno: 1396,
+    });
+    const masked = maskedError(error, "s3cret");
+    expect(masked.message).not.toContain("s3cret");
+    expect(masked).not.toHaveProperty("sql");
+    expect((masked as { errno?: number }).errno).toBe(1396);
+  });
+
+  it("collapses the whitespace of a stored trigger body, as a body crossing a versioned comment keeps it", () => {
+    expect(normaliseActionStatement("BEGIN  SET @a = 1;\n   END")).toBe("BEGIN SET @a = 1; END");
+  });
+
+  it("makes the roles GRANT … AS … WITH ROLE names", () => {
+    expect(accountFixturesOf(stmt("GRANT SELECT ON t TO m7b_u AS m7b_v WITH ROLE m7b_r1"))).toMatchObject({
+      users: [
+        { user: "m7b_u", host: "%" },
+        { user: "m7b_v", host: "%" },
+      ],
+      roles: [{ user: "m7b_r1", host: "%" }],
+      grants: [{ roles: [{ user: "m7b_r1", host: "%" }], to: [{ user: "m7b_v", host: "%" }] }],
+    });
+  });
+
+  it("routes every kind: plans for the ones the account check runs, null for the rest", () => {
+    for (const text of [
+      "CREATE ROLE m7b_r1",
+      "DROP ROLE m7b_r1",
+      "GRANT m7b_r1 TO m7b_u",
+      "REVOKE ALL, GRANT OPTION FROM m7b_u",
+      "SET PASSWORD FOR m7b_u = 'x'",
+    ]) {
+      expect(accountFixturesOf(stmt(text)), text).not.toBeNull();
+    }
+    for (const text of [
+      "ALTER USER USER() IDENTIFIED BY 'x'",
+      "GRANT PROXY ON m7b_u TO m7b_v",
+      "REVOKE PROXY ON m7b_u FROM m7b_v",
+      "SET ROLE m7b_r1",
+      "SET RESOURCE GROUP g",
+      "SET PASSWORD = 'x'",
+      "ALTER USER m7b_u 2 FACTOR UNREGISTER",
+      "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = 1",
+    ]) {
+      expect(accountFixturesOf(stmt(text)), text).toBeNull();
+    }
+    // The table check runs neither triggers nor account statements: their own checks do.
+    for (const text of [
+      "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = 1",
+      "DROP TRIGGER g",
+      "CREATE USER m7b_u",
+      "GRANT SELECT ON t TO m7b_u",
+      "SET DEFAULT ROLE m7b_r1 TO m7b_u",
+    ]) {
+      expect(fixturesOf(stmt(text)), text).toBeNull();
+    }
+    expect(triggerFixturesOf(stmt("CREATE USER m7b_u"))).toBeNull();
   });
 });

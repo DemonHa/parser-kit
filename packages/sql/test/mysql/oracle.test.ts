@@ -63,8 +63,10 @@ import {
   effectUnrunnable,
   fixturesOf,
   holdsPlaceholder,
+  maskedError,
   namesOtherDatabase,
   namesRealAccount,
+  normaliseActionStatement,
   orderFixed,
   SCRATCH_ACCOUNTS,
   type Show,
@@ -644,7 +646,10 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
             "SELECT TRIGGER_NAME AS name, ACTION_TIMING AS timing, EVENT_MANIPULATION AS event, EVENT_OBJECT_TABLE AS tbl, ACTION_ORDER AS ord, ACTION_STATEMENT AS body, SQL_MODE AS mode FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = ? ORDER BY tbl, timing, event, ord",
             [SCRATCH],
           );
-          return (rows as Record<string, unknown>[]).map((r) => ({ ...r, body: String(r.body).replace(/\s+/g, " ") }));
+          return (rows as Record<string, unknown>[]).map((r) => ({
+            ...r,
+            body: normaliseActionStatement(String(r.body)),
+          }));
         };
         const run = async (text: string, mode: string, fixtures: readonly string[]) => {
           await connection.query("SET SESSION sql_mode = ?", [mode === "DEFAULT" ? config.defaultMode : mode]);
@@ -786,7 +791,14 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
       const allowlist = [...SCRATCH_ACCOUNTS];
       for (const [i, connection] of connections.entries()) {
         const version = i === 0 ? "8.4" : "8.0";
-        const query = (sql: string, values?: unknown[]) => connection.query(sql, values);
+        // Every error is rethrown masked: mysql2 attaches the SQL text, which may hold the run-time password.
+        const query = async (sql: string, values?: unknown[]) => {
+          try {
+            return await connection.query(sql, values);
+          } catch (error) {
+            throw maskedError(error, password);
+          }
+        };
         // The oracle user can't set another definer, so a DEFINER naming a real account can only answer 1227.
         const [grantRows] = await query("SHOW GRANTS");
         const grants = (grantRows as Record<string, string>[]).map((r) => Object.values(r)[0]!).join("\n");
@@ -848,7 +860,7 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
           return out;
         };
         const run = async (text: string, mode: string, plan: NonNullable<ReturnType<typeof accountFixturesOf>>) => {
-          await connection.query("SET SESSION sql_mode = ?", [mode === "DEFAULT" ? config.defaultMode : mode]);
+          await query("SET SESSION sql_mode = ?", [mode === "DEFAULT" ? config.defaultMode : mode]);
           for (const a of plan.named) await query(`DROP USER IF EXISTS ${account(a)}`);
           for (const t of plan.tables)
             await query(`CREATE TABLE IF NOT EXISTS \`${t.replace(/`/g, "``")}\` (a INT, b INT, c INT)`);
@@ -882,8 +894,6 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
           const stmt = createMysqlGrammar(modes).statement.parse(source);
           const plan = accountFixturesOf(stmt);
           if (plan === null) return;
-          // A hash after AS is no password: a valid one would put a known credential on an account. Never run.
-          if (/\bAS\s+(?:'|"|0x|X')/i.test(source) && /IDENTIFIED|CHALLENGE_RESPONSE/i.test(source)) return;
           const replaced = withPassword(source, stmt, `'${password}'`, password);
           const printed = createMysqlPrinter(modes).stmt(replaced.stmt);
           const before = await run(replaced.text, mode, plan);
