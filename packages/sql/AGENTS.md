@@ -1350,7 +1350,7 @@ internals and grammar-authoring gotchas.
   - `dml.ts`: DML (T7), as `dmlRules(deps)` closing over one grammar instance
     and reusing select.ts's readers (`QueryRules` exports them: `readWith`,
     `sourceQuery`, `readTop`, `objectName`, `withHints`, `readFrom`,
-    `joinChain`, `rowsetTarget`, `functionArgs`, `readOption`). A WITH before
+    `joinChain`, `rowsetTarget`, `functionArgs`, `optionAhead`, `readOption`). A WITH before
     a statement is read once by the dispatch and handed to the DML rule or to
     `statementQuery(ctx, pre)`. What both servers answered, each a row of
     `test/sqlserver/dml-rows.ts`: DML's TOP is parenthesised (102) with no
