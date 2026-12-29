@@ -15,6 +15,7 @@ import { createSqlserverLexer, type SqlserverTokenType } from "../../src/sqlserv
 import { lexFlags } from "../../src/sqlserver/modes";
 import { EXPRESSION_ROWS } from "./expression-rows";
 import { LEXER_ROWS } from "./lexer-rows";
+import { TABLE_ROWS } from "./table-rows";
 
 /**
  * What a server answered: `accepted` (no error), `rejected` (a syntax error:
@@ -105,6 +106,19 @@ export interface CondRow extends ParsedRow {
 /** Statements, sent as written. */
 export interface StmtRow extends ParsedRow {
   stmt: string;
+  /**
+   * For the catalog-snapshot check (table rows): batches run in the scratch
+   * database before the statement, never under PARSEONLY (so they aren't part
+   * of the row's golden key). `{db}` is the scratch database's name and
+   * `{path}` the server's default data path.
+   */
+  setup?: string | string[];
+  /**
+   * Why the catalog-snapshot check doesn't create this row's tables (for every
+   * mode, or per mode): then the source and its printed form must fail alike.
+   * `"FILESTREAM"` is the parse-only list (SQL Server on Linux has no FILESTREAM).
+   */
+  snapshot?: string | Partial<Record<OracleMode, string>>;
 }
 
 export type OracleRow = SqlRow | ExprRow | CondRow | StmtRow;
@@ -190,4 +204,4 @@ const SENTINELS: SqlRow[] = [
   },
 ];
 
-export const ORACLE_ROWS: OracleRow[] = [...SENTINELS, ...LEXER_ROWS, ...EXPRESSION_ROWS];
+export const ORACLE_ROWS: OracleRow[] = [...SENTINELS, ...LEXER_ROWS, ...EXPRESSION_ROWS, ...TABLE_ROWS];

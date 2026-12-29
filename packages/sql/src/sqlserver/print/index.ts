@@ -12,6 +12,7 @@ import { NotPrintableError } from "../../shared/print/errors";
 import { layoutFor } from "../../shared/print/layout";
 import type { Expr, SelectItem, Stmt } from "../grammar";
 import { dotted, print, str } from "./expr";
+import { printTableStatement } from "./tables";
 
 export interface SqlserverPrintOptions {
   /** The line width to fit; Infinity (the default) prints one line. */
@@ -60,6 +61,10 @@ const printStatement = (s: Stmt): Doc => {
   switch (s.kind) {
     case "select":
       return group(["SELECT", indent([line, commaList(s.items.map(selectItem))])]);
+    case "createTable":
+    case "alterTable":
+    case "createIndex":
+      return printTableStatement(s);
     default:
       throw new NotPrintableError((s as { kind: string }).kind);
   }

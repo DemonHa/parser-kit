@@ -154,6 +154,28 @@ describe("the SQL Server oracle corpus", () => {
     }
   });
 
+  it("gives table rows setups that set no session state, and snapshot exemptions that name their reason", () => {
+    // Only FILESTREAM is parse-only on SQL Server on Linux (the dialect plan's spike, T0b): every other
+    // exemption is an error the servers give when they build the table, named by its number.
+    for (const row of ORACLE_ROWS) {
+      if (!("stmt" in row)) continue;
+      for (const batch of [row.setup ?? []].flat()) {
+        expect(/\b(PARSEONLY|NOEXEC)\b/i.test(batch), `a setup sets PARSEONLY or NOEXEC: ${label(row)}`).toBe(false);
+      }
+      const reasons = typeof row.snapshot === "string" ? [row.snapshot] : Object.values(row.snapshot ?? {});
+      for (const reason of reasons) {
+        expect(reason.trim().length, `an empty snapshot reason: ${label(row)}`).toBeGreaterThan(5);
+        if (reason === "FILESTREAM") {
+          expect(/FILESTREAM/i.test(row.stmt), `a FILESTREAM exemption on a row without it: ${label(row)}`).toBe(true);
+        } else {
+          expect(reason, `an exemption starts with the servers' error number: ${label(row)}`).toMatch(
+            /^\d+( and \d+)*: /,
+          );
+        }
+      }
+    }
+  });
+
   it("matches the golden entry for entry", () => {
     const keys = new Set(ORACLE_ROWS.map(keyOf));
     for (const row of ORACLE_ROWS) entryOf(row);

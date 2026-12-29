@@ -1,0 +1,1337 @@
+// SQL Server's CREATE TABLE, ALTER TABLE and CREATE INDEX, as SQL Server 2022
+// and 2019 parse them. Unexported until the dialect ships.
+//
+// `tableRules` closes over one grammar instance's expression layers:
+// `buildGrammar` in grammar.ts passes its scalar reader (T3a's layers without
+// the scalar root's trailing check, so `DEFAULT 0 NOT NULL` stops before NOT)
+// and its condition and data type rules. The parser checks syntax, plus the
+// few checks noted where they are made; what the servers refuse while building
+// the table (a computed column's NULL, an unknown index option, a fill factor
+// over 100) parses here, and the oracle pins it as `invalid`.
+//
+// What the servers answered (test/sqlserver/table-rows.ts holds the rows):
+// - A column's attributes are an ordered head, then a free list. The head:
+//   COLLATE, then FILESTREAM and SPARSE in either order, then at most one of
+//   MASKED, ENCRYPTED and GENERATED ALWAYS (MASKED alone after FILESTREAM,
+//   MASKED or ENCRYPTED after SPARSE). FILESTREAM follows only a type written
+//   with `(max)`, and GENERATED never does. The free list, any order and
+//   repeatable: NULL / NOT NULL, DEFAULT, IDENTITY, ROWGUIDCOL, the column
+//   constraints and an inline index, each constraint optionally named.
+// - A column needs a type, except one named timestamp (a rowversion column);
+//   a table needs one column that isn't computed.
+// - Table positions take empty leading and middle name parts (`db..t`, `.t`).
+// - CREATE TABLE's own options are a fixed list (an unknown one is 102); index
+//   and constraint options are read by shape, and the servers check their
+//   names (155).
+// - The legacy `WITH FILLFACTOR = n, PAD_INDEX` index options fold to the
+//   parenthesised list, a bare option name to `= ON`.
+
+import { describeFound, type ParseContext, ParseError, type Span, type Token } from "@parser-kit/core";
+import type { DataType, Expr } from "./grammar";
+import { rawName, type SqlserverTokenType } from "./lexer";
+import { RESERVED } from "./server-lists";
+
+type Ctx = ParseContext<SqlserverTokenType>;
+type Tok = Token<SqlserverTokenType>;
+type Pos = ReturnType<Ctx["position"]>;
+
+// --- the AST ---
+
+export type TableStmt = CreateTable | AlterTable | CreateIndex;
+
+/** `CREATE TABLE name (items) [ON storage] [TEXTIMAGE_ON fg] [FILESTREAM_ON fg] [WITH (options)]`. */
+export interface CreateTable {
+  kind: "createTable";
+  /** One to three parts; empty leading and middle parts are `""`. */
+  name: string[];
+  items: TableItem[];
+  on?: Storage;
+  textImageOn?: string;
+  filestreamOn?: string;
+  options: Option[];
+  span: Span;
+}
+
+/** `ALTER TABLE name action`. */
+export interface AlterTable {
+  kind: "alterTable";
+  name: string[];
+  action: AlterAction;
+  span: Span;
+}
+
+/** `CREATE [UNIQUE] [CLUSTERED | NONCLUSTERED] [COLUMNSTORE] INDEX name ON table …`. */
+export interface CreateIndex {
+  kind: "createIndex";
+  unique?: true;
+  clustered?: "clustered" | "nonclustered";
+  columnstore?: true;
+  name: string;
+  table: string[];
+  /** Absent only on a columnstore index written without a column list. */
+  columns?: IndexColumn[];
+  /** `ORDER (cols)` on a clustered columnstore index (2022). */
+  order?: string[];
+  include?: string[];
+  where?: Expr;
+  options: Option[];
+  on?: Storage;
+  filestreamOn?: string;
+  span: Span;
+}
+
+export type TableItem = Column | ComputedColumn | Period | InlineIndex | Constraint;
+
+/** A column: its type (absent only for a column named timestamp), the attribute head, then the free list. */
+export interface Column {
+  kind: "column";
+  name: string;
+  type?: DataType;
+  attributes: ColumnAttribute[];
+  span: Span;
+}
+
+/** `name AS expr [PERSISTED [NOT NULL]]`, then constraints. */
+export interface ComputedColumn {
+  kind: "computedColumn";
+  name: string;
+  expr: Expr;
+  persisted?: true;
+  attributes: ColumnAttribute[];
+  span: Span;
+}
+
+/** `PERIOD FOR SYSTEM_TIME (start, end)`. */
+export interface Period {
+  kind: "period";
+  start: string;
+  end: string;
+  span: Span;
+}
+
+/** An inline index, in the table's item list or on a column (no column list there). */
+export interface InlineIndex {
+  kind: "index";
+  name: string;
+  unique?: true;
+  clustered?: "clustered" | "nonclustered";
+  /** `NONCLUSTERED HASH`, for memory-optimized tables. */
+  hash?: true;
+  columnstore?: true;
+  columns?: IndexColumn[];
+  order?: string[];
+  include?: string[];
+  where?: Expr;
+  options: Option[];
+  on?: Storage;
+  filestreamOn?: string;
+  span: Span;
+}
+
+/** A key column: its name, and ASC or DESC when written. */
+export interface IndexColumn {
+  name: string;
+  order?: "asc" | "desc";
+}
+
+export type Constraint = KeyConstraint | ForeignKey | Check | Default;
+
+/** `[CONSTRAINT n] PRIMARY KEY | UNIQUE [CLUSTERED | NONCLUSTERED [HASH]] [(cols)] [WITH …] [ON storage]`. */
+export interface KeyConstraint {
+  kind: "primaryKey" | "unique";
+  name?: string;
+  clustered?: "clustered" | "nonclustered";
+  hash?: true;
+  /** Optional on a column and in the item list alike (the servers' grammar; a column's own key names it when built). */
+  columns?: IndexColumn[];
+  options: Option[];
+  on?: Storage;
+  span: Span;
+}
+
+/** `[CONSTRAINT n] [FOREIGN KEY [(cols)]] REFERENCES t [(cols)] [ON DELETE | ON UPDATE action]… [NOT FOR REPLICATION]`. */
+export interface ForeignKey {
+  kind: "foreignKey";
+  name?: string;
+  /** The referencing columns, when written (after FOREIGN KEY). */
+  columns?: string[];
+  /** FOREIGN KEY was written: always in the item list; on a column, the same constraint as plain REFERENCES. */
+  keyWords?: true;
+  table: string[];
+  refColumns?: string[];
+  actions: ReferenceAction[];
+  notForReplication?: true;
+  span: Span;
+}
+
+export interface ReferenceAction {
+  on: "delete" | "update";
+  action: "no action" | "cascade" | "set null" | "set default";
+}
+
+/** `[CONSTRAINT n] CHECK [NOT FOR REPLICATION] (condition)`. */
+export interface Check {
+  kind: "check";
+  name?: string;
+  notForReplication?: true;
+  condition: Expr;
+  span: Span;
+}
+
+/** `[CONSTRAINT n] DEFAULT expr`, and in ALTER TABLE's ADD list `… FOR col [WITH VALUES]`. */
+export interface Default {
+  kind: "default";
+  name?: string;
+  expr: Expr;
+  for?: string;
+  withValues?: true;
+  span: Span;
+}
+
+export type ColumnAttribute =
+  /** `[CONSTRAINT n] NULL | NOT NULL`. */
+  | { kind: "nullability"; name?: string; notNull: boolean; span: Span }
+  | { kind: "collation"; collation: string; span: Span }
+  /** `IDENTITY [(seed, increment)] [NOT FOR REPLICATION]`: signed decimal literals, as written. */
+  | { kind: "identity"; seed?: string; increment?: string; notForReplication?: true; span: Span }
+  | { kind: "rowguidcol"; span: Span }
+  | { kind: "sparse"; span: Span }
+  | { kind: "filestream"; span: Span }
+  /** `MASKED WITH (FUNCTION = '…')`. */
+  | { kind: "masked"; function: string; national?: true; span: Span }
+  /** `GENERATED ALWAYS AS ROW | TRANSACTION_ID | SEQUENCE_NUMBER START | END [HIDDEN]`. */
+  | {
+      kind: "generated";
+      as: "row" | "transaction_id" | "sequence_number";
+      end: "start" | "end";
+      hidden?: true;
+      span: Span;
+    }
+  /** `ENCRYPTED WITH (COLUMN_ENCRYPTION_KEY = k, ENCRYPTION_TYPE = …, ALGORITHM = '…')`. */
+  | { kind: "encrypted"; options: Option[]; span: Span }
+  | Constraint
+  | InlineIndex;
+
+/** `ON filegroup`, `ON scheme(column)`; `ON "default"` is the filegroup `default`. */
+export interface Storage {
+  kind: "storage";
+  name: string;
+  column?: string;
+  span: Span;
+}
+
+/**
+ * One option of a `WITH (…)` list: a name (as written), `= value` unless it is
+ * a nested list's head (`WAIT_AT_LOW_PRIORITY (…)`), a nested list, and
+ * `ON PARTITIONS (…)`. `MOVE TO storage` is the option `MOVE` with a storage value.
+ */
+export interface Option {
+  kind: "option";
+  name: string;
+  value?: OptionValue;
+  options?: Option[];
+  partitions?: PartitionRange[];
+  span: Span;
+}
+
+/** An option's value: a word (as written), a number with an optional unit, a string, a qualified name, or storage. */
+export type OptionValue =
+  | { word: string }
+  | { number: string; unit?: string }
+  | { string: string; national?: true }
+  | { name: string[] }
+  | { storage: Storage };
+
+/** `n` or `n TO m`. */
+export interface PartitionRange {
+  from: string;
+  to?: string;
+}
+
+export type AlterAction =
+  /** `[WITH CHECK | WITH NOCHECK] ADD items`. */
+  | { kind: "add"; with?: "check" | "nocheck"; items: TableItem[]; span: Span }
+  /** `[WITH CHECK | NOCHECK] CHECK | NOCHECK CONSTRAINT ALL | n, …`. */
+  | { kind: "checkConstraints"; with?: "check" | "nocheck"; enable: boolean; names: string[] | "all"; span: Span }
+  /** `ALTER COLUMN c type [head] [NULL | NOT NULL] [WITH (…)]`. */
+  | {
+      kind: "alterColumn";
+      name: string;
+      type: DataType;
+      attributes: ColumnAttribute[];
+      options: Option[];
+      span: Span;
+    }
+  /** `ALTER COLUMN c ADD | DROP property`. */
+  | {
+      kind: "alterColumnProperty";
+      name: string;
+      add: boolean;
+      property: "rowguidcol" | "persisted" | "not for replication" | "sparse" | "hidden" | "masked";
+      /** `ADD MASKED WITH (FUNCTION = '…')`. */
+      function?: string;
+      national?: true;
+      span: Span;
+    }
+  | { kind: "drop"; items: DropItem[]; span: Span }
+  /** `ENABLE | DISABLE TRIGGER ALL | n, …`. */
+  | { kind: "triggers"; enable: boolean; names: string[] | "all"; span: Span }
+  /** `ENABLE | DISABLE CHANGE_TRACKING [WITH (TRACK_COLUMNS_UPDATED = …)]`. */
+  | { kind: "changeTracking"; enable: boolean; options: Option[]; span: Span }
+  /** `SET (options)`. */
+  | { kind: "set"; options: Option[]; span: Span };
+
+export type DropItem =
+  /** `COLUMN [IF EXISTS] a, b`, or a bare `[IF EXISTS] a` (no keyword: a constraint or a column by name). */
+  | { kind: "dropColumn"; keyword: boolean; ifExists?: true; names: string[]; options: Option[]; span: Span }
+  | { kind: "dropConstraint"; ifExists?: true; names: string[]; options: Option[]; span: Span }
+  | { kind: "dropPeriod"; span: Span };
+
+export type TableKind =
+  | TableStmt["kind"]
+  | TableItem["kind"]
+  | ColumnAttribute["kind"]
+  | AlterAction["kind"]
+  | DropItem["kind"]
+  | "storage"
+  | "option";
+
+// --- word lists ---
+
+/**
+ * CREATE TABLE's own options (`WITH (…)` after the table): the servers refuse
+ * any other name (102). Values by option; `null` takes a nested list only.
+ */
+const ON_OFF = ["on", "off"] as const;
+const VERSIONING: OptionSpec = { words: ON_OFF, nested: "versioning" };
+const TABLE_OPTIONS: Readonly<Record<string, OptionSpec>> = {
+  data_compression: { words: ["none", "row", "page", "columnstore", "columnstore_archive"], partitions: true },
+  xml_compression: { words: ON_OFF, partitions: true },
+  system_versioning: VERSIONING,
+  memory_optimized: { words: ON_OFF },
+  durability: { words: ["schema_only", "schema_and_data"] },
+  ledger: { words: ON_OFF, nested: "ledger" },
+};
+/** ALTER TABLE … SET (…). */
+const SET_OPTIONS: Readonly<Record<string, OptionSpec>> = {
+  lock_escalation: { words: ["auto", "table", "disable"] },
+  system_versioning: VERSIONING,
+};
+/** ENABLE CHANGE_TRACKING WITH (…). */
+const CHANGE_TRACKING_OPTIONS: Readonly<Record<string, OptionSpec>> = { track_columns_updated: { words: ON_OFF } };
+/** A column's ENCRYPTED WITH (…). */
+const ENCRYPTED_OPTIONS: Readonly<Record<string, OptionSpec>> = {
+  column_encryption_key: { name: 1 },
+  encryption_type: { words: ["deterministic", "randomized"] },
+  algorithm: { string: true },
+};
+/** ALTER COLUMN … WITH (…). */
+const ALTER_COLUMN_OPTIONS: Readonly<Record<string, OptionSpec>> = { online: { words: ON_OFF } };
+/** DROP CONSTRAINT … WITH (…): a list of its own (PAD_INDEX, FILLFACTOR and kin are 102 or 156 there). */
+const DROP_OPTIONS: Readonly<Record<string, OptionSpec>> = {
+  online: { words: ON_OFF },
+  maxdop: { number: true },
+  move: { move: true },
+  data_compression: { words: ["none", "row", "page", "columnstore", "columnstore_archive"], partitions: true },
+  xml_compression: { words: ON_OFF, partitions: true },
+  wait_at_low_priority: { bare: true, nested: "wait" },
+  resumable: { words: ON_OFF },
+  max_duration: { number: true, units: ["minutes", "minute"] },
+};
+const NESTED_OPTIONS: Readonly<Record<string, Readonly<Record<string, OptionSpec>>>> = {
+  /** `ONLINE = ON (WAIT_AT_LOW_PRIORITY (…))` in an index's options. */
+  online: { wait_at_low_priority: { bare: true, nested: "wait" } },
+  wait: {
+    max_duration: { number: true, units: ["minutes", "minute"] },
+    abort_after_wait: { words: ["none", "self", "blockers"] },
+  },
+  versioning: {
+    history_table: { name: 3 },
+    data_consistency_check: { words: ON_OFF },
+    history_retention_period: {
+      words: ["infinite"],
+      units: ["day", "days", "week", "weeks", "month", "months", "year", "years"],
+    },
+  },
+  ledger: {
+    ledger_view: { name: 3, nested: "ledgerView" },
+    append_only: { words: ON_OFF },
+  },
+  ledgerView: {
+    transaction_id_column_name: { name: 1 },
+    sequence_number_column_name: { name: 1 },
+    operation_type_column_name: { name: 1 },
+    operation_type_desc_column_name: { name: 1 },
+  },
+};
+/** What one option of a fixed list takes after `=`. */
+interface OptionSpec {
+  words?: readonly string[];
+  /** A plain number (then `units`, when given, may follow it). */
+  number?: true;
+  /** A number followed by one of these units (optional when `number`). */
+  units?: readonly string[];
+  /** `MOVE TO storage`: no `=`. */
+  move?: true;
+  /** Only the nested list, no `=` (`WAIT_AT_LOW_PRIORITY (…)`). */
+  bare?: true;
+  string?: true;
+  /** A name of at most this many parts. */
+  name?: number;
+  /** A nested list may follow the value. */
+  nested?: string;
+  /** `ON PARTITIONS (…)` may follow the value. */
+  partitions?: true;
+}
+
+const ACTIONS: readonly [string[], ReferenceAction["action"]][] = [
+  [["no", "action"], "no action"],
+  [["cascade"], "cascade"],
+  [["set", "null"], "set null"],
+  [["set", "default"], "set default"],
+];
+
+/** The longest local temp table name (error 193 past it): `#` and 115 characters. */
+export const TEMP_NAME_LIMIT = 116;
+
+// --- tokens ---
+
+const isWord = (tok: Tok | null, ...words: string[]): boolean =>
+  tok !== null && tok.type === "ident" && words.includes(tok.value);
+const isPunc = (tok: Tok | null, value: string): boolean => tok !== null && tok.type === "punc" && tok.value === value;
+const isOp = (tok: Tok | null, ...ops: string[]): boolean =>
+  tok !== null && tok.type === "op" && ops.includes(tok.value);
+const isReserved = (tok: Tok): boolean => tok.type === "ident" && RESERVED.has(tok.value.toUpperCase());
+const isNameToken = (tok: Tok | null): boolean =>
+  tok !== null && (tok.type === "qident" || (tok.type === "ident" && !isReserved(tok)));
+const nameText = (tok: Tok): string => (tok.type === "ident" ? rawName(tok) : tok.value);
+
+const expected = (ctx: Ctx, what: string): never =>
+  ctx.croak(`Expected ${what} but found ${describeFound(ctx.peek())}`);
+const expectPunc = (ctx: Ctx, value: string): void => {
+  if (!isPunc(ctx.peek(), value)) expected(ctx, `"${value}"`);
+  ctx.next();
+};
+const expectWord = (ctx: Ctx, ...words: string[]): string => {
+  if (!isWord(ctx.peek(), ...words)) expected(ctx, words.map((w) => w.toUpperCase()).join(" or "));
+  return ctx.next()!.value;
+};
+const eatPunc = (ctx: Ctx, value: string): boolean => {
+  if (!isPunc(ctx.peek(), value)) return false;
+  ctx.next();
+  return true;
+};
+const eatWord = (ctx: Ctx, ...words: string[]): boolean => {
+  if (!isWord(ctx.peek(), ...words)) return false;
+  ctx.next();
+  return true;
+};
+const eatWords = (ctx: Ctx, ...words: string[]): boolean => {
+  if (!words.every((w, i) => isWord(ctx.peekAhead(i), w))) return false;
+  for (const _ of words) ctx.next();
+  return true;
+};
+const readName = (ctx: Ctx, what = "a name"): string => {
+  const tok = ctx.peek();
+  if (!isNameToken(tok)) expected(ctx, what);
+  return nameText(ctx.next()!);
+};
+const refuse = (message: string, span: Span): never => {
+  throw new ParseError(message, span.start, span.end);
+};
+
+// --- the rules ---
+
+export interface TableDeps {
+  /** A scalar: T3a's layers, stopping before whatever can't continue it (NOT NULL, a constraint word). */
+  scalar: (ctx: Ctx) => Expr;
+  /** A search condition. */
+  condition: (ctx: Ctx) => Expr;
+  /** A data type, as CAST reads it. */
+  dataType: (ctx: Ctx) => DataType;
+}
+
+export interface TableRules {
+  /** CREATE TABLE or CREATE INDEX, the cursor on CREATE. */
+  create(ctx: Ctx): TableStmt;
+  /** ALTER TABLE, the cursor on ALTER. */
+  alter(ctx: Ctx): TableStmt;
+}
+
+export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRules => {
+  // --- names ---
+
+  /**
+   * A table's name: at most three parts, empty leading and middle ones kept as
+   * `""` (`db..t`, `.t`); a local temp table's name has at most 116 characters
+   * (error 193).
+   */
+  const tableName = (ctx: Ctx, what = "a table name"): string[] => {
+    const start = ctx.position();
+    const parts: string[] = [];
+    for (;;) {
+      if (isPunc(ctx.peek(), ".")) parts.push("");
+      else {
+        const tok = ctx.peek();
+        if (!isNameToken(tok)) return expected(ctx, what);
+        const last = tok!;
+        parts.push(nameText(ctx.next()!));
+        if (!isPunc(ctx.peek(), ".")) {
+          const name = parts[parts.length - 1]!;
+          if (name.startsWith("#") && !name.startsWith("##") && name.length > TEMP_NAME_LIMIT) {
+            refuse(`A local temp table name has at most ${TEMP_NAME_LIMIT} characters`, last.position);
+          }
+          break;
+        }
+      }
+      ctx.next();
+    }
+    if (parts.length > 3) {
+      // Error 117 on the servers (a check, made here): too many prefixes.
+      ctx.croak("A table name has at most 3 parts", start, ctx.position());
+    }
+    return parts;
+  };
+
+  const nameList = (ctx: Ctx, what = "a column name"): string[] => {
+    expectPunc(ctx, "(");
+    const names = [readName(ctx, what)];
+    while (eatPunc(ctx, ",")) names.push(readName(ctx, what));
+    expectPunc(ctx, ")");
+    return names;
+  };
+
+  const indexColumns = (ctx: Ctx): IndexColumn[] => {
+    expectPunc(ctx, "(");
+    const columns: IndexColumn[] = [];
+    do {
+      const name = readName(ctx, "a column name");
+      const order = isWord(ctx.peek(), "asc", "desc") ? (ctx.next()!.value as "asc" | "desc") : undefined;
+      columns.push({ name, ...(order !== undefined && { order }) });
+    } while (eatPunc(ctx, ","));
+    expectPunc(ctx, ")");
+    return columns;
+  };
+
+  /** `ON filegroup | ON scheme(column)`, the cursor after ON. */
+  const storage = (ctx: Ctx): Storage => {
+    const start = ctx.position();
+    const name = filegroup(ctx);
+    let column: string | undefined;
+    if (eatPunc(ctx, "(")) {
+      column = readName(ctx, "a partitioning column");
+      expectPunc(ctx, ")");
+    }
+    return { kind: "storage", name, ...(column !== undefined && { column }), span: ctx.spanFrom(start) };
+  };
+
+  /** `ON storage`, the cursor on ON. */
+  const onStorage = (ctx: Ctx): Storage => {
+    ctx.next();
+    return storage(ctx);
+  };
+
+  /** A filegroup or scheme name: a name, or `"default"` / `[default]`. */
+  const filegroup = (ctx: Ctx): string => readName(ctx, "a filegroup or partition scheme name");
+
+  // --- options ---
+
+  /** A signed number token, as written. */
+  const signedNumber = (ctx: Ctx, what: string): string => {
+    let sign = "";
+    if (isOp(ctx.peek(), "-", "+")) sign = ctx.next()!.value;
+    const tok = ctx.peek();
+    if (tok?.type !== "number") return expected(ctx, what);
+    ctx.next();
+    return sign + tok.value;
+  };
+
+  /**
+   * `( option, … )`, the cursor on `(`. With `specs`, the names and values are
+   * the ones the servers' grammar takes in that list (any other is 102);
+   * without, an index option is read by shape (a bare word or a plain number,
+   * with a unit of minutes) and the servers check its name (155).
+   */
+  const optionList = (ctx: Ctx, specs?: Readonly<Record<string, OptionSpec>>): Option[] => {
+    expectPunc(ctx, "(");
+    const options = [option(ctx, specs)];
+    while (eatPunc(ctx, ",")) options.push(option(ctx, specs));
+    expectPunc(ctx, ")");
+    return options;
+  };
+
+  const option = (ctx: Ctx, specs: Readonly<Record<string, OptionSpec>> | undefined): Option => {
+    const start = ctx.position();
+    const tok = ctx.peek();
+    if (tok?.type !== "ident") return expected(ctx, "an option name");
+    const spec = specs?.[tok.value];
+    if (specs !== undefined && spec === undefined) {
+      return ctx.croak(`Unknown option ${rawName(tok)}`, tok.position.start, tok.position.end);
+    }
+    ctx.next();
+    const node: Option = { kind: "option", name: rawName(tok), span: ctx.spanFrom(start) };
+    if (spec === undefined) {
+      // An index option, by shape.
+      if (!eatOp(ctx, "=")) expected(ctx, '"="');
+      node.value = indexValue(ctx);
+      if (tok.value === "online" && isPunc(ctx.peek(), "(")) node.options = optionList(ctx, NESTED_OPTIONS.online);
+      if (tok.value === "data_compression" || tok.value === "xml_compression") partitionsAfter(ctx, node);
+    } else if (spec.move) {
+      expectWord(ctx, "to");
+      node.value = { storage: storage(ctx) };
+    } else if (spec.bare) {
+      node.options = optionList(ctx, NESTED_OPTIONS[spec.nested!]);
+    } else {
+      if (!eatOp(ctx, "=")) expected(ctx, '"="');
+      node.value = optionValue(ctx, spec);
+      if (spec.nested !== undefined && isPunc(ctx.peek(), "("))
+        node.options = optionList(ctx, NESTED_OPTIONS[spec.nested]);
+      if (spec.partitions) partitionsAfter(ctx, node);
+    }
+    return { ...node, span: ctx.spanFrom(start) };
+  };
+
+  const partitionsAfter = (ctx: Ctx, node: Option): void => {
+    if (isWord(ctx.peek(), "on") && isWord(ctx.peekAhead(1), "partitions")) {
+      ctx.next();
+      ctx.next();
+      node.partitions = partitionRanges(ctx);
+    }
+  };
+
+  /** `WITH (options)` when it stands here, else no options. */
+  const withList = (ctx: Ctx, specs?: Readonly<Record<string, OptionSpec>>): Option[] => {
+    if (!isWord(ctx.peek(), "with") || !isPunc(ctx.peekAhead(1), "(")) return [];
+    ctx.next();
+    return optionList(ctx, specs);
+  };
+
+  const eatOp = (ctx: Ctx, value: string): boolean => {
+    if (!isOp(ctx.peek(), value)) return false;
+    ctx.next();
+    return true;
+  };
+
+  /** A plain number, as written: digits with an optional fraction and sign (no exponent, money or binary: 102). */
+  const plainNumber = (ctx: Ctx, what: string): string => {
+    const value = signedNumber(ctx, what);
+    if (!/^[+-]?(\d+\.?\d*|\.\d+)$/.test(value)) ctx.croak(`Expected ${what}, not an exponent`);
+    return value;
+  };
+
+  /** An index option's value: a bare word (ON, OFF, PAGE, SELF), or a plain number with an optional MINUTES. */
+  const indexValue = (ctx: Ctx): OptionValue => {
+    const tok = ctx.peek();
+    if (tok?.type === "ident" && !isPunc(ctx.peekAhead(1), ".")) {
+      ctx.next();
+      return { word: rawName(tok) };
+    }
+    if (tok?.type !== "number" && !isOp(tok, "-", "+")) return expected(ctx, "a word or a number");
+    const number = plainNumber(ctx, "a number");
+    if (isWord(ctx.peek(), "minutes", "minute")) return { number, unit: rawName(ctx.next()!) };
+    return { number };
+  };
+
+  /** A value one of the fixed lists takes: a listed word, a number with a listed unit, a string, or a name. */
+  const optionValue = (ctx: Ctx, spec: OptionSpec): OptionValue => {
+    const tok = ctx.peek();
+    if ((spec.number || spec.units !== undefined) && (tok?.type === "number" || isOp(tok, "-", "+"))) {
+      const number = plainNumber(ctx, "a number");
+      const unit = ctx.peek();
+      if (spec.units !== undefined && unit?.type === "ident" && spec.units.includes(unit.value)) {
+        ctx.next();
+        return { number, unit: rawName(unit) };
+      }
+      if (!spec.number) return expected(ctx, "a unit of time");
+      return { number };
+    }
+    if (spec.string && (tok?.type === "string" || tok?.type === "nstring")) {
+      ctx.next();
+      return { string: tok.value, ...(tok.type === "nstring" && { national: true as const }) };
+    }
+    if (spec.name !== undefined && isNameToken(tok)) {
+      const at = ctx.position();
+      const name = tableName(ctx, "a name");
+      if (name.length > spec.name)
+        ctx.croak(`Expected a name of at most ${spec.name} part${spec.name > 1 ? "s" : ""}`, at, ctx.position());
+      return { name };
+    }
+    if (spec.words !== undefined && tok?.type === "ident" && spec.words.includes(tok.value)) {
+      ctx.next();
+      return { word: rawName(tok) };
+    }
+    return expected(ctx, describeSpec(spec));
+  };
+
+  const describeSpec = (spec: OptionSpec): string => {
+    const words = (spec.words ?? []).map((w) => w.toUpperCase());
+    if (spec.units !== undefined) words.push("a number and a unit");
+    return words.length > 0 ? words.join(", ") : "a value";
+  };
+
+  const partitionRanges = (ctx: Ctx): PartitionRange[] => {
+    expectPunc(ctx, "(");
+    const ranges: PartitionRange[] = [];
+    do {
+      const from = signedNumber(ctx, "a partition number");
+      const to = eatWord(ctx, "to") ? signedNumber(ctx, "a partition number") : undefined;
+      ranges.push({ from, ...(to !== undefined && { to }) });
+    } while (eatPunc(ctx, ","));
+    expectPunc(ctx, ")");
+    return ranges;
+  };
+
+  /**
+   * An index's or a key constraint's `WITH (…)`, the cursor on WITH, or its
+   * legacy form with no parentheses, folded into the list: a key constraint's
+   * `WITH FILLFACTOR = n` (that one option, so a comma after it starts the next
+   * item), and CREATE INDEX's `WITH name [= number], …` (a bare name is
+   * `= ON`). An inline index has no legacy form (156).
+   */
+  const indexOptions = (ctx: Ctx, legacy: "key" | "index" | "none"): Option[] => {
+    ctx.next();
+    if (isPunc(ctx.peek(), "(") || legacy === "none") return optionList(ctx);
+    if (legacy === "key") {
+      const start = ctx.position();
+      const tok = ctx.peek();
+      expectWord(ctx, "fillfactor");
+      if (!eatOp(ctx, "=")) expected(ctx, '"="');
+      const value: OptionValue = { number: plainNumber(ctx, "a fill factor") };
+      return [{ kind: "option", name: rawName(tok!), value, span: ctx.spanFrom(start) }];
+    }
+    const options: Option[] = [];
+    do {
+      const start = ctx.position();
+      const tok = ctx.peek();
+      if (tok?.type !== "ident") return expected(ctx, '"(" or an index option');
+      ctx.next();
+      const value: OptionValue = eatOp(ctx, "=") ? { number: plainNumber(ctx, "a number") } : { word: "ON" };
+      options.push({ kind: "option", name: rawName(tok), value, span: ctx.spanFrom(start) });
+    } while (eatPunc(ctx, ","));
+    return options;
+  };
+
+  // --- constraints ---
+
+  /**
+   * A constraint after its optional `CONSTRAINT name`, the cursor on its first
+   * word; `table` when it stands in the item list (it then takes its column
+   * list), and `forColumn` for ALTER TABLE's `DEFAULT … FOR col`.
+   */
+  const constraint = (ctx: Ctx, start: Pos, name: string | undefined, table: boolean, add = false): Constraint => {
+    const named = name !== undefined ? { name } : {};
+    const tok = ctx.peek();
+    if (isWord(tok, "primary", "unique")) {
+      const kind = tok!.value === "primary" ? "primaryKey" : "unique";
+      ctx.next();
+      if (kind === "primaryKey") expectWord(ctx, "key");
+      const clustered = isWord(ctx.peek(), "clustered", "nonclustered")
+        ? (ctx.next()!.value as "clustered" | "nonclustered")
+        : undefined;
+      const hash = clustered === "nonclustered" && eatWord(ctx, "hash");
+      // A column list is optional on a column and in the item list alike (both servers' grammar).
+      const columns = isPunc(ctx.peek(), "(") ? indexColumns(ctx) : undefined;
+      const options =
+        isWord(ctx.peek(), "with") && !isWord(ctx.peekAhead(1), "check", "nocheck") ? indexOptions(ctx, "key") : [];
+      const on = isWord(ctx.peek(), "on") && !isWord(ctx.peekAhead(1), "delete", "update") ? onStorage(ctx) : undefined;
+      return {
+        kind,
+        ...named,
+        ...(clustered !== undefined && { clustered }),
+        ...(hash && { hash: true as const }),
+        ...(columns !== undefined && { columns }),
+        options,
+        ...(on !== undefined && { on }),
+        span: ctx.spanFrom(start),
+      };
+    }
+    if (isWord(tok, "foreign", "references")) {
+      let columns: string[] | undefined;
+      let keyWords = false;
+      if (eatWord(ctx, "foreign")) {
+        expectWord(ctx, "key");
+        keyWords = true;
+        if (isPunc(ctx.peek(), "(")) columns = nameList(ctx);
+      } else if (table) {
+        // Error 142 on the servers (a check, made here): REFERENCES in the item list needs FOREIGN KEY.
+        return ctx.croak("A FOREIGN KEY in the item list is written FOREIGN KEY … REFERENCES");
+      }
+      expectWord(ctx, "references");
+      const target = tableName(ctx, "a table name");
+      const refColumns = isPunc(ctx.peek(), "(") ? nameList(ctx) : undefined;
+      const actions: ReferenceAction[] = [];
+      while (isWord(ctx.peek(), "on") && isWord(ctx.peekAhead(1), "delete", "update")) {
+        ctx.next();
+        const on = ctx.next()!.value as "delete" | "update";
+        const found = ACTIONS.find(([words]) => words.every((w, i) => isWord(ctx.peekAhead(i), w)));
+        if (found === undefined) return expected(ctx, "NO ACTION, CASCADE, SET NULL or SET DEFAULT");
+        for (const _ of found[0]) ctx.next();
+        actions.push({ on, action: found[1] });
+      }
+      const nfr = eatWords(ctx, "not", "for", "replication");
+      return {
+        kind: "foreignKey",
+        ...named,
+        ...(columns !== undefined && { columns }),
+        ...(keyWords && { keyWords: true as const }),
+        table: target,
+        ...(refColumns !== undefined && { refColumns }),
+        actions,
+        ...(nfr && { notForReplication: true as const }),
+        span: ctx.spanFrom(start),
+      };
+    }
+    if (isWord(tok, "check")) {
+      ctx.next();
+      const nfr = eatWords(ctx, "not", "for", "replication");
+      expectPunc(ctx, "(");
+      const cond = condition(ctx);
+      expectPunc(ctx, ")");
+      return {
+        kind: "check",
+        ...named,
+        ...(nfr && { notForReplication: true as const }),
+        condition: cond,
+        span: ctx.spanFrom(start),
+      };
+    }
+    if (isWord(tok, "default")) {
+      ctx.next();
+      const expr = scalar(ctx);
+      let forColumn: string | undefined;
+      if (add && table) {
+        // ALTER TABLE … ADD [CONSTRAINT n] DEFAULT expr FOR col
+        expectWord(ctx, "for");
+        forColumn = readName(ctx, "a column name");
+      } else if (table) {
+        // Error 142 on the servers (a check, made here): a DEFAULT in CREATE TABLE's item list.
+        return ctx.croak("A DEFAULT stands on its column (ALTER TABLE … ADD DEFAULT takes FOR column)");
+      }
+      const withValues = add && eatWords(ctx, "with", "values");
+      return {
+        kind: "default",
+        ...named,
+        expr,
+        ...(forColumn !== undefined && { for: forColumn }),
+        ...(withValues && { withValues: true as const }),
+        span: ctx.spanFrom(start),
+      };
+    }
+    return expected(ctx, table ? "PRIMARY KEY, UNIQUE, FOREIGN KEY or CHECK" : "a constraint");
+  };
+
+  // --- columns ---
+
+  /** Words that start an inline index's or a key's own parts, so a bare name isn't read past them. */
+  const inlineIndex = (ctx: Ctx, table: boolean): InlineIndex => {
+    const start = ctx.position();
+    expectWord(ctx, "index");
+    const name = readName(ctx, "an index name");
+    const unique = table && eatWord(ctx, "unique");
+    const clustered = isWord(ctx.peek(), "clustered", "nonclustered")
+      ? (ctx.next()!.value as "clustered" | "nonclustered")
+      : undefined;
+    const hash = eatWord(ctx, "hash");
+    const columnstore = !hash && eatWord(ctx, "columnstore");
+    let columns: IndexColumn[] | undefined;
+    let order: string[] | undefined;
+    // A column list is optional in both positions (the servers' grammar; a rowstore index needs one when built).
+    if (isPunc(ctx.peek(), "(")) columns = indexColumns(ctx);
+    if (columnstore && eatWord(ctx, "order")) order = nameList(ctx);
+    const include = table && eatWord(ctx, "include") ? nameList(ctx) : undefined;
+    let where: Expr | undefined;
+    if (table && eatWord(ctx, "where")) where = condition(ctx);
+    const options = isWord(ctx.peek(), "with") ? indexOptions(ctx, "none") : [];
+    const on = eatWord(ctx, "on") ? storage(ctx) : undefined;
+    const filestreamOn = eatWord(ctx, "filestream_on") ? filegroup(ctx) : undefined;
+    return {
+      kind: "index",
+      name,
+      ...(unique && { unique: true as const }),
+      ...(clustered !== undefined && { clustered }),
+      ...(hash && { hash: true as const }),
+      ...(columnstore && { columnstore: true as const }),
+      ...(columns !== undefined && { columns }),
+      ...(order !== undefined && { order }),
+      ...(include !== undefined && { include }),
+      ...(where !== undefined && { where }),
+      options,
+      ...(on !== undefined && { on }),
+      ...(filestreamOn !== undefined && { filestreamOn }),
+      span: ctx.spanFrom(start),
+    };
+  };
+
+  /** The attribute head: COLLATE, FILESTREAM and SPARSE, then one of MASKED, ENCRYPTED and GENERATED. */
+  const head = (ctx: Ctx, type: DataType | undefined): ColumnAttribute[] => {
+    const out: ColumnAttribute[] = [];
+    const max = type?.args?.[0] === "max";
+    if (isWord(ctx.peek(), "collate")) {
+      const start = ctx.position();
+      ctx.next();
+      const tok = ctx.peek();
+      if (tok?.type !== "ident" || isReserved(tok)) expected(ctx, "a collation name");
+      ctx.next();
+      out.push({ kind: "collation", collation: rawName(tok!), span: ctx.spanFrom(start) });
+    }
+    let filestream = false;
+    let sparse = false;
+    for (;;) {
+      const tok = ctx.peek();
+      if (!filestream && isWord(tok, "filestream")) {
+        // Only after a `(max)` type (102 elsewhere).
+        if (!max) ctx.croak("FILESTREAM follows only a type with a (MAX) length");
+        filestream = true;
+      } else if (!sparse && isWord(tok, "sparse")) sparse = true;
+      else break;
+      const start = ctx.position();
+      ctx.next();
+      out.push({ kind: tok!.value as "filestream" | "sparse", span: ctx.spanFrom(start) });
+    }
+    const tok = ctx.peek();
+    if (isWord(tok, "masked") && isWord(ctx.peekAhead(1), "with")) {
+      out.push(masked(ctx));
+    } else if (!filestream && isWord(tok, "encrypted") && isWord(ctx.peekAhead(1), "with")) {
+      const start = ctx.position();
+      ctx.next();
+      ctx.next();
+      out.push({ kind: "encrypted", options: optionList(ctx, ENCRYPTED_OPTIONS), span: ctx.spanFrom(start) });
+    } else if (!filestream && !sparse && isWord(tok, "generated") && isWord(ctx.peekAhead(1), "always")) {
+      if (max) ctx.croak("GENERATED ALWAYS doesn't follow a type with a (MAX) length");
+      out.push(generated(ctx));
+    }
+    return out;
+  };
+
+  const masked = (ctx: Ctx): ColumnAttribute => {
+    const start = ctx.position();
+    ctx.next();
+    expectWord(ctx, "with");
+    expectPunc(ctx, "(");
+    expectWord(ctx, "function");
+    if (!eatOp(ctx, "=")) expected(ctx, '"="');
+    const tok = ctx.peek();
+    if (tok?.type !== "string" && tok?.type !== "nstring") return expected(ctx, "a masking function string");
+    ctx.next();
+    expectPunc(ctx, ")");
+    return {
+      kind: "masked",
+      function: tok.value,
+      ...(tok.type === "nstring" && { national: true as const }),
+      span: ctx.spanFrom(start),
+    };
+  };
+
+  const generated = (ctx: Ctx): ColumnAttribute => {
+    const start = ctx.position();
+    ctx.next();
+    ctx.next();
+    expectWord(ctx, "as");
+    const as = expectWord(ctx, "row", "transaction_id", "sequence_number") as
+      | "row"
+      | "transaction_id"
+      | "sequence_number";
+    const end = expectWord(ctx, "start", "end") as "start" | "end";
+    const hidden = eatWord(ctx, "hidden");
+    return { kind: "generated", as, end, ...(hidden && { hidden: true as const }), span: ctx.spanFrom(start) };
+  };
+
+  /**
+   * The free list: nullability, DEFAULT, IDENTITY, ROWGUIDCOL, constraints and
+   * an inline index, in any order. A computed column reads the same list (the
+   * servers refuse most of it there with 8183, a check).
+   */
+  const freeList = (ctx: Ctx, out: ColumnAttribute[], add: boolean): void => {
+    for (;;) {
+      const start = ctx.position();
+      let name: string | undefined;
+      if (isWord(ctx.peek(), "constraint")) {
+        ctx.next();
+        name = readName(ctx, "a constraint name");
+      }
+      const tok = ctx.peek();
+      if (isWord(tok, "null") || (isWord(tok, "not") && isWord(ctx.peekAhead(1), "null"))) {
+        const notNull = tok!.value === "not";
+        ctx.next();
+        if (notNull) ctx.next();
+        out.push({ kind: "nullability", ...(name !== undefined && { name }), notNull, span: ctx.spanFrom(start) });
+        continue;
+      }
+      if (name === undefined && isWord(tok, "identity")) {
+        ctx.next();
+        let seed: string | undefined;
+        let increment: string | undefined;
+        if (eatPunc(ctx, "(")) {
+          seed = identityNumber(ctx);
+          expectPunc(ctx, ",");
+          increment = identityNumber(ctx);
+          expectPunc(ctx, ")");
+        }
+        const nfr = eatWords(ctx, "not", "for", "replication");
+        out.push({
+          kind: "identity",
+          ...(seed !== undefined && { seed, increment: increment! }),
+          ...(nfr && { notForReplication: true as const }),
+          span: ctx.spanFrom(start),
+        });
+        continue;
+      }
+      if (name === undefined && isWord(tok, "rowguidcol")) {
+        ctx.next();
+        out.push({ kind: "rowguidcol", span: ctx.spanFrom(start) });
+        continue;
+      }
+      if (name === undefined && isWord(tok, "index")) {
+        out.push(inlineIndex(ctx, false));
+        continue;
+      }
+      if (isWord(tok, "primary", "unique", "foreign", "references", "check", "default")) {
+        out.push(constraint(ctx, start, name, false, add));
+        continue;
+      }
+      if (name !== undefined) expected(ctx, "a constraint");
+      return;
+    }
+  };
+
+  /** IDENTITY's seed or increment: an optional sign and a decimal number (`1e3`, `0x1`, `(1)` are 102). */
+  const identityNumber = (ctx: Ctx): string => {
+    const value = signedNumber(ctx, "a number");
+    if (!/^[+-]?(\d+\.?\d*|\.\d+)$/.test(value)) ctx.croak("IDENTITY takes a whole or decimal number, not an exponent");
+    return value;
+  };
+
+  /** A column or computed column, the cursor on its name. */
+  const column = (ctx: Ctx, add: boolean): Column | ComputedColumn => {
+    const start = ctx.position();
+    const nameTok = ctx.peek()!;
+    const name = readName(ctx, "a column name");
+    if (eatWord(ctx, "as")) {
+      const expr = scalar(ctx);
+      const attributes: ColumnAttribute[] = [];
+      const persisted = eatWord(ctx, "persisted");
+      if (persisted && isWord(ctx.peek(), "not") && isWord(ctx.peekAhead(1), "null")) {
+        const s = ctx.position();
+        ctx.next();
+        ctx.next();
+        attributes.push({ kind: "nullability", notNull: true, span: ctx.spanFrom(s) });
+      }
+      freeList(ctx, attributes, add);
+      return {
+        kind: "computedColumn",
+        name,
+        expr,
+        ...(persisted && { persisted: true as const }),
+        attributes,
+        span: ctx.spanFrom(start),
+      };
+    }
+    let type: DataType | undefined;
+    if (startsType(ctx)) type = dataType(ctx);
+    else if (name.toLowerCase() !== "timestamp") {
+      // Error 173 on the servers (a check, made here): only a column named timestamp may leave out its type.
+      refuse(`Column ${name} needs a data type (only a column named timestamp may leave it out)`, nameTok.position);
+    }
+    const attributes = head(ctx, type);
+    freeList(ctx, attributes, add);
+    return { kind: "column", name, ...(type !== undefined && { type }), attributes, span: ctx.spanFrom(start) };
+  };
+
+  /** Whether a type starts here: a name that isn't the head of an attribute. */
+  const startsType = (ctx: Ctx): boolean => {
+    const tok = ctx.peek();
+    // Reserved words that start a type spelled in several words (`national character varying`, `double precision`).
+    if (isWord(tok, "national", "double")) return true;
+    if (!isNameToken(tok)) return false;
+    const next = ctx.peekAhead(1);
+    if (isWord(tok, "generated") && isWord(next, "always")) return false;
+    if (isWord(tok, "masked", "encrypted") && isWord(next, "with")) return false;
+    return true;
+  };
+
+  /** One item of a CREATE TABLE list or ALTER TABLE's ADD list. */
+  const tableItem = (ctx: Ctx, add: boolean): TableItem => {
+    const start = ctx.position();
+    const tok = ctx.peek();
+    if (isWord(tok, "constraint")) {
+      ctx.next();
+      const name = readName(ctx, "a constraint name");
+      return constraint(ctx, start, name, true, add);
+    }
+    if (isWord(tok, "primary", "unique", "foreign", "references", "check") || (add && isWord(tok, "default"))) {
+      return constraint(ctx, start, undefined, true, add);
+    }
+    if (isWord(tok, "index")) return inlineIndex(ctx, true);
+    if (isWord(tok, "period") && isWord(ctx.peekAhead(1), "for")) {
+      ctx.next();
+      ctx.next();
+      expectWord(ctx, "system_time");
+      expectPunc(ctx, "(");
+      const first = readName(ctx, "a column name");
+      expectPunc(ctx, ",");
+      const second = readName(ctx, "a column name");
+      expectPunc(ctx, ")");
+      return { kind: "period", start: first, end: second, span: ctx.spanFrom(start) };
+    }
+    return column(ctx, add);
+  };
+
+  // --- statements ---
+
+  const createTable = (ctx: Ctx, start: Pos): CreateTable => {
+    ctx.next();
+    const name = tableName(ctx);
+    if (isWord(ctx.peek(), "as") && isWord(ctx.peekAhead(1), "filetable"))
+      ctx.croak("FileTables are not supported yet");
+    const open = ctx.position();
+    expectPunc(ctx, "(");
+    const items: TableItem[] = [];
+    do {
+      if (isPunc(ctx.peek(), ")") && items.length > 0) break; // a trailing comma, which the servers accept
+      items.push(tableItem(ctx, false));
+    } while (eatPunc(ctx, ","));
+    expectPunc(ctx, ")");
+    if (!items.some((item) => item.kind === "column")) {
+      // 102 on the servers: a table needs a column that isn't computed.
+      ctx.croak("A table needs a column with a data type", open, ctx.position());
+    }
+    if (isWord(ctx.peek(), "as") && isWord(ctx.peekAhead(1), "node", "edge"))
+      ctx.croak("graph tables are not supported yet");
+    const on = eatWord(ctx, "on") ? storage(ctx) : undefined;
+    let textImageOn: string | undefined;
+    let filestreamOn: string | undefined;
+    for (;;) {
+      if (textImageOn === undefined && eatWord(ctx, "textimage_on")) textImageOn = filegroup(ctx);
+      else if (filestreamOn === undefined && eatWord(ctx, "filestream_on")) filestreamOn = filegroup(ctx);
+      else break;
+    }
+    if (isWord(ctx.peek(), "textimage_on", "filestream_on")) {
+      // Error 152 on the servers (a check, made here): the same clause twice.
+      ctx.croak(`${ctx.peek()!.value.toUpperCase()} is written once`);
+    }
+    let options: Option[] = [];
+    if (isWord(ctx.peek(), "with") && isPunc(ctx.peekAhead(1), "(")) {
+      ctx.next();
+      options = optionList(ctx, TABLE_OPTIONS);
+    }
+    return {
+      kind: "createTable",
+      name,
+      items,
+      ...(on !== undefined && { on }),
+      ...(textImageOn !== undefined && { textImageOn }),
+      ...(filestreamOn !== undefined && { filestreamOn }),
+      options,
+      span: ctx.spanFrom(start),
+    };
+  };
+
+  const createIndex = (ctx: Ctx, start: Pos): CreateIndex => {
+    const unique = eatWord(ctx, "unique");
+    const clustered = isWord(ctx.peek(), "clustered", "nonclustered")
+      ? (ctx.next()!.value as "clustered" | "nonclustered")
+      : undefined;
+    const columnstore = eatWord(ctx, "columnstore");
+    expectWord(ctx, "index");
+    const name = readName(ctx, "an index name");
+    expectWord(ctx, "on");
+    const table = tableName(ctx);
+    let columns: IndexColumn[] | undefined;
+    if (!columnstore || isPunc(ctx.peek(), "(")) columns = indexColumns(ctx);
+    const order = columnstore && eatWord(ctx, "order") ? nameList(ctx) : undefined;
+    const include = !columnstore && eatWord(ctx, "include") ? nameList(ctx) : undefined;
+    const where = eatWord(ctx, "where") ? condition(ctx) : undefined;
+    const options = isWord(ctx.peek(), "with") && !isPunc(ctx.peekAhead(1), ";") ? indexOptions(ctx, "index") : [];
+    const on = eatWord(ctx, "on") ? storage(ctx) : undefined;
+    const filestreamOn = eatWord(ctx, "filestream_on") ? filegroup(ctx) : undefined;
+    return {
+      kind: "createIndex",
+      ...(unique && { unique: true as const }),
+      ...(clustered !== undefined && { clustered }),
+      ...(columnstore && { columnstore: true as const }),
+      name,
+      table,
+      ...(columns !== undefined && { columns }),
+      ...(order !== undefined && { order }),
+      ...(include !== undefined && { include }),
+      ...(where !== undefined && { where }),
+      options,
+      ...(on !== undefined && { on }),
+      ...(filestreamOn !== undefined && { filestreamOn }),
+      span: ctx.spanFrom(start),
+    };
+  };
+
+  const KINDS_LATER = [
+    "view",
+    "procedure",
+    "proc",
+    "function",
+    "trigger",
+    "schema",
+    "type",
+    "sequence",
+    "synonym",
+    "database",
+    "user",
+    "role",
+    "login",
+  ];
+
+  const create = (ctx: Ctx): TableStmt => {
+    const start = ctx.position();
+    expectWord(ctx, "create");
+    const tok = ctx.peek();
+    if (isWord(tok, "table")) return createTable(ctx, start);
+    if (isWord(tok, "unique", "clustered", "nonclustered", "index", "columnstore")) return createIndex(ctx, start);
+    if (isWord(tok, "xml", "spatial", "fulltext", "primary") && isWord(ctx.peekAhead(1), "index", "xml")) {
+      return ctx.croak(`CREATE ${tok!.value.toUpperCase()} INDEX is not supported yet`);
+    }
+    if (isWord(tok, "or") || (tok?.type === "ident" && KINDS_LATER.includes(tok.value))) {
+      return ctx.croak(`CREATE ${isWord(tok, "or") ? "OR ALTER" : tok!.value.toUpperCase()} is not supported yet`);
+    }
+    return expected(ctx, "TABLE or INDEX");
+  };
+
+  // --- ALTER TABLE ---
+
+  const namesOrAll = (ctx: Ctx, what: string): string[] | "all" => {
+    if (eatWord(ctx, "all")) return "all";
+    const names = [readName(ctx, what)];
+    while (eatPunc(ctx, ",")) names.push(readName(ctx, what));
+    return names;
+  };
+
+  const alterColumn = (ctx: Ctx, start: Pos): AlterAction => {
+    const name = readName(ctx, "a column name");
+    if (isWord(ctx.peek(), "add", "drop")) {
+      const add = ctx.next()!.value === "add";
+      const tok = ctx.peek();
+      let property: Extract<AlterAction, { kind: "alterColumnProperty" }>["property"];
+      let fn: { function: string; national?: true } | undefined;
+      if (eatWords(ctx, "not", "for", "replication")) property = "not for replication";
+      else if (isWord(tok, "rowguidcol", "persisted", "sparse", "hidden", "masked")) {
+        property = ctx.next()!.value as typeof property;
+        if (property === "masked" && add && isWord(ctx.peek(), "with")) {
+          ctx.next();
+          expectPunc(ctx, "(");
+          expectWord(ctx, "function");
+          if (!eatOp(ctx, "=")) expected(ctx, '"="');
+          const s = ctx.peek();
+          if (s?.type !== "string" && s?.type !== "nstring") return expected(ctx, "a masking function string");
+          ctx.next();
+          expectPunc(ctx, ")");
+          fn = { function: s.value, ...(s.type === "nstring" && { national: true as const }) };
+        }
+      } else return expected(ctx, "ROWGUIDCOL, PERSISTED, NOT FOR REPLICATION, SPARSE, HIDDEN or MASKED");
+      return { kind: "alterColumnProperty", name, add, property, ...fn, span: ctx.spanFrom(start) };
+    }
+    const type = dataType(ctx);
+    const attributes = head(ctx, type);
+    const nstart = ctx.position();
+    if (isWord(ctx.peek(), "null") || (isWord(ctx.peek(), "not") && isWord(ctx.peekAhead(1), "null"))) {
+      const notNull = ctx.next()!.value === "not";
+      if (notNull) ctx.next();
+      attributes.push({ kind: "nullability", notNull, span: ctx.spanFrom(nstart) });
+    }
+    const options = withList(ctx, ALTER_COLUMN_OPTIONS);
+    return { kind: "alterColumn", name, type, attributes, options, span: ctx.spanFrom(start) };
+  };
+
+  const dropItems = (ctx: Ctx): DropItem[] => {
+    const items: DropItem[] = [];
+    do {
+      const start = ctx.position();
+      if (eatWords(ctx, "period", "for", "system_time")) {
+        items.push({ kind: "dropPeriod", span: ctx.spanFrom(start) });
+        continue;
+      }
+      const column = eatWord(ctx, "column");
+      const constraint = !column && eatWord(ctx, "constraint");
+      const ifExists = eatWords(ctx, "if", "exists");
+      const names = [readName(ctx, column ? "a column name" : "a constraint or column name")];
+      // `COLUMN a, b` lists columns; elsewhere a comma starts the next item.
+      while (
+        column &&
+        isPunc(ctx.peek(), ",") &&
+        isNameToken(ctx.peekAhead(1)) &&
+        !isWord(ctx.peekAhead(1), "period")
+      ) {
+        ctx.next();
+        names.push(readName(ctx));
+      }
+      const options = withList(ctx, DROP_OPTIONS);
+      const exists = ifExists ? { ifExists: true as const } : {};
+      items.push(
+        constraint
+          ? { kind: "dropConstraint", ...exists, names, options, span: ctx.spanFrom(start) }
+          : { kind: "dropColumn", keyword: column, ...exists, names, options, span: ctx.spanFrom(start) },
+      );
+    } while (eatPunc(ctx, ","));
+    return items;
+  };
+
+  const alter = (ctx: Ctx): TableStmt => {
+    const start = ctx.position();
+    expectWord(ctx, "alter");
+    if (!isWord(ctx.peek(), "table")) {
+      const tok = ctx.peek();
+      if (tok?.type === "ident" && [...KINDS_LATER, "index"].includes(tok.value)) {
+        return ctx.croak(`ALTER ${tok.value.toUpperCase()} is not supported yet`);
+      }
+      return expected(ctx, "TABLE");
+    }
+    ctx.next();
+    const name = tableName(ctx);
+    const astart = ctx.position();
+    let action: AlterAction;
+    let check: "check" | "nocheck" | undefined;
+    if (isWord(ctx.peek(), "with") && isWord(ctx.peekAhead(1), "check", "nocheck")) {
+      ctx.next();
+      check = ctx.next()!.value as "check" | "nocheck";
+    }
+    const withCheck = check !== undefined ? { with: check } : {};
+    const tok = ctx.peek();
+    if (isWord(tok, "add")) {
+      ctx.next();
+      if (isWord(ctx.peek(), "column")) ctx.croak("ADD takes no COLUMN keyword");
+      const items = [tableItem(ctx, true)];
+      while (eatPunc(ctx, ",")) items.push(tableItem(ctx, true));
+      action = { kind: "add", ...withCheck, items, span: ctx.spanFrom(astart) };
+    } else if (isWord(tok, "check", "nocheck") && isWord(ctx.peekAhead(1), "constraint")) {
+      const enable = ctx.next()!.value === "check";
+      ctx.next();
+      const names = namesOrAll(ctx, "a constraint name");
+      action = { kind: "checkConstraints", ...withCheck, enable, names, span: ctx.spanFrom(astart) };
+    } else if (check !== undefined) {
+      return expected(ctx, "ADD, CHECK CONSTRAINT or NOCHECK CONSTRAINT");
+    } else if (isWord(tok, "alter") && isWord(ctx.peekAhead(1), "column")) {
+      ctx.next();
+      ctx.next();
+      action = alterColumn(ctx, astart);
+    } else if (isWord(tok, "drop")) {
+      ctx.next();
+      action = { kind: "drop", items: dropItems(ctx), span: ctx.spanFrom(astart) };
+    } else if (isWord(tok, "enable", "disable") && isWord(ctx.peekAhead(1), "trigger")) {
+      const enable = ctx.next()!.value === "enable";
+      ctx.next();
+      const names = namesOrAll(ctx, "a trigger name");
+      action = { kind: "triggers", enable, names, span: ctx.spanFrom(astart) };
+    } else if (isWord(tok, "enable", "disable") && isWord(ctx.peekAhead(1), "change_tracking")) {
+      const enable = ctx.next()!.value === "enable";
+      ctx.next();
+      const options = withList(ctx, CHANGE_TRACKING_OPTIONS);
+      action = { kind: "changeTracking", enable, options, span: ctx.spanFrom(astart) };
+    } else if (isWord(tok, "set") && isPunc(ctx.peekAhead(1), "(")) {
+      ctx.next();
+      action = { kind: "set", options: optionList(ctx, SET_OPTIONS), span: ctx.spanFrom(astart) };
+    } else if (isWord(tok, "switch", "rebuild")) {
+      return ctx.croak(`ALTER TABLE … ${tok!.value.toUpperCase()} is not supported yet`);
+    } else {
+      return expected(ctx, "ADD, ALTER COLUMN, DROP, CHECK, NOCHECK, ENABLE, DISABLE or SET");
+    }
+    return { kind: "alterTable", name, action, span: ctx.spanFrom(start) };
+  };
+
+  return { create, alter };
+};

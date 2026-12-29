@@ -1,0 +1,369 @@
+// CREATE TABLE, ALTER TABLE and CREATE INDEX: trees, spans and messages, the
+// statement boundary and recovery, and the expressions in them read by T3a's
+// own layers. A test marked `// oracle: <note>` is confirmed by the row of
+// table-rows.ts with that note, on SQL Server 2022 and 2019.
+
+import { ParseError, stripSpans } from "@parser-kit/core";
+import { describe, expect, it } from "vitest";
+import { createSqlserverGrammar, type Expr, type Stmt } from "../../src/sqlserver/grammar";
+import { TABLE_ROWS } from "./table-rows";
+import { TABLE_PRINTER_CASES } from "./tables-corpus";
+
+const grammar = createSqlserverGrammar();
+const parse = (text: string): Stmt[] => grammar.statements.parse(text);
+const tree = (text: string): unknown => stripSpans(parse(text));
+const one = (text: string) => stripSpans(parse(text)[0]!) as Record<string, unknown>;
+const message = (text: string): string => {
+  try {
+    parse(text);
+  } catch (error) {
+    if (error instanceof ParseError) return error.message;
+    throw error;
+  }
+  throw new Error(`parsed: ${text}`);
+};
+
+describe("CREATE TABLE", () => {
+  it("reads columns, their attribute head and free list, in source order", () => {
+    // oracle: free: DEFAULT then NOT NULL
+    expect(one("CREATE TABLE t (a int DEFAULT 0 NOT NULL)")).toEqual({
+      kind: "createTable",
+      name: ["t"],
+      items: [
+        {
+          kind: "column",
+          name: "a",
+          type: { kind: "dataType", name: ["int"] },
+          attributes: [
+            { kind: "default", expr: { kind: "number", raw: "0" } },
+            { kind: "nullability", notNull: true },
+          ],
+        },
+      ],
+      options: [],
+    });
+    // oracle: head: SPARSE then MASKED
+    expect(one("CREATE TABLE t (a int SPARSE MASKED WITH (FUNCTION = 'default()'))").items).toEqual([
+      {
+        kind: "column",
+        name: "a",
+        type: { kind: "dataType", name: ["int"] },
+        attributes: [{ kind: "sparse" }, { kind: "masked", function: "default()" }],
+      },
+    ]);
+    // oracle: free: a named NULL
+    expect(one("CREATE TABLE t (a int CONSTRAINT c NULL)").items).toMatchObject([
+      { attributes: [{ kind: "nullability", name: "c", notNull: false }] },
+    ]);
+  });
+
+  it("gives a DEFAULT the expression up to what can't continue it", () => {
+    // oracle: head: COLLATE after DEFAULT is the default's
+    expect(one("CREATE TABLE t (a varchar(10) DEFAULT 'x' COLLATE Latin1_General_BIN)").items).toMatchObject([
+      { attributes: [{ kind: "default", expr: { kind: "collate", collation: "Latin1_General_BIN" } }] },
+    ]);
+    expect(one("CREATE TABLE t (a int DEFAULT 1 + 1 NOT NULL)").items).toMatchObject([
+      { attributes: [{ kind: "default", expr: { kind: "binary", op: "+" } }, { kind: "nullability" }] },
+    ]);
+    // oracle: free: a DEFAULT that is a condition
+    expect(message("CREATE TABLE t (a int DEFAULT 1 = 1)")).toMatch(/Expected/);
+  });
+
+  it("reads the head only in the servers' order, and by the type's (max)", () => {
+    // oracle: head: COLLATE after NOT NULL
+    expect(message("CREATE TABLE t (a varchar(10) NOT NULL COLLATE Latin1_General_BIN)")).toMatch(/Expected/);
+    // oracle: head: FILESTREAM after a type without (max)
+    expect(message("CREATE TABLE t (a int FILESTREAM)")).toBe(
+      "FILESTREAM follows only a type with a (MAX) length (1:22)",
+    );
+    // oracle: head: GENERATED after a (max) type
+    expect(message("CREATE TABLE t (a varbinary(max) GENERATED ALWAYS AS ROW START)")).toBe(
+      "GENERATED ALWAYS doesn't follow a type with a (MAX) length (1:33)",
+    );
+    // oracle: head: GENERATED after SPARSE
+    expect(message("CREATE TABLE t (a datetime2 SPARSE GENERATED ALWAYS AS ROW START)")).toMatch(/Expected/);
+    // oracle: head: SPARSE then FILESTREAM
+    expect(one("CREATE TABLE t (a varbinary(max) SPARSE FILESTREAM NULL)").items).toMatchObject([
+      { attributes: [{ kind: "sparse" }, { kind: "filestream" }, { kind: "nullability" }] },
+    ]);
+  });
+
+  it("reads IDENTITY's seed and increment as signed decimal literals only", () => {
+    // oracle: free: signed seed and increment
+    expect(one("CREATE TABLE t (a int IDENTITY(+1, - 1))").items).toMatchObject([
+      { attributes: [{ kind: "identity", seed: "+1", increment: "-1" }] },
+    ]);
+    // oracle: free: IDENTITY with an exponent
+    expect(message("CREATE TABLE t (a int IDENTITY(1e3, 1))")).toBe(
+      "IDENTITY takes a whole or decimal number, not an exponent (1:34)",
+    );
+    // oracle: free: IDENTITY with an expression
+    expect(message("CREATE TABLE t (a int IDENTITY(1 + 1, 1))")).toMatch(/Expected ","/);
+  });
+
+  it("refuses a column with no type, except one named timestamp", () => {
+    // oracle: check: a column needs a type (173)
+    expect(message("CREATE TABLE t (a)")).toBe(
+      "Column a needs a data type (only a column named timestamp may leave it out) (1:16)",
+    );
+    // oracle: tables: a bracketed timestamp needs no type
+    expect(one("CREATE TABLE t (a int, [timestamp])").items).toMatchObject([{}, { name: "timestamp", attributes: [] }]);
+    expect((one("CREATE TABLE t (a int, [timestamp])").items as object[])[1]).not.toHaveProperty("type");
+  });
+
+  it("needs a column with a type, and takes a trailing comma", () => {
+    // oracle: tables: no column with a type
+    expect(message("CREATE TABLE t (a AS 1)")).toBe("A table needs a column with a data type (1:15)");
+    // oracle: tables: a trailing comma
+    expect(one("CREATE TABLE t (a int,)").items).toHaveLength(1);
+  });
+
+  it("reads table names of up to three parts, empty leading and middle ones kept", () => {
+    // oracle: names: an empty schema
+    expect(one("CREATE TABLE parser_kit_snapshot..t (a int)").name).toEqual(["parser_kit_snapshot", "", "t"]);
+    // oracle: names: two empty leading parts
+    expect(one("CREATE TABLE ..t (a int)").name).toEqual(["", "", "t"]);
+    // oracle: check: a four-part table name (117)
+    expect(message("CREATE TABLE a.b.c.d (a int)")).toBe("A table name has at most 3 parts (1:13)");
+    // oracle: names: an empty last part
+    expect(message("CREATE TABLE t. (a int)")).toMatch(/Expected a table name/);
+  });
+
+  it("limits a local temp table's name to 116 characters, bare or bracketed", () => {
+    // oracle: names: a #temp table name of 116 characters, parsed
+    expect(one(`CREATE TABLE #${"t".repeat(115)} (a int)`).name).toEqual([`#${"t".repeat(115)}`]);
+    // oracle: names: a #temp table name of 117 characters, parsed
+    expect(message(`CREATE TABLE #${"t".repeat(116)} (a int)`)).toBe(
+      "A local temp table name has at most 116 characters (1:13)",
+    );
+    // oracle: names: a bracketed #temp table name of 117 characters
+    expect(message(`CREATE TABLE [#${"t".repeat(116)}] (a int)`)).toBe(
+      "A local temp table name has at most 116 characters (1:13)",
+    );
+    // oracle: names: a ##temp name of 128 characters, parsed
+    expect(one(`CREATE TABLE ##${"t".repeat(126)} (a int)`).name).toHaveLength(1);
+  });
+
+  it("reads storage, then TEXTIMAGE_ON and FILESTREAM_ON in either order, then options", () => {
+    // oracle: storage: FILESTREAM_ON before TEXTIMAGE_ON
+    expect(one("CREATE TABLE t (a varbinary(max)) FILESTREAM_ON fs TEXTIMAGE_ON [PRIMARY]")).toMatchObject({
+      filestreamOn: "fs",
+      textImageOn: "PRIMARY",
+    });
+    // oracle: storage: ON a partition scheme
+    expect(one("CREATE TABLE t (a int) ON ps(a)").on).toEqual({ kind: "storage", name: "ps", column: "a" });
+    // oracle: check: TEXTIMAGE_ON twice (152)
+    expect(message("CREATE TABLE t (a varchar(max)) TEXTIMAGE_ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]")).toBe(
+      "TEXTIMAGE_ON is written once (1:55)",
+    );
+    // oracle: storage: ON after WITH
+    expect(message("CREATE TABLE t (a int) WITH (DATA_COMPRESSION = ROW) ON [PRIMARY]")).toMatch(
+      /Expected ";" or the next statement/,
+    );
+  });
+
+  it("reads CREATE TABLE's own options by name and value", () => {
+    // oracle: options: SYSTEM_VERSIONING with every option
+    expect(
+      one(
+        "CREATE TABLE t (a int) WITH (SYSTEM_VERSIONING = ON (HISTORY_TABLE = dbo.h, HISTORY_RETENTION_PERIOD = 6 MONTHS))",
+      ).options,
+    ).toEqual([
+      {
+        kind: "option",
+        name: "SYSTEM_VERSIONING",
+        value: { word: "ON" },
+        options: [
+          { kind: "option", name: "HISTORY_TABLE", value: { name: ["dbo", "h"] } },
+          { kind: "option", name: "HISTORY_RETENTION_PERIOD", value: { number: "6", unit: "MONTHS" } },
+        ],
+      },
+    ]);
+    // oracle: options: an unknown table option
+    expect(message("CREATE TABLE t (a int) WITH (FOO = BAR)")).toBe("Unknown option FOO (1:29)");
+    // oracle: options: an unknown compression
+    expect(message("CREATE TABLE t (a int) WITH (DATA_COMPRESSION = XYZ)")).toMatch(/Expected NONE, ROW, PAGE/);
+  });
+
+  it("refuses the forms later slices add, saying so", () => {
+    // oracle: storage: a graph node table (pending: graph tables)
+    expect(message("CREATE TABLE t (a int) AS NODE")).toBe("graph tables are not supported yet (1:23)");
+    expect(message("CREATE XML INDEX ix ON t (a)")).toBe("CREATE XML INDEX is not supported yet (1:7)");
+    expect(message("CREATE VIEW v AS SELECT 1")).toBe("CREATE VIEW is not supported yet (1:7)");
+    // oracle: alter: SWITCH comes later
+    expect(message("ALTER TABLE t SWITCH TO u")).toBe("ALTER TABLE … SWITCH is not supported yet (1:14)");
+  });
+});
+
+describe("constraints and inline indexes", () => {
+  it("takes a column list, or none, on a column and in the item list alike", () => {
+    // oracle: free: a column's PRIMARY KEY with a column list
+    expect(one("CREATE TABLE t (a int PRIMARY KEY (a))").items).toMatchObject([
+      { attributes: [{ kind: "primaryKey", columns: [{ name: "a" }] }] },
+    ]);
+    // oracle: constraints: a table PRIMARY KEY without columns
+    expect((one("CREATE TABLE t (a int, PRIMARY KEY)").items as object[])[1]).toEqual({
+      kind: "primaryKey",
+      options: [],
+    });
+    // oracle: constraints: a table FOREIGN KEY without columns
+    expect((one("CREATE TABLE t (a int, FOREIGN KEY REFERENCES u)").items as object[])[1]).toEqual({
+      kind: "foreignKey",
+      keyWords: true,
+      table: ["u"],
+      actions: [],
+    });
+  });
+
+  it("refuses REFERENCES and DEFAULT in the item list, checks the servers make (142)", () => {
+    // oracle: check: constraints: REFERENCES without FOREIGN KEY in the list (142)
+    expect(message("CREATE TABLE t (a int, REFERENCES u (a))")).toBe(
+      "A FOREIGN KEY in the item list is written FOREIGN KEY … REFERENCES (1:23)",
+    );
+    // oracle: check: constraints: a DEFAULT in the item list (142)
+    expect(message("CREATE TABLE t (a int, CONSTRAINT d DEFAULT 0)")).toBe(
+      "A DEFAULT stands on its column (ALTER TABLE … ADD DEFAULT takes FOR column) (1:45)",
+    );
+  });
+
+  it("folds the legacy WITH, which differs by place", () => {
+    // oracle: options: a key's legacy fill factor, then the next column
+    expect(one("CREATE TABLE t (a int PRIMARY KEY WITH FILLFACTOR = 70, b int)").items).toMatchObject([
+      { attributes: [{ kind: "primaryKey", options: [{ name: "FILLFACTOR", value: { number: "70" } }] }] },
+      { kind: "column", name: "b" },
+    ]);
+    // oracle: create index: legacy options
+    expect(one("CREATE INDEX ix ON t (a) WITH FILLFACTOR = 80, PAD_INDEX").options).toEqual([
+      { kind: "option", name: "FILLFACTOR", value: { number: "80" } },
+      { kind: "option", name: "PAD_INDEX", value: { word: "ON" } },
+    ]);
+    // oracle: options: an inline index's legacy WITH
+    expect(message("CREATE TABLE t (a int INDEX ix WITH FILLFACTOR = 70, b int)")).toMatch(/Expected "\("/);
+  });
+
+  it("reads index options by shape, and the nested and DROP lists by name", () => {
+    // oracle: options: ONLINE nests only WAIT_AT_LOW_PRIORITY
+    expect(message("CREATE INDEX ix ON t (a) WITH (ONLINE = ON (MAXDOP = 1))")).toBe("Unknown option MAXDOP (1:44)");
+    // oracle: options: an unknown DROP option
+    expect(message("ALTER TABLE t DROP CONSTRAINT c WITH (FOO = 1)")).toBe("Unknown option FOO (1:38)");
+    // oracle: options: a fill factor with an exponent
+    expect(message("CREATE INDEX ix ON t (a) WITH (FILLFACTOR = 8e1)")).toMatch(/not an exponent/);
+  });
+});
+
+describe("ALTER TABLE", () => {
+  it("reads each action", () => {
+    // oracle: alter: WITH CHECK CHECK CONSTRAINT ALL
+    expect(one("ALTER TABLE t WITH CHECK CHECK CONSTRAINT ALL").action).toEqual({
+      kind: "checkConstraints",
+      with: "check",
+      enable: true,
+      names: "all",
+    });
+    // oracle: alter: ADD a named DEFAULT … FOR
+    expect(one("ALTER TABLE t ADD CONSTRAINT df DEFAULT (0) FOR b").action).toEqual({
+      kind: "add",
+      items: [{ kind: "default", name: "df", expr: { kind: "number", raw: "0" }, for: "b" }],
+    });
+    // oracle: alter: DROP a constraint and columns
+    expect(one("ALTER TABLE t DROP CONSTRAINT IF EXISTS ck, COLUMN a, b").action).toEqual({
+      kind: "drop",
+      items: [
+        { kind: "dropConstraint", ifExists: true, names: ["ck"], options: [] },
+        { kind: "dropColumn", keyword: true, names: ["a", "b"], options: [] },
+      ],
+    });
+    // oracle: alter: DROP a bare name
+    expect(one("ALTER TABLE t DROP b").action).toMatchObject({ items: [{ kind: "dropColumn", keyword: false }] });
+    // oracle: alter: ADD MASKED
+    expect(one("ALTER TABLE t ALTER COLUMN b ADD MASKED WITH (FUNCTION = 'default()')").action).toEqual({
+      kind: "alterColumnProperty",
+      name: "b",
+      add: true,
+      property: "masked",
+      function: "default()",
+    });
+  });
+
+  it("refuses what the servers' syntax doesn't take", () => {
+    // oracle: alter: ADD COLUMN
+    expect(message("ALTER TABLE t ADD COLUMN g int")).toBe("ADD takes no COLUMN keyword (1:18)");
+    // oracle: check: alter: ADD DEFAULT without FOR (142)
+    expect(message("ALTER TABLE t ADD DEFAULT 0")).toMatch(/Expected FOR/);
+    // oracle: alter: WITH CHECK before DROP
+    expect(message("ALTER TABLE t WITH CHECK DROP COLUMN a")).toMatch(/Expected ADD, CHECK CONSTRAINT/);
+  });
+});
+
+describe("the statement boundary and recovery", () => {
+  it("ends a table statement where the next statement's first word stands", () => {
+    // oracle: tables: a SELECT after a table, no semicolon
+    expect(parse("CREATE TABLE t (a int) SELECT 1").map((s) => s.kind)).toEqual(["createTable", "select"]);
+    // oracle: alter: ALTER COLUMN then another ALTER, no semicolon
+    expect(
+      parse("ALTER TABLE t ALTER COLUMN c varchar(20) NULL ALTER TABLE t DROP COLUMN b").map((s) => s.kind),
+    ).toEqual(["alterTable", "alterTable"]);
+  });
+
+  it("recovers at CREATE and ALTER, and inside ALTER TABLE at ALTER COLUMN (a second error, accepted)", () => {
+    const report = grammar.statements.diagnose("CREATE TABLE t (a int,, b int) CREATE TABLE u (a int)");
+    expect(report.errors.map((e) => e.message)).toEqual(['Expected a column name but found "," (1:22)']);
+    expect(report.ast?.map((s) => s.kind)).toEqual(["createTable"]);
+    // The `alter` sync point is a token: it also stops at ALTER COLUMN inside the statement.
+    const inner = grammar.statements.diagnose("ALTER TABLE t WITH FOO ALTER COLUMN a int");
+    expect(inner.errors).toHaveLength(2);
+  });
+});
+
+/** Every expression and condition in a table statement's tree, with whether it is a condition. */
+const expressionsIn = (value: unknown, out: { node: Expr; condition: boolean }[] = []) => {
+  if (Array.isArray(value)) for (const v of value) expressionsIn(v, out);
+  else if (value !== null && typeof value === "object") {
+    const node = value as Record<string, unknown>;
+    if (node.kind === "default" || node.kind === "computedColumn")
+      out.push({ node: node.expr as Expr, condition: false });
+    if (node.kind === "check") out.push({ node: node.condition as Expr, condition: true });
+    if ((node.kind === "index" || node.kind === "createIndex") && node.where !== undefined)
+      out.push({ node: node.where as Expr, condition: true });
+    for (const [key, v] of Object.entries(node))
+      if (key !== "expr" && key !== "condition" && key !== "where") expressionsIn(v, out);
+  }
+  return out;
+};
+
+const slice = (text: string, span: { start: { row: number; col: number }; end: { row: number; col: number } }) => {
+  const lines = text.split("\n");
+  const offset = (p: { row: number; col: number }) =>
+    lines.slice(0, p.row - 1).reduce((n, line) => n + line.length + 1, 0) + p.col;
+  return text.slice(offset(span.start), offset(span.end));
+};
+
+describe("expressions in table statements", () => {
+  it("are read by T3a's own layers: the same text gives the same tree through the expression and condition rules", () => {
+    const sources = [
+      ...TABLE_PRINTER_CASES,
+      ...TABLE_ROWS.flatMap((row) => ("stmt" in row && row.expect === "accepted" && !row.modes ? [row.stmt] : [])),
+    ];
+    let compared = 0;
+    const failures: string[] = [];
+    for (const source of sources) {
+      for (const { node, condition } of expressionsIn(parse(source))) {
+        const text = slice(source, node.span);
+        const alone = (condition ? grammar.condition : grammar.expression).parse(text);
+        compared++;
+        if (JSON.stringify(stripSpans(alone)) !== JSON.stringify(stripSpans(node))) failures.push(`${source}: ${text}`);
+      }
+    }
+    expect(failures).toEqual([]);
+    expect(compared).toBeGreaterThan(50);
+  });
+
+  it("are refused in a scalar position as the expression rule refuses them", () => {
+    // A DEFAULT is a scalar: a condition there is refused, as `expression` refuses it.
+    expect(() => grammar.expression.parse("1 = 1")).toThrow(ParseError);
+    expect(message("CREATE TABLE t (a int DEFAULT (1 = 1))")).toMatch(/condition can't be a value/);
+    expect(tree("CREATE TABLE t (b int, a AS IIF(b > 0, 1, 0))")).toMatchObject([
+      { items: [{}, { kind: "computedColumn", expr: { kind: "iif" } }] },
+    ]);
+  });
+});

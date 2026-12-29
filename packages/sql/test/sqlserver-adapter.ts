@@ -5,8 +5,8 @@ import { lexFlags } from "../src/sqlserver/modes";
 import { createSqlserverPrinter, type SqlserverPrintOptions } from "../src/sqlserver/print";
 import type { DialectUnderTest } from "./harness/dialect";
 
-// SQL Server as the runners in `harness/` see it, while it parses expressions
-// and a list-only SELECT: per mode list, an adapter that reads one scalar
+// SQL Server as the runners in `harness/` see it, while it parses expressions,
+// a list-only SELECT, and CREATE TABLE, ALTER TABLE and CREATE INDEX: per mode list, an adapter that reads one scalar
 // expression, one that reads one search condition, and one that reads
 // statements. `parseScript` and `format` come with scripts (T6); no runner
 // these slices use calls them.
