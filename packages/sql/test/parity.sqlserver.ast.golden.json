@@ -123871,6 +123871,170 @@
     ]
   },
   {
+    "source": "CREATE VIEW v AS SELECT a FROM t UNION SELECT a FROM u FOR XML RAW",
+    "ast": [
+      {
+        "kind": "createView",
+        "name": [
+          "v"
+        ],
+        "query": {
+          "kind": "setOperation",
+          "op": "union",
+          "left": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "name",
+                  "parts": [
+                    "a"
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 24
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 25
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 24
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 25
+                  }
+                }
+              }
+            ],
+            "from": [
+              {
+                "kind": "table",
+                "name": [
+                  "t"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 32
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 17
+              },
+              "end": {
+                "row": 1,
+                "col": 32
+              }
+            }
+          },
+          "right": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "name",
+                  "parts": [
+                    "a"
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 46
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 47
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 46
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 47
+                  }
+                }
+              }
+            ],
+            "from": [
+              {
+                "kind": "table",
+                "name": [
+                  "u"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 53
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 54
+                  }
+                }
+              }
+            ],
+            "forClause": {
+              "mode": "xml",
+              "xml": "raw",
+              "directives": []
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 39
+              },
+              "end": {
+                "row": 1,
+                "col": 66
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 17
+            },
+            "end": {
+              "row": 1,
+              "col": 66
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 66
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "SELECT ((SELECT a FROM t FOR XML PATH(''))) x",
     "ast": [
       {

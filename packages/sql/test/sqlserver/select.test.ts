@@ -932,6 +932,20 @@ describe("FOR, OPTION and XMLNAMESPACES", () => {
     );
     // oracle: for: after a subquery's parenthesised body
     expect(message("SELECT ((SELECT a FROM t) FOR XML PATH('')) x")).toBe('Expected ")" but found "for" (1:26)');
+    // oracle: for: after a CTE's parenthesised body
+    expect(message("WITH c AS ((SELECT 1 a) FOR XML PATH) SELECT * FROM c")).toBe(
+      "FOR XML, JSON and BROWSE follow a parenthesised query only in a statement's own query (1:24)",
+    );
+    // oracle: for: after a view's parenthesised last operand
+    expect(message("CREATE VIEW v AS SELECT 1 a UNION (SELECT 2) FOR XML PATH")).toBe(
+      "FOR XML, JSON and BROWSE follow a parenthesised query only in a statement's own query (1:45)",
+    );
+    // oracle: check: for: a view's last operand (1086)
+    expect(one("CREATE VIEW v AS SELECT a FROM t UNION SELECT a FROM u FOR XML RAW")).toMatchObject({
+      query: { kind: "setOperation", right: { kind: "select", forClause: { mode: "xml" } } },
+    });
+    // oracle: openjson: qualified, before a legacy hint
+    expect(message("SELECT * FROM dbo.openjson (NOLOCK)")).toBe("OPENJSON takes no qualifier (1:18)");
     // oracle: for xml: XMLDATA and XMLSCHEMA
     expect(message("SELECT a FROM t FOR XML RAW, XMLDATA, XMLSCHEMA")).toBe(
       "XMLSCHEMA stands once (and XMLDATA or XMLSCHEMA, not both) (1:38)",

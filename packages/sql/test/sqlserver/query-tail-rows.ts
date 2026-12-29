@@ -279,6 +279,7 @@ const OPENJSON: StmtRow[] = [
   no("SELECT * FROM OPENJSON(N'[1]') TABLESAMPLE (1)", "openjson: TABLESAMPLE"),
   ok("SELECT * FROM openjson(N'[1]')", "openjson: lower case"),
   no("SELECT * FROM dbo.OPENJSON(N'[1]')", "openjson: qualified"),
+  no("SELECT * FROM dbo.openjson (NOLOCK)", "openjson: qualified, before a legacy hint"),
   ok("SELECT * FROM dbo.[OPENJSON](N'[1]')", "openjson: qualified and bracketed is a function call"),
   no("SELECT * FROM db..openquery(1)", "openquery: qualified with an empty part"),
   ok("SELECT * FROM [OPENJSON](N'[1]')", "openjson: bracketed is a function call"),
@@ -631,6 +632,18 @@ const FOR: StmtRow[] = [
     { errors: [1086] },
   ),
   no("SELECT ((SELECT a FROM t) FOR XML PATH('')) x", "for: after a subquery's parenthesised body"),
+  no("SELECT (SELECT 1 UNION (SELECT 2) FOR XML PATH) x", "for: after a subquery's parenthesised last operand"),
+  no("WITH c AS ((SELECT 1 a) FOR XML PATH) SELECT * FROM c", "for: after a CTE's parenthesised body"),
+  no(
+    "SELECT * FROM (SELECT 1 a UNION (SELECT 2) FOR XML PATH) d (x)",
+    "for: after a derived table's parenthesised operand",
+  ),
+  no("SELECT 1 WHERE EXISTS ((SELECT 1) FOR XML PATH)", "for: after EXISTS's parenthesised body"),
+  no("CREATE VIEW v AS (SELECT 1 a) FOR XML PATH", "for: after a view's parenthesised body"),
+  no("CREATE VIEW v AS SELECT 1 a UNION (SELECT 2) FOR XML PATH", "for: after a view's parenthesised last operand"),
+  check("CREATE VIEW v AS SELECT a FROM t UNION SELECT a FROM u FOR XML RAW", "for: a view's last operand (1086)", {
+    errors: [1086],
+  }),
   ok("SELECT ((SELECT a FROM t FOR XML PATH(''))) x", "for: inside a subquery's parentheses"),
   ok("SELECT ((SELECT a FROM t FOR JSON PATH)) x", "for: JSON inside a subquery's parentheses"),
   check(
