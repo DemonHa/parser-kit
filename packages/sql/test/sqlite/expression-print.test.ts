@@ -241,19 +241,21 @@ describe("the SQLite expression printer", () => {
     expect(print({ kind: "name", parts: ["a]b"], quotes: ["["], span })).toBe("`a]b`");
   });
 
-  it("prints and reads back trees as deep as the parser takes", () => {
-    for (const text of [
-      `${"(".repeat(1000)}1${")".repeat(1000)}`,
-      `${"- ".repeat(1000)}1`,
-      `${"NOT ".repeat(1000)}1`,
-      `${"abs(".repeat(1000)}1${")".repeat(1000)}`,
-      Array.from({ length: 3000 }, (_, i) => `${i}`).join(" + "),
-      Array.from({ length: 3000 }, (_, i) => `${i}`).join(" AND "),
-    ]) {
-      const tree = parse(text);
-      for (const width of [Number.POSITIVE_INFINITY, 80]) {
-        expect(stripSpans(parse(print(tree, width))), text.slice(0, 20)).toEqual(stripSpans(tree));
-      }
+  // One test per tree, so they don't share a timeout. Trees compare as JSON text: vitest's `toEqual` recurses a
+  // few frames per level and can overflow the stack on the 3000-deep chains.
+  it.each([
+    { name: "1000 parentheses", text: `${"(".repeat(1000)}1${")".repeat(1000)}` },
+    { name: "1000 minus signs", text: `${"- ".repeat(1000)}1` },
+    { name: "1000 NOTs", text: `${"NOT ".repeat(1000)}1` },
+    { name: "1000 nested calls", text: `${"abs(".repeat(1000)}1${")".repeat(1000)}` },
+    { name: "3000 terms of +", text: Array.from({ length: 3000 }, (_, i) => `${i}`).join(" + ") },
+    { name: "3000 terms of AND", text: Array.from({ length: 3000 }, (_, i) => `${i}`).join(" AND ") },
+  ])("prints and reads back trees as deep as the parser takes ($name)", ({ text }) => {
+    const tree = parse(text);
+    for (const width of [Number.POSITIVE_INFINITY, 80]) {
+      expect(JSON.stringify(stripSpans(parse(print(tree, width)))), text.slice(0, 20)).toBe(
+        JSON.stringify(stripSpans(tree)),
+      );
     }
   });
 });
