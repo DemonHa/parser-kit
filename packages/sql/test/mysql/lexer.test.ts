@@ -507,15 +507,13 @@ describe("operators and punctuation", () => {
 describe("lexing time", () => {
   // SECURITY.md: time superlinear in input length is a bug. A number's
   // look-ahead must stop at the number, not run on through `1+1+1…`.
-  it("tells a gap holding a versioned comment's marker from plain trivia", () => {
-    expect(crossesMarker("  ")).toBe(false);
-    expect(crossesMarker(" /* a comment */ -- another\n # and one more\n")).toBe(false);
-    expect(crossesMarker(" /* a */ */ ")).toBe(true);
-    expect(crossesMarker(" /*!50000 ")).toBe(true);
-    expect(crossesMarker(" /*! ")).toBe(true);
-    expect(crossesMarker(" */ /*!50000 ")).toBe(true);
-    // A comment that mentions a marker is still a plain comment.
-    expect(crossesMarker(" -- not /*! here\n")).toBe(false);
+  it("stays linear on long unspaced runs of numbers and operators", () => {
+    for (const unit of ["1+", "1e+", "+.", "1.", "0x1+", "1e3a+"]) {
+      const text = unit.repeat(40_000);
+      const started = performance.now();
+      lex(text);
+      expect(performance.now() - started, unit).toBeLessThan(2000);
+    }
   });
 
   it("keeps the parse stream linear in a long script", () => {
@@ -528,20 +526,24 @@ describe("lexing time", () => {
     expect(createMysqlGrammar().statements.parse(script)).toHaveLength(4000);
     expect(performance.now() - started).toBeLessThan(2000);
   });
-
-  it("stays linear on long unspaced runs of numbers and operators", () => {
-    for (const unit of ["1+", "1e+", "+.", "1.", "0x1+", "1e3a+"]) {
-      const text = unit.repeat(40_000);
-      const started = performance.now();
-      lex(text);
-      expect(performance.now() - started, unit).toBeLessThan(2000);
-    }
-  });
 });
 
 describe("lexer pairs", () => {
   it("are built once per pair of lexing flags", () => {
     expect(createMysqlLexer({ ansiQuotes: true, noBackslashEscapes: false })).toBe(createMysqlLexer(ANSI));
     expect(createMysqlLexer(ANSI)).not.toBe(createMysqlLexer(DEFAULT));
+  });
+});
+
+describe("a trigger body's source text", () => {
+  it("tells a gap holding a versioned comment's marker from plain trivia", () => {
+    expect(crossesMarker("  ")).toBe(false);
+    expect(crossesMarker(" /* a comment */ -- another\n # and one more\n")).toBe(false);
+    expect(crossesMarker(" /* a */ */ ")).toBe(true);
+    expect(crossesMarker(" /*!50000 ")).toBe(true);
+    expect(crossesMarker(" /*! ")).toBe(true);
+    expect(crossesMarker(" */ /*!50000 ")).toBe(true);
+    // A comment that mentions a marker is still a plain comment.
+    expect(crossesMarker(" -- not /*! here\n")).toBe(false);
   });
 });
