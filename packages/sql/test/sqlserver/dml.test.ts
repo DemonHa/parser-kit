@@ -377,6 +377,14 @@ describe("MERGE", () => {
     expect(errorOf("MERGE t USING u ON 1 = 1 WHEN MATCHED THEN DELETE SELECT using FROM x")).toBe(
       "A MERGE statement ends with `;` (1:50)",
     );
+    // oracle: merge: using after a subquery in an expression
+    expect(errorOf("MERGE t USING s ON ((SELECT 1) + using.a) = 1 WHEN MATCHED THEN DELETE;")).toBe(
+      "Inside MERGE, a bare `using` is the keyword: bracket a name so spelled ([using]) (1:33)",
+    );
+    // oracle: merge: using in an IN list after a subquery
+    expect(errorOf("MERGE t USING s ON t.a IN ((SELECT 1), using.a) WHEN MATCHED THEN DELETE;")).toBe(
+      "Inside MERGE, a bare `using` is the keyword: bracket a name so spelled ([using]) (1:39)",
+    );
     // oracle: merge: using in a subquery's later operand
     expect(
       tree("MERGE t USING s ON t.a IN (((SELECT 1)) UNION SELECT using FROM x) WHEN MATCHED THEN DELETE;"),

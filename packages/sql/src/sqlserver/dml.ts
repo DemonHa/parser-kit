@@ -758,27 +758,31 @@ export const dmlRules = (deps: DmlDeps): DmlRules => {
     const out: { index: number; tok: Tok }[] = [];
     const base = ctx.consumed();
     let seen = false;
-    // Open parentheses, each marked whether it holds a query (where `using` is a name again).
-    const open: boolean[] = [];
+    // Open parentheses, each marked whether it holds a query (where `using` is a name again): `(SELECT`
+    // does; `((` is pending until its inner parenthesis closes, and holds a query when that one did and a
+    // set operator or `)` follows it (`((SELECT 1) UNION SELECT …)`), never when anything else does
+    // (`((SELECT 1) + using.a)`, `((SELECT 1), using.a)`: 102 on the servers).
+    const open: (boolean | null)[] = [];
     let inQuery = 0;
-    let runQuery = false;
     for (let i = 1; ; i++) {
       const tok = ctx.peekAhead(i);
       if (tok === null || (open.length === 0 && isPunc(tok, ";"))) return out;
       // The scan ends where the next statement starts, so a batch of MERGEs with no `;` is read in linear time.
       if (nextStatement(ctx, i, open.length === 0)) return out;
       if (isPunc(tok, "(")) {
-        // A query, or a run of `(` that leads to one (`((SELECT 1) UNION SELECT …)`), read once per run.
-        if (!isPunc(ctx.peekAhead(i - 1), "(")) {
-          let j = i + 1;
-          while (isPunc(ctx.peekAhead(j), "(")) j++;
-          runQuery = isWord(ctx.peekAhead(j), "select");
-        }
-        const query = runQuery;
+        const next = ctx.peekAhead(i + 1);
+        const query = isWord(next, "select") ? true : isPunc(next, "(") ? null : false;
         open.push(query);
-        if (query) inQuery++;
+        if (query === true) inQuery++;
       } else if (isPunc(tok, ")")) {
-        if (open.pop()) inQuery--;
+        const inner = open.pop();
+        if (inner === true) inQuery--;
+        if (open.length > 0 && open[open.length - 1] === null) {
+          const after = ctx.peekAhead(i + 1);
+          const query = inner === true && (isWord(after, "union", "except", "intersect") || isPunc(after, ")"));
+          open[open.length - 1] = query;
+          if (query) inQuery++;
+        }
       } else if (inQuery === 0 && isWord(tok, "using")) {
         if (seen) out.push({ index: base + i, tok });
         seen = true;

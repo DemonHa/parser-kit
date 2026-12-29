@@ -71683,6 +71683,86 @@
   },
   {
     "kind": "stmt",
+    "sql": "MERGE t USING s ON ((SELECT 1) + using.a) = 1 WHEN MATCHED THEN DELETE;",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "MERGE t USING s ON t.a IN ((SELECT 1), using.a) WHEN MATCHED THEN DELETE;",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "MERGE t USING s ON t.a IN (((SELECT 1)) UNION (SELECT using FROM x)) WHEN MATCHED THEN DELETE;",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "INSERT t OUTPUT inserted.a INTO [openjson] (a) VALUES (1)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "MERGE t USING s ON (1 = 1) AND using.a = 1 WHEN MATCHED THEN DELETE;",
     "modes": [
       "DEFAULT"

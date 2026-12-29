@@ -533,6 +533,21 @@ export const DML_ROWS: readonly StmtRow[] = [
     "merge: using in a subquery's later operand",
   ),
   no(
+    "MERGE t USING s ON ((SELECT 1) + using.a) = 1 WHEN MATCHED THEN DELETE;",
+    "merge: using after a subquery in an expression",
+    { errors: [102] },
+  ),
+  no(
+    "MERGE t USING s ON t.a IN ((SELECT 1), using.a) WHEN MATCHED THEN DELETE;",
+    "merge: using in an IN list after a subquery",
+    { errors: [102] },
+  ),
+  ok(
+    "MERGE t USING s ON t.a IN (((SELECT 1)) UNION (SELECT using FROM x)) WHEN MATCHED THEN DELETE;",
+    "merge: using in a parenthesised set operand",
+  ),
+  ok("INSERT t OUTPUT inserted.a INTO [openjson] (a) VALUES (1)", "output: INTO a table named openjson"),
+  no(
     "MERGE t USING s ON (1 = 1) AND using.a = 1 WHEN MATCHED THEN DELETE;",
     "merge: using after a closed parenthesis",
     {

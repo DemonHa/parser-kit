@@ -223383,6 +223383,360 @@
     ]
   },
   {
+    "source": "MERGE t USING s ON t.a IN (((SELECT 1)) UNION (SELECT using FROM x)) WHEN MATCHED THEN DELETE;",
+    "ast": [
+      {
+        "kind": "merge",
+        "target": {
+          "kind": "table",
+          "name": [
+            "t"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 6
+            },
+            "end": {
+              "row": 1,
+              "col": 7
+            }
+          }
+        },
+        "source": {
+          "kind": "table",
+          "name": [
+            "s"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 14
+            },
+            "end": {
+              "row": 1,
+              "col": 15
+            }
+          }
+        },
+        "on": {
+          "kind": "inSubquery",
+          "operand": {
+            "kind": "name",
+            "parts": [
+              "t",
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 19
+              },
+              "end": {
+                "row": 1,
+                "col": 22
+              }
+            }
+          },
+          "query": {
+            "kind": "setOperation",
+            "op": "union",
+            "left": {
+              "kind": "parenQuery",
+              "query": {
+                "kind": "parenQuery",
+                "query": {
+                  "kind": "select",
+                  "items": [
+                    {
+                      "kind": "expr",
+                      "expr": {
+                        "kind": "number",
+                        "raw": "1",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 36
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 37
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 36
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 37
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 29
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 37
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 28
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 38
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 27
+                },
+                "end": {
+                  "row": 1,
+                  "col": 39
+                }
+              }
+            },
+            "right": {
+              "kind": "parenQuery",
+              "query": {
+                "kind": "select",
+                "items": [
+                  {
+                    "kind": "expr",
+                    "expr": {
+                      "kind": "name",
+                      "parts": [
+                        "using"
+                      ],
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 54
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 59
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 54
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 59
+                      }
+                    }
+                  }
+                ],
+                "from": [
+                  {
+                    "kind": "table",
+                    "name": [
+                      "x"
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 65
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 66
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 47
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 66
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 46
+                },
+                "end": {
+                  "row": 1,
+                  "col": 67
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 27
+              },
+              "end": {
+                "row": 1,
+                "col": 67
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 19
+            },
+            "end": {
+              "row": 1,
+              "col": 68
+            }
+          }
+        },
+        "when": [
+          {
+            "match": "matched",
+            "action": {
+              "type": "delete"
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 69
+              },
+              "end": {
+                "row": 1,
+                "col": 93
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 93
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "INSERT t OUTPUT inserted.a INTO [openjson] (a) VALUES (1)",
+    "ast": [
+      {
+        "kind": "insert",
+        "target": {
+          "kind": "table",
+          "name": [
+            "t"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 7
+            },
+            "end": {
+              "row": 1,
+              "col": 8
+            }
+          }
+        },
+        "output": {
+          "items": [
+            {
+              "kind": "expr",
+              "expr": {
+                "kind": "name",
+                "parts": [
+                  "inserted",
+                  "a"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 26
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 16
+                },
+                "end": {
+                  "row": 1,
+                  "col": 26
+                }
+              }
+            }
+          ],
+          "into": {
+            "table": [
+              "openjson"
+            ],
+            "columns": [
+              [
+                "a"
+              ]
+            ]
+          }
+        },
+        "source": {
+          "kind": "values",
+          "rows": [
+            [
+              {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 55
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 56
+                  }
+                }
+              }
+            ]
+          ]
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 57
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "MERGE t USING (SELECT 1 a FROM using) s ON 1 = 1 WHEN MATCHED THEN DELETE;",
     "ast": [
       {

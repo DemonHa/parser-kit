@@ -608,12 +608,8 @@ export interface QueryRules {
   readTop(ctx: Ctx): Top;
   /** A table's name of up to `max` parts (117 past it; a local temp name ≤ 116 characters, 193). */
   objectName(ctx: Ctx, max: number, what: string): string[];
-  /** `( name, … )`, the cursor on `(`. */
-  nameList(ctx: Ctx, what: string): string[];
   /** `WITH ( hint, … )`, the cursor on WITH. */
   withHints(ctx: Ctx): TableHints;
-  /** A table alias at the cursor (`AS name` or a bare name), if any. */
-  tableAlias(ctx: Ctx): Alias | undefined;
   /** `FROM source, …`, the cursor on FROM. */
   readFrom(ctx: Ctx): TableRef[];
   /** One source and the joins after it. */
@@ -2310,15 +2306,10 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
     parenSubquery,
     view,
     readWith,
-    sourceQuery: (ctx) => {
-      if (isWord(ctx.peek(), "with")) return ctx.croak("WITH stands before INSERT, never inside it");
-      return readQuery(ctx, { assign: true, into: false }, false, true, true, undefined, "leave");
-    },
+    sourceQuery: (ctx) => readQuery(ctx, { assign: true, into: false }, false, true, true, undefined, "leave"),
     readTop,
     objectName,
-    nameList,
     withHints,
-    tableAlias,
     readFrom,
     joinChain,
     rowsetTarget: (ctx) => {
