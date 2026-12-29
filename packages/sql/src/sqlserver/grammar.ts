@@ -387,7 +387,8 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
       ...(words && { words: true as const }),
       span: ctx.spanFrom(start),
     };
-    const single = name.length === 1 && (words || tok?.type === "ident") ? name[0]!.toLowerCase() : undefined;
+    // A one-part name, bracketed or not: `[char](max)` is refused as `char(max)` is.
+    const single = name.length === 1 ? name[0]!.toLowerCase() : undefined;
     if (single === "xml" && isPunc(ctx.peek(), "(")) {
       ctx.next();
       // CONTENT and DOCUMENT are keywords there: `xml(content)` is error 102.
@@ -905,34 +906,51 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     return { kind: "iif", condition: test, ifTrue, ifFalse, span: ctx.spanFrom(start) };
   };
 
+  /** TRIM's side form, `LEADING | TRAILING | BOTH chars FROM x )`, the cursor on the side word. */
+  const trimSide = makeRule<Expr, SqlserverTokenType>({
+    parse: (ctx) => {
+      const start = ctx.position();
+      const side = ctx.next()!.value as "leading" | "trailing" | "both";
+      const chars = expression(ctx);
+      expectWord(ctx, "from");
+      const from = expression(ctx);
+      expectPunc(ctx, ")");
+      return { kind: "trim", side, chars, from, span: ctx.spanFrom(start) };
+    },
+    first: () => [],
+    expected: () => "LEADING, TRAILING or BOTH",
+  });
+
   const trimExpr = (ctx: Ctx, start: Pos): Expr => {
     ctx.next();
     ctx.next();
-    let side: "leading" | "trailing" | "both" | undefined;
-    // A side word is a side only where characters follow it; before FROM, `)`
-    // or an operator it is a column (2019's reading of TRIM(BOTH FROM x)).
+    // A side word is the side where characters and FROM follow it (2022's
+    // reading, `TRIM(LEADING -1 FROM x)` included); otherwise it is a column,
+    // as 2019 reads `TRIM(BOTH FROM x)` and `TRIM(LEADING -1)`.
     if (isWord(ctx.peek(), "leading", "trailing", "both") && startsCharacters(ctx.peekAhead(1))) {
-      side = ctx.next()!.value as "leading" | "trailing" | "both";
+      const sided = ctx.tryParse(trimSide);
+      if (sided !== null) {
+        const { span: _, ...node } = sided as Extract<Expr, { kind: "trim" }>;
+        return { ...node, span: ctx.spanFrom(start) };
+      }
     }
     const first = expression(ctx);
     let chars: Expr | undefined;
     let from = first;
-    if (side !== undefined || isWord(ctx.peek(), "from")) {
-      expectWord(ctx, "from");
+    if (eatWord(ctx, "from")) {
       chars = first;
       from = expression(ctx);
     }
     expectPunc(ctx, ")");
     return {
       kind: "trim",
-      ...(side !== undefined && { side }),
       ...(chars !== undefined && { chars }),
       from,
       span: ctx.spanFrom(start),
     };
   };
 
-  /** Whether a token after TRIM's side word starts its characters. */
+  /** Whether a token after TRIM's side word may start its characters. */
   const startsCharacters = (tok: Tok | null): boolean => {
     if (tok === null) return false;
     switch (tok.type) {
@@ -941,7 +959,7 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
       case "punc":
         return tok.value === "(" || tok.value === "{" || tok.value === ".";
       case "op":
-        return false;
+        return tok.value === "-" || tok.value === "+" || tok.value === "~";
       default:
         return true;
     }
@@ -970,7 +988,7 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
       ctx.next();
       return { kind: "star", qualifier: [], span: ctx.spanFrom(start) };
     }
-    // `alias = expr`: a one-token alias then `=` (and not a joined comparison: `x = = 1` is no alias).
+    // `alias = expr`: a one-token alias, then `=`.
     if (
       tok !== null &&
       (isAliasToken(tok) || tok.type === "string" || tok.type === "nstring") &&

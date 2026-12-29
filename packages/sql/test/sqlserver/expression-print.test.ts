@@ -202,7 +202,12 @@ describe("the SQL Server printer, default mode", () => {
   it("brackets a TRIM characters name spelled as a side word", () => {
     // oracle: TRIM: BOTH bracketed is a column on both servers
     expect(print("TRIM(BOTH FROM a)")).toBe("TRIM([BOTH] FROM a)");
-    expect(print("TRIM(both)")).toBe("TRIM(both)");
+    // oracle: TRIM: a lone side word is a column (2019), printed bracketed
+    expect(print("TRIM(both)")).toBe("TRIM([both])");
+    // A column named like a side word, first in TRIM's argument, would read as the side bare.
+    expect(print("TRIM(LEADING -1)")).toBe("TRIM([LEADING] - 1)");
+    expect(print("TRIM([TRAILING] + 'x' FROM a)")).toBe("TRIM([TRAILING] + 'x' FROM a)");
+    expect(print("TRIM(LEADING -1 FROM a)")).toBe("TRIM(LEADING -1 FROM a)");
   });
 
   it('prints `"…"` aliases bracketed, so the text reads the same in both modes', () => {

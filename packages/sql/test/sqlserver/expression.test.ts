@@ -320,6 +320,9 @@ describe("calls and special forms", () => {
     });
     // oracle: types: CONTENT needs a schema collection
     expect(() => scalar("CAST(1 AS xml(content))")).toThrow('Expected an xml schema collection name but found ")"');
+    // oracle: types: a bracketed char takes no MAX either
+    expect(() => scalar("CAST(1 AS [char](max))")).toThrow("CHAR takes no MAX length");
+    expect(scalar("CAST(1 AS [varchar](max))")).toMatchObject({ type: { name: ["varchar"], args: ["max"] } });
     // oracle: types: char takes no MAX
     expect(() => scalar("CAST(1 AS char(max))")).toThrow("CHAR takes no MAX length");
     // oracle: types: check: 117, a type of three parts (made by the parser)
@@ -351,6 +354,17 @@ describe("calls and special forms", () => {
     expect(scalar("TRIM(LEADING 'x' FROM a)")).toMatchObject({ kind: "trim", side: "leading", chars: { value: "x" } });
     // oracle: TRIM: BOTH before FROM is a column (2019)
     expect(scalar("TRIM(BOTH FROM a)")).toEqual({ kind: "trim", chars: name("BOTH"), from: name("a") });
+    // oracle: TRIM: a side word before a sign is the side (2022's reading)
+    expect(scalar("TRIM(LEADING -1 FROM a)")).toEqual({
+      kind: "trim",
+      side: "leading",
+      chars: neg(n("1")),
+      from: name("a"),
+    });
+    // oracle: TRIM: a side word before ~ is the side (2022)
+    expect(scalar("TRIM(BOTH ~1 FROM a)")).toMatchObject({ side: "both", chars: { op: "~" } });
+    // oracle: TRIM: a side word then a value with no FROM is a column (2019)
+    expect(scalar("TRIM(LEADING -1)")).toEqual({ kind: "trim", from: bin("-", name("LEADING"), n("1")) });
     // oracle: TRIM: FROM needs characters before it
     expect(() => scalar("TRIM(FROM 'a')")).toThrow('Expected an expression but found "from"');
   });

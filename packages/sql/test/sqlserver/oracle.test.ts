@@ -289,6 +289,9 @@ const slice = (text: string, span: { start: { row: number; col: number }; end: {
   return text.slice(offset(span.start), offset(span.end));
 };
 
+/** A TRIM whose characters start with a bare column spelled as a side word, read as a column by 2019 alone. */
+const SIDE_WORD_COLUMN = /\bTRIM\((LEADING|TRAILING|BOTH)\b/i;
+
 /** How many generated expressions and conditions each server evaluates per mode. */
 const GENERATED = 120;
 const SEED = 20261229;
@@ -510,8 +513,10 @@ describe.skipIf(!enabled)("the SQL Server oracle", () => {
             compared++;
             const before = statusOf(await session.batch(source));
             const after = statusOf(await session.batch(printed));
-            // A source one server refuses (2019-only `TRIM(BOTH FROM a)`) may print as text both read.
-            const improved = before.status === "rejected" && after.status === "accepted";
+            // A 2019-only TRIM characters column spelled as a side word (`TRIM(BOTH FROM a)`) prints
+            // bracketed, which 2022 reads too: that source alone may be refused where its print is not.
+            const improved =
+              before.status === "rejected" && after.status === "accepted" && SIDE_WORD_COLUMN.test(source);
             if (!improved && JSON.stringify(before) !== JSON.stringify(after)) {
               failures.push(
                 `${servers[i]!.env} ${mode}: ${source} → ${JSON.stringify(before)}; printed ${printed} → ${JSON.stringify(after)}`,

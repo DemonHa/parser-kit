@@ -58,6 +58,28 @@ export const dataType = (t: DataType): string => {
 
 // --- expressions ---
 
+/** One-part names to print bracketed whatever they spell: set where a bare one would read as a keyword. */
+const BRACKETED = new WeakSet<Expr>();
+
+/** The name a node's text starts with, if it starts with a one-part name. */
+const leftmostName = (e: Expr): Extract<Expr, { kind: "name" }> | undefined => {
+  for (let node: Expr = e; ; ) {
+    switch (node.kind) {
+      case "name":
+        return node.parts.length === 1 ? node : undefined;
+      case "binary":
+        node = node.left;
+        break;
+      case "atTimeZone":
+      case "collate":
+        node = node.operand;
+        break;
+      default:
+        return undefined;
+    }
+  }
+};
+
 const binaryDoc = (left: Doc, op: string, right: Doc): Doc => group([left, " ", op, indent([line, right])]);
 
 /** A child that needs `min`: bare when it reaches it, or when it is a prefix standing where an operand starts. */
@@ -80,7 +102,7 @@ const LEVEL_OF_OP = (op: string): number =>
 export const print = (e: Expr): Doc => {
   switch (e.kind) {
     case "name":
-      return columnName(e.parts);
+      return BRACKETED.has(e) ? bracket(e.parts[0]!) : columnName(e.parts);
     case "number":
     case "money":
       return e.raw;
@@ -195,21 +217,16 @@ export const print = (e: Expr): Doc => {
     case "nextValue":
       return `NEXT VALUE FOR ${dotted(e.sequence)}`;
     case "trim": {
-      // A one-part name spelled LEADING, TRAILING or BOTH first in TRIM reads as a side word bare.
-      const chars =
-        e.chars === undefined
-          ? undefined
-          : e.chars.kind === "name" &&
-              e.chars.parts.length === 1 &&
-              /^(leading|trailing|both)$/i.test(e.chars.parts[0]!)
-            ? bracket(e.chars.parts[0]!)
-            : print(e.chars);
+      // A column spelled LEADING, TRAILING or BOTH, first in TRIM's argument, would read as the side.
+      const first = e.chars ?? e.from;
+      const lead = leftmostName(first);
+      if (lead !== undefined && /^(leading|trailing|both)$/i.test(lead.parts[0]!)) BRACKETED.add(lead);
       return [
         "TRIM",
         parens(
           group([
             e.side !== undefined ? `${kw(e.side)} ` : "",
-            chars !== undefined ? [chars, " FROM ", print(e.from)] : print(e.from),
+            e.chars !== undefined ? [print(e.chars), " FROM ", print(e.from)] : print(e.from),
           ]),
         ),
       ];

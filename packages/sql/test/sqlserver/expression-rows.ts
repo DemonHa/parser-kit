@@ -380,6 +380,8 @@ export const EXPRESSION_ROWS: (ExprRow | CondRow | StmtRow)[] = [
   ok("CAST(1 AS foo(max))", "types: an unknown type with max parses"),
   ok("CAST(1 AS float(max))", "types: float(max) parses"),
   no("CAST(1 AS char(max))", "types: char takes no MAX", { errors: [156] }),
+  no("CAST(1 AS [char](max))", "types: a bracketed char takes no MAX either", { errors: [156] }),
+  ok("CAST(1 AS [varchar](max))", "types: a bracketed varchar takes MAX", { value: '"1"' }),
   no("CAST(1 AS nchar(max))", "types: nchar takes no MAX", { errors: [156] }),
   no("CAST(1 AS binary(max))", "types: binary takes no MAX", { errors: [156] }),
   no("CAST(1 AS decimal(max))", "types: decimal takes no MAX", { errors: [156] }),
@@ -423,6 +425,14 @@ export const EXPRESSION_ROWS: (ExprRow | CondRow | StmtRow)[] = [
   ok("TRIM(BOTH 'x' FROM 'xax')", "TRIM: BOTH (2022)", { value: '"a"', ...V2022, errors2019: [102] }),
   ok("TRIM(BOTH FROM 'a')", "TRIM: BOTH before FROM is a column (2019)", { only: "2019", errors: [156] }),
   ok("TRIM([BOTH] FROM 'a')", "TRIM: BOTH bracketed is a column on both servers"),
+  // 2019 reads LEADING here as a column (207 when run), 2022 as the side.
+  ok("TRIM(LEADING +'x' FROM 'xxa')", "TRIM: a side word before a sign is the side (2022's reading)"),
+  ok("TRIM(BOTH ~1 FROM 'a')", "TRIM: a side word before ~ is the side (2022)", { ...V2022, errors2019: [102] }),
+  ok("TRIM(both)", "TRIM: a lone side word is a column (2019), printed bracketed", { only: "2019", errors: [102] }),
+  ok("TRIM(LEADING -1)", "TRIM: a side word then a value with no FROM is a column (2019)", {
+    only: "2019",
+    errors: [102],
+  }),
   no("TRIM(FROM 'a')", "TRIM: FROM needs characters before it", { errors: [156] }),
 
   // --- T3b's forms (not parsed yet) and subqueries (T5) get rows in their slices ---
