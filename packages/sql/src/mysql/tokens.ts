@@ -38,9 +38,10 @@ export const eatPunc = (ctx: Ctx, value: string): boolean => {
   return true;
 };
 
-/** A name: a backticked name, or a word no version of MySQL refuses as one. */
+/** A name: a backticked name, or a word no version of MySQL refuses as one (no character-set introducer). */
 export const isNameToken = (tok: Tok | null): tok is Tok =>
-  tok !== null && (tok.type === "qident" || (tok.type === "ident" && !NEVER_NAMES.has(tok.value.toUpperCase())));
+  tok !== null &&
+  (tok.type === "qident" || (tok.type === "ident" && !NEVER_NAMES.has(tok.value.toUpperCase()) && !isIntroducer(tok)));
 /** The text a name token stands for, as written. */
 export const nameText = (tok: Tok): string => (tok.type === "ident" ? rawName(tok) : tok.value);
 export const readName = (ctx: Ctx, what = "a name"): string => {
@@ -53,7 +54,10 @@ export const readIdentSys = (ctx: Ctx, what: string): string => {
   const tok = ctx.peek();
   if (
     tok === null ||
-    !(tok.type === "qident" || (tok.type === "ident" && !KEYWORDS_BOTH.has(tok.value.toUpperCase())))
+    !(
+      tok.type === "qident" ||
+      (tok.type === "ident" && !KEYWORDS_BOTH.has(tok.value.toUpperCase()) && !isIntroducer(tok))
+    )
   ) {
     return expected(ctx, what);
   }

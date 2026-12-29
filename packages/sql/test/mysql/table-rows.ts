@@ -999,6 +999,18 @@ export const TABLE_ROWS: StmtRow[] = [
   no("CREATE TABLE t (a VARCHAR(3) CHARACTER SET cube)", "string types: CUBE is no character set name"),
   check("CREATE TABLE t (a VARCHAR(3) CHARACTER SET `select`)", "an unknown character set, backticked"),
   check("CREATE TABLE t (a VARCHAR(3) CHARACTER SET `123`)", "an unknown character set shaped like a number"),
+  no("CREATE TABLE _latin1 (a INT)", "names: an introducer is no table name"),
+  no("CREATE TABLE t (_latin1 INT)", "names: an introducer is no column name"),
+  no("CREATE INDEX _latin1 ON t (a)", "names: an introducer is no index name"),
+  no("CREATE TABLE t (a INT) ENGINE=_latin1", "options: an introducer is no engine"),
+  no("CREATE TABLE t (a VARCHAR(3) CHARACTER SET _latin1)", "string types: an introducer is no character set"),
+  no("CREATE TABLE t (a INT) AUTOEXTEND_SIZE=_latin1", "options: an introducer is no size"),
+  check(
+    "CREATE TABLE t (a INT) ENGINE=`_latin1` CHARSET=`_utf8mb4`",
+    "an unknown engine and character set shaped like introducers",
+  ),
+  check("CREATE TABLE t (a VARCHAR(3) CHARACTER SET `_latin1`)", "an unknown character set shaped like an introducer"),
+  ok("CREATE TABLE t (_foo INT)", "names: an underscore name that is no introducer"),
   check(
     "CREATE TABLE t (a INT) ENGINE `123` CHARSET `0x41`",
     "an unknown engine and character set shaped like numbers",
