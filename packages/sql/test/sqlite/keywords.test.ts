@@ -5,7 +5,14 @@
 
 import { createInputStream } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
-import { JOIN_KW, KEYWORDS, NOT_BARE_ALIASES, NOT_COLUMN_NAMES } from "../../src/sqlite/keywords";
+import {
+  JOIN_KW,
+  KEYWORDS,
+  NOT_BARE_ALIASES,
+  NOT_COLUMN_NAMES,
+  PARSER_REFUSES,
+  PRINTER_QUOTES,
+} from "../../src/sqlite/keywords";
 import { createSqliteLexer } from "../../src/sqlite/lexer";
 
 describe("the SQLite keyword data", () => {
@@ -28,6 +35,34 @@ describe("the SQLite keyword data", () => {
     for (const word of JOIN_KW) expect(NOT_BARE_ALIASES.has(word), word).toBe(true);
     const rest = [...NOT_BARE_ALIASES].filter((word) => !NOT_COLUMN_NAMES.has(word) && !JOIN_KW.has(word)).sort();
     expect(rest).toEqual(["GLOB", "INDEXED", "LIKE", "MATCH", "REGEXP"]);
+  });
+
+  it("has a set per expression name position: the grammar's (both refuse) and the printer's (either refuses)", () => {
+    const sizes = Object.fromEntries(
+      Object.entries(PRINTER_QUOTES).map(([position, set]) => [
+        position,
+        [PARSER_REFUSES[position as keyof typeof PARSER_REFUSES].size, set.size],
+      ]),
+    );
+    expect(sizes).toEqual({
+      column: [58, 58],
+      alias: [70, 70],
+      expr: [63, 63],
+      qualifier: [63, 63],
+      member: [58, 58],
+      function: [63, 70],
+      collation: [66, 66],
+      type: [66, 66],
+      intable: [58, 58],
+    });
+    // A word starting another construct is no bare name in an expression.
+    const extra = (set: ReadonlySet<string>) => [...set].filter((word) => !NOT_COLUMN_NAMES.has(word)).sort();
+    expect(extra(PARSER_REFUSES.expr)).toEqual(["CAST", "CURRENT_DATE", "CURRENT_TIME", "CURRENT_TIMESTAMP", "RAISE"]);
+    expect(extra(PARSER_REFUSES.collation)).toEqual([...JOIN_KW, "INDEXED"].sort());
+    // Only 3.55 calls the JOIN_KW words: the grammar takes `left(1)`, the printer quotes it.
+    expect([...PRINTER_QUOTES.function].filter((word) => !PARSER_REFUSES.function.has(word)).sort()).toEqual(
+      [...JOIN_KW].sort(),
+    );
   });
 
   it("are folded to lower case by the parse lexer however they are written", () => {

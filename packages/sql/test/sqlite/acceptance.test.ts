@@ -5,11 +5,12 @@
 // `pnpm oracle:sqlite --update` (never with a bare `pnpm test -- -u`), then
 // `node scripts/sqlite-keywords.mjs` if the engine lists moved.
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { createInputStream, ParseError } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
 import { render } from "../../../../scripts/sqlite-keywords.mjs";
 import { KEYWORDS, REFUSED } from "../../src/sqlite/engine-lists";
+import { createSqliteGrammar } from "../../src/sqlite/grammar";
 import { createSqliteLexer, separatorError } from "../../src/sqlite/lexer";
 import { LEXER_CASES } from "./lexer-cases";
 import type { EngineLists } from "./oracle.test";
@@ -26,6 +27,8 @@ import {
 } from "./oracle-classes";
 import {
   type Answer,
+  EXPR_PREFIX,
+  type ExprRow,
   entryOf,
   FIXTURE_NAMES,
   type GoldenEntry,
@@ -48,6 +51,26 @@ const golden = new Map(GOLDEN.map((entry) => [rowKey(entry.kind, entry.sql), ent
 const label = (row: OracleRow) => `${row.note} (${JSON.stringify(textOf(row))})`;
 const sqlRows = ORACLE_ROWS.filter((row): row is SqlRow => "sql" in row);
 const lexRows = ORACLE_ROWS.filter((row): row is LexRow => "lex" in row);
+const exprRows = ORACLE_ROWS.filter((row): row is ExprRow => "expr" in row);
+
+/** A core position (1-based rows split on \n, 0-based UTF-16 columns) as a UTF-8 byte offset into `text`. */
+const byteOffset = (text: string, position: { row: number; col: number }): number => {
+  const lines = text.split("\n");
+  const index = lines.slice(0, position.row - 1).reduce((sum, line) => sum + line.length + 1, 0) + position.col;
+  return Buffer.byteLength(text.slice(0, index));
+};
+
+/** What the expression parser says of `expr`: null when it parses, else its error. */
+const parserVerdict = (expr: string): { message: string; offset: number } | null => {
+  try {
+    createSqliteGrammar().expression.parse(expr);
+    return null;
+  } catch (e) {
+    expect(e).toBeInstanceOf(ParseError);
+    const { msg, start } = e as ParseError;
+    return { message: msg, offset: byteOffset(expr, start) };
+  }
+};
 
 /** The statement an answer came from, and its kind. */
 const failingKind = (sql: string, answer: Answer) =>
@@ -93,7 +116,7 @@ export const answerProblem = (row: OracleRow, engine: EngineName, answer: Answer
 /**
  * What the lexer says of `text`: null when it reads it all, its error with the
  * start as a UTF-8 byte offset, or (offset -1) the separator error of its
- * first number token that has one, as the grammar (L3) will report it, once
+ * first number token that has one, as the grammar reports it, once
  * the token after it has been read.
  */
 const lexerVerdict = (text: string): { message: string; offset: number } | null => {
@@ -110,10 +133,7 @@ const lexerVerdict = (text: string): { message: string; offset: number } | null 
   } catch (e) {
     expect(e).toBeInstanceOf(ParseError);
     const { msg, start } = e as ParseError;
-    // Core positions are 1-based rows (split on \n) and 0-based columns in UTF-16 units.
-    const lines = text.split("\n");
-    const index = lines.slice(0, start.row - 1).reduce((sum, line) => sum + line.length + 1, 0) + start.col;
-    return { message: msg, offset: Buffer.byteLength(text.slice(0, index)) };
+    return { message: msg, offset: byteOffset(text, start) };
   }
 };
 
@@ -264,6 +284,75 @@ describe("the SQLite lexer against the engines", () => {
     expect(differences).toEqual([]);
     // L1's floor: the corpus keeps its tokenizer refusals.
     expect(refused).toBeGreaterThan(40);
+  });
+});
+
+describe("the SQLite expression grammar against the engines", () => {
+  it("parses what either engine's grammar took, and only that, with `only` naming the one engine", () => {
+    const differences: string[] = [];
+    for (const row of exprRows) {
+      const entry = entryOf(row, golden);
+      const took = (answer: Answer) => parsed(answer.status);
+      const lax =
+        row.note.startsWith("lax: limit") && ENGINES.every((e) => took(entry[e]) || entry[e].status === "limit");
+      const union = took(entry["3.55"]) || took(entry["3.39"]) || lax ? "accepted" : "rejected";
+      if (union !== row.expect) differences.push(`the engines say ${union}: ${label(row)}`);
+      const only = took(entry["3.55"]) === took(entry["3.39"]) ? undefined : took(entry["3.55"]) ? "3.55" : "3.39";
+      if (only !== row.only) differences.push(`only should be ${only ?? "absent"}: ${label(row)}`);
+      const verdict = parserVerdict(row.expr);
+      const status = verdict === null ? "accepted" : "rejected";
+      if (status !== row.expect)
+        differences.push(`the parser says ${JSON.stringify(verdict ?? status)}: ${label(row)}`);
+    }
+    expect(differences).toEqual([]);
+    expect(exprRows.length).toBeGreaterThan(400);
+  });
+
+  it("fails as 3.55 does: its message where it isn't a plain syntax error, and at its offset", () => {
+    const differences: string[] = [];
+    for (const row of exprRows) {
+      const answer = entryOf(row, golden)["3.55"];
+      const verdict = parserVerdict(row.expr);
+      if (verdict === null || parsed(answer.status) || answer.status === "limit") continue;
+      const message = answer.message!;
+      const syntax = /^near ".*": syntax error$/s.test(message) || message === "incomplete input";
+      if (
+        syntax ? !(verdict.message === message || verdict.message.startsWith("Expected ")) : verdict.message !== message
+      ) {
+        differences.push(
+          `the engine says ${JSON.stringify(message)}, the parser ${JSON.stringify(verdict)}: ${label(row)}`,
+        );
+        continue;
+      }
+      if (row.offset !== undefined || answer.offset === -1) continue;
+      // An offset past the expression is the appended `AS`: the parser fails at the end of its input.
+      const length = Buffer.byteLength(row.expr);
+      const at = Math.min(answer.offset! - EXPR_PREFIX, length);
+      if (verdict.offset !== at) {
+        differences.push(`the engine fails at byte ${at}, the parser at ${verdict.offset}: ${label(row)}`);
+      }
+    }
+    expect(differences).toEqual([]);
+  });
+
+  it("is what every `// oracle: <note>` pointer in the tests names", () => {
+    const notes = new Set(ORACLE_ROWS.map((row) => row.note));
+    const dir = new URL("./", import.meta.url);
+    let pointers = 0;
+    for (const file of readdirSync(dir).filter((name) => name.endsWith(".test.ts"))) {
+      const text = readFileSync(new URL(file, dir), "utf8");
+      for (const match of text.matchAll(/\/\/ oracle: ([^\n]+)/g)) {
+        const note = match[1]!.trim();
+        if (note.startsWith("<note>")) continue;
+        pointers++;
+        expect(notes.has(note), `${file}: no oracle row has the note ${JSON.stringify(note)}`).toBe(true);
+      }
+    }
+    expect(pointers).toBeGreaterThan(20);
+  });
+
+  it("has rows whose statements end where the expression does: no open block comment at the end", () => {
+    for (const row of exprRows) expect(/\/\*(?![\s\S]*\*\/)/.test(row.expr), label(row)).toBe(false);
   });
 });
 

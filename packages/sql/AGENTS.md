@@ -163,7 +163,7 @@ internals and grammar-authoring gotchas.
   them; §5.1 has a card per PR). What a later slice needs from it is repeated
   here or in the code. SQLite 3.55 is the target, and what 3.39 accepts parses
   too (the union rule: a form either engine accepts parses). So far: the
-  lexer.
+  lexer, the engine oracle, and the expression grammar and printer.
   - `lexer.ts` follows `tokenize.c`, checked against the engine: `"…"`,
     `` `…` `` and `[…]` names (`qident`; `[…]` ends at the first `]`),
     `'…'` strings with `''` only, `x'…'` blobs, numbers with `_` separators
@@ -188,24 +188,68 @@ internals and grammar-authoring gotchas.
     `rawName(token)` gives them back (`mapped`/`fold`/`rawName` copy MySQL's
     while `src/shared/` is locked). `quoted.ts`'s reader isn't used: SQLite
     stops at a NUL, and `[…]` has no doubling.
-  - For the grammar (L3 on): call `separatorError` when a number term is
-    reduced, which SQLite does after reading one more token (so `select 1_ !`
-    reports the `!`, and `select 1_ + 'a` the `1_`). `#1` lexes as a
-    parameter, which `parse.y` refuses outside nested parses as `near "#1":
-    syntax error`; `?NNN` lexes whatever its digits, and `?0` and `?32767` up
-    are the grammar's `variable number must be between ?1 and ?32766`; a
-    reserved word is refused after a dot too (`t.order` is a syntax error,
-    unlike MySQL); a `.` before a digit is a number's even after a name (`t.1`
-    is `t` and `.1`). `tokens.ts` holds the token predicates and `nameText`;
-    the parse-context helpers come with the grammar.
+  - `grammar.ts`: `createSqliteGrammar()` (no modes; built once) gives the
+    `expression` root (one expression, the whole input) and the `expr` rule.
+    The statement roots (`statement`, `statements`) come with L4's first
+    statements, as MySQL's did. One precedence-climbing loop over `BP`, the
+    binding powers of `parse.y`'s `%left`/`%right` table (OR, AND, NOT,
+    equality incl. IS/LIKE/BETWEEN/IN/ISNULL, comparison, bit, additive,
+    multiplicative, `||`/`->`, COLLATE, prefix `- + ~`), hand-written so
+    nesting costs few frames (1,000 levels of `(`, `-`, NOT and calls, and
+    flat chains of thousands, parse and print). `parse.y`'s conflict
+    resolution, all held to both engines' bytecode for every operator pair:
+    the infix forms that start with NOT bind on their left at NOT's level;
+    LIKE's pattern and ESCAPE, BETWEEN's high bound and IS's right operand are
+    read at the comparison level (`a IS NOT NULL + 1` is `a IS NOT (NULL +
+    1)`); BETWEEN's low bound above AND (an OR there is refused after the whole
+    OR chain, where SQLite's LALR parser fails). Four refusals SQLite makes as
+    it reduces a term, once the next token is read and only if that token can
+    follow, are mirrored with that timing (pending checks, raised by the
+    root): a misplaced digit separator (`separatorError`), `?0`/`?00`
+    (`variable number must be between ?1 and ?32766`; `?32767` up is a
+    runtime limit and parses), `#` and a digit (`near "#1": syntax error`),
+    and an IN list whose items don't match a row value's size (`IN(...)
+    element has N terms - expected M`). So `1_ + 1` reports the separator,
+    `1_ )` the syntax error at `)`, `1_ !` the lexer error. The expression
+    rules never backtrack (a test reads the file for `attempt(`/`tryParse(`),
+    which keeps the pending list exact; a slice that needs backtracking
+    around expressions truncates the list on rollback. A reserved word is
+    refused after a dot too (`t.order`); a string is a name part where
+    `parse.y`'s `nm` takes one (`'t'.a`, `IN 't'`) and a type or collation
+    word (`ids`). Subqueries, EXISTS and OVER are L5's.
+  - **Quotes are kept** (the `Expr` names' `quotes`, a call's or collation's
+    `quote`): with DQS on (the default build, and 3.39 here) an unknown
+    `"x"` falls back to the string `'x'` while `x`, `[x]` and `` `x` `` are
+    errors, and a bare `true` is the constant where `"true"` is a column, so
+    a parsed name prints in its own quote. A built name with none prints
+    bare where its position takes the word, else double-quoted.
+  - `print/`: `createSqlitePrinter()` prints an expression (`expr`), keywords
+    upper case, spellings as written (`==`/`=`, `!=`/`<>`, ISNULL/NOTNULL/NOT
+    NULL, DISTINCT/ALL, ASC/DESC, number and parameter text). `levels.ts`
+    holds each node's head (its top operator's binding power) and tail (how
+    far its last operand reaches) and the open-LIKE rule (an ESCAPE after an
+    unwrapped LIKE at a pattern's end would attach to it); a child is wrapped
+    only where the grammar would read the text otherwise. Infix chains print
+    down their left spine in a loop. `names.ts` quotes by position.
+  - `tokens.ts` holds the token predicates, `nameText`, the parse-context
+    helpers (copied from MySQL's while `src/shared/` is locked; a follow-up
+    for S5) and `isNameIn(token, position)`. `lexer.ts`'s `quoteOf(token)`
+    gives a quoted name's quote. A `.` before a digit is a number's even
+    after a name (`t.1` is `t` and `.1`).
   - `engine-lists.ts` is generated (`scripts/sqlite-keywords.mjs`) from the
     oracle's `engine-lists.golden.json`: the 147 keywords
     `sqlite3_keyword_name` lists on 3.55, and per recorded name position
     (`column`: `create table z(<word> int)`; `alias`: `select 1 <word>`,
     counted only when the result column is named by the word, since `select 1
     isnull` prepares as a postfix operator) the keywords each engine refuses
-    there. `keywords.ts` derives the name rules from it: a word is refused
-    where either engine refuses it (`NOT_COLUMN_NAMES`, 58 on both;
+    there; L3 added the expression positions (`expr`, `qualifier`, `member`,
+    `function`, `collation`, `type`, `intable`), each probed where the engine
+    looks the word up as that kind of name. `keywords.ts` derives two sets
+    per position: `PARSER_REFUSES` (both engines refuse: the union rule, so
+    `left(1)` parses) and `PRINTER_QUOTES` (either refuses, so printed SQL
+    reads back on 3.39; they differ only for `function`, where 3.39 refuses
+    the JOIN_KW words). Its older names follow the printer's rule
+    (`NOT_COLUMN_NAMES`, 58 on both;
     `NOT_BARE_ALIASES`, 70: those, the `JOIN_KW` words, INDEXED and
     LIKE/GLOB/REGEXP/MATCH, which after an expression are operators), so
     printed SQL reads back on 3.39 too. `JOIN_KW` (seven words) is a grammar
@@ -216,8 +260,15 @@ internals and grammar-authoring gotchas.
   `test/sqlite/` holds its tests: `lexer.test.ts` (each case marked `//
   probed` was prepared on both engines), `lexer-cases.ts` (whole statements,
   each valid up to its bad token), `lexer-reference.test.ts` (the lexer on the
-  published core 0.3.1), `keywords.test.ts`, `tokens.test.ts`, and the engine
-  oracle:
+  published core 0.3.1), `keywords.test.ts`, `tokens.test.ts`;
+  `expression.test.ts` (trees, groupings, the four checks and their timing,
+  depth), `expression-print.test.ts` (P1–P4 through `harness/` with
+  `../sqlite-adapter.ts`, the parity goldens `test/parity.sqlite.*.golden.json`
+  and the family golden `test/stringify.sqlite.expr.golden.sql`, over
+  `expression-corpus.ts`), `property.test.ts` (R1 over `arbitraries.ts`,
+  which builds text from the binding powers by its own rules),
+  `precedence-matrix.test.ts` (the matrix and span wrapper below, without an
+  engine); and the engine oracle:
   - **Engines.** SQLite 3.55.0 (`@sqlite.org/sqlite-wasm` 3.55.0-build1, DQS=0
     compiled in, `ENABLE_UNKNOWN_SQL_FUNCTION`, which acts only under
     `EXPLAIN`) and 3.39.3 (`sql.js` 1.8.0: DQS on, no FTS5, no error offset;
@@ -232,7 +283,20 @@ internals and grammar-authoring gotchas.
     statement, never stepping, and pins each engine's answer (class, message,
     3.55's `sqlite3_error_offset` in UTF-8 bytes, which statement failed, how
     many were read) in `acceptance.golden.json`, and the keyword probes in
-    `engine-lists.golden.json`. It also prepares each `invalid` SELECT as a
+    `engine-lists.golden.json`. `expr` rows (`expression-rows.ts`) are sent
+    as `SELECT <expr>`, a newline and `AS v` (so a trailing word isn't an
+    alias and a `--` comment can't swallow the end); their `expect` is what
+    the parser does (it parses what either engine's grammar took, `only`
+    naming the one), and `acceptance.test.ts` also holds the parser's error to
+    3.55's (its message where that isn't a plain syntax error, and its offset,
+    unless the row's `offset` says why not). It holds the expression grammar
+    to the engines' bytecode (`EXPLAIN`, all columns but `addr`): every text
+    of the operator-pair matrix (`precedence-matrix.ts`, generated from
+    `BINARY_BP` and the forms, so a precedence change can't regenerate into
+    agreement) and every parsed `expr` row compiles as its text with every
+    operand wrapped in parentheses by the parser's spans, and as its printed
+    form; and generated constants (`arbitraries.ts`) evaluate as their
+    printed form. These are the only steps that run statements. It also prepares each `invalid` SELECT as a
     `CREATE TEMP VIEW` body, where neither engine resolves names, and fails if
     the message still fires. `acceptance.test.ts` holds the rows, their notes
     and the lexer to the goldens with no engine: the lexer fails exactly where

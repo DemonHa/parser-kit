@@ -2,8 +2,10 @@
 // lists are generated (engine-lists.ts, by scripts/sqlite-keywords.mjs from
 // the SQLite oracle's engine-lists.golden.json). A word is refused in a
 // position when either engine refuses it there, so printed SQL reads back on
-// the 3.39 floor too. Nothing reads these yet but tests; the grammar (L3 on)
-// will.
+// the 3.39 floor too; the grammar refuses a bare word only where both engines
+// do (the union rule: what either engine accepts parses). The expression
+// grammar (grammar.ts) and printer (print/names.ts) read the per-position sets
+// below.
 
 import { KEYWORDS as ENGINE_KEYWORDS, REFUSED } from "./engine-lists";
 
@@ -33,3 +35,27 @@ export const NOT_BARE_ALIASES: ReadonlySet<string> = either(REFUSED.alias);
  * with AS. A grammar class, written by hand.
  */
 export const JOIN_KW: ReadonlySet<string> = new Set(["CROSS", "FULL", "INNER", "LEFT", "NATURAL", "OUTER", "RIGHT"]);
+
+/** A name position the oracle records (engine-lists.golden.json). */
+export type NamePosition = keyof typeof REFUSED;
+
+const both = (lists: Record<string, readonly string[]>): ReadonlySet<string> => {
+  const [first, ...rest] = Object.values(lists);
+  return new Set(first!.filter((word) => rest.every((list) => list.includes(word))));
+};
+
+const byPosition = (pick: (lists: Record<string, readonly string[]>) => ReadonlySet<string>) =>
+  Object.fromEntries(Object.entries(REFUSED).map(([position, lists]) => [position, pick(lists)])) as Record<
+    NamePosition,
+    ReadonlySet<string>
+  >;
+
+/**
+ * The keywords the grammar refuses as a bare name in each position: those
+ * both engines refuse there (upper case). `function` differs from the
+ * printer's set: 3.55 calls the JOIN_KW words (`left(1)`), 3.39 doesn't.
+ */
+export const PARSER_REFUSES: Readonly<Record<NamePosition, ReadonlySet<string>>> = byPosition(both);
+
+/** The keywords the printer quotes in each position: those either engine refuses there (upper case). */
+export const PRINTER_QUOTES: Readonly<Record<NamePosition, ReadonlySet<string>>> = byPosition(either);

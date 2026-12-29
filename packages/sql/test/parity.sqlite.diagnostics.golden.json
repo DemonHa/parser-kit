@@ -1,0 +1,1159 @@
+[
+  {
+    "source": "current_time()",
+    "errors": [
+      {
+        "message": "Expected the end of the expression but found \"(\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "'a' 'b'",
+    "errors": [
+      {
+        "message": "Expected the end of the expression but found \"b\" (1:4)",
+        "end": {
+          "row": 1,
+          "col": 7
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1_",
+    "errors": [
+      {
+        "message": "unrecognized token: \"1_\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 2
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1__0",
+    "errors": [
+      {
+        "message": "unrecognized token: \"1__0\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 4
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1._5",
+    "errors": [
+      {
+        "message": "unrecognized token: \"1._5\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 4
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1_2_",
+    "errors": [
+      {
+        "message": "unrecognized token: \"122_\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 4
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1_ + 1",
+    "errors": [
+      {
+        "message": "unrecognized token: \"1_\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 2
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1_ )",
+    "errors": [
+      {
+        "message": "Expected the end of the expression but found \")\" (1:3)",
+        "end": {
+          "row": 1,
+          "col": 4
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "(1_)",
+    "errors": [
+      {
+        "message": "unrecognized token: \"1_\" (1:1)",
+        "end": {
+          "row": 1,
+          "col": 3
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1_ !",
+    "errors": [
+      {
+        "message": "unrecognized token: \"!\" (1:3)",
+        "end": {
+          "row": 1,
+          "col": 4
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1_ + 'a",
+    "errors": [
+      {
+        "message": "unrecognized token: \"1_\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 2
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1_ + 1 x",
+    "errors": [
+      {
+        "message": "unrecognized token: \"1_\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 2
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "-1_",
+    "errors": [
+      {
+        "message": "unrecognized token: \"1_\" (1:1)",
+        "end": {
+          "row": 1,
+          "col": 3
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "cast(1 as int(1_000))",
+    "errors": [
+      {
+        "message": "Expected a number but found \"1_000\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "?0",
+    "errors": [
+      {
+        "message": "variable number must be between ?1 and ?32766 (1:0)",
+        "end": {
+          "row": 1,
+          "col": 2
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "?00",
+    "errors": [
+      {
+        "message": "variable number must be between ?1 and ?32766 (1:0)",
+        "end": {
+          "row": 1,
+          "col": 3
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "?0 + 1",
+    "errors": [
+      {
+        "message": "variable number must be between ?1 and ?32766 (1:0)",
+        "end": {
+          "row": 1,
+          "col": 2
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "?0 )",
+    "errors": [
+      {
+        "message": "Expected the end of the expression but found \")\" (1:3)",
+        "end": {
+          "row": 1,
+          "col": 4
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "#1",
+    "errors": [
+      {
+        "message": "near \"#1\": syntax error (1:0)",
+        "end": {
+          "row": 1,
+          "col": 2
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "#1a",
+    "errors": [
+      {
+        "message": "near \"#1a\": syntax error (1:0)",
+        "end": {
+          "row": 1,
+          "col": 3
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "#1 + 1",
+    "errors": [
+      {
+        "message": "near \"#1\": syntax error (1:0)",
+        "end": {
+          "row": 1,
+          "col": 2
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "#1 )",
+    "errors": [
+      {
+        "message": "Expected the end of the expression but found \")\" (1:3)",
+        "end": {
+          "row": 1,
+          "col": 4
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "#1 !",
+    "errors": [
+      {
+        "message": "unrecognized token: \"!\" (1:3)",
+        "end": {
+          "row": 1,
+          "col": 4
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "#1 + 'a",
+    "errors": [
+      {
+        "message": "near \"#1\": syntax error (1:0)",
+        "end": {
+          "row": 1,
+          "col": 2
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "main.t.a.b",
+    "errors": [
+      {
+        "message": "Expected the end of the expression but found \".\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "null.a",
+    "errors": [
+      {
+        "message": "Expected the end of the expression but found \".\" (1:4)",
+        "end": {
+          "row": 1,
+          "col": 5
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "t.",
+    "errors": [
+      {
+        "message": "Expected a name but found end of input (1:2)",
+        "end": {
+          "row": 1,
+          "col": 2
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 +",
+    "errors": [
+      {
+        "message": "Expected an expression but found end of input (1:3)",
+        "end": {
+          "row": 1,
+          "col": 3
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "* 1",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"*\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 1
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 ! 2",
+    "errors": [
+      {
+        "message": "unrecognized token: \"!\" (1:2)",
+        "end": {
+          "row": 1,
+          "col": 3
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 IS DISTINCT 2",
+    "errors": [
+      {
+        "message": "Expected FROM but found \"2\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 LIKE 2 = 3 ESCAPE 4",
+    "errors": [
+      {
+        "message": "Expected the end of the expression but found \"escape\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 ESCAPE 2",
+    "errors": [
+      {
+        "message": "Expected the end of the expression but found \"escape\" (1:2)",
+        "end": {
+          "row": 1,
+          "col": 8
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 LIKE 2 ESCAPE 3 ESCAPE 4",
+    "errors": [
+      {
+        "message": "Expected the end of the expression but found \"escape\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 BETWEEN 0 OR 1 AND 2",
+    "errors": [
+      {
+        "message": "Expected AND but found end of input (1:22)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 BETWEEN 0",
+    "errors": [
+      {
+        "message": "Expected AND but found end of input (1:11)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "(1, 2) IN (1)",
+    "errors": [
+      {
+        "message": "IN(...) element has 1 term - expected 2 (1:0)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "(1, 2) IN ((1, 2), (3, 4, 5))",
+    "errors": [
+      {
+        "message": "IN(...) element has 3 terms - expected 2 (1:0)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "(1, 2) IN ((1, 2), 3) + 1",
+    "errors": [
+      {
+        "message": "IN(...) element has 1 term - expected 2 (1:0)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "(1, 2) IN ((1, 2, 3)) )",
+    "errors": [
+      {
+        "message": "Expected the end of the expression but found \")\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "(1, 2) IN ((1, 2), 3) AND 1_ + 1",
+    "errors": [
+      {
+        "message": "IN(...) element has 1 term - expected 2 (1:0)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1_ + 1 AND (1, 2) IN ((1, 2), 3)",
+    "errors": [
+      {
+        "message": "unrecognized token: \"1_\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 2
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 IN (1,)",
+    "errors": [
+      {
+        "message": "Expected an expression but found \")\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "'a' COLLATE",
+    "errors": [
+      {
+        "message": "Expected a collation name but found end of input (1:11)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CAST(1 AS int(1, 2, 3))",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \",\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CAST(1 AS int())",
+    "errors": [
+      {
+        "message": "Expected a number but found \")\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CAST(1 AS int(a))",
+    "errors": [
+      {
+        "message": "Expected a number but found \"a\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CAST(1 AS int(- - 1))",
+    "errors": [
+      {
+        "message": "Expected a number but found \"-\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CAST(1 AS int(1) varchar)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"varchar\" (1:17)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CAST(1 AS null)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"null\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CAST(1)",
+    "errors": [
+      {
+        "message": "Expected AS but found \")\" (1:6)",
+        "end": {
+          "row": 1,
+          "col": 7
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CASE END",
+    "errors": [
+      {
+        "message": "Expected WHEN but found end of input (1:8)",
+        "end": {
+          "row": 1,
+          "col": 8
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CASE 1 ELSE 3 END",
+    "errors": [
+      {
+        "message": "Expected WHEN but found \"else\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CASE WHEN 1 THEN 2",
+    "errors": [
+      {
+        "message": "Expected END but found end of input (1:18)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "count(DISTINCT *)",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"*\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "count(* ORDER BY 1)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"order\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "max(1 ORDER BY)",
+    "errors": [
+      {
+        "message": "Expected an expression but found \")\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "count(*) FILTER (WHERE 1) FILTER (WHERE 1)",
+    "errors": [
+      {
+        "message": "Expected the end of the expression but found \"filter\" (1:26)",
+        "end": {
+          "row": 1,
+          "col": 32
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "max(1) FILTER (WHERE)",
+    "errors": [
+      {
+        "message": "Expected an expression but found \")\" (1:20)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "abs(1,)",
+    "errors": [
+      {
+        "message": "Expected an expression but found \")\" (1:6)",
+        "end": {
+          "row": 1,
+          "col": 7
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "abs(, 1)",
+    "errors": [
+      {
+        "message": "Expected an expression but found \",\" (1:4)",
+        "end": {
+          "row": 1,
+          "col": 5
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "'abs'(1)",
+    "errors": [
+      {
+        "message": "Expected the end of the expression but found \"(\" (1:5)",
+        "end": {
+          "row": 1,
+          "col": 6
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "main.abs(1)",
+    "errors": [
+      {
+        "message": "Expected the end of the expression but found \"(\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "RAISE(IGNORE, 'm')",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \",\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "RAISE(ABORT)",
+    "errors": [
+      {
+        "message": "Expected \",\" but found \")\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "RAISE(STOP, 'm')",
+    "errors": [
+      {
+        "message": "Expected IGNORE, ROLLBACK, ABORT or FAIL but found \"stop\" (1:6)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "(1,)",
+    "errors": [
+      {
+        "message": "Expected an expression but found \")\" (1:3)",
+        "end": {
+          "row": 1,
+          "col": 4
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "()",
+    "errors": [
+      {
+        "message": "Expected an expression but found \")\" (1:1)",
+        "end": {
+          "row": 1,
+          "col": 2
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "(1",
+    "errors": [
+      {
+        "message": "Expected \")\" but found end of input (1:2)",
+        "end": {
+          "row": 1,
+          "col": 2
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "order",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"order\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 5
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "returning",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"returning\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "order.a",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"order\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 5
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "returning.a",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"returning\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "t.order",
+    "errors": [
+      {
+        "message": "Expected a name but found \"order\" (1:2)",
+        "end": {
+          "row": 1,
+          "col": 7
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "t.returning",
+    "errors": [
+      {
+        "message": "Expected a name but found \"returning\" (1:2)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "order.t.a",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"order\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 5
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "returning.t.a",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"returning\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "order(1)",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"order\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 5
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "returning(1)",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"returning\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "'a' COLLATE order",
+    "errors": [
+      {
+        "message": "Expected a collation name but found \"order\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "'a' COLLATE returning",
+    "errors": [
+      {
+        "message": "Expected a collation name but found \"returning\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "'a' COLLATE left",
+    "errors": [
+      {
+        "message": "Expected a collation name but found \"left\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CAST(1 AS order)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"order\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CAST(1 AS returning)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"returning\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CAST(1 AS left)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"left\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 IN order",
+    "errors": [
+      {
+        "message": "Expected a name but found \"order\" (1:5)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 IN returning",
+    "errors": [
+      {
+        "message": "Expected a name but found \"returning\" (1:5)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 IN order(1)",
+    "errors": [
+      {
+        "message": "Expected a name but found \"order\" (1:5)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 IN returning(1)",
+    "errors": [
+      {
+        "message": "Expected a name but found \"returning\" (1:5)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  }
+]

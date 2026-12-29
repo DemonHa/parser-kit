@@ -2310,5 +2310,5732 @@
       "message": "unrecognized token: \".1x\"",
       "statements": 0
     }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1.5\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1.\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT .5\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1e5\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1E+5\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 2.5e-3\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0x1F\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0XaB\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 9223372036854775807\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 9223372036854775808\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT -9223372036854775808\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0xFFFFFFFFFFFFFFFFF\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "hex literal too big: 0xFFFFFFFFFFFFFFFFF",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "hex literal too big: 0xFFFFFFFFFFFFFFFFF",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1e999\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1_000\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "unrecognized token: \"1_000\"",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1_000.5_5e1_0\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "unrecognized token: \"1_000\"",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0x1_F\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"AS\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'abc'\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'it''s'\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT ''\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a\nb'\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT x'0aFF'\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT X''\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT NULL\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT current_time\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CURRENT_DATE\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT current_timestamp\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT current_time()\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"(\": syntax error",
+      "offset": 19,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"(\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT true\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT FALSE\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' 'b'\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"AS\": syntax error",
+      "offset": 15,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"AS\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1_\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "unrecognized token: \"1_\"",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "unrecognized token: \"1_\"",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1__0\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "unrecognized token: \"1__0\"",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "unrecognized token: \"1__0\"",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1._5\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "unrecognized token: \"1._5\"",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "unrecognized token: \"1._5\"",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1_2_\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "unrecognized token: \"122_\"",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "unrecognized token: \"1_2_\"",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1_ + 1\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "unrecognized token: \"1_\"",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "unrecognized token: \"1_\"",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1_ )\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \")\": syntax error",
+      "offset": 10,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "unrecognized token: \"1_\"",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT (1_)\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "unrecognized token: \"1_\"",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "unrecognized token: \"1_\"",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1_ !\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "unrecognized token: \"!\"",
+      "offset": 10,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "unrecognized token: \"1_\"",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1_ + 'a\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "unrecognized token: \"1_\"",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "unrecognized token: \"1_\"",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1_ + 1 x\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "unrecognized token: \"1_\"",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "unrecognized token: \"1_\"",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT -1_\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "unrecognized token: \"1_\"",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "unrecognized token: \"1_\"",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT cast(1 as int(1_000))\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"1_000\": syntax error",
+      "offset": 21,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "unrecognized token: \"1_000\"",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT ?\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT ?1\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT ?01\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT ?32766\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT ?0\nAS v",
+    "3.55": {
+      "status": "check",
+      "message": "variable number must be between ?1 and ?32766",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "check",
+      "message": "variable number must be between ?1 and ?32766",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT ?00\nAS v",
+    "3.55": {
+      "status": "check",
+      "message": "variable number must be between ?1 and ?32766",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "check",
+      "message": "variable number must be between ?1 and ?32766",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT ?0 + 1\nAS v",
+    "3.55": {
+      "status": "check",
+      "message": "variable number must be between ?1 and ?32766",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "check",
+      "message": "variable number must be between ?1 and ?32766",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT ?0 )\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \")\": syntax error",
+      "offset": 10,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \")\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT ?32767\nAS v",
+    "3.55": {
+      "status": "limit",
+      "message": "variable number must be between ?1 and ?32766",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "limit",
+      "message": "variable number must be between ?1 and ?32766",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT :a\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT :1\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT @a\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT $a\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT $a::b(c)\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT #a\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT #1\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"#1\": syntax error",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"#1\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT #1a\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"#1a\": syntax error",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"#1a\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT #1 + 1\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"#1\": syntax error",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"#1\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT #1 )\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \")\": syntax error",
+      "offset": 10,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \")\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT #1 !\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "unrecognized token: \"!\"",
+      "offset": 10,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "unrecognized token: \"!\"",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT #1 + 'a\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"#1\": syntax error",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"#1\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT t.a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: t.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: t.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT main.t.a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: main.t.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: main.t.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT main.t.a.b\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \".\": syntax error",
+      "offset": 15,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \".\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 't'.a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: t.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: t.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT t.'a'\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: t.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: t.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT \"t\".\"a\"\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: t.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: t.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT [t].`a`\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: t.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: t.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT null.a\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \".\": syntax error",
+      "offset": 11,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \".\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT t.\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"AS\": syntax error",
+      "offset": 10,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"AS\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT indexed\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: indexed",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: indexed",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT rowid\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: rowid",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: rowid",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 + 2 * 3\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 || 2 -> 3 ->> 4\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 & 2 | 3 << 4 >> 5\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 < 2 < 3\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 = 2 = 3\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 == 2 != 3 <> 4\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 <= 2 >= 3 > 4\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 % 2 / 3\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT NOT 1 = 2\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 + NOT 2 = 3\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT NOT NOT 1\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT - - 1\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT ~ ~ 1\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT - NOT 1\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT + 'a'\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 - -1\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 +\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"AS\": syntax error",
+      "offset": 11,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"AS\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT * 1\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"1\": syntax error",
+      "offset": 9,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"1\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 ! 2\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "unrecognized token: \"!\"",
+      "offset": 9,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "unrecognized token: \"!\"",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IS 2\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IS NOT 2\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IS NULL\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IS NOT NULL\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IS NOT NULL + 1\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IS DISTINCT FROM 2\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IS NOT DISTINCT FROM 2\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IS DISTINCT 2\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"2\": syntax error",
+      "offset": 21,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"2\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IS NOT NOT 2\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IS 2 IS 3\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 ISNULL\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 NOTNULL\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 NOT NULL\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 ISNULL ISNULL\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 NOT NULL NOT NULL\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 = 2 ISNULL\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 NOT NULL = 2\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' LIKE 'b'\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' NOT LIKE 'b'\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' LIKE 'b' ESCAPE 'c'\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' NOT LIKE 'b' ESCAPE 'c'\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' GLOB 'b'\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' NOT GLOB 'b'\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' GLOB 'b' ESCAPE 'c'\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "wrong number of arguments to function GLOB()",
+      "offset": 11,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "wrong number of arguments to function GLOB()",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' REGEXP 'b'\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such function: REGEXP",
+      "offset": 11,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such function: REGEXP",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' NOT REGEXP 'b'\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such function: REGEXP",
+      "offset": 15,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such function: REGEXP",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' MATCH 'b'\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' NOT MATCH 'b' ESCAPE 'c'\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "wrong number of arguments to function MATCH()",
+      "offset": 15,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "wrong number of arguments to function MATCH()",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' LIKE 'b' LIKE 'c'\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 LIKE 2 ESCAPE 3 = 4\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 LIKE 2 ESCAPE 3 < 4\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 LIKE 2 < 3 ESCAPE 4\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 LIKE 2 = 3 ESCAPE 4\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"ESCAPE\": syntax error",
+      "offset": 20,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"ESCAPE\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 ESCAPE 2\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"ESCAPE\": syntax error",
+      "offset": 9,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"ESCAPE\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 LIKE 2 ESCAPE 3 ESCAPE 4\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"ESCAPE\": syntax error",
+      "offset": 25,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"ESCAPE\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 BETWEEN 0 AND 2\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 NOT BETWEEN 0 AND 2\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 BETWEEN 0 AND 2 AND 3\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 BETWEEN 0 AND 2 BETWEEN 1 AND 3\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 BETWEEN 0 = 1 AND 2\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 BETWEEN NOT 0 AND 2\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 BETWEEN 0 AND 2 + 1\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 BETWEEN 0 OR 1 AND 2\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"AS\": syntax error",
+      "offset": 30,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"AS\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 BETWEEN 0\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"AS\": syntax error",
+      "offset": 19,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"AS\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN ()\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN (1)\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN (1, 2, 3)\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 NOT IN (1, 2)\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN ((1))\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT (1, 2) IN ((1, 2), (3, 4))\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT (1, 2) IN ()\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN ((1, 2))\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "row value misused",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "row value misused",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT (1, 2) IN (1)\nAS v",
+    "3.55": {
+      "status": "check",
+      "message": "IN(...) element has 1 term - expected 2",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "check",
+      "message": "IN(...) element has 1 term - expected 2",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT (1, 2) IN ((1, 2), (3, 4, 5))\nAS v",
+    "3.55": {
+      "status": "check",
+      "message": "IN(...) element has 3 terms - expected 2",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "check",
+      "message": "IN(...) element has 3 terms - expected 2",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT (1, 2) IN ((1, 2), 3) + 1\nAS v",
+    "3.55": {
+      "status": "check",
+      "message": "IN(...) element has 1 term - expected 2",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "check",
+      "message": "IN(...) element has 1 term - expected 2",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT (1, 2) IN ((1, 2, 3)) )\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \")\": syntax error",
+      "offset": 29,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \")\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT (1, 2) IN ((1, 2), 3) AND 1_ + 1\nAS v",
+    "3.55": {
+      "status": "check",
+      "message": "IN(...) element has 1 term - expected 2",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "check",
+      "message": "IN(...) element has 1 term - expected 2",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1_ + 1 AND (1, 2) IN ((1, 2), 3)\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "unrecognized token: \"1_\"",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "unrecognized token: \"1_\"",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN log\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN main.log\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 NOT IN \"log\"\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN 'log'\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN log()\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN json_each('[1]')\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "sub-select returns 8 columns - expected 1",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "sub-select returns 8 columns - expected 1",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN main.json_each('[1]', '$')\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "sub-select returns 8 columns - expected 1",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "sub-select returns 8 columns - expected 1",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN (1,)\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \")\": syntax error",
+      "offset": 15,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \")\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN (1) IN (1)\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' COLLATE nocase\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' COLLATE nocase COLLATE binary\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' COLLATE 'nocase'\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' COLLATE \"nocase\"\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' COLLATE nosuch\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT - 'a' COLLATE nocase\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' COLLATE\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"AS\": syntax error",
+      "offset": 19,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"AS\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS int)\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS)\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS unsigned big int)\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS varchar(10))\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS decimal(10, 2))\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS int(+1, -2))\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS int(+ 1))\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS int(0x10, 1.5e1))\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS 'text')\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS \"int\")\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS [int] `x`)\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS 'a' 'b')\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS key abort replace)\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS int(1, 2, 3))\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \",\": syntax error",
+      "offset": 25,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \",\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS int())\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \")\": syntax error",
+      "offset": 21,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \")\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS int(a))\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"a\": syntax error",
+      "offset": 21,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"a\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS int(- - 1))\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"-\": syntax error",
+      "offset": 23,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"-\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS int(1) varchar)\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"varchar\": syntax error",
+      "offset": 24,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"varchar\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS null)\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"null\": syntax error",
+      "offset": 17,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"null\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1)\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \")\": syntax error",
+      "offset": 13,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \")\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CASE WHEN 1 THEN 2 END\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CASE 1 WHEN 1 THEN 2 ELSE 3 END\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CASE WHEN 1 THEN 2 WHEN 3 THEN 4 END\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CASE END\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"AS\": syntax error",
+      "offset": 16,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"AS\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CASE 1 ELSE 3 END\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"ELSE\": syntax error",
+      "offset": 14,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"ELSE\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CASE WHEN 1 THEN 2\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"AS\": syntax error",
+      "offset": 26,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"AS\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT abs(1)\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT random()\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT count(*)\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT count(DISTINCT 1)\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT count(ALL 1)\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT count(DISTINCT)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "DISTINCT aggregates must have exactly one argument",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "DISTINCT aggregates must have exactly one argument",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT max(1, 2)\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT group_concat(1, ',' ORDER BY 2 DESC NULLS LAST)\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"ORDER\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT group_concat(DISTINCT 1 ORDER BY 1)\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"ORDER\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT max(ORDER BY 1)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "wrong number of arguments to function max()",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"ORDER\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT max(1 ORDER BY 1 ASC, 2 NULLS FIRST)\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"ORDER\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT count(*) FILTER (WHERE 1)\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT max(1) FILTER (WHERE 1 > 0)\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT abs(1) FILTER (WHERE 1)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "FILTER may not be used with non-aggregate abs()",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "FILTER may not be used with non-aggregate abs()",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT \"abs\"(1)\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT [abs](1)\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT abs (1)\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT replace('a', 'a', 'b')\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT like('a', 'b')\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT glob('a', 'b')\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT indexed(1)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such function: indexed",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such function: indexed",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT count(DISTINCT *)\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"*\": syntax error",
+      "offset": 22,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"*\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT count(* ORDER BY 1)\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"ORDER\": syntax error",
+      "offset": 15,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"ORDER\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT max(1 ORDER BY)\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \")\": syntax error",
+      "offset": 21,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"ORDER\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT count(*) FILTER (WHERE 1) FILTER (WHERE 1)\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"FILTER\": syntax error",
+      "offset": 33,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"FILTER\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT max(1) FILTER (WHERE)\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \")\": syntax error",
+      "offset": 27,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \")\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT abs(1,)\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \")\": syntax error",
+      "offset": 13,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \")\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT abs(, 1)\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \",\": syntax error",
+      "offset": 11,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \",\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'abs'(1)\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"(\": syntax error",
+      "offset": 12,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"(\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT main.abs(1)\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"(\": syntax error",
+      "offset": 15,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"(\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT RAISE(IGNORE)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "RAISE() may only be used within a trigger-program",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "RAISE() may only be used within a trigger-program",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT RAISE(ROLLBACK, 'm')\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "RAISE() may only be used within a trigger-program",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "RAISE() may only be used within a trigger-program",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT RAISE(ABORT, m)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: m",
+      "offset": 20,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "RAISE() may only be used within a trigger-program",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT RAISE(FAIL, 'm')\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "RAISE() may only be used within a trigger-program",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "RAISE() may only be used within a trigger-program",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT RAISE(ABORT, 'a' || 'b')\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "RAISE() may only be used within a trigger-program",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"||\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT RAISE(IGNORE, 'm')\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \",\": syntax error",
+      "offset": 19,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \",\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT RAISE(ABORT)\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \")\": syntax error",
+      "offset": 18,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \")\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT RAISE(STOP, 'm')\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"STOP\": syntax error",
+      "offset": 13,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"STOP\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT (1)\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT ((1))\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT (1, 2)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "row value misused",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "row value misused",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT ((1, 2))\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "row value misused",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "row value misused",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT (1, 2) = (1, 2)\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT (1,)\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \")\": syntax error",
+      "offset": 10,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \")\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT ()\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \")\": syntax error",
+      "offset": 8,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \")\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT (1\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"AS\": syntax error",
+      "offset": 10,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"AS\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 /* c */ + 2\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 -- c\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT abs/**/(1)\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT ((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((1))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "limit",
+      "message": "parser stack overflow",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 1\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "limit",
+      "message": "parser stack overflow",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT 1\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "limit",
+      "message": "parser stack overflow",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(1))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "limit",
+      "message": "parser stack overflow",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT abort\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: abort",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: abort",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT key\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: key",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: key",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT replace\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: replace",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: replace",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT temp\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: temp",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: temp",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT order\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"order\": syntax error",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"order\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT returning\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"returning\": syntax error",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"returning\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT left\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: left",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: left",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT Key\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: Key",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: Key",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT _1\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: _1",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: _1",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT x_1\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: x_1",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: x_1",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT \"x\"\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: \"x\" - should this be a string literal in single-quotes?",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT `x`\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: x",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: x",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT [x]\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: x",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: x",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT \"a\"\"b\"\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: \"a\"b\" - should this be a string literal in single-quotes?",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT `a``b`\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: a`b",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: a`b",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT [a\"b]\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: a\"b",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: a\"b",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT \"1x\"\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: \"1x\" - should this be a string literal in single-quotes?",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT \"Order\"\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: \"Order\" - should this be a string literal in single-quotes?",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT abort.a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: abort.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: abort.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT key.a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: key.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: key.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT replace.a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: replace.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: replace.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT temp.a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: temp.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: temp.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT order.a\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"order\": syntax error",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"order\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT returning.a\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"returning\": syntax error",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"returning\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT left.a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: left.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: left.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT Key.a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: Key.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: Key.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT _1.a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: _1.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: _1.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT x_1.a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: x_1.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: x_1.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT \"x\".a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: x.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: x.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT `x`.a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: x.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: x.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT [x].a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: x.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: x.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT \"a\"\"b\".a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: a\"b.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: a\"b.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT `a``b`.a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: a`b.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: a`b.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT [a\"b].a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: a\"b.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: a\"b.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT \"1x\".a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: 1x.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: 1x.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT \"Order\".a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: Order.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: Order.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'x'.a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: x.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: x.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT t.abort\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: t.abort",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: t.abort",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT t.key\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: t.key",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: t.key",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT t.replace\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: t.replace",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: t.replace",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT t.temp\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: t.temp",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: t.temp",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT t.order\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"order\": syntax error",
+      "offset": 9,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"order\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT t.returning\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"returning\": syntax error",
+      "offset": 9,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"returning\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT t.left\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: t.left",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: t.left",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT t.Key\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: t.Key",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: t.Key",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT t._1\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: t._1",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: t._1",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT t.x_1\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: t.x_1",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: t.x_1",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT t.\"x\"\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: t.x",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: t.x",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT t.`x`\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: t.x",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: t.x",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT t.[x]\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: t.x",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: t.x",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT t.\"a\"\"b\"\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: t.a\"b",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: t.a\"b",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT t.`a``b`\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: t.a`b",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: t.a`b",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT t.[a\"b]\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: t.a\"b",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: t.a\"b",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT t.\"1x\"\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: t.1x",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: t.1x",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT t.\"Order\"\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: t.Order",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: t.Order",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT t.'x'\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: t.x",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: t.x",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT abort.t.a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: abort.t.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: abort.t.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT key.t.a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: key.t.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: key.t.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT replace.t.a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: replace.t.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: replace.t.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT temp.t.a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: temp.t.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: temp.t.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT order.t.a\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"order\": syntax error",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"order\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT returning.t.a\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"returning\": syntax error",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"returning\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT left.t.a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: left.t.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: left.t.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT Key.t.a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: Key.t.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: Key.t.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT _1.t.a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: _1.t.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: _1.t.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT x_1.t.a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: x_1.t.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: x_1.t.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT \"x\".t.a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: x.t.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: x.t.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT `x`.t.a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: x.t.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: x.t.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT [x].t.a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: x.t.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: x.t.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT \"a\"\"b\".t.a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: a\"b.t.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: a\"b.t.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT `a``b`.t.a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: a`b.t.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: a`b.t.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT [a\"b].t.a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: a\"b.t.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: a\"b.t.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT \"1x\".t.a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: 1x.t.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: 1x.t.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT \"Order\".t.a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: Order.t.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: Order.t.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'x'.t.a\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such column: x.t.a",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such column: x.t.a",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT abort(1)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such function: abort",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such function: abort",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT key(1)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such function: key",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such function: key",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT replace(1)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "wrong number of arguments to function replace()",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "wrong number of arguments to function replace()",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT temp(1)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such function: temp",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such function: temp",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT order(1)\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"order\": syntax error",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"order\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT returning(1)\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"returning\": syntax error",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"returning\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT left(1)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such function: left",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"(\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT Key(1)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such function: Key",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such function: Key",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT _1(1)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such function: _1",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such function: _1",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT x_1(1)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such function: x_1",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such function: x_1",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT \"x\"(1)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such function: x",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such function: x",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT `x`(1)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such function: x",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such function: x",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT [x](1)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such function: x",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such function: x",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT \"a\"\"b\"(1)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such function: a\"b",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such function: a\"b",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT `a``b`(1)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such function: a`b",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such function: a`b",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT [a\"b](1)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such function: a\"b",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such function: a\"b",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT \"1x\"(1)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such function: 1x",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such function: 1x",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT \"Order\"(1)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such function: Order",
+      "offset": 7,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such function: Order",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' COLLATE abort\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' COLLATE key\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' COLLATE replace\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' COLLATE temp\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' COLLATE order\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"order\": syntax error",
+      "offset": 19,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"order\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' COLLATE returning\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"returning\": syntax error",
+      "offset": 19,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"returning\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' COLLATE left\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"left\": syntax error",
+      "offset": 19,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"left\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' COLLATE Key\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' COLLATE _1\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' COLLATE x_1\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' COLLATE \"x\"\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' COLLATE `x`\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' COLLATE [x]\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' COLLATE \"a\"\"b\"\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' COLLATE `a``b`\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' COLLATE [a\"b]\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' COLLATE \"1x\"\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' COLLATE \"Order\"\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 'a' COLLATE 'x'\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS abort)\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS key)\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS replace)\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS temp)\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS order)\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"order\": syntax error",
+      "offset": 17,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"order\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS returning)\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"returning\": syntax error",
+      "offset": 17,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"returning\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS left)\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"left\": syntax error",
+      "offset": 17,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"left\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS Key)\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS _1)\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS x_1)\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS \"x\")\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS `x`)\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS [x])\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS \"a\"\"b\")\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS `a``b`)\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS [a\"b])\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS \"1x\")\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS \"Order\")\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT CAST(1 AS 'x')\nAS v",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN abort\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: abort",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: abort",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN key\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: key",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: key",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN replace\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: replace",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: replace",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN temp\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: temp",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: temp",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN order\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"order\": syntax error",
+      "offset": 12,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"order\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN returning\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"returning\": syntax error",
+      "offset": 12,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"returning\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN left\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: left",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: left",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN Key\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: Key",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: Key",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN _1\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: _1",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: _1",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN x_1\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: x_1",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: x_1",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN \"x\"\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: x",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: x",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN `x`\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: x",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: x",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN [x]\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: x",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: x",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN \"a\"\"b\"\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: a\"b",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: a\"b",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN `a``b`\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: a`b",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: a`b",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN [a\"b]\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: a\"b",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: a\"b",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN \"1x\"\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: 1x",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: 1x",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN \"Order\"\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: Order",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: Order",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN 'x'\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: x",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: x",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN abort(1)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: abort",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: abort",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN key(1)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: key",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: key",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN replace(1)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: replace",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: replace",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN temp(1)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: temp",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: temp",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN order(1)\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"order\": syntax error",
+      "offset": 12,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"order\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN returning(1)\nAS v",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"returning\": syntax error",
+      "offset": 12,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"returning\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN left(1)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: left",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: left",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN Key(1)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: Key",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: Key",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN _1(1)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: _1",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: _1",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN x_1(1)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: x_1",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: x_1",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN \"x\"(1)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: x",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: x",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN `x`(1)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: x",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: x",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN [x](1)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: x",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: x",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN \"a\"\"b\"(1)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: a\"b",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: a\"b",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN `a``b`(1)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: a`b",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: a`b",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN [a\"b](1)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: a\"b",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: a\"b",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN \"1x\"(1)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: 1x",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: 1x",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN \"Order\"(1)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: Order",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: Order",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 1 IN 'x'(1)\nAS v",
+    "3.55": {
+      "status": "invalid",
+      "message": "no such table: x",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "invalid",
+      "message": "no such table: x",
+      "statements": 0
+    }
   }
 ]
