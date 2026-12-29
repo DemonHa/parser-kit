@@ -1,0 +1,121 @@
+name: SQL Server oracle
+
+# Runs packages/sql/test/sqlserver/oracle.test.ts against SQL Server 2022 and
+# 2019 (the images pinned by digest in scripts/sqlserver-oracle.json). It fails
+# when a server's answer differs from the committed goldens
+# (acceptance.golden.json and server-lists.golden.json), or when a server
+# isn't the pinned one. It is a separate workflow, not a ci.yml job, because a
+# paths filter applies to a whole workflow and ci.yml's required jobs run on
+# every PR; its filter is narrow, so MySQL-only and SQLite-only changes don't
+# start the heaviest oracle. It is advisory, not a required check: see
+# AGENTS.md (PR review loop) for how a red run is handled.
+#
+# Starting the images accepts Microsoft's SQL Server Developer edition licence
+# (ACCEPT_EULA=Y), which this repository's owner accepted for local runs and
+# for this workflow; SQLSERVER_ORACLE_ACCEPT_EULA below records that. Each run
+# makes a throwaway `sa` password, masked in the log.
+#
+# Third-party actions are pinned to a commit SHA, as in ci.yml.
+
+on:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "packages/sql/src/sqlserver/**"
+      - "packages/sql/test/sqlserver/**"
+      - "packages/sql/test/sqlserver-*"
+      - "packages/sql/test/fixtures/sqlserver/**"
+      - "packages/sql/src/shared/**"
+      - "packages/sql/test/harness/**"
+      - "packages/sql/package.json"
+      - "packages/core/src/**"
+      - "scripts/sqlserver-*"
+      - "scripts/sqlserver-*/**"
+      - ".github/workflows/sqlserver-oracle.yml"
+      - "vitest.config.ts"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+  push:
+    branches: ["main"]
+    paths:
+      - "packages/sql/src/sqlserver/**"
+      - "packages/sql/test/sqlserver/**"
+      - "packages/sql/test/sqlserver-*"
+      - "packages/sql/test/fixtures/sqlserver/**"
+      - "packages/sql/src/shared/**"
+      - "packages/sql/test/harness/**"
+      - "packages/sql/package.json"
+      - "packages/core/src/**"
+      - "scripts/sqlserver-*"
+      - "scripts/sqlserver-*/**"
+      - ".github/workflows/sqlserver-oracle.yml"
+      - "vitest.config.ts"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sqlserver-oracle-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  oracle:
+    name: SQL oracle (sqlserver)
+    runs-on: ubuntu-latest
+    # Server starts are bounded (scripts/sqlserver-oracle.mjs); this bounds a hung run.
+    timeout-minutes: 30
+    env:
+      SQLSERVER_ORACLE_ACCEPT_EULA: "1"
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: 24
+          cache: "pnpm"
+      - run: pnpm install --frozen-lockfile
+
+      # Pulls and starts both pinned images (with retries), waits until each
+      # answers, logs the pull and start times, and appends
+      # SQLSERVER_ORACLE_2022 / SQLSERVER_ORACLE_2019 to $GITHUB_ENV.
+      - name: Start the servers
+        run: node scripts/sqlserver-oracle.mjs --start-only
+
+      - name: Oracle
+        id: oracle
+        run: >-
+          pnpm exec vitest run packages/sql/test/sqlserver/oracle.test.ts
+          --reporter=default --reporter=json --outputFile=oracle-report.json
+
+      # Only when every failure was a golden's snapshot mismatch: then the
+      # regenerated goldens are the servers' answers, to review and commit. A
+      # failed setup check is never answered with a regenerated golden.
+      - name: Regenerate the goldens
+        id: regenerate
+        if: failure() && steps.oracle.outcome == 'failure'
+        run: |
+          node scripts/sqlserver-oracle.mjs --snapshot-only-failure oracle-report.json
+          pnpm exec vitest run packages/sql/test/sqlserver/oracle.test.ts -u
+      - name: Upload the regenerated goldens
+        if: failure() && steps.regenerate.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sqlserver-oracle-goldens
+          path: |
+            packages/sql/test/sqlserver/acceptance.golden.json
+            packages/sql/test/sqlserver/server-lists.golden.json
+
+      - name: Server memory
+        if: always()
+        run: docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' || true
+
+      - name: Server logs
+        if: failure()
+        run: |
+          docker logs parser-kit-sqlserver-2022 2>&1 | tail -n 50 || true
+          docker logs parser-kit-sqlserver-2019 2>&1 | tail -n 50 || true

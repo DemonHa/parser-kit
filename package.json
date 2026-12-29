@@ -15,6 +15,7 @@
     "bench:compare": "vitest bench --run --compare=bench-baseline.json",
     "oracle:mysql": "node scripts/mysql-oracle.mjs",
     "oracle:sqlite": "node scripts/sqlite-oracle.mjs",
+    "oracle:sqlserver": "node scripts/sqlserver-oracle.mjs",
     "changeset": "changeset",
     "changeset:version": "changeset version && pnpm install --lockfile-only && node scripts/sync-skill-versions.mjs",
     "changeset:publish": "pnpm build && pnpm -r publish --access public --no-git-checks",

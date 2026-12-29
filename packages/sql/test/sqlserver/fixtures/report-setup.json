@@ -1,0 +1,26 @@
+{
+  "numFailedTests": 2,
+  "testResults": [
+    {
+      "name": "packages/sql/test/sqlserver/oracle.test.ts",
+      "status": "failed",
+      "message": "",
+      "assertionResults": [
+        {
+          "title": "records each server's answer for every corpus row",
+          "status": "failed",
+          "failureMessages": [
+            "AssertionError: SQLSERVER_ORACLE_2022: server version: expected '16.0.4340.1' to be '16.0.4335.5'"
+          ]
+        },
+        {
+          "title": "records the reserved words each server refuses as a name",
+          "status": "failed",
+          "failureMessages": [
+            "AssertionError: SQLSERVER_ORACLE_2022: server version: expected '16.0.4340.1' to be '16.0.4335.5'"
+          ]
+        }
+      ]
+    }
+  ]
+}

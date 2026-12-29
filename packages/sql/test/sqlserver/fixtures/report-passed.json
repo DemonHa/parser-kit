@@ -1,0 +1,22 @@
+{
+  "numFailedTests": 0,
+  "testResults": [
+    {
+      "name": "packages/sql/test/sqlserver/oracle.test.ts",
+      "status": "passed",
+      "message": "",
+      "assertionResults": [
+        {
+          "title": "records each server's answer for every corpus row",
+          "status": "passed",
+          "failureMessages": []
+        },
+        {
+          "title": "records the reserved words each server refuses as a name",
+          "status": "passed",
+          "failureMessages": []
+        }
+      ]
+    }
+  ]
+}

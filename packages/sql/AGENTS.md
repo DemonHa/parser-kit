@@ -41,7 +41,8 @@ internals and grammar-authoring gotchas.
   `test/shared-lexer.test.ts`, `test/shared-print.test.ts` and
   `test/shared-grammar.test.ts` pin their contracts.
 - `src/mysql/` — the MySQL dialect, unexported until it ships: the lexer, the
-  expression grammar and printer, and CREATE TABLE and CREATE INDEX so far.
+  expression grammar and printer, queries, and CREATE TABLE and CREATE INDEX
+  so far.
   - `lexer.ts` reads MySQL 8.4 / 8.0 tokens for each pair of lexing flags
     (ANSI_QUOTES, NO_BACKSLASH_ESCAPES); versioned comments (`/*!NNNNN … */`)
     lex their content as SQL through a lexer mode. The parse stream folds
@@ -81,40 +82,73 @@ internals and grammar-authoring gotchas.
     SUBPARTITIONS 0, which ends MySQL's parse, the parser still needs the
     rest well formed. Type names follow the server's lexer (`int4` is
     `int`); keyword-only variants fold; what MySQL takes repeated or in
-    either order keeps its order. `tokens.ts` holds the token helpers both rule files use.
+    either order keeps its order. `tokens.ts` holds the token helpers the rule files use.
+  - `select.ts`: queries (SELECT, set operations, WITH, TABLE, VALUES, the
+    query-level ORDER BY, LIMIT, locking and INTO; FROM with its joins, hints,
+    derived tables, LATERAL and JSON_TABLE; WINDOW and QUALIFY), with their
+    types, built by `grammar.ts`; its expression rules take subqueries and
+    window calls from here. Query spellings are kept as written (INNER and
+    CROSS, OUTER, AS, KEY and INDEX in hints, UNION DISTINCT, LIMIT's comma),
+    and FIELDS or COLUMNS after INTO OUTFILE, so the printer gives them back;
+    what folds is the words MySQL's lexer reads as one token (DISTINCTROW as
+    DISTINCT, SOME as ANY, JSON_TABLE's FIELDS as COLUMNS, CHAR SET as
+    CHARACTER SET), INTO OUTFILE's CHARSET as CHARACTER SET (a rewrite the
+    digest check declares, as for CREATE TABLE), and JSON_TABLE column types,
+    printed as CREATE TABLE's types are. A statement that
+    starts with a query word or `(` is a query; CREATE TABLE takes one after
+    its definition (`… [IGNORE|REPLACE] [AS] query`). Its readers that nest
+    (joins, set operations) loop rather than recurse, and a subquery calls
+    the SELECT reader directly, so deep nesting stays off the stack's limit.
+    One exception, pinned in `select.test.ts`: MySQL raises 1248 (a derived
+    table without an alias) as it closes the derived table and reads no
+    further, while the parser still needs the rest well formed, as after
+    PARTITIONS 0. `qualify` after a derived table is 8.0's alias where a
+    column list and the end of a table reference follow (8.4 reads a clause
+    there and stops at that 1248).
   - `print/`: `createMysqlPrinter(modes)` prints a mode-neutral tree for its own
     mode set: `expr`, `stmt` and `statements` (with `semicolons`). `levels.ts` is
     the layer ladder its parentheses (and the test generator) follow;
-    `tables.ts` is the statement family, through the shared registry, in the
-    spellings SHOW CREATE TABLE uses.
+    `tables.ts` is the CREATE family, through the shared registry, in the
+    spellings SHOW CREATE TABLE uses; `select.ts` the query family, which
+    prints a query's spellings as written (less the folds above) and adds
+    parentheses only where the tree lacks ones the grammar needs (a built set
+    operation's operand, an item ending in a string before a string alias
+    written without AS); `names.ts` quotes names.
 
   `test/mysql/` holds its tests: `lexer.test.ts`, `lexer-cases.ts` and
   `lexer-reference.test.ts` (the lexer on the published core 0.3.1);
-  `expression.test.ts` and `tables.test.ts` (trees, spans, messages);
-  `expression-print.test.ts`, `tables-print.test.ts` (with `tables-corpus.ts`),
-  `property.test.ts` (with `arbitraries.ts` and `table-arbitraries.ts`) and
+  `expression.test.ts`, `tables.test.ts` and `select.test.ts` (trees, spans,
+  messages); `expression-print.test.ts`, `tables-print.test.ts` (with
+  `tables-corpus.ts`), `select-print.test.ts` (with `select-corpus.ts`),
+  `property.test.ts` (with `arbitraries.ts`, `table-arbitraries.ts` and
+  `query-arbitraries.ts`) and
   `cross-mode.test.ts` (the round trips through `harness/`, with
   `../mysql-adapter.ts`, and printing for another mode); and the server oracle.
-  `oracle-corpus.ts` lists whole statements the parser doesn't read yet (`sql`
-  rows), `expression-rows.ts` expressions (`expr` rows, sent as `SELECT 0,
-  <expr> AS v`) and `table-rows.ts` CREATE TABLE and CREATE INDEX statements
-  (`stmt` rows, sent as written). `oracle.test.ts` asks MySQL 8.4 and 8.0 about
+  `oracle-corpus.ts` lists whole statements read by hand (`sql` rows; those
+  marked `query` are also held to the statement parser, under each of their
+  modes), `expression-rows.ts` expressions (`expr` rows, sent as `SELECT 0,
+  <expr> AS v`), and `table-rows.ts` CREATE TABLE and CREATE INDEX statements
+  and `query-rows.ts` queries (`stmt` rows, sent as written). `oracle.test.ts` asks MySQL 8.4 and 8.0 about
   each (`pnpm oracle:mysql`) and pins the answers in `acceptance.golden.json`
   and the servers' lists in `server-lists.golden.json`. A digest failure is
   classed through a server-side PREPARE: `rejected` (a syntax error, 1064 or
   1149) or `invalid` (a check MySQL makes while building its tree, with its
-  errno). It also checks the printer against the servers: expressions evaluate
-  alike; statements digest alike (after a declared normalisation of the
-  spellings the printer folds: `digest-normalise.ts`, held to cases by
-  `digest-normalise.test.ts` without a server); and tables created from a statement and from
-  its printed form show alike in a scratch database, whose SHOW CREATE TABLE
-  text must itself parse and re-create the table. `acceptance.test.ts` holds
+  errno); the digest refuses any `?`, so a text with a placeholder is classed
+  by PREPARE alone, in the query database. It also checks the printer against
+  the servers: expressions evaluate alike; statements digest alike (after a
+  declared normalisation of the spellings the printer folds:
+  `digest-normalise.ts`, held to cases by `digest-normalise.test.ts` without a
+  server); tables created from a statement and from its printed form show
+  alike in a scratch database, whose SHOW CREATE TABLE text must itself parse
+  and re-create the table (`oracle-fixtures.ts` names the tables each needs);
+  and a query and its printed form return the same rows over the query
+  database's fixtures `t` and `u`, in order where the query fixes it. `acceptance.test.ts` holds
   the rows to the goldens without a server. An `sql` row's `expect` is what
   this package's reading of MySQL says 8.4 answers (`accepted`, `rejected` or
   `invalid`), with `v80` where 8.0 differs; an `expr` or `stmt` row's `expect`
   is what the parser does: it parses exactly when either server's grammar took
   the text (`accepted` or `invalid`), with `only` where just one accepts (the
-  two exceptions under `tables.ts` above have no rows), and an `invalid`
+  exceptions under `tables.ts` and `select.ts` above have no rows), and an `invalid`
   answer needs a `check:` note naming the check. `lax` marks where
   this package is deliberately laxer (never on `stmt` rows).
   `../mysql-coverage.ts` is the MySQL coverage battery against node-sql-parser.
@@ -250,33 +284,63 @@ internals and grammar-authoring gotchas.
   unexported until it ships: only the lexer so far.
   - `lexer.ts` reads SQL Server's tokens for each QUOTED_IDENTIFIER setting
     (ON: `"x"` is a name; OFF: a string), following what SQL Server 2019 and
-    2022 answered in the dialect plan's spike where that differs from the docs
-    or ScriptDom: `[…]` names, `'…'` and `N'…'` (an uppercase `N` touching the
+    2022 answer (the oracle below, and the dialect plan's spike for what
+    PARSEONLY can't show) where that differs from the docs or ScriptDom:
+    blanks (every C0 control, U+0085 and the Unicode spaces, U+200B
+    included), names (letters, letter numbers, `_` (or U+FF3F), `@`, `#` first; then also
+    marks, digits, connector punctuation, format characters and `$`; the
+    server's Unicode tables are older, so a character added since is laxer
+    here), `[…]` names, `'…'` and `N'…'` (an uppercase `N` touching the
     quote), line continuations (backslash and a line break) removed inside
     quoted forms, money after any of 34 currency symbols (`$` alone is money
-    0), `0x…` binary (`0x` alone included), nested block comments (the shared
+    0, and only spaces between the symbol and the digits), `0x…` binary (`0x`
+    alone included), floats (`1e` and `1e+` included), nested block comments (the shared
     `skipBlockComment` in a reader of its own), `@` variables, `@@` system
-    functions, `#temp` names and `$` words (`$action`). Overlong names (128;
-    116 for a bare `#temp` name) and empty quoted names croak where they stand.
+    functions, `#temp` names and `$` words (`$action`). Overlong names (128,
+    variables and `@@` functions included; for a quoted name counted before
+    line continuations are removed, `]]` as one) and empty quoted names croak
+    where they stand. A local temp table's 116-character limit (error 193)
+    holds only where it names a table, so it is the grammar's.
     The parse lexers fold bare names and `$` words' ASCII letters, and
     `rawName(token)` gives them back as written. The script lexers also read
     `GO [count]` lines as `go` tokens: `GO` first on its line (so no definition
     treats `comment` as trivia: the `GO` reader checks that no token, comment
-    included, ends on its row before it) with only blanks and a `--` comment after it. sqlcmd's own
+    included, ends on its row before it) with only spaces or tabs and a `--` comment after it. sqlcmd's own
     rules (its client errors, and its non-nesting comment scan for `GO`) are
     the script splitter's, not the lexer's.
   - `modes.ts` maps the mode list (`QUOTED_IDENTIFIER_OFF`, the one SET option
     that changes parsing) to the lexer flags; `tokens.ts` holds the currency
-    symbols, operators and `$` words; `server-lists.ts` the 179 reserved
-    words, written by hand from the docs' list minus the six both servers take
-    as names, until the oracle generates it.
+    symbols, operators and `$` words; `server-lists.ts` the reserved words
+    (179), generated by `scripts/sqlserver-keywords.mjs` from the oracle's
+    probe (`test/sqlserver/server-lists.golden.json`); after that golden
+    moves, run `node scripts/sqlserver-keywords.mjs`.
 
   `test/sqlserver/` holds its tests: `lexer.test.ts`, `lexer-cases.ts` and
   `lexer-reference.test.ts` (the lexer on the published core 0.3.1, for each
-  setting, with and without `GO` lines). A test marked `// T0b: <fact>` states
-  what the servers answered in the plan's spike, until the oracle's row
-  replaces it with `// oracle:`; `// server-check` marks a form stated without
-  a server answer.
+  setting, with and without `GO` lines); and the server oracle.
+  `oracle-corpus.ts` lists whole batches the parser doesn't read yet (`sql`
+  rows: the sentinels, and `lexer-rows.ts`'s lexer rows), each with what this
+  package's reading of T-SQL says SQL Server 2022 answers (`v2019` where 2019
+  differs; one status, or one per mode), the error numbers where they tell
+  readings apart, and the lexer's reading under each mode the row runs in
+  (`DEFAULT`, `QUOTED_IDENTIFIER_OFF`, asked in the listed order).
+  `oracle.test.ts` sends each to SQL Server 2022 and 2019 as one batch under
+  `SET PARSEONLY ON` (`pnpm oracle:sqlserver`; the client is `tedious`, in
+  `oracle-session.ts`, which fails a request that ends without a server error) and
+  pins every error number in `acceptance.golden.json`: no error is
+  `accepted`, a syntax error (102, 103, 105, 113, 156, 193, 1038)
+  `rejected`, any other `invalid`, which needs a `check:` note. It also probes
+  `keyword-candidates.ts` (Microsoft's reserved, ODBC and future keywords) as
+  `SELECT 1 AS <word>` and pins the refused words in
+  `server-lists.golden.json`. Both goldens are written by the oracle only.
+  `acceptance.test.ts` holds the rows to them without a server (a row with
+  no golden entry fails, naming `pnpm oracle:sqlserver`), and
+  `oracle-runner.test.ts` holds `scripts/sqlserver-oracle.mjs`'s regenerate
+  check and its licence gate (`SQLSERVER_ORACLE_ACCEPT_EULA=1`). A test
+  marked `// oracle: <note>` is confirmed by the row with that note; `// T0b:
+  <fact>` marks what the plan's spike answered where no row can confirm it
+  yet (a value PARSEONLY can't show, sqlcmd's GO rules); `// server-check`
+  marks a form stated without a server answer.
 - `src/postgres/` — the PostgreSQL dialect: `lexer.ts` (tokens, folding,
   strings, psql script lexers), `grammar.ts` (AST types, reserved words, the
   Pratt table, one rule per statement, the two root grammars), `ast.ts` (the

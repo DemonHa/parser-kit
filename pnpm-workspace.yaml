@@ -54,6 +54,12 @@ catalog:
   # packages/core/AGENTS.md, "The lexer differentials").
   "@parser-kit/core-0.3.1": "npm:@parser-kit/core@0.3.1"
 
+  # SQL Server oracle client (packages/sql/test/sqlserver/oracle.test.ts): a devDependency,
+  # loaded only when the oracle runs (on Node 24 in its workflow). 20.x needs Node >= 22; 19.x
+  # declares Node >= 18.17, so CI's Node 18 and 20 installs succeed, though its Azure dependencies
+  # declare Node >= 22 and pnpm only warns about them (engine-strict is off). Nothing on those legs loads it.
+  tedious: "19.2.2"
+
   # SQLite 3.39.3 (sql.js 1.8.0 bundles it): the SQLite oracle's floor engine,
   # loaded only when the oracle runs (SQLITE_ORACLE=1). Its types are a local
   # declaration (packages/sql/test/sqlite/sql-js.d.ts).

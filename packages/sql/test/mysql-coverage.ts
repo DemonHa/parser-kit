@@ -1,13 +1,13 @@
 // A MySQL coverage battery: realistic CREATE TABLE and CREATE INDEX statements,
 // in the forms schema import meets (mysqldump output, ORM migrations, hand-written
-// DDL), each recorded with which of the two parsers accepts it.
+// DDL), and queries (ORM, reporting and hand-written), each recorded with which
+// of the two parsers accepts it.
 // `mysql-coverage.test.ts` re-runs every row through this package's MySQL
 // statement grammar and node-sql-parser's MySQL mode, and fails when an outcome
 // moves, as pg-coverage.ts does for PostgreSQL. Areas mirror pg-coverage's; the
-// later MySQL slices add theirs (queries, DML, ALTER and other DDL).
+// later MySQL slices add theirs (DML, ALTER and other DDL).
 //
-// "Accepts" only means "parses without throwing". CREATE TABLE … AS SELECT is
-// pinned in its bucket until this package parses SELECT.
+// "Accepts" only means "parses without throwing".
 
 import type { Bucket } from "./harness/coverage";
 
@@ -26,6 +26,87 @@ const section = (area: string, rows: Row[]): BatteryRow[] =>
   rows.map(([tag, expect, sql]) => ({ area, tag, expect, sql }));
 
 export const MYSQL_BATTERY: BatteryRow[] = [
+  ...section("queries", [
+    // ORM query builders: backticks, qualified names, placeholders, LIMIT and OFFSET.
+    ["orm", "both", "SELECT `users`.* FROM `users` WHERE `users`.`id` = ? LIMIT 1;"],
+    [
+      "orm",
+      "both",
+      "SELECT `posts`.`id`, `posts`.`title` FROM `posts` INNER JOIN `users` ON `users`.`id` = `posts`.`user_id` WHERE `users`.`active` = 1 ORDER BY `posts`.`created_at` DESC LIMIT 20 OFFSET 40;",
+    ],
+    ["orm", "both", "SELECT COUNT(*) AS `aggregate` FROM `orders` WHERE `status` IN ('paid', 'shipped');"],
+    ["orm", "both", "SELECT * FROM `users` WHERE `email` = ? AND `deleted_at` IS NULL LIMIT 1 FOR UPDATE;"],
+    ["orm", "both", "SELECT * FROM `posts` WHERE `id` IN (SELECT `post_id` FROM `comments` WHERE `approved` = 1);"],
+    ["orm", "both", "SELECT EXISTS(SELECT 1 FROM `users` WHERE `email` = ?) AS `exists`;"],
+    [
+      "orm",
+      "both",
+      "SELECT `t0`.`id` AS `id_0` FROM `users` `t0` LEFT JOIN `profiles` `t1` ON `t0`.`id` = `t1`.`user_id`;",
+    ],
+    ["orm", "both", "SELECT * FROM `jobs` WHERE `queue` = ? ORDER BY `id` ASC LIMIT 1 FOR UPDATE SKIP LOCKED;"],
+    ["orm", "both", "SELECT DISTINCT `category` FROM `products` ORDER BY `category`;"],
+    ["orm", "both", "SELECT * FROM `t` LIMIT 10, 20;"],
+    // Reporting: grouping, window functions, WITH, set operations, derived tables.
+    [
+      "reporting",
+      "both",
+      "SELECT DATE(created_at) AS day, COUNT(*) AS n, SUM(total) AS revenue FROM orders GROUP BY DATE(created_at) HAVING n > 10 ORDER BY day;",
+    ],
+    ["reporting", "sql-lite", "SELECT region, product, SUM(amount) FROM sales GROUP BY region, product WITH ROLLUP;"],
+    [
+      "reporting",
+      "both",
+      "SELECT id, amount, SUM(amount) OVER (PARTITION BY account_id ORDER BY created_at) AS running FROM payments;",
+    ],
+    [
+      "reporting",
+      "both",
+      "SELECT name, RANK() OVER (ORDER BY score DESC) AS place, ROW_NUMBER() OVER w AS n FROM players WINDOW w AS (ORDER BY id);",
+    ],
+    [
+      "reporting",
+      "both",
+      "WITH monthly AS (SELECT MONTH(created_at) AS m, SUM(total) AS t FROM orders GROUP BY MONTH(created_at)) SELECT m, t FROM monthly ORDER BY t DESC LIMIT 3;",
+    ],
+    [
+      "reporting",
+      "both",
+      "WITH RECURSIVE seq (n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM seq WHERE n < 10) SELECT n FROM seq;",
+    ],
+    ["reporting", "both", "SELECT id FROM a UNION ALL SELECT id FROM b ORDER BY id;"],
+    [
+      "reporting",
+      "both",
+      "SELECT d.region, d.total FROM (SELECT region, SUM(amount) AS total FROM sales GROUP BY region) AS d WHERE d.total > 1000;",
+    ],
+    ["reporting", "both", "SELECT a, b FROM t ORDER BY a DESC, b ASC LIMIT 5;"],
+    [
+      "reporting",
+      "both",
+      "SELECT LAG(price, 1) OVER (ORDER BY day) AS prev, LEAD(price) OVER (ORDER BY day) AS next FROM prices;",
+    ],
+    // Hand-written MySQL: its own forms.
+    ["handwritten", "both", "SELECT SQL_CALC_FOUND_ROWS * FROM t LIMIT 10;"],
+    ["handwritten", "sql-lite", "SELECT * FROM t FORCE INDEX (idx_a) WHERE a > 1;"],
+    ["handwritten", "sql-lite", "SELECT * FROM t STRAIGHT_JOIN u ON t.a = u.a;"],
+    ["handwritten", "sql-lite", "SELECT * FROM t NATURAL LEFT JOIN u;"],
+    ["handwritten", "both", "SELECT a INTO @x FROM t WHERE id = 1;"],
+    ["handwritten", "sql-lite", "SELECT * FROM t PARTITION (p0, p1);"],
+    ["handwritten", "both", "SELECT a FROM t LOCK IN SHARE MODE;"],
+    ["handwritten", "sql-lite", "SELECT a FROM t FOR SHARE OF t NOWAIT;"],
+    ["handwritten", "both", "SELECT * FROM t WHERE a > ALL (SELECT a FROM u);"],
+    ["handwritten", "sql-lite", "TABLE t ORDER BY a LIMIT 3;"],
+    ["handwritten", "sql-lite", "VALUES ROW(1, 'a'), ROW(2, 'b');"],
+    ["handwritten", "both", "SELECT a FROM t INTERSECT SELECT a FROM u;"],
+    ["handwritten", "sql-lite", "SELECT * FROM JSON_TABLE('[{\"a\":1}]', '$[*]' COLUMNS (a INT PATH '$.a')) AS j;"],
+    ["handwritten", "sql-lite", "SELECT * FROM t, LATERAL (SELECT MAX(b) AS m FROM u WHERE u.a = t.a) AS d;"],
+    [
+      "handwritten",
+      "sql-lite",
+      "SELECT a INTO OUTFILE '/tmp/a.csv' FIELDS TERMINATED BY ',' ENCLOSED BY '\"' LINES TERMINATED BY '\\n' FROM t;",
+    ],
+    ["handwritten", "sql-lite", "SELECT * FROM { OJ t LEFT OUTER JOIN u ON t.a = u.a };"],
+  ]),
   ...section("tables and indexes", [
     [
       "mysqldump",
@@ -106,8 +187,8 @@ export const MYSQL_BATTERY: BatteryRow[] = [
     ["handwritten", "sql-lite", "CREATE TABLE t (a INT) PARTITION BY KEY () PARTITIONS 2;"],
     ["handwritten", "both", "CREATE TABLE t LIKE u;"],
     ["handwritten", "both", "CREATE TABLE t (LIKE u);"],
-    ["handwritten", "node", "CREATE TABLE t AS SELECT * FROM u;"],
-    ["handwritten", "node", "CREATE TABLE t (a INT) IGNORE SELECT a FROM u;"],
+    ["handwritten", "both", "CREATE TABLE t AS SELECT * FROM u;"],
+    ["handwritten", "both", "CREATE TABLE t (a INT) IGNORE SELECT a FROM u;"],
     ["handwritten", "both", "CREATE INDEX i ON t (a);"],
     ["handwritten", "both", "CREATE UNIQUE INDEX i ON t (a, b DESC) USING HASH;"],
     ["handwritten", "both", "CREATE FULLTEXT INDEX ft ON t (body);"],

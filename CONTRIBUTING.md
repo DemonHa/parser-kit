@@ -41,7 +41,8 @@ pnpm lint:fix
 pnpm build         # tsc → packages/{core,sql,dbml}/build/{esm,cjs}
 pnpm bench         # @parser-kit/sql vs node-sql-parser, @parser-kit/dbml vs @dbml/core
 pnpm oracle:mysql  # the MySQL server oracle; needs docker, or MYSQL_ORACLE_84 / MYSQL_ORACLE_80
-pnpm oracle:sqlite # the SQLite engine oracle, in-process (Node >= 22); --update rewrites its goldens
+pnpm oracle:sqlite  # the SQLite engine oracle, in-process (Node >= 22); --update rewrites its goldens
+pnpm oracle:sqlserver  # the SQL Server oracle; needs docker and SQLSERVER_ORACLE_ACCEPT_EULA=1, or SQLSERVER_ORACLE_2022 / _2019
 ```
 
 `pre-commit` runs `pnpm lint && pnpm test`, and `commit-msg` runs commitlint.
@@ -86,8 +87,8 @@ Absolute numbers drift with machine load — trust the ratios against the incumb
 
 The MySQL dialect is checked against real servers, MySQL 8.4 and 8.0.
 
-- **Corpus.** `packages/sql/test/mysql/oracle-corpus.ts` lists whole statements the parser doesn't read yet (`sql` rows: what this package's reading of MySQL says the server does, and how the lexer reads it), `expression-rows.ts` lists expressions (`expr` rows, sent as `SELECT 0, <expr> AS v`) and `table-rows.ts` CREATE TABLE and CREATE INDEX statements (`stmt` rows, sent as written); an `expr` or `stmt` row's `expect` is what the parser does. The keyword rows are generated from the servers' own keyword lists.
-- **Oracle.** `oracle.test.ts` asks both servers about every row (`STATEMENT_DIGEST_TEXT`, under each row's sql_modes) and pins their answers in `acceptance.golden.json`, and their keyword and character-set lists in `server-lists.golden.json`. A refusal is classed through a server-side `PREPARE`: `rejected` for a syntax error, `invalid` (with the errno) for a check MySQL makes while building its tree, such as a default its type doesn't allow. The oracle also checks the printer: expressions (the corpus, the round-trip sources, generated ones and the cross-mode table) and their printed form must give the same value; statements and their printed form must digest alike, once the spellings the printer folds are normalised; and a table created from a statement and one from its printed form must show alike (`SHOW CREATE TABLE`), the server's own `SHOW CREATE TABLE` text parsing and re-creating the table. The table checks run in a scratch database, `oracle_ddl`, which they create and drop.
+- **Corpus.** `packages/sql/test/mysql/oracle-corpus.ts` lists whole statements read by hand (`sql` rows: what this package's reading of MySQL says the server does, and how the lexer reads it; those marked `query` are also held to the statement parser), `expression-rows.ts` lists expressions (`expr` rows, sent as `SELECT 0, <expr> AS v`) and `table-rows.ts` CREATE TABLE and CREATE INDEX statements and `query-rows.ts` queries (`stmt` rows, sent as written); an `expr` or `stmt` row's `expect` is what the parser does. The keyword rows are generated from the servers' own keyword lists.
+- **Oracle.** `oracle.test.ts` asks both servers about every row (`STATEMENT_DIGEST_TEXT`, under each row's sql_modes) and pins their answers in `acceptance.golden.json`, and their keyword and character-set lists in `server-lists.golden.json`. A refusal is classed through a server-side `PREPARE`: `rejected` for a syntax error, `invalid` (with the errno) for a check MySQL makes while building its tree, such as a default its type doesn't allow. The oracle also checks the printer: expressions (the corpus, the round-trip sources, generated ones and the cross-mode table) and their printed form must give the same value; statements and their printed form must digest alike, once the spellings the printer folds are normalised; a table created from a statement and one from its printed form must show alike (`SHOW CREATE TABLE`), the server's own `SHOW CREATE TABLE` text parsing and re-creating the table; and a query and its printed form must return the same rows. The table checks run in a scratch database, `oracle_ddl`, which they create and drop; the query checks in `oracle_query`, which holds the fixtures `t` and `u` and is dropped at the end. A text with a `?` placeholder is classed by `PREPARE` alone, in `oracle_query`, since the digest refuses it.
 - **Ordinary suite.** `acceptance.test.ts` holds the corpus to those goldens on every `pnpm test`, with no server: an `expr` or `stmt` row must parse exactly when either server's grammar took it (`accepted` or `invalid`), and fail when both refuse it as syntax.
 
 ```sh
@@ -95,7 +96,7 @@ pnpm oracle:mysql                # starts both pinned images with docker, runs t
 node scripts/mysql-keywords.mjs  # after server-lists.golden.json moves: regenerates src/mysql/server-lists.ts
 ```
 
-Without docker, start the servers yourself and set `MYSQL_ORACLE_84` and `MYSQL_ORACLE_80` to their URLs (`mysql://user:password@host:port/database`); they must match the versions and flags in `scripts/mysql-oracle.json`, which the oracle checks first, and the user needs `GRANT ALL ON oracle_ddl.* TO …` for the scratch database (the docker runner grants it). Never point the oracle at a server holding data you care about. The goldens are regenerated only this way: while those two variables are exported, `pnpm test -- -u` would rewrite them too, so unset them before regenerating other goldens. The `mysql-oracle` workflow runs the oracle on PRs that touch the SQL package; it is advisory. When only a golden is stale it uploads the regenerated goldens as an artifact; an evaluation, digest or execution mismatch is never answered that way.
+Without docker, start the servers yourself and set `MYSQL_ORACLE_84` and `MYSQL_ORACLE_80` to their URLs (`mysql://user:password@host:port/database`); they must match the versions and flags in `scripts/mysql-oracle.json`, which the oracle checks first, and the user needs `GRANT ALL ON oracle_ddl.* TO …` and `GRANT ALL ON oracle_query.* TO …` for the two scratch databases (the docker runner grants them). Never point the oracle at a server holding data you care about. The goldens are regenerated only this way: while those two variables are exported, `pnpm test -- -u` would rewrite them too, so unset them before regenerating other goldens. The `mysql-oracle` workflow runs the oracle on PRs that touch the SQL package; it is advisory. When only a golden is stale it uploads the regenerated goldens as an artifact; an evaluation, digest or execution mismatch is never answered that way.
 
 ## SQLite oracle
 
@@ -112,6 +113,22 @@ node scripts/sqlite-keywords.mjs  # after engine-lists.golden.json moves: regene
 ```
 
 The goldens are regenerated only this way. While `SQLITE_ORACLE=1` is exported (`node scripts/sqlite-oracle.mjs --start-only` prints it outside CI), `pnpm test -- -u` would rewrite them too, so unset it before regenerating other goldens. The `sqlite-oracle` workflow runs the oracle on PRs that touch the SQLite dialect; it is advisory, fails when the suite was skipped, and uploads regenerated goldens as an artifact only when a golden was stale.
+
+## SQL Server oracle
+
+The SQL Server dialect is checked against real servers, SQL Server 2022 and 2019 (Developer edition containers, pinned by digest in `scripts/sqlserver-oracle.json`).
+
+- **Licence.** Starting the images accepts Microsoft's SQL Server Developer edition licence (`ACCEPT_EULA=Y`). The runner starts them only when `SQLSERVER_ORACLE_ACCEPT_EULA=1` says you accept it; the `sqlserver-oracle` workflow sets it, on the repository owner's acceptance. Each run makes a throwaway `sa` password, which never leaves the run.
+- **Corpus.** `packages/sql/test/sqlserver/oracle-corpus.ts` holds the sentinel rows and `lexer-rows.ts` the lexer's: whole batches the parser doesn't read yet (`sql` rows), each with what this package's reading of T-SQL says SQL Server 2022 answers (`v2019` where 2019 differs), the error numbers where they tell the readings apart, and the lexer's reading under each mode it runs in (`DEFAULT`, or `QUOTED_IDENTIFIER_OFF`).
+- **Oracle.** `oracle.test.ts` sends each row to both servers as one batch on a connection with `SET PARSEONLY ON`, so nothing runs or binds, and pins every error number the batch reports in `acceptance.golden.json`: no error is `accepted`, a syntax error (102, 103, 105, 113, 156, 193, 1038) `rejected`, any other error `invalid`, which needs a `check:` note. It also probes every word on Microsoft's reserved, ODBC and future keyword lists (`keyword-candidates.ts`) as `SELECT 1 AS <word>` and pins those refused in `server-lists.golden.json`, from which `scripts/sqlserver-keywords.mjs` generates `src/sqlserver/server-lists.ts`.
+- **Ordinary suite.** `acceptance.test.ts` holds the corpus to those goldens on every `pnpm test`, with no server: each row's answers, its lexer reading under every mode, and `server-lists.ts`. A row with no golden entry fails it, naming `pnpm oracle:sqlserver`.
+
+```sh
+SQLSERVER_ORACLE_ACCEPT_EULA=1 pnpm oracle:sqlserver  # starts both pinned images with docker, runs the oracle, rewrites the goldens
+node scripts/sqlserver-keywords.mjs                   # after server-lists.golden.json moves: regenerates src/sqlserver/server-lists.ts
+```
+
+Without docker, start the servers yourself and set `SQLSERVER_ORACLE_2022` and `SQLSERVER_ORACLE_2019` to their URLs (`mssql://user:password@host:port`, percent-encoding the password); no licence opt-in is asked for then. The oracle first checks each against `scripts/sqlserver-oracle.json` (version, `@@LANGID` 0 for English messages, the database's default compatibility level), and connects with encryption on and the server's certificate trusted, as for a throwaway local server. Never point it at a server holding data you care about. The goldens are regenerated only this way: while those two variables are exported, `pnpm test -- -u` would rewrite them too, so unset them before regenerating other goldens. The `sqlserver-oracle` workflow runs the oracle on PRs that touch SQL Server's files (or the shared code and the lockfile); it is advisory. When only a golden is stale it uploads the regenerated goldens as the `sqlserver-oracle-goldens` artifact; a failed setup check is never answered that way.
 
 ## Releases
 

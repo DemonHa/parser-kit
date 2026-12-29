@@ -1,0 +1,11 @@
+{
+  "numFailedTests": 0,
+  "testResults": [
+    {
+      "name": "packages/sql/test/sqlserver/oracle.test.ts",
+      "status": "failed",
+      "message": "Error: Cannot find module 'tedious'",
+      "assertionResults": []
+    }
+  ]
+}
