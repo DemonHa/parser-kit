@@ -20078,6 +20078,623 @@
     ]
   },
   {
+    "source": "CREATE INDEX ix ON t (a) WHERE a > 0 CREATE INDEX ix2 ON t (b)",
+    "ast": [
+      {
+        "kind": "createIndex",
+        "name": "ix",
+        "table": [
+          "t"
+        ],
+        "columns": [
+          {
+            "name": "a"
+          }
+        ],
+        "where": {
+          "kind": "binary",
+          "op": ">",
+          "left": {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 31
+              },
+              "end": {
+                "row": 1,
+                "col": 32
+              }
+            }
+          },
+          "right": {
+            "kind": "number",
+            "raw": "0",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 35
+              },
+              "end": {
+                "row": 1,
+                "col": 36
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 31
+            },
+            "end": {
+              "row": 1,
+              "col": 36
+            }
+          }
+        },
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 36
+          }
+        }
+      },
+      {
+        "kind": "createIndex",
+        "name": "ix2",
+        "table": [
+          "t"
+        ],
+        "columns": [
+          {
+            "name": "b"
+          }
+        ],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 37
+          },
+          "end": {
+            "row": 1,
+            "col": 62
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ALTER TABLE t ADD DEFAULT 1 + 1 FOR b ALTER TABLE t ADD c2 int",
+    "ast": [
+      {
+        "kind": "alterTable",
+        "name": [
+          "t"
+        ],
+        "action": {
+          "kind": "add",
+          "items": [
+            {
+              "kind": "default",
+              "expr": {
+                "kind": "binary",
+                "op": "+",
+                "left": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 26
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 27
+                    }
+                  }
+                },
+                "right": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 30
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 31
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 26
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 31
+                  }
+                }
+              },
+              "for": "b",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 37
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 14
+            },
+            "end": {
+              "row": 1,
+              "col": 37
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 37
+          }
+        }
+      },
+      {
+        "kind": "alterTable",
+        "name": [
+          "t"
+        ],
+        "action": {
+          "kind": "add",
+          "items": [
+            {
+              "kind": "column",
+              "name": "c2",
+              "type": {
+                "kind": "dataType",
+                "name": [
+                  "int"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 59
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 62
+                  }
+                }
+              },
+              "attributes": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 56
+                },
+                "end": {
+                  "row": 1,
+                  "col": 62
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 52
+            },
+            "end": {
+              "row": 1,
+              "col": 62
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 38
+          },
+          "end": {
+            "row": 1,
+            "col": 62
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a int CHECK (a > 0)) SELECT 1",
+    "ast": [
+      {
+        "kind": "createTable",
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "type": {
+              "kind": "dataType",
+              "name": [
+                "int"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [
+              {
+                "kind": "check",
+                "condition": {
+                  "kind": "binary",
+                  "op": ">",
+                  "left": {
+                    "kind": "name",
+                    "parts": [
+                      "a"
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 29
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 30
+                      }
+                    }
+                  },
+                  "right": {
+                    "kind": "number",
+                    "raw": "0",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 33
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 34
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 29
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 34
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 22
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 35
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 35
+              }
+            }
+          }
+        ],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 36
+          }
+        }
+      },
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 44
+                },
+                "end": {
+                  "row": 1,
+                  "col": 45
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 44
+              },
+              "end": {
+                "row": 1,
+                "col": 45
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 37
+          },
+          "end": {
+            "row": 1,
+            "col": 45
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a int DEFAULT 1) SELECT 1",
+    "ast": [
+      {
+        "kind": "createTable",
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "type": {
+              "kind": "dataType",
+              "name": [
+                "int"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [
+              {
+                "kind": "default",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 30
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 31
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 22
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 31
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 31
+              }
+            }
+          }
+        ],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 32
+          }
+        }
+      },
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 40
+                },
+                "end": {
+                  "row": 1,
+                  "col": 41
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 40
+              },
+              "end": {
+                "row": 1,
+                "col": 41
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 33
+          },
+          "end": {
+            "row": 1,
+            "col": 41
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE INDEX ix ON t (a) WITH FILLFACTOR = 80 SELECT 1",
+    "ast": [
+      {
+        "kind": "createIndex",
+        "name": "ix",
+        "table": [
+          "t"
+        ],
+        "columns": [
+          {
+            "name": "a"
+          }
+        ],
+        "options": [
+          {
+            "kind": "option",
+            "name": "FILLFACTOR",
+            "value": {
+              "number": "80"
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 30
+              },
+              "end": {
+                "row": 1,
+                "col": 45
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 45
+          }
+        }
+      },
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 53
+                },
+                "end": {
+                  "row": 1,
+                  "col": 54
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 53
+              },
+              "end": {
+                "row": 1,
+                "col": 54
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 46
+          },
+          "end": {
+            "row": 1,
+            "col": 54
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "CREATE TABLE dbo.t (a int)",
     "ast": [
       {
@@ -34620,7 +35237,7 @@
     ]
   },
   {
-    "source": "ALTER TABLE t ADD CONSTRAINT pk PRIMARY KEY (a) WITH FILLFACTOR = 70, b int",
+    "source": "ALTER TABLE t ADD CONSTRAINT pk PRIMARY KEY (a) WITH FILLFACTOR = 70, g int",
     "ast": [
       {
         "kind": "alterTable",
@@ -34670,7 +35287,7 @@
             },
             {
               "kind": "column",
-              "name": "b",
+              "name": "g",
               "type": {
                 "kind": "dataType",
                 "name": [
@@ -34876,98 +35493,6 @@
           "end": {
             "row": 1,
             "col": 99
-          }
-        }
-      }
-    ]
-  },
-  {
-    "source": "CREATE INDEX ix ON t (a) WITH MAXDOP = 1",
-    "ast": [
-      {
-        "kind": "createIndex",
-        "name": "ix",
-        "table": [
-          "t"
-        ],
-        "columns": [
-          {
-            "name": "a"
-          }
-        ],
-        "options": [
-          {
-            "kind": "option",
-            "name": "MAXDOP",
-            "value": {
-              "number": "1"
-            },
-            "span": {
-              "start": {
-                "row": 1,
-                "col": 30
-              },
-              "end": {
-                "row": 1,
-                "col": 40
-              }
-            }
-          }
-        ],
-        "span": {
-          "start": {
-            "row": 1,
-            "col": 0
-          },
-          "end": {
-            "row": 1,
-            "col": 40
-          }
-        }
-      }
-    ]
-  },
-  {
-    "source": "CREATE INDEX ix ON t (a) WITH ONLINE",
-    "ast": [
-      {
-        "kind": "createIndex",
-        "name": "ix",
-        "table": [
-          "t"
-        ],
-        "columns": [
-          {
-            "name": "a"
-          }
-        ],
-        "options": [
-          {
-            "kind": "option",
-            "name": "ONLINE",
-            "value": {
-              "word": "ON"
-            },
-            "span": {
-              "start": {
-                "row": 1,
-                "col": 30
-              },
-              "end": {
-                "row": 1,
-                "col": 36
-              }
-            }
-          }
-        ],
-        "span": {
-          "start": {
-            "row": 1,
-            "col": 0
-          },
-          "end": {
-            "row": 1,
-            "col": 36
           }
         }
       }

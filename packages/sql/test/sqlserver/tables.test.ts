@@ -237,6 +237,10 @@ describe("constraints and inline indexes", () => {
       { kind: "option", name: "FILLFACTOR", value: { number: "80" } },
       { kind: "option", name: "PAD_INDEX", value: { word: "ON" } },
     ]);
+    // oracle: check: options: a legacy ONLINE (153)
+    expect(message("CREATE INDEX ix ON t (a) WITH ONLINE")).toMatch(/ONLINE takes the parenthesised form/);
+    // oracle: check: options: a legacy PAD_INDEX with a value (153)
+    expect(message("CREATE INDEX ix ON t (a) WITH PAD_INDEX = 1")).toMatch(/PAD_INDEX is written bare/);
     // oracle: options: an inline index's legacy WITH
     expect(message("CREATE TABLE t (a int INDEX ix WITH FILLFACTOR = 70, b int)")).toMatch(/Expected "\("/);
   });

@@ -8247,6 +8247,98 @@
   },
   {
     "kind": "stmt",
+    "sql": "CREATE INDEX ix ON t (a) WHERE a > 0 CREATE INDEX ix2 ON t (b)",
+    "modes": [
+      "DEFAULT",
+      "QUOTED_IDENTIFIER_OFF"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      },
+      "QUOTED_IDENTIFIER_OFF": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      },
+      "QUOTED_IDENTIFIER_OFF": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ALTER TABLE t ADD DEFAULT 1 + 1 FOR b ALTER TABLE t ADD c2 int",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a int CHECK (a > 0)) SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a int DEFAULT 1) SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE INDEX ix ON t (a) WITH FILLFACTOR = 80 SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "CREATE TABLE dbo.t (a int)",
     "modes": [
       "DEFAULT"
@@ -12582,7 +12674,7 @@
   },
   {
     "kind": "stmt",
-    "sql": "ALTER TABLE t ADD CONSTRAINT pk PRIMARY KEY (a) WITH FILLFACTOR = 70, b int",
+    "sql": "ALTER TABLE t ADD CONSTRAINT pk PRIMARY KEY (a) WITH FILLFACTOR = 70, g int",
     "modes": [
       "DEFAULT"
     ],
@@ -12696,6 +12788,52 @@
         "status": "invalid",
         "errors": [
           153
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE INDEX ix ON t (a) WITH PAD_INDEX = 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          153
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          153
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE INDEX ix ON t (a) WITH FILLFACTOR",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
         ]
       }
     }

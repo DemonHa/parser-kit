@@ -391,6 +391,15 @@ const ACTIONS: readonly [string[], ReferenceAction["action"]][] = [
   [["set", "default"], "set default"],
 ];
 
+/** The options CREATE INDEX's legacy `WITH` (no parentheses) takes bare, beside `FILLFACTOR = n`. */
+const LEGACY_INDEX_OPTIONS: ReadonlySet<string> = new Set([
+  "pad_index",
+  "sort_in_tempdb",
+  "ignore_dup_key",
+  "statistics_norecompute",
+  "drop_existing",
+]);
+
 /** The longest local temp table name (error 193 past it): `#` and 115 characters. */
 export const TEMP_NAME_LIMIT = 116;
 
@@ -685,8 +694,8 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
    * An index's or a key constraint's `WITH (…)`, the cursor on WITH, or its
    * legacy form with no parentheses, folded into the list: a key constraint's
    * `WITH FILLFACTOR = n` (that one option, so a comma after it starts the next
-   * item), and CREATE INDEX's `WITH name [= number], …` (a bare name is
-   * `= ON`). An inline index has no legacy form (156).
+   * item), and CREATE INDEX's `WITH FILLFACTOR = n` and five bare names
+   * (`= ON`), comma-separated. An inline index has no legacy form (156).
    */
   const indexOptions = (ctx: Ctx, legacy: "key" | "index" | "none"): Option[] => {
     ctx.next();
@@ -704,8 +713,20 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
       const start = ctx.position();
       const tok = ctx.peek();
       if (tok?.type !== "ident") return expected(ctx, '"(" or an index option');
+      // Error 153 on the servers (a check, made here): only these take the legacy form, so folding
+      // them into the parenthesised list keeps their meaning (`WITH ONLINE` would become valid).
+      if (tok.value !== "fillfactor" && !LEGACY_INDEX_OPTIONS.has(tok.value)) {
+        return ctx.croak(`${rawName(tok)} takes the parenthesised form, WITH (${rawName(tok)} = …)`);
+      }
       ctx.next();
-      const value: OptionValue = eatOp(ctx, "=") ? { number: plainNumber(ctx, "a number") } : { word: "ON" };
+      let value: OptionValue = { word: "ON" };
+      if (tok.value === "fillfactor") {
+        if (!eatOp(ctx, "=")) expected(ctx, '"="');
+        value = { number: plainNumber(ctx, "a fill factor") };
+      } else if (isOp(ctx.peek(), "=")) {
+        // Error 153 too: the legacy names other than FILLFACTOR are written bare.
+        return ctx.croak(`${rawName(tok)} is written bare in the legacy form`);
+      }
       options.push({ kind: "option", name: rawName(tok), value, span: ctx.spanFrom(start) });
     } while (eatPunc(ctx, ","));
     return options;

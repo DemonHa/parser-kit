@@ -104,6 +104,32 @@ export const TABLE_ROWS: (StmtRow | SqlRow)[] = [
     snapshot: "1755: a timestamp column takes no default",
   }),
 
+  ok(
+    "CREATE INDEX ix ON t (a) WHERE a > 0 CREATE INDEX ix2 ON t (b)",
+    "tables: a statement after a filtered index, no semicolon",
+    {
+      setup: T,
+      snapshot: QI_INDEX,
+      modes: BOTH,
+    },
+  ),
+  ok(
+    "ALTER TABLE t ADD DEFAULT 1 + 1 FOR b ALTER TABLE t ADD c2 int",
+    "tables: a statement after ADD DEFAULT … FOR, no semicolon",
+    {
+      setup: T,
+    },
+  ),
+  ok("CREATE TABLE t (a int CHECK (a > 0)) SELECT 1", "tables: a SELECT after a CHECK, no semicolon"),
+  ok("CREATE TABLE t (a int DEFAULT 1) SELECT 1", "tables: a SELECT after a DEFAULT, no semicolon"),
+  ok(
+    "CREATE INDEX ix ON t (a) WITH FILLFACTOR = 80 SELECT 1",
+    "tables: a SELECT after a legacy fill factor, no semicolon",
+    {
+      setup: T,
+    },
+  ),
+
   // --- names ---
   ok("CREATE TABLE dbo.t (a int)", "names: a two-part table name"),
   ok("CREATE TABLE parser_kit_snapshot.dbo.t (a int)", "names: a three-part table name"),
@@ -673,7 +699,7 @@ export const TABLE_ROWS: (StmtRow | SqlRow)[] = [
     errors: [156],
   }),
   ok(
-    "ALTER TABLE t ADD CONSTRAINT pk PRIMARY KEY (a) WITH FILLFACTOR = 70, b int",
+    "ALTER TABLE t ADD CONSTRAINT pk PRIMARY KEY (a) WITH FILLFACTOR = 70, g int",
     "options: ADD a key with the legacy fill factor, then a column",
     {
       setup: T,
@@ -696,10 +722,14 @@ export const TABLE_ROWS: (StmtRow | SqlRow)[] = [
       snapshot: "7999: DROP_EXISTING finds no index named ix",
     },
   ),
-  check("CREATE INDEX ix ON t (a) WITH MAXDOP = 1", "options: a legacy option the legacy list doesn't take (153)", {
-    errors: [153],
-  }),
-  check("CREATE INDEX ix ON t (a) WITH ONLINE", "options: a legacy ONLINE (153)", { errors: [153] }),
+  refused(
+    "CREATE INDEX ix ON t (a) WITH MAXDOP = 1",
+    "options: a legacy option the legacy list doesn't take (153)",
+    [153],
+  ),
+  refused("CREATE INDEX ix ON t (a) WITH PAD_INDEX = 1", "options: a legacy PAD_INDEX with a value (153)", [153]),
+  no("CREATE INDEX ix ON t (a) WITH FILLFACTOR", "options: a legacy FILLFACTOR without its value", { errors: [102] }),
+  refused("CREATE INDEX ix ON t (a) WITH ONLINE", "options: a legacy ONLINE (153)", [153]),
   no("CREATE INDEX ix ON t (a) WITH (ONLINE = [ON])", "options: an index option's bracketed value", { errors: [102] }),
   no("CREATE INDEX ix ON t (a) WITH ([ONLINE] = ON)", "options: a bracketed index option name", { errors: [102] }),
   check("CREATE INDEX ix ON t (a) WITH (FILLFACTOR = 80.5)", "options: a decimal fill factor (1080)", {
