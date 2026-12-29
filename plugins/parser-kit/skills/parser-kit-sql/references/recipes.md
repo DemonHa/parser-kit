@@ -254,7 +254,7 @@ Keywords are `ident` tokens here: the lexer folds identifiers and the grammar te
 
 ## MySQL
 
-(unreleased) `@parser-kit/sql/mysql`. Names keep their case, and each `withMode` object reads and prints for its own sql_mode.
+(since 0.5.0) `@parser-kit/sql/mysql`. Names keep their case, and each `withMode` object reads and prints for its own sql_mode.
 
 ```ts
 import { ParseError } from "@parser-kit/core";
