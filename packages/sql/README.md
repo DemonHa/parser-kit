@@ -7,7 +7,7 @@ A fast, typed SQL parser for JavaScript and TypeScript, built with [`@parser-kit
 - **SQLite 3.55 and 3.39** as both versions' grammars read them, checked against SQLite itself, sqlite3 CLI scripts and `.dump` output included. See [Usage (SQLite dialect)](#usage-sqlite-dialect) and [SQLite coverage](#sqlite-coverage).
 - **MySQL 8.4 and 8.0** as both servers' grammars read them, every sql_mode that changes parsing included. See [Usage (MySQL dialect)](#usage-mysql-dialect) and [MySQL coverage](#mysql-coverage).
 - **Nearly all of PostgreSQL 17.** It accepts all 610 statements in the [coverage battery](#compared-with-node-sql-parser) (node-sql-parser: 235), and every statement in the [pg_dump corpus](#pg_dump-corpus). See [PostgreSQL coverage](#postgresql-coverage) for what is still missing.
-- **Fast.** 2–8× faster than [`node-sql-parser`](https://www.npmjs.com/package/node-sql-parser) at parsing on most [benchmarks](#benchmarks) (1.1–1.3× on a bulk `INSERT`), measured only on input both parsers accept.
+- **Fast for PostgreSQL and MySQL.** 2–8× faster than [`node-sql-parser`](https://www.npmjs.com/package/node-sql-parser) at parsing PostgreSQL on most [benchmarks](#benchmarks) (1.1–1.3× on a bulk `INSERT`), and 1.5–3× for MySQL, measured only on input both parsers accept. The SQLite dialect isn't tuned yet: it is 1.1–1.8× slower than node-sql-parser on most of [its groups](#sqlite-sqlitebenchts).
 - **Typed.** Every node is a discriminated union member (`Stmt`, `Query`, `Expr`, …), exported for `switch (node.kind)`.
 - **Prints back to SQL.** `postgres.stringify` turns any tree, parsed or built by hand, back into PostgreSQL, on one line or laid out for a line width, and the output parses back to the same tree. See [Printing SQL](#printing-sql).
 - **Formats SQL, comments kept.** `postgres.format` reformats a script's text and keeps every comment. See [Formatting SQL](#formatting-sql).
@@ -40,7 +40,7 @@ Each dialect is one object. PostgreSQL's is `postgres`:
 
 `Diagnosis<T>` is `{ ast: T, errors: ParseError[] }`, the same for every dialect.
 
-Import it from the dialect's own subpath, which also exports the AST types unqualified and keeps a bundle to that one dialect. Each dialect has one (`@parser-kit/sql/postgres`, `@parser-kit/sql/mysql`). The package root (`@parser-kit/sql`) carries PostgreSQL alone, as it did before there were other dialects; every other dialect is on its subpath only:
+Import it from the dialect's own subpath, which also exports the AST types unqualified and keeps a bundle to that one dialect. Each dialect has one (`@parser-kit/sql/postgres`, `@parser-kit/sql/mysql`, `@parser-kit/sql/sqlite`). The package root (`@parser-kit/sql`) carries PostgreSQL alone, as it did before there were other dialects; every other dialect is on its subpath only:
 
 ```ts
 import { postgres, type Stmt } from "@parser-kit/sql/postgres";
@@ -505,6 +505,8 @@ The package lives at [`packages/sql`](https://github.com/DemonHa/parser-kit/tree
 | `bench/postgres.large.bench.ts` | Throughput on 64 KB / 256 KB / 1 MB multi-statement files, and on the pagila schema dump |
 | `bench/postgres.workloads.bench.ts` | Throughput on real-world workloads |
 | `bench/stringify.bench.ts` | Printing speed against node-sql-parser's `sqlify` |
+| `bench/mysql.bench.ts` | MySQL parsing and printing against node-sql-parser's MySQL mode |
+| `bench/sqlite.bench.ts` | SQLite parsing and printing against node-sql-parser's Sqlite mode, and `parseScript` of the `.dump` fixtures |
 
 ## PostgreSQL coverage
 
@@ -915,7 +917,7 @@ It is held to SQLite itself, in-process (no server): every statement in its corp
 
 ## Benchmarks
 
-Three bench files compare @parser-kit/sql's parsing with node-sql-parser 5.1.0 in PostgreSQL mode, and a fourth (`stringify.bench.ts`) its printing with `sqlify`. **Every head-to-head group uses only input both parsers accept,** except the malformed-input group, whose inputs both parsers reject. `postgres.workloads.bench.ts` checks this at load time and refuses to run if either parser rejects a workload. PostgreSQL syntax that node-sql-parser rejects (`DELETE … RETURNING`, `FOR UPDATE SKIP LOCKED`, `ALTER TABLE … RENAME COLUMN`, …) is left out of the comparisons. A real application's SQL would include some of it.
+Three bench files compare @parser-kit/sql's PostgreSQL parsing with node-sql-parser 5.1.0 in PostgreSQL mode, and a fourth (`stringify.bench.ts`) its printing with `sqlify`; `mysql.bench.ts` and `sqlite.bench.ts` do both for MySQL and SQLite (below). **Every head-to-head group uses only input both parsers accept,** except the malformed-input group, whose inputs both parsers reject. `postgres.workloads.bench.ts` checks this at load time and refuses to run if either parser rejects a workload. PostgreSQL syntax that node-sql-parser rejects (`DELETE … RETURNING`, `FOR UPDATE SKIP LOCKED`, `ALTER TABLE … RENAME COLUMN`, …) is left out of the comparisons. A real application's SQL would include some of it.
 
 ### Real-world workloads (`postgres.workloads.bench.ts`)
 
@@ -1003,10 +1005,10 @@ pnpm bench                                                               # every
 pnpm vitest bench --run packages/sql/bench/postgres.workloads.bench.ts   # just the workloads
 pnpm bench:compare                                                       # diff against bench-baseline.json
 pnpm bench:save                                                          # re-record bench-baseline.json
-pnpm bench:merge packages/sql/bench/mysql.bench.ts                       # re-record one file's entries only
+pnpm bench:merge packages/sql/bench/sqlite.bench.ts                      # re-record one file's entries only
 ```
 
-The committed `bench-baseline.json` covers every bench file: the per-construct corpus, the large files, the pagila dump, the workloads and printing (`stringify.bench.ts`), MySQL (`mysql.bench.ts`, merged in on its own with `pnpm bench:merge`, so the other files' numbers stayed as recorded), as well as the dbml benches and core's renderer. Its PostgreSQL, dbml and core entries are the second of the three runs behind the PostgreSQL tables above, and its MySQL entry is the second of the two runs behind the MySQL table (the only one for the mysqldump group), so `bench:compare` shows a delta for every group. Group names carry no counts or measured sizes, so a corpus change keeps their rows. Benchmarks don't run in CI.
+The committed `bench-baseline.json` covers every bench file: the per-construct corpus, the large files, the pagila dump, the workloads and printing (`stringify.bench.ts`), MySQL (`mysql.bench.ts`) and SQLite (`sqlite.bench.ts`), each merged in on its own with `pnpm bench:merge`, so the other files' numbers stayed as recorded, as well as the dbml benches and core's renderer. Its PostgreSQL, dbml and core entries are the second of the three runs behind the PostgreSQL tables above, its MySQL entry is the second of the two runs behind the MySQL table (the only one for the mysqldump group), and its SQLite entry is the single run behind the SQLite table, so `bench:compare` shows a delta for every group. Group names carry no counts or measured sizes, so a corpus change keeps their rows. Benchmarks don't run in CI.
 
 ## Using with AI coding agents
 
