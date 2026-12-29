@@ -209,6 +209,15 @@ describe("the SQL Server query printer, default mode", () => {
     expect(print("SELECT * FROM t ([NOLOCK])")).toBe("SELECT * FROM t([NOLOCK]);");
     // oracle: hints: a hint with arguments in parentheses is a function's argument
     expect(print("SELECT * FROM f(spatial_window_max_cells)")).toBe("SELECT * FROM f(spatial_window_max_cells);");
+    // oracle: hints: a bracketed hint word among arguments
+    expect(print("SELECT * FROM f([nolock], 1)")).toBe("SELECT * FROM f(nolock, 1);");
+  });
+
+  it("prints a set operand's ORDER BY bare where it reads back, in parentheses on the last operand", () => {
+    // oracle: set: a middle operand's ORDER BY in a derived table
+    expect(print("SELECT * FROM (SELECT 1 a UNION SELECT TOP 1 a FROM t ORDER BY a UNION SELECT 2) x")).toBe(
+      "SELECT * FROM (SELECT 1 a UNION SELECT TOP 1 a FROM t ORDER BY a UNION SELECT 2) x;",
+    );
   });
 
   it("prints a subquery TOP without doubled parentheses", () => {

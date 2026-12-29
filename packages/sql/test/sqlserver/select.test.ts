@@ -301,6 +301,15 @@ describe("FROM", () => {
     });
   });
 
+  it("reads parentheses holding more than one hint word as a function's arguments", () => {
+    // oracle: hints: two hint words with no WITH are a function's arguments
+    expect(one("SELECT * FROM t (nolock, holdlock)")).toMatchObject({
+      from: [{ kind: "function", args: [name("nolock"), name("holdlock")] }],
+    });
+    // oracle: hints: a hint word in an expression is a function's argument
+    expect(one("SELECT * FROM t (nolock + 1)")).toMatchObject({ from: [{ kind: "function" }] });
+  });
+
   it("reads a function argument spelled like a hint with arguments as an argument", () => {
     // oracle: hints: a hint with arguments in parentheses is a function's argument
     expect(one("SELECT * FROM f(spatial_window_max_cells)")).toMatchObject({
@@ -384,6 +393,29 @@ describe("set operations and WITH", () => {
     ]) {
       expect(parse(text), text).toHaveLength(1);
     }
+  });
+
+  it("let a set operand take ORDER BY except in a statement's own query", () => {
+    // oracle: set: an operand's ORDER BY in a derived table
+    expect(one("SELECT * FROM (SELECT TOP 1 a FROM t ORDER BY a UNION SELECT 1) x")).toMatchObject({
+      from: [{ query: { kind: "setOperation", left: { kind: "select", orderBy: [{}] }, right: { kind: "select" } } }],
+    });
+    // oracle: set: an operand's ORDER BY and the whole query's
+    expect(
+      one("SELECT * FROM (SELECT TOP 1 a FROM t ORDER BY a UNION SELECT 1 ORDER BY 1 OFFSET 0 ROWS) x"),
+    ).toMatchObject({
+      from: [{ query: { left: { orderBy: [{}] }, orderBy: [{}], offset: {} } }],
+    });
+    // The last operand's ORDER BY is the whole query's.
+    const last = one("SELECT * FROM (SELECT 1 a UNION SELECT TOP 1 a FROM t ORDER BY a) x") as {
+      from: { query: { orderBy?: unknown; right: { orderBy?: unknown } } }[];
+    };
+    expect(last.from[0]!.query.orderBy).toBeDefined();
+    expect(last.from[0]!.query.right.orderBy).toBeUndefined();
+    // oracle: set: an operand's ORDER BY in a view
+    expect(parse("CREATE VIEW v AS SELECT TOP 1 a FROM t ORDER BY a UNION SELECT 1")).toHaveLength(1);
+    // oracle: order: before a set operator
+    expect(() => parse("SELECT TOP 1 a FROM t ORDER BY a UNION SELECT 1")).toThrow();
   });
 
   it("hold WITH TIES to the ORDER BY of the query it ends", () => {

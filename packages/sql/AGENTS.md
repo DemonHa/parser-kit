@@ -757,9 +757,10 @@ internals and grammar-authoring gotchas.
     string), and `loop`, `hash`, `remote`, `apply`, `window` and `offset`
     are bare aliases (a join hint needs its join word: `t x LOOP JOIN` is
     102); hints are `WITH (…)` (commas or blanks, known words only: 321) or
-    the legacy `(hint)` of one known word before or after the alias (1018
-    for more, or INDEX), and `t (…)` holding anything else is a
-    table-valued function call; a derived table and VALUES need an alias;
+    the legacy `(hint)` of one known word and its `)`, before or after the
+    alias (INDEX needs WITH: 1018), and `t (…)` holding anything else, a
+    second hint word included (`t (nolock, holdlock)`, where the reserved
+    HOLDLOCK alone is read as a column), is a table-valued function call; a derived table and VALUES need an alias;
     a function has at most three parts (4122) and takes DEFAULT; joins wait
     for their ON on an explicit stack, CROSS takes no hint and no ON;
     `(t)` alone is 102; a CROSS JOIN's or APPLY's right side is one
@@ -771,8 +772,12 @@ internals and grammar-authoring gotchas.
     102 (`groupExpression`); the WINDOW clause (2022) is read
     where `window name AS (` follows, and takes a name alone and a frame
     without ORDER BY; INTERSECT binds tighter than UNION and EXCEPT
-    (left-associative), ALL follows UNION only (324), and ORDER BY never
-    stands inside a parenthesised set operand (156); OFFSET needs ORDER BY,
+    (left-associative), ALL follows UNION only (324); in a statement's own
+    query ORDER BY ends the whole query only (156 before a set operator or
+    inside a parenthesised operand), while in a subquery, CTE, derived
+    table or view an operand takes its own ORDER BY / OFFSET / FETCH, bare
+    or parenthesised (the last operand's are the whole query's; the printer
+    parenthesises a hand-built last operand that holds its own); OFFSET needs ORDER BY,
     FETCH needs OFFSET (153), TOP and OFFSET don't mix (10741); WITH stands
     at a statement's or view's start only, never in a subquery or CTE; a
     view's name has at most two parts (166), isn't a temp name (4103), and

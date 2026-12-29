@@ -2669,10 +2669,10 @@
     "source": "SELECT * FROM t (NOLOCK, INDEX(ix))",
     "errors": [
       {
-        "message": "More than one table hint, or INDEX, needs WITH ( … ) (1:17)",
+        "message": "Expected an expression but found \"index\" (1:25)",
         "end": {
           "row": 1,
-          "col": 23
+          "col": 30
         }
       }
     ],

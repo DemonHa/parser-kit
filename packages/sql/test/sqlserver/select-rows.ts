@@ -249,6 +249,15 @@ const HINTS: StmtRow[] = [
   ok("SELECT * FROM t (FOO) x", "hints: a function call with an alias"),
   ok("SELECT * FROM dbo.t (FOO)", "hints: a qualified function call"),
   ok("SELECT * FROM t ([NOLOCK])", "hints: a bracketed word is an argument"),
+  ok("SELECT * FROM t (nolock, holdlock)", "hints: two hint words with no WITH are a function's arguments"),
+  ok("SELECT * FROM t (nolock + 1)", "hints: a hint word in an expression is a function's argument"),
+  ok("SELECT * FROM f(nolock, 1)", "hints: a hint word among arguments"),
+  ok("SELECT * FROM f([nolock], 1)", "hints: a bracketed hint word among arguments"),
+  ok("SELECT * FROM f(holdlock)", "hints: the reserved HOLDLOCK alone is a function's argument"),
+  ok("SELECT * FROM t (holdlock, nolock)", "hints: HOLDLOCK first among a function's arguments"),
+  ok("SELECT * FROM t (nolock, [holdlock])", "hints: a bracketed HOLDLOCK among arguments"),
+  no("SELECT * FROM t (nolock, from)", "hints: another reserved word isn't an argument"),
+  no("SELECT * FROM t x (nolock, 1)", "hints: after an alias, parentheses hold one hint"),
   ok(
     "SELECT * FROM f(spatial_window_max_cells)",
     "hints: a hint with arguments in parentheses is a function's argument",
@@ -496,6 +505,38 @@ const SET_OPERATIONS: StmtRow[] = [
   ),
   ok("SELECT 1 UNION SELECT 2 ORDER BY 1 OFFSET 0 ROWS", "set: ORDER BY and OFFSET after the whole"),
   ok("SELECT 1 UNION (SELECT 2 UNION SELECT 3)", "set: a parenthesised right operand"),
+  ok(
+    "SELECT * FROM (SELECT TOP 1 a FROM t ORDER BY a UNION SELECT 1) x",
+    "set: an operand's ORDER BY in a derived table",
+  ),
+  ok(
+    "SELECT * FROM (SELECT a FROM t ORDER BY a OFFSET 0 ROWS UNION SELECT 1) x",
+    "set: an operand's OFFSET in a derived table",
+  ),
+  ok(
+    "SELECT * FROM (SELECT a FROM t ORDER BY a OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY UNION SELECT 1) x",
+    "set: an operand's FETCH in a derived table",
+  ),
+  ok(
+    "SELECT * FROM (SELECT 1 a UNION SELECT TOP 1 a FROM t ORDER BY a UNION SELECT 2) x",
+    "set: a middle operand's ORDER BY in a derived table",
+  ),
+  ok(
+    "SELECT * FROM (SELECT TOP 1 a FROM t ORDER BY a UNION SELECT 1 ORDER BY 1 OFFSET 0 ROWS) x",
+    "set: an operand's ORDER BY and the whole query's",
+  ),
+  ok(
+    "SELECT * FROM ((SELECT TOP 1 a FROM t ORDER BY a) UNION SELECT 1) x",
+    "set: a parenthesised operand's ORDER BY in a derived table",
+  ),
+  ok("SELECT (SELECT TOP 1 a FROM t ORDER BY a INTERSECT SELECT 1)", "set: an operand's ORDER BY in a scalar subquery"),
+  ok("SELECT 1 WHERE 1 IN (SELECT TOP 1 a FROM t ORDER BY a UNION SELECT 1)", "set: an operand's ORDER BY in IN"),
+  ok(
+    "WITH c AS (SELECT TOP 1 a FROM t ORDER BY a UNION SELECT 1) SELECT * FROM c",
+    "set: an operand's ORDER BY in a CTE",
+  ),
+  ok("CREATE VIEW v AS SELECT TOP 1 a FROM t ORDER BY a UNION SELECT 1", "set: an operand's ORDER BY in a view"),
+  check("SELECT * FROM (SELECT a FROM t ORDER BY a UNION SELECT 1) x", "set: an operand's ORDER BY without TOP (1033)"),
   no("SELECT 1 UNION", "set: needs a right operand"),
   no("SELECT 1 UNION UNION SELECT 2", "set: two operators"),
 ];
