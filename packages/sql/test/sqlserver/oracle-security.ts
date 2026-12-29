@@ -8,10 +8,15 @@
 //   printer cases) names no built-in principal, role or database
 //   (`refusedNames`), runnable or not; PARSEONLY-only rows may also grant to
 //   `public` and name `dbo` as an owner or a schema securable.
-// - A row the objects check runs names only the scratch principals, schemas
-//   and databases (`runnableProblems`): no server-level permission, no HASHED
-//   password, no USE, EXECUTE AS, SETUSER or REVERT. A row it refuses must
-//   carry a `parseOnly` reason.
+// - A row the objects check runs, and each of its setup batches, is a
+//   statement kind the allowlist reads (T8's, CREATE TABLE, views, a SELECT
+//   with no INTO; anything else, USE included, is refused, as is a setup the
+//   parser can't read) and names only the scratch logins where a login stands,
+//   the scratch users and roles where a database principal does, and the
+//   scratch schemas and databases (`runnableProblems`, `rowProblems`): no
+//   server-level permission and no HASHED password. A row it refuses must
+//   carry a `parseOnly` reason. (EXECUTE AS, SETUSER and REVERT are refused
+//   as kinds the allowlist doesn't read, once the parser reads them: T9.)
 // - Committed rows hold only the placeholder password 'pw' (or the dummy hash
 //   0x0200) (`passwordProblems`). `prepare` replaces each placeholder with the
 //   run's password and gives logins and databases a run suffix, token by
@@ -42,8 +47,8 @@ export const DUMMY_HASH = "0200";
 /** The runner login's name: run-unique. */
 export const RUNNER_NAME = /^parser_kit_t8_[0-9a-f]{12}$/;
 /** What a previous, aborted run may have left: matched by these exact shapes only. */
-export const LEFTOVER_LOGIN = /^t8_l\d+_[0-9a-f]{6}$/;
-export const LEFTOVER_DATABASE = /^t8_d\d+_[0-9a-f]{6}$/;
+export const LEFTOVER_LOGIN = /^t8_l\d+_[0-9a-f]{6}$/i;
+export const LEFTOVER_DATABASE = /^t8_d\d+_[0-9a-f]{6}$/i;
 
 /**
  * The runner's server permissions, as `fn_my_permissions(NULL, 'SERVER')`
@@ -102,7 +107,7 @@ type Place =
   | "rename" // WITH NAME =
   | "grantee"
   | "grantor" // AS
-  | "login" // FOR LOGIN, LOGIN =
+  | "login" // a login's own name, its new name, FOR LOGIN, LOGIN =, LOGIN::
   | "schema" // a schema the statement creates, alters or drops
   | "schema securable" // SCHEMA::s
   | "principal securable" // LOGIN:: / USER:: / ROLE::
@@ -125,7 +130,7 @@ const qualified = (parts: readonly string[], out: Named[]): void => {
   if (n >= 4 && parts[n - 4] !== "") out.push({ place: "server part", name: parts[n - 4]! });
 };
 
-const optionNames = (options: readonly PrincipalOption[], out: Named[]): void => {
+const optionNames = (options: readonly PrincipalOption[], out: Named[], ofLogin = false): void => {
   for (const o of options) {
     if (o.value?.form !== "name") continue;
     const place: Place | undefined =
@@ -134,7 +139,9 @@ const optionNames = (options: readonly PrincipalOption[], out: Named[]): void =>
         : o.option === "default_database"
           ? "database"
           : o.option === "name"
-            ? "rename"
+            ? ofLogin
+              ? "login"
+              : "rename"
             : o.option === "login"
               ? "login"
               : undefined;
@@ -149,7 +156,8 @@ const permissionNames = (s: Permission, out: Named[]): void => {
   const cls = s.on.class;
   if (cls === "schema") out.push({ place: "schema securable", name: s.on.name[s.on.name.length - 1]! });
   else if (cls === "database") out.push({ place: "database", name: s.on.name[s.on.name.length - 1]! });
-  else if (cls === "login" || cls === "user" || cls === "role" || cls === "server role" || cls === "application role")
+  else if (cls === "login") out.push({ place: "login", name: s.on.name[s.on.name.length - 1]! });
+  else if (cls === "user" || cls === "role" || cls === "server role" || cls === "application role")
     out.push({ place: "principal securable", name: s.on.name[s.on.name.length - 1]! });
   qualified(s.on.name, out);
 };
@@ -175,8 +183,8 @@ export const namesIn = (stmt: Stmt): Named[] => {
       for (const name of s.names) {
         if (s.object === "schema") out.push({ place: "schema", name: name[0]! });
         else if (s.object === "database") out.push({ place: "database", name: name[0]! });
-        else if (s.object === "user" || s.object === "role" || s.object === "login")
-          out.push({ place: "principal", name: name[0]! });
+        else if (s.object === "login") out.push({ place: "login", name: name[0]! });
+        else if (s.object === "user" || s.object === "role") out.push({ place: "principal", name: name[0]! });
         else qualified(name, out);
       }
       break;
@@ -211,20 +219,26 @@ export const namesIn = (stmt: Stmt): Named[] => {
       else out.push({ place: "member", name: s.action.member });
       break;
     case "createLogin":
-      out.push({ place: "principal", name: s.name });
-      optionNames(s.options, out);
+      out.push({ place: "login", name: s.name });
+      optionNames(s.options, out, true);
       break;
     case "alterLogin":
-      out.push({ place: "principal", name: s.name });
-      if (s.action.form === "with") optionNames(s.action.options, out);
+      out.push({ place: "login", name: s.name });
+      if (s.action.form === "with") optionNames(s.action.options, out, true);
       break;
     case "grant":
     case "deny":
     case "revoke":
       permissionNames(s, out);
       break;
-    default:
+    default: {
+      // CREATE TABLE and views, which setups and CREATE SCHEMA's elements hold.
+      const other = stmt as { kind: string; name?: string[] };
+      if ((other.kind === "createTable" || other.kind === "createView" || other.kind === "alterView") && other.name) {
+        qualified(other.name, out);
+      }
       break;
+    }
   }
   return out;
 };
@@ -250,7 +264,38 @@ export const refusedNames = (stmt: Stmt, parseOnly: boolean): string[] => {
 
 const has = (list: readonly string[], name: string): boolean =>
   list.some((n) => n.toLowerCase() === name.toLowerCase());
-const SCRATCH_PRINCIPALS = [...SCRATCH_LOGINS, ...SCRATCH_USERS, ...SCRATCH_ROLES];
+/** Database principals: a login's name never stands for one, nor one for a login (logins are server-wide). */
+const SCRATCH_DATABASE_PRINCIPALS = [...SCRATCH_USERS, ...SCRATCH_ROLES];
+/**
+ * The statement kinds the objects check may run: T8's, CREATE TABLE and views
+ * (setups and CREATE SCHEMA's elements), and a SELECT with no INTO. Any other
+ * kind is refused, so no statement the allowlist doesn't read runs.
+ */
+const RUNNABLE_KINDS = new Set([
+  "createSchema",
+  "alterSchema",
+  "createType",
+  "createSequence",
+  "alterSequence",
+  "createSynonym",
+  "createDatabase",
+  "createUser",
+  "alterUser",
+  "createRole",
+  "alterRole",
+  "createLogin",
+  "alterLogin",
+  "grant",
+  "deny",
+  "revoke",
+  "drop",
+  "createTable",
+  "createView",
+  "alterView",
+  "select",
+]);
+/** DROP's kinds the objects check may run (no table, view, module or index: T8's own kinds only). */
+const RUNNABLE_DROPS = new Set(["schema", "type", "sequence", "synonym", "database", "user", "role", "login"]);
 /** Classes whose securables are server-level. */
 const SERVER_CLASSES = new Set(["login", "server role", "endpoint", "availability group", "server"]);
 
@@ -258,18 +303,26 @@ const SERVER_CLASSES = new Set(["login", "server role", "endpoint", "availabilit
 export const runnableProblems = (stmt: Stmt): string[] => {
   const problems: string[] = [];
   const kind = (stmt as { kind: string }).kind;
-  if (kind === "use") problems.push("a USE would move the runner out of the scratch database");
+  if (!RUNNABLE_KINDS.has(kind)) problems.push(`a ${kind} statement, which the allowlist doesn't read`);
+  if (kind === "drop" && !RUNNABLE_DROPS.has((stmt as { object: string }).object)) {
+    problems.push(`a DROP ${(stmt as { object: string }).object.toUpperCase()}, which the allowlist doesn't read`);
+  }
+  if (kind === "select" && (stmt as { into?: unknown }).into !== undefined) problems.push("a SELECT … INTO");
   for (const { place, name } of namesIn(stmt)) {
     switch (place) {
+      case "login":
+        if (!has(SCRATCH_LOGINS, name)) problems.push(`${name} as a ${place} isn't a scratch login`);
+        break;
       case "principal":
       case "owner":
       case "member":
       case "rename":
       case "grantee":
       case "grantor":
-      case "login":
       case "principal securable":
-        if (!has(SCRATCH_PRINCIPALS, name)) problems.push(`${name} as a ${place} isn't a scratch principal`);
+        if (!has(SCRATCH_DATABASE_PRINCIPALS, name)) {
+          problems.push(`${name} as a ${place} isn't a scratch user or role`);
+        }
         break;
       case "schema":
       case "schema securable":
@@ -314,6 +367,21 @@ export const runnableProblems = (stmt: Stmt): string[] => {
     }
   }
   return problems;
+};
+
+/** Why the objects check may not run a row: its own problems and its setup's (a setup the parser can't read included). */
+export const rowProblems = (
+  row: { stmt: string; setup?: string | string[] },
+  read: (text: string) => Stmt[],
+): string[] => {
+  const own = read(row.stmt).flatMap(runnableProblems);
+  const setups = [row.setup ?? []].flat().flatMap((batch) => {
+    const tree = read(batch);
+    return tree.length === 0
+      ? [`its setup ${batch} doesn't parse`]
+      : tree.flatMap((s) => runnableProblems(s).map((p) => `its setup: ${p}`));
+  });
+  return [...own, ...setups];
 };
 
 const principalOptionsOf = (stmt: Stmt): PrincipalOption[] => {

@@ -84,7 +84,7 @@ import {
   RUNNER_NAME,
   RUNNER_PERMISSIONS,
   type RunSecrets,
-  runnableProblems,
+  rowProblems,
   SCRATCH_DB,
   securityGate,
 } from "./oracle-security";
@@ -1476,18 +1476,14 @@ const objectsCheck = async (
     for (const row of T8_ROWS) {
       if (row.expect !== "accepted" || row.parseOnly !== undefined) continue;
       if (answerOf(row, server, "DEFAULT")?.status === "rejected") continue;
-      // The allowlist reads the row as written (the scratch names, before the run's suffix).
-      const refused = grammar.statements.parse(row.stmt).flatMap(runnableProblems);
+      // The allowlist reads the row and its setup as written (the scratch names, before the run's suffix);
+      // nothing of a refused row runs, its setup included.
+      const refused = rowProblems(row, (text) => grammar.statements.parse(text));
       if (refused.length > 0) {
         failures.push(
           `${server} "${row.note}": the allowlist refuses it (${refused.join("; ")}): give it a parseOnly reason`,
         );
         continue;
-      }
-      for (const batch of [row.setup ?? []].flat()) {
-        const problems = grammar.statements.parse(batch).flatMap(runnableProblems);
-        if (problems.length > 0)
-          failures.push(`${server} "${row.note}": its setup is refused (${problems.join("; ")})`);
       }
       const source = prepare(row.stmt, secrets);
       const tree = grammar.statements.parse(source);
@@ -1501,7 +1497,7 @@ const objectsCheck = async (
       if (before.setup.length > 0) failures.push(`${label}: its setup fails with ${before.setup}`);
       else if (row.snapshot !== undefined) {
         if (before.errors.length === 0)
-          failures.push(`${label}: runs, so its snapshot reason (${String(row.snapshot)}) is stale`);
+          failures.push(`${label}: runs, so its snapshot reason (${JSON.stringify(row.snapshot)}) is stale`);
         else if (JSON.stringify(before.errors) !== JSON.stringify(after.errors))
           failures.push(`${label}: fails with ${before.errors}; printed ${shown} fails with ${after.errors}`);
       } else if (before.errors.length > 0) {

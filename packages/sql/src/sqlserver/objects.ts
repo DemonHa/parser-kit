@@ -21,7 +21,7 @@
 //   name. DROP SCHEMA [IF EXISTS] one one-part name.
 // - CREATE TYPE name FROM type [NULL | NOT NULL] | AS TABLE (items) [WITH
 //   (options)]: a table type's items are a table's, less named constraints,
-//   foreign keys, NOT FOR REPLICATION, FILESTREAM, ENCRYPTED, an index's ON
+//   foreign keys, NOT FOR REPLICATION, FILESTREAM, SPARSE, ENCRYPTED, an index's ON
 //   and a trailing comma (102 / 156). EXTERNAL NAME (CLR) croaks.
 // - CREATE / ALTER SEQUENCE's options in any order, each once (11712); ALTER
 //   takes RESTART and no AS or START (11711, 11710), and needs one (11715).

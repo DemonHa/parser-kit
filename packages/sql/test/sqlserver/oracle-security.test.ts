@@ -12,6 +12,7 @@ import {
   passwordProblems,
   prepare,
   refusedNames,
+  rowProblems,
   runnableProblems,
   securityGate,
 } from "./oracle-security";
@@ -247,5 +248,50 @@ describe("the security gate", () => {
     expect(securityGate({ SQLSERVER_ORACLE_SECURITY: "0" })).toMatchObject({ run: false, fail: false });
     expect(securityGate({ CI: "true" })).toMatchObject({ run: false, fail: true });
     expect(securityGate({ CI: "false" })).toMatchObject({ run: false, fail: false });
+  });
+});
+
+describe("the allowlist's places", () => {
+  it("admits only scratch logins where a login stands, and only scratch users and roles elsewhere", () => {
+    for (const text of [
+      "CREATE LOGIN t8_u1 WITH PASSWORD = 'pw'",
+      "ALTER LOGIN t8_l1 WITH NAME = t8_r2",
+      "DROP LOGIN t8_r1",
+      "CREATE USER t8_u1 FOR LOGIN t8_u2",
+      "ALTER USER t8_u1 WITH LOGIN = t8_r1",
+      "CREATE USER t8_l1 WITHOUT LOGIN",
+      "CREATE ROLE t8_l1",
+      "ALTER ROLE t8_r1 ADD MEMBER t8_l1",
+      "GRANT SELECT ON t TO t8_l1",
+    ]) {
+      expect(runnableProblems(one(text)), text).not.toEqual([]);
+    }
+  });
+
+  it("refuses statement kinds it doesn't read, and other databases in table and view names", () => {
+    for (const text of [
+      "CREATE TABLE master.dbo.t (a int)",
+      "CREATE TABLE otherdb..t (a int)",
+      "SELECT a INTO otherdb..x FROM t",
+      "ALTER TABLE master.dbo.t ADD b int",
+      "CREATE INDEX ix ON master.dbo.t (a)",
+      "DROP TABLE master.dbo.t",
+      "SET NOCOUNT ON",
+    ]) {
+      expect(runnableProblems(one(text)), text).not.toEqual([]);
+    }
+    for (const text of ["CREATE TABLE t (a int)", "CREATE TABLE t8_s1.t (a int)", "SELECT 1"]) {
+      expect(runnableProblems(one(text)), text).toEqual([]);
+    }
+  });
+
+  it("refuses a row whose setup the allowlist refuses", () => {
+    expect(
+      rowProblems({ stmt: "GRANT SELECT ON t TO t8_u1", setup: ["CREATE LOGIN sa2 WITH PASSWORD = 'pw'"] }, read),
+    ).not.toEqual([]);
+    expect(rowProblems({ stmt: "GRANT SELECT ON t TO t8_u1", setup: ["SELECT ("] }, read)).not.toEqual([]);
+    expect(
+      rowProblems({ stmt: "GRANT SELECT ON t TO t8_u1", setup: ["CREATE USER t8_u1 WITHOUT LOGIN"] }, read),
+    ).toEqual([]);
   });
 });

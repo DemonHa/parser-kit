@@ -1676,8 +1676,12 @@ internals and grammar-authoring gotchas.
     securable; a row that runs names only the scratch principals (`t8_l1`–3,
     `t8_u1`–3, `t8_r1`–3), schemas (`t8_s1`–3, or `dbo` as a qualifier or
     default schema) and databases (`t8_d1`, `t8_d2`, the scratch database),
-    and no server-level permission, HASHED password or USE; its setup batches
-    are parsed and held to the same rules. A row the allowlist refuses carries
+    and no server-level permission or HASHED password; a login's name (its
+    own, a new one, FOR LOGIN, LOGIN =) is a scratch login, a database
+    principal's a scratch user or role; it is a kind the allowlist reads
+    (T8's, CREATE TABLE, views, a SELECT with no INTO; USE and anything else is
+    refused); and its setup batches are parsed and held to the same rules,
+    nothing of a refused row running (`rowProblems`). A row the allowlist refuses carries
     a `parseOnly` reason (Windows, certificate, key, credential and Entra
     principals, HASHED passwords, contained users' passwords, OLD_PASSWORD,
     server-level permissions, unusual names in principal positions).
