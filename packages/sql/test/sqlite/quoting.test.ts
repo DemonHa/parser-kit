@@ -63,6 +63,7 @@ const SLOTS: [string, string][] = [
   ["delete from t returning a as W", "column"],
   ["delete from t returning a W", "alias"],
   ["create trigger W after update of W on W.W begin update W set W = 1; end", "head"],
+  ["create trigger if not exists W after insert on t begin select 1; end", "column"],
   ["drop trigger W", "head"],
 ];
 

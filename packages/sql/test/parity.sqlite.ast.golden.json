@@ -215106,6 +215106,1875 @@
     ]
   },
   {
+    "source": "create trigger if not exists abort after insert on t begin select 1; end",
+    "ast": [
+      {
+        "kind": "createTrigger",
+        "ifNotExists": true,
+        "name": {
+          "parts": [
+            "abort"
+          ]
+        },
+        "timing": "after",
+        "event": {
+          "kind": "insert"
+        },
+        "table": {
+          "parts": [
+            "t"
+          ]
+        },
+        "body": [
+          {
+            "kind": "select",
+            "query": {
+              "kind": "query",
+              "body": {
+                "kind": "select",
+                "items": [
+                  {
+                    "kind": "expr",
+                    "expr": {
+                      "kind": "number",
+                      "raw": "1",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 66
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 67
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 66
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 67
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 59
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 67
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 59
+                },
+                "end": {
+                  "row": 1,
+                  "col": 67
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 59
+              },
+              "end": {
+                "row": 1,
+                "col": 67
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 72
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "create trigger if not exists key after insert on t begin select 1; end",
+    "ast": [
+      {
+        "kind": "createTrigger",
+        "ifNotExists": true,
+        "name": {
+          "parts": [
+            "key"
+          ]
+        },
+        "timing": "after",
+        "event": {
+          "kind": "insert"
+        },
+        "table": {
+          "parts": [
+            "t"
+          ]
+        },
+        "body": [
+          {
+            "kind": "select",
+            "query": {
+              "kind": "query",
+              "body": {
+                "kind": "select",
+                "items": [
+                  {
+                    "kind": "expr",
+                    "expr": {
+                      "kind": "number",
+                      "raw": "1",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 64
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 65
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 64
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 65
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 57
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 65
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 57
+                },
+                "end": {
+                  "row": 1,
+                  "col": 65
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 57
+              },
+              "end": {
+                "row": 1,
+                "col": 65
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 70
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "create trigger if not exists replace after insert on t begin select 1; end",
+    "ast": [
+      {
+        "kind": "createTrigger",
+        "ifNotExists": true,
+        "name": {
+          "parts": [
+            "replace"
+          ]
+        },
+        "timing": "after",
+        "event": {
+          "kind": "insert"
+        },
+        "table": {
+          "parts": [
+            "t"
+          ]
+        },
+        "body": [
+          {
+            "kind": "select",
+            "query": {
+              "kind": "query",
+              "body": {
+                "kind": "select",
+                "items": [
+                  {
+                    "kind": "expr",
+                    "expr": {
+                      "kind": "number",
+                      "raw": "1",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 68
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 69
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 68
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 69
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 61
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 69
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 61
+                },
+                "end": {
+                  "row": 1,
+                  "col": 69
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 61
+              },
+              "end": {
+                "row": 1,
+                "col": 69
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 74
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "create trigger if not exists temp after insert on t begin select 1; end",
+    "ast": [
+      {
+        "kind": "createTrigger",
+        "ifNotExists": true,
+        "name": {
+          "parts": [
+            "temp"
+          ]
+        },
+        "timing": "after",
+        "event": {
+          "kind": "insert"
+        },
+        "table": {
+          "parts": [
+            "t"
+          ]
+        },
+        "body": [
+          {
+            "kind": "select",
+            "query": {
+              "kind": "query",
+              "body": {
+                "kind": "select",
+                "items": [
+                  {
+                    "kind": "expr",
+                    "expr": {
+                      "kind": "number",
+                      "raw": "1",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 65
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 66
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 65
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 66
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 58
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 66
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 58
+                },
+                "end": {
+                  "row": 1,
+                  "col": 66
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 58
+              },
+              "end": {
+                "row": 1,
+                "col": 66
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 71
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "create trigger if not exists left after insert on t begin select 1; end",
+    "ast": [
+      {
+        "kind": "createTrigger",
+        "ifNotExists": true,
+        "name": {
+          "parts": [
+            "left"
+          ]
+        },
+        "timing": "after",
+        "event": {
+          "kind": "insert"
+        },
+        "table": {
+          "parts": [
+            "t"
+          ]
+        },
+        "body": [
+          {
+            "kind": "select",
+            "query": {
+              "kind": "query",
+              "body": {
+                "kind": "select",
+                "items": [
+                  {
+                    "kind": "expr",
+                    "expr": {
+                      "kind": "number",
+                      "raw": "1",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 65
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 66
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 65
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 66
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 58
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 66
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 58
+                },
+                "end": {
+                  "row": 1,
+                  "col": 66
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 58
+              },
+              "end": {
+                "row": 1,
+                "col": 66
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 71
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "create trigger if not exists over after insert on t begin select 1; end",
+    "ast": [
+      {
+        "kind": "createTrigger",
+        "ifNotExists": true,
+        "name": {
+          "parts": [
+            "over"
+          ]
+        },
+        "timing": "after",
+        "event": {
+          "kind": "insert"
+        },
+        "table": {
+          "parts": [
+            "t"
+          ]
+        },
+        "body": [
+          {
+            "kind": "select",
+            "query": {
+              "kind": "query",
+              "body": {
+                "kind": "select",
+                "items": [
+                  {
+                    "kind": "expr",
+                    "expr": {
+                      "kind": "number",
+                      "raw": "1",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 65
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 66
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 65
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 66
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 58
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 66
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 58
+                },
+                "end": {
+                  "row": 1,
+                  "col": 66
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 58
+              },
+              "end": {
+                "row": 1,
+                "col": 66
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 71
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "create trigger if not exists window after insert on t begin select 1; end",
+    "ast": [
+      {
+        "kind": "createTrigger",
+        "ifNotExists": true,
+        "name": {
+          "parts": [
+            "window"
+          ]
+        },
+        "timing": "after",
+        "event": {
+          "kind": "insert"
+        },
+        "table": {
+          "parts": [
+            "t"
+          ]
+        },
+        "body": [
+          {
+            "kind": "select",
+            "query": {
+              "kind": "query",
+              "body": {
+                "kind": "select",
+                "items": [
+                  {
+                    "kind": "expr",
+                    "expr": {
+                      "kind": "number",
+                      "raw": "1",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 67
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 68
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 67
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 68
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 60
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 68
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 60
+                },
+                "end": {
+                  "row": 1,
+                  "col": 68
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 60
+              },
+              "end": {
+                "row": 1,
+                "col": 68
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 73
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "create trigger if not exists end after insert on t begin select 1; end",
+    "ast": [
+      {
+        "kind": "createTrigger",
+        "ifNotExists": true,
+        "name": {
+          "parts": [
+            "end"
+          ]
+        },
+        "timing": "after",
+        "event": {
+          "kind": "insert"
+        },
+        "table": {
+          "parts": [
+            "t"
+          ]
+        },
+        "body": [
+          {
+            "kind": "select",
+            "query": {
+              "kind": "query",
+              "body": {
+                "kind": "select",
+                "items": [
+                  {
+                    "kind": "expr",
+                    "expr": {
+                      "kind": "number",
+                      "raw": "1",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 64
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 65
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 64
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 65
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 57
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 65
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 57
+                },
+                "end": {
+                  "row": 1,
+                  "col": 65
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 57
+              },
+              "end": {
+                "row": 1,
+                "col": 65
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 70
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "create trigger if not exists if after insert on t begin select 1; end",
+    "ast": [
+      {
+        "kind": "createTrigger",
+        "ifNotExists": true,
+        "name": {
+          "parts": [
+            "if"
+          ]
+        },
+        "timing": "after",
+        "event": {
+          "kind": "insert"
+        },
+        "table": {
+          "parts": [
+            "t"
+          ]
+        },
+        "body": [
+          {
+            "kind": "select",
+            "query": {
+              "kind": "query",
+              "body": {
+                "kind": "select",
+                "items": [
+                  {
+                    "kind": "expr",
+                    "expr": {
+                      "kind": "number",
+                      "raw": "1",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 63
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 64
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 63
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 64
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 56
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 64
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 56
+                },
+                "end": {
+                  "row": 1,
+                  "col": 64
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 56
+              },
+              "end": {
+                "row": 1,
+                "col": 64
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 69
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "create trigger if not exists instead after insert on t begin select 1; end",
+    "ast": [
+      {
+        "kind": "createTrigger",
+        "ifNotExists": true,
+        "name": {
+          "parts": [
+            "instead"
+          ]
+        },
+        "timing": "after",
+        "event": {
+          "kind": "insert"
+        },
+        "table": {
+          "parts": [
+            "t"
+          ]
+        },
+        "body": [
+          {
+            "kind": "select",
+            "query": {
+              "kind": "query",
+              "body": {
+                "kind": "select",
+                "items": [
+                  {
+                    "kind": "expr",
+                    "expr": {
+                      "kind": "number",
+                      "raw": "1",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 68
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 69
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 68
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 69
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 61
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 69
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 61
+                },
+                "end": {
+                  "row": 1,
+                  "col": 69
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 61
+              },
+              "end": {
+                "row": 1,
+                "col": 69
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 74
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "create trigger if not exists row after insert on t begin select 1; end",
+    "ast": [
+      {
+        "kind": "createTrigger",
+        "ifNotExists": true,
+        "name": {
+          "parts": [
+            "row"
+          ]
+        },
+        "timing": "after",
+        "event": {
+          "kind": "insert"
+        },
+        "table": {
+          "parts": [
+            "t"
+          ]
+        },
+        "body": [
+          {
+            "kind": "select",
+            "query": {
+              "kind": "query",
+              "body": {
+                "kind": "select",
+                "items": [
+                  {
+                    "kind": "expr",
+                    "expr": {
+                      "kind": "number",
+                      "raw": "1",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 64
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 65
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 64
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 65
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 57
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 65
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 57
+                },
+                "end": {
+                  "row": 1,
+                  "col": 65
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 57
+              },
+              "end": {
+                "row": 1,
+                "col": 65
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 70
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "create trigger if not exists \"a\"\"b\" after insert on t begin select 1; end",
+    "ast": [
+      {
+        "kind": "createTrigger",
+        "ifNotExists": true,
+        "name": {
+          "parts": [
+            "a\"b"
+          ],
+          "quotes": [
+            "\""
+          ]
+        },
+        "timing": "after",
+        "event": {
+          "kind": "insert"
+        },
+        "table": {
+          "parts": [
+            "t"
+          ]
+        },
+        "body": [
+          {
+            "kind": "select",
+            "query": {
+              "kind": "query",
+              "body": {
+                "kind": "select",
+                "items": [
+                  {
+                    "kind": "expr",
+                    "expr": {
+                      "kind": "number",
+                      "raw": "1",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 67
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 68
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 67
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 68
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 60
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 68
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 60
+                },
+                "end": {
+                  "row": 1,
+                  "col": 68
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 60
+              },
+              "end": {
+                "row": 1,
+                "col": 68
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 73
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "create trigger if not exists `a``b` after insert on t begin select 1; end",
+    "ast": [
+      {
+        "kind": "createTrigger",
+        "ifNotExists": true,
+        "name": {
+          "parts": [
+            "a`b"
+          ],
+          "quotes": [
+            "`"
+          ]
+        },
+        "timing": "after",
+        "event": {
+          "kind": "insert"
+        },
+        "table": {
+          "parts": [
+            "t"
+          ]
+        },
+        "body": [
+          {
+            "kind": "select",
+            "query": {
+              "kind": "query",
+              "body": {
+                "kind": "select",
+                "items": [
+                  {
+                    "kind": "expr",
+                    "expr": {
+                      "kind": "number",
+                      "raw": "1",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 67
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 68
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 67
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 68
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 60
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 68
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 60
+                },
+                "end": {
+                  "row": 1,
+                  "col": 68
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 60
+              },
+              "end": {
+                "row": 1,
+                "col": 68
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 73
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "create trigger if not exists [a\"b'c] after insert on t begin select 1; end",
+    "ast": [
+      {
+        "kind": "createTrigger",
+        "ifNotExists": true,
+        "name": {
+          "parts": [
+            "a\"b'c"
+          ],
+          "quotes": [
+            "["
+          ]
+        },
+        "timing": "after",
+        "event": {
+          "kind": "insert"
+        },
+        "table": {
+          "parts": [
+            "t"
+          ]
+        },
+        "body": [
+          {
+            "kind": "select",
+            "query": {
+              "kind": "query",
+              "body": {
+                "kind": "select",
+                "items": [
+                  {
+                    "kind": "expr",
+                    "expr": {
+                      "kind": "number",
+                      "raw": "1",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 68
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 69
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 68
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 69
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 61
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 69
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 61
+                },
+                "end": {
+                  "row": 1,
+                  "col": 69
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 61
+              },
+              "end": {
+                "row": 1,
+                "col": 69
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 74
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "create trigger if not exists 'a''b' after insert on t begin select 1; end",
+    "ast": [
+      {
+        "kind": "createTrigger",
+        "ifNotExists": true,
+        "name": {
+          "parts": [
+            "a'b"
+          ],
+          "quotes": [
+            "'"
+          ]
+        },
+        "timing": "after",
+        "event": {
+          "kind": "insert"
+        },
+        "table": {
+          "parts": [
+            "t"
+          ]
+        },
+        "body": [
+          {
+            "kind": "select",
+            "query": {
+              "kind": "query",
+              "body": {
+                "kind": "select",
+                "items": [
+                  {
+                    "kind": "expr",
+                    "expr": {
+                      "kind": "number",
+                      "raw": "1",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 67
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 68
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 67
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 68
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 60
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 68
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 60
+                },
+                "end": {
+                  "row": 1,
+                  "col": 68
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 60
+              },
+              "end": {
+                "row": 1,
+                "col": 68
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 73
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "create trigger if not exists \"1x\" after insert on t begin select 1; end",
+    "ast": [
+      {
+        "kind": "createTrigger",
+        "ifNotExists": true,
+        "name": {
+          "parts": [
+            "1x"
+          ],
+          "quotes": [
+            "\""
+          ]
+        },
+        "timing": "after",
+        "event": {
+          "kind": "insert"
+        },
+        "table": {
+          "parts": [
+            "t"
+          ]
+        },
+        "body": [
+          {
+            "kind": "select",
+            "query": {
+              "kind": "query",
+              "body": {
+                "kind": "select",
+                "items": [
+                  {
+                    "kind": "expr",
+                    "expr": {
+                      "kind": "number",
+                      "raw": "1",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 65
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 66
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 65
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 66
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 58
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 66
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 58
+                },
+                "end": {
+                  "row": 1,
+                  "col": 66
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 58
+              },
+              "end": {
+                "row": 1,
+                "col": 66
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 71
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "create trigger if not exists _1 after insert on t begin select 1; end",
+    "ast": [
+      {
+        "kind": "createTrigger",
+        "ifNotExists": true,
+        "name": {
+          "parts": [
+            "_1"
+          ]
+        },
+        "timing": "after",
+        "event": {
+          "kind": "insert"
+        },
+        "table": {
+          "parts": [
+            "t"
+          ]
+        },
+        "body": [
+          {
+            "kind": "select",
+            "query": {
+              "kind": "query",
+              "body": {
+                "kind": "select",
+                "items": [
+                  {
+                    "kind": "expr",
+                    "expr": {
+                      "kind": "number",
+                      "raw": "1",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 63
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 64
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 63
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 64
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 56
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 64
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 56
+                },
+                "end": {
+                  "row": 1,
+                  "col": 64
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 56
+              },
+              "end": {
+                "row": 1,
+                "col": 64
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 69
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "create trigger if not exists x_1 after insert on t begin select 1; end",
+    "ast": [
+      {
+        "kind": "createTrigger",
+        "ifNotExists": true,
+        "name": {
+          "parts": [
+            "x_1"
+          ]
+        },
+        "timing": "after",
+        "event": {
+          "kind": "insert"
+        },
+        "table": {
+          "parts": [
+            "t"
+          ]
+        },
+        "body": [
+          {
+            "kind": "select",
+            "query": {
+              "kind": "query",
+              "body": {
+                "kind": "select",
+                "items": [
+                  {
+                    "kind": "expr",
+                    "expr": {
+                      "kind": "number",
+                      "raw": "1",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 64
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 65
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 64
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 65
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 57
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 65
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 57
+                },
+                "end": {
+                  "row": 1,
+                  "col": 65
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 57
+              },
+              "end": {
+                "row": 1,
+                "col": 65
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 70
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "create trigger abort.z after insert on t begin select 1; end",
     "ast": [
       {

@@ -420,7 +420,8 @@ export const buildDml = (kit: DmlKit): Dml => {
       expectWord(ctx, "exists");
       ifNotExists = true;
     }
-    const name = fullname(ctx, "head", "a trigger name");
+    // After IF NOT EXISTS the name is an `nm` (IF is a name there); right after TRIGGER it is not (`head`).
+    const name = fullname(ctx, ifNotExists ? "column" : "head", "a trigger name");
     let timing: CreateTrigger["timing"];
     if (eatWord(ctx, "before")) timing = "before";
     else if (eatWord(ctx, "after")) timing = "after";

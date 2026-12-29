@@ -16198,6 +16198,45 @@
     "ast": null
   },
   {
+    "source": "create trigger if not exists order after insert on t begin select 1; end",
+    "errors": [
+      {
+        "message": "Expected a trigger name but found \"order\" (1:29)",
+        "end": {
+          "row": 1,
+          "col": 34
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger if not exists returning after insert on t begin select 1; end",
+    "errors": [
+      {
+        "message": "Expected a trigger name but found \"returning\" (1:29)",
+        "end": {
+          "row": 1,
+          "col": 38
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger if not exists Order after insert on t begin select 1; end",
+    "errors": [
+      {
+        "message": "Expected a trigger name but found \"order\" (1:29)",
+        "end": {
+          "row": 1,
+          "col": 34
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
     "source": "create trigger order.z after insert on t begin select 1; end",
     "errors": [
       {

@@ -9,7 +9,7 @@
 // one, CREATE TRIGGER or DROP TRIGGER) on the fixture tables: t(a, b, c),
 // u(id INTEGER PRIMARY KEY, a, b UNIQUE), log(x), the view v, aux.at(x) and the
 // FTS5 table ft; a trigger takes a free name (`z`, `z2`) unless it collides on
-// purpose. acceptance.test.ts holds every row to that. The sweep behind them
+// purpose. acceptance.test.ts holds every DML and trigger row to one statement. The sweep behind them
 // (each form, each optional word, each check with a valid follower, a bad
 // follower and the end, the upsert's ON against a join's, the trigger body's
 // restrictions, and the name probes below) was run on both engines before the
@@ -689,6 +689,7 @@ const SLOTS: [string, string, keyof typeof REFUSED][] = [
   ["returning alias", "delete from t returning a W", "alias"],
   ["returning AS alias", "delete from t returning a as W", "column"],
   ["trigger", "create trigger W after insert on t begin select 1; end", "head"],
+  ["trigger if not exists", "create trigger if not exists W after insert on t begin select 1; end", "column"],
   ["trigger schema", "create trigger W.z after insert on t begin select 1; end", "head"],
   ["trigger table", "create trigger z after insert on W begin select 1; end", "column"],
   ["update of", "create trigger z after update of a, W on t begin select 1; end", "column"],

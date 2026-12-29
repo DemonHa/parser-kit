@@ -564,7 +564,8 @@ internals and grammar-authoring gotchas.
     function, INDEXED BY, USING and view or CTE columns read `column`, `t.*`
     reads `qualifier`, a view name `head`. Every other DDL slot reads
     `column`, `type`, `collation` or `expr`. L6 added no position: every DML
-    and trigger slot reads `column` but a trigger's name (`head`) and
+    and trigger slot reads `column` but a trigger's name (`head`; after IF NOT
+    EXISTS `column`, as a view's) and
     RETURNING's bare alias (`alias`), probed with all 147 keywords on both
     engines. Later slices add positions to
     `POSITIONS` in `oracle.test.ts`; a position not yet recorded quotes on the

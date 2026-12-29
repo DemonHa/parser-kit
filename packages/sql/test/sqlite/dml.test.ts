@@ -189,6 +189,12 @@ describe("the SQLite trigger grammar", () => {
     expect(tree("create trigger z instead of insert on v begin select 1; end")).toMatchObject({ timing: "instead of" });
     // oracle: trigger: no timing
     expect((parse("create trigger z insert on t begin select 1; end") as CreateTrigger).timing).toBeUndefined();
+    // After IF NOT EXISTS the name is an `nm`: IF is a name there, as in CREATE VIEW.
+    // oracle: dml name probe: trigger if not exists, if
+    expect(tree("create trigger if not exists if after insert on t begin select 1; end")).toMatchObject({
+      ifNotExists: true,
+      name: { parts: ["if"] },
+    });
     // oracle: drop trigger: IF EXISTS and a schema
     expect(tree("drop trigger if exists main.z")).toMatchObject({ kind: "dropTrigger", ifExists: true });
   });

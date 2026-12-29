@@ -57011,6 +57011,267 @@
   },
   {
     "kind": "stmt",
+    "sql": "create trigger if not exists abort after insert on t begin select 1; end",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create trigger if not exists key after insert on t begin select 1; end",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create trigger if not exists replace after insert on t begin select 1; end",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create trigger if not exists temp after insert on t begin select 1; end",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create trigger if not exists order after insert on t begin select 1; end",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"order\": syntax error",
+      "offset": 29,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"order\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create trigger if not exists returning after insert on t begin select 1; end",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"returning\": syntax error",
+      "offset": 29,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"returning\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create trigger if not exists left after insert on t begin select 1; end",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create trigger if not exists over after insert on t begin select 1; end",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create trigger if not exists window after insert on t begin select 1; end",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create trigger if not exists end after insert on t begin select 1; end",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create trigger if not exists if after insert on t begin select 1; end",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create trigger if not exists instead after insert on t begin select 1; end",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create trigger if not exists row after insert on t begin select 1; end",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create trigger if not exists Order after insert on t begin select 1; end",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"Order\": syntax error",
+      "offset": 29,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"Order\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create trigger if not exists \"a\"\"b\" after insert on t begin select 1; end",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create trigger if not exists `a``b` after insert on t begin select 1; end",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create trigger if not exists [a\"b'c] after insert on t begin select 1; end",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create trigger if not exists 'a''b' after insert on t begin select 1; end",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create trigger if not exists \"1x\" after insert on t begin select 1; end",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create trigger if not exists _1 after insert on t begin select 1; end",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create trigger if not exists x_1 after insert on t begin select 1; end",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "create trigger abort.z after insert on t begin select 1; end",
     "3.55": {
       "status": "stopped",
