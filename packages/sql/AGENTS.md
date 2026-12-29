@@ -22,12 +22,11 @@ internals and grammar-authoring gotchas.
   through each dialect's `index.ts`. `lexer/comments.ts` sets parse-lexer
   comments aside and collects their spans for `format` (one sink for every
   dialect: a collection is synchronous and nests) and holds `skipBlockComment`,
-  the nested `/* … */` body PostgreSQL's comment reader wraps (each dialect
-  keeps its own reader, with its token type and unterminated message, because
-  a shared reader or a module of its own grew PostgreSQL's parse-only entry);
-  `lexer/quoted.ts` reads a
-  quoted body (doubled quotes, an optional continuation, croaking on a missing
-  close). `print/flat.ts` is the one-line layout fast path, `print/docs.ts` the
+  the nested `/* … */` body skipper PostgreSQL's lexer uses (each dialect
+  keeps its own comment reader around it, with its token type and unterminated
+  message, because a shared reader or a module of its own grew PostgreSQL's
+  parse-only entry); `lexer/quoted.ts` reads a quoted body (doubled quotes, an
+  optional continuation, croaking on a missing close). `print/flat.ts` is the one-line layout fast path, `print/docs.ts` the
   doc helpers (`commaList`, `parens`, `parenList`, `clause`, `words`,
   `firstText`, `lastText`, `firstChar`, `mayOpenWithParen`),
   `print/errors.ts` `NotPrintableError`, `print/registry.ts` the statement
