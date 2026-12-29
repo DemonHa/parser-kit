@@ -1018,7 +1018,6 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
     return { ...out, span: ctx.spanFrom(start) } as Select;
   };
 
-  /** An operand of a set operation: a SELECT or a parenthesised query. */
   /**
    * An operand: a SELECT, or a parenthesised query read under the same rules
    * (`statement`: inside a statement's own parentheses no operand takes its
@@ -1199,7 +1198,8 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
 
   /**
    * A query. `allowWith` lets it start with WITH (a statement's or a view's);
-   * `statement` marks a statement's own query, the only one whose
+   * `statement` marks a statement's own query (and the inside of its
+   * parenthesised operands, read under the same rules), the only one whose
    * parenthesised body ORDER BY may follow (156 elsewhere); `whole` marks a
    * whole query (not the inside of a parenthesised operand), where WITH TIES
    * is checked.

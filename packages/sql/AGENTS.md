@@ -739,68 +739,67 @@ internals and grammar-authoring gotchas.
     DROP INDEX come with scripts (T6). A subquery in DEFAULT or CHECK parses
     (1046 is the servers' check).
   - `select.ts`: queries and views (T5a), as `queryRules(deps)` closing over
-    one grammar instance (grammar.ts passes its expression, condition,
-    ORDER BY, window and select-item readers, and hooks the four subquery
-    forms into its layers: `(query)`, `EXISTS`, `[NOT] IN (query)` and
-    `op ALL | ANY | SOME (query)`). A query is its body node (SELECT, a set
-    operation, a parenthesised query) with WITH, ORDER BY, OFFSET and FETCH
-    on the outermost one. What both servers answered, each a row of
-    `test/sqlserver/select-rows.ts`: TOP takes a bare number token or
-    `( expr )` (a subquery too), PERCENT, and WITH TIES only with ORDER BY;
-    `@v = x` and the compound assignments stand only in a statement's own
-    query (and a view's, where the servers report the variable undeclared),
-    every item or none (141), never with INTO (194) or in a set operation,
-    and with ORDER BY only when it has FROM (156);
-    INTO stands only in a statement's own query, in any set operand, `ON`
-    a filegroup name or string; FROM names have up to four parts (a local
-    temp name ≤ 116 characters, 193), a table alias is a name (never a
-    string), and `loop`, `hash`, `remote`, `apply`, `window` and `offset`
-    are bare aliases (a join hint needs its join word: `t x LOOP JOIN` is
-    102); hints are `WITH (…)` (commas or blanks, known words only: 321) or
-    the legacy `(hint)` of one known word and its `)`, before or after the
-    alias (INDEX needs WITH: 1018), and `t (…)` holding anything else, a
+    one grammar instance (grammar.ts passes its expression, condition, ORDER
+    BY, window and select-item readers, and hooks the four subquery forms into
+    its layers: `(query)`, `EXISTS`, `[NOT] IN (query)` and `op ALL | ANY |
+    SOME (query)`). A query is its body node (SELECT, a set operation, a
+    parenthesised query) with WITH, ORDER BY, OFFSET and FETCH on the
+    outermost one. What both servers answered, each a row of
+    `test/sqlserver/select-rows.ts`: TOP takes a bare number token or `( expr
+    )` (a subquery too), PERCENT, and WITH TIES only with ORDER BY; `@v = x`
+    and the compound assignments stand only in a statement's own query (and a
+    view's, where the servers report the variable undeclared), every item or
+    none (141), never with INTO (194) or in a set operation, and with ORDER BY
+    only when it has FROM (156); INTO stands only in a statement's own query,
+    in any set operand, `ON` a filegroup name or string; FROM names have up to
+    four parts (a local temp name ≤ 116 characters, 193), a table alias is a
+    name (never a string), and `loop`, `hash`, `remote`, `apply`, `window` and
+    `offset` are bare aliases (a join hint needs its join word: `t x LOOP
+    JOIN` is 102); hints are `WITH (…)` (commas or blanks, known words only:
+    321) or the legacy `(hint)` of one known word and its `)`, before or after
+    the alias (INDEX needs WITH: 1018), and `t (…)` holding anything else, a
     second hint word included (`t (nolock, holdlock)`, where the reserved
-    HOLDLOCK alone is read as a column), is a table-valued function call; a derived table and VALUES need an alias;
-    a function has at most three parts (4122) and takes DEFAULT; joins wait
-    for their ON on an explicit stack, CROSS takes no hint and no ON;
-    `(t)` alone is 102; a CROSS JOIN's or APPLY's right side is one
-    source, so the printer parenthesises a join there; GROUP BY takes
-    expressions, `()`, ROLLUP / CUBE (expressions and `(lists)` of them),
-    GROUPING SETS (expressions, ROLLUP, CUBE, `()`, and `(lists)` of
-    expressions, ROLLUP and CUBE; not nested) and the legacy WITH ROLLUP /
-    CUBE, and a call named ROLLUP or CUBE inside a GROUP BY expression is
-    102 (`groupExpression`); the WINDOW clause (2022) is read
+    HOLDLOCK alone is read as a column), is a table-valued function call; a
+    derived table and VALUES need an alias; a function has at most three parts
+    (4122) and takes DEFAULT; joins wait for their ON on an explicit stack,
+    CROSS takes no hint and no ON; `(t)` alone is 102; a CROSS JOIN's or
+    APPLY's right side is one source, so the printer parenthesises a join
+    there; GROUP BY takes expressions, `()`, ROLLUP / CUBE (expressions and
+    `(lists)` of them), GROUPING SETS (expressions, ROLLUP, CUBE, `()`, and
+    `(lists)` of expressions, ROLLUP and CUBE; not nested) and the legacy WITH
+    ROLLUP / CUBE, and a call named ROLLUP or CUBE inside a GROUP BY
+    expression is 102 (`groupExpression`); the WINDOW clause (2022) is read
     where `window name AS (` follows, and takes a name alone and a frame
     without ORDER BY; INTERSECT binds tighter than UNION and EXCEPT
     (left-associative), ALL follows UNION only (324); in a statement's own
     query ORDER BY ends the whole query only (156 before a set operator or
-    inside a parenthesised operand), while in a subquery, CTE, derived
-    table or view an operand takes its own ORDER BY / OFFSET / FETCH, bare
-    or parenthesised, the last operand's too (the servers apply a trailing
-    ORDER BY / OFFSET there to the last operand, not the set operation, so
-    a set operation in a subquery has no whole-query ORDER BY, and one
-    whose last operand is parenthesised takes none after it: 156); OFFSET needs ORDER BY,
-    FETCH needs OFFSET (153), TOP and OFFSET don't mix (10741); WITH stands
-    at a statement's or view's start only, never in a subquery or CTE; a
-    view's name has at most two parts (166), isn't a temp name (4103), and
-    its options are SCHEMABINDING, ENCRYPTION and VIEW_METADATA (195). `((`
-    is decided before reading, by what follows the `)` matching the inner
-    `(`, looked up in a per-parse parenthesis match table (`afterMatch`, a
-    WeakMap keyed by the parse context, filled by one linear scan): in an
-    expression, a set operator there makes the outer `(` a subquery; in
-    FROM, a `(` holds a query when SELECT follows it, or when its inner `(`
-    holds one and a set operator or the outer `)` follows that (decided
-    from the innermost of a run outward, once each: `opensQuery`), and
-    otherwise a parenthesised join (`((t JOIN u ON 1 = 1))`); ORDER BY after
-    a parenthesised query body stands only in a statement's own query (156
-    in a subquery, CTE, derived table or view), while ORDER BY inside one
-    is the reverse: refused in a statement's own query at any depth, a
-    parenthesised set operand's own included (156),
-    taken in a view, a derived table or a subquery, and WITH TIES is held to the
-    ORDER BY of the whole query it ends, through its parentheses; `IN ((SELECT …))` is a subquery (the servers give no
-    512 for a multi-row one), `IN ((SELECT 1), 2)` a list. Index ids and
-    names stay apart in hints (`INDEX(1)` against `INDEX([1])`). The forms
-    T5b adds croak "… not supported yet" where they start (below).
+    inside a parenthesised operand), while in a subquery, CTE, derived table
+    or view an operand takes its own ORDER BY / OFFSET / FETCH, bare or
+    parenthesised, the last operand's too (the servers apply a trailing ORDER
+    BY / OFFSET there to the last operand, not the set operation, so a set
+    operation in a subquery has no whole-query ORDER BY, and one whose last
+    operand is parenthesised takes none after it: 156); OFFSET needs ORDER BY,
+    FETCH needs OFFSET (153), TOP and OFFSET don't mix (10741); WITH stands at
+    a statement's or view's start only, never in a subquery or CTE; a view's
+    name has at most two parts (166), isn't a temp name (4103), and its
+    options are SCHEMABINDING, ENCRYPTION and VIEW_METADATA (195). `((` is
+    decided before reading, by what follows the `)` matching the inner `(`,
+    looked up in a per-parse parenthesis match table (`afterMatch`, a WeakMap
+    keyed by the parse context, filled by one linear scan): in an expression,
+    a set operator there makes the outer `(` a subquery; in FROM, a `(` holds
+    a query when SELECT follows it, or when its inner `(` holds one and a set
+    operator or the outer `)` follows that (decided from the innermost of a
+    run outward, once each: `opensQuery`), and otherwise a parenthesised join
+    (`((t JOIN u ON 1 = 1))`); ORDER BY after a parenthesised query body
+    stands only in a statement's own query (156 in a subquery, CTE, derived
+    table or view), while ORDER BY inside one is the reverse: refused in a
+    statement's own query at any depth, a parenthesised set operand's own
+    included (156), taken in a view, a derived table or a subquery, and WITH
+    TIES is held to the ORDER BY of the whole query it ends, through its
+    parentheses; `IN ((SELECT …))` is a subquery (the servers give no 512 for
+    a multi-row one), `IN ((SELECT 1), 2)` a list. Index ids and names stay
+    apart in hints (`INDEX(1)` against `INDEX([1])`). The forms T5b adds croak
+    "… not supported yet" where they start (below).
   - **Notes for T5b** (the rest of the dialect plan's §2.3, a fresh session
     after T5a): PIVOT / UNPIVOT, TABLESAMPLE and FOR SYSTEM_TIME croak after
     a FROM item (`joinChain`), OPENJSON / OPENROWSET / OPENQUERY /
