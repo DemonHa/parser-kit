@@ -22,7 +22,7 @@ import type { DmlStmt } from "./dml";
 import type { Expr } from "./grammar";
 import type { MysqlTokenType } from "./lexer";
 import { rawName } from "./lexer";
-import { type Query, startsQuery } from "./select";
+import { type Query, startsQuery, tableBeforeParen as tableBefore } from "./select";
 import type { SessionStmt } from "./session";
 import {
   type Ctx,
@@ -861,9 +861,8 @@ export const tableRules = (base: TableBase): TableRules => {
   const { expr, bitExpr } = base;
   /** Whether a function token stands at the cursor: no name where `(` follows it (`KEY count(a)`). */
   const functionToken = (ctx: Ctx): boolean => functionTokenAt(ctx, base.functionSymbol);
-  /** A table name that `(` may follow: no function token. */
-  const tableBeforeParen = (ctx: Ctx): string[] =>
-    functionToken(ctx) ? expected(ctx, "a table name") : readTableName(ctx);
+  /** A table name that `(` may follow: no function token (`select.ts`'s helper). */
+  const tableBeforeParen = (ctx: Ctx): string[] => tableBefore(ctx, base.functionSymbol);
 
   /** `( expr )`. */
   const parenExpr = (ctx: Ctx): Expr => {

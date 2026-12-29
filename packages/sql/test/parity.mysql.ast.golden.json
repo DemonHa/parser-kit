@@ -4093,6 +4093,60 @@
     ]
   },
   {
+    "source": "INTERVAL(t.limit, 1)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "INTERVAL"
+        ],
+        "args": [
+          {
+            "kind": "name",
+            "parts": [
+              "t",
+              "limit"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 9
+              },
+              "end": {
+                "row": 1,
+                "col": 16
+              }
+            }
+          },
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 18
+              },
+              "end": {
+                "row": 1,
+                "col": 19
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 20
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "ADDDATE('2020-01-01', INTERVAL (1) DAY)",
     "ast": [
       {

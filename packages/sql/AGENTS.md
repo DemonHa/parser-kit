@@ -165,11 +165,13 @@ internals and grammar-authoring gotchas.
     MySQL's lexer reads as one token folds (DESCRIBE is EXPLAIN, SCHEMA is
     DATABASE, SCHEMAS is DATABASES, FIELDS is COLUMNS, CHAR SET is CHARACTER
     SET), and CHARSET folds to CHARACTER SET, as in M5's and M6a's statements.
-    SET's bare variable name follows the name rule less GLOBAL, LOCAL,
-    SESSION, PERSIST, PERSIST_ONLY and NAMES (and PASSWORD first, which leads
-    SET PASSWORD); GLOBAL, SESSION and LOCAL are never the first of two parts,
-    backticked or not; PERSIST and PERSIST_ONLY not as the keyword (`SET persist .x`), though a backticked one or one touching its dot is a part (`SET persist.x`). EXPLAIN reads a table (DESCRIBE's form) unless an option
-    or a reserved statement word follows it: `EXPLAIN do` and `EXPLAIN format`
+    SET's bare variable name follows the name rule less GLOBAL, LOCAL, SESSION,
+    PERSIST, PERSIST_ONLY and NAMES (and PASSWORD first, which leads SET
+    PASSWORD); GLOBAL, SESSION and LOCAL are never the first of two parts,
+    backticked or not; PERSIST and PERSIST_ONLY not as the keyword (`SET
+    persist .x`), though a backticked one or one touching its dot is a part
+    (`SET persist.x`). EXPLAIN reads a table (DESCRIBE's form) unless an
+    option or a reserved statement word follows it: `EXPLAIN do` and `EXPLAIN format`
     name tables. SET PASSWORD, ROLE, DEFAULT ROLE and RESOURCE GROUP, and DROP
     other than DROP PREPARE, wait for M7. A user (SHOW GRANTS FOR, SHOW CREATE
     USER) is `CURRENT_USER [()]` or a name or string, `string` keeping which,

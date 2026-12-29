@@ -316,12 +316,6 @@ export const RESERVED_CALLS: ReadonlySet<string> = new Set([
 export const CALL_FALLBACK: ReadonlySet<string> = new Set(["adddate", "interval", "subdate", "substr", "substring"]);
 
 /**
- * Keyword calls with a fixed number of arguments, unquoted: MySQL's grammar
- * reads them by name and refuses another count (`IF(1, 2)` is a syntax error),
- * found by sending each to both servers with 0 to 4 arguments. A quoted name
- * is a stored function, with any count.
- */
-/**
  * The non-reserved keywords, in both versions' lists, that MySQL calls: a keyword is never MySQL's
  * IDENT_sys, so it names no stored function, and one-part and unquoted it is a call only where
  * MySQL has a form for it. Found by sending every keyword to both servers as `SELECT 0, <kw>(…) AS
@@ -383,6 +377,12 @@ const arityOf = (name: string): readonly [number, number] | undefined => {
   return CALL_ARITY[word.startsWith("sql_tsi_") ? word.slice("sql_tsi_".length) : word];
 };
 
+/**
+ * Keyword calls with a fixed number of arguments, unquoted: MySQL's grammar
+ * reads them by name and refuses another count (`IF(1, 2)` is a syntax error),
+ * found by sending each to both servers with 0 to 4 arguments. A quoted name
+ * is a stored function, with any count.
+ */
 export const CALL_ARITY: Readonly<Record<string, readonly [number, number]>> = {
   ascii: [1, 1],
   charset: [1, 1],
@@ -1321,7 +1321,8 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
         depth--;
       } else if (depth === 0) {
         if (isPunc(tok, ",")) return true;
-        if (continuesQuery(tok)) return false;
+        // A query word after a dot is a name part (`INTERVAL(t.limit, 1)`).
+        if (continuesQuery(tok) && !isPunc(ctx.peekAhead(i - 1), ".")) return false;
       }
     }
   };

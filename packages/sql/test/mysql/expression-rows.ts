@@ -114,6 +114,7 @@ export const HAND_ROWS: ExprRow[] = [
   ok("INTERVAL ((SELECT 1) UNION SELECT 2) DAY + 1", "interval: a set operation in the parenthesis is the value"),
   ok("INTERVAL (CONCAT(1, 2)) DAY + 1", "interval: a nested call's comma isn't the function's"),
   ok("INTERVAL(INTERVAL(1, 2), 3)", "interval: the function nests"),
+  ok("INTERVAL(t.limit, 1)", "interval: a keyword after a dot is no query word"),
   ok("ADDDATE('2020-01-01', INTERVAL (1) DAY)", "interval: ADDDATE with a parenthesised value"),
   no("INTERVAL(1, )", "interval: no empty argument"),
 

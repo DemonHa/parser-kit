@@ -2417,6 +2417,25 @@
   },
   {
     "kind": "expr",
+    "sql": "SELECT 0, INTERVAL(t.limit, 1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? , INTERVAL ( `t` . `limit` , ? ) AS `v`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? , INTERVAL ( `t` . `limit` , ? ) AS `v`"
+      }
+    }
+  },
+  {
+    "kind": "expr",
     "sql": "SELECT 0, ADDDATE('2020-01-01', INTERVAL (1) DAY) AS v",
     "modes": [
       "DEFAULT"

@@ -207,6 +207,10 @@ describe("INTERVAL", () => {
     expect(tree("INTERVAL ((SELECT 1) UNION SELECT 2) DAY + 1")).toMatchObject({
       left: { kind: "interval", value: { kind: "subquery" } },
     });
+    // A query word after a dot is a name part, not a query (`t.limit`).
+    // oracle: interval: a keyword after a dot is no query word
+    expect(tree("INTERVAL(t.limit, 1)")).toEqual(call(name("t", "limit"), n("1")));
+    expect(tree("1 + INTERVAL(t.union, 2)")).toEqual(bin("+", n("1"), call(name("t", "union"), n("2"))));
     // One argument is the value's parenthesis: the unit must follow.
     fails("INTERVAL(1)", /Expected an interval unit/);
     fails("INTERVAL(1, )", /Expected an expression but found "\)"/);
