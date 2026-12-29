@@ -1,9 +1,10 @@
 // The SQLite 3.55 expression grammar (3.39 accepted too: what either engine
-// accepts parses), and the statement roots (`statement`, `statements`) over
-// the DDL rules of tables.ts, the query rules of select.ts (L5) and the session
-// statements of session.ts (L7), which raise each statement's pending checks
-// before the next statement is read.
-// Unexported until the dialect ships.
+// accepts parses), and the roots over the DDL rules of tables.ts, the query
+// rules of select.ts, the session statements of session.ts and the DML of
+// dml.ts: `statement`, `statements` (`sqlite.parse`), `statementsDiagnosis`
+// (`sqlite.diagnose`, recovering per statement) and `script`
+// (`sqlite.parseScript`), which raise each statement's pending checks before
+// the next statement is read. Public only through `@parser-kit/sql/sqlite`.
 //
 // SQLite's own grammar (`parse.y`, an LALR grammar) gives expressions a flat
 // precedence table (`%left`, `%right`), so this is one precedence-climbing
@@ -56,7 +57,7 @@ import {
 import type { DotCommand } from "./script";
 import { buildQueries, type Over, type Query, startsQuery } from "./select";
 import { buildSession, SESSION_WORDS, type SessionStmt } from "./session";
-import { buildStatements, type Stmt } from "./tables";
+import { buildStatements, type TableStmt } from "./tables";
 import {
   type Ctx,
   eatPunc,
@@ -174,7 +175,7 @@ export type Expr =
 export type ExprKind = Expr["kind"];
 
 /** Every statement the grammar reads: the DDL and queries (tables.ts), the session statements (session.ts) and the DML and triggers (dml.ts). */
-export type Statement = Stmt | SessionStmt | DmlStmt;
+export type Stmt = TableStmt | SessionStmt | DmlStmt;
 
 // --- binding powers ---
 
@@ -343,9 +344,9 @@ export interface SqliteGrammar {
   /** The expression rule itself, for statement rules built on it; its pending checks are the root's to raise. */
   expr: Rule<Expr, SqliteTokenType>;
   /** One statement, an optional `;`, and the end of input. */
-  statement: Grammar<Statement, SqliteTokenType>;
+  statement: Grammar<Stmt, SqliteTokenType>;
   /** Statements separated by `;`; empty statements are skipped. Each statement's checks are raised before the next is read. */
-  statements: Grammar<Statement[], SqliteTokenType>;
+  statements: Grammar<Stmt[], SqliteTokenType>;
   /**
    * A sqlite3 CLI script: `statements`, with the CLI's dot-command lines as
    * items of their own and its `#` lines as comments (script.ts). A diagnosis
@@ -353,10 +354,18 @@ export interface SqliteGrammar {
    * end as `sqlite3_complete` finds it (for a trigger, the `;` after its END).
    */
   script: Grammar<ScriptItem[], SqliteTokenType>;
+  /**
+   * `statements` for a diagnosis (`sqlite.diagnose`): it reports one error per
+   * failed statement and resumes after the statement's end as
+   * `sqlite3_complete` finds it (for a trigger, the `;` after its END), as
+   * `script` does, with no CLI lines. Its lexer reads the whole input first,
+   * so `statements` stays the one `parse` uses.
+   */
+  statementsDiagnosis: Grammar<Stmt[], SqliteTokenType>;
 }
 
 /** What a script holds, in source order: statements and CLI dot-commands. */
-export type ScriptItem = Statement | DotCommand;
+export type ScriptItem = Stmt | DotCommand;
 
 let built: SqliteGrammar | undefined;
 
@@ -902,7 +911,7 @@ const buildGrammar = (): SqliteGrammar => {
   });
 
   /** The statement dispatch: a session word to session.ts, INSERT / REPLACE / UPDATE / DELETE (also after WITH) to dml.ts (L6), SELECT, VALUES or WITH to select.ts (L5), the rest to the DDL rules. */
-  const dispatch = (ctx: Ctx): Statement => {
+  const dispatch = (ctx: Ctx): Stmt => {
     const tok = ctx.peek();
     if (tok !== null && tok.type === "ident" && SESSION_WORDS.has(tok.value)) return session.statement(ctx);
     if (tok !== null && tok.type === "ident" && DML_WORDS.has(tok.value)) return dml.statement(ctx);
@@ -923,14 +932,14 @@ const buildGrammar = (): SqliteGrammar => {
   const session = buildSession({ expr: (ctx) => climb(ctx, 0), statement: dispatch });
 
   /** One statement and what may follow it: `;` or the end of input, inside its own pending checks. */
-  const oneStatement = (ctx: Ctx): Statement =>
+  const oneStatement = (ctx: Ctx): Stmt =>
     withPendingChecks(ctx, () => {
       const stmt = dispatch(ctx);
       if (!ctx.eof() && !isPunc(ctx.peek(), ";")) return expected(ctx, "the end of the statement");
       return stmt;
     });
 
-  const statementRoot = (parse: (ctx: Ctx) => Statement | Statement[], what: string) =>
+  const statementRoot = (parse: (ctx: Ctx) => Stmt | Stmt[], what: string) =>
     defineGrammar<SqliteTokenType, Rule<never, SqliteTokenType>>({
       lexer: lexers.parseLexer,
       root: makeRule<never, SqliteTokenType>({
@@ -947,18 +956,19 @@ const buildGrammar = (): SqliteGrammar => {
     eatPunc(ctx, ";");
     if (!ctx.eof()) return expected(ctx, "the end of input");
     return stmt;
-  }, "a statement") as unknown as Grammar<Statement, SqliteTokenType>;
+  }, "a statement") as unknown as Grammar<Stmt, SqliteTokenType>;
 
   const statements = statementRoot((ctx) => {
-    const out: Statement[] = [];
+    const out: Stmt[] = [];
     for (;;) {
       while (eatPunc(ctx, ";"));
       if (ctx.eof()) return out;
       out.push(oneStatement(ctx));
     }
-  }, "statements") as unknown as Grammar<Statement[], SqliteTokenType>;
+  }, "statements") as unknown as Grammar<Stmt[], SqliteTokenType>;
 
-  // After an error in a statement that started at `start`, the reading
+  // After an error in a statement that started at `start` (in `script` or
+  // `statementsDiagnosis`), the reading
   // resumes right after the first `;` token at or after the token the error
   // is reported at (never one before the statement's start) that ends a
   // statement as `sqlite3_complete` does (for a trigger, the `;` after its
@@ -995,6 +1005,32 @@ const buildGrammar = (): SqliteGrammar => {
       }
     }
   };
+
+  const statementsDiagnosis = defineGrammar<SqliteTokenType, Rule<never, SqliteTokenType>>({
+    lexer: lexers.recoveringParseLexer,
+    root: makeRule<never, SqliteTokenType>({
+      parse: (ctx) => {
+        const out: Stmt[] = [];
+        for (;;) {
+          let start: number | undefined;
+          try {
+            while (eatPunc(ctx, ";"));
+            const first = ctx.peek();
+            if (first === null) return out as never;
+            start = offsetOf(first, first.position.start);
+            out.push(oneStatement(ctx));
+          } catch (error) {
+            if (!(error instanceof ParseError) || !ctx.report(error)) throw error;
+            skipStatement(ctx, start, error);
+          }
+        }
+      },
+      first: () => [],
+      expected: () => "statements",
+    }),
+    errorReporting: { propagateLexerErrors: true },
+    strictDelimited: true,
+  }) as unknown as Grammar<Stmt[], SqliteTokenType>;
 
   const script = defineGrammar<SqliteTokenType, Rule<never, SqliteTokenType>>({
     lexer: lexers.scriptParseLexer,
@@ -1040,5 +1076,5 @@ const buildGrammar = (): SqliteGrammar => {
     strictDelimited: true,
   }) as unknown as Grammar<ScriptItem[], SqliteTokenType>;
 
-  return { expression, expr, statement, statements, script };
+  return { expression, expr, statement, statements, script, statementsDiagnosis };
 };

@@ -257,6 +257,12 @@ export const scanScript = (text: string): ScriptScan => {
   return { lines, ends, breaks };
 };
 
+/**
+ * Where `sqlite3_complete`'s machine ends statements in `text`, read as SQL
+ * alone (no CLI lines): the scan `sqlite.diagnose` resumes by.
+ */
+export const statementEnds = (text: string): ScriptScan => ({ lines: [], ends: scan(text, false).ends, breaks: [] });
+
 /** A CLI dot-command in a script, kept as written: SQLite never sees it. */
 export interface DotCommand {
   kind: "dotCommand";

@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { NotPrintableError } from "../../src/shared/print/errors";
 import { createSqliteGrammar } from "../../src/sqlite/grammar";
 import { createSqlitePrinter } from "../../src/sqlite/print";
-import type { AlterAction, ColumnConstraint, Stmt, StmtKind, TableConstraint } from "../../src/sqlite/tables";
+import type { AlterAction, ColumnConstraint, TableConstraint, TableStmt, TableStmtKind } from "../../src/sqlite/tables";
 import { familyGolden, idempotent, parsesBack, printedCoverage, WIDTHS } from "../harness/round-trip";
 import { sqliteStatements } from "../sqlite-adapter";
 import { PRINTER_CASES, STATEMENTS } from "./tables-corpus";
@@ -17,7 +17,7 @@ import { PRINTER_CASES, STATEMENTS } from "./tables-corpus";
 /** The query statements L5 added, which query-print.test.ts holds, and L6's DROP TRIGGER, which dml-print.test.ts holds. */
 type QueryStmtKind = "select" | "createView" | "dropView" | "createTableAs" | "dropTrigger";
 /** Every DDL variant; the type checker keeps each list complete. */
-const STMT_KINDS: Record<Exclude<StmtKind, QueryStmtKind>, true> = {
+const STMT_KINDS: Record<Exclude<TableStmtKind, QueryStmtKind>, true> = {
   createTable: true,
   createIndex: true,
   createVirtualTable: true,
@@ -69,8 +69,8 @@ const KINDS = [
 
 const d = sqliteStatements();
 const cases = STATEMENTS.flatMap((source) => d.parse(source).map((stmt) => ({ source, stmt })));
-const parse = (text: string): Stmt => createSqliteGrammar().statement.parse(text) as Stmt;
-const print = (s: Stmt, width?: number): string => createSqlitePrinter().stmt(s, { width });
+const parse = (text: string): TableStmt => createSqliteGrammar().statement.parse(text) as TableStmt;
+const print = (s: TableStmt, width?: number): string => createSqlitePrinter().stmt(s, { width });
 
 /** Every node kind in a tree. */
 const kindsIn = (value: unknown, out = new Set<string>()): Set<string> => {
@@ -145,19 +145,19 @@ describe("the SQLite DDL printer", () => {
   });
 
   it("parenthesises a built DEFAULT that isn't a literal, a signed literal or a word", () => {
-    const stmt = parse("create table z(a default 1)") as Extract<Stmt, { kind: "createTable" }>;
-    const value = parse("create table z(a default (1 + 1))") as Extract<Stmt, { kind: "createTable" }>;
+    const stmt = parse("create table z(a default 1)") as Extract<TableStmt, { kind: "createTable" }>;
+    const value = parse("create table z(a default (1 + 1))") as Extract<TableStmt, { kind: "createTable" }>;
     const built = {
       ...stmt,
       columns: [{ ...stmt.columns[0]!, constraints: [{ ...value.columns[0]!.constraints[0]!, parens: undefined }] }],
-    } as Stmt;
+    } as TableStmt;
     expect(print(built)).toBe("CREATE TABLE z (a DEFAULT (1 + 1))");
   });
 
   it("refuses to print a tree no text reads back as", () => {
-    const stmt = parse("create table z(a int, check (1)), strict") as Extract<Stmt, { kind: "createTable" }>;
+    const stmt = parse("create table z(a int, check (1)), strict") as Extract<TableStmt, { kind: "createTable" }>;
     expect(stmt.optionsComma).toBe(true);
-    const throws = (s: object, what: string) => expect(() => print(s as Stmt), what).toThrow(NotPrintableError);
+    const throws = (s: object, what: string) => expect(() => print(s as TableStmt), what).toThrow(NotPrintableError);
     throws({ ...stmt, columns: [] }, "a table with no columns");
     throws(
       { ...stmt, constraints: [{ ...stmt.constraints[0]!, noComma: true }] },
@@ -167,7 +167,7 @@ describe("the SQLite DDL printer", () => {
   });
 
   it("quotes a type's last word where a bare GENERATED ALWAYS would join the generated column", () => {
-    const stmt = parse("create table z(b, a x generated always as (1))") as Extract<Stmt, { kind: "createTable" }>;
+    const stmt = parse("create table z(b, a x generated always as (1))") as Extract<TableStmt, { kind: "createTable" }>;
     const col = stmt.columns[1]!;
     expect(col.type?.words).toEqual(["x"]);
     const built = {
@@ -180,7 +180,7 @@ describe("the SQLite DDL printer", () => {
           constraints: [{ ...col.constraints[0]!, always: undefined }],
         },
       ],
-    } as Stmt;
+    } as TableStmt;
     expect(print(built)).toBe('CREATE TABLE z (b, a x generated "always" AS (1))');
   });
 });

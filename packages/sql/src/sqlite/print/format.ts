@@ -31,7 +31,7 @@
 // blank line is kept where the source had at least one between two units.
 import { createInputStream, type Position, type Span } from "@parser-kit/core";
 import { collectComments } from "../../shared/lexer/comments";
-import { createSqliteGrammar, type ScriptItem, type Statement } from "../grammar";
+import { createSqliteGrammar, type ScriptItem, type Stmt } from "../grammar";
 import { createSqliteLexer } from "../lexer";
 import { createSqlitePrinter, dotCommandText, type SqliteScriptPrintOptions } from "./index";
 
@@ -54,7 +54,7 @@ interface Unit {
 }
 
 /** The statement under any EXPLAIN. */
-const underExplain = (s: Statement): Statement => (s.kind === "explain" ? s.stmt : s);
+const underExplain = (s: Stmt): Stmt => (s.kind === "explain" ? s.stmt : s);
 
 /**
  * The ranges, in `text`, of a CREATE VIRTUAL TABLE's module arguments between

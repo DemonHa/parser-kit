@@ -354,3 +354,56 @@ describe("diagnoseScript (the script root's recovery)", () => {
     );
   });
 });
+
+// `statementsDiagnosis` is what `sqlite.diagnose` runs: `statements`, recovering
+// as the script root does (after the `;` that ends the failed statement as
+// `sqlite3_complete` ends one), with no CLI lines.
+const diagnoseStatements = (text: string) => {
+  const { ast, errors } = createSqliteGrammar().statementsDiagnosis.diagnose(text);
+  return { kinds: ast.map((stmt) => stmt.kind), errors: errors.map((error) => error.message) };
+};
+
+describe("statementsDiagnosis (sqlite.diagnose's recovery)", () => {
+  it("reports one error per failed statement and keeps the others", () => {
+    expect(diagnoseStatements("select 1; selec 2; select 3;")).toEqual({
+      kinds: ["select", "select"],
+      errors: ['Expected a statement but found "selec" (1:10)'],
+    });
+    expect(diagnoseStatements("select 1 from; select 2;")).toEqual({
+      kinds: ["select"],
+      errors: ['Expected a table name but found ";" (1:13)'],
+    });
+    expect(diagnoseStatements("selec 1; select 2; drop; select 3").errors).toHaveLength(2);
+  });
+
+  it("resumes after a trigger's END, not at a `;` in its body", () => {
+    expect(
+      diagnoseStatements("create trigger t after insert on x begin select 1 from; select 2; end; select 3;"),
+    ).toEqual({ kinds: ["select"], errors: ['Expected a table name but found ";" (1:54)'] });
+  });
+
+  it("resumes after a tokenizer error", () => {
+    expect(diagnoseStatements("select 1a; select 2")).toEqual({
+      kinds: ["select"],
+      errors: ['unrecognized token: "1a" (1:7)'],
+    });
+  });
+
+  it("ends the list at a failed last statement with no `;`", () => {
+    expect(diagnoseStatements("select 1; select 2 from")).toEqual({
+      kinds: ["select"],
+      errors: ["Expected a table name but found end of input (1:23)"],
+    });
+  });
+
+  it("reads a dot-command line as SQL, as SQLite would", () => {
+    expect(diagnoseStatements(".print x\nselect 1;").errors).toHaveLength(1);
+  });
+
+  it("gives `statements`' trees for valid input", () => {
+    const text = "create table t(a); insert into t values (1); select a from t;";
+    expect(stripSpans(createSqliteGrammar().statementsDiagnosis.diagnose(text))).toEqual(
+      stripSpans({ ast: createSqliteGrammar().statements.parse(text), errors: [] }),
+    );
+  });
+});

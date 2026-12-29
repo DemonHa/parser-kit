@@ -1,6 +1,6 @@
 ---
 name: parser-kit-sql
-description: "Parse, analyse, rewrite, print or format PostgreSQL or MySQL in JavaScript/TypeScript with @parser-kit/sql: SQL or whole psql, pg_dump, mysql client or mysqldump scripts to a typed, span-annotated AST, error recovery for editors, AST back to SQL, and a comment-keeping formatter. Use when the project depends on @parser-kit/sql or the user wants to adopt it for PostgreSQL or MySQL tooling (linters, migration checks, schema import, query rewriting, SQL editors), or is moving from node-sql-parser. PostgreSQL 17 and MySQL 8.4/8.0 only: SQLite, SQL Server and other dialects are not supported yet."
+description: "Parse, analyse, rewrite, print or format PostgreSQL, MySQL or SQLite in JavaScript/TypeScript with @parser-kit/sql: SQL or whole psql, pg_dump, mysql client, mysqldump or sqlite3 CLI (.dump) scripts to a typed, span-annotated AST, error recovery for editors, AST back to SQL, and a comment-keeping formatter. Use when the project depends on @parser-kit/sql or the user wants to adopt it for PostgreSQL, MySQL or SQLite tooling (linters, migration checks, schema import, query rewriting, SQL editors), or is moving from node-sql-parser. PostgreSQL 17, MySQL 8.4/8.0 and SQLite 3.55 (3.39+) only: SQL Server and other dialects are not supported yet."
 license: MIT
 metadata:
   package: "@parser-kit/sql"
@@ -9,7 +9,7 @@ metadata:
 
 # Using @parser-kit/sql
 
-A typed SQL parser built on `@parser-kit/core`. Its dialects are **PostgreSQL 17** and **MySQL 8.4** (since 0.5.0), with what 8.0 accepts, each on its own subpath. SQLite, T-SQL and the rest are not supported: don't use it for them. Everything below but the [MySQL](#mysql) section is PostgreSQL's, the closing Limits included (MySQL's limits are in its own section); MySQL's object has the same shape.
+A typed SQL parser built on `@parser-kit/core`. Its dialects are **PostgreSQL 17**, **MySQL 8.4** (since 0.5.0), with what 8.0 accepts, and **SQLite 3.55** (unreleased), with what 3.39 accepts, each on its own subpath. T-SQL and the rest are not supported: don't use it for them. Everything below but the [MySQL](#mysql) and [SQLite](#sqlite) sections is PostgreSQL's, the closing Limits included (MySQL's and SQLite's limits are in their own sections); their objects have the same shape.
 
 ## Read first
 
@@ -24,6 +24,8 @@ A typed SQL parser built on `@parser-kit/core`. Its dialects are **PostgreSQL 17
 | `@parser-kit/sql/postgres` | `postgres` (parse, print, format) and every AST type unqualified (`Stmt`, `Query`, `Expr`, `ScriptItem`, …), plus `StringifyOptions`, `StringifyScriptOptions`, `StringifyInput`, `StringifyScriptInput`, `FormatOptions`, `PostgresDialect`, `PostgresParser`, `PostgresTokenType`, `Diagnosis` and `NotPrintableError`. The usual choice. |
 | `@parser-kit/sql/mysql` (since 0.5.0) | `mysql` (parse, print, format, `withMode`) and MySQL's AST types unqualified (`Stmt`, `Expr`, `ScriptItem`, `ClientCommand`, …), plus `StringifyOptions`, `StringifyScriptOptions`, `MysqlScriptPrintOptions`, `StringifyInput`, `StringifyScriptInput`, `FormatOptions`, `MysqlDialect`, `MysqlParser`, `MysqlTokenType`, `MysqlSqlMode`, `Diagnosis` and `NotPrintableError` (the same class as `/postgres`'s). MySQL is on this subpath only, not on the root. |
 | `@parser-kit/sql/mysql/parser` (since 0.5.0) | A parse-only `mysql` (a `MysqlParser`, whose `withMode` returns parse-only objects), the AST types, `Diagnosis`, `MysqlParser`, `MysqlTokenType` and `MysqlSqlMode`. The printer adds about 18 KB min+gz to the parser's 55 KB. |
+| `@parser-kit/sql/sqlite` (unreleased) | `sqlite` (parse, print, format, `complete`) and SQLite's AST types unqualified (`Stmt`, `Expr`, `ScriptItem`, `DotCommand`, …), plus `StringifyOptions`, `StringifyScriptOptions`, `SqliteScriptPrintOptions`, `StringifyInput`, `StringifyScriptInput`, `FormatOptions`, `SqliteFormatOptions`, `SqliteDialect`, `SqliteParser`, `SqliteTokenType`, `Diagnosis` and `NotPrintableError` (the same class as `/postgres`'s). SQLite is on this subpath only, not on the root. |
+| `@parser-kit/sql/sqlite/parser` (unreleased) | A parse-only `sqlite` (a `SqliteParser`), the AST types, `Diagnosis`, `SqliteParser` and `SqliteTokenType`. The printer and formatter add about 11 KB min+gz to the parser's 25 KB. |
 | `@parser-kit/sql` | PostgreSQL only, for compatibility: the same `postgres` object, `NotPrintableError`, `PostgresDialect`, `PostgresParser`, `PostgresTokenType` and `Diagnosis`, with the AST types under the `Postgres` namespace (`Postgres.Stmt`). Prefer the subpaths. The printer's option and input types (`StringifyOptions`, `FormatOptions`, …) are exported from `@parser-kit/sql/postgres` only. |
 | `@parser-kit/sql/postgres/parser` | A parse-only `postgres` (a `PostgresParser`, no `stringify` / `stringifyScript` / `format`), the AST types, `Diagnosis`, `PostgresParser` and `PostgresTokenType`, but none of the printer's types, `PostgresDialect` or `NotPrintableError`. Use it in bundles that only parse: the printer and formatter add about 27 KB min+gz to the parser's 62 KB. |
 
@@ -97,6 +99,28 @@ The full list is the README's [AST conventions](https://github.com/DemonHa/parse
 - **`NotPrintableError`** is thrown when a tree can't be printed for the target mode: a trigger body (kept as text, `kind: "rawBody"`) printed for a mode set other than its own, or `CHECK … NOT ENFORCED` under HIGH_NOT_PRECEDENCE (`kind: "check"`).
 - **Not supported yet:** stored procedures, functions and events (`parseScript` and `format` throw on a dump that holds them; `mysql.diagnoseScript` reports them and reads the rest), and TABLESPACE, LOGFILE GROUP, SERVER, ALTER INSTANCE, RESOURCE GROUP and SPATIAL REFERENCE SYSTEM DDL. A trigger's `BEGIN … END` body is kept as text, not a tree.
 - **Coming from node-sql-parser's MySQL mode:** `astify` is `mysql.parse`, `sqlify` is `mysql.stringify`; the AST is entirely different.
+
+## SQLite
+
+(unreleased) `import { sqlite } from "@parser-kit/sql/sqlite"`. It reads SQLite 3.55 and what 3.39 accepts: a statement parses when either version's grammar takes it. Examples: [references/recipes.md](references/recipes.md#sqlite).
+
+| Call | Reads | Returns |
+|---|---|---|
+| `sqlite.parse(sql)` / `sqlite.diagnose(sql)` | SQL as SQLite reads it, `;`-separated | `Stmt[]` / `{ ast, errors }`, one error per failed statement |
+| `sqlite.parseScript(text)` / `sqlite.diagnoseScript(text)` | a sqlite3 CLI script: statements, dot-commands, `#` lines; `.dump` output | `ScriptItem[]` (`Stmt` or `DotCommand`) / `{ ast, errors }` |
+| `sqlite.complete(text)` | text | whether it ends a complete statement, as `sqlite3_complete` says |
+| `sqlite.stringify(node, options?)` | statements (a list or one) or an expression | SQL |
+| `sqlite.stringifyScript(items, options?)` / `sqlite.format(text, options?)` | items / a script | a CLI script; `format` keeps every comment |
+| `sqlite.lexer` / `sqlite.scriptLexer` | text | tokens; the script lexer adds `dotcommand` tokens and reads `#` lines as comments |
+
+- **Recovery.** `sqlite.diagnose` and `sqlite.diagnoseScript` report each failed statement's first error and go on after the statement's end as `sqlite3_complete` finds it (for a trigger, the `;` after its `END`). The sqlite3 CLI instead skips the rest of what it read at once.
+- **Scripts are sqlite3 CLI scripts.** A line starting with `.` where a statement would start is a `dotCommand` item, one line, kept as written and never read (a heredoc dot-command such as `.import <<EOF` is read one line at a time, so its body parses as SQL); a `#` line there is a comment, as the CLI drops it. `sqlite.parse` reads both as SQL errors, as SQLite does. A statement the CLI would run in pieces (it reads a line as complete inside the statement) is refused.
+- **Names are kept as written**, with the quote they were written in (`"x"`, `` `x` ``, `[x]`) and their case; printing keeps the quote. Unquoted names are case-insensitive to SQLite but kept as written.
+- **Printing can rename result columns.** SQLite names an unaliased result column by its source text, so `select (a) + (b)` prints as `SELECT a + b` and its column's name changes. Alias columns whose names matter.
+- **`format`** keeps every comment as `postgres.format` does (comments inside a statement move to just before it).
+- **`NotPrintableError`** is thrown for a hand-built tree that can't be printed (a `dotCommand` whose text isn't one line starting with `.`, a table with no columns); its `kind` describes what can't be printed.
+- **Not supported yet:** what only optional builds accept (`ORDER BY` / `LIMIT` on UPDATE and DELETE, `WITHIN GROUP`), a target-version option, and libSQL or SQLCipher syntax. It doesn't resolve names, so SQL that SQLite refuses only after parsing (an unknown table or function) parses.
+- **Coming from node-sql-parser's Sqlite mode:** `astify` is `sqlite.parse`, `sqlify` is `sqlite.stringify`; the AST is entirely different.
 
 ## Limits
 

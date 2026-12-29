@@ -1,5 +1,5 @@
 import { createInputStream, ParseError } from "@parser-kit/core";
-import { createSqliteGrammar, type Expr, type ScriptItem, type Statement } from "../src/sqlite/grammar";
+import { createSqliteGrammar, type Expr, type ScriptItem, type Stmt } from "../src/sqlite/grammar";
 import { createSqliteLexer, type SqliteTokenType } from "../src/sqlite/lexer";
 import { createSqlitePrinter, type SqlitePrintOptions, type SqliteScriptPrintOptions } from "../src/sqlite/print";
 import { format, type SqliteFormatOptions } from "../src/sqlite/print/format";
@@ -55,23 +55,16 @@ export const sqliteExpressions = (): DialectUnderTest<Expr, never, SqlitePrintOp
   };
 };
 
-export const sqliteStatements = (): DialectUnderTest<Statement, never, SqlitePrintOptions, never, SqliteTokenType> => {
+export const sqliteStatements = (): DialectUnderTest<Stmt, never, SqlitePrintOptions, never, SqliteTokenType> => {
   const grammar = createSqliteGrammar();
   const printer = createSqlitePrinter();
   return {
     name: "SQLite statements",
     parse: (text) => grammar.statements.parse(text),
-    // No recovery yet (L8's scripts): the first error ends the parse.
-    diagnose: (text) => {
-      try {
-        return grammar.statements.diagnose(text);
-      } catch (error) {
-        if (error instanceof ParseError) return { ast: null, errors: [error] };
-        throw error;
-      }
-    },
+    // What `sqlite.diagnose` runs: one error per failed statement.
+    diagnose: (text) => grammar.statementsDiagnosis.diagnose(text),
     parseScript: notYet("parseScript"),
-    stringify: (stmts, options) => printer.statements(Array.isArray(stmts) ? stmts : [stmts as Statement], options),
+    stringify: (stmts, options) => printer.statements(Array.isArray(stmts) ? stmts : [stmts as Stmt], options),
     format: notYet("format"),
     lexer: createSqliteLexer().lexer,
     plain: PLAIN,
@@ -107,7 +100,7 @@ export const sqliteScripts = (): DialectUnderTest<
  * space, so a comment put inside one reads as the same script.
  */
 const withoutArgComments = (item: ScriptItem): ScriptItem => {
-  const args = (s: Statement): Statement => {
+  const args = (s: Stmt): Stmt => {
     if (s.kind !== "createVirtualTable" || s.args === undefined) return s;
     const plain = s.args.map((arg) => {
       const words: string[] = [];

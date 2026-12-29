@@ -10,7 +10,7 @@
 import { describe, expect, it } from "vitest";
 import { NotPrintableError } from "../../src/shared/print/errors";
 import type { Assignment, CreateTrigger, Delete, Insert, TriggerStep, Update, Upsert } from "../../src/sqlite/dml";
-import { createSqliteGrammar, type Statement } from "../../src/sqlite/grammar";
+import { createSqliteGrammar, type Stmt } from "../../src/sqlite/grammar";
 import { createSqlitePrinter } from "../../src/sqlite/print";
 import { familyGolden, idempotent, parsesBack, printedCoverage, WIDTHS } from "../harness/round-trip";
 import { sqliteStatements } from "../sqlite-adapter";
@@ -43,8 +43,8 @@ const KINDS = [
 
 const d = sqliteStatements();
 const cases = DML_STATEMENTS.flatMap((source) => d.parse(source).map((stmt) => ({ source, stmt })));
-const parse = (text: string): Statement => createSqliteGrammar().statement.parse(text);
-const print = (s: Statement, width?: number): string => createSqlitePrinter().stmt(s, { width });
+const parse = (text: string): Stmt => createSqliteGrammar().statement.parse(text);
+const print = (s: Stmt, width?: number): string => createSqlitePrinter().stmt(s, { width });
 
 /** Every node kind in a tree. */
 const kindsIn = (value: unknown, out = new Set<string>()): Set<string> => {
@@ -122,8 +122,7 @@ describe("the SQLite DML and trigger printer", () => {
   });
 
   it("refuses to print a tree no text reads back as", () => {
-    const throws = (stmt: object, what: string) =>
-      expect(() => print(stmt as Statement), what).toThrow(NotPrintableError);
+    const throws = (stmt: object, what: string) => expect(() => print(stmt as Stmt), what).toThrow(NotPrintableError);
     const ins = parse("insert into u select 1 where 1 on conflict (id) do nothing on conflict do nothing") as Insert;
     throws({ ...ins, verb: "replace", or: "ignore" }, "REPLACE with OR");
     throws({ ...ins, source: { kind: "defaultValues" } }, "an upsert after DEFAULT VALUES");
@@ -154,7 +153,7 @@ describe("the SQLite DML and trigger printer", () => {
     step({ ...i, returning: [{ kind: "star", span: i.span }] }, "RETURNING in a trigger");
     step({ ...i, table: { parts: ["main", "log"] } }, "a qualified target in a trigger");
     step(
-      { ...i, with: (parse("with c as (select 1) select 1") as Extract<Statement, { kind: "select" }>).query.with },
+      { ...i, with: (parse("with c as (select 1) select 1") as Extract<Stmt, { kind: "select" }>).query.with },
       "WITH",
     );
     const target = i.upsert![0]!.target!;

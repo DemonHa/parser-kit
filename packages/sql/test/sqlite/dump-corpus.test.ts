@@ -11,7 +11,7 @@
 import { readFileSync } from "node:fs";
 import { stripSpans } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
-import { createSqliteGrammar, type Statement } from "../../src/sqlite/grammar";
+import { createSqliteGrammar, type Stmt } from "../../src/sqlite/grammar";
 import { createSqlitePrinter } from "../../src/sqlite/print";
 import { format } from "../../src/sqlite/print/format";
 import { scanScript } from "../../src/sqlite/script";
@@ -50,7 +50,7 @@ describe("the SQLite dump fixtures", () => {
       it("parses whole as a script, into the statements SQLite's split finds, where it finds them", () => {
         const { ast, errors } = createSqliteGrammar().script.diagnose(text);
         expect(errors).toEqual([]);
-        const items = ast as Statement[];
+        const items = ast as Stmt[];
         expect(items.every((item) => item.kind !== ("dotCommand" as string))).toBe(true);
         expect(items.map((item) => offsetOf(text, item.span.start))).toEqual(split.map(({ range }) => range[0]));
         // Every dump statement ends in `;`, where scanScript ends it too.
@@ -62,7 +62,7 @@ describe("the SQLite dump fixtures", () => {
         const grammar = createSqliteGrammar();
         const printer = createSqlitePrinter();
         const failures: string[] = [];
-        for (const stmt of grammar.script.parse(text) as Statement[]) {
+        for (const stmt of grammar.script.parse(text) as Stmt[]) {
           for (const width of [Number.POSITIVE_INFINITY, 80, 1]) {
             const once = printer.stmt(stmt, { width });
             const back = grammar.statement.parse(once);

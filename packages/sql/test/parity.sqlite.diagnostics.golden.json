@@ -1167,7 +1167,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a) x y",
@@ -1180,7 +1180,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z()",
@@ -1193,7 +1193,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a,)",
@@ -1206,7 +1206,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z",
@@ -1219,7 +1219,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z.y.x(a)",
@@ -1232,7 +1232,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table if exists z(a)",
@@ -1245,7 +1245,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table if not z(a)",
@@ -1258,7 +1258,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create unique table z(a)",
@@ -1271,7 +1271,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a) select",
@@ -1284,7 +1284,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(primary)",
@@ -1297,7 +1297,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a b c d",
@@ -1310,7 +1310,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int(1_0))",
@@ -1323,7 +1323,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int())",
@@ -1336,7 +1336,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int(1, 2, 3))",
@@ -1349,7 +1349,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int(x))",
@@ -1362,7 +1362,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a (1))",
@@ -1375,7 +1375,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int indexed)",
@@ -1388,7 +1388,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a constraint)",
@@ -1401,7 +1401,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a primary key on conflict raise)",
@@ -1414,7 +1414,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a unique on delete)",
@@ -1427,7 +1427,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a check (a) on conflict fail)",
@@ -1440,7 +1440,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a check a)",
@@ -1453,7 +1453,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a primary)",
@@ -1466,7 +1466,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a not)",
@@ -1479,7 +1479,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a collate)",
@@ -1492,7 +1492,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default 1_)",
@@ -1505,7 +1505,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default -(1))",
@@ -1518,7 +1518,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default --1)",
@@ -1531,7 +1531,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default ?)",
@@ -1544,7 +1544,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default :x)",
@@ -1557,7 +1557,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default)",
@@ -1570,7 +1570,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default 'x'.y)",
@@ -1583,7 +1583,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default (b))",
@@ -1596,7 +1596,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a, b default (a))",
@@ -1609,7 +1609,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default (t.a))",
@@ -1622,7 +1622,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default (\"x\"))",
@@ -1635,7 +1635,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default (?))",
@@ -1648,7 +1648,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default (abs(?)))",
@@ -1661,7 +1661,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default (:x))",
@@ -1674,7 +1674,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default (1 in t))",
@@ -1687,7 +1687,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default (1 in t(1)))",
@@ -1700,7 +1700,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default (count(*) filter (where 1)))",
@@ -1713,7 +1713,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default (sum(1) filter (where 1) + 1) not null)",
@@ -1726,7 +1726,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default (count(*) filter (where 1)) x)",
@@ -1739,7 +1739,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t add d default (abs(1) filter (where 1))",
@@ -1752,7 +1752,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default ((x not in ()) and y))",
@@ -1765,7 +1765,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default (x and false))",
@@ -1778,7 +1778,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default (-0 and x))",
@@ -1791,7 +1791,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default (1 or x))",
@@ -1804,7 +1804,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default (0 and x or y))",
@@ -1817,7 +1817,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default (0_0 and x))",
@@ -1830,7 +1830,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default (?) not null)",
@@ -1843,7 +1843,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default (?) foo)",
@@ -1856,7 +1856,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default (?) +)",
@@ -1869,7 +1869,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default (?)",
@@ -1882,7 +1882,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default (?), b)",
@@ -1895,7 +1895,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default (?)) strict",
@@ -1908,7 +1908,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(b, a as (1) foo)",
@@ -1921,7 +1921,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(b, a as (1) \"stored\")",
@@ -1934,7 +1934,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(b, a as (1) key)",
@@ -1947,7 +1947,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(b, a as (1) x not null)",
@@ -1960,7 +1960,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(b, a as (1) x, c)",
@@ -1973,7 +1973,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(b, a as (1) stored x)",
@@ -1986,7 +1986,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(b, a as (1) stored stored)",
@@ -1999,7 +1999,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(b, a default 1 as (1))",
@@ -2012,7 +2012,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(b, a as (1) default 1)",
@@ -2025,7 +2025,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(b, a as (1) stored default 1)",
@@ -2038,7 +2038,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(b, a as (1) as (2))",
@@ -2051,7 +2051,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(b, a as (1) stored generated always as (2))",
@@ -2064,7 +2064,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t add d as (1) as (2)",
@@ -2077,7 +2077,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a as (1) left, b)",
@@ -2090,7 +2090,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a as (1) indexed, b)",
@@ -2103,7 +2103,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a as (1) current_time, b)",
@@ -2116,7 +2116,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(b, a as 1)",
@@ -2129,7 +2129,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a primary key as (1))",
@@ -2142,7 +2142,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a references u on delete)",
@@ -2155,7 +2155,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a references u on delete set)",
@@ -2168,7 +2168,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a references u initially deferred)",
@@ -2181,7 +2181,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a references)",
@@ -2194,7 +2194,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a references u(id, b))",
@@ -2207,7 +2207,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a references u(id, b) not null)",
@@ -2220,7 +2220,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a references u(id) x)",
@@ -2233,7 +2233,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a references u(id collate nocase))",
@@ -2246,7 +2246,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a references u(id desc))",
@@ -2259,7 +2259,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a references u(\"id\" asc))",
@@ -2272,7 +2272,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a, foreign key (a) references u(id, b))",
@@ -2285,7 +2285,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a, b, foreign key (a, b) references u(id))",
@@ -2298,7 +2298,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a, foreign key (a collate nocase) references u)",
@@ -2311,7 +2311,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a, foreign key (a asc) references u)",
@@ -2324,7 +2324,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a, b, foreign key (a asc, b collate x) references u)",
@@ -2337,7 +2337,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a, foreign key (a) references u deferrable initially)",
@@ -2350,7 +2350,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a, foreign key references u)",
@@ -2363,7 +2363,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a, check(1),)",
@@ -2376,7 +2376,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a, check(1), b)",
@@ -2389,7 +2389,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a, unique(a nulls first))",
@@ -2402,7 +2402,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a, unique(a nulls last) on conflict fail)",
@@ -2415,7 +2415,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a, primary key(a desc nulls last))",
@@ -2428,7 +2428,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a, unique(a nulls first), check(1))",
@@ -2441,7 +2441,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a, primary key(a nulls first) x)",
@@ -2454,7 +2454,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a, primary key)",
@@ -2467,7 +2467,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a, unique())",
@@ -2480,7 +2480,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a, foreign)",
@@ -2493,7 +2493,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) strict strict",
@@ -2506,7 +2506,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) without",
@@ -2519,7 +2519,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) without rowid,",
@@ -2532,7 +2532,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) strict,",
@@ -2545,7 +2545,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) foo",
@@ -2558,7 +2558,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) without foo",
@@ -2571,7 +2571,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) 'strict'",
@@ -2584,7 +2584,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) \"strict\"",
@@ -2597,7 +2597,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a primary key) without 'rowid'",
@@ -2610,7 +2610,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) x, strict",
@@ -2623,7 +2623,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) strict, x",
@@ -2636,7 +2636,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) x, y",
@@ -2649,7 +2649,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a, b int as (1)) x",
@@ -2662,7 +2662,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a check (nosuch > 0)) x",
@@ -2675,7 +2675,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a primary key) without rowid, x",
@@ -2688,7 +2688,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) without x y",
@@ -2701,7 +2701,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int),",
@@ -2714,7 +2714,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int),, strict",
@@ -2727,7 +2727,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int), x",
@@ -2740,7 +2740,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int), strict, without rowid",
@@ -2753,7 +2753,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) x; create table z2(b)",
@@ -2766,7 +2766,46 @@
         }
       }
     ],
-    "ast": null
+    "ast": [
+      {
+        "kind": "createTable",
+        "name": {
+          "parts": [
+            "z2"
+          ]
+        },
+        "columns": [
+          {
+            "name": {
+              "name": "b"
+            },
+            "constraints": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 41
+              },
+              "end": {
+                "row": 1,
+                "col": 42
+              }
+            }
+          }
+        ],
+        "constraints": [],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 25
+          },
+          "end": {
+            "row": 1,
+            "col": 43
+          }
+        }
+      }
+    ]
   },
   {
     "source": "create table z(a int) without rowid",
@@ -2779,7 +2818,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a unique) without rowid",
@@ -2792,7 +2831,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) without rowid x",
@@ -2805,7 +2844,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a integer primary key autoincrement) without rowid",
@@ -2818,7 +2857,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a) strict",
@@ -2831,7 +2870,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a foo) strict",
@@ -2844,7 +2883,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a INT(10)) strict",
@@ -2857,7 +2896,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int int) strict",
@@ -2870,7 +2909,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a \"in\"\"t\") strict",
@@ -2883,7 +2922,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a \"foo\" \"bar\") strict",
@@ -2896,7 +2935,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a foo \"bar\") strict",
@@ -2909,7 +2948,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a [a\"b]) strict",
@@ -2922,7 +2961,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a \"\") strict",
@@ -2935,7 +2974,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a t) strict",
@@ -2948,7 +2987,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int  /* c */  eger) strict",
@@ -2961,7 +3000,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a x generated always) strict",
@@ -2974,7 +3013,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a \"generated\" always, b int) strict",
@@ -2987,7 +3026,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a generated always) strict",
@@ -3000,7 +3039,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(b int, a generated always as (1)) strict",
@@ -3013,7 +3052,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a, b foo) strict",
@@ -3026,7 +3065,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a foo, b) strict",
@@ -3039,7 +3078,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a foo always always) strict",
@@ -3052,7 +3091,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a) strict x",
@@ -3065,7 +3104,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a as (1))",
@@ -3078,7 +3117,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a as (1), b as (2) stored)",
@@ -3091,7 +3130,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int as (1) check (nosuch))",
@@ -3104,7 +3143,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a as (nosuch))",
@@ -3117,7 +3156,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a) strict, without rowid",
@@ -3130,7 +3169,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int as (1)) strict, without rowid",
@@ -3143,7 +3182,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a as (1)) strict, without rowid",
@@ -3156,7 +3195,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a check (nosuch)) strict",
@@ -3169,7 +3208,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a check (nosuch)) without rowid",
@@ -3182,7 +3221,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a integer primary key autoincrement, b) strict, without rowid",
@@ -3195,7 +3234,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a) strict, x",
@@ -3208,7 +3247,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) without rowid, x",
@@ -3221,7 +3260,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a integer primary key autoincrement) without rowid, x",
@@ -3234,7 +3273,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int as (1)) x",
@@ -3247,7 +3286,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a) strict, without rowid, x",
@@ -3260,7 +3299,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a as (1)) x, strict",
@@ -3273,7 +3312,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create temp index z on t(a)",
@@ -3286,7 +3325,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create index z on main.t(a)",
@@ -3299,7 +3338,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create index z on t()",
@@ -3312,7 +3351,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create index z on t(a) where",
@@ -3325,7 +3364,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create index z on t",
@@ -3338,7 +3377,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create index z t(a)",
@@ -3351,7 +3390,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create index on t(a)",
@@ -3364,7 +3403,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create index z on t(a) x",
@@ -3377,7 +3416,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create index z on t(a nulls first)",
@@ -3390,7 +3429,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create index z on t(a nulls last)",
@@ -3403,7 +3442,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create index z on t(a desc nulls last, b nulls first)",
@@ -3416,7 +3455,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create index z on nosuch(a nulls first)",
@@ -3429,7 +3468,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create index z on t(nosuch nulls first)",
@@ -3442,7 +3481,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create unique index ti on t(a nulls first)",
@@ -3455,7 +3494,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create index z on t(a nulls first) x",
@@ -3468,7 +3507,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create index z on t(a nulls)",
@@ -3481,7 +3520,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create virtual table z using m((a)",
@@ -3494,7 +3533,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create temp virtual table z using m",
@@ -3507,7 +3546,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create virtual table z using",
@@ -3520,7 +3559,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create virtual table z",
@@ -3533,7 +3572,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create virtual z using m",
@@ -3546,7 +3585,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create virtual table z using m(1a)",
@@ -3559,7 +3598,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t rename to aux.z",
@@ -3572,7 +3611,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t add column check int",
@@ -3585,7 +3624,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table u rename column to b",
@@ -3598,7 +3637,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table u add constraint check (a > 0)",
@@ -3611,7 +3650,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t add constraint c unique(a)",
@@ -3624,7 +3663,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t add primary key(a)",
@@ -3637,7 +3676,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table u alter column a set not null on conflict raise",
@@ -3650,7 +3689,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table u alter a set null",
@@ -3663,7 +3702,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table u alter column a set default 1",
@@ -3676,7 +3715,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table u alter column a drop default",
@@ -3689,7 +3728,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table u drop constraint",
@@ -3702,7 +3741,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table u drop constraint c x",
@@ -3715,7 +3754,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t rename",
@@ -3728,7 +3767,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t add",
@@ -3741,7 +3780,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t",
@@ -3754,7 +3793,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t modify a int",
@@ -3767,7 +3806,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter t add d",
@@ -3780,7 +3819,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t add d primary key",
@@ -3793,7 +3832,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t add d unique",
@@ -3806,7 +3845,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t add d unique not null",
@@ -3819,7 +3858,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t add d constraint c unique",
@@ -3832,7 +3871,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t add d not null primary key",
@@ -3845,7 +3884,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t add d default 1 unique",
@@ -3858,7 +3897,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t add column d primary key x",
@@ -3871,7 +3910,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t add d default (b)",
@@ -3884,7 +3923,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t add d primary key default (?)",
@@ -3897,7 +3936,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t add d unique references u(id, a)",
@@ -3910,7 +3949,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t add d unique as (1) default 1",
@@ -3923,7 +3962,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t add d primary key as (1) foo",
@@ -3936,7 +3975,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "drop table if exists t, u",
@@ -3949,7 +3988,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "drop table",
@@ -3962,7 +4001,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "drop table if z",
@@ -3975,7 +4014,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "drop table if not exists z",
@@ -3988,7 +4027,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "drop column a",
@@ -4001,7 +4040,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "drop index z on t",
@@ -4014,7 +4053,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table order(a)",
@@ -4027,7 +4066,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table returning(a)",
@@ -4040,7 +4079,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table if(a)",
@@ -4053,7 +4092,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table Order(a)",
@@ -4066,7 +4105,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table if not exists order(a)",
@@ -4079,7 +4118,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table if not exists returning(a)",
@@ -4092,7 +4131,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table if not exists Order(a)",
@@ -4105,7 +4144,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(order int)",
@@ -4118,7 +4157,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(returning int)",
@@ -4131,7 +4170,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(Order int)",
@@ -4144,7 +4183,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a order)",
@@ -4157,7 +4196,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a returning)",
@@ -4170,7 +4209,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a left)",
@@ -4183,7 +4222,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a Order)",
@@ -4196,7 +4235,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a constraint order check(1))",
@@ -4209,7 +4248,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a constraint returning check(1))",
@@ -4222,7 +4261,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a constraint Order check(1))",
@@ -4235,7 +4274,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a references order)",
@@ -4248,7 +4287,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a references returning)",
@@ -4261,7 +4300,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a references Order)",
@@ -4274,7 +4313,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a references u(order))",
@@ -4287,7 +4326,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a references u(returning))",
@@ -4300,7 +4339,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a references u(Order))",
@@ -4313,7 +4352,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a references u match order)",
@@ -4326,7 +4365,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a references u match returning)",
@@ -4339,7 +4378,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a references u match Order)",
@@ -4352,7 +4391,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default order)",
@@ -4365,7 +4404,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default returning)",
@@ -4378,7 +4417,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default left)",
@@ -4391,7 +4430,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default Order)",
@@ -4404,7 +4443,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) abort",
@@ -4417,7 +4456,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) key",
@@ -4430,7 +4469,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) replace",
@@ -4443,7 +4482,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) temp",
@@ -4456,7 +4495,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) order",
@@ -4469,7 +4508,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) returning",
@@ -4482,7 +4521,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) left",
@@ -4495,7 +4534,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) if",
@@ -4508,7 +4547,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) column",
@@ -4521,7 +4560,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) Order",
@@ -4534,7 +4573,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) Key",
@@ -4547,7 +4586,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) \"a\"\"b\"",
@@ -4560,7 +4599,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) `a``b`",
@@ -4573,7 +4612,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) [a\"b'c]",
@@ -4586,7 +4625,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) 'a''b'",
@@ -4599,7 +4638,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) \"1\"",
@@ -4612,7 +4651,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) \"1e5\"",
@@ -4625,7 +4664,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) \"0x1\"",
@@ -4638,7 +4677,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) \"1_0\"",
@@ -4651,7 +4690,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) \"1x\"",
@@ -4664,7 +4703,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) _1",
@@ -4677,7 +4716,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int) x_1",
@@ -4690,7 +4729,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create index order on t(a)",
@@ -4703,7 +4742,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create index returning on t(a)",
@@ -4716,7 +4755,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create index if on t(a)",
@@ -4729,7 +4768,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create index Order on t(a)",
@@ -4742,7 +4781,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create index z on order(a)",
@@ -4755,7 +4794,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create index z on returning(a)",
@@ -4768,7 +4807,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create index z on Order(a)",
@@ -4781,7 +4820,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create index z on t(a collate order)",
@@ -4794,7 +4833,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create index z on t(a collate returning)",
@@ -4807,7 +4846,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create index z on t(a collate left)",
@@ -4820,7 +4859,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create index z on t(a collate Order)",
@@ -4833,7 +4872,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create virtual table order using m",
@@ -4846,7 +4885,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create virtual table returning using m",
@@ -4859,7 +4898,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create virtual table if using m",
@@ -4872,7 +4911,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create virtual table Order using m",
@@ -4885,7 +4924,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create virtual table z using order",
@@ -4898,7 +4937,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create virtual table z using returning",
@@ -4911,7 +4950,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create virtual table z using Order",
@@ -4924,7 +4963,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table order rename to z",
@@ -4937,7 +4976,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table returning rename to z",
@@ -4950,7 +4989,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table Order rename to z",
@@ -4963,7 +5002,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t rename to order",
@@ -4976,7 +5015,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t rename to returning",
@@ -4989,7 +5028,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t rename to Order",
@@ -5002,7 +5041,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t add order",
@@ -5015,7 +5054,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t add returning",
@@ -5028,7 +5067,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t add column",
@@ -5041,7 +5080,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t add Order",
@@ -5054,7 +5093,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t add column order",
@@ -5067,7 +5106,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t add column returning",
@@ -5080,7 +5119,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t add column Order",
@@ -5093,7 +5132,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t drop order",
@@ -5106,7 +5145,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t drop returning",
@@ -5119,7 +5158,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t drop column",
@@ -5132,7 +5171,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t drop Order",
@@ -5145,7 +5184,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t rename a to order",
@@ -5158,7 +5197,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t rename a to returning",
@@ -5171,7 +5210,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t rename a to Order",
@@ -5184,7 +5223,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "drop table order",
@@ -5197,7 +5236,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "drop table returning",
@@ -5210,7 +5249,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "drop table if",
@@ -5223,7 +5262,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "drop table Order",
@@ -5236,7 +5275,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma",
@@ -5249,7 +5288,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma .x",
@@ -5262,7 +5301,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma a.b.c",
@@ -5275,7 +5314,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma order",
@@ -5288,7 +5327,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma x =",
@@ -5301,7 +5340,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma x()",
@@ -5314,7 +5353,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma x(a, b)",
@@ -5327,7 +5366,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma x(1",
@@ -5340,7 +5379,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma x = 1 2",
@@ -5353,7 +5392,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma x 1",
@@ -5366,7 +5405,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma x := 1",
@@ -5379,7 +5418,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma x = 1_000",
@@ -5392,7 +5431,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma x(1_0)",
@@ -5405,7 +5444,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma x = null",
@@ -5418,7 +5457,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma x = x'00'",
@@ -5431,7 +5470,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma x = ?",
@@ -5444,7 +5483,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma x = :a",
@@ -5457,7 +5496,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma x = 1 + 1",
@@ -5470,7 +5509,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma x = (1)",
@@ -5483,7 +5522,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma x = - on",
@@ -5496,7 +5535,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma x = + on",
@@ -5509,7 +5548,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma x = -'a'",
@@ -5522,7 +5561,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma x = +-1",
@@ -5535,7 +5574,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma x = - -1",
@@ -5548,7 +5587,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma x = 'a' 'b'",
@@ -5561,7 +5600,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma x = order",
@@ -5574,7 +5613,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma x(order)",
@@ -5587,7 +5626,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma x = a.b",
@@ -5600,7 +5639,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "begin tx",
@@ -5613,7 +5652,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "begin concurrent",
@@ -5626,7 +5665,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "begin deferred deferred",
@@ -5639,7 +5678,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "begin transaction transaction",
@@ -5652,7 +5691,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "begin transaction to",
@@ -5665,7 +5704,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "begin transaction tx tx",
@@ -5678,7 +5717,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "commit tx",
@@ -5691,7 +5730,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "commit transaction to",
@@ -5704,7 +5743,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "end tx",
@@ -5717,7 +5756,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "rollback to",
@@ -5730,7 +5769,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "rollback to savepoint",
@@ -5743,7 +5782,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "rollback transaction to",
@@ -5756,7 +5795,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "rollback transaction transaction",
@@ -5769,7 +5808,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "rollback tx",
@@ -5782,7 +5821,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "rollback to s s",
@@ -5795,7 +5834,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "savepoint",
@@ -5808,7 +5847,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "savepoint transaction",
@@ -5821,7 +5860,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "savepoint to",
@@ -5834,7 +5873,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "release",
@@ -5847,7 +5886,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "release savepoint",
@@ -5860,7 +5899,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "release to",
@@ -5873,7 +5912,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "release transaction",
@@ -5886,7 +5925,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach database as x",
@@ -5899,7 +5938,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach database.x as y",
@@ -5912,7 +5951,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach 'f'",
@@ -5925,7 +5964,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach 'f' as",
@@ -5938,7 +5977,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach database",
@@ -5951,7 +5990,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach",
@@ -5964,7 +6003,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach 'f' as x key",
@@ -5977,7 +6016,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach 'f' as x key 1 key 2",
@@ -5990,7 +6029,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach 'f' as order",
@@ -6003,7 +6042,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach 'f' x",
@@ -6016,7 +6055,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "detach",
@@ -6029,7 +6068,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "detach database",
@@ -6042,7 +6081,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "detach order",
@@ -6055,7 +6094,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "detach x y",
@@ -6068,7 +6107,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "vacuum into",
@@ -6081,7 +6120,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "vacuum main.x",
@@ -6094,7 +6133,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "vacuum order",
@@ -6107,7 +6146,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "vacuum into into 'f'",
@@ -6120,7 +6159,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "vacuum main main",
@@ -6133,7 +6172,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "analyze order",
@@ -6146,7 +6185,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "analyze main.order",
@@ -6159,7 +6198,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "analyze a.b.c",
@@ -6172,7 +6211,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "analyze t u",
@@ -6185,7 +6224,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "analyze main.",
@@ -6198,7 +6237,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "reindex order",
@@ -6211,7 +6250,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "reindex a.b.c",
@@ -6224,7 +6263,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "explain create table t(a, b from)",
@@ -6237,7 +6276,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "explain create table z(a, b from)",
@@ -6250,7 +6289,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "explain explain begin",
@@ -6263,7 +6302,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "explain query plan explain begin",
@@ -6276,7 +6315,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "explain query begin",
@@ -6289,7 +6328,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "explain plan begin",
@@ -6302,7 +6341,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "explain",
@@ -6315,7 +6354,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "explain query plan",
@@ -6328,7 +6367,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "explain;",
@@ -6341,7 +6380,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "explain query",
@@ -6354,7 +6393,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "explain query plan;",
@@ -6367,7 +6406,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "query plan begin",
@@ -6380,7 +6419,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "savepoint window x as",
@@ -6393,7 +6432,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma window x as",
@@ -6406,7 +6445,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "release window x as",
@@ -6419,7 +6458,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "detach window x as",
@@ -6432,7 +6471,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "vacuum window x as",
@@ -6445,7 +6484,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma returning",
@@ -6458,7 +6497,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma Order",
@@ -6471,7 +6510,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma on",
@@ -6484,7 +6523,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma delete",
@@ -6497,7 +6536,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma default",
@@ -6510,7 +6549,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma transaction",
@@ -6523,7 +6562,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma to",
@@ -6536,7 +6575,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma into",
@@ -6549,7 +6588,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma order.user_version",
@@ -6562,7 +6601,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma returning.user_version",
@@ -6575,7 +6614,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma Order.user_version",
@@ -6588,7 +6627,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma on.user_version",
@@ -6601,7 +6640,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma delete.user_version",
@@ -6614,7 +6653,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma default.user_version",
@@ -6627,7 +6666,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma transaction.user_version",
@@ -6640,7 +6679,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma to.user_version",
@@ -6653,7 +6692,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma into.user_version",
@@ -6666,7 +6705,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma main.order",
@@ -6679,7 +6718,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma main.returning",
@@ -6692,7 +6731,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma main.Order",
@@ -6705,7 +6744,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma main.on",
@@ -6718,7 +6757,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma main.delete",
@@ -6731,7 +6770,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma main.default",
@@ -6744,7 +6783,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma main.transaction",
@@ -6757,7 +6796,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma main.to",
@@ -6770,7 +6809,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma main.into",
@@ -6783,7 +6822,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma x = returning",
@@ -6796,7 +6835,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma x = Order",
@@ -6809,7 +6848,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma x = transaction",
@@ -6822,7 +6861,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma x = to",
@@ -6835,7 +6874,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma x = into",
@@ -6848,7 +6887,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma x(returning)",
@@ -6861,7 +6900,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma x(Order)",
@@ -6874,7 +6913,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma x(transaction)",
@@ -6887,7 +6926,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma x(to)",
@@ -6900,7 +6939,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "pragma x(into)",
@@ -6913,7 +6952,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "savepoint order",
@@ -6926,7 +6965,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "savepoint returning",
@@ -6939,7 +6978,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "savepoint Order",
@@ -6952,7 +6991,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "savepoint on",
@@ -6965,7 +7004,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "savepoint delete",
@@ -6978,7 +7017,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "savepoint default",
@@ -6991,7 +7030,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "savepoint into",
@@ -7004,7 +7043,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "release order",
@@ -7017,7 +7056,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "release returning",
@@ -7030,7 +7069,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "release Order",
@@ -7043,7 +7082,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "release on",
@@ -7056,7 +7095,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "release delete",
@@ -7069,7 +7108,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "release default",
@@ -7082,7 +7121,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "release into",
@@ -7095,7 +7134,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "release savepoint order",
@@ -7108,7 +7147,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "release savepoint returning",
@@ -7121,7 +7160,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "release savepoint Order",
@@ -7134,7 +7173,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "release savepoint on",
@@ -7147,7 +7186,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "release savepoint delete",
@@ -7160,7 +7199,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "release savepoint default",
@@ -7173,7 +7212,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "release savepoint transaction",
@@ -7186,7 +7225,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "release savepoint to",
@@ -7199,7 +7238,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "release savepoint into",
@@ -7212,7 +7251,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "rollback to order",
@@ -7225,7 +7264,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "rollback to returning",
@@ -7238,7 +7277,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "rollback to Order",
@@ -7251,7 +7290,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "rollback to on",
@@ -7264,7 +7303,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "rollback to delete",
@@ -7277,7 +7316,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "rollback to default",
@@ -7290,7 +7329,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "rollback to transaction",
@@ -7303,7 +7342,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "rollback to to",
@@ -7316,7 +7355,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "rollback to into",
@@ -7329,7 +7368,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "rollback to savepoint order",
@@ -7342,7 +7381,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "rollback to savepoint returning",
@@ -7355,7 +7394,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "rollback to savepoint Order",
@@ -7368,7 +7407,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "rollback to savepoint on",
@@ -7381,7 +7420,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "rollback to savepoint delete",
@@ -7394,7 +7433,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "rollback to savepoint default",
@@ -7407,7 +7446,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "rollback to savepoint transaction",
@@ -7420,7 +7459,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "rollback to savepoint to",
@@ -7433,7 +7472,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "rollback to savepoint into",
@@ -7446,7 +7485,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "begin transaction order",
@@ -7459,7 +7498,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "begin transaction returning",
@@ -7472,7 +7511,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "begin transaction Order",
@@ -7485,7 +7524,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "begin transaction on",
@@ -7498,7 +7537,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "begin transaction delete",
@@ -7511,7 +7550,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "begin transaction default",
@@ -7524,7 +7563,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "begin transaction into",
@@ -7537,7 +7576,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "commit transaction order",
@@ -7550,7 +7589,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "commit transaction returning",
@@ -7563,7 +7602,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "commit transaction Order",
@@ -7576,7 +7615,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "commit transaction on",
@@ -7589,7 +7628,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "commit transaction delete",
@@ -7602,7 +7641,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "commit transaction default",
@@ -7615,7 +7654,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "commit transaction transaction",
@@ -7628,7 +7667,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "commit transaction into",
@@ -7641,7 +7680,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "rollback transaction order",
@@ -7654,7 +7693,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "rollback transaction returning",
@@ -7667,7 +7706,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "rollback transaction Order",
@@ -7680,7 +7719,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "rollback transaction on",
@@ -7693,7 +7732,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "rollback transaction delete",
@@ -7706,7 +7745,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "rollback transaction default",
@@ -7719,7 +7758,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "rollback transaction into",
@@ -7732,7 +7771,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "vacuum returning",
@@ -7745,7 +7784,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "vacuum Order",
@@ -7758,7 +7797,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "vacuum on",
@@ -7771,7 +7810,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "vacuum delete",
@@ -7784,7 +7823,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "vacuum default",
@@ -7797,7 +7836,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "vacuum transaction",
@@ -7810,7 +7849,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "vacuum to",
@@ -7823,7 +7862,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "vacuum order into 'f'",
@@ -7836,7 +7875,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "vacuum returning into 'f'",
@@ -7849,7 +7888,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "vacuum Order into 'f'",
@@ -7862,7 +7901,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "vacuum on into 'f'",
@@ -7875,7 +7914,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "vacuum delete into 'f'",
@@ -7888,7 +7927,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "vacuum default into 'f'",
@@ -7901,7 +7940,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "vacuum transaction into 'f'",
@@ -7914,7 +7953,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "vacuum to into 'f'",
@@ -7927,7 +7966,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "analyze returning",
@@ -7940,7 +7979,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "analyze Order",
@@ -7953,7 +7992,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "analyze on",
@@ -7966,7 +8005,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "analyze delete",
@@ -7979,7 +8018,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "analyze default",
@@ -7992,7 +8031,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "analyze transaction",
@@ -8005,7 +8044,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "analyze to",
@@ -8018,7 +8057,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "analyze into",
@@ -8031,7 +8070,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "analyze main.returning",
@@ -8044,7 +8083,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "analyze main.Order",
@@ -8057,7 +8096,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "analyze main.on",
@@ -8070,7 +8109,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "analyze main.delete",
@@ -8083,7 +8122,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "analyze main.default",
@@ -8096,7 +8135,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "analyze main.transaction",
@@ -8109,7 +8148,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "analyze main.to",
@@ -8122,7 +8161,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "analyze main.into",
@@ -8135,7 +8174,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "reindex returning",
@@ -8148,7 +8187,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "reindex Order",
@@ -8161,7 +8200,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "reindex on",
@@ -8174,7 +8213,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "reindex delete",
@@ -8187,7 +8226,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "reindex default",
@@ -8200,7 +8239,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "reindex transaction",
@@ -8213,7 +8252,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "reindex to",
@@ -8226,7 +8265,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "reindex into",
@@ -8239,7 +8278,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "reindex main.order",
@@ -8252,7 +8291,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "reindex main.returning",
@@ -8265,7 +8304,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "reindex main.Order",
@@ -8278,7 +8317,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "reindex main.on",
@@ -8291,7 +8330,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "reindex main.delete",
@@ -8304,7 +8343,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "reindex main.default",
@@ -8317,7 +8356,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "reindex main.transaction",
@@ -8330,7 +8369,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "reindex main.to",
@@ -8343,7 +8382,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "reindex main.into",
@@ -8356,7 +8395,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach order as x",
@@ -8369,7 +8408,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach returning as x",
@@ -8382,7 +8421,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach Order as x",
@@ -8395,7 +8434,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach on as x",
@@ -8408,7 +8447,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach delete as x",
@@ -8421,7 +8460,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach default as x",
@@ -8434,7 +8473,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach transaction as x",
@@ -8447,7 +8486,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach to as x",
@@ -8460,7 +8499,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach into as x",
@@ -8473,7 +8512,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach database order as x",
@@ -8486,7 +8525,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach database returning as x",
@@ -8499,7 +8538,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach database Order as x",
@@ -8512,7 +8551,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach database on as x",
@@ -8525,7 +8564,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach database delete as x",
@@ -8538,7 +8577,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach database default as x",
@@ -8551,7 +8590,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach database transaction as x",
@@ -8564,7 +8603,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach database to as x",
@@ -8577,7 +8616,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach database into as x",
@@ -8590,7 +8629,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach 'f' as returning",
@@ -8603,7 +8642,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach 'f' as Order",
@@ -8616,7 +8655,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach 'f' as on",
@@ -8629,7 +8668,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach 'f' as delete",
@@ -8642,7 +8681,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach 'f' as default",
@@ -8655,7 +8694,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach 'f' as transaction",
@@ -8668,7 +8707,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach 'f' as to",
@@ -8681,7 +8720,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach 'f' as into",
@@ -8694,7 +8733,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach 'f' as x key order",
@@ -8707,7 +8746,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach 'f' as x key returning",
@@ -8720,7 +8759,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach 'f' as x key Order",
@@ -8733,7 +8772,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach 'f' as x key on",
@@ -8746,7 +8785,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach 'f' as x key delete",
@@ -8759,7 +8798,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach 'f' as x key default",
@@ -8772,7 +8811,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach 'f' as x key transaction",
@@ -8785,7 +8824,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach 'f' as x key to",
@@ -8798,7 +8837,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "attach 'f' as x key into",
@@ -8811,7 +8850,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "detach returning",
@@ -8824,7 +8863,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "detach Order",
@@ -8837,7 +8876,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "detach on",
@@ -8850,7 +8889,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "detach delete",
@@ -8863,7 +8902,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "detach default",
@@ -8876,7 +8915,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "detach transaction",
@@ -8889,7 +8928,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "detach to",
@@ -8902,7 +8941,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "detach into",
@@ -8915,7 +8954,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "detach database order",
@@ -8928,7 +8967,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "detach database returning",
@@ -8941,7 +8980,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "detach database Order",
@@ -8954,7 +8993,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "detach database on",
@@ -8967,7 +9006,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "detach database delete",
@@ -8980,7 +9019,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "detach database default",
@@ -8993,7 +9032,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "detach database transaction",
@@ -9006,7 +9045,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "detach database to",
@@ -9019,7 +9058,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "detach database into",
@@ -9032,7 +9071,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select distinct all 1",
@@ -9045,7 +9084,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select",
@@ -9058,7 +9097,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select from t",
@@ -9071,7 +9110,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1,",
@@ -9084,7 +9123,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select , 1",
@@ -9097,7 +9136,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select main.t.* from t",
@@ -9110,7 +9149,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select t. * from",
@@ -9123,7 +9162,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * a from t",
@@ -9136,7 +9175,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select t.* as x from t",
@@ -9149,7 +9188,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 as from",
@@ -9162,7 +9201,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 as",
@@ -9175,7 +9214,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select a as b as c from t",
@@ -9188,7 +9227,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select (a) over (partition by b) from t",
@@ -9201,7 +9240,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select (a) filter (where 1) from t",
@@ -9214,7 +9253,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from json_each('[1]') over x",
@@ -9227,7 +9266,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from (select 1) filter (select 1)",
@@ -9240,7 +9279,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from (select 1) over natural join u",
@@ -9253,7 +9292,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select abs(1) over window w as ()",
@@ -9266,7 +9305,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t window w where 1",
@@ -9279,7 +9318,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 from t window w",
@@ -9292,7 +9331,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 from t window w as",
@@ -9305,7 +9344,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a int window x as (1))",
@@ -9318,7 +9357,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(window x as (1))",
@@ -9331,7 +9370,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "alter table t add a window x as (1)",
@@ -9344,7 +9383,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select cast(1 as int window x as (1))",
@@ -9357,7 +9396,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a) over strict",
@@ -9370,7 +9409,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a) filter (1)",
@@ -9383,7 +9422,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a) over",
@@ -9396,7 +9435,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create index z on t(a) over x",
@@ -9409,7 +9448,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t left",
@@ -9422,7 +9461,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t as x as y",
@@ -9435,7 +9474,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from main.t.a",
@@ -9448,7 +9487,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from",
@@ -9461,7 +9500,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t indexed ti",
@@ -9474,7 +9513,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t indexed by",
@@ -9487,7 +9526,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t not",
@@ -9500,7 +9539,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t indexed by ti as x",
@@ -9513,7 +9552,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from json_each('[1]') indexed by x",
@@ -9526,7 +9565,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from (select 1) s indexed by x",
@@ -9539,7 +9578,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from ()",
@@ -9552,7 +9591,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from (t",
@@ -9565,7 +9604,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from (select 1",
@@ -9578,7 +9617,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t join u using ()",
@@ -9591,7 +9630,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t join u using a",
@@ -9604,7 +9643,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t join u on 1 using (a)",
@@ -9617,7 +9656,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t outer join u on 1",
@@ -9630,7 +9669,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t inner outer join u on 1",
@@ -9643,7 +9682,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t left inner join u on 1",
@@ -9656,7 +9695,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t inner left join u",
@@ -9669,7 +9708,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t left foo join u on 1",
@@ -9682,7 +9721,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t left \"outer\" join u on 1",
@@ -9695,7 +9734,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t left constructor join u",
@@ -9708,7 +9747,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t natural __proto__ join u",
@@ -9721,7 +9760,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t left outer foo join u",
@@ -9734,7 +9773,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t outer join u x y",
@@ -9747,7 +9786,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t outer join u on 1_",
@@ -9760,7 +9799,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t outer join (select 1_) on 1",
@@ -9773,7 +9812,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t outer join 1",
@@ -9786,7 +9825,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t outer join",
@@ -9799,7 +9838,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t left foo join ;",
@@ -9812,7 +9851,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t left outer foo bar join u",
@@ -9825,7 +9864,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t on 1",
@@ -9838,7 +9877,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t using (a)",
@@ -9851,7 +9890,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t on 1 join u",
@@ -9864,7 +9903,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t on 1_ join u",
@@ -9877,7 +9916,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t using (a) where 1_",
@@ -9890,7 +9929,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from (t on 1) join u",
@@ -9903,7 +9942,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from (t) on 1",
@@ -9916,7 +9955,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t indexed by ti on 1",
@@ -9929,7 +9968,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t on 1 x y",
@@ -9942,7 +9981,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select a from t where",
@@ -9955,7 +9994,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 from t group by",
@@ -9968,7 +10007,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 from t group a",
@@ -9981,7 +10020,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 from t having 1 group by a",
@@ -9994,7 +10033,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 from t where 1 where 2",
@@ -10007,7 +10046,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 from t group by a where 1",
@@ -10020,7 +10059,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 order by",
@@ -10033,7 +10072,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 order by 1 nulls",
@@ -10046,7 +10085,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 order by 1 desc asc",
@@ -10059,7 +10098,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 order 1",
@@ -10072,7 +10111,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 limit",
@@ -10085,7 +10124,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 limit 1 offset",
@@ -10098,7 +10137,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 limit 1,",
@@ -10111,7 +10150,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 limit 1 offset 2, 3",
@@ -10124,7 +10163,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 limit 1 order by 1",
@@ -10137,7 +10176,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 offset 1",
@@ -10150,7 +10189,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select count(*) over indexed from t",
@@ -10163,7 +10202,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select count(*) over () filter (where a) from t",
@@ -10176,7 +10215,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select count(*) over (rows 1 following) from t",
@@ -10189,7 +10228,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select count(*) over (rows between current row and 1 preceding) from t",
@@ -10202,7 +10241,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select count(*) over (rows between 1 following and current row) from t",
@@ -10215,7 +10254,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select count(*) over (rows between 1 following and 1 preceding) from t",
@@ -10228,7 +10267,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select count(*) over (rows 1 following exclude ties) from t",
@@ -10241,7 +10280,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select count(*) over (rows 1 following) x y from t",
@@ -10254,7 +10293,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select count(*) filter (where 1) over (rows 1 following) from t",
@@ -10267,7 +10306,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select a, count(*) over w from t window w as (rows 1 following)",
@@ -10280,7 +10319,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 from t window w as (rows 1 following) x",
@@ -10293,7 +10332,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select count(*) over (rows 1 following x) from t",
@@ -10306,7 +10345,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select count(*) over (rows unbounded following) from t",
@@ -10319,7 +10358,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select count(*) over (rows between unbounded following and current row) from t",
@@ -10332,7 +10371,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select count(*) over (rows between current row and unbounded preceding) from t",
@@ -10345,7 +10384,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select count(*) over (rows between 1 preceding) from t",
@@ -10358,7 +10397,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select count(*) over (range) from t",
@@ -10371,7 +10410,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select count(*) over (partition by) from t",
@@ -10384,7 +10423,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select count(*) over (rows 1 preceding exclude) from t",
@@ -10397,7 +10436,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select count(*) over (rows 1 preceding exclude others) from t",
@@ -10410,7 +10449,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select count(*) over (rows 1 preceding exclude current) from t",
@@ -10423,7 +10462,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select count(*) over (order by a partition by b) from t",
@@ -10436,7 +10475,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select count(*) over (rows 1 preceding order by a) from t",
@@ -10449,7 +10488,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 from t order by 1 window w as ()",
@@ -10462,7 +10501,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 from t window w as (), w2 as (w partition by a",
@@ -10475,7 +10514,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select sum(distinct a) over () from t",
@@ -10488,7 +10527,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select sum(distinct a) over () x y from t",
@@ -10501,7 +10540,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select sum(distinct a) over w x y from t",
@@ -10514,7 +10553,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select count(distinct a) filter (where 1) over () from t",
@@ -10527,7 +10566,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select sum(distinct a) over (rows 1 following) from t",
@@ -10540,7 +10579,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select sum(a order by b) over () from t",
@@ -10553,7 +10592,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 union",
@@ -10566,7 +10605,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 union distinct select 2",
@@ -10579,7 +10618,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 intersect all select 2",
@@ -10592,7 +10631,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "(select 1) union select 2",
@@ -10605,7 +10644,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 union (select 2)",
@@ -10618,7 +10657,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "(select 1)",
@@ -10631,7 +10670,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 limit 1 union select 2",
@@ -10644,7 +10683,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 order by 1 union all select 2 union select 3",
@@ -10657,7 +10696,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 union all select 2 order by 1 intersect select 3",
@@ -10670,7 +10709,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 order by 1 limit 1 except select 2",
@@ -10683,7 +10722,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 limit 1 union select 2 order by 1 limit 2",
@@ -10696,7 +10735,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 order by 1 union select 2 x",
@@ -10709,7 +10748,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 order by 1 union select 2;",
@@ -10722,7 +10761,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 order by 1 union select 2 order by 1_",
@@ -10735,7 +10774,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select (select 1 order by 1 union select 2) x y",
@@ -10748,7 +10787,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 order by 1 limit 1 union select 2 limit 1 union select 3",
@@ -10761,7 +10800,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "with c as (select 1) select 1 order by 1 union select 2",
@@ -10774,7 +10813,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 order by 1 union select 2 )",
@@ -10787,7 +10826,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 order by 1 union select 2 x y",
@@ -10800,7 +10839,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select (select 1 order by 1 union select 2 x y)",
@@ -10813,7 +10852,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 order by 1_ union select 2",
@@ -10826,7 +10865,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "values ()",
@@ -10839,7 +10878,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "values (1),",
@@ -10852,7 +10891,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "values 1",
@@ -10865,7 +10904,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "values (1) order by 1",
@@ -10878,7 +10917,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "values (1) limit 1",
@@ -10891,7 +10930,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "values (1), (2) order by 1",
@@ -10904,7 +10943,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "values",
@@ -10917,7 +10956,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "with c as (select 1), c as (select 2) select * from c x y",
@@ -10930,7 +10969,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "with c as (select 1), d as (select 2) select * from c x y",
@@ -10943,7 +10982,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "with c(a collate nocase) as (select 1) select * from c",
@@ -10956,7 +10995,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "with c(a desc) as (select 1) select * from c",
@@ -10969,7 +11008,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "with c() as (select 1) select * from c",
@@ -10982,7 +11021,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "with c as select 1 select 1",
@@ -10995,7 +11034,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "with c as (select 1)",
@@ -11008,7 +11047,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "with recursive select 1",
@@ -11021,7 +11060,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "with c (select 1) select 1",
@@ -11034,7 +11073,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "with c as materialized select 1",
@@ -11047,7 +11086,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "with c as (select 1) select * from c union with d as (select 2) select * from d",
@@ -11060,7 +11099,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "with c as (select 1),",
@@ -11073,7 +11112,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select exists",
@@ -11086,7 +11125,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select exists from t",
@@ -11099,7 +11138,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 exists",
@@ -11112,7 +11151,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select exists (1)",
@@ -11125,7 +11164,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select exists select 1",
@@ -11138,7 +11177,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select (a,b) in ((select 1), (1,2)) from t",
@@ -11151,7 +11190,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select (select)",
@@ -11164,7 +11203,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select (select 1",
@@ -11177,7 +11216,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select (select 1) (select 2)",
@@ -11190,7 +11229,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select (with) from t",
@@ -11203,7 +11242,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select (with + 1) from t",
@@ -11216,7 +11255,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 in (with) from t",
@@ -11229,7 +11268,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from (with)",
@@ -11242,7 +11281,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default (exists (select 1)))",
@@ -11255,7 +11294,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default (1 in (select 1)))",
@@ -11268,7 +11307,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default ((select 1)))",
@@ -11281,7 +11320,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default (sum(1) over ()))",
@@ -11294,7 +11333,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a default (select 1))",
@@ -11307,7 +11346,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create view z as select ?",
@@ -11320,7 +11359,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create view z as select :a",
@@ -11333,7 +11372,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create view z as select 1 where @a",
@@ -11346,7 +11385,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create view z as select $a::b(c)",
@@ -11359,7 +11398,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create view z as select ?1 from nosuch",
@@ -11372,7 +11411,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create view z as select ? order by 1 union select 2",
@@ -11385,7 +11424,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create view z as select ?, 1_",
@@ -11398,7 +11437,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create view v as select ?",
@@ -11411,7 +11450,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create view z as select ?1, ?0",
@@ -11424,7 +11463,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create view z as select (select ?)",
@@ -11437,7 +11476,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create view z as select ?0",
@@ -11450,7 +11489,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create view z as select ?0, ?1",
@@ -11463,7 +11502,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create view z as select ? x y",
@@ -11476,7 +11515,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create view z as select 1 x y ?",
@@ -11489,7 +11528,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create view z as select 1_, ?",
@@ -11502,7 +11541,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create view z(a collate nocase) as select 1",
@@ -11515,7 +11554,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create view z(a desc) as select 1",
@@ -11528,7 +11567,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create view z() as select 1",
@@ -11541,7 +11580,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create view z as select 1 order by 1 union select 2",
@@ -11554,7 +11593,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create view z as",
@@ -11567,7 +11606,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create view z",
@@ -11580,7 +11619,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create unique view z as select 1",
@@ -11593,7 +11632,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create virtual view z as select 1",
@@ -11606,7 +11645,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create view if exists z as select 1",
@@ -11619,7 +11658,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create view z as (select 1)",
@@ -11632,7 +11671,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create view z.y.x as select 1",
@@ -11645,7 +11684,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "drop view",
@@ -11658,7 +11697,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "drop view if z",
@@ -11671,7 +11710,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "drop view v, z",
@@ -11684,7 +11723,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z as select 1 order by 1 union select 2",
@@ -11697,7 +11736,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z(a) as select 1",
@@ -11710,7 +11749,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z as",
@@ -11723,7 +11762,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z as (select 1)",
@@ -11736,7 +11775,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create table z as select 1 without rowid",
@@ -11749,7 +11788,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 as order",
@@ -11762,7 +11801,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 as returning",
@@ -11775,7 +11814,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 as Order",
@@ -11788,7 +11827,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 order",
@@ -11801,7 +11840,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 returning",
@@ -11814,7 +11853,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 left",
@@ -11827,7 +11866,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 indexed",
@@ -11840,7 +11879,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 Order",
@@ -11853,7 +11892,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from order",
@@ -11866,7 +11905,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from returning",
@@ -11879,7 +11918,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from Order",
@@ -11892,7 +11931,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from order.t",
@@ -11905,7 +11944,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from returning.t",
@@ -11918,7 +11957,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from Order.t",
@@ -11931,7 +11970,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t as order where 1",
@@ -11944,7 +11983,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t as returning where 1",
@@ -11957,7 +11996,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t as Order where 1",
@@ -11970,7 +12009,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t order where 1",
@@ -11983,7 +12022,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t returning where 1",
@@ -11996,7 +12035,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t left where 1",
@@ -12009,7 +12048,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t indexed where 1",
@@ -12022,7 +12061,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t Order where 1",
@@ -12035,7 +12074,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from (select 1) order where 1",
@@ -12048,7 +12087,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from (select 1) returning where 1",
@@ -12061,7 +12100,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from (select 1) left where 1",
@@ -12074,7 +12113,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from (select 1) indexed where 1",
@@ -12087,7 +12126,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from (select 1) Order where 1",
@@ -12100,7 +12139,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from order(1)",
@@ -12113,7 +12152,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from returning(1)",
@@ -12126,7 +12165,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from Order(1)",
@@ -12139,7 +12178,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t indexed by order",
@@ -12152,7 +12191,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t indexed by returning",
@@ -12165,7 +12204,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t indexed by Order",
@@ -12178,7 +12217,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t join u using (order)",
@@ -12191,7 +12230,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t join u using (returning)",
@@ -12204,7 +12243,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from t join u using (Order)",
@@ -12217,7 +12256,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select order.* from t",
@@ -12230,7 +12269,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select returning.* from t",
@@ -12243,7 +12282,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select Order.* from t",
@@ -12256,7 +12295,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "with order as (select 1) select 1",
@@ -12269,7 +12308,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "with returning as (select 1) select 1",
@@ -12282,7 +12321,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "with recursive as (select 1) select 1",
@@ -12295,7 +12334,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "with Order as (select 1) select 1",
@@ -12308,7 +12347,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "with c(order) as (select 1) select 1",
@@ -12321,7 +12360,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "with c(returning) as (select 1) select 1",
@@ -12334,7 +12373,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "with c(Order) as (select 1) select 1",
@@ -12347,7 +12386,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 from t window order as ()",
@@ -12360,7 +12399,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 from t window returning as ()",
@@ -12373,7 +12412,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 from t window filter as ()",
@@ -12386,7 +12425,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 from t window indexed as ()",
@@ -12399,7 +12438,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 from t window Order as ()",
@@ -12412,7 +12451,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 from t window x as (), order as ()",
@@ -12425,7 +12464,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 from t window x as (), returning as ()",
@@ -12438,7 +12477,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 from t window x as (), Order as ()",
@@ -12451,7 +12490,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select count(*) over order from t window order as ()",
@@ -12464,7 +12503,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select count(*) over returning from t window returning as ()",
@@ -12477,7 +12516,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select count(*) over filter from t window filter as ()",
@@ -12490,7 +12529,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select count(*) over indexed from t window indexed as ()",
@@ -12503,7 +12542,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select count(*) over Order from t window Order as ()",
@@ -12516,7 +12555,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select count(*) over (order) from t",
@@ -12529,7 +12568,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select count(*) over (returning) from t",
@@ -12542,7 +12581,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select count(*) over (rows) from t",
@@ -12555,7 +12594,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select count(*) over (partition) from t",
@@ -12568,7 +12607,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select count(*) over (Order) from t",
@@ -12581,7 +12620,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create view order as select 1",
@@ -12594,7 +12633,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create view returning as select 1",
@@ -12607,7 +12646,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create view Order as select 1",
@@ -12620,7 +12659,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create view z(order) as select 1",
@@ -12633,7 +12672,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create view z(returning) as select 1",
@@ -12646,7 +12685,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create view z(Order) as select 1",
@@ -12659,7 +12698,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "drop view order",
@@ -12672,7 +12711,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "drop view returning",
@@ -12685,7 +12724,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "drop view Order",
@@ -12698,7 +12737,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert or into t values (1, 2, 3)",
@@ -12711,7 +12750,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert or raise into t values (1, 2, 3)",
@@ -12724,7 +12763,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert or nothing into t values (1, 2, 3)",
@@ -12737,7 +12776,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "replace or ignore into t values (1, 2, 3)",
@@ -12750,7 +12789,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert t values (1, 2, 3)",
@@ -12763,7 +12802,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "replace t values (1, 2, 3)",
@@ -12776,7 +12815,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into",
@@ -12789,7 +12828,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert",
@@ -12802,7 +12841,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into t",
@@ -12815,7 +12854,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into t junk",
@@ -12828,7 +12867,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into main.aux.t values (1)",
@@ -12841,7 +12880,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into t x values (1, 2, 3)",
@@ -12854,7 +12893,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into t as values (1, 2, 3)",
@@ -12867,7 +12906,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into t() values ()",
@@ -12880,7 +12919,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into t(a,) values (1)",
@@ -12893,7 +12932,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into t(a collate nocase) values (1)",
@@ -12906,7 +12945,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into t(a desc) values (1)",
@@ -12919,7 +12958,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into t(t.a) values (1)",
@@ -12932,7 +12971,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into t default",
@@ -12945,7 +12984,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into t default values (1)",
@@ -12958,7 +12997,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into u default values on conflict do nothing",
@@ -12971,7 +13010,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into t values ()",
@@ -12984,7 +13023,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into t values (default)",
@@ -12997,7 +13036,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into t values",
@@ -13010,7 +13049,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into t values (1, 2, 3),",
@@ -13023,7 +13062,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into t values (1, 2, 3) order by 1",
@@ -13036,7 +13075,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into t (select 1, 2, 3)",
@@ -13049,7 +13088,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into t values (?0, 1, 2)",
@@ -13062,7 +13101,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "with c as (select 1) pragma x",
@@ -13075,7 +13114,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "with c as (select 1) create table z(a)",
@@ -13088,7 +13127,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "with c as (select 1) with d as (select 2) delete from t",
@@ -13101,7 +13140,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "with c as (select 1) insert into log default",
@@ -13114,7 +13153,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select * from (with c as (select 1) insert into log values (1))",
@@ -13127,7 +13166,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "with c as (insert into log values (1)) select 1",
@@ -13140,7 +13179,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into u values (1, 2, 3) on conflict do nothing on conflict (id) do nothing",
@@ -13153,7 +13192,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into u values (1, 2, 3) on conflict do nothing on conflict do nothing",
@@ -13166,7 +13205,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into u values (1, 2, 3) on conflict () do nothing",
@@ -13179,7 +13218,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into u values (1, 2, 3) on conflict where 1 do nothing",
@@ -13192,7 +13231,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into u values (1, 2, 3) on conflict",
@@ -13205,7 +13244,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into u values (1, 2, 3) on conflict do",
@@ -13218,7 +13257,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into u values (1, 2, 3) on conflict do junk",
@@ -13231,7 +13270,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into u values (1, 2, 3) on do nothing",
@@ -13244,7 +13283,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into u values (1, 2, 3) on conflict do update a = 1",
@@ -13257,7 +13296,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into u values (1, 2, 3) on conflict do update set a = 1 from t",
@@ -13270,7 +13309,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into u select * from u on conflict do nothing",
@@ -13283,7 +13322,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into u select u.* from u join t on conflict do nothing",
@@ -13296,7 +13335,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into u select u.* from u, t on conflict do nothing",
@@ -13309,7 +13348,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into u select * from u as x on conflict do nothing",
@@ -13322,7 +13361,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into u select * from u indexed by ti on conflict do nothing",
@@ -13335,7 +13374,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into u select * from (select 1, 2, 3) on conflict do nothing",
@@ -13348,7 +13387,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into u select * from json_each(1) on conflict do nothing",
@@ -13361,7 +13400,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into u select * from (u) on conflict do nothing",
@@ -13374,7 +13413,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into u values (1, 2, 3) returning",
@@ -13387,7 +13426,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into u values (1, 2, 3) returning a,",
@@ -13400,7 +13439,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into u values (1, 2, 3) returning a from u",
@@ -13413,7 +13452,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into u values (1, 2, 3) returning a order by 1",
@@ -13426,7 +13465,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into u values (1, 2, 3) returning id on conflict do nothing",
@@ -13439,7 +13478,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "delete from t returning",
@@ -13452,7 +13491,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update or t set a = 1",
@@ -13465,7 +13504,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t x set a = 1",
@@ -13478,7 +13517,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t indexed by ti as x set a = 1",
@@ -13491,7 +13530,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t indexed ti set a = 1",
@@ -13504,7 +13543,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t not set a = 1",
@@ -13517,7 +13556,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t",
@@ -13530,7 +13569,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t set",
@@ -13543,7 +13582,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t set a",
@@ -13556,7 +13595,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t set a 1",
@@ -13569,7 +13608,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t set a = ",
@@ -13582,7 +13621,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t set a := 1",
@@ -13595,7 +13634,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t set t.a = 1",
@@ -13608,7 +13647,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t set a = 1,",
@@ -13621,7 +13660,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t set a = 1 returning a where 1",
@@ -13634,7 +13673,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t set a = 1 order by a limit 1",
@@ -13647,7 +13686,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t set a = 1 limit 1",
@@ -13660,7 +13699,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t set () = ()",
@@ -13673,7 +13712,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t set (a collate nocase) = (1)",
@@ -13686,7 +13725,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t set (a, b) = (1)",
@@ -13699,7 +13738,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t set (a) = (1, 2)",
@@ -13712,7 +13751,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t set (a, b) = (1, 2, 3)",
@@ -13725,7 +13764,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t set (a, b) = a",
@@ -13738,7 +13777,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t set (a, b) = -(1, 2)",
@@ -13751,7 +13790,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t set (a, b) = (1, 2) + 1",
@@ -13764,7 +13803,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t set (a, b) = (1), c = 1",
@@ -13777,7 +13816,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t set (a, b) = (1), c = 1_",
@@ -13790,7 +13829,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t set (a, b) = (1) where 1_",
@@ -13803,7 +13842,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t set (a, b) = (1) where from",
@@ -13816,7 +13855,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t set (a, b) = (1) from u",
@@ -13829,7 +13868,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t set (a, b) = (1) returning *",
@@ -13842,7 +13881,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t set (a, b) = (1);",
@@ -13855,7 +13894,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update nosuch set (a, b) = (1)",
@@ -13868,7 +13907,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t set (a, b) = (1) junk",
@@ -13881,7 +13920,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t set (a, b) = (1) on",
@@ -13894,7 +13933,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t set (a, b) = (select 1), c = from",
@@ -13907,7 +13946,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into u values (1, 2, 3) on conflict (id) do update set (a, b) = (1)",
@@ -13920,7 +13959,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into u values (1, 2, 3) on conflict (id) do update set (a, b) = (1) on conflict do nothing",
@@ -13933,7 +13972,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into u values (1, 2, 3) on conflict (id) do update set (a, b) = (1) where 1",
@@ -13946,7 +13985,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t set a = 1 from",
@@ -13959,7 +13998,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t set a = 1 from u on 1",
@@ -13972,7 +14011,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t from u set a = 1",
@@ -13985,7 +14024,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "delete from t x where x.a",
@@ -13998,7 +14037,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "delete t",
@@ -14011,7 +14050,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "delete from",
@@ -14024,7 +14063,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "delete from t limit 1",
@@ -14037,7 +14076,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "delete from t order by a",
@@ -14050,7 +14089,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "delete or ignore from t",
@@ -14063,7 +14102,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "delete from t using u",
@@ -14076,7 +14115,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "delete from t, u",
@@ -14089,7 +14128,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after update of on t begin select 1; end",
@@ -14102,7 +14141,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after update of (a) on t begin select 1; end",
@@ -14115,7 +14154,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after update of t.a on t begin select 1; end",
@@ -14128,7 +14167,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert of a on t begin select 1; end",
@@ -14141,7 +14180,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after delete of a on t begin select 1; end",
@@ -14154,7 +14193,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert or update on t begin select 1; end",
@@ -14167,7 +14206,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after on t begin select 1; end",
@@ -14180,7 +14219,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z instead insert on v begin select 1; end",
@@ -14193,7 +14232,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t for each statement begin select 1; end",
@@ -14206,7 +14245,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t for row begin select 1; end",
@@ -14219,7 +14258,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t when new.a for each row begin select 1; end",
@@ -14232,7 +14271,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t when begin select 1; end",
@@ -14245,7 +14284,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger if exists z after insert on t begin select 1; end",
@@ -14258,7 +14297,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t",
@@ -14271,7 +14310,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin",
@@ -14284,7 +14323,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin end",
@@ -14297,7 +14336,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin select 1 end",
@@ -14310,7 +14349,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin select 1;",
@@ -14323,7 +14362,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin select 1;; end",
@@ -14336,7 +14375,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin ; select 1; end",
@@ -14349,7 +14388,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin select 1; end extra",
@@ -14362,7 +14401,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin select 1; end end",
@@ -14375,7 +14414,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z",
@@ -14388,7 +14427,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger",
@@ -14401,7 +14440,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger tr after insert on t begin select from; end",
@@ -14414,7 +14453,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin select from; end",
@@ -14427,7 +14466,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin insert into log select 1 from t on conflict do nothing; end",
@@ -14440,7 +14479,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin update log set (x, x) = (1); end",
@@ -14453,7 +14492,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin insert into log default values; end",
@@ -14466,7 +14505,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin with c as (select 1) insert into log select * from c; end",
@@ -14479,7 +14518,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin with c as (select 1) update log set x = 1; end",
@@ -14492,7 +14531,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin with c as (select 1) delete from log; end",
@@ -14505,7 +14544,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin update log set x = 1 returning x; end",
@@ -14518,7 +14557,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin delete from log returning x; end",
@@ -14531,7 +14570,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin pragma x; end",
@@ -14544,7 +14583,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin create table q(a); end",
@@ -14557,7 +14596,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin explain select 1; end",
@@ -14570,7 +14609,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin begin; end",
@@ -14583,7 +14622,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin drop table log; end",
@@ -14596,7 +14635,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin insert into main.log values (new.a); end",
@@ -14609,7 +14648,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin update main.log set x = 1; end",
@@ -14622,7 +14661,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin delete from main.log; end",
@@ -14635,7 +14674,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin delete from main.log where 1; end",
@@ -14648,7 +14687,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin insert into main.log values (1); select from; end",
@@ -14661,7 +14700,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin delete from main.log",
@@ -14674,7 +14713,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin insert into main.log as l values (1); end",
@@ -14687,7 +14726,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin insert into main.log values (1) junk; end",
@@ -14700,7 +14739,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin delete from main.log where 1 junk; end",
@@ -14713,7 +14752,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin delete from main.log end end",
@@ -14726,7 +14765,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin delete from main.log where 1_; end",
@@ -14739,7 +14778,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin update log indexed by ti set x = 1; end",
@@ -14752,7 +14791,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin delete from log indexed by ti; end",
@@ -14765,7 +14804,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin delete from log indexed by ti where 1; end",
@@ -14778,7 +14817,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin update log indexed by ti set from; end",
@@ -14791,7 +14830,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin update log indexed by ti set x = 1_; end",
@@ -14804,7 +14843,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin delete from log indexed by ti",
@@ -14817,7 +14856,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin update log indexed by ti; end",
@@ -14830,7 +14869,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin update log indexed by ti junk; end",
@@ -14843,7 +14882,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin delete from log indexed by ti junk; end",
@@ -14856,7 +14895,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin delete from log indexed by ti end end",
@@ -14869,7 +14908,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin update log not indexed set x = 1; end",
@@ -14882,7 +14921,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin delete from log not indexed; end",
@@ -14895,7 +14934,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin delete from log not indexed junk; end",
@@ -14908,7 +14947,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin insert into log values (1) returning x; end",
@@ -14921,7 +14960,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin insert into log values (1) returning *; end",
@@ -14934,7 +14973,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin insert into log values (1) returning x junk; end",
@@ -14947,7 +14986,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin insert into log values (1) returning x; select from; end",
@@ -14960,7 +14999,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin insert into log values (1) returning x",
@@ -14973,7 +15012,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin insert into log values (1) returning x, 1_",
@@ -14986,7 +15025,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin insert into log values (1) returning ?; end",
@@ -14999,7 +15038,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin insert into log values (1) returning x junk junk; end",
@@ -15012,7 +15051,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin insert into log values (1) returning; end",
@@ -15025,7 +15064,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin insert into log select 1_ returning x; end",
@@ -15038,7 +15077,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin insert into log values (1) on conflict (x nulls first) do nothing; end",
@@ -15051,7 +15090,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin insert into log values (1) on conflict (x nulls first, x nulls last) do nothing; end",
@@ -15064,7 +15103,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin insert into log values (1) on conflict (x nulls last) do nothing; select from; end",
@@ -15077,7 +15116,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin insert into log values (1) on conflict (x nulls first) do nothing junk; end",
@@ -15090,7 +15129,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin insert into log values (1) on conflict (x nulls first) where 1_ do nothing; end",
@@ -15103,7 +15142,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create temp trigger main.z after insert on t begin select 1; end",
@@ -15116,7 +15155,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create temp trigger temp.z after insert on t begin select 1; end",
@@ -15129,7 +15168,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create temporary trigger if not exists main.z after insert on t begin select 1; end",
@@ -15142,7 +15181,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create temp trigger main.z after insert on t begin select from; end",
@@ -15155,7 +15194,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create temp trigger main.z after insert on t begin",
@@ -15168,7 +15207,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create temp trigger main.z after insert on t when 1_ begin select 1; end",
@@ -15181,7 +15220,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create temp trigger main.z after insert on nosuch begin select 1; end",
@@ -15194,7 +15233,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create temp trigger main.z after insert on t begin select ?; end",
@@ -15207,7 +15246,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create temp trigger main.z after insert on t junk",
@@ -15220,7 +15259,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create temp trigger main.z junk",
@@ -15233,7 +15272,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin select ?; end",
@@ -15246,7 +15285,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin select ?1; end",
@@ -15259,7 +15298,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin select :a; end",
@@ -15272,7 +15311,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin select @a, $b; end",
@@ -15285,7 +15324,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t when ? begin select 1; end",
@@ -15298,7 +15337,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin select ? from nosuch; end",
@@ -15311,7 +15350,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin select ?; select ?; end",
@@ -15324,7 +15363,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin select ?; end;",
@@ -15337,7 +15376,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin insert into log values (?); end",
@@ -15350,7 +15389,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin select ?; insert into main.log values (1); end",
@@ -15363,7 +15402,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin select ?0; end",
@@ -15376,7 +15415,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin select ?00; end",
@@ -15389,7 +15428,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin select ?; select ?0; end",
@@ -15402,7 +15441,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t when ?0 begin select 1; end",
@@ -15415,7 +15454,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin select ?; end junk",
@@ -15428,7 +15467,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin select ?;",
@@ -15441,7 +15480,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin select 1_",
@@ -15454,7 +15493,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin select ? end",
@@ -15467,7 +15506,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on nosuch begin select ?; end",
@@ -15480,7 +15519,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger aux.z after insert on at begin select ?; select * from main.t; end",
@@ -15493,7 +15532,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "drop trigger",
@@ -15506,7 +15545,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "drop trigger if z",
@@ -15519,7 +15558,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "drop trigger tr, z",
@@ -15532,7 +15571,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "drop trigger main.aux.tr",
@@ -15545,7 +15584,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into order values (1)",
@@ -15558,7 +15597,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into returning values (1)",
@@ -15571,7 +15610,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into Order values (1)",
@@ -15584,7 +15623,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into order.t values (1)",
@@ -15597,7 +15636,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into returning.t values (1)",
@@ -15610,7 +15649,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into Order.t values (1)",
@@ -15623,7 +15662,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into t as order values (1, 2, 3)",
@@ -15636,7 +15675,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into t as returning values (1, 2, 3)",
@@ -15649,7 +15688,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into t as Order values (1, 2, 3)",
@@ -15662,7 +15701,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into t(a, order) values (1, 2)",
@@ -15675,7 +15714,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into t(a, returning) values (1, 2)",
@@ -15688,7 +15727,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into t(a, Order) values (1, 2)",
@@ -15701,7 +15740,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "replace into order values (1)",
@@ -15714,7 +15753,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "replace into returning values (1)",
@@ -15727,7 +15766,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "replace into Order values (1)",
@@ -15740,7 +15779,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update order set a = 1",
@@ -15753,7 +15792,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update returning set a = 1",
@@ -15766,7 +15805,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update Order set a = 1",
@@ -15779,7 +15818,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t as order set a = 1",
@@ -15792,7 +15831,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t as returning set a = 1",
@@ -15805,7 +15844,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t as Order set a = 1",
@@ -15818,7 +15857,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "delete from t indexed by order",
@@ -15831,7 +15870,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "delete from t indexed by returning",
@@ -15844,7 +15883,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "delete from t indexed by Order",
@@ -15857,7 +15896,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t set a = 1, order = 2",
@@ -15870,7 +15909,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t set a = 1, returning = 2",
@@ -15883,7 +15922,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t set a = 1, Order = 2",
@@ -15896,7 +15935,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t set (a, order) = (1, 2)",
@@ -15909,7 +15948,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t set (a, returning) = (1, 2)",
@@ -15922,7 +15961,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "update t set (a, Order) = (1, 2)",
@@ -15935,7 +15974,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into u values (1, 2, 3) on conflict do update set order = 1",
@@ -15948,7 +15987,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into u values (1, 2, 3) on conflict do update set returning = 1",
@@ -15961,7 +16000,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "insert into u values (1, 2, 3) on conflict do update set Order = 1",
@@ -15974,7 +16013,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "delete from order",
@@ -15987,7 +16026,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "delete from returning",
@@ -16000,7 +16039,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "delete from Order",
@@ -16013,7 +16052,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "delete from t as order",
@@ -16026,7 +16065,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "delete from t as returning",
@@ -16039,7 +16078,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "delete from t as Order",
@@ -16052,7 +16091,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "delete from t returning a order",
@@ -16065,7 +16104,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "delete from t returning a returning",
@@ -16078,7 +16117,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "delete from t returning a left",
@@ -16091,7 +16130,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "delete from t returning a Order",
@@ -16104,7 +16143,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "delete from t returning a as order",
@@ -16117,7 +16156,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "delete from t returning a as returning",
@@ -16130,7 +16169,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "delete from t returning a as Order",
@@ -16143,7 +16182,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger order after insert on t begin select 1; end",
@@ -16156,7 +16195,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger returning after insert on t begin select 1; end",
@@ -16169,7 +16208,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger if after insert on t begin select 1; end",
@@ -16182,7 +16221,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger Order after insert on t begin select 1; end",
@@ -16195,7 +16234,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger if not exists order after insert on t begin select 1; end",
@@ -16208,7 +16247,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger if not exists returning after insert on t begin select 1; end",
@@ -16221,7 +16260,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger if not exists Order after insert on t begin select 1; end",
@@ -16234,7 +16273,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger order.z after insert on t begin select 1; end",
@@ -16247,7 +16286,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger returning.z after insert on t begin select 1; end",
@@ -16260,7 +16299,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger if.z after insert on t begin select 1; end",
@@ -16273,7 +16312,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger Order.z after insert on t begin select 1; end",
@@ -16286,7 +16325,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on order begin select 1; end",
@@ -16299,7 +16338,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on returning begin select 1; end",
@@ -16312,7 +16351,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on Order begin select 1; end",
@@ -16325,7 +16364,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after update of a, order on t begin select 1; end",
@@ -16338,7 +16377,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after update of a, returning on t begin select 1; end",
@@ -16351,7 +16390,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after update of a, Order on t begin select 1; end",
@@ -16364,7 +16403,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin insert into order values (1); end",
@@ -16377,7 +16416,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin insert into returning values (1); end",
@@ -16390,7 +16429,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin insert into Order values (1); end",
@@ -16403,7 +16442,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin update log set order = 1; end",
@@ -16416,7 +16455,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin update log set returning = 1; end",
@@ -16429,7 +16468,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "create trigger z after insert on t begin update log set Order = 1; end",
@@ -16442,7 +16481,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "drop trigger order",
@@ -16455,7 +16494,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "drop trigger returning",
@@ -16468,7 +16507,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "drop trigger if",
@@ -16481,7 +16520,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "drop trigger Order",
@@ -16494,7 +16533,7 @@
         }
       }
     ],
-    "ast": null
+    "ast": []
   },
   {
     "source": "select 1 from; select 2;",

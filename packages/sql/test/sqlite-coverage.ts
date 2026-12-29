@@ -139,6 +139,7 @@ export const SQLITE_BATTERY: BatteryRow[] = [
     ["hand", "both", "ALTER TABLE users ADD age INTEGER;"],
     ["hand", "both", "ALTER TABLE users DROP COLUMN age;"],
     ["hand", "sql-lite", "ALTER TABLE users ALTER COLUMN name SET NOT NULL;"],
+    ["hand", "sql-lite", "ALTER TABLE users ALTER COLUMN name DROP NOT NULL;"],
     ["hand", "sql-lite", "ALTER TABLE users ADD CONSTRAINT age_positive CHECK (age >= 0);"],
     ["hand", "sql-lite", "ALTER TABLE users DROP CONSTRAINT age_positive;"],
     ["hand", "sql-lite", "DROP TABLE IF EXISTS users;"],
