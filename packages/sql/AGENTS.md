@@ -1476,7 +1476,8 @@ internals and grammar-authoring gotchas.
     or session option is refused (`sessionChange` in oracle-corpus.ts).
   - **Notes for T9 and T10 (from T7):** INSERT … EXEC croaks in dml.ts's
     INSERT source (483, OUTPUT with EXEC, is the servers' check to add then);
-    whoever lands EXEC wires it there. A nested statement reader (IF,
+    T6b lands EXEC, and whichever of T6b and T7 merges second wires it there
+    (T9 if that isn't small). A nested statement reader (IF,
     BEGIN…END, a module body) gets MERGE's `;` check from the MERGE rule and
     its printed `;` from print/dml.ts, so it adds nothing for them. FOR
     UPDATE in a cursor makes `update` a recovery stop inside DECLARE CURSOR.

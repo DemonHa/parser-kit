@@ -207,6 +207,22 @@ describe("the SQL Server DML printer's refusals", () => {
     refuses({ ...ins, columns: undefined });
     const out = one<Ins>("INSERT t (a) OUTPUT 1 x INTO u (a) (SELECT 1)");
     refuses({ ...out, output: { ...out.output!, into: { table: ["u"] } } });
+    // `OUTPUT inserted.a (SELECT 1)` reads `inserted.a (` as a call (156 on the servers).
+    const bare = one<Ins>("INSERT t (a) OUTPUT inserted.a SELECT 1");
+    const paren = one<Ins>("INSERT t (a) (SELECT 1)").source;
+    refuses({ ...bare, source: paren });
+    const added = one<Ins>("INSERT t (a) OUTPUT inserted.a + inserted.b SELECT 1");
+    refuses({ ...added, source: paren });
+    const second = one<Ins>("INSERT t (a) OUTPUT 1 INTO u (a) OUTPUT inserted.a SELECT 1");
+    refuses({ ...second, source: paren });
+    // An alias, a literal or a star before the `(` reads back as written.
+    for (const text of [
+      "INSERT t (a) OUTPUT 1 x (SELECT 1)",
+      "INSERT t (a) OUTPUT inserted.* (SELECT 1)",
+      "INSERT t (a) OUTPUT 1 (SELECT 1)",
+    ]) {
+      expect(printer.stmt(one(text))).toBe(text);
+    }
     refuses({ ...ins, source: { kind: "values", rows: [] } });
     refuses({ ...ins, source: { kind: "values", rows: [[]] } });
     const assigning = one<Stmt>("SELECT @v = 1") as never;

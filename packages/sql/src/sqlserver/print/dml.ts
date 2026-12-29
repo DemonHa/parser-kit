@@ -205,6 +205,46 @@ const assigns = (q: Query): boolean => {
   return false;
 };
 
+/**
+ * Whether an OUTPUT item followed by `(` reads otherwise: one with no alias
+ * whose text ends in a name (`inserted.a (SELECT 1)` reads as a call: 156 on
+ * the servers), a COLLATE's collation or a member.
+ */
+const endsInName = (item: SelectItem): boolean => {
+  if (item.kind !== "expr" || item.alias !== undefined) return false;
+  let e: Expr = item.expr;
+  for (;;) {
+    switch (e.kind) {
+      case "binary":
+        e = e.right;
+        continue;
+      case "unary":
+        e = e.operand;
+        continue;
+      case "atTimeZone":
+        e = e.zone;
+        continue;
+      case "between":
+        e = e.high;
+        continue;
+      case "like":
+        e = e.escape ?? e.pattern;
+        continue;
+      case "name":
+      case "dollar":
+      case "member":
+      case "collate":
+        return true;
+      case "nextValue":
+        return e.over === undefined;
+      case "static":
+        return e.args === undefined;
+      default:
+        return false;
+    }
+  }
+};
+
 // --- statements ---
 
 const insert = (s: Insert): Doc => {
@@ -237,11 +277,16 @@ const insert = (s: Insert): Doc => {
       }
       if (assigns(q)) throw new NotPrintableError("an INSERT's query that assigns or has INTO");
       // A parenthesised source reads as a column list without one before it, and as INTO's after OUTPUT … INTO.
-      if (
-        q.kind === "parenQuery" &&
-        (columns === undefined || (s.output?.into !== undefined && s.output.into.columns === undefined))
-      ) {
-        throw new NotPrintableError("a parenthesised INSERT query with no column list before it");
+      if (q.kind === "parenQuery") {
+        // The `(` follows a column list, OUTPUT INTO's column list, or an OUTPUT item that doesn't read it as a call.
+        const o = s.output;
+        const last = o?.next?.at(-1) ?? (o?.into === undefined ? o?.items.at(-1) : undefined);
+        if (columns === undefined || (o?.into !== undefined && o.next === undefined && o.into.columns === undefined)) {
+          throw new NotPrintableError("a parenthesised INSERT query with no column list before it");
+        }
+        if (last !== undefined && endsInName(last)) {
+          throw new NotPrintableError("a parenthesised INSERT query after an OUTPUT item that would read it as a call");
+        }
       }
       parts.push(query(q));
       break;

@@ -943,12 +943,15 @@ describe.skipIf(!enabled)("the SQL Server oracle", () => {
         let eligible = 0;
         let compared = 0;
         let generated = 0;
+        // The row counts the statements gave: a check that read a count the statement didn't make would see one only.
+        const rowCounts = new Set<unknown>();
         try {
           const check = async (label: string, text: string, tree: DmlStmt, next: OracleMode, declare?: string) => {
             await setMode(next);
             const printed = printer.stmt(tree);
             const before = await runDml(runner, planner, text, tree, declare);
             const after = await runDml(runner, planner, printed, tree, declare);
+            if (before.errors.length === 0) rowCounts.add(before.count);
             if (JSON.stringify(before) !== JSON.stringify(after)) {
               failures.push(
                 `${server} ${label}: ${text}\n  → ${JSON.stringify(before)}\n  printed ${printed}\n  → ${JSON.stringify(after)}`,
@@ -989,6 +992,7 @@ describe.skipIf(!enabled)("the SQL Server oracle", () => {
         if (compared < eligible * 0.6) failures.push(`${server}: only ${compared} of ${eligible} eligible rows ran`);
         if (generated < GENERATED_DML * 2 * 0.25)
           failures.push(`${server}: only ${generated} generated statements ran`);
+        if (rowCounts.size < 3) failures.push(`${server}: the statements' row counts were all ${[...rowCounts]}`);
       }),
     );
     console.log(`[oracle] DML: ${counts.join("; ")} in ${((Date.now() - started) / 1000).toFixed(1)} s`);
@@ -1170,8 +1174,9 @@ const runDml = async (runner: Session, planner: Session, text: string, tree: Dml
   const types = [...showplan.matchAll(/StatementType="([A-Z ]+)"/g)].map((m) => m[1]).join(",");
   const variables = [...declaredTables(declare)];
   const mark = (n: number) => `SELECT '${DML_MARK}', ${n};`;
+  // The first mark reads the statement's @@ROWCOUNT itself: any SELECT before it would reset it.
   const tail = [
-    `${mark(0)} SELECT @@ROWCOUNT;`,
+    `SELECT '${DML_MARK}', @@ROWCOUNT;`,
     `${mark(1)} SELECT a, b, c, s, d FROM dbo.t;`,
     `${mark(2)} SELECT a, b, c, s, d FROM dbo.u;`,
     ...variables.map((v, k) => `${mark(3 + k)} SELECT * FROM ${v};`),
@@ -1181,11 +1186,14 @@ const runDml = async (runner: Session, planner: Session, text: string, tree: Dml
   await runner.batch("IF @@TRANCOUNT > 0 ROLLBACK");
   // Split the rows at the marks: the statement's own (OUTPUT) rows come first.
   const sets: string[][] = [[]];
+  let count: unknown;
   for (const row of run.rows) {
-    if (row[0] === DML_MARK) sets.push([]);
-    else sets.at(-1)!.push(JSON.stringify(row.map(cell)));
+    if (row[0] === DML_MARK) {
+      if (sets.length === 1) count = row[1];
+      sets.push([]);
+    } else sets.at(-1)!.push(JSON.stringify(row.map(cell)));
   }
-  const [output = [], count = [], ...tables] = sets;
+  const [output = [], , ...tables] = sets;
   const picked = pickedRows(tree);
   return {
     errors: run.errors,
