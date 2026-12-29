@@ -448,6 +448,20 @@ export const EXPRESSION_ROWS: (ExprRow | CondRow | StmtRow)[] = [
       errors2019: [195],
     },
   ),
+  ok(
+    "TRIM(LEADING() FROM 'a')",
+    "TRIM: check: 195, a side word before an empty parenthesis then FROM is a call (2019)",
+    {
+      only: "2019",
+      errors: [102],
+      errors2019: [195],
+    },
+  ),
+  ok("TRIM(LEADING(1, 2) FROM 'a')", "TRIM: check: 195, a side word before two arguments then FROM is a call (2019)", {
+    only: "2019",
+    errors: [102],
+    errors2019: [195],
+  }),
   ok("TRIM(LEADING -1)", "TRIM: a side word then a value with no FROM is a column (2019)", {
     only: "2019",
     errors: [102],

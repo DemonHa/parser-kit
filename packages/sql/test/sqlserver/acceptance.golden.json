@@ -7188,6 +7188,52 @@
   },
   {
     "kind": "expr",
+    "sql": "SELECT TRIM(LEADING() FROM 'a') AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          195
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT TRIM(LEADING(1, 2) FROM 'a') AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          195
+        ]
+      }
+    }
+  },
+  {
+    "kind": "expr",
     "sql": "SELECT TRIM(LEADING -1) AS v",
     "modes": [
       "DEFAULT"

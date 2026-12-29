@@ -380,6 +380,10 @@ describe("calls and special forms", () => {
     });
     // oracle: TRIM: check: 195 on 2019, a side word before a parenthesis then FROM is the side (2022)
     expect(scalar("TRIM(LEADING ('x') FROM a)")).toMatchObject({ side: "leading", chars: { value: "x" } });
+    // oracle: TRIM: check: 195, a side word before an empty parenthesis then FROM is a call (2019)
+    expect(scalar("TRIM(LEADING() FROM 'a')")).toMatchObject({ chars: { kind: "call", name: ["LEADING"], args: [] } });
+    // oracle: TRIM: check: 195, a side word before two arguments then FROM is a call (2019)
+    expect(scalar("TRIM(LEADING(1, 2) FROM 'a')")).toMatchObject({ chars: { kind: "call", args: [n("1"), n("2")] } });
     // Nested TRIMs whose side word could still be a column don't parse their text twice per level.
     for (const make of [
       (k: number) => `${"TRIM(LEADING (".repeat(k)}1${"))".repeat(k)}`,

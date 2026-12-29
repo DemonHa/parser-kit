@@ -935,9 +935,11 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
       // `TRIM(LEADING(1))`, as 2019 reads them): it is the side only where a FROM follows at
       // the TRIM's own depth, which a scan ahead decides (once per TRIM, so nested ones stay
       // cheap). Elsewhere it is the side form, whose own error stands.
+      // A parenthesis that is empty or holds a top-level comma is a call's arguments
+      // (`TRIM(LEADING(1, 2) FROM x)`), never the side's one expression.
       const next = ctx.peekAhead(1);
       const ambiguous = isOp(next, "-", "+") || isPunc(next, "(");
-      if (!ambiguous || fromFollows(ctx)) {
+      if (!ambiguous || (fromFollows(ctx) && !(isPunc(next, "(") && argumentList(ctx)))) {
         const { span: _, ...node } = trimSide.parse(ctx) as Extract<Expr, { kind: "trim" }>;
         return { ...node, span: ctx.spanFrom(start) };
       }
@@ -969,6 +971,20 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
         if (depth === 0) return false;
         depth--;
       } else if (depth === 0 && isWord(tok, "from")) return true;
+    }
+  };
+
+  /** Whether the parenthesis after TRIM's side word is empty or holds a comma at its own depth. */
+  const argumentList = (ctx: Ctx): boolean => {
+    if (isPunc(ctx.peekAhead(2), ")")) return true;
+    let depth = 1;
+    for (let i = 2; ; i++) {
+      const tok = ctx.peekAhead(i);
+      if (tok === null) return false;
+      if (isPunc(tok, "(")) depth++;
+      else if (isPunc(tok, ")")) {
+        if (--depth === 0) return false;
+      } else if (depth === 1 && isPunc(tok, ",")) return true;
     }
   };
 
