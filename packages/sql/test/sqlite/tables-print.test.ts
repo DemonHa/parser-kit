@@ -69,7 +69,7 @@ const KINDS = [
 
 const d = sqliteStatements();
 const cases = STATEMENTS.flatMap((source) => d.parse(source).map((stmt) => ({ source, stmt })));
-const parse = (text: string): Stmt => createSqliteGrammar().statement.parse(text);
+const parse = (text: string): Stmt => createSqliteGrammar().statement.parse(text) as Stmt;
 const print = (s: Stmt, width?: number): string => createSqlitePrinter().stmt(s, { width });
 
 /** Every node kind in a tree. */

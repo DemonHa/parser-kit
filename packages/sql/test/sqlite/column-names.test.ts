@@ -5,13 +5,12 @@
 // named case is `(a) + (b)`, which printing renames `a + b`.
 
 import { describe, expect, it } from "vitest";
-import { createSqliteGrammar } from "../../src/sqlite/grammar";
+import { createSqliteGrammar, type Statement } from "../../src/sqlite/grammar";
 import { createSqlitePrinter } from "../../src/sqlite/print";
-import type { Stmt } from "../../src/sqlite/tables";
 import { allStable, comparableNames } from "./column-names";
 
 const query = (text: string) =>
-  (createSqliteGrammar().statement.parse(text) as Extract<Stmt, { kind: "select" }>).query;
+  (createSqliteGrammar().statement.parse(text) as Extract<Statement, { kind: "select" }>).query;
 
 describe("the result-column naming rule", () => {
   it("compares no name of an unaliased expression: `(a) + (b)` prints as `a + b`", () => {

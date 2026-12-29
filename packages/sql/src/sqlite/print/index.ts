@@ -14,12 +14,13 @@ import { type Doc, group, indent, join, line } from "@parser-kit/core/print";
 import { commaList, firstChar, parenList, parens } from "../../shared/print/docs";
 import { NotPrintableError } from "../../shared/print/errors";
 import { layoutFor } from "../../shared/print/layout";
-import { BP, type Expr, type OrderItem, type QualifiedName, type TypeName } from "../grammar";
+import { BP, type Expr, type OrderItem, type QualifiedName, type Statement, type TypeName } from "../grammar";
 import type { NamePosition } from "../keywords";
-import type { Stmt } from "../tables";
+import { isSessionStmt } from "../session";
 import { endsInOpenLike, headOf, isNotAfterIs, rightMin, tailOf } from "./levels";
 import { nameIn } from "./names";
 import { buildQueryPrinter } from "./query";
+import { buildSessionPrinter } from "./session";
 import { buildTablesPrinter } from "./tables";
 
 export interface SqlitePrintOptions {
@@ -38,9 +39,9 @@ export interface SqlitePrinter {
   /** An expression as SQLite text. */
   expr(e: Expr, options?: SqlitePrintOptions): string;
   /** One statement, without its `;`. */
-  stmt(s: Stmt, options?: SqlitePrintOptions): string;
+  stmt(s: Statement, options?: SqlitePrintOptions): string;
   /** Statements, one per line, each ending as `semicolons` says. */
-  statements(list: readonly Stmt[], options?: SqlitePrintOptions): string;
+  statements(list: readonly Statement[], options?: SqlitePrintOptions): string;
 }
 
 let built: SqlitePrinter | undefined;
@@ -267,7 +268,14 @@ const buildPrinter = (): SqlitePrinter => {
   };
 
   const queries = buildQueryPrinter({ expr: print, orderItem });
-  const printStatement = buildTablesPrinter({ expr: print, typeName, orderItem, query: queries.query });
+  const printTables = buildTablesPrinter({ expr: print, typeName, orderItem, query: queries.query });
+  const oneLine = layoutFor({});
+  const printSession = buildSessionPrinter({
+    expr: print,
+    exprText: (e) => oneLine(print(e)),
+    statement: (s) => printStatement(s),
+  });
+  const printStatement = (s: Statement): Doc => (isSessionStmt(s) ? printSession(s) : printTables(s));
 
   return {
     expr: (e, options) => layoutFor(options)(print(e)),

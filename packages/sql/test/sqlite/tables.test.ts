@@ -9,8 +9,9 @@ import { describe, expect, it } from "vitest";
 import { createSqliteGrammar } from "../../src/sqlite/grammar";
 import { dequote, isConstantDefault, type Stmt } from "../../src/sqlite/tables";
 
-const parse = (text: string): Stmt => createSqliteGrammar().statement.parse(text);
-const parseAll = (text: string): Stmt[] => createSqliteGrammar().statements.parse(text);
+// DDL texts only: the statements read here are tables.ts's.
+const parse = (text: string): Stmt => createSqliteGrammar().statement.parse(text) as Stmt;
+const parseAll = (text: string): Stmt[] => createSqliteGrammar().statements.parse(text) as Stmt[];
 const tree = (text: string) => stripSpans(parse(text));
 /** The error a text gets: its message and the text from where it points. */
 const error = (text: string): { message: string; at: string } => {

@@ -5,8 +5,8 @@
 // node-sql-parser's Sqlite mode, and fails when an outcome moves, as
 // pg-coverage.ts does for PostgreSQL. Areas mirror pg-coverage's; each SQLite
 // slice adds the areas it parses (L4: tables and indexes, virtual tables,
-// ALTER/DROP; L5: queries, views; later: triggers, DML, upserts, pragmas and
-// session, dumps).
+// ALTER/DROP; L5: queries, views; L7: pragmas and session; later: triggers,
+// DML, upserts, dumps).
 //
 // "Accepts" only means "parses without throwing". The bucket `"sql-lite"`
 // (harness/coverage.ts) means "this package only", not "SQLite": the name is
@@ -235,5 +235,42 @@ export const SQLITE_BATTERY: BatteryRow[] = [
       "sql-lite",
       'CREATE VIEW "app_summary" AS SELECT "app_book"."author_id", COUNT(*) AS "n" FROM "app_book" GROUP BY "app_book"."author_id"',
     ],
+  ]),
+  ...section("pragmas and session", [
+    ["sqlite3-dump", "sql-lite", "PRAGMA foreign_keys=OFF;"],
+    ["sqlite3-dump", "sql-lite", "BEGIN TRANSACTION;"],
+    ["sqlite3-dump", "sql-lite", "COMMIT;"],
+    ["hand", "sql-lite", "PRAGMA foreign_keys = ON;"],
+    ["hand", "sql-lite", "PRAGMA table_info(users);"],
+    ["hand", "sql-lite", "PRAGMA main.table_info('users');"],
+    ["hand", "sql-lite", "PRAGMA journal_mode = WAL;"],
+    ["hand", "sql-lite", "PRAGMA synchronous = NORMAL;"],
+    ["hand", "sql-lite", "PRAGMA user_version = 3;"],
+    ["hand", "sql-lite", "PRAGMA cache_size = -64000;"],
+    ["hand", "sql-lite", "PRAGMA busy_timeout = 5000;"],
+    ["hand", "sql-lite", "PRAGMA integrity_check;"],
+    ["django", "sql-lite", "PRAGMA foreign_key_check;"],
+    ["django", "sql-lite", "PRAGMA legacy_alter_table = ON;"],
+    ["rails", "sql-lite", 'PRAGMA index_list("users");'],
+    ["prisma", "sql-lite", "PRAGMA foreign_keys=off;"],
+    ["knex/sequelize", "sql-lite", "PRAGMA foreign_key_list(`users`);"],
+    ["hand", "sql-lite", "BEGIN;"],
+    ["hand", "sql-lite", "BEGIN IMMEDIATE;"],
+    ["hand", "sql-lite", "BEGIN EXCLUSIVE TRANSACTION;"],
+    ["hand", "sql-lite", "END;"],
+    ["hand", "sql-lite", "ROLLBACK;"],
+    ["hand", "sql-lite", "SAVEPOINT sp1;"],
+    ["hand", "sql-lite", "RELEASE SAVEPOINT sp1;"],
+    ["hand", "sql-lite", "ROLLBACK TO SAVEPOINT sp1;"],
+    ["hand", "both", "ATTACH DATABASE 'other.db' AS other;"],
+    ["hand", "sql-lite", "ATTACH ':memory:' AS mem;"],
+    ["hand", "sql-lite", "DETACH DATABASE other;"],
+    ["hand", "sql-lite", "VACUUM;"],
+    ["hand", "sql-lite", "VACUUM INTO 'backup.db';"],
+    ["hand", "sql-lite", "ANALYZE;"],
+    ["hand", "both", "ANALYZE main.users;"],
+    ["hand", "sql-lite", "REINDEX;"],
+    ["hand", "sql-lite", "REINDEX idx_users_email;"],
+    ["hand", "sql-lite", "EXPLAIN QUERY PLAN PRAGMA table_info(users);"],
   ]),
 ];

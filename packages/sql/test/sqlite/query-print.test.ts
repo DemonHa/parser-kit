@@ -7,10 +7,9 @@
 
 import { describe, expect, it } from "vitest";
 import { NotPrintableError } from "../../src/shared/print/errors";
-import { createSqliteGrammar } from "../../src/sqlite/grammar";
+import { createSqliteGrammar, type Statement } from "../../src/sqlite/grammar";
 import { createSqlitePrinter } from "../../src/sqlite/print";
 import type { FrameBound, Join, QueryBody, SelectItem, TableRef } from "../../src/sqlite/select";
-import type { Stmt } from "../../src/sqlite/tables";
 import { familyGolden, idempotent, parsesBack, printedCoverage, WIDTHS } from "../harness/round-trip";
 import { sqliteStatements } from "../sqlite-adapter";
 import { PRINTER_CASES, QUERY_STATEMENTS } from "./query-corpus";
@@ -49,9 +48,9 @@ const KINDS = [
 
 const d = sqliteStatements();
 const cases = QUERY_STATEMENTS.flatMap((source) => d.parse(source).map((stmt) => ({ source, stmt })));
-const parse = (text: string): Stmt => createSqliteGrammar().statement.parse(text);
-const print = (s: Stmt, width?: number): string => createSqlitePrinter().stmt(s, { width });
-type SelectStmt = Extract<Stmt, { kind: "select" }>;
+const parse = (text: string): Statement => createSqliteGrammar().statement.parse(text);
+const print = (s: Statement, width?: number): string => createSqlitePrinter().stmt(s, { width });
+type SelectStmt = Extract<Statement, { kind: "select" }>;
 const query = (text: string) => (parse(text) as SelectStmt).query;
 
 /** Every node kind in a tree. */
@@ -123,7 +122,7 @@ describe("the SQLite query printer", () => {
     const q = query("select abs(1) x window w as ()");
     const items = q.body.kind === "select" ? q.body.items : [];
     const built = { ...q, body: { ...q.body, items: [{ ...items[0]!, alias: { name: "over" } }] } };
-    const printed = print({ kind: "select", query: built } as Stmt);
+    const printed = print({ kind: "select", query: built } as Statement);
     expect(printed).toBe('SELECT abs(1) "over" WINDOW w AS ()');
     expect(() => parse(printed)).not.toThrow();
     // oracle: window word: OVER before a JOIN_KW word
@@ -137,7 +136,9 @@ describe("the SQLite query printer", () => {
         from: { ...from!, items: [{ ...from!.items[0]!, ref: { ...ref, alias: { name: "over" } } }, from!.items[1]!] },
       },
     };
-    expect(print({ kind: "select", query: joined } as Stmt)).toBe('SELECT * FROM (SELECT 1) "over" NATURAL JOIN u');
+    expect(print({ kind: "select", query: joined } as Statement)).toBe(
+      'SELECT * FROM (SELECT 1) "over" NATURAL JOIN u',
+    );
     // A parsed bare OVER stays bare: its text was read as a name there.
     expect(print(parse("select abs(1) over"))).toBe("SELECT abs(1) over");
     expect(print(parse("select * from (select 1) over join u"))).toBe("SELECT * FROM (SELECT 1) over JOIN u");
@@ -145,16 +146,16 @@ describe("the SQLite query printer", () => {
 
   it("quotes a bare WINDOW before a name and a generated column's AS (built trees only)", () => {
     // oracle: window word: WINDOW as a column before a name and AS
-    const s = parse("create table z(b, a x as (1))") as Extract<Stmt, { kind: "createTable" }>;
+    const s = parse("create table z(b, a x as (1))") as Extract<Statement, { kind: "createTable" }>;
     const col = s.columns[1]!;
-    const named = { ...s, columns: [s.columns[0]!, { ...col, name: { name: "window" } }] } as Stmt;
+    const named = { ...s, columns: [s.columns[0]!, { ...col, name: { name: "window" } }] } as Statement;
     expect(print(named)).toBe('CREATE TABLE z (b, "window" x AS (1))');
     expect(() => parse(print(named))).not.toThrow();
     // oracle: window word: WINDOW in a type before a name and AS
     const typed = {
       ...s,
       columns: [s.columns[0]!, { ...col, type: { ...col.type!, words: ["window", "x"] } }],
-    } as Stmt;
+    } as Statement;
     expect(print(typed)).toBe('CREATE TABLE z (b, a "window" x AS (1))');
     expect(() => parse(print(typed))).not.toThrow();
     // Parsed, the word was a name there, so it stays bare.
@@ -167,7 +168,9 @@ describe("the SQLite query printer", () => {
     const sel = q.body as Extract<QueryBody, { kind: "select" }>;
     const items = sel.from!.items;
     const throws = (body: object, what: string, more: object = {}) =>
-      expect(() => print({ kind: "select", query: { ...q, body, ...more } } as Stmt), what).toThrow(NotPrintableError);
+      expect(() => print({ kind: "select", query: { ...q, body, ...more } } as Statement), what).toThrow(
+        NotPrintableError,
+      );
     throws({ ...sel, items: [] }, "no items");
     throws(
       { ...sel, from: { ...sel.from!, items: [{ ...items[0]!, join: { kind: "comma" } }, items[1]!] } },

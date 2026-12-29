@@ -1,13 +1,12 @@
 import { ParseError } from "@parser-kit/core";
-import { createSqliteGrammar, type Expr } from "../src/sqlite/grammar";
+import { createSqliteGrammar, type Expr, type Statement } from "../src/sqlite/grammar";
 import { createSqliteLexer, type SqliteTokenType } from "../src/sqlite/lexer";
 import { createSqlitePrinter, type SqlitePrintOptions } from "../src/sqlite/print";
-import type { Stmt } from "../src/sqlite/tables";
 import type { DialectUnderTest } from "./harness/dialect";
 
 // SQLite as the runners in `harness/` see it: `sqliteExpressions()` reads one
-// expression, `sqliteStatements()` the statements parsed so far (L4: DDL; L5: queries,
-// views and CREATE TABLE … AS).
+// expression, `sqliteStatements()` the statements parsed so far (L4: DDL; L5:
+// queries, views and CREATE TABLE … AS; L7: session statements).
 // `parseScript` and `format` arrive with scripts (L8); no runner here calls
 // them.
 
@@ -54,7 +53,7 @@ export const sqliteExpressions = (): DialectUnderTest<Expr, never, SqlitePrintOp
   };
 };
 
-export const sqliteStatements = (): DialectUnderTest<Stmt, never, SqlitePrintOptions, never, SqliteTokenType> => {
+export const sqliteStatements = (): DialectUnderTest<Statement, never, SqlitePrintOptions, never, SqliteTokenType> => {
   const grammar = createSqliteGrammar();
   const printer = createSqlitePrinter();
   return {
@@ -70,7 +69,7 @@ export const sqliteStatements = (): DialectUnderTest<Stmt, never, SqlitePrintOpt
       }
     },
     parseScript: notYet("parseScript"),
-    stringify: (stmts, options) => printer.statements(Array.isArray(stmts) ? stmts : [stmts as Stmt], options),
+    stringify: (stmts, options) => printer.statements(Array.isArray(stmts) ? stmts : [stmts as Statement], options),
     format: notYet("format"),
     lexer: createSqliteLexer().lexer,
     plain: PLAIN,

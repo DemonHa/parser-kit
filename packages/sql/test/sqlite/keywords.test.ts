@@ -61,6 +61,8 @@ describe("the SQLite keyword data", () => {
       cte: [59, 59],
       window: [60, 60],
       windowBase: [62, 62],
+      pragma_value: [55, 55],
+      release: [59, 59],
     });
     // A word starting another construct is no bare name in an expression.
     const extra = (set: ReadonlySet<string>) => [...set].filter((word) => !NOT_COLUMN_NAMES.has(word)).sort();
@@ -82,6 +84,17 @@ describe("the SQLite keyword data", () => {
     expect(extra(PARSER_REFUSES.altered)).toEqual(["COLUMN"]);
     expect(extra(PARSER_REFUSES.default)).toEqual([...JOIN_KW].sort());
     expect([...NOT_COLUMN_NAMES].filter((word) => !PARSER_REFUSES.default.has(word))).toEqual(["NULL"]);
+    // The session positions (L7): a PRAGMA value (`nmnum`) takes ON, DELETE and DEFAULT besides `nm`; right after
+    // RELEASE or ROLLBACK TO, SAVEPOINT is the keyword. Both engines alike, so the printer's sets are the parser's.
+    expect([...NOT_COLUMN_NAMES].filter((word) => !PARSER_REFUSES.pragma_value.has(word)).sort()).toEqual([
+      "DEFAULT",
+      "DELETE",
+      "ON",
+    ]);
+    expect(extra(PARSER_REFUSES.pragma_value)).toEqual([]);
+    expect(extra(PARSER_REFUSES.release)).toEqual(["SAVEPOINT"]);
+    expect(PRINTER_QUOTES.pragma_value).toEqual(PARSER_REFUSES.pragma_value);
+    expect(PRINTER_QUOTES.release).toEqual(PARSER_REFUSES.release);
     // The printer quotes NULL and the CURRENT_* words as a DEFAULT word: bare, they read as the literals.
     expect([...PRINTER_QUOTES.default].filter((word) => !PARSER_REFUSES.default.has(word)).sort()).toEqual([
       "CURRENT_DATE",
