@@ -553,6 +553,7 @@ export const CALL_FORMS: ReadonlySet<string> = new Set([
   "case",
   "cast",
   "char",
+  "character",
   "convert",
   "date_add",
   "date_sub",

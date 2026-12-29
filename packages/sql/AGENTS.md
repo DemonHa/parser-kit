@@ -82,19 +82,19 @@ internals and grammar-authoring gotchas.
     now(a) …` are syntax errors, while a comment, a space (without
     IGNORE_SPACE) or a dot before the word makes it a name. Its expression rules follow
     `sql_yacc.yy`'s layers, so constructs appear only where the server allows
-    them; the upper layers are short climbing loops to keep deep nesting off
-    the stack's limit. Every name that `(` may follow refuses a function word
-    there through `functionTokenAt` / `nameBeforeParen` (`tokens.ts`) and
+    them; the upper layers are short climbing loops to keep deep nesting off the
+    stack's limit. Every name that `(` may follow refuses a function word there
+    through `functionTokenAt` / `nameBeforeParen` (`tokens.ts`) and
     `tableBeforeParen` (`select.ts`): CREATE TABLE's and CREATE INDEX's table,
     key and index names, REFERENCES, a key part before its length, CTE names,
-    derived tables' aliases, INSERT's and LOAD's table, the row alias, CALL. A keyword in
-    both versions' lists is never MySQL's IDENT_sys, so one-part and unquoted
-    it is a call only where MySQL has a form: `CALLABLE_KEYWORDS` (probed for
-    every keyword), the reserved `RESERVED_CALLS` and the forms; `status(1)`
-    is the name `status` and a syntax error at `(` (`callableName`; the
-    printer backticks such a call). CHARACTER( is CHAR's form, and
-    SQL_TSI_<unit>( takes <unit>'s arity. INTERVAL( is the function when a
-    scan finds a comma at its own depth before its `)` and no query in it
+    derived tables' aliases, INSERT's and LOAD's table, the row alias, CALL. A
+    keyword in both versions' lists is never MySQL's IDENT_sys, so one-part and
+    unquoted it is a call only where MySQL has a form: `CALLABLE_KEYWORDS`
+    (probed for every keyword), the reserved `RESERVED_CALLS` and the forms;
+    `status(1)` is the name `status` and a syntax error at `(` (`callableName`;
+    the printer backticks such a call). CHARACTER( is CHAR's form, and
+    SQL_TSI_<unit>( takes <unit>'s arity. INTERVAL( is the function when a scan
+    finds a comma at its own depth before its `)` and no query in it
     (`intervalFunctionAhead`), not by a trial parse: nested INTERVAL( costs at
     most the text's length times its nesting depth (a timing guard in
     `expression.test.ts`).
