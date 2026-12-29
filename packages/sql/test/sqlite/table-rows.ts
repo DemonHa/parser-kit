@@ -193,6 +193,11 @@ const HAND_ROWS: StmtRow[] = [
   ok("create table z(a default (y and 0 and x))", "default: a folded AND folds the next"),
   ok("create table z(a default ((x in ()) and y))", "default: an empty IN is a 0 for AND"),
   ok("create table z(a default (abs(0 and x)))", "default: a folded AND inside a call"),
+  ok(
+    "create table z(a default (0 and abs(x)))",
+    "parse-check: default not constant; default: 3.55 doesn't fold an AND with a call, 3.39 does",
+    ONLY_339,
+  ),
   ok("alter table t add d default (x in ())", "default: an empty IN in ADD COLUMN"),
   chk("default not constant", "create table z(a default ((x not in ()) and y))", "default: NOT IN () is 1, no fold"),
   chk("default not constant", "create table z(a default (x and false))", "default: FALSE doesn't fold AND"),

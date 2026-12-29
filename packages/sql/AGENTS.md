@@ -275,7 +275,11 @@ internals and grammar-authoring gotchas.
     UNIQUE list, a DEFAULT that isn't constant
     (`sqlite3ExprIsConstantOrFunction`: no column, parameter or table, any
     function call without FILTER, after SQLite's parse-time folds of `x IN
-    ()` and of an AND with an integer 0; RAISE parses, 3.39 takes it), DEFAULT and generated columns together, a bad storage word, a
+    ()` and of an AND with an integer 0; RAISE parses, 3.39 takes it; the
+    boundary, agreed in review: L4 mirrors those two folds and no more of
+    SQLite's constant folder, so any further fold found later is accepted
+    as a `lax` row with a note and a follow-up, while what doesn't depend on
+    folding, columns, parameters, tables and FILTER, stays mirrored), DEFAULT and generated columns together, a bad storage word, a
     second generated clause on one column, a column
     REFERENCES of several columns, a FOREIGN KEY's column counts, an unknown
     table option before a comma. **L4 mirrors the end-of-statement shape

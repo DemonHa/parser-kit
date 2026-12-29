@@ -9471,6 +9471,20 @@
   },
   {
     "kind": "stmt",
+    "sql": "create table z(a default (0 and abs(x)))",
+    "3.55": {
+      "status": "check",
+      "message": "default value of column [a] is not constant",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "alter table t add d default (x in ())",
     "3.55": {
       "status": "accepted",

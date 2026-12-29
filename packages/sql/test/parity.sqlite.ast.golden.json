@@ -23589,6 +23589,124 @@
     ]
   },
   {
+    "source": "create table z(a default (0 and abs(x)))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "name": {
+          "parts": [
+            "z"
+          ]
+        },
+        "columns": [
+          {
+            "name": {
+              "name": "a"
+            },
+            "constraints": [
+              {
+                "kind": "default",
+                "value": {
+                  "kind": "binary",
+                  "op": "and",
+                  "left": {
+                    "kind": "number",
+                    "raw": "0",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 26
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 27
+                      }
+                    }
+                  },
+                  "right": {
+                    "kind": "call",
+                    "name": "abs",
+                    "args": [
+                      {
+                        "kind": "name",
+                        "parts": [
+                          "x"
+                        ],
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 36
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 37
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 32
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 38
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 26
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 38
+                    }
+                  }
+                },
+                "parens": true,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 17
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 39
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 15
+              },
+              "end": {
+                "row": 1,
+                "col": 39
+              }
+            }
+          }
+        ],
+        "constraints": [],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 40
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "alter table t add d default (x in ())",
     "ast": [
       {

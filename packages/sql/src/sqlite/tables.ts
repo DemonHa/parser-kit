@@ -239,7 +239,9 @@ const dequoteToken = (text: string): string => {
  * nothing that names a column (TRUE and FALSE bare are constants), a
  * parameter or a table, after the folds SQLite makes while it parses: `x IN
  * ()` is 0 (NOT IN 1), and an AND with an integer 0 on either side is 0
- * (`sqlite3ExprAnd`), whatever the other side.
+ * (`sqlite3ExprAnd`). 3.39 folds the AND whatever the other side; 3.55 not
+ * when a side calls a function (`0 and abs(a)` is its check), so by the
+ * union rule the fold is 3.39's.
  * RAISE() is refused by 3.55 but taken by 3.39, so (the union rule) it is.
  */
 export const isConstantDefault = (e: Expr): boolean => {
