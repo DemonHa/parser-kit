@@ -48,9 +48,17 @@ const KINDS: Record<ExprKind, true> = {
   parse: true,
   nextValue: true,
   trim: true,
+  member: true,
+  method: true,
+  static: true,
+  jsonObject: true,
+  jsonArray: true,
+  odbcLiteral: true,
+  odbcCall: true,
+  fulltext: true,
 };
 /** The other node kinds the trees hold: data types, select items, statements. */
-const OTHER_KINDS = ["dataType", "expr", "star", "select"];
+const OTHER_KINDS = ["dataType", "window", "expr", "star", "select"];
 
 const groupsOf = (set: ModeSetName) => {
   const modes = MODE_SETS[set];
@@ -220,6 +228,10 @@ describe("the SQL Server printer, default mode", () => {
     expect(printer.expr(trim.from)).toBe("leading - 1");
     expect(printer.expr(trim)).toBe("TRIM([leading] - 1)");
     expect(printer.expr(trim.from)).toBe("leading - 1");
+    // oracle: TRIM: a bracketed side word with a dot is a column on both servers
+    expect(print("TRIM([leading].x FROM 'a')")).toBe("TRIM([leading].x FROM 'a')");
+    // A one-part call can't be bracketed (a quoted one-part name is never a call): parenthesised.
+    expect(print("TRIM((leading(1)) FROM 'a')")).toBe("TRIM((leading(1)) FROM 'a')");
   });
 
   it('prints `"…"` aliases bracketed, so the text reads the same in both modes', () => {

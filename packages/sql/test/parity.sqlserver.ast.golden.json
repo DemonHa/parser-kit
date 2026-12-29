@@ -8458,6 +8458,5553 @@
     ]
   },
   {
+    "source": "ROW_NUMBER() OVER (ORDER BY a)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "ROW_NUMBER"
+        ],
+        "args": [],
+        "over": {
+          "kind": "window",
+          "orderBy": [
+            {
+              "expr": {
+                "kind": "name",
+                "parts": [
+                  "a"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 28
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 29
+                  }
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 13
+            },
+            "end": {
+              "row": 1,
+              "col": 30
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 30
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SUM(a) OVER ()",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "SUM"
+        ],
+        "args": [
+          {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 4
+              },
+              "end": {
+                "row": 1,
+                "col": 5
+              }
+            }
+          }
+        ],
+        "over": {
+          "kind": "window",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 7
+            },
+            "end": {
+              "row": 1,
+              "col": 14
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 14
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SUM(a) OVER (PARTITION BY a, b ORDER BY c DESC, d ASC ROWS UNBOUNDED PRECEDING)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "SUM"
+        ],
+        "args": [
+          {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 4
+              },
+              "end": {
+                "row": 1,
+                "col": 5
+              }
+            }
+          }
+        ],
+        "over": {
+          "kind": "window",
+          "partitionBy": [
+            {
+              "kind": "name",
+              "parts": [
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 26
+                },
+                "end": {
+                  "row": 1,
+                  "col": 27
+                }
+              }
+            },
+            {
+              "kind": "name",
+              "parts": [
+                "b"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 29
+                },
+                "end": {
+                  "row": 1,
+                  "col": 30
+                }
+              }
+            }
+          ],
+          "orderBy": [
+            {
+              "expr": {
+                "kind": "name",
+                "parts": [
+                  "c"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 40
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 41
+                  }
+                }
+              },
+              "direction": "desc"
+            },
+            {
+              "expr": {
+                "kind": "name",
+                "parts": [
+                  "d"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 48
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 49
+                  }
+                }
+              },
+              "direction": "asc"
+            }
+          ],
+          "frame": {
+            "unit": "rows",
+            "start": {
+              "bound": "unbounded",
+              "direction": "preceding"
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 7
+            },
+            "end": {
+              "row": 1,
+              "col": 79
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 79
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SUM(a) OVER (ORDER BY a ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "SUM"
+        ],
+        "args": [
+          {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 4
+              },
+              "end": {
+                "row": 1,
+                "col": 5
+              }
+            }
+          }
+        ],
+        "over": {
+          "kind": "window",
+          "orderBy": [
+            {
+              "expr": {
+                "kind": "name",
+                "parts": [
+                  "a"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 22
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 23
+                  }
+                }
+              }
+            }
+          ],
+          "frame": {
+            "unit": "rows",
+            "start": {
+              "bound": "offset",
+              "direction": "preceding",
+              "offset": "1"
+            },
+            "end": {
+              "bound": "current"
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 7
+            },
+            "end": {
+              "row": 1,
+              "col": 65
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 65
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SUM(a) OVER (ORDER BY a RANGE BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "SUM"
+        ],
+        "args": [
+          {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 4
+              },
+              "end": {
+                "row": 1,
+                "col": 5
+              }
+            }
+          }
+        ],
+        "over": {
+          "kind": "window",
+          "orderBy": [
+            {
+              "expr": {
+                "kind": "name",
+                "parts": [
+                  "a"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 22
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 23
+                  }
+                }
+              }
+            }
+          ],
+          "frame": {
+            "unit": "range",
+            "start": {
+              "bound": "unbounded",
+              "direction": "preceding"
+            },
+            "end": {
+              "bound": "unbounded",
+              "direction": "following"
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 7
+            },
+            "end": {
+              "row": 1,
+              "col": 82
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 82
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SUM(a) OVER (ORDER BY a ROWS 2 FOLLOWING)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "SUM"
+        ],
+        "args": [
+          {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 4
+              },
+              "end": {
+                "row": 1,
+                "col": 5
+              }
+            }
+          }
+        ],
+        "over": {
+          "kind": "window",
+          "orderBy": [
+            {
+              "expr": {
+                "kind": "name",
+                "parts": [
+                  "a"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 22
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 23
+                  }
+                }
+              }
+            }
+          ],
+          "frame": {
+            "unit": "rows",
+            "start": {
+              "bound": "offset",
+              "direction": "following",
+              "offset": "2"
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 7
+            },
+            "end": {
+              "row": 1,
+              "col": 41
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 41
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SUM(a) OVER (ORDER BY a ROWS CURRENT ROW)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "SUM"
+        ],
+        "args": [
+          {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 4
+              },
+              "end": {
+                "row": 1,
+                "col": 5
+              }
+            }
+          }
+        ],
+        "over": {
+          "kind": "window",
+          "orderBy": [
+            {
+              "expr": {
+                "kind": "name",
+                "parts": [
+                  "a"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 22
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 23
+                  }
+                }
+              }
+            }
+          ],
+          "frame": {
+            "unit": "rows",
+            "start": {
+              "bound": "current"
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 7
+            },
+            "end": {
+              "row": 1,
+              "col": 41
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 41
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SUM(a) OVER (ORDER BY s COLLATE Latin1_General_CI_AS)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "SUM"
+        ],
+        "args": [
+          {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 4
+              },
+              "end": {
+                "row": 1,
+                "col": 5
+              }
+            }
+          }
+        ],
+        "over": {
+          "kind": "window",
+          "orderBy": [
+            {
+              "expr": {
+                "kind": "collate",
+                "operand": {
+                  "kind": "name",
+                  "parts": [
+                    "s"
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 22
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 23
+                    }
+                  }
+                },
+                "collation": "Latin1_General_CI_AS",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 22
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 52
+                  }
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 7
+            },
+            "end": {
+              "row": 1,
+              "col": 53
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 53
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "COUNT(*) OVER (PARTITION BY a)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "COUNT"
+        ],
+        "args": [],
+        "star": true,
+        "over": {
+          "kind": "window",
+          "partitionBy": [
+            {
+              "kind": "name",
+              "parts": [
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 28
+                },
+                "end": {
+                  "row": 1,
+                  "col": 29
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 9
+            },
+            "end": {
+              "row": 1,
+              "col": 30
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 30
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SUM(a) OVER () * 2 + 1",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "+",
+        "left": {
+          "kind": "binary",
+          "op": "*",
+          "left": {
+            "kind": "call",
+            "name": [
+              "SUM"
+            ],
+            "args": [
+              {
+                "kind": "name",
+                "parts": [
+                  "a"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 4
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 5
+                  }
+                }
+              }
+            ],
+            "over": {
+              "kind": "window",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 14
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 14
+              }
+            }
+          },
+          "right": {
+            "kind": "number",
+            "raw": "2",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 17
+              },
+              "end": {
+                "row": 1,
+                "col": 18
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 18
+            }
+          }
+        },
+        "right": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 21
+            },
+            "end": {
+              "row": 1,
+              "col": 22
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 22
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "- SUM(a) OVER ()",
+    "ast": [
+      {
+        "kind": "unary",
+        "op": "-",
+        "operand": {
+          "kind": "call",
+          "name": [
+            "SUM"
+          ],
+          "args": [
+            {
+              "kind": "name",
+              "parts": [
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 6
+                },
+                "end": {
+                  "row": 1,
+                  "col": 7
+                }
+              }
+            }
+          ],
+          "over": {
+            "kind": "window",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 9
+              },
+              "end": {
+                "row": 1,
+                "col": 16
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 2
+            },
+            "end": {
+              "row": 1,
+              "col": 16
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 16
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SUM(SUM(a) OVER ()) OVER ()",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "SUM"
+        ],
+        "args": [
+          {
+            "kind": "call",
+            "name": [
+              "SUM"
+            ],
+            "args": [
+              {
+                "kind": "name",
+                "parts": [
+                  "a"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 8
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 9
+                  }
+                }
+              }
+            ],
+            "over": {
+              "kind": "window",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 11
+                },
+                "end": {
+                  "row": 1,
+                  "col": 18
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 4
+              },
+              "end": {
+                "row": 1,
+                "col": 18
+              }
+            }
+          }
+        ],
+        "over": {
+          "kind": "window",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 20
+            },
+            "end": {
+              "row": 1,
+              "col": 27
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 27
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "dbo.f(a) OVER (PARTITION BY a)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "dbo",
+          "f"
+        ],
+        "args": [
+          {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          }
+        ],
+        "over": {
+          "kind": "window",
+          "partitionBy": [
+            {
+              "kind": "name",
+              "parts": [
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 28
+                },
+                "end": {
+                  "row": 1,
+                  "col": 29
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 9
+            },
+            "end": {
+              "row": 1,
+              "col": 30
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 30
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "NEXT VALUE FOR s OVER (ORDER BY a)",
+    "ast": [
+      {
+        "kind": "nextValue",
+        "sequence": [
+          "s"
+        ],
+        "over": {
+          "kind": "window",
+          "orderBy": [
+            {
+              "expr": {
+                "kind": "name",
+                "parts": [
+                  "a"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 32
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 33
+                  }
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 17
+            },
+            "end": {
+              "row": 1,
+              "col": 34
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 34
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SUM(a) OVER w",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "SUM"
+        ],
+        "args": [
+          {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 4
+              },
+              "end": {
+                "row": 1,
+                "col": 5
+              }
+            }
+          }
+        ],
+        "over": {
+          "kind": "window",
+          "name": "w",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 7
+            },
+            "end": {
+              "row": 1,
+              "col": 13
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 13
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SUM(a) OVER [w x]",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "SUM"
+        ],
+        "args": [
+          {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 4
+              },
+              "end": {
+                "row": 1,
+                "col": 5
+              }
+            }
+          }
+        ],
+        "over": {
+          "kind": "window",
+          "name": "w x",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 7
+            },
+            "end": {
+              "row": 1,
+              "col": 17
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 17
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SUM(a) OVER [select]",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "SUM"
+        ],
+        "args": [
+          {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 4
+              },
+              "end": {
+                "row": 1,
+                "col": 5
+              }
+            }
+          }
+        ],
+        "over": {
+          "kind": "window",
+          "name": "select",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 7
+            },
+            "end": {
+              "row": 1,
+              "col": 20
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 20
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SUM(a) OVER (w ORDER BY c)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "SUM"
+        ],
+        "args": [
+          {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 4
+              },
+              "end": {
+                "row": 1,
+                "col": 5
+              }
+            }
+          }
+        ],
+        "over": {
+          "kind": "window",
+          "name": "w",
+          "orderBy": [
+            {
+              "expr": {
+                "kind": "name",
+                "parts": [
+                  "c"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 24
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 25
+                  }
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 7
+            },
+            "end": {
+              "row": 1,
+              "col": 26
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 26
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SUM(a) OVER (partition ORDER BY c)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "SUM"
+        ],
+        "args": [
+          {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 4
+              },
+              "end": {
+                "row": 1,
+                "col": 5
+              }
+            }
+          }
+        ],
+        "over": {
+          "kind": "window",
+          "name": "partition",
+          "orderBy": [
+            {
+              "expr": {
+                "kind": "name",
+                "parts": [
+                  "c"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 32
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 33
+                  }
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 7
+            },
+            "end": {
+              "row": 1,
+              "col": 34
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 34
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SUM(a) OVER (rows ORDER BY c)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "SUM"
+        ],
+        "args": [
+          {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 4
+              },
+              "end": {
+                "row": 1,
+                "col": 5
+              }
+            }
+          }
+        ],
+        "over": {
+          "kind": "window",
+          "name": "rows",
+          "orderBy": [
+            {
+              "expr": {
+                "kind": "name",
+                "parts": [
+                  "c"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 27
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 28
+                  }
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 7
+            },
+            "end": {
+              "row": 1,
+              "col": 29
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 29
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SUM(a) OVER ([order] PARTITION BY a)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "SUM"
+        ],
+        "args": [
+          {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 4
+              },
+              "end": {
+                "row": 1,
+                "col": 5
+              }
+            }
+          }
+        ],
+        "over": {
+          "kind": "window",
+          "name": "order",
+          "partitionBy": [
+            {
+              "kind": "name",
+              "parts": [
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 34
+                },
+                "end": {
+                  "row": 1,
+                  "col": 35
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 7
+            },
+            "end": {
+              "row": 1,
+              "col": 36
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 36
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SUM(a) OVER (w ROWS UNBOUNDED PRECEDING)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "SUM"
+        ],
+        "args": [
+          {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 4
+              },
+              "end": {
+                "row": 1,
+                "col": 5
+              }
+            }
+          }
+        ],
+        "over": {
+          "kind": "window",
+          "name": "w",
+          "frame": {
+            "unit": "rows",
+            "start": {
+              "bound": "unbounded",
+              "direction": "preceding"
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 7
+            },
+            "end": {
+              "row": 1,
+              "col": 40
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 40
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SUM(a) OVER (ORDER BY a).x",
+    "ast": [
+      {
+        "kind": "member",
+        "object": {
+          "kind": "call",
+          "name": [
+            "SUM"
+          ],
+          "args": [
+            {
+              "kind": "name",
+              "parts": [
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 4
+                },
+                "end": {
+                  "row": 1,
+                  "col": 5
+                }
+              }
+            }
+          ],
+          "over": {
+            "kind": "window",
+            "orderBy": [
+              {
+                "expr": {
+                  "kind": "name",
+                  "parts": [
+                    "a"
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 22
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 23
+                    }
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 24
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 24
+            }
+          }
+        },
+        "name": "x",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 26
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "STRING_AGG(s, ',') WITHIN GROUP (ORDER BY s DESC)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "STRING_AGG"
+        ],
+        "args": [
+          {
+            "kind": "name",
+            "parts": [
+              "s"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 12
+              }
+            }
+          },
+          {
+            "kind": "string",
+            "value": ",",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 17
+              }
+            }
+          }
+        ],
+        "withinGroup": [
+          {
+            "expr": {
+              "kind": "name",
+              "parts": [
+                "s"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 42
+                },
+                "end": {
+                  "row": 1,
+                  "col": 43
+                }
+              }
+            },
+            "direction": "desc"
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 49
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "STRING_AGG(a, ',') WITHIN GROUP (ORDER BY a)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "STRING_AGG"
+        ],
+        "args": [
+          {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 12
+              }
+            }
+          },
+          {
+            "kind": "string",
+            "value": ",",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 17
+              }
+            }
+          }
+        ],
+        "withinGroup": [
+          {
+            "expr": {
+              "kind": "name",
+              "parts": [
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 42
+                },
+                "end": {
+                  "row": 1,
+                  "col": 43
+                }
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 44
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY a) OVER (PARTITION BY b)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "PERCENTILE_CONT"
+        ],
+        "args": [
+          {
+            "kind": "number",
+            "raw": "0.5",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 19
+              }
+            }
+          }
+        ],
+        "withinGroup": [
+          {
+            "expr": {
+              "kind": "name",
+              "parts": [
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 44
+                },
+                "end": {
+                  "row": 1,
+                  "col": 45
+                }
+              }
+            }
+          }
+        ],
+        "over": {
+          "kind": "window",
+          "partitionBy": [
+            {
+              "kind": "name",
+              "parts": [
+                "b"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 66
+                },
+                "end": {
+                  "row": 1,
+                  "col": 67
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 47
+            },
+            "end": {
+              "row": 1,
+              "col": 68
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 68
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "FIRST_VALUE(a) IGNORE NULLS OVER (ORDER BY b)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "FIRST_VALUE"
+        ],
+        "args": [
+          {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 12
+              },
+              "end": {
+                "row": 1,
+                "col": 13
+              }
+            }
+          }
+        ],
+        "nulls": "ignore",
+        "over": {
+          "kind": "window",
+          "orderBy": [
+            {
+              "expr": {
+                "kind": "name",
+                "parts": [
+                  "b"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 43
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 44
+                  }
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 28
+            },
+            "end": {
+              "row": 1,
+              "col": 45
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 45
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "LAST_VALUE(a) RESPECT NULLS OVER (ORDER BY b)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "LAST_VALUE"
+        ],
+        "args": [
+          {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 12
+              }
+            }
+          }
+        ],
+        "nulls": "respect",
+        "over": {
+          "kind": "window",
+          "orderBy": [
+            {
+              "expr": {
+                "kind": "name",
+                "parts": [
+                  "b"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 43
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 44
+                  }
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 28
+            },
+            "end": {
+              "row": 1,
+              "col": 45
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 45
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "JSON_OBJECT('a': 1)",
+    "ast": [
+      {
+        "kind": "jsonObject",
+        "pairs": [
+          {
+            "key": {
+              "kind": "string",
+              "value": "a",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 12
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            },
+            "value": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 17
+                },
+                "end": {
+                  "row": 1,
+                  "col": 18
+                }
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 19
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "JSON_OBJECT('a': 1, 'b': s)",
+    "ast": [
+      {
+        "kind": "jsonObject",
+        "pairs": [
+          {
+            "key": {
+              "kind": "string",
+              "value": "a",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 12
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            },
+            "value": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 17
+                },
+                "end": {
+                  "row": 1,
+                  "col": 18
+                }
+              }
+            }
+          },
+          {
+            "key": {
+              "kind": "string",
+              "value": "b",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 20
+                },
+                "end": {
+                  "row": 1,
+                  "col": 23
+                }
+              }
+            },
+            "value": {
+              "kind": "name",
+              "parts": [
+                "s"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 25
+                },
+                "end": {
+                  "row": 1,
+                  "col": 26
+                }
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 27
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "JSON_OBJECT()",
+    "ast": [
+      {
+        "kind": "jsonObject",
+        "pairs": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 13
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "JSON_OBJECT(NULL ON NULL)",
+    "ast": [
+      {
+        "kind": "jsonObject",
+        "pairs": [],
+        "onNull": "null",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 25
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "JSON_OBJECT('a': NULL ABSENT ON NULL)",
+    "ast": [
+      {
+        "kind": "jsonObject",
+        "pairs": [
+          {
+            "key": {
+              "kind": "string",
+              "value": "a",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 12
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            },
+            "value": {
+              "kind": "null",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 17
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            }
+          }
+        ],
+        "onNull": "absent",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 37
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "JSON_OBJECT(a:1, a.b :2, [a].[b]: 3, (1).x : 4, x::y :5)",
+    "ast": [
+      {
+        "kind": "jsonObject",
+        "pairs": [
+          {
+            "key": {
+              "kind": "name",
+              "parts": [
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 12
+                },
+                "end": {
+                  "row": 1,
+                  "col": 13
+                }
+              }
+            },
+            "value": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            }
+          },
+          {
+            "key": {
+              "kind": "name",
+              "parts": [
+                "a",
+                "b"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 17
+                },
+                "end": {
+                  "row": 1,
+                  "col": 20
+                }
+              }
+            },
+            "value": {
+              "kind": "number",
+              "raw": "2",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 22
+                },
+                "end": {
+                  "row": 1,
+                  "col": 23
+                }
+              }
+            }
+          },
+          {
+            "key": {
+              "kind": "name",
+              "parts": [
+                "a",
+                "b"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 25
+                },
+                "end": {
+                  "row": 1,
+                  "col": 32
+                }
+              }
+            },
+            "value": {
+              "kind": "number",
+              "raw": "3",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 34
+                },
+                "end": {
+                  "row": 1,
+                  "col": 35
+                }
+              }
+            }
+          },
+          {
+            "key": {
+              "kind": "member",
+              "object": {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 38
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 39
+                  }
+                }
+              },
+              "name": "x",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 37
+                },
+                "end": {
+                  "row": 1,
+                  "col": 42
+                }
+              }
+            },
+            "value": {
+              "kind": "number",
+              "raw": "4",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 45
+                },
+                "end": {
+                  "row": 1,
+                  "col": 46
+                }
+              }
+            }
+          },
+          {
+            "key": {
+              "kind": "static",
+              "type": [
+                "x"
+              ],
+              "name": "y",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 48
+                },
+                "end": {
+                  "row": 1,
+                  "col": 52
+                }
+              }
+            },
+            "value": {
+              "kind": "number",
+              "raw": "5",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 54
+                },
+                "end": {
+                  "row": 1,
+                  "col": 55
+                }
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 56
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "JSON_OBJECT(null: 1, absent: 2)",
+    "ast": [
+      {
+        "kind": "jsonObject",
+        "pairs": [
+          {
+            "key": {
+              "kind": "null",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 12
+                },
+                "end": {
+                  "row": 1,
+                  "col": 16
+                }
+              }
+            },
+            "value": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 19
+                }
+              }
+            }
+          },
+          {
+            "key": {
+              "kind": "name",
+              "parts": [
+                "absent"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 21
+                },
+                "end": {
+                  "row": 1,
+                  "col": 27
+                }
+              }
+            },
+            "value": {
+              "kind": "number",
+              "raw": "2",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 29
+                },
+                "end": {
+                  "row": 1,
+                  "col": 30
+                }
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 31
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "JSON_ARRAY()",
+    "ast": [
+      {
+        "kind": "jsonArray",
+        "items": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 12
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "JSON_ARRAY(1, NULL, 'x')",
+    "ast": [
+      {
+        "kind": "jsonArray",
+        "items": [
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 12
+              }
+            }
+          },
+          {
+            "kind": "null",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 18
+              }
+            }
+          },
+          {
+            "kind": "string",
+            "value": "x",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 20
+              },
+              "end": {
+                "row": 1,
+                "col": 23
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 24
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "JSON_ARRAY(1, NULL NULL ON NULL)",
+    "ast": [
+      {
+        "kind": "jsonArray",
+        "items": [
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 12
+              }
+            }
+          },
+          {
+            "kind": "null",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 18
+              }
+            }
+          }
+        ],
+        "onNull": "null",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 32
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "JSON_OBJECT('a': JSON_ARRAY(1, 2), 'b': JSON_OBJECT('c': 3))",
+    "ast": [
+      {
+        "kind": "jsonObject",
+        "pairs": [
+          {
+            "key": {
+              "kind": "string",
+              "value": "a",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 12
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            },
+            "value": {
+              "kind": "jsonArray",
+              "items": [
+                {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 28
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 29
+                    }
+                  }
+                },
+                {
+                  "kind": "number",
+                  "raw": "2",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 31
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 32
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 17
+                },
+                "end": {
+                  "row": 1,
+                  "col": 33
+                }
+              }
+            }
+          },
+          {
+            "key": {
+              "kind": "string",
+              "value": "b",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 35
+                },
+                "end": {
+                  "row": 1,
+                  "col": 38
+                }
+              }
+            },
+            "value": {
+              "kind": "jsonObject",
+              "pairs": [
+                {
+                  "key": {
+                    "kind": "string",
+                    "value": "c",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 52
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 55
+                      }
+                    }
+                  },
+                  "value": {
+                    "kind": "number",
+                    "raw": "3",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 57
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 58
+                      }
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 40
+                },
+                "end": {
+                  "row": 1,
+                  "col": 59
+                }
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 60
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "{fn UCASE('a')}",
+    "ast": [
+      {
+        "kind": "odbcCall",
+        "name": "UCASE",
+        "args": [
+          {
+            "kind": "string",
+            "value": "a",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 13
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 15
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "{ fn LCASE('A') }",
+    "ast": [
+      {
+        "kind": "odbcCall",
+        "name": "LCASE",
+        "args": [
+          {
+            "kind": "string",
+            "value": "A",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 14
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 17
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "{fn UCASE({fn LCASE('A')})}",
+    "ast": [
+      {
+        "kind": "odbcCall",
+        "name": "UCASE",
+        "args": [
+          {
+            "kind": "odbcCall",
+            "name": "LCASE",
+            "args": [
+              {
+                "kind": "string",
+                "value": "A",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 20
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 23
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 25
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 27
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "{fn LEFT('abc', 1)}",
+    "ast": [
+      {
+        "kind": "odbcCall",
+        "name": "LEFT",
+        "args": [
+          {
+            "kind": "string",
+            "value": "abc",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 9
+              },
+              "end": {
+                "row": 1,
+                "col": 14
+              }
+            }
+          },
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 17
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 19
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "{fn CONVERT(1, SQL_VARCHAR)}",
+    "ast": [
+      {
+        "kind": "odbcCall",
+        "name": "CONVERT",
+        "args": [
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 12
+              },
+              "end": {
+                "row": 1,
+                "col": 13
+              }
+            }
+          }
+        ],
+        "type": "SQL_VARCHAR",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 28
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "{fn EXTRACT(YEAR FROM d)}",
+    "ast": [
+      {
+        "kind": "odbcCall",
+        "name": "EXTRACT",
+        "args": [
+          {
+            "kind": "name",
+            "parts": [
+              "d"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 22
+              },
+              "end": {
+                "row": 1,
+                "col": 23
+              }
+            }
+          }
+        ],
+        "unit": "YEAR",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 25
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "{fn TIMESTAMPADD(SQL_TSI_DAY, 1, d)}",
+    "ast": [
+      {
+        "kind": "odbcCall",
+        "name": "TIMESTAMPADD",
+        "args": [
+          {
+            "kind": "name",
+            "parts": [
+              "SQL_TSI_DAY"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 17
+              },
+              "end": {
+                "row": 1,
+                "col": 28
+              }
+            }
+          },
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 30
+              },
+              "end": {
+                "row": 1,
+                "col": 31
+              }
+            }
+          },
+          {
+            "kind": "name",
+            "parts": [
+              "d"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 33
+              },
+              "end": {
+                "row": 1,
+                "col": 34
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 36
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "{fn CURRENT_TIMESTAMP}",
+    "ast": [
+      {
+        "kind": "odbcCall",
+        "name": "CURRENT_TIMESTAMP",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 22
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "{fn CURRENT_TIMESTAMP(3)}",
+    "ast": [
+      {
+        "kind": "odbcCall",
+        "name": "CURRENT_TIMESTAMP",
+        "args": [
+          {
+            "kind": "number",
+            "raw": "3",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 22
+              },
+              "end": {
+                "row": 1,
+                "col": 23
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 25
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "{fn CURRENT_DATE()}",
+    "ast": [
+      {
+        "kind": "odbcCall",
+        "name": "CURRENT_DATE",
+        "args": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 19
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "{fn TRUNCATE(1.5, 0)}",
+    "ast": [
+      {
+        "kind": "odbcCall",
+        "name": "TRUNCATE",
+        "args": [
+          {
+            "kind": "number",
+            "raw": "1.5",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 13
+              },
+              "end": {
+                "row": 1,
+                "col": 16
+              }
+            }
+          },
+          {
+            "kind": "number",
+            "raw": "0",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 18
+              },
+              "end": {
+                "row": 1,
+                "col": 19
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 21
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "{d '2020-01-02'}",
+    "ast": [
+      {
+        "kind": "odbcLiteral",
+        "type": "d",
+        "value": "2020-01-02",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 16
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "{D N'2020-01-02'}",
+    "ast": [
+      {
+        "kind": "odbcLiteral",
+        "type": "d",
+        "value": "2020-01-02",
+        "national": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 17
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "{ts '2020-01-02 10:20:30'}",
+    "ast": [
+      {
+        "kind": "odbcLiteral",
+        "type": "ts",
+        "value": "2020-01-02 10:20:30",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 26
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "{guid '6F9619FF-8B86-D011-B42D-00C04FC964FF'}",
+    "ast": [
+      {
+        "kind": "odbcLiteral",
+        "type": "guid",
+        "value": "6F9619FF-8B86-D011-B42D-00C04FC964FF",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 45
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "{d '2020-01-02'} + 1",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "+",
+        "left": {
+          "kind": "odbcLiteral",
+          "type": "d",
+          "value": "2020-01-02",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 16
+            }
+          }
+        },
+        "right": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 19
+            },
+            "end": {
+              "row": 1,
+              "col": 20
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 20
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "geography::Point(1, 2, 4326).STAsText()",
+    "ast": [
+      {
+        "kind": "method",
+        "object": {
+          "kind": "static",
+          "type": [
+            "geography"
+          ],
+          "name": "Point",
+          "args": [
+            {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 17
+                },
+                "end": {
+                  "row": 1,
+                  "col": 18
+                }
+              }
+            },
+            {
+              "kind": "number",
+              "raw": "2",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 20
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            {
+              "kind": "number",
+              "raw": "4326",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 23
+                },
+                "end": {
+                  "row": 1,
+                  "col": 27
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 28
+            }
+          }
+        },
+        "name": "STAsText",
+        "args": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 39
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "hierarchyid::Parse('/1/').GetLevel()",
+    "ast": [
+      {
+        "kind": "method",
+        "object": {
+          "kind": "static",
+          "type": [
+            "hierarchyid"
+          ],
+          "name": "Parse",
+          "args": [
+            {
+              "kind": "string",
+              "value": "/1/",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 19
+                },
+                "end": {
+                  "row": 1,
+                  "col": 24
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 25
+            }
+          }
+        },
+        "name": "GetLevel",
+        "args": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 36
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "x::y",
+    "ast": [
+      {
+        "kind": "static",
+        "type": [
+          "x"
+        ],
+        "name": "y",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 4
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "dbo.geography::Point(1, 2, 3)",
+    "ast": [
+      {
+        "kind": "static",
+        "type": [
+          "dbo",
+          "geography"
+        ],
+        "name": "Point",
+        "args": [
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 21
+              },
+              "end": {
+                "row": 1,
+                "col": 22
+              }
+            }
+          },
+          {
+            "kind": "number",
+            "raw": "2",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 24
+              },
+              "end": {
+                "row": 1,
+                "col": 25
+              }
+            }
+          },
+          {
+            "kind": "number",
+            "raw": "3",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 27
+              },
+              "end": {
+                "row": 1,
+                "col": 28
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 29
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "[geography]::[Point](1, 2, 3)",
+    "ast": [
+      {
+        "kind": "static",
+        "type": [
+          "geography"
+        ],
+        "name": "Point",
+        "args": [
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 21
+              },
+              "end": {
+                "row": 1,
+                "col": 22
+              }
+            }
+          },
+          {
+            "kind": "number",
+            "raw": "2",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 24
+              },
+              "end": {
+                "row": 1,
+                "col": 25
+              }
+            }
+          },
+          {
+            "kind": "number",
+            "raw": "3",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 27
+              },
+              "end": {
+                "row": 1,
+                "col": 28
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 29
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "[a b]::[c d]()",
+    "ast": [
+      {
+        "kind": "static",
+        "type": [
+          "a b"
+        ],
+        "name": "c d",
+        "args": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 14
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "x::[select]",
+    "ast": [
+      {
+        "kind": "static",
+        "type": [
+          "x"
+        ],
+        "name": "select",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 11
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": ".x::y",
+    "ast": [
+      {
+        "kind": "static",
+        "type": [
+          "",
+          "x"
+        ],
+        "name": "y",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 5
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "next::x(1)",
+    "ast": [
+      {
+        "kind": "static",
+        "type": [
+          "next"
+        ],
+        "name": "x",
+        "args": [
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 8
+              },
+              "end": {
+                "row": 1,
+                "col": 9
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 10
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "x::y.z(1)",
+    "ast": [
+      {
+        "kind": "method",
+        "object": {
+          "kind": "static",
+          "type": [
+            "x"
+          ],
+          "name": "y",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 4
+            }
+          }
+        },
+        "name": "z",
+        "args": [
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 9
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "- x::y + 1",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "+",
+        "left": {
+          "kind": "unary",
+          "op": "-",
+          "operand": {
+            "kind": "static",
+            "type": [
+              "x"
+            ],
+            "name": "y",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 2
+              },
+              "end": {
+                "row": 1,
+                "col": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 6
+            }
+          }
+        },
+        "right": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 9
+            },
+            "end": {
+              "row": 1,
+              "col": 10
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 10
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CAST('<a>5</a>' AS xml).value('(/a)[1]', 'int')",
+    "ast": [
+      {
+        "kind": "method",
+        "object": {
+          "kind": "cast",
+          "expr": {
+            "kind": "string",
+            "value": "<a>5</a>",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 5
+              },
+              "end": {
+                "row": 1,
+                "col": 15
+              }
+            }
+          },
+          "type": {
+            "kind": "dataType",
+            "name": [
+              "xml"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 19
+              },
+              "end": {
+                "row": 1,
+                "col": 22
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 23
+            }
+          }
+        },
+        "name": "value",
+        "args": [
+          {
+            "kind": "string",
+            "value": "(/a)[1]",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 30
+              },
+              "end": {
+                "row": 1,
+                "col": 39
+              }
+            }
+          },
+          {
+            "kind": "string",
+            "value": "int",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 41
+              },
+              "end": {
+                "row": 1,
+                "col": 46
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 47
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "(CAST('<a>5</a>' AS xml)).exist('/a')",
+    "ast": [
+      {
+        "kind": "method",
+        "object": {
+          "kind": "cast",
+          "expr": {
+            "kind": "string",
+            "value": "<a>5</a>",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 16
+              }
+            }
+          },
+          "type": {
+            "kind": "dataType",
+            "name": [
+              "xml"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 20
+              },
+              "end": {
+                "row": 1,
+                "col": 23
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 1
+            },
+            "end": {
+              "row": 1,
+              "col": 24
+            }
+          }
+        },
+        "name": "exist",
+        "args": [
+          {
+            "kind": "string",
+            "value": "/a",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 32
+              },
+              "end": {
+                "row": 1,
+                "col": 36
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 37
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "@x.value('a', 'int')",
+    "ast": [
+      {
+        "kind": "method",
+        "object": {
+          "kind": "variable",
+          "name": "@x",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 2
+            }
+          }
+        },
+        "name": "value",
+        "args": [
+          {
+            "kind": "string",
+            "value": "a",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 9
+              },
+              "end": {
+                "row": 1,
+                "col": 12
+              }
+            }
+          },
+          {
+            "kind": "string",
+            "value": "int",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 19
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 20
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "@@ROWCOUNT.x",
+    "ast": [
+      {
+        "kind": "member",
+        "object": {
+          "kind": "globalVariable",
+          "name": "@@ROWCOUNT",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 10
+            }
+          }
+        },
+        "name": "x",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 12
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "(1).x",
+    "ast": [
+      {
+        "kind": "member",
+        "object": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 1
+            },
+            "end": {
+              "row": 1,
+              "col": 2
+            }
+          }
+        },
+        "name": "x",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 5
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "($1).x",
+    "ast": [
+      {
+        "kind": "member",
+        "object": {
+          "kind": "money",
+          "raw": "$1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 1
+            },
+            "end": {
+              "row": 1,
+              "col": 3
+            }
+          }
+        },
+        "name": "x",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 6
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "(1e3).x",
+    "ast": [
+      {
+        "kind": "member",
+        "object": {
+          "kind": "number",
+          "raw": "1e3",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 1
+            },
+            "end": {
+              "row": 1,
+              "col": 4
+            }
+          }
+        },
+        "name": "x",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 7
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "(a).x",
+    "ast": [
+      {
+        "kind": "member",
+        "object": {
+          "kind": "name",
+          "parts": [
+            "a"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 1
+            },
+            "end": {
+              "row": 1,
+              "col": 2
+            }
+          }
+        },
+        "name": "x",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 5
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "(a.b).c",
+    "ast": [
+      {
+        "kind": "member",
+        "object": {
+          "kind": "name",
+          "parts": [
+            "a",
+            "b"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 1
+            },
+            "end": {
+              "row": 1,
+              "col": 4
+            }
+          }
+        },
+        "name": "c",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 7
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "($IDENTITY).x",
+    "ast": [
+      {
+        "kind": "member",
+        "object": {
+          "kind": "dollar",
+          "name": "$IDENTITY",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 1
+            },
+            "end": {
+              "row": 1,
+              "col": 10
+            }
+          }
+        },
+        "name": "x",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 13
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "(NEXT VALUE FOR s).x",
+    "ast": [
+      {
+        "kind": "member",
+        "object": {
+          "kind": "nextValue",
+          "sequence": [
+            "s"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 1
+            },
+            "end": {
+              "row": 1,
+              "col": 17
+            }
+          }
+        },
+        "name": "x",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 20
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "(a COLLATE Latin1_General_CI_AS).y",
+    "ast": [
+      {
+        "kind": "member",
+        "object": {
+          "kind": "collate",
+          "operand": {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 1
+              },
+              "end": {
+                "row": 1,
+                "col": 2
+              }
+            }
+          },
+          "collation": "Latin1_General_CI_AS",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 1
+            },
+            "end": {
+              "row": 1,
+              "col": 31
+            }
+          }
+        },
+        "name": "y",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 34
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "'a'.x",
+    "ast": [
+      {
+        "kind": "member",
+        "object": {
+          "kind": "string",
+          "value": "a",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 3
+            }
+          }
+        },
+        "name": "x",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 5
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "0x1.x",
+    "ast": [
+      {
+        "kind": "member",
+        "object": {
+          "kind": "hex",
+          "value": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 3
+            }
+          }
+        },
+        "name": "x",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 5
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "NULL.x",
+    "ast": [
+      {
+        "kind": "member",
+        "object": {
+          "kind": "null",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 4
+            }
+          }
+        },
+        "name": "x",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 6
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "f(1).g(2).h",
+    "ast": [
+      {
+        "kind": "member",
+        "object": {
+          "kind": "method",
+          "object": {
+            "kind": "call",
+            "name": [
+              "f"
+            ],
+            "args": [
+              {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 3
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 4
+              }
+            }
+          },
+          "name": "g",
+          "args": [
+            {
+              "kind": "number",
+              "raw": "2",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 9
+            }
+          }
+        },
+        "name": "h",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 11
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "dbo.f(1).g",
+    "ast": [
+      {
+        "kind": "member",
+        "object": {
+          "kind": "call",
+          "name": [
+            "dbo",
+            "f"
+          ],
+          "args": [
+            {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 6
+                },
+                "end": {
+                  "row": 1,
+                  "col": 7
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 8
+            }
+          }
+        },
+        "name": "g",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 10
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "COUNT(*).x",
+    "ast": [
+      {
+        "kind": "member",
+        "object": {
+          "kind": "call",
+          "name": [
+            "COUNT"
+          ],
+          "args": [],
+          "star": true,
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 8
+            }
+          }
+        },
+        "name": "x",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 10
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CASE WHEN a = 1 THEN 1 END.x",
+    "ast": [
+      {
+        "kind": "member",
+        "object": {
+          "kind": "case",
+          "whens": [
+            {
+              "when": {
+                "kind": "binary",
+                "op": "=",
+                "left": {
+                  "kind": "name",
+                  "parts": [
+                    "a"
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 10
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 11
+                    }
+                  }
+                },
+                "right": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 14
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 15
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 10
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 15
+                  }
+                }
+              },
+              "result": {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 21
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 22
+                  }
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 26
+            }
+          }
+        },
+        "name": "x",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 28
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CURRENT_TIMESTAMP.x",
+    "ast": [
+      {
+        "kind": "member",
+        "object": {
+          "kind": "niladic",
+          "name": "CURRENT_TIMESTAMP",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 17
+            }
+          }
+        },
+        "name": "x",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 19
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "$PARTITION.pf(1).x",
+    "ast": [
+      {
+        "kind": "member",
+        "object": {
+          "kind": "partition",
+          "function": "pf",
+          "args": [
+            {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 16
+            }
+          }
+        },
+        "name": "x",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 18
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "{fn UCASE('a')}.x",
+    "ast": [
+      {
+        "kind": "member",
+        "object": {
+          "kind": "odbcCall",
+          "name": "UCASE",
+          "args": [
+            {
+              "kind": "string",
+              "value": "a",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 10
+                },
+                "end": {
+                  "row": 1,
+                  "col": 13
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 15
+            }
+          }
+        },
+        "name": "x",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 17
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "{d '2020-01-02'}.x",
+    "ast": [
+      {
+        "kind": "member",
+        "object": {
+          "kind": "odbcLiteral",
+          "type": "d",
+          "value": "2020-01-02",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 16
+            }
+          }
+        },
+        "name": "x",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 18
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "JSON_OBJECT('a': 1).x",
+    "ast": [
+      {
+        "kind": "member",
+        "object": {
+          "kind": "jsonObject",
+          "pairs": [
+            {
+              "key": {
+                "kind": "string",
+                "value": "a",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 12
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 15
+                  }
+                }
+              },
+              "value": {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 17
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 18
+                  }
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 19
+            }
+          }
+        },
+        "name": "x",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 21
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "(1).[select].[a b]([c])",
+    "ast": [
+      {
+        "kind": "method",
+        "object": {
+          "kind": "member",
+          "object": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 1
+              },
+              "end": {
+                "row": 1,
+                "col": 2
+              }
+            }
+          },
+          "name": "select",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 12
+            }
+          }
+        },
+        "name": "a b",
+        "args": [
+          {
+            "kind": "name",
+            "parts": [
+              "c"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 19
+              },
+              "end": {
+                "row": 1,
+                "col": 22
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 23
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "(1).x COLLATE Latin1_General_CI_AS",
+    "ast": [
+      {
+        "kind": "collate",
+        "operand": {
+          "kind": "member",
+          "object": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 1
+              },
+              "end": {
+                "row": 1,
+                "col": 2
+              }
+            }
+          },
+          "name": "x",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 5
+            }
+          }
+        },
+        "collation": "Latin1_General_CI_AS",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 34
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "TRIM(leading.x FROM 'a')",
+    "ast": [
+      {
+        "kind": "trim",
+        "side": "leading",
+        "chars": {
+          "kind": "name",
+          "parts": [
+            "",
+            "x"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 12
+            },
+            "end": {
+              "row": 1,
+              "col": 14
+            }
+          }
+        },
+        "from": {
+          "kind": "string",
+          "value": "a",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 20
+            },
+            "end": {
+              "row": 1,
+              "col": 23
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 24
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "TRIM(leading.x)",
+    "ast": [
+      {
+        "kind": "trim",
+        "from": {
+          "kind": "name",
+          "parts": [
+            "leading",
+            "x"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 5
+            },
+            "end": {
+              "row": 1,
+              "col": 14
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 15
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "TRIM([leading].x FROM 'a')",
+    "ast": [
+      {
+        "kind": "trim",
+        "chars": {
+          "kind": "name",
+          "parts": [
+            "leading",
+            "x"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 5
+            },
+            "end": {
+              "row": 1,
+              "col": 16
+            }
+          }
+        },
+        "from": {
+          "kind": "string",
+          "value": "a",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 22
+            },
+            "end": {
+              "row": 1,
+              "col": 25
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 26
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "TRIM(leading.f(1) FROM 'a')",
+    "ast": [
+      {
+        "kind": "trim",
+        "chars": {
+          "kind": "call",
+          "name": [
+            "leading",
+            "f"
+          ],
+          "args": [
+            {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 15
+                },
+                "end": {
+                  "row": 1,
+                  "col": 16
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 5
+            },
+            "end": {
+              "row": 1,
+              "col": 17
+            }
+          }
+        },
+        "from": {
+          "kind": "string",
+          "value": "a",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 23
+            },
+            "end": {
+              "row": 1,
+              "col": 26
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 27
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "TRIM(leading::x FROM 'a')",
+    "ast": [
+      {
+        "kind": "trim",
+        "chars": {
+          "kind": "static",
+          "type": [
+            "leading"
+          ],
+          "name": "x",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 5
+            },
+            "end": {
+              "row": 1,
+              "col": 15
+            }
+          }
+        },
+        "from": {
+          "kind": "string",
+          "value": "a",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 21
+            },
+            "end": {
+              "row": 1,
+              "col": 24
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 25
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "TRIM((leading(1)) FROM 'a')",
+    "ast": [
+      {
+        "kind": "trim",
+        "chars": {
+          "kind": "call",
+          "name": [
+            "leading"
+          ],
+          "args": [
+            {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 6
+            },
+            "end": {
+              "row": 1,
+              "col": 16
+            }
+          }
+        },
+        "from": {
+          "kind": "string",
+          "value": "a",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 23
+            },
+            "end": {
+              "row": 1,
+              "col": 26
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 27
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "TRIM((leading(1)).x FROM 'a')",
+    "ast": [
+      {
+        "kind": "trim",
+        "chars": {
+          "kind": "member",
+          "object": {
+            "kind": "call",
+            "name": [
+              "leading"
+            ],
+            "args": [
+              {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 14
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 15
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 16
+              }
+            }
+          },
+          "name": "x",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 5
+            },
+            "end": {
+              "row": 1,
+              "col": 19
+            }
+          }
+        },
+        "from": {
+          "kind": "string",
+          "value": "a",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 25
+            },
+            "end": {
+              "row": 1,
+              "col": 28
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 29
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "a = 1",
     "ast": [
       {
@@ -11601,6 +17148,1241 @@
           "end": {
             "row": 1,
             "col": 34
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CONTAINS(a, 'x')",
+    "ast": [
+      {
+        "kind": "fulltext",
+        "predicate": "contains",
+        "columns": {
+          "list": [
+            {
+              "kind": "name",
+              "parts": [
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 9
+                },
+                "end": {
+                  "row": 1,
+                  "col": 10
+                }
+              }
+            }
+          ]
+        },
+        "search": {
+          "kind": "string",
+          "value": "x",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 12
+            },
+            "end": {
+              "row": 1,
+              "col": 15
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 16
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "FREETEXT(a, N'x')",
+    "ast": [
+      {
+        "kind": "fulltext",
+        "predicate": "freetext",
+        "columns": {
+          "list": [
+            {
+              "kind": "name",
+              "parts": [
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 9
+                },
+                "end": {
+                  "row": 1,
+                  "col": 10
+                }
+              }
+            }
+          ]
+        },
+        "search": {
+          "kind": "string",
+          "value": "x",
+          "national": true,
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 12
+            },
+            "end": {
+              "row": 1,
+              "col": 16
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 17
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CONTAINS((a, b.c), 'x')",
+    "ast": [
+      {
+        "kind": "fulltext",
+        "predicate": "contains",
+        "columns": {
+          "list": [
+            {
+              "kind": "name",
+              "parts": [
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 10
+                },
+                "end": {
+                  "row": 1,
+                  "col": 11
+                }
+              }
+            },
+            {
+              "kind": "name",
+              "parts": [
+                "b",
+                "c"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 13
+                },
+                "end": {
+                  "row": 1,
+                  "col": 16
+                }
+              }
+            }
+          ]
+        },
+        "search": {
+          "kind": "string",
+          "value": "x",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 19
+            },
+            "end": {
+              "row": 1,
+              "col": 22
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 23
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CONTAINS((a), 'x')",
+    "ast": [
+      {
+        "kind": "fulltext",
+        "predicate": "contains",
+        "columns": {
+          "list": [
+            {
+              "kind": "name",
+              "parts": [
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 10
+                },
+                "end": {
+                  "row": 1,
+                  "col": 11
+                }
+              }
+            }
+          ]
+        },
+        "search": {
+          "kind": "string",
+          "value": "x",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 14
+            },
+            "end": {
+              "row": 1,
+              "col": 17
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 18
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CONTAINS(*, 'x', LANGUAGE 1033)",
+    "ast": [
+      {
+        "kind": "fulltext",
+        "predicate": "contains",
+        "columns": {
+          "star": []
+        },
+        "search": {
+          "kind": "string",
+          "value": "x",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 12
+            },
+            "end": {
+              "row": 1,
+              "col": 15
+            }
+          }
+        },
+        "language": {
+          "kind": "number",
+          "raw": "1033",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 26
+            },
+            "end": {
+              "row": 1,
+              "col": 30
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 31
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "FREETEXT(t.*, 'x', LANGUAGE N'English')",
+    "ast": [
+      {
+        "kind": "fulltext",
+        "predicate": "freetext",
+        "columns": {
+          "star": [
+            "t"
+          ]
+        },
+        "search": {
+          "kind": "string",
+          "value": "x",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 14
+            },
+            "end": {
+              "row": 1,
+              "col": 17
+            }
+          }
+        },
+        "language": {
+          "kind": "string",
+          "value": "English",
+          "national": true,
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 28
+            },
+            "end": {
+              "row": 1,
+              "col": 38
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 39
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CONTAINS((t.*), 'x', LANGUAGE 0x409)",
+    "ast": [
+      {
+        "kind": "fulltext",
+        "predicate": "contains",
+        "columns": {
+          "star": [
+            "t"
+          ]
+        },
+        "search": {
+          "kind": "string",
+          "value": "x",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 16
+            },
+            "end": {
+              "row": 1,
+              "col": 19
+            }
+          }
+        },
+        "language": {
+          "kind": "hex",
+          "value": "409",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 30
+            },
+            "end": {
+              "row": 1,
+              "col": 35
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 36
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CONTAINS(db.dbo.t.a, 'x')",
+    "ast": [
+      {
+        "kind": "fulltext",
+        "predicate": "contains",
+        "columns": {
+          "list": [
+            {
+              "kind": "name",
+              "parts": [
+                "db",
+                "dbo",
+                "t",
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 9
+                },
+                "end": {
+                  "row": 1,
+                  "col": 19
+                }
+              }
+            }
+          ]
+        },
+        "search": {
+          "kind": "string",
+          "value": "x",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 21
+            },
+            "end": {
+              "row": 1,
+              "col": 24
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 25
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CONTAINS(a..b, 'x')",
+    "ast": [
+      {
+        "kind": "fulltext",
+        "predicate": "contains",
+        "columns": {
+          "list": [
+            {
+              "kind": "name",
+              "parts": [
+                "a",
+                "",
+                "b"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 9
+                },
+                "end": {
+                  "row": 1,
+                  "col": 13
+                }
+              }
+            }
+          ]
+        },
+        "search": {
+          "kind": "string",
+          "value": "x",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 15
+            },
+            "end": {
+              "row": 1,
+              "col": 18
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 19
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CONTAINS($IDENTITY, 'x')",
+    "ast": [
+      {
+        "kind": "fulltext",
+        "predicate": "contains",
+        "columns": {
+          "list": [
+            {
+              "kind": "dollar",
+              "name": "$IDENTITY",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 9
+                },
+                "end": {
+                  "row": 1,
+                  "col": 18
+                }
+              }
+            }
+          ]
+        },
+        "search": {
+          "kind": "string",
+          "value": "x",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 20
+            },
+            "end": {
+              "row": 1,
+              "col": 23
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 24
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CONTAINS(t.$IDENTITY, 'x')",
+    "ast": [
+      {
+        "kind": "fulltext",
+        "predicate": "contains",
+        "columns": {
+          "list": [
+            {
+              "kind": "dollar",
+              "name": "$IDENTITY",
+              "qualifier": [
+                "t"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 9
+                },
+                "end": {
+                  "row": 1,
+                  "col": 20
+                }
+              }
+            }
+          ]
+        },
+        "search": {
+          "kind": "string",
+          "value": "x",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 22
+            },
+            "end": {
+              "row": 1,
+              "col": 25
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 26
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CONTAINS([select], 'x')",
+    "ast": [
+      {
+        "kind": "fulltext",
+        "predicate": "contains",
+        "columns": {
+          "list": [
+            {
+              "kind": "name",
+              "parts": [
+                "select"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 9
+                },
+                "end": {
+                  "row": 1,
+                  "col": 17
+                }
+              }
+            }
+          ]
+        },
+        "search": {
+          "kind": "string",
+          "value": "x",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 19
+            },
+            "end": {
+              "row": 1,
+              "col": 22
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 23
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CONTAINS(PROPERTY(a, 'Title'), 'x')",
+    "ast": [
+      {
+        "kind": "fulltext",
+        "predicate": "contains",
+        "columns": {
+          "property": {
+            "kind": "string",
+            "value": "Title",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 21
+              },
+              "end": {
+                "row": 1,
+                "col": 28
+              }
+            }
+          },
+          "column": [
+            "a"
+          ]
+        },
+        "search": {
+          "kind": "string",
+          "value": "x",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 31
+            },
+            "end": {
+              "row": 1,
+              "col": 34
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 35
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CONTAINS(PROPERTY, 'x')",
+    "ast": [
+      {
+        "kind": "fulltext",
+        "predicate": "contains",
+        "columns": {
+          "list": [
+            {
+              "kind": "name",
+              "parts": [
+                "PROPERTY"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 9
+                },
+                "end": {
+                  "row": 1,
+                  "col": 17
+                }
+              }
+            }
+          ]
+        },
+        "search": {
+          "kind": "string",
+          "value": "x",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 19
+            },
+            "end": {
+              "row": 1,
+              "col": 22
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 23
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CONTAINS(a, @s, LANGUAGE @l)",
+    "ast": [
+      {
+        "kind": "fulltext",
+        "predicate": "contains",
+        "columns": {
+          "list": [
+            {
+              "kind": "name",
+              "parts": [
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 9
+                },
+                "end": {
+                  "row": 1,
+                  "col": 10
+                }
+              }
+            }
+          ]
+        },
+        "search": {
+          "kind": "variable",
+          "name": "@s",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 12
+            },
+            "end": {
+              "row": 1,
+              "col": 14
+            }
+          }
+        },
+        "language": {
+          "kind": "variable",
+          "name": "@l",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 25
+            },
+            "end": {
+              "row": 1,
+              "col": 27
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 28
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "NOT CONTAINS(a, 'x') AND FREETEXT(b, 'y') OR a = 1",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "or",
+        "left": {
+          "kind": "binary",
+          "op": "and",
+          "left": {
+            "kind": "unary",
+            "op": "not",
+            "operand": {
+              "kind": "fulltext",
+              "predicate": "contains",
+              "columns": {
+                "list": [
+                  {
+                    "kind": "name",
+                    "parts": [
+                      "a"
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 13
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 14
+                      }
+                    }
+                  }
+                ]
+              },
+              "search": {
+                "kind": "string",
+                "value": "x",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 19
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 4
+                },
+                "end": {
+                  "row": 1,
+                  "col": 20
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 20
+              }
+            }
+          },
+          "right": {
+            "kind": "fulltext",
+            "predicate": "freetext",
+            "columns": {
+              "list": [
+                {
+                  "kind": "name",
+                  "parts": [
+                    "b"
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 34
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 35
+                    }
+                  }
+                }
+              ]
+            },
+            "search": {
+              "kind": "string",
+              "value": "y",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 37
+                },
+                "end": {
+                  "row": 1,
+                  "col": 40
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 25
+              },
+              "end": {
+                "row": 1,
+                "col": 41
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 41
+            }
+          }
+        },
+        "right": {
+          "kind": "binary",
+          "op": "=",
+          "left": {
+            "kind": "name",
+            "parts": [
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 45
+              },
+              "end": {
+                "row": 1,
+                "col": 46
+              }
+            }
+          },
+          "right": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 49
+              },
+              "end": {
+                "row": 1,
+                "col": 50
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 45
+            },
+            "end": {
+              "row": 1,
+              "col": 50
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 50
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "IIF(CONTAINS(a, 'x'), 1, 0) = 1",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "=",
+        "left": {
+          "kind": "iif",
+          "condition": {
+            "kind": "fulltext",
+            "predicate": "contains",
+            "columns": {
+              "list": [
+                {
+                  "kind": "name",
+                  "parts": [
+                    "a"
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 13
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 14
+                    }
+                  }
+                }
+              ]
+            },
+            "search": {
+              "kind": "string",
+              "value": "x",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 16
+                },
+                "end": {
+                  "row": 1,
+                  "col": 19
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 4
+              },
+              "end": {
+                "row": 1,
+                "col": 20
+              }
+            }
+          },
+          "ifTrue": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 22
+              },
+              "end": {
+                "row": 1,
+                "col": 23
+              }
+            }
+          },
+          "ifFalse": {
+            "kind": "number",
+            "raw": "0",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 25
+              },
+              "end": {
+                "row": 1,
+                "col": 26
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 27
+            }
+          }
+        },
+        "right": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 30
+            },
+            "end": {
+              "row": 1,
+              "col": 31
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 31
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SUM(a) OVER (ORDER BY b) > 1",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": ">",
+        "left": {
+          "kind": "call",
+          "name": [
+            "SUM"
+          ],
+          "args": [
+            {
+              "kind": "name",
+              "parts": [
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 4
+                },
+                "end": {
+                  "row": 1,
+                  "col": 5
+                }
+              }
+            }
+          ],
+          "over": {
+            "kind": "window",
+            "orderBy": [
+              {
+                "expr": {
+                  "kind": "name",
+                  "parts": [
+                    "b"
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 22
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 23
+                    }
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 24
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 24
+            }
+          }
+        },
+        "right": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 27
+            },
+            "end": {
+              "row": 1,
+              "col": 28
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 28
           }
         }
       }
