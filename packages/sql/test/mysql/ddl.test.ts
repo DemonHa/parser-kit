@@ -244,6 +244,9 @@ describe("ALTER TABLE", () => {
     expect(tree("ALTER TABLE t SECONDARY_UNLOAD PARTITION (p0)")).toMatchObject({
       items: [{ kind: "secondaryLoad", unload: true, partitions: ["p0"] }],
     });
+    // LOCAL and NO_WRITE_TO_BINLOG come before the names only.
+    // oracle: alter table: ALTER TABLE t OPTIMIZE PARTITION p0 LOCAL
+    fails("ALTER TABLE t OPTIMIZE PARTITION p0 LOCAL", /Expected the end of the statement but found "local"/);
     // oracle: alter table: ALTER TABLE t CHECK PARTITION LOCAL p0
     fails("ALTER TABLE t CHECK PARTITION LOCAL p0", /Expected the end of the statement but found "p0"/);
     // oracle: alter table: ALTER TABLE t COALESCE PARTITION 1.5
@@ -382,6 +385,13 @@ describe("DROP", () => {
     expect(tree("DROP RESOURCE GROUP g FORCE")).toEqual({ kind: "dropResourceGroup", name: "g", force: true });
     // oracle: drop tablespace: DROP UNDO TABLESPACE ts WAIT
     fails("DROP UNDO TABLESPACE ts WAIT", /Expected the end of the statement but found "wait"/);
+    // UNDO's engine options take the optional comma, as the others do.
+    // oracle: check: drop tablespace: DROP UNDO TABLESPACE ts ENGINE = InnoDB, ENGINE = InnoDB (1527)
+    expect(tree("DROP UNDO TABLESPACE ts ENGINE = InnoDB, ENGINE = InnoDB")).toMatchObject({
+      options: [{ kind: "engine" }, { kind: "engine" }],
+    });
+    // oracle: drop tablespace: DROP UNDO TABLESPACE ts ENGINE = InnoDB,
+    fails("DROP UNDO TABLESPACE ts ENGINE = InnoDB,", /Expected ENGINE but found end of input/);
   });
 
   it("leaves DROP PREPARE to the session statements", () => {

@@ -124706,6 +124706,148 @@
   },
   {
     "kind": "stmt",
+    "sql": "DROP UNDO TABLESPACE ts ENGINE = InnoDB, ENGINE = InnoDB",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1527
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1527
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DROP UNDO TABLESPACE ts ENGINE = InnoDB ENGINE = InnoDB",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1527
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1527
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DROP UNDO TABLESPACE ts ENGINE = InnoDB,",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ALTER TABLE t OPTIMIZE PARTITION p0 LOCAL",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ALTER TABLE t ANALYZE PARTITION p0 NO_WRITE_TO_BINLOG",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ALTER TABLE t REBUILD PARTITION ALL LOCAL",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "ALTER TABLE t REPAIR PARTITION p0 LOCAL",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DROP TABLESPACE ts ENGINE = InnoDB ENGINE = InnoDB",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1527
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1527
+      }
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "ALTER TABLE t ADD ACCESSIBLE INT",
     "modes": [
       "DEFAULT"

@@ -6,18 +6,17 @@
 // NO_WRITE_TO_BINLOG, DEFAULT before a database option), so R1 and the
 // oracle's digest check reach them.
 //
-// `alterTable` is built over the execution check's fixture (`ALTER_FIXTURE`, which `alterFixture` in oracle-fixtures.ts makes):
-// most of what it generates runs there, so the check compares tables, not only
-// error numbers. Every statement parses on both servers: nothing is 8.4- or
+// `alterTable` is built over the table the execution check runs ALTER TABLE
+// on (`alterFixture` in oracle-fixtures.ts: columns `a` and `c`, a key `k`, a
+// check `c`, partitioned by RANGE for a partition command): most of what it
+// generates runs there, so the check compares tables, not only error numbers
+// (its floor holds at least half). Every statement parses on both servers: nothing is 8.4- or
 // 8.0-only.
 
 import fc from "fast-check";
 import { query } from "./query-arbitraries";
 
 const pick = <T>(...values: T[]) => fc.constantFrom(...values);
-
-/** The table generated ALTER statements change: `a` and `c` columns, a key `k` and a check `c`. */
-export const ALTER_FIXTURE = "CREATE TABLE t (a INT, c INT, KEY k (a), CONSTRAINT c CHECK (c > 0))";
 
 const column = pick("", "COLUMN ");
 const place = pick("", " FIRST", " AFTER a");
@@ -69,7 +68,7 @@ const changeItem = pick(
   "CONVERT TO CHARSET latin1 COLLATE latin1_bin",
 );
 
-/** ALTER TABLE statements over `ALTER_FIXTURE`. */
+/** ALTER TABLE statements over the table `alterFixture` (oracle-fixtures.ts) makes. */
 export const alterTable = ({ highNot = false } = {}): fc.Arbitrary<string> =>
   fc
     .record({

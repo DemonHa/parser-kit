@@ -82,7 +82,9 @@ export const namesOtherDatabase = (stmt: Stmt): string | null => {
     }
     const n = node as Record<string, unknown>;
     for (const key of ["name", "table", "from", "to", "like"]) qualifier(n[key]);
-    if (Array.isArray(n.names)) for (const name of n.names) qualifier(name);
+    // DROP's lists, and a MERGE table's UNION option.
+    for (const key of ["names", "tables"])
+      if (Array.isArray(n[key])) for (const name of n[key] as unknown[]) qualifier(name);
     // A column reference `db.t.a` names a database too.
     if (n.kind === "name" && Array.isArray(n.parts) && n.parts.length === 3) qualifier(n.parts);
     for (const [key, value] of Object.entries(n)) if (key !== "span") visit(value);

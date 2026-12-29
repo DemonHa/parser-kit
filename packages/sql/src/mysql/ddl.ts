@@ -787,7 +787,7 @@ export const ddlRules = (base: DdlBase): DdlRules => {
 
   // --- DROP ---
 
-  /** `[STORAGE] ENGINE [=] name`, WAIT or NO_WAIT, with optional commas between (`undo`: the engine only, no commas). */
+  /** `[STORAGE] ENGINE [=] name`, WAIT or NO_WAIT, with optional commas between (`undo`: the engine only). */
   const tablespaceOptions = (ctx: Ctx, undo: boolean): TablespaceOption[] => {
     const options: TablespaceOption[] = [];
     const one = (): TablespaceOption | null => {
@@ -817,10 +817,10 @@ export const ddlRules = (base: DdlBase): DdlRules => {
     };
     for (let option = one(); option !== null; ) {
       options.push(option);
-      if (!undo && punc(ctx.peek(), ",")) {
+      if (punc(ctx.peek(), ",")) {
         ctx.next();
         option = one();
-        if (option === null) return expected(ctx, "ENGINE, WAIT or NO_WAIT");
+        if (option === null) return expected(ctx, undo ? "ENGINE" : "ENGINE, WAIT or NO_WAIT");
       } else option = one();
     }
     return options;

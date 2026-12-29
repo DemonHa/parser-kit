@@ -100,6 +100,8 @@ describe("the execution check's fixtures", () => {
       "CREATE VIEW v AS SELECT oracle_query.t.a FROM t",
       "CREATE TABLE oracle.t2 (a INT)",
       "CREATE INDEX i ON oracle_query.t (a)",
+      "ALTER TABLE t UNION = (oracle_query.t)",
+      "CREATE TABLE t2 (a INT) ENGINE = MERGE UNION = (t, oracle_query.t)",
     ]) {
       expect(namesOtherDatabase(createMysqlGrammar().statement.parse(text)), text).not.toBeNull();
       expect(of(text), text).toBeNull();

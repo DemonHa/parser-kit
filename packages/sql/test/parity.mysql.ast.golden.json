@@ -217479,6 +217479,155 @@
     ]
   },
   {
+    "source": "DROP UNDO TABLESPACE ts ENGINE = InnoDB, ENGINE = InnoDB",
+    "ast": [
+      {
+        "kind": "dropTablespace",
+        "undo": true,
+        "name": "ts",
+        "options": [
+          {
+            "kind": "engine",
+            "value": "InnoDB",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 24
+              },
+              "end": {
+                "row": 1,
+                "col": 39
+              }
+            }
+          },
+          {
+            "kind": "engine",
+            "value": "InnoDB",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 41
+              },
+              "end": {
+                "row": 1,
+                "col": 56
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 56
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP UNDO TABLESPACE ts ENGINE = InnoDB ENGINE = InnoDB",
+    "ast": [
+      {
+        "kind": "dropTablespace",
+        "undo": true,
+        "name": "ts",
+        "options": [
+          {
+            "kind": "engine",
+            "value": "InnoDB",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 24
+              },
+              "end": {
+                "row": 1,
+                "col": 39
+              }
+            }
+          },
+          {
+            "kind": "engine",
+            "value": "InnoDB",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 40
+              },
+              "end": {
+                "row": 1,
+                "col": 55
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 55
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP TABLESPACE ts ENGINE = InnoDB ENGINE = InnoDB",
+    "ast": [
+      {
+        "kind": "dropTablespace",
+        "name": "ts",
+        "options": [
+          {
+            "kind": "engine",
+            "value": "InnoDB",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 19
+              },
+              "end": {
+                "row": 1,
+                "col": 34
+              }
+            }
+          },
+          {
+            "kind": "engine",
+            "value": "InnoDB",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 35
+              },
+              "end": {
+                "row": 1,
+                "col": 50
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 50
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "ALTER TABLE orders ADD COLUMN shipped_at DATETIME NULL AFTER created_at, ADD INDEX orders_shipped_at (shipped_at), ALGORITHM = INPLACE, LOCK = NONE",
     "ast": [
       {
