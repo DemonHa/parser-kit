@@ -3,11 +3,16 @@
 // whole statements, so R2 too: generated
 // text parses, prints back to the same tree and prints the same again, at
 // every width, under both QUOTED_IDENTIFIER settings. Seeded and capped as the
-// PostgreSQL property tests are (harness/property.ts). R3 (`format` over
-// scripts with comments) waits for `format`, which comes with scripts (T6).
+// PostgreSQL property tests are (harness/property.ts). R3: `format` over
+// generated scripts (each arbitrary's text as a batch, expressions and
+// conditions in a SELECT, GO lines with and without counts, comments on lines
+// of their own and after statements, and a SET QUOTED_IDENTIFIER of the
+// mode's own setting) keeps the script and every comment and is idempotent, at
+// every layout; R1 and R2 hold for the generated scripts too.
 
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { formatInvariants } from "../harness/format";
 import { roundTrips, run, TIMEOUT } from "../harness/property";
 import { WIDTHS } from "../harness/round-trip";
 import {
@@ -15,6 +20,7 @@ import {
   type ModeSetName,
   sqlserverConditions,
   sqlserverExpressions,
+  sqlserverScripts,
   sqlserverStatements,
 } from "../sqlserver-adapter";
 import { condition, expression } from "./arbitraries";
@@ -22,6 +28,36 @@ import { query } from "./query-arbitraries";
 import { table } from "./table-arbitraries";
 
 const OPTION_SETS = WIDTHS.map((width) => ({ width }));
+const LAYOUTS = [{}, { width: 60 }, { width: 1, indent: "\t" }] as const;
+
+/**
+ * A script of generated batches for one mode set: a batch holds one generated
+ * table statement, query or view (a view stands alone in its batch), or a few
+ * SELECTs of generated expressions and conditions and a SET QUOTED_IDENTIFIER
+ * of the mode's own setting, each ended by `;` (a WITH needs the one before).
+ */
+const script = (set: ModeSetName) => {
+  const comment = fc.option(fc.constantFrom("-- c", "/* c */", "/* a\nb */"), { nil: undefined });
+  const commented = (text: fc.Arbitrary<string>) =>
+    fc
+      .tuple(comment, text, comment)
+      .map(([before, body, after]) =>
+        [before, `${body}${after !== undefined ? ` ${after}` : ""}`].filter((p) => p !== undefined).join("\n"),
+      );
+  const small = fc.oneof(
+    expression().map((e) => `SELECT ${e} AS v;`),
+    condition().map((c) => `SELECT CASE WHEN ${c} THEN 1 ELSE 0 END AS v;`),
+    fc.constant(`SET QUOTED_IDENTIFIER ${set === "default" ? "ON" : "OFF"};`),
+  );
+  const batch = fc.oneof(
+    commented(fc.oneof(table(), query())),
+    fc.array(commented(small), { minLength: 0, maxLength: 3 }).map((pieces) => pieces.join("\n")),
+  );
+  const go = fc.constantFrom("GO", "GO 2", "go -- end of batch");
+  return fc
+    .tuple(fc.array(fc.tuple(batch, go), { minLength: 1, maxLength: 4 }), fc.boolean())
+    .map(([batches, last]) => batches.map(([b, g]) => `${b}\n${g}`).join("\n") + (last ? "\nSELECT 1" : ""));
+};
 
 for (const set of Object.keys(MODE_SETS) as ModeSetName[]) {
   describe(`SQL Server generated text, ${set}`, () => {
@@ -33,6 +69,26 @@ for (const set of Object.keys(MODE_SETS) as ModeSetName[]) {
       ["queries and views", sqlserverStatements(modes), query()],
       ["runnable queries", sqlserverStatements(modes), query({ runnable: true })],
     ] as const) {
+      it(
+        `R3: ${what} keep their trees and comments through format, at every layout`,
+        () => {
+          const scripts = sqlserverScripts(modes);
+          const wrap = (text: string) =>
+            what === "scalars"
+              ? `SELECT ${text} AS v -- c`
+              : what === "conditions"
+                ? `/* c */ SELECT CASE WHEN ${text} THEN 1 ELSE 0 END AS v`
+                : `-- c\n${text} /* c */\nGO`;
+          fc.assert(
+            fc.property(arbitrary, (text) => {
+              const failures = LAYOUTS.flatMap((layout) => formatInvariants(scripts, [wrap(text)], layout));
+              if (failures.length > 0) throw new Error(failures.join("\n"));
+            }),
+            run(50),
+          );
+        },
+        TIMEOUT,
+      );
       it(
         `R1: ${what} print back to the same tree`,
         () => {
@@ -47,6 +103,24 @@ for (const set of Object.keys(MODE_SETS) as ModeSetName[]) {
         TIMEOUT,
       );
     }
+
+    it(
+      "R1, R2 and R3: generated scripts print back to the same batches, and keep their comments through format",
+      () => {
+        const scripts = sqlserverScripts(modes);
+        fc.assert(
+          fc.property(script(set), (text) => {
+            const failures = [
+              ...roundTrips(scripts, text, OPTION_SETS),
+              ...LAYOUTS.flatMap((layout) => formatInvariants(scripts, [text], layout)),
+            ];
+            if (failures.length > 0) throw new Error(failures.join("\n"));
+          }),
+          run(60),
+        );
+      },
+      TIMEOUT,
+    );
   });
 }
 

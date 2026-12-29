@@ -13,9 +13,12 @@ import type { Token } from "@parser-kit/core";
 import { createInputStream } from "@parser-kit/core";
 import { createSqlserverLexer, type SqlserverTokenType } from "../../src/sqlserver/lexer";
 import { lexFlags } from "../../src/sqlserver/modes";
+import { COMMAND_LINE } from "../../src/sqlserver/script";
 import { EXPRESSION_ROWS } from "./expression-rows";
 import { LEXER_ROWS } from "./lexer-rows";
+import { OBJECT_ROWS } from "./objects-rows";
 import { QUERY_TAIL_ROWS } from "./query-tail-rows";
+import { SCRIPT_ROWS, SESSION_ROWS } from "./script-rows";
 import { SELECT_ROWS, SUBQUERY_EXPRS } from "./select-rows";
 import { TABLE_ROWS } from "./table-rows";
 
@@ -123,12 +126,45 @@ export interface StmtRow extends ParsedRow {
   snapshot?: string | Partial<Record<OracleMode, string>>;
 }
 
-export type OracleRow = SqlRow | ExprRow | CondRow | StmtRow;
-export type RowKind = "sql" | "expr" | "cond" | "stmt";
+/**
+ * What the parser does with one batch of a script row, held to the servers'
+ * answers for that batch by the union rule, as a `stmt` row is: the same
+ * fields, and `check` naming the check SQL Server makes where a server's
+ * answer is `invalid`.
+ */
+export interface BatchExpect {
+  expect: "accepted" | "rejected";
+  only?: "2022" | "2019";
+  parserCheck?: true;
+  strict?: string;
+  errors?: number[];
+  errors2019?: number[];
+  /** The check SQL Server makes, for an `invalid` answer. */
+  check?: string;
+}
 
-export const modesOf = (row: OracleRow): OracleMode[] => row.modes ?? ["DEFAULT"];
+/**
+ * A script (T6): sent through each image's own sqlcmd (`-C -I -x -X -e`) after
+ * a `SET PARSEONLY ON` batch, so sqlcmd's own GO handling splits it. The runner
+ * finds this package's batches, in order, in sqlcmd's echo, and reads each
+ * batch's error numbers from what follows it. `batches` is what the parser
+ * does with each batch it finds (an empty batch, `GO` after `GO`, isn't sent
+ * and has no entry); `clientError` is the line sqlcmd refuses (counted in the
+ * row's own lines), after the batches it sent before it.
+ */
+export interface ScriptRow {
+  script: string;
+  batches: BatchExpect[];
+  clientError?: number;
+  note: string;
+}
+
+export type OracleRow = SqlRow | ExprRow | CondRow | StmtRow | ScriptRow;
+export type RowKind = "sql" | "expr" | "cond" | "stmt" | "script";
+
+export const modesOf = (row: OracleRow): OracleMode[] => ("script" in row ? undefined : row.modes) ?? ["DEFAULT"];
 export const kindOf = (row: OracleRow): RowKind =>
-  "sql" in row ? "sql" : "expr" in row ? "expr" : "cond" in row ? "cond" : "stmt";
+  "sql" in row ? "sql" : "expr" in row ? "expr" : "cond" in row ? "cond" : "script" in row ? "script" : "stmt";
 /** The text a parsed row's parser reads (without its declarations). */
 export const parsedText = (row: ExprRow | CondRow | StmtRow): string =>
   "expr" in row ? row.expr : "cond" in row ? row.cond : row.stmt;
@@ -138,13 +174,44 @@ export const wrap = (kind: "expr" | "cond", text: string): string =>
 /** The text sent to the servers. */
 export const sentText = (row: OracleRow): string => {
   if ("sql" in row) return row.sql;
+  if ("script" in row) return row.script;
   const declare = row.declare !== undefined ? `DECLARE ${row.declare};\n` : "";
   if ("stmt" in row) return `${declare}${row.stmt}`;
   return `${declare}${wrap("expr" in row ? "expr" : "cond", parsedText(row))}`;
 };
+// SET options that act at parse time, or turn PARSEONLY off, and so would change
+// every row after the one that sets them on a shared session.
+const SESSION_OPTIONS = /\b(PARSEONLY|NOEXEC|FMTONLY|SHOWPLAN_\w*|FIPS_FLAGGER|OFFSETS)\b/i;
+// QUOTED_IDENTIFIER and ANSI_DEFAULTS too, except in a script row, which has a sqlcmd session of its own.
+const QUOTING_OPTIONS = /\b(QUOTED_IDENTIFIER|ANSI_DEFAULTS)\b/i;
+// USE of any database but the oracle's (master).
+// (`USE HINT (…)` and `USE PLAN` are query hints.)
+const OTHER_DATABASE = /\bUSE\s+(?!(?:HINT|PLAN)\b)(?=[\p{L}_#[])(?!N')(?!\[?master\]?(?![\w$#@]))/iu;
+
+/**
+ * Why a row may not run on the oracle's sessions, or undefined: it would turn
+ * PARSEONLY off, change how later rows parse, or move to another database; a
+ * script row, besides, may hold no line sqlcmd reads as its own command and no
+ * GO count above 2 (sqlcmd sends a batch that many times).
+ */
+export const sessionChange = (row: OracleRow): string | undefined => {
+  const text = sentText(row);
+  const option = SESSION_OPTIONS.exec(text) ?? ("script" in row ? null : QUOTING_OPTIONS.exec(text));
+  if (option !== null) return `set ${option[1]!.toUpperCase()}`;
+  if (OTHER_DATABASE.test(text)) return "use a database other than master";
+  if ("script" in row) {
+    for (const line of text.split("\n")) {
+      if (COMMAND_LINE.test(line.replace(/\r$/, ""))) return `hold a sqlcmd command line (${line})`;
+      const count = /^[ \t]*go[ \t]+(\d+)/i.exec(line);
+      if (count !== null && Number(count[1]) > 2) return `send a batch more than twice (${line})`;
+    }
+  }
+  return undefined;
+};
+
 /** The status a row expects from SQL Server 2022 under `mode` (a `sql` row), or what the parser does. */
 export const expectOf = (row: OracleRow, mode: OracleMode): ServerStatus | undefined =>
-  typeof row.expect === "string" ? row.expect : row.expect[mode];
+  "script" in row ? undefined : typeof row.expect === "string" ? row.expect : row.expect[mode];
 /** The note without its `sentinel: ` prefix, where a `check:` note is looked for. */
 export const noteBody = (row: OracleRow): string => row.note.replace(/^sentinel: /, "");
 /** The key a row's golden entry is matched by. */
@@ -214,4 +281,7 @@ export const ORACLE_ROWS: OracleRow[] = [
   ...SELECT_ROWS,
   ...SUBQUERY_EXPRS,
   ...QUERY_TAIL_ROWS,
+  ...OBJECT_ROWS,
+  ...SESSION_ROWS,
+  ...SCRIPT_ROWS,
 ];

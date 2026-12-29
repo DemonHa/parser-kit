@@ -1,0 +1,148 @@
+// The SQL Server oracle's DROP rows (T6; T8 adds the other kinds): `stmt`
+// rows, sent as written, whose `expect` is what the parser does, held to SQL
+// Server 2022 and 2019 by the union rule (acceptance.test.ts). A row with an
+// `invalid` answer names the check in its note (`check: …`). DROP rows run
+// under PARSEONLY only: they are never executed, and never join the
+// catalog-snapshot check.
+
+import type { StmtRow } from "./oracle-corpus";
+
+type More = Partial<StmtRow>;
+const ok = (stmt: string, note: string, more: More = {}): StmtRow => ({ stmt, expect: "accepted", note, ...more });
+const no = (stmt: string, note: string, more: More = {}): StmtRow => ({ stmt, expect: "rejected", note, ...more });
+/** Refused by a check the servers make while parsing: the parser leaves it to them. */
+const check = (stmt: string, what: string, more: More = {}): StmtRow => ({
+  stmt,
+  expect: "accepted",
+  note: `check: ${what}`,
+  ...more,
+});
+/** Refused by a check the servers make, which the parser makes too (`parserCheck`). */
+const refused = (stmt: string, what: string, errors: number[], more: More = {}): StmtRow => ({
+  stmt,
+  expect: "rejected",
+  parserCheck: true,
+  errors,
+  note: `check: ${what}`,
+  ...more,
+});
+
+export const OBJECT_ROWS: readonly StmtRow[] = [
+  // --- DROP TABLE ---
+  ok("DROP TABLE t", "drop table: one table"),
+  ok("DROP TABLE IF EXISTS t", "drop table: IF EXISTS"),
+  ok("DROP TABLE t, u", "drop table: a list"),
+  ok("DROP TABLE IF EXISTS t, dbo.u, db.dbo.v", "drop table: IF EXISTS before a list of qualified names"),
+  ok("DROP TABLE a..c", "drop table: an empty middle part"),
+  ok("DROP TABLE .t", "drop table: an empty leading part"),
+  ok("DROP TABLE #t", "drop table: a local temp table"),
+  ok("DROP TABLE ##t", "drop table: a global temp table"),
+  ok("DROP TABLE [select]", "drop table: a bracketed reserved word"),
+  ok("DROP TABLE [if]", "drop table: a table named if"),
+  ok("DROP TABLE t;DROP TABLE u", "drop table: two statements with `;`"),
+  ok("DROP TABLE t DROP TABLE u", "drop table: two statements with no `;`"),
+  ok("DROP TABLE t SELECT 1", "drop table: a statement after it"),
+  refused("DROP TABLE a.b.c.d", "drop table: a table name has at most three parts (117)", [117]),
+  no(`DROP TABLE #${"t".repeat(116)}`, "drop table: a local temp table name of 117 characters", { errors: [193] }),
+  no("DROP TABLE @t", "drop table: never a table variable", { errors: [102] }),
+  no("DROP TABLE select", "drop table: a bare reserved word", { errors: [156] }),
+  no("DROP TABLE t,", "drop table: a trailing comma", { errors: [102] }),
+  no("DROP TABLE", "drop table: no name", { errors: [102] }),
+  no("DROP TABLE IF t", "drop table: IF without EXISTS", { errors: [102] }),
+  no("DROP TABLE IF EXISTS", "drop table: IF EXISTS and no name", { errors: [102] }),
+  no("DROP TABLE exists", "drop table: a table named exists, bare", { errors: [156] }),
+  no("DROP TABLE t CASCADE", "drop table: no CASCADE", { errors: [156] }),
+  refused(
+    "DROP TABLE t WITH (ONLINE = ON)",
+    "drop table: takes no options; WITH starts a statement there (319)",
+    [319],
+  ),
+  no("DROP TABLE IF EXISTS t, IF EXISTS u", "drop table: IF EXISTS once, before the list", { errors: [156] }),
+  // --- DROP VIEW, PROCEDURE, FUNCTION, TRIGGER ---
+  ok("DROP VIEW v", "drop view: one view"),
+  ok("DROP VIEW IF EXISTS v, dbo.w", "drop view: IF EXISTS and a list"),
+  ok("DROP VIEW .v", "drop view: an empty schema"),
+  ok("DROP VIEW #v", "drop view: a name starting with #"),
+  ok("DROP VIEW v;", "drop view: a `;` after it"),
+  refused("DROP VIEW a.b.c", "drop view: no database part (166)", [166]),
+  ok("DROP PROCEDURE p", "drop procedure: one procedure"),
+  ok("DROP PROC p", "drop procedure: PROC"),
+  ok("DROP PROC IF EXISTS p, q", "drop procedure: PROC IF EXISTS and a list"),
+  ok("DROP PROCEDURE ..p", "drop procedure: two empty parts"),
+  ok("DROP PROCEDURE p, #q", "drop procedure: a temp procedure in a list"),
+  refused("DROP PROCEDURE a.b.c", "drop procedure: no database part (166)", [166]),
+  no("DROP PROCEDURE p;1", "drop procedure: no group number", { errors: [102] }),
+  no("DROP PROCEDURE p 1", "drop procedure: a number after the name", { errors: [102] }),
+  ok("DROP FUNCTION f", "drop function: one function"),
+  ok("DROP FUNCTION IF EXISTS f, dbo.g", "drop function: IF EXISTS and a list"),
+  ok("DROP FUNCTION .f", "drop function: an empty schema"),
+  ok("DROP FUNCTION IF EXISTS f;", "drop function: a `;` after it"),
+  refused("DROP FUNCTION a.b.c", "drop function: no database part (166)", [166]),
+  ok("DROP TRIGGER tr", "drop trigger: one trigger"),
+  ok("DROP TRIGGER IF EXISTS tr, dbo.tr2", "drop trigger: IF EXISTS and a list"),
+  ok("DROP TRIGGER .tr", "drop trigger: an empty schema"),
+  ok("DROP TRIGGER tr ON DATABASE", "drop trigger: a database trigger"),
+  ok("DROP TRIGGER tr ON ALL SERVER", "drop trigger: a server trigger"),
+  ok("DROP TRIGGER IF EXISTS tr, tr2 ON DATABASE", "drop trigger: a list of database triggers"),
+  check("DROP TRIGGER dbo.tr ON DATABASE", "drop trigger: a database trigger has no schema (1094)"),
+  refused("DROP TRIGGER a.b.c", "drop trigger: no database part (166)", [166]),
+  no("DROP TRIGGER tr ON DATABASE, tr2", "drop trigger: ON ends the list", { errors: [102] }),
+  no("DROP TRIGGER tr ON t", "drop trigger: ON names a scope, not a table", { errors: [102] }),
+  // --- DROP INDEX ---
+  ok("DROP INDEX ix ON t", "drop index: ON a table"),
+  ok("DROP INDEX IF EXISTS ix ON t", "drop index: IF EXISTS"),
+  ok("DROP INDEX ix ON t, ix2 ON u", "drop index: a list"),
+  ok("DROP INDEX t.ix", "drop index: the legacy table.index"),
+  ok("DROP INDEX dbo.t.ix", "drop index: the legacy schema.table.index"),
+  ok("DROP INDEX .t.ix", "drop index: the legacy form with an empty schema"),
+  ok("DROP INDEX [t].[ix]", "drop index: the legacy form bracketed"),
+  ok("DROP INDEX #t.ix", "drop index: the legacy form on a temp table"),
+  ok("DROP INDEX t.ix, u.ix2", "drop index: a list of legacy items"),
+  ok("DROP INDEX ix ON t, u.ix2", "drop index: both forms in one list"),
+  ok("DROP INDEX IF EXISTS t.ix", "drop index: IF EXISTS before the legacy form"),
+  ok("DROP INDEX ix ON .t", "drop index: ON a table with an empty schema"),
+  ok("DROP INDEX ix ON #t", "drop index: ON a temp table"),
+  ok("DROP INDEX ix ON t.ix2", "drop index: ON a two-part table name"),
+  ok("DROP INDEX [ix] ON [t]", "drop index: bracketed names"),
+  ok("DROP INDEX ix ON dbo.t WITH (ONLINE = ON)", "drop index: ONLINE"),
+  ok("DROP INDEX ix ON t WITH (MAXDOP = 2, ONLINE = OFF)", "drop index: MAXDOP and ONLINE"),
+  ok("DROP INDEX ix ON t WITH (MOVE TO [PRIMARY])", "drop index: MOVE TO a filegroup"),
+  ok("DROP INDEX ix ON t WITH (MOVE TO 'fg')", "drop index: MOVE TO a string"),
+  ok("DROP INDEX ix ON t WITH (ONLINE = ON, MOVE TO ps(a))", "drop index: MOVE TO a partition scheme"),
+  ok("DROP INDEX ix ON t WITH (FILESTREAM_ON [PRIMARY])", "drop index: FILESTREAM_ON, no `=`"),
+  ok("DROP INDEX ix ON t WITH (FILESTREAM_ON 'default')", "drop index: FILESTREAM_ON a string"),
+  ok("DROP INDEX ix ON t WITH (DATA_COMPRESSION = PAGE)", "drop index: DATA_COMPRESSION"),
+  ok(
+    "DROP INDEX ix ON t WITH (WAIT_AT_LOW_PRIORITY (MAX_DURATION = 1 MINUTES, ABORT_AFTER_WAIT = NONE))",
+    "drop index: WAIT_AT_LOW_PRIORITY on its own",
+  ),
+  ok("DROP INDEX ix ON t WITH (ONLINE = ON) , ix2 ON u WITH (ONLINE = ON)", "drop index: options per item"),
+  check("DROP INDEX ix ON t WITH (MOVE TO fg, MOVE TO fg)", "drop index: an option written twice (153)"),
+  check("DROP INDEX ix ON t WITH (ONLINE = ON, ONLINE = OFF)", "drop index: ONLINE written twice (153)"),
+  check("DROP INDEX ix ON t WITH (RESUMABLE = ON)", "drop index: RESUMABLE is no DROP INDEX option (155, 11438)"),
+  refused("DROP INDEX ix", "drop index: a one-part name needs ON (159)", [159]),
+  refused("DROP INDEX t..ix", "drop index: the legacy form names its table (159)", [159]),
+  refused("DROP INDEX db.dbo.t.ix", "drop index: the legacy form has at most three parts (166)", [166]),
+  refused("DROP INDEX ix ON a.b.c.d", "drop index: a table name has at most three parts (117)", [117]),
+  no("DROP INDEX ix ON t WITH ONLINE = ON", "drop index: options need parentheses", { errors: [102] }),
+  no("DROP INDEX ix ON t WITH ()", "drop index: an empty option list", { errors: [102] }),
+  no("DROP INDEX ix ON t WITH (FOO = 1)", "drop index: an unknown option", { errors: [155, 102] }),
+  no(
+    "DROP INDEX ix ON t WITH (ONLINE = ON (WAIT_AT_LOW_PRIORITY (MAX_DURATION = 1 MINUTES, ABORT_AFTER_WAIT = NONE)))",
+    "drop index: no list after ONLINE = ON",
+    { errors: [102] },
+  ),
+  no("DROP INDEX ix ON t WITH (FILESTREAM_ON = x)", "drop index: FILESTREAM_ON takes no `=`", { errors: [102] }),
+  no("DROP INDEX ix ON t WITH (MAXDOP = -1)", "drop index: MAXDOP takes no sign", { errors: [102] }),
+  no("DROP INDEX ix ON t WITH (MAXDOP = 1.5)", "drop index: MAXDOP takes a whole number", { errors: [102] }),
+  no("DROP INDEX ix ON t WITH (MAXDOP = @x)", "drop index: MAXDOP takes no variable", {
+    errors: [102],
+    declare: "@x int",
+  }),
+  no("DROP INDEX ix ON t WITH (ONLINE = 1)", "drop index: ONLINE takes ON or OFF", { errors: [102] }),
+  no("DROP INDEX ix ON t WITH (MAXDOP 1)", "drop index: an option needs `=`", { errors: [102] }),
+  no("DROP INDEX IF EXISTS ix ON t, IF EXISTS ix2 ON u", "drop index: IF EXISTS once", { errors: [156] }),
+  no("DROP INDEX ix ON t ON u", "drop index: one ON per item", { errors: [156] }),
+  no("DROP INDEX t.ix ON u", "drop index: the legacy form takes no ON", { errors: [156] }),
+  no("DROP INDEX t.ix WITH (ONLINE = ON)", "drop index: the legacy form takes no options", { errors: [102] }),
+];

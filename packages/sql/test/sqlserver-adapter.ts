@@ -3,13 +3,16 @@ import { createSqlserverGrammar, type Expr, type Stmt } from "../src/sqlserver/g
 import { createSqlserverLexer, type SqlserverTokenType } from "../src/sqlserver/lexer";
 import { lexFlags } from "../src/sqlserver/modes";
 import { createSqlserverPrinter, type SqlserverPrintOptions } from "../src/sqlserver/print";
+import { format } from "../src/sqlserver/print/format";
+import type { Batch } from "../src/sqlserver/script";
 import type { DialectUnderTest } from "./harness/dialect";
 
-// SQL Server as the runners in `harness/` see it, while it parses expressions,
-// a list-only SELECT, and CREATE TABLE, ALTER TABLE and CREATE INDEX: per mode
-// list, an adapter that reads one scalar expression, one that reads one search
-// condition, and one that reads statements. `parseScript` and `format` come
-// with scripts (T6); no runner these slices use calls them.
+// SQL Server as the runners in `harness/` see it: per mode list, an adapter
+// that reads one scalar expression, one that reads one search condition, one
+// that reads statements (one batch), and one that reads scripts (`GO`-separated
+// batches, T6), whose `parse` and `diagnose` are `parseScript` and
+// `diagnoseScript` and whose `stringify` prints batches. Every adapter's
+// `parseScript` and `format` read scripts.
 
 /** Token types whose span starts where the token does, so a comment may go right before one. */
 export const PLAIN: ReadonlySet<SqlserverTokenType> = new Set([
@@ -27,16 +30,13 @@ export const PLAIN: ReadonlySet<SqlserverTokenType> = new Set([
   "punc",
 ]);
 
-const notYet = (what: string) => () => {
-  throw new Error(`${what} is not available until the SQL Server grammar reads scripts (T6)`);
-};
-
 const label = (modes: readonly string[]) => (modes.length === 0 ? "default mode" : modes.join(","));
 
 const oneOf =
   (root: "expression" | "condition", modes: readonly string[]) =>
-  (): DialectUnderTest<Expr, never, SqlserverPrintOptions, never, SqlserverTokenType> => {
-    const grammar = createSqlserverGrammar(modes)[root];
+  (): DialectUnderTest<Expr, Batch<Stmt>, SqlserverPrintOptions, SqlserverPrintOptions, SqlserverTokenType> => {
+    const grammars = createSqlserverGrammar(modes);
+    const grammar = grammars[root];
     const printer = createSqlserverPrinter();
     return {
       name: `SQL Server ${root === "expression" ? "expressions" : "conditions"} (${label(modes)})`,
@@ -50,13 +50,13 @@ const oneOf =
           throw error;
         }
       },
-      parseScript: notYet("parseScript"),
+      parseScript: (text) => grammars.script.parse(text),
       stringify: (exprs, options) => {
         const list: readonly Expr[] = Array.isArray(exprs) ? exprs : [exprs as Expr];
         if (list.length !== 1) throw new Error("an expression adapter prints one expression");
         return printer.expr(list[0]!, options);
       },
-      format: notYet("format"),
+      format: (text, options) => format(text, options, modes),
       lexer: createSqlserverLexer(lexFlags(modes)).lexer,
       plain: PLAIN,
     };
@@ -70,17 +70,36 @@ export const sqlserverConditions = (modes: readonly string[] = []) => oneOf("con
 /** Statements, through the `statements` root. */
 export const sqlserverStatements = (
   modes: readonly string[] = [],
-): DialectUnderTest<Stmt, never, SqlserverPrintOptions, never, SqlserverTokenType> => {
+): DialectUnderTest<Stmt, Batch<Stmt>, SqlserverPrintOptions, SqlserverPrintOptions, SqlserverTokenType> => {
   const grammar = createSqlserverGrammar(modes);
   const printer = createSqlserverPrinter();
   return {
     name: `SQL Server statements (${label(modes)})`,
     parse: (text) => grammar.statements.parse(text),
     diagnose: (text) => grammar.statements.diagnose(text),
-    parseScript: notYet("parseScript"),
+    parseScript: (text) => grammar.script.parse(text),
     stringify: (stmts, options) => printer.statements(Array.isArray(stmts) ? stmts : [stmts as Stmt], options),
-    format: notYet("format"),
+    format: (text, options) => format(text, options, modes),
     lexer: createSqlserverLexer(lexFlags(modes)).lexer,
+    plain: PLAIN,
+  };
+};
+
+/** Scripts: `parse` and `diagnose` are `parseScript` and `diagnoseScript`; `stringify` prints batches. */
+export const sqlserverScripts = (
+  modes: readonly string[] = [],
+): DialectUnderTest<Batch<Stmt>, Batch<Stmt>, SqlserverPrintOptions, SqlserverPrintOptions, SqlserverTokenType> => {
+  const grammar = createSqlserverGrammar(modes);
+  const printer = createSqlserverPrinter();
+  return {
+    name: `SQL Server scripts (${label(modes)})`,
+    parse: (text) => grammar.script.parse(text),
+    diagnose: (text) => grammar.script.diagnose(text),
+    parseScript: (text) => grammar.script.parse(text),
+    stringify: (batches, options) =>
+      printer.script(Array.isArray(batches) ? batches : [batches as Batch<Stmt>], options),
+    format: (text, options) => format(text, options, modes),
+    lexer: createSqlserverLexer(lexFlags(modes)).scriptLexer,
     plain: PLAIN,
   };
 };

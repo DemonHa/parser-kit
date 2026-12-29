@@ -10,7 +10,10 @@ import type { Doc } from "@parser-kit/core/print";
 import { NotPrintableError } from "../../shared/print/errors";
 import { layoutFor } from "../../shared/print/layout";
 import type { Expr, Stmt } from "../grammar";
+import type { Batch } from "../script";
 import { print } from "./expr";
+import { printObjectStatement } from "./objects";
+import { printProceduralStatement } from "./procedural";
 import { query, view } from "./query";
 import { printTableStatement } from "./tables";
 
@@ -33,6 +36,11 @@ export interface SqlserverPrinter {
   stmt(s: Stmt, options?: SqlserverPrintOptions): string;
   /** Statements, one per line, each ending as `semicolons` says. */
   statements(list: readonly Stmt[], options?: SqlserverPrintOptions): string;
+  /**
+   * A script: each batch's statements as `statements` prints them, then its
+   * GO line (`GO` or `GO n`) when it has one.
+   */
+  script(batches: readonly Batch<Stmt>[], options?: SqlserverPrintOptions): string;
 }
 
 const printStatement = (s: Stmt): Doc => {
@@ -48,21 +56,43 @@ const printStatement = (s: Stmt): Doc => {
     case "alterTable":
     case "createIndex":
       return printTableStatement(s);
+    case "drop":
+    case "dropIndex":
+      return printObjectStatement(s);
+    case "setOnOff":
+    case "setValue":
+    case "setIdentityInsert":
+    case "setIsolation":
+    case "setVariable":
+    case "use":
+      return printProceduralStatement(s);
     default:
       throw new NotPrintableError((s as { kind: string }).kind);
   }
 };
 
+const statements = (list: readonly Stmt[], options: SqlserverPrintOptions | undefined): string[] => {
+  const layout = layoutFor(options);
+  const between = options?.semicolons === "between";
+  return list.map((s, i) => layout(!between || i < list.length - 1 ? [printStatement(s), ";"] : printStatement(s)));
+};
+
+const goLine = (b: Batch<Stmt>): string => {
+  if (b.kind !== "batch") throw new NotPrintableError((b as { kind: string }).kind);
+  return b.go!.count !== undefined ? `GO ${b.go!.count}` : "GO";
+};
+
 const printer: SqlserverPrinter = {
   expr: (e, options) => layoutFor(options)(print(e)),
   stmt: (s, options) => layoutFor(options)(printStatement(s)),
-  statements: (list, options) => {
-    const layout = layoutFor(options);
-    const between = options?.semicolons === "between";
-    return list
-      .map((s, i) => layout(!between || i < list.length - 1 ? [printStatement(s), ";"] : printStatement(s)))
-      .join("\n");
-  },
+  statements: (list, options) => statements(list, options).join("\n"),
+  script: (batches, options) =>
+    batches
+      .flatMap((b) => {
+        if (b.kind !== "batch") throw new NotPrintableError((b as { kind: string }).kind);
+        return [...statements(b.statements, options), ...(b.go !== null ? [goLine(b)] : [])];
+      })
+      .join("\n"),
 };
 
 /** The SQL Server printer: one for every mode. */

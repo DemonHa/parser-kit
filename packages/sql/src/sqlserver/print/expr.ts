@@ -15,6 +15,12 @@ import { query } from "./query";
 const REGULAR = /^[A-Za-z_#][A-Za-z0-9_@#$]*$/;
 /** One-part names the grammar reads as something else bare (`next value for`). */
 const SPECIAL_BARE = new Set(["next"]);
+/**
+ * Names sqlcmd reads as a command when one stands alone on a line (`GO`, and
+ * `exit`, `quit`, `reset`, `ed`), any case: bracketed wherever they stand, so a
+ * line break never leaves one bare at a line's start.
+ */
+const SQLCMD_WORDS = new Set(["go", "exit", "quit", "reset", "ed"]);
 
 /**
  * A backslash before a line break in a decoded value would be read as a line
@@ -29,7 +35,7 @@ export const bracket = (name: string): string => `[${keepBackslashes(name.replac
 /** One name part: bare when it reads back as itself, else bracketed; an empty part prints as nothing. */
 export const namePart = (name: string): string => {
   if (name === "") return "";
-  if (REGULAR.test(name) && !RESERVED.has(name.toUpperCase())) return name;
+  if (REGULAR.test(name) && !RESERVED.has(name.toUpperCase()) && !SQLCMD_WORDS.has(name.toLowerCase())) return name;
   return bracket(name);
 };
 

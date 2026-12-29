@@ -52,6 +52,9 @@ import {
 } from "@parser-kit/core";
 import { createSqlserverLexer, rawName, type SqlserverTokenType } from "./lexer";
 import { lexFlags, modeKey, parsingModes, type SqlserverMode } from "./modes";
+import { type ObjectStmt, objectRules } from "./objects";
+import { type ProceduralStmt, proceduralRules } from "./procedural";
+import { activeStream, type Batch, scriptLexer, withScript } from "./script";
 import {
   afterMatch,
   type Query,
@@ -260,9 +263,10 @@ export type SelectStmt = Select;
 /**
  * A statement: a query (SELECT, a set operation or a parenthesised query, T3a
  * and T5a), CREATE TABLE, ALTER TABLE and CREATE INDEX (T4, tables.ts), and
- * CREATE / ALTER VIEW (T5a, select.ts).
+ * CREATE / ALTER VIEW (T5a, select.ts), DROP (T6, objects.ts), and SET and
+ * USE (T6, procedural.ts).
  */
-export type Stmt = Query | TableStmt | ViewStmt;
+export type Stmt = Query | TableStmt | ViewStmt | ObjectStmt | ProceduralStmt;
 
 // --- word lists ---
 
@@ -270,7 +274,15 @@ export type Stmt = Query | TableStmt | ViewStmt;
  * The words that start a statement, so a statement with no `;` ends before one.
  * Later slices add theirs. A `(` starts one too (a parenthesised query).
  */
-export const STATEMENT_START: ReadonlySet<string> = new Set(["select", "create", "alter", "with"]);
+export const STATEMENT_START: ReadonlySet<string> = new Set([
+  "select",
+  "create",
+  "alter",
+  "with",
+  "drop",
+  "set",
+  "use",
+]);
 
 /**
  * The statement words `diagnose` recovers at: not WITH, which stands inside
@@ -465,6 +477,13 @@ export interface SqlserverGrammar {
    * each `;` and at a statement's first word.
    */
   statements: Grammar<Stmt[], SqlserverTokenType>;
+  /**
+   * A script: `GO`-separated batches, as sqlcmd splits them, each read as
+   * `statements` reads its text (script.ts). Its `parse` and `diagnose`
+   * (`parseScript` / `diagnoseScript` once the dialect ships) run inside
+   * script.ts's `withScript`, which scopes the stream slot to one parse.
+   */
+  script: Grammar<Batch<Stmt>[], SqlserverTokenType>;
 }
 
 const built = new Map<string, SqlserverGrammar>();
@@ -1750,6 +1769,9 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
 
   // --- table statements (tables.ts) ---
 
+  const objects = objectRules();
+  const procedural = proceduralRules({ expression });
+
   const tables = tableRules({
     // The scalar layers without `expression`'s trailing check: a DEFAULT stops before NOT NULL.
     scalar: (ctx) => scalarOnly(scalar(ctx)),
@@ -1776,6 +1798,9 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
       if (viewAhead(ctx)) return queries.view(ctx);
       if (isWord(tok, "create")) return tables.create(ctx);
       if (isWord(tok, "alter")) return tables.alter(ctx);
+      if (isWord(tok, "drop")) return objects.drop(ctx, tables);
+      if (isWord(tok, "set")) return procedural.set(ctx);
+      if (isWord(tok, "use")) return procedural.use(ctx);
       return expected(ctx, "a statement");
     },
     first: () => [
@@ -1802,8 +1827,11 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
       ...common,
     });
 
+  // The one-batch roots read through the script stream too, so a SET
+  // QUOTED_IDENTIFIER switches the rest of their text, as on the servers.
+  const oneBatch = scriptLexer(lexFlags(modes).quotedIdentifier, true);
   const statement = defineGrammar<SqlserverTokenType, Rule<Stmt, SqlserverTokenType>>({
-    lexer: lexers.parseLexer,
+    lexer: oneBatch,
     root: makeRule<Stmt, SqlserverTokenType>({
       parse: (ctx) => {
         const value = statementRule.parse(ctx);
@@ -1866,9 +1894,11 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     (ctx) => {
       const out: Stmt[] = [];
       const state: ListState = { count: 0, semicolon: false };
-      while (!ctx.eof()) {
+      for (;;) {
         const before = ctx.consumed();
         try {
+          // Inside the `try`: peeking can meet a lexer error, which `diagnose` records too.
+          if (ctx.eof()) break;
           const stmt = oneOrEmpty(ctx, state);
           if (stmt !== null) out.push(stmt);
         } catch (error) {
@@ -1880,17 +1910,57 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     },
     { expected: "a statement", first: [...statementRule.first(), { type: "punc", value: ";" }] },
   );
+  const sync = [
+    { type: "punc" as const, value: ";", consume: true },
+    ...[...RECOVERY_START].map((value) => ({ type: "ident" as const, value })),
+  ];
   const statements = defineGrammar<SqlserverTokenType, Rule<Stmt[], SqlserverTokenType>>({
-    lexer: lexers.parseLexer,
+    lexer: oneBatch,
     root: list,
-    recovery: {
-      sync: [
-        { type: "punc", value: ";", consume: true },
-        ...[...RECOVERY_START].map((value) => ({ type: "ident" as const, value })),
-      ],
-    },
+    recovery: { sync },
     ...common,
   });
+
+  // Batches: each read as `statements` reads its text, the stream ending each
+  // at its GO line (end of input to every rule) until this loop moves it on.
+  // A last batch with no GO line and no statement (blanks or comments after the
+  // last GO) is no batch. sqlcmd's refusal of a line comes where the batches
+  // before it end.
+  const scriptRoot = custom<Batch<Stmt>[], SqlserverTokenType>(
+    (ctx) => {
+      const stream = activeStream();
+      const out: Batch<Stmt>[] = [];
+      for (;;) {
+        const slice = stream.current;
+        if (slice !== null) {
+          const list_ = list.parse(ctx);
+          const go = stream.advance();
+          if (go !== null || list_.length > 0) {
+            out.push({ kind: "batch", statements: list_, go, span: stream.spanOf(slice) });
+          }
+        }
+        const refused = stream.takeError();
+        if (refused !== null) {
+          if (!ctx.report(refused)) throw refused;
+          break;
+        }
+        if (stream.current === null) break;
+      }
+      return out;
+    },
+    { expected: "a script", first: [] },
+  );
+  const scriptGrammar = defineGrammar<SqlserverTokenType, Rule<Batch<Stmt>[], SqlserverTokenType>>({
+    lexer: scriptLexer(lexFlags(modes).quotedIdentifier, false),
+    root: scriptRoot,
+    recovery: { sync },
+    ...common,
+  });
+  const script: Grammar<Batch<Stmt>[], SqlserverTokenType> = {
+    ...scriptGrammar,
+    parse: (text) => withScript(() => scriptGrammar.parse(text)),
+    diagnose: (text) => withScript(() => scriptGrammar.diagnose(text)),
+  };
 
   return {
     expression: whole(expression, "expression"),
@@ -1899,5 +1969,6 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     cond: condRule,
     statement,
     statements,
+    script,
   };
 };

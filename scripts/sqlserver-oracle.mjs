@@ -16,9 +16,11 @@
 //
 //   node scripts/sqlserver-oracle.mjs
 //       With SQLSERVER_ORACLE_2022 and SQLSERVER_ORACLE_2019 set (servers
-//       started another way), only runs the oracle test with -u. Otherwise
-//       starts both images with docker, runs the test with -u, and removes the
-//       containers.
+//       started another way), only runs the oracle test with -u; its script
+//       rows then need SQLSERVER_ORACLE_SQLCMD, a sqlcmd 18 on this machine
+//       (with the containers below running, they use each image's own).
+//       Otherwise starts both images with docker, runs the test with -u, and
+//       removes the containers.
 //   node scripts/sqlserver-oracle.mjs --start-only
 //       Starts both images and leaves them running, appending the two URLs as
 //       SQLSERVER_ORACLE_2022=… and SQLSERVER_ORACLE_2019=… lines to the file

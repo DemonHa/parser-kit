@@ -3788,5 +3788,1043 @@
         }
       }
     ]
+  },
+  {
+    "source": "DROP TABLE",
+    "errors": [
+      {
+        "message": "Expected a table name but found end of input (1:10)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "DROP TABLE t,",
+    "errors": [
+      {
+        "message": "Expected a table name but found end of input (1:13)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "DROP TABLE a.b.c.d",
+    "errors": [
+      {
+        "message": "A table name has at most 3 parts (1:11)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "DROP VIEW a.b.c",
+    "errors": [
+      {
+        "message": "A module's name can't name a database (1:10)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "DROP INDEX ix",
+    "errors": [
+      {
+        "message": "The legacy DROP INDEX form names the table: table.index (1:11)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "DROP INDEX t..ix",
+    "errors": [
+      {
+        "message": "The legacy DROP INDEX form names the table: table.index (1:11)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "DROP INDEX ix ON t WITH (FOO = 1)",
+    "errors": [
+      {
+        "message": "Unknown option FOO (1:25)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "DROP INDEX t.ix WITH (ONLINE = ON)",
+    "errors": [
+      {
+        "message": "Expected \";\" or the next statement but found \"with\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "DROP SCHEMA s",
+    "errors": [
+      {
+        "message": "DROP SCHEMA is not supported yet (1:5)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "DROP TRIGGER tr ON t",
+    "errors": [
+      {
+        "message": "Expected DATABASE or ALL SERVER but found \"t\" (1:19)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SET NOCOUNT",
+    "errors": [
+      {
+        "message": "Expected ON or OFF but found end of input (1:11)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SET NOCOUNT TRUE",
+    "errors": [
+      {
+        "message": "Expected ON or OFF but found \"true\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SET [ANSI_NULLS] ON",
+    "errors": [
+      {
+        "message": "Expected an option name or a variable but found \"ANSI_NULLS\" (1:4)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SET STATISTICS IO",
+    "errors": [
+      {
+        "message": "Expected ON or OFF but found end of input (1:17)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SET LOCK_TIMEOUT 99999999999",
+    "errors": [
+      {
+        "message": "LOCK_TIMEOUT takes an int (1:17)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SET TEXTSIZE OFF",
+    "errors": [
+      {
+        "message": "Expected a number but found \"off\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SET FIPS_FLAGGER N'FULL'",
+    "errors": [
+      {
+        "message": "Expected OFF or 'ENTRY', 'INTERMEDIATE' or 'FULL' but found \"FULL\" (1:17)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SET IDENTITY_INSERT a.b.c.d.e ON",
+    "errors": [
+      {
+        "message": "A table name has at most 4 parts here (1:20)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SET TRANSACTION ISOLATION LEVEL READ",
+    "errors": [
+      {
+        "message": "Expected an isolation level but found \"read\" (1:32)",
+        "end": {
+          "row": 1,
+          "col": 36
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SET @a = 1 = 2",
+    "errors": [
+      {
+        "message": "a condition can't be a value here (SQL Server has no boolean values) (1:11)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SET @a.x = 1",
+    "errors": [
+      {
+        "message": "SET on a variable's property or method is not supported yet (1:6)",
+        "end": {
+          "row": 1,
+          "col": 7
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SET @c = CURSOR FOR SELECT 1",
+    "errors": [
+      {
+        "message": "SET @variable = CURSOR is not supported yet (1:9)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 27
+                },
+                "end": {
+                  "row": 1,
+                  "col": 28
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 27
+              },
+              "end": {
+                "row": 1,
+                "col": 28
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 20
+          },
+          "end": {
+            "row": 1,
+            "col": 28
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "USE",
+    "errors": [
+      {
+        "message": "Expected a database name but found end of input (1:3)",
+        "end": {
+          "row": 1,
+          "col": 3
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "USE master.dbo",
+    "errors": [
+      {
+        "message": "Expected \";\" or the next statement but found \".\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SET NOCOUNT ON OFF SET XACT_ABORT ON",
+    "errors": [
+      {
+        "message": "Expected \";\" or the next statement but found \"off\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "setOnOff",
+        "options": [
+          "XACT_ABORT"
+        ],
+        "on": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 19
+          },
+          "end": {
+            "row": 1,
+            "col": 36
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT (1\nGO\nSELECT 2",
+    "errors": [
+      {
+        "message": "Expected \")\" but found end of input (2:0)",
+        "end": {
+          "row": 2,
+          "col": 0
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "batch",
+        "statements": [],
+        "go": {
+          "span": {
+            "start": {
+              "row": 2,
+              "col": 0
+            },
+            "end": {
+              "row": 2,
+              "col": 2
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 2,
+            "col": 2
+          }
+        }
+      },
+      {
+        "kind": "batch",
+        "statements": [
+          {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "2",
+                  "span": {
+                    "start": {
+                      "row": 3,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 3,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 3,
+                "col": 0
+              },
+              "end": {
+                "row": 3,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "go": null,
+        "span": {
+          "start": {
+            "row": 3,
+            "col": 0
+          },
+          "end": {
+            "row": 3,
+            "col": 8
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT 1\nCREATE VIEW v AS SELECT 1\nGO\nCREATE VIEW v AS SELECT 1\nGO\nSELECT 2",
+    "errors": [
+      {
+        "message": "CREATE VIEW and ALTER VIEW must be the first statement in their batch (2:0)",
+        "end": {
+          "row": 2,
+          "col": 6
+        }
+      },
+      {
+        "message": "Expected a statement but found \"view\" (2:7)",
+        "end": {
+          "row": 2,
+          "col": 11
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "batch",
+        "statements": [
+          {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          },
+          {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 24
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 25
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 24
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 25
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 2,
+                "col": 17
+              },
+              "end": {
+                "row": 2,
+                "col": 25
+              }
+            }
+          }
+        ],
+        "go": {
+          "span": {
+            "start": {
+              "row": 3,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 2
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 3,
+            "col": 2
+          }
+        }
+      },
+      {
+        "kind": "batch",
+        "statements": [
+          {
+            "kind": "createView",
+            "name": [
+              "v"
+            ],
+            "query": {
+              "kind": "select",
+              "items": [
+                {
+                  "kind": "expr",
+                  "expr": {
+                    "kind": "number",
+                    "raw": "1",
+                    "span": {
+                      "start": {
+                        "row": 4,
+                        "col": 24
+                      },
+                      "end": {
+                        "row": 4,
+                        "col": 25
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 4,
+                      "col": 24
+                    },
+                    "end": {
+                      "row": 4,
+                      "col": 25
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 4,
+                  "col": 17
+                },
+                "end": {
+                  "row": 4,
+                  "col": 25
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 4,
+                "col": 0
+              },
+              "end": {
+                "row": 4,
+                "col": 25
+              }
+            }
+          }
+        ],
+        "go": {
+          "span": {
+            "start": {
+              "row": 5,
+              "col": 0
+            },
+            "end": {
+              "row": 5,
+              "col": 2
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 4,
+            "col": 0
+          },
+          "end": {
+            "row": 5,
+            "col": 2
+          }
+        }
+      },
+      {
+        "kind": "batch",
+        "statements": [
+          {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "2",
+                  "span": {
+                    "start": {
+                      "row": 6,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 6,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 6,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 6,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 6,
+                "col": 0
+              },
+              "end": {
+                "row": 6,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "go": null,
+        "span": {
+          "start": {
+            "row": 6,
+            "col": 0
+          },
+          "end": {
+            "row": 6,
+            "col": 8
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT 1\nGO(2)\nSELECT 2",
+    "errors": [
+      {
+        "message": "sqlcmd refuses this GO line (2:0)",
+        "end": {
+          "row": 2,
+          "col": 5
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT (1\nGO\nSELECT 2\nGO x\nSELECT 3",
+    "errors": [
+      {
+        "message": "Expected \")\" but found end of input (2:0)",
+        "end": {
+          "row": 2,
+          "col": 0
+        }
+      },
+      {
+        "message": "sqlcmd refuses this GO line (4:0)",
+        "end": {
+          "row": 4,
+          "col": 4
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "batch",
+        "statements": [],
+        "go": {
+          "span": {
+            "start": {
+              "row": 2,
+              "col": 0
+            },
+            "end": {
+              "row": 2,
+              "col": 2
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 2,
+            "col": 2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT 'a\nGO\nSELECT 1\nGO\nSELECT 2",
+    "errors": [
+      {
+        "message": "Unterminated string (1:7)",
+        "end": {
+          "row": 5,
+          "col": 8
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT 1 /* /* */\nGO\nSELECT 2 */",
+    "errors": [
+      {
+        "message": "Missing end comment mark '*/' (1:9)",
+        "end": {
+          "row": 2,
+          "col": 0
+        }
+      },
+      {
+        "message": "Expected an expression but found \"/\" (3:10)",
+        "end": {
+          "row": 3,
+          "col": 11
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "batch",
+        "statements": [],
+        "go": {
+          "span": {
+            "start": {
+              "row": 2,
+              "col": 0
+            },
+            "end": {
+              "row": 2,
+              "col": 2
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 2,
+            "col": 2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT (1\nSET QUOTED_IDENTIFIER OFF\nGO\nCREATE TABLE \"t\" (a int)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"set\" (2:0)",
+        "end": {
+          "row": 2,
+          "col": 3
+        }
+      },
+      {
+        "message": "Expected a table name but found \"t\" (4:13)",
+        "end": {
+          "row": 4,
+          "col": 16
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "batch",
+        "statements": [
+          {
+            "kind": "setOnOff",
+            "options": [
+              "QUOTED_IDENTIFIER"
+            ],
+            "on": false,
+            "span": {
+              "start": {
+                "row": 2,
+                "col": 0
+              },
+              "end": {
+                "row": 2,
+                "col": 25
+              }
+            }
+          }
+        ],
+        "go": {
+          "span": {
+            "start": {
+              "row": 3,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 2
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 3,
+            "col": 2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT TOP ((1\nSET QUOTED_IDENTIFIER OFF\nSELECT \"x\"",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"set\" (2:0)",
+        "end": {
+          "row": 2,
+          "col": 3
+        }
+      },
+      {
+        "message": "The text after this SET was read before its QUOTED_IDENTIFIER setting took effect (2:22)",
+        "end": {
+          "row": 2,
+          "col": 25
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "batch",
+        "statements": [
+          {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "name",
+                  "parts": [
+                    "x"
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 3,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 3,
+                      "col": 10
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 10
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 3,
+                "col": 0
+              },
+              "end": {
+                "row": 3,
+                "col": 10
+              }
+            }
+          }
+        ],
+        "go": null,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 3,
+            "col": 10
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT 1\nexit\nSELECT 2",
+    "errors": [
+      {
+        "message": "sqlcmd reads this line as one of its commands, which aren't supported (2:0)",
+        "end": {
+          "row": 2,
+          "col": 4
+        }
+      }
+    ],
+    "ast": []
   }
 ]

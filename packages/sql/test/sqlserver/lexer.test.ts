@@ -2,8 +2,8 @@
 // test marked `// oracle: <note>` is confirmed by the SQL Server oracle's row
 // with that note (oracle-corpus.ts). `// T0b: <fact>` marks what SQL Server
 // 2019 and 2022 answered in the dialect plan's spike where no row can confirm
-// it yet: a string's value, which PARSEONLY can't show (T3's evaluation can),
-// and sqlcmd's GO rules, which the server never sees (T6's `script` rows).
+// it yet: a string's value, which PARSEONLY can't show (T3's evaluation can).
+// sqlcmd's GO rules are T6's `script` rows (script-rows.ts) now.
 // `// server-check` marks a case still stated without a server answer.
 
 import { createInputStream, ParseError, type Token } from "@parser-kit/core";
@@ -11,6 +11,7 @@ import { describe, expect, it } from "vitest";
 import { collectComments } from "../../src/shared/lexer/comments";
 import {
   createSqlserverLexer,
+  parseTokens,
   rawName,
   type SqlserverLexFlags,
   type SqlserverTokenType,
@@ -546,7 +547,8 @@ describe("the parse lexer", () => {
 
 describe("the script lexers: GO lines", () => {
   it("read GO alone on its line, in any case, indented, with a count", () => {
-    // T0b: a separator is GO alone on a line, any case, with blanks, GO n, and GO -- c
+    // oracle: go: any case
+    // oracle: go: blanks around it
     expect(script("select 1\nGO\nselect 2\n  go  \n\tGo 3\ngO")).toEqual([
       "ident select",
       "number 1",
@@ -561,7 +563,7 @@ describe("the script lexers: GO lines", () => {
 
   it("read a trailing `--` comment as a comment token", () => {
     expect(script("GO -- c\nGO 2 -- d")).toEqual(["go GO", "comment  c", "go GO 2", "comment  d"]);
-    // server-check: no blank before the comment
+    // oracle: go: a comment touching GO
     expect(script("GO--c")).toEqual(["go GO", "comment c"]);
   });
 
@@ -570,18 +572,22 @@ describe("the script lexers: GO lines", () => {
   });
 
   it("leave GO as SQL when something precedes it on its line or follows it", () => {
-    // T0b: `SELECT 1 GO`, `*/ GO`, `GO;` and `GO:` are not separators
+    // oracle: go: GO after a statement on its line is an alias
+    // oracle: go: not after a comment's end on its line
+    // oracle: go: GO; is SQL
     expect(script("SELECT 1 GO")).toEqual(["ident SELECT", "number 1", "ident GO"]);
     expect(script("/* a\n*/ GO")).toEqual(["comment  a\n", "ident GO"]);
     expect(script("/* a */ GO")).toEqual(["comment  a ", "ident GO"]);
     expect(script("GO;\nGO:")).toEqual(["ident GO", "punc ;", "ident GO", "punc :"]);
-    // T0b: `GO /* x */` and `GO(2)` are sqlcmd client errors; T6's splitter reports them
+    // oracle: go: a block comment after GO is refused
+    // oracle: go: GO(2) is refused
+    // The script splitter reports both (script.test.ts).
     expect(script("GO /* x */")).toEqual(["ident GO", "comment  x "]);
     expect(script("GO(2)")).toEqual(["ident GO", "punc (", "number 2", "punc )"]);
   });
 
   it("leave GO as SQL when it runs into a name or its count does", () => {
-    // server-check: `GO2` against sqlcmd
+    // oracle: go: GO2 is SQL
     expect(script("GOTO x\nGOx\nGO2\nGO 2x")).toEqual([
       "ident GOTO",
       "ident x",
@@ -594,12 +600,16 @@ describe("the script lexers: GO lines", () => {
   });
 
   it("leave GO inside a string, a quoted name or a comment", () => {
-    // T0b: GO inside a multi-line string, […], "…" or a comment is not a separator
+    // oracle: go: not inside a string
+    // oracle: go: not inside a bracketed name
+    // oracle: go: not inside a quoted name
+    // oracle: go: not inside a block comment
     expect(script("select 'a\nGO\nb'")).toEqual(["ident select", "string a\nGO\nb"]);
     expect(script("select [a\nGO\nb]")).toEqual(["ident select", "qident a\nGO\nb"]);
     expect(script('select "a\nGO\nb"')).toEqual(["ident select", "qident a\nGO\nb"]);
     expect(script("/*\nGO\n*/")).toEqual(["comment \nGO\n"]);
-    // The lexer nests; sqlcmd's non-nesting GO scan is T6's splitter.
+    // The lexer nests; sqlcmd's non-nesting GO scan is the script splitter's (script.ts,
+    // script.test.ts).
     expect(script("/* /* */\nGO\n*/")).toEqual(["comment  /* */\nGO\n"]);
   });
 
@@ -608,8 +618,10 @@ describe("the script lexers: GO lines", () => {
     expect(span(go!)).toBe("1:2-1:6");
   });
 
-  it("drop comments and keep GO lines in the script parse lexer", () => {
-    const parsed = all(createSqlserverLexer(OFF).scriptParseLexer.tokenize(createInputStream("A -- x\nGO 2\nb")));
+  it("drop comments and keep GO lines through the parse pipeline", () => {
+    const parsed = all(
+      parseTokens(createSqlserverLexer(OFF).scriptLexer.tokenize(createInputStream("A -- x\nGO 2\nb"))),
+    );
     expect(parsed.map((t) => `${t.type} ${t.value}`)).toEqual(["ident a", "go GO 2", "ident b"]);
   });
 });

@@ -134285,5 +134285,8787 @@
         }
       }
     ]
+  },
+  {
+    "source": "DROP TABLE t",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "table",
+        "names": [
+          [
+            "t"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 12
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP TABLE IF EXISTS [dbo].[Orders], [dbo].[Order Details], db..t, .#t",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "table",
+        "ifExists": true,
+        "names": [
+          [
+            "dbo",
+            "Orders"
+          ],
+          [
+            "dbo",
+            "Order Details"
+          ],
+          [
+            "db",
+            "",
+            "t"
+          ],
+          [
+            "",
+            "#t"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 70
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP VIEW IF EXISTS dbo.v",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "view",
+        "ifExists": true,
+        "names": [
+          [
+            "dbo",
+            "v"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 25
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP PROCEDURE ..p",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "procedure",
+        "names": [
+          [
+            "",
+            "",
+            "p"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 18
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP PROC IF EXISTS p, dbo.q",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "procedure",
+        "proc": true,
+        "ifExists": true,
+        "names": [
+          [
+            "p"
+          ],
+          [
+            "dbo",
+            "q"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 28
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP FUNCTION dbo.f",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "function",
+        "names": [
+          [
+            "dbo",
+            "f"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 19
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP TRIGGER IF EXISTS tr1, tr2 ON DATABASE",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "trigger",
+        "ifExists": true,
+        "names": [
+          [
+            "tr1"
+          ],
+          [
+            "tr2"
+          ]
+        ],
+        "on": "database",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 43
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP TRIGGER tr ON ALL SERVER",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "trigger",
+        "names": [
+          [
+            "tr"
+          ]
+        ],
+        "on": "all server",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 29
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP TRIGGER dbo.tr",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "trigger",
+        "names": [
+          [
+            "dbo",
+            "tr"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 19
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP INDEX IF EXISTS ix ON dbo.t WITH (ONLINE = ON, MAXDOP = 2, MOVE TO ps(a), FILESTREAM_ON [default])",
+    "ast": [
+      {
+        "kind": "dropIndex",
+        "ifExists": true,
+        "indexes": [
+          {
+            "kind": "dropIndexItem",
+            "name": "ix",
+            "table": [
+              "dbo",
+              "t"
+            ],
+            "options": [
+              {
+                "kind": "option",
+                "name": "ONLINE",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 39
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 50
+                  }
+                },
+                "value": {
+                  "word": "ON"
+                }
+              },
+              {
+                "kind": "option",
+                "name": "MAXDOP",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 52
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 62
+                  }
+                },
+                "value": {
+                  "number": "2"
+                }
+              },
+              {
+                "kind": "option",
+                "name": "MOVE",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 64
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 77
+                  }
+                },
+                "value": {
+                  "storage": {
+                    "kind": "storage",
+                    "name": "ps",
+                    "column": "a",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 72
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 77
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "kind": "option",
+                "name": "FILESTREAM_ON",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 79
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 102
+                  }
+                },
+                "value": {
+                  "filegroup": "default"
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 21
+              },
+              "end": {
+                "row": 1,
+                "col": 103
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 103
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP INDEX dbo.t.ix, t.ix2, ix3 ON u",
+    "ast": [
+      {
+        "kind": "dropIndex",
+        "indexes": [
+          {
+            "kind": "dropIndexItem",
+            "name": "ix",
+            "table": [
+              "dbo",
+              "t"
+            ],
+            "dotted": true,
+            "options": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 19
+              }
+            }
+          },
+          {
+            "kind": "dropIndexItem",
+            "name": "ix2",
+            "table": [
+              "t"
+            ],
+            "dotted": true,
+            "options": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 21
+              },
+              "end": {
+                "row": 1,
+                "col": 26
+              }
+            }
+          },
+          {
+            "kind": "dropIndexItem",
+            "name": "ix3",
+            "table": [
+              "u"
+            ],
+            "options": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 28
+              },
+              "end": {
+                "row": 1,
+                "col": 36
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 36
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP INDEX ix ON t WITH (WAIT_AT_LOW_PRIORITY (MAX_DURATION = 1 MINUTES, ABORT_AFTER_WAIT = SELF))",
+    "ast": [
+      {
+        "kind": "dropIndex",
+        "indexes": [
+          {
+            "kind": "dropIndexItem",
+            "name": "ix",
+            "table": [
+              "t"
+            ],
+            "options": [
+              {
+                "kind": "option",
+                "name": "WAIT_AT_LOW_PRIORITY",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 25
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 97
+                  }
+                },
+                "options": [
+                  {
+                    "kind": "option",
+                    "name": "MAX_DURATION",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 47
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 71
+                      }
+                    },
+                    "value": {
+                      "number": "1",
+                      "unit": "MINUTES"
+                    }
+                  },
+                  {
+                    "kind": "option",
+                    "name": "ABORT_AFTER_WAIT",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 73
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 96
+                      }
+                    },
+                    "value": {
+                      "word": "SELF"
+                    }
+                  }
+                ]
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 98
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 98
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP TABLE [select], [go], [GO], [exit], [quit], [reset], [ed], [a b]",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "table",
+        "names": [
+          [
+            "select"
+          ],
+          [
+            "go"
+          ],
+          [
+            "GO"
+          ],
+          [
+            "exit"
+          ],
+          [
+            "quit"
+          ],
+          [
+            "reset"
+          ],
+          [
+            "ed"
+          ],
+          [
+            "a b"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 69
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP TABLE t DROP VIEW v DROP INDEX ix ON t SELECT 1",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "table",
+        "names": [
+          [
+            "t"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 12
+          }
+        }
+      },
+      {
+        "kind": "drop",
+        "object": "view",
+        "names": [
+          [
+            "v"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 13
+          },
+          "end": {
+            "row": 1,
+            "col": 24
+          }
+        }
+      },
+      {
+        "kind": "dropIndex",
+        "indexes": [
+          {
+            "kind": "dropIndexItem",
+            "name": "ix",
+            "table": [
+              "t"
+            ],
+            "options": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 36
+              },
+              "end": {
+                "row": 1,
+                "col": 43
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 25
+          },
+          "end": {
+            "row": 1,
+            "col": 43
+          }
+        }
+      },
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 51
+                },
+                "end": {
+                  "row": 1,
+                  "col": 52
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 51
+              },
+              "end": {
+                "row": 1,
+                "col": 52
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 44
+          },
+          "end": {
+            "row": 1,
+            "col": 52
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP TABLE IF EXISTS dbo.a_table_with_a_long_name, dbo.another_table_with_a_long_name, dbo.and_a_third_one_too",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "table",
+        "ifExists": true,
+        "names": [
+          [
+            "dbo",
+            "a_table_with_a_long_name"
+          ],
+          [
+            "dbo",
+            "another_table_with_a_long_name"
+          ],
+          [
+            "dbo",
+            "and_a_third_one_too"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 110
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP TABLE IF EXISTS t",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "table",
+        "ifExists": true,
+        "names": [
+          [
+            "t"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 22
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP TABLE t, u",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "table",
+        "names": [
+          [
+            "t"
+          ],
+          [
+            "u"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 15
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP TABLE IF EXISTS t, dbo.u, db.dbo.v",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "table",
+        "ifExists": true,
+        "names": [
+          [
+            "t"
+          ],
+          [
+            "dbo",
+            "u"
+          ],
+          [
+            "db",
+            "dbo",
+            "v"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 39
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP TABLE a..c",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "table",
+        "names": [
+          [
+            "a",
+            "",
+            "c"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 15
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP TABLE .t",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "table",
+        "names": [
+          [
+            "",
+            "t"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 13
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP TABLE #t",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "table",
+        "names": [
+          [
+            "#t"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 13
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP TABLE ##t",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "table",
+        "names": [
+          [
+            "##t"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 14
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP TABLE [select]",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "table",
+        "names": [
+          [
+            "select"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 19
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP TABLE [if]",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "table",
+        "names": [
+          [
+            "if"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 15
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP TABLE t;DROP TABLE u",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "table",
+        "names": [
+          [
+            "t"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 12
+          }
+        }
+      },
+      {
+        "kind": "drop",
+        "object": "table",
+        "names": [
+          [
+            "u"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 13
+          },
+          "end": {
+            "row": 1,
+            "col": 25
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP TABLE t DROP TABLE u",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "table",
+        "names": [
+          [
+            "t"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 12
+          }
+        }
+      },
+      {
+        "kind": "drop",
+        "object": "table",
+        "names": [
+          [
+            "u"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 13
+          },
+          "end": {
+            "row": 1,
+            "col": 25
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP TABLE t SELECT 1",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "table",
+        "names": [
+          [
+            "t"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 12
+          }
+        }
+      },
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 20
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 20
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 13
+          },
+          "end": {
+            "row": 1,
+            "col": 21
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP VIEW v",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "view",
+        "names": [
+          [
+            "v"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 11
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP VIEW IF EXISTS v, dbo.w",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "view",
+        "ifExists": true,
+        "names": [
+          [
+            "v"
+          ],
+          [
+            "dbo",
+            "w"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 28
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP VIEW .v",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "view",
+        "names": [
+          [
+            "",
+            "v"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 12
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP VIEW #v",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "view",
+        "names": [
+          [
+            "#v"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 12
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP VIEW v;",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "view",
+        "names": [
+          [
+            "v"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 11
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP PROCEDURE p",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "procedure",
+        "names": [
+          [
+            "p"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 16
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP PROC p",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "procedure",
+        "proc": true,
+        "names": [
+          [
+            "p"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 11
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP PROC IF EXISTS p, q",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "procedure",
+        "proc": true,
+        "ifExists": true,
+        "names": [
+          [
+            "p"
+          ],
+          [
+            "q"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 24
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP PROCEDURE p, #q",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "procedure",
+        "names": [
+          [
+            "p"
+          ],
+          [
+            "#q"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 20
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP FUNCTION f",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "function",
+        "names": [
+          [
+            "f"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 15
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP FUNCTION IF EXISTS f, dbo.g",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "function",
+        "ifExists": true,
+        "names": [
+          [
+            "f"
+          ],
+          [
+            "dbo",
+            "g"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 32
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP FUNCTION .f",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "function",
+        "names": [
+          [
+            "",
+            "f"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 16
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP FUNCTION IF EXISTS f;",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "function",
+        "ifExists": true,
+        "names": [
+          [
+            "f"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 25
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP TRIGGER tr",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "trigger",
+        "names": [
+          [
+            "tr"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 15
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP TRIGGER IF EXISTS tr, dbo.tr2",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "trigger",
+        "ifExists": true,
+        "names": [
+          [
+            "tr"
+          ],
+          [
+            "dbo",
+            "tr2"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 34
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP TRIGGER .tr",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "trigger",
+        "names": [
+          [
+            "",
+            "tr"
+          ]
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 16
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP TRIGGER tr ON DATABASE",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "trigger",
+        "names": [
+          [
+            "tr"
+          ]
+        ],
+        "on": "database",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 27
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP TRIGGER IF EXISTS tr, tr2 ON DATABASE",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "trigger",
+        "ifExists": true,
+        "names": [
+          [
+            "tr"
+          ],
+          [
+            "tr2"
+          ]
+        ],
+        "on": "database",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 42
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP TRIGGER dbo.tr ON DATABASE",
+    "ast": [
+      {
+        "kind": "drop",
+        "object": "trigger",
+        "names": [
+          [
+            "dbo",
+            "tr"
+          ]
+        ],
+        "on": "database",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 31
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP INDEX ix ON t",
+    "ast": [
+      {
+        "kind": "dropIndex",
+        "indexes": [
+          {
+            "kind": "dropIndexItem",
+            "name": "ix",
+            "table": [
+              "t"
+            ],
+            "options": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 18
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 18
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP INDEX IF EXISTS ix ON t",
+    "ast": [
+      {
+        "kind": "dropIndex",
+        "ifExists": true,
+        "indexes": [
+          {
+            "kind": "dropIndexItem",
+            "name": "ix",
+            "table": [
+              "t"
+            ],
+            "options": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 21
+              },
+              "end": {
+                "row": 1,
+                "col": 28
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 28
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP INDEX ix ON t, ix2 ON u",
+    "ast": [
+      {
+        "kind": "dropIndex",
+        "indexes": [
+          {
+            "kind": "dropIndexItem",
+            "name": "ix",
+            "table": [
+              "t"
+            ],
+            "options": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 18
+              }
+            }
+          },
+          {
+            "kind": "dropIndexItem",
+            "name": "ix2",
+            "table": [
+              "u"
+            ],
+            "options": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 20
+              },
+              "end": {
+                "row": 1,
+                "col": 28
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 28
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP INDEX t.ix",
+    "ast": [
+      {
+        "kind": "dropIndex",
+        "indexes": [
+          {
+            "kind": "dropIndexItem",
+            "name": "ix",
+            "table": [
+              "t"
+            ],
+            "dotted": true,
+            "options": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 15
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 15
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP INDEX dbo.t.ix",
+    "ast": [
+      {
+        "kind": "dropIndex",
+        "indexes": [
+          {
+            "kind": "dropIndexItem",
+            "name": "ix",
+            "table": [
+              "dbo",
+              "t"
+            ],
+            "dotted": true,
+            "options": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 19
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 19
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP INDEX .t.ix",
+    "ast": [
+      {
+        "kind": "dropIndex",
+        "indexes": [
+          {
+            "kind": "dropIndexItem",
+            "name": "ix",
+            "table": [
+              "",
+              "t"
+            ],
+            "dotted": true,
+            "options": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 16
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 16
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP INDEX [t].[ix]",
+    "ast": [
+      {
+        "kind": "dropIndex",
+        "indexes": [
+          {
+            "kind": "dropIndexItem",
+            "name": "ix",
+            "table": [
+              "t"
+            ],
+            "dotted": true,
+            "options": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 19
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 19
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP INDEX #t.ix",
+    "ast": [
+      {
+        "kind": "dropIndex",
+        "indexes": [
+          {
+            "kind": "dropIndexItem",
+            "name": "ix",
+            "table": [
+              "#t"
+            ],
+            "dotted": true,
+            "options": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 16
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 16
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP INDEX t.ix, u.ix2",
+    "ast": [
+      {
+        "kind": "dropIndex",
+        "indexes": [
+          {
+            "kind": "dropIndexItem",
+            "name": "ix",
+            "table": [
+              "t"
+            ],
+            "dotted": true,
+            "options": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 15
+              }
+            }
+          },
+          {
+            "kind": "dropIndexItem",
+            "name": "ix2",
+            "table": [
+              "u"
+            ],
+            "dotted": true,
+            "options": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 17
+              },
+              "end": {
+                "row": 1,
+                "col": 22
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 22
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP INDEX ix ON t, u.ix2",
+    "ast": [
+      {
+        "kind": "dropIndex",
+        "indexes": [
+          {
+            "kind": "dropIndexItem",
+            "name": "ix",
+            "table": [
+              "t"
+            ],
+            "options": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 18
+              }
+            }
+          },
+          {
+            "kind": "dropIndexItem",
+            "name": "ix2",
+            "table": [
+              "u"
+            ],
+            "dotted": true,
+            "options": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 20
+              },
+              "end": {
+                "row": 1,
+                "col": 25
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 25
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP INDEX IF EXISTS t.ix",
+    "ast": [
+      {
+        "kind": "dropIndex",
+        "ifExists": true,
+        "indexes": [
+          {
+            "kind": "dropIndexItem",
+            "name": "ix",
+            "table": [
+              "t"
+            ],
+            "dotted": true,
+            "options": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 21
+              },
+              "end": {
+                "row": 1,
+                "col": 25
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 25
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP INDEX ix ON .t",
+    "ast": [
+      {
+        "kind": "dropIndex",
+        "indexes": [
+          {
+            "kind": "dropIndexItem",
+            "name": "ix",
+            "table": [
+              "",
+              "t"
+            ],
+            "options": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 19
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 19
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP INDEX ix ON #t",
+    "ast": [
+      {
+        "kind": "dropIndex",
+        "indexes": [
+          {
+            "kind": "dropIndexItem",
+            "name": "ix",
+            "table": [
+              "#t"
+            ],
+            "options": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 19
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 19
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP INDEX ix ON t.ix2",
+    "ast": [
+      {
+        "kind": "dropIndex",
+        "indexes": [
+          {
+            "kind": "dropIndexItem",
+            "name": "ix",
+            "table": [
+              "t",
+              "ix2"
+            ],
+            "options": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 22
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 22
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP INDEX [ix] ON [t]",
+    "ast": [
+      {
+        "kind": "dropIndex",
+        "indexes": [
+          {
+            "kind": "dropIndexItem",
+            "name": "ix",
+            "table": [
+              "t"
+            ],
+            "options": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 22
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 22
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP INDEX ix ON dbo.t WITH (ONLINE = ON)",
+    "ast": [
+      {
+        "kind": "dropIndex",
+        "indexes": [
+          {
+            "kind": "dropIndexItem",
+            "name": "ix",
+            "table": [
+              "dbo",
+              "t"
+            ],
+            "options": [
+              {
+                "kind": "option",
+                "name": "ONLINE",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 29
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 40
+                  }
+                },
+                "value": {
+                  "word": "ON"
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 41
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 41
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP INDEX ix ON t WITH (MAXDOP = 2, ONLINE = OFF)",
+    "ast": [
+      {
+        "kind": "dropIndex",
+        "indexes": [
+          {
+            "kind": "dropIndexItem",
+            "name": "ix",
+            "table": [
+              "t"
+            ],
+            "options": [
+              {
+                "kind": "option",
+                "name": "MAXDOP",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 25
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 35
+                  }
+                },
+                "value": {
+                  "number": "2"
+                }
+              },
+              {
+                "kind": "option",
+                "name": "ONLINE",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 37
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 49
+                  }
+                },
+                "value": {
+                  "word": "OFF"
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 50
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 50
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP INDEX ix ON t WITH (MOVE TO [PRIMARY])",
+    "ast": [
+      {
+        "kind": "dropIndex",
+        "indexes": [
+          {
+            "kind": "dropIndexItem",
+            "name": "ix",
+            "table": [
+              "t"
+            ],
+            "options": [
+              {
+                "kind": "option",
+                "name": "MOVE",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 25
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 42
+                  }
+                },
+                "value": {
+                  "storage": {
+                    "kind": "storage",
+                    "name": "PRIMARY",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 33
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 42
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 43
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 43
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP INDEX ix ON t WITH (MOVE TO 'fg')",
+    "ast": [
+      {
+        "kind": "dropIndex",
+        "indexes": [
+          {
+            "kind": "dropIndexItem",
+            "name": "ix",
+            "table": [
+              "t"
+            ],
+            "options": [
+              {
+                "kind": "option",
+                "name": "MOVE",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 25
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 37
+                  }
+                },
+                "value": {
+                  "storage": {
+                    "kind": "storage",
+                    "name": "fg",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 33
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 37
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 38
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 38
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP INDEX ix ON t WITH (ONLINE = ON, MOVE TO ps(a))",
+    "ast": [
+      {
+        "kind": "dropIndex",
+        "indexes": [
+          {
+            "kind": "dropIndexItem",
+            "name": "ix",
+            "table": [
+              "t"
+            ],
+            "options": [
+              {
+                "kind": "option",
+                "name": "ONLINE",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 25
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 36
+                  }
+                },
+                "value": {
+                  "word": "ON"
+                }
+              },
+              {
+                "kind": "option",
+                "name": "MOVE",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 38
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 51
+                  }
+                },
+                "value": {
+                  "storage": {
+                    "kind": "storage",
+                    "name": "ps",
+                    "column": "a",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 46
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 51
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 52
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 52
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP INDEX ix ON t WITH (FILESTREAM_ON [PRIMARY])",
+    "ast": [
+      {
+        "kind": "dropIndex",
+        "indexes": [
+          {
+            "kind": "dropIndexItem",
+            "name": "ix",
+            "table": [
+              "t"
+            ],
+            "options": [
+              {
+                "kind": "option",
+                "name": "FILESTREAM_ON",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 25
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 48
+                  }
+                },
+                "value": {
+                  "filegroup": "PRIMARY"
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 49
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 49
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP INDEX ix ON t WITH (FILESTREAM_ON 'default')",
+    "ast": [
+      {
+        "kind": "dropIndex",
+        "indexes": [
+          {
+            "kind": "dropIndexItem",
+            "name": "ix",
+            "table": [
+              "t"
+            ],
+            "options": [
+              {
+                "kind": "option",
+                "name": "FILESTREAM_ON",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 25
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 48
+                  }
+                },
+                "value": {
+                  "filegroup": "default"
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 49
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 49
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP INDEX ix ON t WITH (DATA_COMPRESSION = PAGE)",
+    "ast": [
+      {
+        "kind": "dropIndex",
+        "indexes": [
+          {
+            "kind": "dropIndexItem",
+            "name": "ix",
+            "table": [
+              "t"
+            ],
+            "options": [
+              {
+                "kind": "option",
+                "name": "DATA_COMPRESSION",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 25
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 48
+                  }
+                },
+                "value": {
+                  "word": "PAGE"
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 49
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 49
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP INDEX ix ON t WITH (WAIT_AT_LOW_PRIORITY (MAX_DURATION = 1 MINUTES, ABORT_AFTER_WAIT = NONE))",
+    "ast": [
+      {
+        "kind": "dropIndex",
+        "indexes": [
+          {
+            "kind": "dropIndexItem",
+            "name": "ix",
+            "table": [
+              "t"
+            ],
+            "options": [
+              {
+                "kind": "option",
+                "name": "WAIT_AT_LOW_PRIORITY",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 25
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 97
+                  }
+                },
+                "options": [
+                  {
+                    "kind": "option",
+                    "name": "MAX_DURATION",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 47
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 71
+                      }
+                    },
+                    "value": {
+                      "number": "1",
+                      "unit": "MINUTES"
+                    }
+                  },
+                  {
+                    "kind": "option",
+                    "name": "ABORT_AFTER_WAIT",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 73
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 96
+                      }
+                    },
+                    "value": {
+                      "word": "NONE"
+                    }
+                  }
+                ]
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 98
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 98
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP INDEX ix ON t WITH (ONLINE = ON) , ix2 ON u WITH (ONLINE = ON)",
+    "ast": [
+      {
+        "kind": "dropIndex",
+        "indexes": [
+          {
+            "kind": "dropIndexItem",
+            "name": "ix",
+            "table": [
+              "t"
+            ],
+            "options": [
+              {
+                "kind": "option",
+                "name": "ONLINE",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 25
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 36
+                  }
+                },
+                "value": {
+                  "word": "ON"
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 37
+              }
+            }
+          },
+          {
+            "kind": "dropIndexItem",
+            "name": "ix2",
+            "table": [
+              "u"
+            ],
+            "options": [
+              {
+                "kind": "option",
+                "name": "ONLINE",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 55
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 66
+                  }
+                },
+                "value": {
+                  "word": "ON"
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 40
+              },
+              "end": {
+                "row": 1,
+                "col": 67
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 67
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP INDEX ix ON t WITH (MOVE TO fg, MOVE TO fg)",
+    "ast": [
+      {
+        "kind": "dropIndex",
+        "indexes": [
+          {
+            "kind": "dropIndexItem",
+            "name": "ix",
+            "table": [
+              "t"
+            ],
+            "options": [
+              {
+                "kind": "option",
+                "name": "MOVE",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 25
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 35
+                  }
+                },
+                "value": {
+                  "storage": {
+                    "kind": "storage",
+                    "name": "fg",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 33
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 35
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "kind": "option",
+                "name": "MOVE",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 37
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 47
+                  }
+                },
+                "value": {
+                  "storage": {
+                    "kind": "storage",
+                    "name": "fg",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 45
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 47
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 48
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 48
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP INDEX ix ON t WITH (ONLINE = ON, ONLINE = OFF)",
+    "ast": [
+      {
+        "kind": "dropIndex",
+        "indexes": [
+          {
+            "kind": "dropIndexItem",
+            "name": "ix",
+            "table": [
+              "t"
+            ],
+            "options": [
+              {
+                "kind": "option",
+                "name": "ONLINE",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 25
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 36
+                  }
+                },
+                "value": {
+                  "word": "ON"
+                }
+              },
+              {
+                "kind": "option",
+                "name": "ONLINE",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 38
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 50
+                  }
+                },
+                "value": {
+                  "word": "OFF"
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 51
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 51
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP INDEX ix ON t WITH (RESUMABLE = ON)",
+    "ast": [
+      {
+        "kind": "dropIndex",
+        "indexes": [
+          {
+            "kind": "dropIndexItem",
+            "name": "ix",
+            "table": [
+              "t"
+            ],
+            "options": [
+              {
+                "kind": "option",
+                "name": "RESUMABLE",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 25
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 39
+                  }
+                },
+                "value": {
+                  "word": "ON"
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 40
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 40
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET NOCOUNT ON",
+    "ast": [
+      {
+        "kind": "setOnOff",
+        "options": [
+          "NOCOUNT"
+        ],
+        "on": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 14
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "set ansi_nulls, ansi_padding off",
+    "ast": [
+      {
+        "kind": "setOnOff",
+        "options": [
+          "ansi_nulls",
+          "ansi_padding"
+        ],
+        "on": false,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 32
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET STATISTICS IO, TIME ON",
+    "ast": [
+      {
+        "kind": "setOnOff",
+        "group": "statistics",
+        "options": [
+          "IO",
+          "TIME"
+        ],
+        "on": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 26
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET OFFSETS SELECT, FROM ON",
+    "ast": [
+      {
+        "kind": "setOnOff",
+        "group": "offsets",
+        "options": [
+          "SELECT",
+          "FROM"
+        ],
+        "on": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 27
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET DATEFORMAT ymd",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "DATEFORMAT",
+        "value": {
+          "kind": "name",
+          "parts": [
+            "ymd"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 15
+            },
+            "end": {
+              "row": 1,
+              "col": 18
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 18
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET DATEFIRST -1",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "DATEFIRST",
+        "value": {
+          "kind": "unary",
+          "op": "-",
+          "operand": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 15
+              },
+              "end": {
+                "row": 1,
+                "col": 16
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 14
+            },
+            "end": {
+              "row": 1,
+              "col": 16
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 16
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET LANGUAGE N'us_english'",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "LANGUAGE",
+        "value": {
+          "kind": "string",
+          "value": "us_english",
+          "national": true,
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 13
+            },
+            "end": {
+              "row": 1,
+              "col": 26
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 26
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET DEADLOCK_PRIORITY [select]",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "DEADLOCK_PRIORITY",
+        "value": {
+          "kind": "name",
+          "parts": [
+            "select"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 22
+            },
+            "end": {
+              "row": 1,
+              "col": 30
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 30
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET CONTEXT_INFO 0x01",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "CONTEXT_INFO",
+        "value": {
+          "kind": "hex",
+          "value": "01",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 17
+            },
+            "end": {
+              "row": 1,
+              "col": 21
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 21
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET DATEFORMAT $1",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "DATEFORMAT",
+        "value": {
+          "kind": "money",
+          "raw": "$1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 15
+            },
+            "end": {
+              "row": 1,
+              "col": 17
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 17
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET LOCK_TIMEOUT - 1",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "LOCK_TIMEOUT",
+        "value": {
+          "kind": "unary",
+          "op": "-",
+          "operand": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 19
+              },
+              "end": {
+                "row": 1,
+                "col": 20
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 17
+            },
+            "end": {
+              "row": 1,
+              "col": 20
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 20
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET ROWCOUNT @n",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "ROWCOUNT",
+        "value": {
+          "kind": "variable",
+          "name": "@n",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 13
+            },
+            "end": {
+              "row": 1,
+              "col": 15
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 15
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET FIPS_FLAGGER 'ENTRY'",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "FIPS_FLAGGER",
+        "value": {
+          "kind": "string",
+          "value": "ENTRY",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 17
+            },
+            "end": {
+              "row": 1,
+              "col": 24
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 24
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET TEXTSIZE 2048",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "TEXTSIZE",
+        "value": {
+          "kind": "number",
+          "raw": "2048",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 13
+            },
+            "end": {
+              "row": 1,
+              "col": 17
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 17
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET QUERY_GOVERNOR_COST_LIMIT 1.5",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "QUERY_GOVERNOR_COST_LIMIT",
+        "value": {
+          "kind": "number",
+          "raw": "1.5",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 30
+            },
+            "end": {
+              "row": 1,
+              "col": 33
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 33
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET IDENTITY_INSERT [dbo].[t] ON",
+    "ast": [
+      {
+        "kind": "setIdentityInsert",
+        "table": [
+          "dbo",
+          "t"
+        ],
+        "on": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 32
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET IDENTITY_INSERT srv.db..t OFF",
+    "ast": [
+      {
+        "kind": "setIdentityInsert",
+        "table": [
+          "srv",
+          "db",
+          "",
+          "t"
+        ],
+        "on": false,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 33
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET TRAN ISOLATION LEVEL REPEATABLE READ",
+    "ast": [
+      {
+        "kind": "setIsolation",
+        "tran": true,
+        "level": "repeatable read",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 40
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED",
+    "ast": [
+      {
+        "kind": "setIsolation",
+        "level": "read uncommitted",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 48
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET @a = 1",
+    "ast": [
+      {
+        "kind": "setVariable",
+        "name": "@a",
+        "op": "=",
+        "value": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 9
+            },
+            "end": {
+              "row": 1,
+              "col": 10
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 10
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET @a += (SELECT MAX(x) FROM t)",
+    "ast": [
+      {
+        "kind": "setVariable",
+        "name": "@a",
+        "op": "+=",
+        "value": {
+          "kind": "subquery",
+          "query": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "call",
+                  "name": [
+                    "MAX"
+                  ],
+                  "args": [
+                    {
+                      "kind": "name",
+                      "parts": [
+                        "x"
+                      ],
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 22
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 23
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 18
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 24
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 18
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 24
+                  }
+                }
+              }
+            ],
+            "from": [
+              {
+                "kind": "table",
+                "name": [
+                  "t"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 30
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 31
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 31
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 10
+            },
+            "end": {
+              "row": 1,
+              "col": 32
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 32
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET @a ^= 0x0F",
+    "ast": [
+      {
+        "kind": "setVariable",
+        "name": "@a",
+        "op": "^=",
+        "value": {
+          "kind": "hex",
+          "value": "0F",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 10
+            },
+            "end": {
+              "row": 1,
+              "col": 14
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 14
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET @greeting = N'hello, ' + @name + N', and a long tail that makes the line too long for its width'",
+    "ast": [
+      {
+        "kind": "setVariable",
+        "name": "@greeting",
+        "op": "=",
+        "value": {
+          "kind": "binary",
+          "op": "+",
+          "left": {
+            "kind": "binary",
+            "op": "+",
+            "left": {
+              "kind": "string",
+              "value": "hello, ",
+              "national": true,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 16
+                },
+                "end": {
+                  "row": 1,
+                  "col": 26
+                }
+              }
+            },
+            "right": {
+              "kind": "variable",
+              "name": "@name",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 29
+                },
+                "end": {
+                  "row": 1,
+                  "col": 34
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 34
+              }
+            }
+          },
+          "right": {
+            "kind": "string",
+            "value": ", and a long tail that makes the line too long for its width",
+            "national": true,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 37
+              },
+              "end": {
+                "row": 1,
+                "col": 100
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 16
+            },
+            "end": {
+              "row": 1,
+              "col": 100
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 100
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "USE master",
+    "ast": [
+      {
+        "kind": "use",
+        "database": "master",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 10
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "USE [select]",
+    "ast": [
+      {
+        "kind": "use",
+        "database": "select",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 12
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "USE [go]",
+    "ast": [
+      {
+        "kind": "use",
+        "database": "go",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 8
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "USE master SET NOCOUNT ON SET @a = 1 SELECT @a",
+    "ast": [
+      {
+        "kind": "use",
+        "database": "master",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 10
+          }
+        }
+      },
+      {
+        "kind": "setOnOff",
+        "options": [
+          "NOCOUNT"
+        ],
+        "on": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 11
+          },
+          "end": {
+            "row": 1,
+            "col": 25
+          }
+        }
+      },
+      {
+        "kind": "setVariable",
+        "name": "@a",
+        "op": "=",
+        "value": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 35
+            },
+            "end": {
+              "row": 1,
+              "col": 36
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 26
+          },
+          "end": {
+            "row": 1,
+            "col": 36
+          }
+        }
+      },
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "variable",
+              "name": "@a",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 44
+                },
+                "end": {
+                  "row": 1,
+                  "col": 46
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 44
+              },
+              "end": {
+                "row": 1,
+                "col": 46
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 37
+          },
+          "end": {
+            "row": 1,
+            "col": 46
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET NOCOUNT OFF",
+    "ast": [
+      {
+        "kind": "setOnOff",
+        "options": [
+          "NOCOUNT"
+        ],
+        "on": false,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 15
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET nocount on",
+    "ast": [
+      {
+        "kind": "setOnOff",
+        "options": [
+          "nocount"
+        ],
+        "on": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 14
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET NOCOUNT, XACT_ABORT ON",
+    "ast": [
+      {
+        "kind": "setOnOff",
+        "options": [
+          "NOCOUNT",
+          "XACT_ABORT"
+        ],
+        "on": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 26
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET NOCOUNT,XACT_ABORT,ANSI_NULLS OFF",
+    "ast": [
+      {
+        "kind": "setOnOff",
+        "options": [
+          "NOCOUNT",
+          "XACT_ABORT",
+          "ANSI_NULLS"
+        ],
+        "on": false,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 37
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET NOCOUNT, NOCOUNT ON",
+    "ast": [
+      {
+        "kind": "setOnOff",
+        "options": [
+          "NOCOUNT",
+          "NOCOUNT"
+        ],
+        "on": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 23
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET ANSI_WARNINGS, ARITHABORT, CONCAT_NULL_YIELDS_NULL, ANSI_PADDING, ANSI_NULL_DFLT_ON ON",
+    "ast": [
+      {
+        "kind": "setOnOff",
+        "options": [
+          "ANSI_WARNINGS",
+          "ARITHABORT",
+          "CONCAT_NULL_YIELDS_NULL",
+          "ANSI_PADDING",
+          "ANSI_NULL_DFLT_ON"
+        ],
+        "on": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 90
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET CURSOR_CLOSE_ON_COMMIT, IMPLICIT_TRANSACTIONS, NUMERIC_ROUNDABORT, ANSI_NULL_DFLT_OFF, ARITHIGNORE, FORCEPLAN ON",
+    "ast": [
+      {
+        "kind": "setOnOff",
+        "options": [
+          "CURSOR_CLOSE_ON_COMMIT",
+          "IMPLICIT_TRANSACTIONS",
+          "NUMERIC_ROUNDABORT",
+          "ANSI_NULL_DFLT_OFF",
+          "ARITHIGNORE",
+          "FORCEPLAN"
+        ],
+        "on": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 116
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET NO_BROWSETABLE ON",
+    "ast": [
+      {
+        "kind": "setOnOff",
+        "options": [
+          "NO_BROWSETABLE"
+        ],
+        "on": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 21
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET REMOTE_PROC_TRANSACTIONS ON",
+    "ast": [
+      {
+        "kind": "setOnOff",
+        "options": [
+          "REMOTE_PROC_TRANSACTIONS"
+        ],
+        "on": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 31
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET ANSI_NULLS ON;",
+    "ast": [
+      {
+        "kind": "setOnOff",
+        "options": [
+          "ANSI_NULLS"
+        ],
+        "on": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 17
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET NOCOUNT ON SET XACT_ABORT ON",
+    "ast": [
+      {
+        "kind": "setOnOff",
+        "options": [
+          "NOCOUNT"
+        ],
+        "on": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 14
+          }
+        }
+      },
+      {
+        "kind": "setOnOff",
+        "options": [
+          "XACT_ABORT"
+        ],
+        "on": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 15
+          },
+          "end": {
+            "row": 1,
+            "col": 32
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET NOCOUNT ON SELECT 1",
+    "ast": [
+      {
+        "kind": "setOnOff",
+        "options": [
+          "NOCOUNT"
+        ],
+        "on": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 14
+          }
+        }
+      },
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 22
+                },
+                "end": {
+                  "row": 1,
+                  "col": 23
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 22
+              },
+              "end": {
+                "row": 1,
+                "col": 23
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 15
+          },
+          "end": {
+            "row": 1,
+            "col": 23
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT 1 SET NOCOUNT ON",
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 8
+          }
+        }
+      },
+      {
+        "kind": "setOnOff",
+        "options": [
+          "NOCOUNT"
+        ],
+        "on": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 9
+          },
+          "end": {
+            "row": 1,
+            "col": 23
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET FOO ON",
+    "ast": [
+      {
+        "kind": "setOnOff",
+        "options": [
+          "FOO"
+        ],
+        "on": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 10
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET DATEFORMAT ON",
+    "ast": [
+      {
+        "kind": "setOnOff",
+        "options": [
+          "DATEFORMAT"
+        ],
+        "on": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 17
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET NOCOUNT, DATEFORMAT ON",
+    "ast": [
+      {
+        "kind": "setOnOff",
+        "options": [
+          "NOCOUNT",
+          "DATEFORMAT"
+        ],
+        "on": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 26
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET STATISTICS IO ON",
+    "ast": [
+      {
+        "kind": "setOnOff",
+        "group": "statistics",
+        "options": [
+          "IO"
+        ],
+        "on": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 20
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET STATISTICS IO, TIME, XML, PROFILE ON",
+    "ast": [
+      {
+        "kind": "setOnOff",
+        "group": "statistics",
+        "options": [
+          "IO",
+          "TIME",
+          "XML",
+          "PROFILE"
+        ],
+        "on": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 40
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET STATISTICS PROFILE OFF",
+    "ast": [
+      {
+        "kind": "setOnOff",
+        "group": "statistics",
+        "options": [
+          "PROFILE"
+        ],
+        "on": false,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 26
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET STATISTICS FOO ON",
+    "ast": [
+      {
+        "kind": "setOnOff",
+        "group": "statistics",
+        "options": [
+          "FOO"
+        ],
+        "on": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 21
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET STATISTICS IO, NOCOUNT ON",
+    "ast": [
+      {
+        "kind": "setOnOff",
+        "group": "statistics",
+        "options": [
+          "IO",
+          "NOCOUNT"
+        ],
+        "on": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 29
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET DATEFORMAT 'ymd'",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "DATEFORMAT",
+        "value": {
+          "kind": "string",
+          "value": "ymd",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 15
+            },
+            "end": {
+              "row": 1,
+              "col": 20
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 20
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET DATEFORMAT N'ymd'",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "DATEFORMAT",
+        "value": {
+          "kind": "string",
+          "value": "ymd",
+          "national": true,
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 15
+            },
+            "end": {
+              "row": 1,
+              "col": 21
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 21
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET DATEFORMAT [ymd]",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "DATEFORMAT",
+        "value": {
+          "kind": "name",
+          "parts": [
+            "ymd"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 15
+            },
+            "end": {
+              "row": 1,
+              "col": 20
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 20
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET DATEFORMAT [select]",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "DATEFORMAT",
+        "value": {
+          "kind": "name",
+          "parts": [
+            "select"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 15
+            },
+            "end": {
+              "row": 1,
+              "col": 23
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 23
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET DATEFORMAT xyz",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "DATEFORMAT",
+        "value": {
+          "kind": "name",
+          "parts": [
+            "xyz"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 15
+            },
+            "end": {
+              "row": 1,
+              "col": 18
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 18
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET DATEFORMAT 1",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "DATEFORMAT",
+        "value": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 15
+            },
+            "end": {
+              "row": 1,
+              "col": 16
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 16
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET DATEFORMAT dmy;SELECT 1",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "DATEFORMAT",
+        "value": {
+          "kind": "name",
+          "parts": [
+            "dmy"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 15
+            },
+            "end": {
+              "row": 1,
+              "col": 18
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 18
+          }
+        }
+      },
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 26
+                },
+                "end": {
+                  "row": 1,
+                  "col": 27
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 26
+              },
+              "end": {
+                "row": 1,
+                "col": 27
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 19
+          },
+          "end": {
+            "row": 1,
+            "col": 27
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET DATEFORMAT ymd SELECT 1",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "DATEFORMAT",
+        "value": {
+          "kind": "name",
+          "parts": [
+            "ymd"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 15
+            },
+            "end": {
+              "row": 1,
+              "col": 18
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 18
+          }
+        }
+      },
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 26
+                },
+                "end": {
+                  "row": 1,
+                  "col": 27
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 26
+              },
+              "end": {
+                "row": 1,
+                "col": 27
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 19
+          },
+          "end": {
+            "row": 1,
+            "col": 27
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET DATEFORMAT @v",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "DATEFORMAT",
+        "value": {
+          "kind": "variable",
+          "name": "@v",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 15
+            },
+            "end": {
+              "row": 1,
+              "col": 17
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 17
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET DATEFIRST 7",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "DATEFIRST",
+        "value": {
+          "kind": "number",
+          "raw": "7",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 14
+            },
+            "end": {
+              "row": 1,
+              "col": 15
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 15
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET DATEFIRST - 1",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "DATEFIRST",
+        "value": {
+          "kind": "unary",
+          "op": "-",
+          "operand": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 17
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 14
+            },
+            "end": {
+              "row": 1,
+              "col": 17
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 17
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET DATEFIRST 1.5",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "DATEFIRST",
+        "value": {
+          "kind": "number",
+          "raw": "1.5",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 14
+            },
+            "end": {
+              "row": 1,
+              "col": 17
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 17
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET DATEFIRST 1e1",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "DATEFIRST",
+        "value": {
+          "kind": "number",
+          "raw": "1e1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 14
+            },
+            "end": {
+              "row": 1,
+              "col": 17
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 17
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET DATEFIRST $1",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "DATEFIRST",
+        "value": {
+          "kind": "money",
+          "raw": "$1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 14
+            },
+            "end": {
+              "row": 1,
+              "col": 16
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 16
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET DATEFIRST 0x01",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "DATEFIRST",
+        "value": {
+          "kind": "hex",
+          "value": "01",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 14
+            },
+            "end": {
+              "row": 1,
+              "col": 18
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 18
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET DATEFIRST '7'",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "DATEFIRST",
+        "value": {
+          "kind": "string",
+          "value": "7",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 14
+            },
+            "end": {
+              "row": 1,
+              "col": 17
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 17
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET LANGUAGE us_english",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "LANGUAGE",
+        "value": {
+          "kind": "name",
+          "parts": [
+            "us_english"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 13
+            },
+            "end": {
+              "row": 1,
+              "col": 23
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 23
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET LANGUAGE [us_english]",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "LANGUAGE",
+        "value": {
+          "kind": "name",
+          "parts": [
+            "us_english"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 13
+            },
+            "end": {
+              "row": 1,
+              "col": 25
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 25
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET DEADLOCK_PRIORITY LOW",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "DEADLOCK_PRIORITY",
+        "value": {
+          "kind": "name",
+          "parts": [
+            "LOW"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 22
+            },
+            "end": {
+              "row": 1,
+              "col": 25
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 25
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET DEADLOCK_PRIORITY HIGH",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "DEADLOCK_PRIORITY",
+        "value": {
+          "kind": "name",
+          "parts": [
+            "HIGH"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 22
+            },
+            "end": {
+              "row": 1,
+              "col": 26
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 26
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET DEADLOCK_PRIORITY -5",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "DEADLOCK_PRIORITY",
+        "value": {
+          "kind": "unary",
+          "op": "-",
+          "operand": {
+            "kind": "number",
+            "raw": "5",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 23
+              },
+              "end": {
+                "row": 1,
+                "col": 24
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 22
+            },
+            "end": {
+              "row": 1,
+              "col": 24
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 24
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET DEADLOCK_PRIORITY @v",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "DEADLOCK_PRIORITY",
+        "value": {
+          "kind": "variable",
+          "name": "@v",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 22
+            },
+            "end": {
+              "row": 1,
+              "col": 24
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 24
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET CONTEXT_INFO 'a'",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "CONTEXT_INFO",
+        "value": {
+          "kind": "string",
+          "value": "a",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 17
+            },
+            "end": {
+              "row": 1,
+              "col": 20
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 20
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET CONTEXT_INFO @v",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "CONTEXT_INFO",
+        "value": {
+          "kind": "variable",
+          "name": "@v",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 17
+            },
+            "end": {
+              "row": 1,
+              "col": 19
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 19
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET QUERY_GOVERNOR_COST_LIMIT 10",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "QUERY_GOVERNOR_COST_LIMIT",
+        "value": {
+          "kind": "number",
+          "raw": "10",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 30
+            },
+            "end": {
+              "row": 1,
+              "col": 32
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 32
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET QUERY_GOVERNOR_COST_LIMIT -1",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "QUERY_GOVERNOR_COST_LIMIT",
+        "value": {
+          "kind": "unary",
+          "op": "-",
+          "operand": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 31
+              },
+              "end": {
+                "row": 1,
+                "col": 32
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 30
+            },
+            "end": {
+              "row": 1,
+              "col": 32
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 32
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET LOCK_TIMEOUT 100",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "LOCK_TIMEOUT",
+        "value": {
+          "kind": "number",
+          "raw": "100",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 17
+            },
+            "end": {
+              "row": 1,
+              "col": 20
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 20
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET LOCK_TIMEOUT -1",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "LOCK_TIMEOUT",
+        "value": {
+          "kind": "unary",
+          "op": "-",
+          "operand": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 18
+              },
+              "end": {
+                "row": 1,
+                "col": 19
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 17
+            },
+            "end": {
+              "row": 1,
+              "col": 19
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 19
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET LOCK_TIMEOUT OFF",
+    "ast": [
+      {
+        "kind": "setOnOff",
+        "options": [
+          "LOCK_TIMEOUT"
+        ],
+        "on": false,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 20
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET TEXTSIZE 100",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "TEXTSIZE",
+        "value": {
+          "kind": "number",
+          "raw": "100",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 13
+            },
+            "end": {
+              "row": 1,
+              "col": 16
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 16
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET TEXTSIZE -1",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "TEXTSIZE",
+        "value": {
+          "kind": "unary",
+          "op": "-",
+          "operand": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 15
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 13
+            },
+            "end": {
+              "row": 1,
+              "col": 15
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 15
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET TEXTSIZE 1.5",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "TEXTSIZE",
+        "value": {
+          "kind": "number",
+          "raw": "1.5",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 13
+            },
+            "end": {
+              "row": 1,
+              "col": 16
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 16
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET ROWCOUNT 10",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "ROWCOUNT",
+        "value": {
+          "kind": "number",
+          "raw": "10",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 13
+            },
+            "end": {
+              "row": 1,
+              "col": 15
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 15
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET ROWCOUNT @v",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "ROWCOUNT",
+        "value": {
+          "kind": "variable",
+          "name": "@v",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 13
+            },
+            "end": {
+              "row": 1,
+              "col": 15
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 15
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET ROWCOUNT 99999999999",
+    "ast": [
+      {
+        "kind": "setValue",
+        "option": "ROWCOUNT",
+        "value": {
+          "kind": "number",
+          "raw": "99999999999",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 13
+            },
+            "end": {
+              "row": 1,
+              "col": 24
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 24
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET IDENTITY_INSERT dbo.t ON",
+    "ast": [
+      {
+        "kind": "setIdentityInsert",
+        "table": [
+          "dbo",
+          "t"
+        ],
+        "on": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 28
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET IDENTITY_INSERT db.dbo.t OFF",
+    "ast": [
+      {
+        "kind": "setIdentityInsert",
+        "table": [
+          "db",
+          "dbo",
+          "t"
+        ],
+        "on": false,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 32
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET IDENTITY_INSERT #t ON",
+    "ast": [
+      {
+        "kind": "setIdentityInsert",
+        "table": [
+          "#t"
+        ],
+        "on": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 25
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET IDENTITY_INSERT ##t ON",
+    "ast": [
+      {
+        "kind": "setIdentityInsert",
+        "table": [
+          "##t"
+        ],
+        "on": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 26
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET IDENTITY_INSERT a..c ON",
+    "ast": [
+      {
+        "kind": "setIdentityInsert",
+        "table": [
+          "a",
+          "",
+          "c"
+        ],
+        "on": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 27
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET IDENTITY_INSERT [select] ON",
+    "ast": [
+      {
+        "kind": "setIdentityInsert",
+        "table": [
+          "select"
+        ],
+        "on": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 31
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET IDENTITY_INSERT t on",
+    "ast": [
+      {
+        "kind": "setIdentityInsert",
+        "table": [
+          "t"
+        ],
+        "on": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 24
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET IDENTITY_INSERT a.b.c.d ON",
+    "ast": [
+      {
+        "kind": "setIdentityInsert",
+        "table": [
+          "a",
+          "b",
+          "c",
+          "d"
+        ],
+        "on": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 30
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET TRANSACTION ISOLATION LEVEL READ COMMITTED",
+    "ast": [
+      {
+        "kind": "setIsolation",
+        "level": "read committed",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 46
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ",
+    "ast": [
+      {
+        "kind": "setIsolation",
+        "level": "repeatable read",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 47
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET TRANSACTION ISOLATION LEVEL SNAPSHOT",
+    "ast": [
+      {
+        "kind": "setIsolation",
+        "level": "snapshot",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 40
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET TRANSACTION ISOLATION LEVEL SERIALIZABLE",
+    "ast": [
+      {
+        "kind": "setIsolation",
+        "level": "serializable",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 44
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET TRAN ISOLATION LEVEL READ COMMITTED",
+    "ast": [
+      {
+        "kind": "setIsolation",
+        "tran": true,
+        "level": "read committed",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 39
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET TRANSACTION ISOLATION LEVEL read  /* c */ committed",
+    "ast": [
+      {
+        "kind": "setIsolation",
+        "level": "read committed",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 55
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET @a += 1",
+    "ast": [
+      {
+        "kind": "setVariable",
+        "name": "@a",
+        "op": "+=",
+        "value": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 10
+            },
+            "end": {
+              "row": 1,
+              "col": 11
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 11
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET @a -= 1 SET @a *= 2 SET @a /= 2 SET @a %= 2",
+    "ast": [
+      {
+        "kind": "setVariable",
+        "name": "@a",
+        "op": "-=",
+        "value": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 10
+            },
+            "end": {
+              "row": 1,
+              "col": 11
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 11
+          }
+        }
+      },
+      {
+        "kind": "setVariable",
+        "name": "@a",
+        "op": "*=",
+        "value": {
+          "kind": "number",
+          "raw": "2",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 22
+            },
+            "end": {
+              "row": 1,
+              "col": 23
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 12
+          },
+          "end": {
+            "row": 1,
+            "col": 23
+          }
+        }
+      },
+      {
+        "kind": "setVariable",
+        "name": "@a",
+        "op": "/=",
+        "value": {
+          "kind": "number",
+          "raw": "2",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 34
+            },
+            "end": {
+              "row": 1,
+              "col": 35
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 24
+          },
+          "end": {
+            "row": 1,
+            "col": 35
+          }
+        }
+      },
+      {
+        "kind": "setVariable",
+        "name": "@a",
+        "op": "%=",
+        "value": {
+          "kind": "number",
+          "raw": "2",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 46
+            },
+            "end": {
+              "row": 1,
+              "col": 47
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 36
+          },
+          "end": {
+            "row": 1,
+            "col": 47
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET @a &= 1 SET @a |= 1 SET @a ^= 1",
+    "ast": [
+      {
+        "kind": "setVariable",
+        "name": "@a",
+        "op": "&=",
+        "value": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 10
+            },
+            "end": {
+              "row": 1,
+              "col": 11
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 11
+          }
+        }
+      },
+      {
+        "kind": "setVariable",
+        "name": "@a",
+        "op": "|=",
+        "value": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 22
+            },
+            "end": {
+              "row": 1,
+              "col": 23
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 12
+          },
+          "end": {
+            "row": 1,
+            "col": 23
+          }
+        }
+      },
+      {
+        "kind": "setVariable",
+        "name": "@a",
+        "op": "^=",
+        "value": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 34
+            },
+            "end": {
+              "row": 1,
+              "col": 35
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 24
+          },
+          "end": {
+            "row": 1,
+            "col": 35
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET @a = (SELECT 1)",
+    "ast": [
+      {
+        "kind": "setVariable",
+        "name": "@a",
+        "op": "=",
+        "value": {
+          "kind": "subquery",
+          "query": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 17
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 18
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 17
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 18
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 18
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 9
+            },
+            "end": {
+              "row": 1,
+              "col": 19
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 19
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET @a = NULL",
+    "ast": [
+      {
+        "kind": "setVariable",
+        "name": "@a",
+        "op": "=",
+        "value": {
+          "kind": "null",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 9
+            },
+            "end": {
+              "row": 1,
+              "col": 13
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 13
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET @a = - 1",
+    "ast": [
+      {
+        "kind": "setVariable",
+        "name": "@a",
+        "op": "=",
+        "value": {
+          "kind": "unary",
+          "op": "-",
+          "operand": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 12
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 9
+            },
+            "end": {
+              "row": 1,
+              "col": 12
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 12
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET @a = CASE WHEN 1 = 1 THEN 1 END",
+    "ast": [
+      {
+        "kind": "setVariable",
+        "name": "@a",
+        "op": "=",
+        "value": {
+          "kind": "case",
+          "whens": [
+            {
+              "when": {
+                "kind": "binary",
+                "op": "=",
+                "left": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 19
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 20
+                    }
+                  }
+                },
+                "right": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 23
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 24
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 19
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 24
+                  }
+                }
+              },
+              "result": {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 30
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 31
+                  }
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 9
+            },
+            "end": {
+              "row": 1,
+              "col": 35
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 35
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET @a = a",
+    "ast": [
+      {
+        "kind": "setVariable",
+        "name": "@a",
+        "op": "=",
+        "value": {
+          "kind": "name",
+          "parts": [
+            "a"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 9
+            },
+            "end": {
+              "row": 1,
+              "col": 10
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 10
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET @a = 1 SELECT 2",
+    "ast": [
+      {
+        "kind": "setVariable",
+        "name": "@a",
+        "op": "=",
+        "value": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 9
+            },
+            "end": {
+              "row": 1,
+              "col": 10
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 10
+          }
+        }
+      },
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "number",
+              "raw": "2",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 19
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 18
+              },
+              "end": {
+                "row": 1,
+                "col": 19
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 11
+          },
+          "end": {
+            "row": 1,
+            "col": 19
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET @a = 1 SET @a = 2",
+    "ast": [
+      {
+        "kind": "setVariable",
+        "name": "@a",
+        "op": "=",
+        "value": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 9
+            },
+            "end": {
+              "row": 1,
+              "col": 10
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 10
+          }
+        }
+      },
+      {
+        "kind": "setVariable",
+        "name": "@a",
+        "op": "=",
+        "value": {
+          "kind": "number",
+          "raw": "2",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 20
+            },
+            "end": {
+              "row": 1,
+              "col": 21
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 11
+          },
+          "end": {
+            "row": 1,
+            "col": 21
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "USE master;",
+    "ast": [
+      {
+        "kind": "use",
+        "database": "master",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 10
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "USE [master]",
+    "ast": [
+      {
+        "kind": "use",
+        "database": "master",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 12
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "USE [master] SELECT 1",
+    "ast": [
+      {
+        "kind": "use",
+        "database": "master",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 12
+          }
+        }
+      },
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 20
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 20
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 13
+          },
+          "end": {
+            "row": 1,
+            "col": 21
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT 1 USE master",
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 8
+          }
+        }
+      },
+      {
+        "kind": "use",
+        "database": "master",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 9
+          },
+          "end": {
+            "row": 1,
+            "col": 19
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "USE master USE master",
+    "ast": [
+      {
+        "kind": "use",
+        "database": "master",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 10
+          }
+        }
+      },
+      {
+        "kind": "use",
+        "database": "master",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 11
+          },
+          "end": {
+            "row": 1,
+            "col": 21
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT 1\nGO\nSELECT 2",
+    "ast": [
+      {
+        "kind": "batch",
+        "statements": [
+          {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "go": {
+          "span": {
+            "start": {
+              "row": 2,
+              "col": 0
+            },
+            "end": {
+              "row": 2,
+              "col": 2
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 2,
+            "col": 2
+          }
+        }
+      },
+      {
+        "kind": "batch",
+        "statements": [
+          {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "2",
+                  "span": {
+                    "start": {
+                      "row": 3,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 3,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 3,
+                "col": 0
+              },
+              "end": {
+                "row": 3,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "go": null,
+        "span": {
+          "start": {
+            "row": 3,
+            "col": 0
+          },
+          "end": {
+            "row": 3,
+            "col": 8
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT 1\nGO 3\nSELECT 2\nGO\n",
+    "ast": [
+      {
+        "kind": "batch",
+        "statements": [
+          {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "go": {
+          "count": 3,
+          "span": {
+            "start": {
+              "row": 2,
+              "col": 0
+            },
+            "end": {
+              "row": 2,
+              "col": 4
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 2,
+            "col": 4
+          }
+        }
+      },
+      {
+        "kind": "batch",
+        "statements": [
+          {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "2",
+                  "span": {
+                    "start": {
+                      "row": 3,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 3,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 3,
+                "col": 0
+              },
+              "end": {
+                "row": 3,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "go": {
+          "span": {
+            "start": {
+              "row": 4,
+              "col": 0
+            },
+            "end": {
+              "row": 4,
+              "col": 2
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 3,
+            "col": 0
+          },
+          "end": {
+            "row": 4,
+            "col": 2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "GO\nGO\nSELECT 1",
+    "ast": [
+      {
+        "kind": "batch",
+        "statements": [],
+        "go": {
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 2
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 2
+          }
+        }
+      },
+      {
+        "kind": "batch",
+        "statements": [],
+        "go": {
+          "span": {
+            "start": {
+              "row": 2,
+              "col": 0
+            },
+            "end": {
+              "row": 2,
+              "col": 2
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 2,
+            "col": 0
+          },
+          "end": {
+            "row": 2,
+            "col": 2
+          }
+        }
+      },
+      {
+        "kind": "batch",
+        "statements": [
+          {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 3,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 3,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 3,
+                "col": 0
+              },
+              "end": {
+                "row": 3,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "go": null,
+        "span": {
+          "start": {
+            "row": 3,
+            "col": 0
+          },
+          "end": {
+            "row": 3,
+            "col": 8
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "USE [master]\nGO\nSET ANSI_NULLS ON\nGO\nSET QUOTED_IDENTIFIER ON\nGO\nCREATE TABLE [dbo].[t]([a] [int] NULL) ON [PRIMARY]\nGO\nALTER TABLE [dbo].[t] ADD DEFAULT ((0)) FOR [a]\nGO\n",
+    "ast": [
+      {
+        "kind": "batch",
+        "statements": [
+          {
+            "kind": "use",
+            "database": "master",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 12
+              }
+            }
+          }
+        ],
+        "go": {
+          "span": {
+            "start": {
+              "row": 2,
+              "col": 0
+            },
+            "end": {
+              "row": 2,
+              "col": 2
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 2,
+            "col": 2
+          }
+        }
+      },
+      {
+        "kind": "batch",
+        "statements": [
+          {
+            "kind": "setOnOff",
+            "options": [
+              "ANSI_NULLS"
+            ],
+            "on": true,
+            "span": {
+              "start": {
+                "row": 3,
+                "col": 0
+              },
+              "end": {
+                "row": 3,
+                "col": 17
+              }
+            }
+          }
+        ],
+        "go": {
+          "span": {
+            "start": {
+              "row": 4,
+              "col": 0
+            },
+            "end": {
+              "row": 4,
+              "col": 2
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 3,
+            "col": 0
+          },
+          "end": {
+            "row": 4,
+            "col": 2
+          }
+        }
+      },
+      {
+        "kind": "batch",
+        "statements": [
+          {
+            "kind": "setOnOff",
+            "options": [
+              "QUOTED_IDENTIFIER"
+            ],
+            "on": true,
+            "span": {
+              "start": {
+                "row": 5,
+                "col": 0
+              },
+              "end": {
+                "row": 5,
+                "col": 24
+              }
+            }
+          }
+        ],
+        "go": {
+          "span": {
+            "start": {
+              "row": 6,
+              "col": 0
+            },
+            "end": {
+              "row": 6,
+              "col": 2
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 5,
+            "col": 0
+          },
+          "end": {
+            "row": 6,
+            "col": 2
+          }
+        }
+      },
+      {
+        "kind": "batch",
+        "statements": [
+          {
+            "kind": "createTable",
+            "name": [
+              "dbo",
+              "t"
+            ],
+            "items": [
+              {
+                "kind": "column",
+                "name": "a",
+                "type": {
+                  "kind": "dataType",
+                  "name": [
+                    "int"
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 7,
+                      "col": 27
+                    },
+                    "end": {
+                      "row": 7,
+                      "col": 32
+                    }
+                  }
+                },
+                "attributes": [
+                  {
+                    "kind": "nullability",
+                    "notNull": false,
+                    "span": {
+                      "start": {
+                        "row": 7,
+                        "col": 33
+                      },
+                      "end": {
+                        "row": 7,
+                        "col": 37
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 7,
+                    "col": 23
+                  },
+                  "end": {
+                    "row": 7,
+                    "col": 37
+                  }
+                }
+              }
+            ],
+            "on": {
+              "kind": "storage",
+              "name": "PRIMARY",
+              "span": {
+                "start": {
+                  "row": 7,
+                  "col": 42
+                },
+                "end": {
+                  "row": 7,
+                  "col": 51
+                }
+              }
+            },
+            "options": [],
+            "span": {
+              "start": {
+                "row": 7,
+                "col": 0
+              },
+              "end": {
+                "row": 7,
+                "col": 51
+              }
+            }
+          }
+        ],
+        "go": {
+          "span": {
+            "start": {
+              "row": 8,
+              "col": 0
+            },
+            "end": {
+              "row": 8,
+              "col": 2
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 7,
+            "col": 0
+          },
+          "end": {
+            "row": 8,
+            "col": 2
+          }
+        }
+      },
+      {
+        "kind": "batch",
+        "statements": [
+          {
+            "kind": "alterTable",
+            "name": [
+              "dbo",
+              "t"
+            ],
+            "action": {
+              "kind": "add",
+              "items": [
+                {
+                  "kind": "default",
+                  "expr": {
+                    "kind": "number",
+                    "raw": "0",
+                    "span": {
+                      "start": {
+                        "row": 9,
+                        "col": 36
+                      },
+                      "end": {
+                        "row": 9,
+                        "col": 37
+                      }
+                    }
+                  },
+                  "for": "a",
+                  "span": {
+                    "start": {
+                      "row": 9,
+                      "col": 26
+                    },
+                    "end": {
+                      "row": 9,
+                      "col": 47
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 9,
+                  "col": 22
+                },
+                "end": {
+                  "row": 9,
+                  "col": 47
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 9,
+                "col": 0
+              },
+              "end": {
+                "row": 9,
+                "col": 47
+              }
+            }
+          }
+        ],
+        "go": {
+          "span": {
+            "start": {
+              "row": 10,
+              "col": 0
+            },
+            "end": {
+              "row": 10,
+              "col": 2
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 9,
+            "col": 0
+          },
+          "end": {
+            "row": 10,
+            "col": 2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DROP VIEW IF EXISTS v\nGO\nCREATE VIEW v AS SELECT 1 AS a\nGO\nSELECT a FROM v",
+    "ast": [
+      {
+        "kind": "batch",
+        "statements": [
+          {
+            "kind": "drop",
+            "object": "view",
+            "ifExists": true,
+            "names": [
+              [
+                "v"
+              ]
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "go": {
+          "span": {
+            "start": {
+              "row": 2,
+              "col": 0
+            },
+            "end": {
+              "row": 2,
+              "col": 2
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 2,
+            "col": 2
+          }
+        }
+      },
+      {
+        "kind": "batch",
+        "statements": [
+          {
+            "kind": "createView",
+            "name": [
+              "v"
+            ],
+            "query": {
+              "kind": "select",
+              "items": [
+                {
+                  "kind": "expr",
+                  "expr": {
+                    "kind": "number",
+                    "raw": "1",
+                    "span": {
+                      "start": {
+                        "row": 3,
+                        "col": 24
+                      },
+                      "end": {
+                        "row": 3,
+                        "col": 25
+                      }
+                    }
+                  },
+                  "alias": "a",
+                  "aliasForm": "as",
+                  "span": {
+                    "start": {
+                      "row": 3,
+                      "col": 24
+                    },
+                    "end": {
+                      "row": 3,
+                      "col": 30
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 3,
+                  "col": 17
+                },
+                "end": {
+                  "row": 3,
+                  "col": 30
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 3,
+                "col": 0
+              },
+              "end": {
+                "row": 3,
+                "col": 30
+              }
+            }
+          }
+        ],
+        "go": {
+          "span": {
+            "start": {
+              "row": 4,
+              "col": 0
+            },
+            "end": {
+              "row": 4,
+              "col": 2
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 3,
+            "col": 0
+          },
+          "end": {
+            "row": 4,
+            "col": 2
+          }
+        }
+      },
+      {
+        "kind": "batch",
+        "statements": [
+          {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "name",
+                  "parts": [
+                    "a"
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 5,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 5,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 5,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 5,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "from": [
+              {
+                "kind": "table",
+                "name": [
+                  "v"
+                ],
+                "span": {
+                  "start": {
+                    "row": 5,
+                    "col": 14
+                  },
+                  "end": {
+                    "row": 5,
+                    "col": 15
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 5,
+                "col": 0
+              },
+              "end": {
+                "row": 5,
+                "col": 15
+              }
+            }
+          }
+        ],
+        "go": null,
+        "span": {
+          "start": {
+            "row": 5,
+            "col": 0
+          },
+          "end": {
+            "row": 5,
+            "col": 15
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET QUOTED_IDENTIFIER OFF\nGO\nSELECT \"x\"\nGO\nSET QUOTED_IDENTIFIER ON\nGO\nSELECT \"x\" FROM t",
+    "ast": [
+      {
+        "kind": "batch",
+        "statements": [
+          {
+            "kind": "setOnOff",
+            "options": [
+              "QUOTED_IDENTIFIER"
+            ],
+            "on": false,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 25
+              }
+            }
+          }
+        ],
+        "go": {
+          "span": {
+            "start": {
+              "row": 2,
+              "col": 0
+            },
+            "end": {
+              "row": 2,
+              "col": 2
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 2,
+            "col": 2
+          }
+        }
+      },
+      {
+        "kind": "batch",
+        "statements": [
+          {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "string",
+                  "value": "x",
+                  "span": {
+                    "start": {
+                      "row": 3,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 3,
+                      "col": 10
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 10
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 3,
+                "col": 0
+              },
+              "end": {
+                "row": 3,
+                "col": 10
+              }
+            }
+          }
+        ],
+        "go": {
+          "span": {
+            "start": {
+              "row": 4,
+              "col": 0
+            },
+            "end": {
+              "row": 4,
+              "col": 2
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 3,
+            "col": 0
+          },
+          "end": {
+            "row": 4,
+            "col": 2
+          }
+        }
+      },
+      {
+        "kind": "batch",
+        "statements": [
+          {
+            "kind": "setOnOff",
+            "options": [
+              "QUOTED_IDENTIFIER"
+            ],
+            "on": true,
+            "span": {
+              "start": {
+                "row": 5,
+                "col": 0
+              },
+              "end": {
+                "row": 5,
+                "col": 24
+              }
+            }
+          }
+        ],
+        "go": {
+          "span": {
+            "start": {
+              "row": 6,
+              "col": 0
+            },
+            "end": {
+              "row": 6,
+              "col": 2
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 5,
+            "col": 0
+          },
+          "end": {
+            "row": 6,
+            "col": 2
+          }
+        }
+      },
+      {
+        "kind": "batch",
+        "statements": [
+          {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "name",
+                  "parts": [
+                    "x"
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 7,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 7,
+                      "col": 10
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 7,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 7,
+                    "col": 10
+                  }
+                }
+              }
+            ],
+            "from": [
+              {
+                "kind": "table",
+                "name": [
+                  "t"
+                ],
+                "span": {
+                  "start": {
+                    "row": 7,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 7,
+                    "col": 17
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 7,
+                "col": 0
+              },
+              "end": {
+                "row": 7,
+                "col": 17
+              }
+            }
+          }
+        ],
+        "go": null,
+        "span": {
+          "start": {
+            "row": 7,
+            "col": 0
+          },
+          "end": {
+            "row": 7,
+            "col": 17
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET QUOTED_IDENTIFIER OFF; SELECT \"a\"; SET QUOTED_IDENTIFIER ON; SELECT \"b\" FROM t",
+    "ast": [
+      {
+        "kind": "batch",
+        "statements": [
+          {
+            "kind": "setOnOff",
+            "options": [
+              "QUOTED_IDENTIFIER"
+            ],
+            "on": false,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 25
+              }
+            }
+          },
+          {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "string",
+                  "value": "a",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 34
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 37
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 34
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 37
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 27
+              },
+              "end": {
+                "row": 1,
+                "col": 37
+              }
+            }
+          },
+          {
+            "kind": "setOnOff",
+            "options": [
+              "QUOTED_IDENTIFIER"
+            ],
+            "on": true,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 39
+              },
+              "end": {
+                "row": 1,
+                "col": 63
+              }
+            }
+          },
+          {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "name",
+                  "parts": [
+                    "b"
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 72
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 75
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 72
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 75
+                  }
+                }
+              }
+            ],
+            "from": [
+              {
+                "kind": "table",
+                "name": [
+                  "t"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 81
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 82
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 65
+              },
+              "end": {
+                "row": 1,
+                "col": 82
+              }
+            }
+          }
+        ],
+        "go": null,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 82
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT 1 AS [go]\nGO\nSELECT [exit], [quit] FROM [reset]",
+    "ast": [
+      {
+        "kind": "batch",
+        "statements": [
+          {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 8
+                    }
+                  }
+                },
+                "alias": "go",
+                "aliasForm": "as",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 16
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 16
+              }
+            }
+          }
+        ],
+        "go": {
+          "span": {
+            "start": {
+              "row": 2,
+              "col": 0
+            },
+            "end": {
+              "row": 2,
+              "col": 2
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 2,
+            "col": 2
+          }
+        }
+      },
+      {
+        "kind": "batch",
+        "statements": [
+          {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "name",
+                  "parts": [
+                    "exit"
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 3,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 3,
+                      "col": 13
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 13
+                  }
+                }
+              },
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "name",
+                  "parts": [
+                    "quit"
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 3,
+                      "col": 15
+                    },
+                    "end": {
+                      "row": 3,
+                      "col": 21
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 15
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 21
+                  }
+                }
+              }
+            ],
+            "from": [
+              {
+                "kind": "table",
+                "name": [
+                  "reset"
+                ],
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 27
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 34
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 3,
+                "col": 0
+              },
+              "end": {
+                "row": 3,
+                "col": 34
+              }
+            }
+          }
+        ],
+        "go": null,
+        "span": {
+          "start": {
+            "row": 3,
+            "col": 0
+          },
+          "end": {
+            "row": 3,
+            "col": 34
+          }
+        }
+      }
+    ]
   }
 ]
