@@ -66574,6 +66574,93 @@
   },
   {
     "kind": "stmt",
+    "sql": "LOAD DATA INFILE 'f' INTO TABLE t MEMORY = data",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "LOAD DATA INFILE 'f' INTO TABLE t MEMORY = status",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "LOAD DATA INFILE 'f' INTO TABLE t MEMORY = _utf8mb4",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "LOAD DATA INFILE 'f' INTO TABLE t MEMORY = `1G`",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "LOAD DATA INFILE ? INTO TABLE `t` MEMORY = `1G`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "LOAD DATA INFILE 'f' INTO TABLE t MEMORY = `data`",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1531
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "LOAD DATA INFILE 'f' INTO TABLE t MEMORY = 'x'",
     "modes": [
       "DEFAULT"

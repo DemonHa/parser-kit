@@ -119,8 +119,10 @@ internals and grammar-authoring gotchas.
     WITH, ORDER BY, LIMIT values, export options). Spellings the digest keeps
     are kept as written (INTO, VALUE, `:=`, AS, option lists in source order,
     DELETE's repeats included, `t.*` targets, LINES or ROWS, FIELDS or
-    COLUMNS); CHARSET folds to CHARACTER SET, as a declared digest rewrite
-    already folds it. `VALUES ROW(…)` after INSERT is a query (it takes ORDER
+    COLUMNS); CHARSET folds to CHARACTER SET and a character set written as a
+    string to its name, as the digest check's declared rewrites already fold
+    them. LOAD DATA's MEMORY size is a number or MySQL's IDENT_sys (no
+    keyword; `` `1G` `` too), and the tree keeps which. `VALUES ROW(…)` after INSERT is a query (it takes ORDER
     BY and no row alias), `VALUES (…)` isn't; at DELETE's head LOW_PRIORITY,
     QUICK and IGNORE are always options (`DELETE quick.* FROM quick` is a
     syntax error); the query after INSERT takes no query-level INTO.

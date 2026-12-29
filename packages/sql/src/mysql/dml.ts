@@ -39,8 +39,8 @@ import {
   isOp,
   isPunc,
   isWord,
-  nameText,
   readCharsetName,
+  readIdentSys,
   readName,
   readPartAfterDot,
   type Tok,
@@ -174,8 +174,8 @@ export interface LoadData {
   set?: Assignment[];
   /** 8.4: `PARALLEL = n`. */
   parallel?: string;
-  /** 8.4: `MEMORY = size`, a number or a word (`1G`), as written. */
-  memory?: string;
+  /** 8.4: `MEMORY = size`, a whole number or (`name`) MySQL's IDENT_sys (`1G`, `` `1G` ``). */
+  memory?: { value: string; name?: true };
   /** `ALGORITHM = BULK`. */
   bulk?: true;
   span: Span;
@@ -545,9 +545,9 @@ export const dmlRules = (base: DmlBase): DmlRules => {
     if (option("parallel")) node.parallel = whole(ctx, "a whole number");
     if (option("memory")) {
       const tok = ctx.peek();
-      if (tok?.type === "number" && /^\d+$/.test(tok.value)) node.memory = ctx.next()!.value;
-      else if (tok?.type === "ident" && isNameToken(tok)) node.memory = nameText(ctx.next()!);
-      else return expected(ctx, "a size");
+      // MySQL's size_number: a whole number or IDENT_sys (`1G`, `` `1G` ``; no keyword).
+      if (tok?.type === "number" && /^\d+$/.test(tok.value)) node.memory = { value: ctx.next()!.value };
+      else node.memory = { value: readIdentSys(ctx, "a size"), name: true };
     }
     if (option("algorithm")) {
       if (!word(ctx.peek(), "bulk")) return expected(ctx, "BULK");

@@ -158570,7 +158570,9 @@
         "table": [
           "t"
         ],
-        "memory": "1024",
+        "memory": {
+          "value": "1024"
+        },
         "span": {
           "start": {
             "row": 1,
@@ -158595,7 +158597,10 @@
         "table": [
           "t"
         ],
-        "memory": "1M",
+        "memory": {
+          "value": "1M",
+          "name": true
+        },
         "span": {
           "start": {
             "row": 1,
@@ -158620,7 +158625,10 @@
         "table": [
           "t"
         ],
-        "memory": "10K",
+        "memory": {
+          "value": "10K",
+          "name": true
+        },
         "span": {
           "start": {
             "row": 1,
@@ -158645,7 +158653,10 @@
         "table": [
           "t"
         ],
-        "memory": "abc",
+        "memory": {
+          "value": "abc",
+          "name": true
+        },
         "span": {
           "start": {
             "row": 1,
@@ -158654,6 +158665,62 @@
           "end": {
             "row": 1,
             "col": 46
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "LOAD DATA INFILE 'f' INTO TABLE t MEMORY = `1G`",
+    "ast": [
+      {
+        "kind": "loadData",
+        "format": "data",
+        "source": "infile",
+        "file": "f",
+        "table": [
+          "t"
+        ],
+        "memory": {
+          "value": "1G",
+          "name": true
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 47
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "LOAD DATA INFILE 'f' INTO TABLE t MEMORY = `data`",
+    "ast": [
+      {
+        "kind": "loadData",
+        "format": "data",
+        "source": "infile",
+        "file": "f",
+        "table": [
+          "t"
+        ],
+        "memory": {
+          "value": "data",
+          "name": true
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 49
           }
         }
       }
@@ -158675,7 +158742,9 @@
           "unit": "lines"
         },
         "parallel": "2",
-        "memory": "10",
+        "memory": {
+          "value": "10"
+        },
         "bulk": true,
         "span": {
           "start": {
@@ -158733,7 +158802,10 @@
           }
         ],
         "parallel": "2",
-        "memory": "1G",
+        "memory": {
+          "value": "1G",
+          "name": true
+        },
         "bulk": true,
         "span": {
           "start": {
@@ -166920,7 +166992,10 @@
           "t"
         ],
         "parallel": "4",
-        "memory": "1G",
+        "memory": {
+          "value": "1G",
+          "name": true
+        },
         "bulk": true,
         "span": {
           "start": {

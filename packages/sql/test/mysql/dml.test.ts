@@ -345,11 +345,13 @@ describe("LOAD DATA and LOAD XML", () => {
       tree("LOAD DATA INFILE 'f' INTO TABLE t IGNORE 1 LINES PARALLEL = 2 MEMORY = 10 ALGORITHM = BULK"),
     ).toMatchObject({
       parallel: "2",
-      memory: "10",
+      memory: { value: "10" },
       bulk: true,
     });
     // oracle: load: MEMORY a size
-    expect(tree("LOAD DATA INFILE 'f' INTO TABLE t MEMORY = 1M").memory).toBe("1M");
+    expect(tree("LOAD DATA INFILE 'f' INTO TABLE t MEMORY = 1M").memory).toEqual({ value: "1M", name: true });
+    // oracle: load: MEMORY a backticked size
+    expect(tree("LOAD DATA INFILE 'f' INTO TABLE t MEMORY = `1G`").memory).toEqual({ value: "1G", name: true });
     // oracle: load: quoted user variables
     expect(tree("LOAD DATA INFILE 'f' INTO TABLE t (a, @`b`, @'c')").columns.slice(1)).toEqual([
       { kind: "userVar", name: "b" },
@@ -379,6 +381,11 @@ describe("LOAD DATA and LOAD XML", () => {
     fails("LOAD DATA INFILE 'f' INTO TABLE t ALGORITHM = `BULK`", "Expected BULK");
     // oracle: load: MEMORY a string
     fails("LOAD DATA INFILE 'f' INTO TABLE t MEMORY = 'x'", "Expected a size");
+    // MEMORY's size is a number or MySQL's IDENT_sys: no keyword, a backticked name included.
+    // oracle: load: MEMORY a keyword
+    fails("LOAD DATA INFILE 'f' INTO TABLE t MEMORY = data", "Expected a size");
+    // oracle: load: MEMORY a non-reserved keyword
+    fails("LOAD DATA INFILE 'f' INTO TABLE t MEMORY = status", "Expected a size");
     // oracle: load: an introducer file
     fails("LOAD DATA INFILE _utf8mb4'f' INTO TABLE t", "Expected a file name");
     // oracle: load: a double-quoted file under ANSI_QUOTES

@@ -129,6 +129,24 @@ describe("the MySQL DML printer, default mode", () => {
     }
   });
 
+  it("prints MEMORY's word as MySQL's IDENT_sys reads it back", () => {
+    expect(print("LOAD DATA INFILE 'f' INTO TABLE t MEMORY = 1G")).toBe(
+      "LOAD DATA INFILE 'f' INTO TABLE `t` MEMORY = 1G",
+    );
+    // oracle: load: MEMORY
+    expect(print("LOAD DATA INFILE 'f' INTO TABLE t MEMORY = 1024")).toBe(
+      "LOAD DATA INFILE 'f' INTO TABLE `t` MEMORY = 1024",
+    );
+    // A backticked number is a name, not the number: it stays backticked.
+    expect(print("LOAD DATA INFILE 'f' INTO TABLE t MEMORY = `1024`")).toBe(
+      "LOAD DATA INFILE 'f' INTO TABLE `t` MEMORY = `1024`",
+    );
+    // oracle: check: load: MEMORY a backticked keyword (1531)
+    expect(print("LOAD DATA INFILE 'f' INTO TABLE t MEMORY = `data`")).toBe(
+      "LOAD DATA INFILE 'f' INTO TABLE `t` MEMORY = `data`",
+    );
+  });
+
   it("prints an assignment's value at the top level, as the parser reads it", () => {
     expect(print("UPDATE t SET a = b = c")).toBe("UPDATE `t` SET `a` = `b` = `c`");
     expect(createMysqlGrammar().statement.parse("UPDATE t SET a = b = c")).toMatchObject({

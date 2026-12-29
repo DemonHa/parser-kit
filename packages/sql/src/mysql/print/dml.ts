@@ -6,7 +6,7 @@
 // options in source order, `t.*` targets, LINES or ROWS, FIELDS or COLUMNS), so
 // a statement and its printed form digest alike. Names are always backticked,
 // so a function word before `(` (`` INSERT INTO `count` (a) ``) reads back as a
-// name. An assignment's value prints at the expression grammar's top level:
+// name; LOAD DATA's MEMORY size is IDENT_sys, backticked only where it must be. An assignment's value prints at the expression grammar's top level:
 // `SET a = b = c` is the tree `a = (b = c)` and prints back as written.
 
 import { type Doc, group, indent, join, line } from "@parser-kit/core/print";
@@ -14,8 +14,10 @@ import { commaList, parenList } from "../../shared/print/docs";
 import { type DefineFamily, defineFamily as defineAnyFamily } from "../../shared/print/registry";
 import type { Assignment, Delete, Insert, LoadData } from "../dml";
 import type { Expr } from "../grammar";
+import { KEYWORDS_ANY } from "../keywords";
 import type { DefaultKeyword, ExportOption, OrderItem, Query, SelectItem, TableRef, With } from "../select";
 import type { Stmt } from "../tables";
+import { PLAIN } from "./names";
 
 const defineFamily = defineAnyFamily as DefineFamily<Stmt>;
 const kw = (word: string) => word.toUpperCase();
@@ -41,6 +43,8 @@ export const dmlFamily = (base: DmlPrintBase) => {
   const { expr, str, name, clause } = base;
   const qualified = (parts: readonly string[]) => parts.map(name).join(".");
   const names = (list: readonly string[]) => parenList(list.map(name));
+  /** MySQL's IDENT_sys (LOAD DATA's MEMORY size): bare when plain and no keyword, else backticked. */
+  const identSys = (text: string) => (PLAIN.test(text) && !KEYWORDS_ANY.has(text.toUpperCase()) ? text : name(text));
 
   const value = (v: Expr | DefaultKeyword): Doc => (v.kind === "default" ? "DEFAULT" : expr(v));
   const assignment = (a: Assignment): Doc => [qualified(a.column), a.assign === ":=" ? " := " : " = ", value(a.value)];
@@ -129,7 +133,9 @@ export const dmlFamily = (base: DmlPrintBase) => {
     }
     if (s.set !== undefined) parts.push(clause("SET", assignments(s.set)));
     if (s.parallel !== undefined) parts.push(`PARALLEL = ${s.parallel}`);
-    if (s.memory !== undefined) parts.push(`MEMORY = ${s.memory}`);
+    if (s.memory !== undefined) {
+      parts.push(`MEMORY = ${s.memory.name ? identSys(s.memory.value) : s.memory.value}`);
+    }
     if (s.bulk) parts.push("ALGORITHM = BULK");
     return group([parts[0]!, indent([line, join(line, parts.slice(1))])]);
   };
