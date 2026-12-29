@@ -348,8 +348,10 @@ internals and grammar-authoring gotchas.
   the source's own answer on both servers: those rows are the precedence
   probe, and settle the values PARSEONLY can't show (line continuations,
   signed money, `0x` padding). Forms only 2022 reads are evaluated on 2022
-  alone. A test marked `// oracle: <note>` is confirmed by the row with that
-  note; `// T0b: <fact>` marks what the plan's spike answered where no row
+  alone. Every round-trip source and its printed form also get the same
+  PARSEONLY answer (a printed form may be accepted where a 2019-only source
+  was refused, as `TRIM([BOTH] FROM a)` is). A test marked `// oracle: <note>`
+  is confirmed by the row with that note; `// T0b: <fact>` marks what the plan's spike answered where no row
   can confirm it yet (sqlcmd's GO rules); `// server-check` marks a form
   stated without a server answer.
 - `src/postgres/` — the PostgreSQL dialect: `lexer.ts` (tokens, folding,

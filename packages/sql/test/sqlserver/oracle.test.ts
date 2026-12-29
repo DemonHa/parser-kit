@@ -30,7 +30,8 @@
 // the same type (sys.dm_exec_describe_first_result_set) and the same
 // QueryHash; a condition is evaluated inside CASE WHEN … THEN 1 ELSE 0 END,
 // and a statement row column by column. A row's pinned `value` is held to
-// both servers too.
+// both servers too. What evaluation can't reach, the last test asks under
+// PARSEONLY: each round-trip source and its printed form get the same answer.
 
 import { readFileSync } from "node:fs";
 import fc from "fast-check";
@@ -39,7 +40,7 @@ import config from "../../../../scripts/sqlserver-oracle.json";
 import { createSqlserverGrammar, type Expr, type Stmt } from "../../src/sqlserver/grammar";
 import { createSqlserverPrinter } from "../../src/sqlserver/print";
 import { condition, expression } from "./arbitraries";
-import { CONDITIONS, SCALARS } from "./expression-corpus";
+import { CONDITIONS, ON_ONLY, SCALARS, STATEMENTS } from "./expression-corpus";
 import { CANDIDATES } from "./keyword-candidates";
 import {
   type CondRow,
@@ -476,6 +477,54 @@ describe.skipIf(!enabled)("the SQL Server oracle", () => {
       }
     }
     console.log(`[oracle] compared ${compared} expressions and statements on both servers`);
+    expect(failures).toEqual([]);
+  });
+  it("answers each round-trip source and its printed form alike under PARSEONLY", { timeout: 600_000 }, async () => {
+    // What evaluation can't reach (unbound names, unusual quoting, calls to
+    // unknown functions): the printed form must parse, or fail, as its source does.
+    const sessions = await openAll();
+    const printer = createSqlserverPrinter();
+    const failures: string[] = [];
+    let compared = 0;
+    try {
+      for (const mode of ["DEFAULT", "QUOTED_IDENTIFIER_OFF"] as const) {
+        const grammar = createSqlserverGrammar(mode === "DEFAULT" ? [] : [mode]);
+        const on = mode === "DEFAULT";
+        const pairs: [string, string][] = [
+          ...[...SCALARS, ...(on ? ON_ONLY.scalars : [])].map((text): [string, string] => [
+            wrap("expr", text),
+            wrap("expr", printer.expr(grammar.expression.parse(text))),
+          ]),
+          ...CONDITIONS.map((text): [string, string] => [
+            wrap("cond", text),
+            wrap("cond", printer.expr(grammar.condition.parse(text))),
+          ]),
+          ...[...STATEMENTS, ...(on ? ON_ONLY.statements : [])].map((text): [string, string] => [
+            text,
+            printer.statements(grammar.statements.parse(text)),
+          ]),
+        ];
+        for (const [i, session] of sessions.entries()) {
+          expect(await session.batch(`SET QUOTED_IDENTIFIER ${on ? "ON" : "OFF"}`)).toEqual([]);
+          for (const [source, printed] of pairs) {
+            compared++;
+            const before = statusOf(await session.batch(source));
+            const after = statusOf(await session.batch(printed));
+            // A source one server refuses (2019-only `TRIM(BOTH FROM a)`) may print as text both read.
+            const improved = before.status === "rejected" && after.status === "accepted";
+            if (!improved && JSON.stringify(before) !== JSON.stringify(after)) {
+              failures.push(
+                `${servers[i]!.env} ${mode}: ${source} → ${JSON.stringify(before)}; printed ${printed} → ${JSON.stringify(after)}`,
+              );
+            }
+          }
+          expect(await session.batch("SET QUOTED_IDENTIFIER ON")).toEqual([]);
+        }
+      }
+    } finally {
+      for (const session of sessions) session.close();
+    }
+    console.log(`[oracle] compared ${compared} printed forms under PARSEONLY`);
     expect(failures).toEqual([]);
   });
 });
