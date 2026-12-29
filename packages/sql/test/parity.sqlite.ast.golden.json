@@ -23262,6 +23262,189 @@
     ]
   },
   {
+    "source": "create table z(a as (1) null, b)",
+    "ast": [
+      {
+        "kind": "createTable",
+        "name": {
+          "parts": [
+            "z"
+          ]
+        },
+        "columns": [
+          {
+            "name": {
+              "name": "a"
+            },
+            "constraints": [
+              {
+                "kind": "generated",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 21
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 22
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 17
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 23
+                  }
+                }
+              },
+              {
+                "kind": "null",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 24
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 28
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 15
+              },
+              "end": {
+                "row": 1,
+                "col": 28
+              }
+            }
+          },
+          {
+            "name": {
+              "name": "b"
+            },
+            "constraints": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 30
+              },
+              "end": {
+                "row": 1,
+                "col": 31
+              }
+            }
+          }
+        ],
+        "constraints": [],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 32
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "alter table t add d as (1) null",
+    "ast": [
+      {
+        "kind": "alterTable",
+        "table": {
+          "parts": [
+            "t"
+          ]
+        },
+        "action": {
+          "kind": "addColumn",
+          "def": {
+            "name": {
+              "name": "d"
+            },
+            "constraints": [
+              {
+                "kind": "generated",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 24
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 25
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 20
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 26
+                  }
+                }
+              },
+              {
+                "kind": "null",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 27
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 31
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 18
+              },
+              "end": {
+                "row": 1,
+                "col": 31
+              }
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 31
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "create table z(a references u(id) on delete cascade on update set null match full deferrable initially deferred)",
     "ast": [
       {
@@ -25730,6 +25913,131 @@
           "end": {
             "row": 1,
             "col": 28
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "create table z(a int), strict",
+    "ast": [
+      {
+        "kind": "createTable",
+        "name": {
+          "parts": [
+            "z"
+          ]
+        },
+        "columns": [
+          {
+            "name": {
+              "name": "a"
+            },
+            "type": {
+              "kind": "typeName",
+              "words": [
+                "int"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 17
+                },
+                "end": {
+                  "row": 1,
+                  "col": 20
+                }
+              }
+            },
+            "constraints": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 15
+              },
+              "end": {
+                "row": 1,
+                "col": 20
+              }
+            }
+          }
+        ],
+        "constraints": [],
+        "options": [
+          "strict"
+        ],
+        "optionsComma": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 29
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "create table z(a int) , strict , strict",
+    "ast": [
+      {
+        "kind": "createTable",
+        "name": {
+          "parts": [
+            "z"
+          ]
+        },
+        "columns": [
+          {
+            "name": {
+              "name": "a"
+            },
+            "type": {
+              "kind": "typeName",
+              "words": [
+                "int"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 17
+                },
+                "end": {
+                  "row": 1,
+                  "col": 20
+                }
+              }
+            },
+            "constraints": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 15
+              },
+              "end": {
+                "row": 1,
+                "col": 20
+              }
+            }
+          }
+        ],
+        "constraints": [],
+        "options": [
+          "strict",
+          "strict"
+        ],
+        "optionsComma": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 39
           }
         }
       }

@@ -262,7 +262,8 @@ internals and grammar-authoring gotchas.
     them 3.55 only (DROP CONSTRAINT, ALTER [COLUMN] DROP NOT NULL and SET NOT
     NULL, ADD [CONSTRAINT nm] CHECK). Column constraints come in any order
     and repeat; `CONSTRAINT nm` is a constraint of its own; table constraints
-    may go without commas (kept as `noComma`). A trailing bare GENERATED
+    may go without commas (kept as `noComma`), and a comma may come before
+    the first table option (`(a), STRICT`, kept as `optionsComma`). A trailing bare GENERATED
     ALWAYS of the type before AS is the generated column's (`always`), else
     it stays a type word, as `sqlite3AddColumn` trims it. Module arguments
     are kept as written, split at top-level commas. CREATE TABLE … AS waits

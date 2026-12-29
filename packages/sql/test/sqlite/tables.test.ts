@@ -129,6 +129,14 @@ describe("the SQLite DDL grammar", () => {
       });
     });
 
+    it("takes a comma before the first table option, and keeps it", () => {
+      // oracle: option: a comma before the first
+      const t = table("create table z(a int), strict");
+      expect(t).toMatchObject({ options: ["strict"], optionsComma: true });
+      // oracle: parse-check: table option; option: a comma before an unknown one
+      expect(error("create table z(a int), x").message).toBe("unknown table option: x");
+    });
+
     it("leaves CREATE TABLE … AS SELECT to L5", () => {
       expect(error("create table z as select 1").message).toBe("CREATE TABLE … AS SELECT is not supported yet");
     });
@@ -196,6 +204,11 @@ describe("the SQLite DDL grammar", () => {
       expect(error("create table z(b, a as (1) as (2))").message).toBe('error in generated column "a"');
       // oracle: parse-check: generated column; generated: twice in ADD COLUMN
       expect(error("alter table t add d as (1) as (2)").message).toBe('error in generated column "d"');
+      // oracle: generated: NULL after it is a constraint, not a storage word
+      expect(table("create table z(a as (1) null, b)").columns[0]!.constraints.map((c) => c.kind)).toEqual([
+        "generated",
+        "null",
+      ]);
       // oracle: generated: a JOIN_KW word is no storage word
       expect(error("create table z(a as (1) left, b)").message).toMatch(/^Expected /);
       // oracle: parse-check: generated default; generated: then a DEFAULT

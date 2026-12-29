@@ -1976,6 +1976,19 @@
     "ast": null
   },
   {
+    "source": "create table z(a as (1) current_time, b)",
+    "errors": [
+      {
+        "message": "error in generated column \"a\" (1:17)",
+        "end": {
+          "row": 1,
+          "col": 36
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
     "source": "create table z(b, a as 1)",
     "errors": [
       {
@@ -2555,6 +2568,58 @@
         "end": {
           "row": 1,
           "col": 33
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int),",
+    "errors": [
+      {
+        "message": "Expected a table option but found end of input (1:22)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int),, strict",
+    "errors": [
+      {
+        "message": "Expected a table option but found \",\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int), x",
+    "errors": [
+      {
+        "message": "unknown table option: x (1:23)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int), strict, without rowid",
+    "errors": [
+      {
+        "message": "PRIMARY KEY missing on table z (1:0)",
+        "end": {
+          "row": 1,
+          "col": 44
         }
       }
     ],

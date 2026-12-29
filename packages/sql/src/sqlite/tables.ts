@@ -148,6 +148,8 @@ export type Stmt =
       columns: ColumnDef[];
       constraints: TableConstraint[];
       options: TableOption[];
+      /** A comma before the first option (`parse.y`'s empty `table_option_set` then COMMA): `(a), STRICT`. */
+      optionsComma?: true;
       span: Span;
     }
   | {
@@ -712,10 +714,12 @@ export const buildStatements = (kit: ExprKit): Statements => {
           let storage: "stored" | "virtual" | undefined;
           let bad = false;
           const word = ctx.peek();
-          // `ID` is a name but not INDEXED or a JOIN_KW word: the `default` position less INDEXED.
+          // `ID`: a name, not INDEXED or a JOIN_KW word. That is the `default` position less INDEXED and NULL,
+          // which `default` takes as the literal and here starts a NULL constraint.
           if (
             word !== null &&
-            (word.type === "qident" || (word.type === "ident" && isNameIn(word, "default") && word.value !== "indexed"))
+            (word.type === "qident" ||
+              (word.type === "ident" && isNameIn(word, "default") && word.value !== "indexed" && word.value !== "null"))
           ) {
             ctx.next();
             if (word.type === "ident" && (word.value === "stored" || word.value === "virtual")) {
@@ -888,7 +892,8 @@ export const buildStatements = (kit: ExprKit): Statements => {
     // when a comma follows (the parse stops there), else kept for the end, where a shape rule replaces it.
     const options: TableOption[] = [];
     let unknownLast: { message: string; span: Span } | undefined;
-    if (isWord(ctx.peek(), "without") || isNm(ctx.peek())) {
+    const optionsComma = eatPunc(ctx, ",");
+    if (optionsComma || isWord(ctx.peek(), "without") || isNm(ctx.peek())) {
       do {
         const at = ctx.peek()!;
         let option: TableOption | undefined;
@@ -923,6 +928,7 @@ export const buildStatements = (kit: ExprKit): Statements => {
       columns: columns.map(({ def }) => def),
       constraints,
       options,
+      ...(optionsComma && { optionsComma: true as const }),
       span,
     };
   };

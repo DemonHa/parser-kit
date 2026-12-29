@@ -9690,6 +9690,45 @@
   },
   {
     "kind": "stmt",
+    "sql": "create table z(a as (1) null, b)",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "alter table t add d as (1) null",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create table z(a as (1) current_time, b)",
+    "3.55": {
+      "status": "check",
+      "message": "error in generated column \"a\"",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "check",
+      "message": "error in generated column \"a\"",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "create table z(b, a as 1)",
     "3.55": {
       "status": "rejected",
@@ -10721,6 +10760,90 @@
     "3.39": {
       "status": "accepted",
       "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create table z(a int), strict",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create table z(a int) , strict , strict",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create table z(a int),",
+    "3.55": {
+      "status": "rejected",
+      "message": "incomplete input",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "incomplete input",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create table z(a int),, strict",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \",\": syntax error",
+      "offset": 22,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \",\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create table z(a int), x",
+    "3.55": {
+      "status": "check",
+      "message": "unknown table option: x",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "check",
+      "message": "unknown table option: x",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create table z(a int), strict, without rowid",
+    "3.55": {
+      "status": "check",
+      "message": "PRIMARY KEY missing on table z",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "check",
+      "message": "PRIMARY KEY missing on table z",
+      "statements": 0
     }
   },
   {

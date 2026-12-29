@@ -12,6 +12,7 @@ export const PRINTER_CASES: readonly string[] = [
   "create table z(a)",
   "create table if not exists main.z(id integer primary key autoincrement, name text not null collate nocase, email text unique on conflict replace, created default current_timestamp)",
   "create temp table z(a int, b text) strict",
+  "create table z(a int), strict",
   "create temporary table z(a int primary key, b text) without rowid, strict",
   // Every column constraint.
   "create table z(a constraint pk primary key desc on conflict abort, b not null on conflict fail, c null, d unique, e check (e > 0), f collate rtrim)",

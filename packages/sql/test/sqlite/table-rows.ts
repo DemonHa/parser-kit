@@ -208,6 +208,9 @@ const HAND_ROWS: StmtRow[] = [
   chk("generated column", "alter table t add d as (1) as (2)", "generated: twice in ADD COLUMN"),
   no("create table z(a as (1) left, b)", "generated: a JOIN_KW word is no storage word"),
   no("create table z(a as (1) indexed, b)", "generated: INDEXED is no storage word"),
+  ok("create table z(a as (1) null, b)", "generated: NULL after it is a constraint, not a storage word"),
+  ok("alter table t add d as (1) null", "generated: NULL after it in ADD COLUMN"),
+  chk("generated column", "create table z(a as (1) current_time, b)", "generated: CURRENT_TIME is a storage word"),
   no("create table z(b, a as 1)", "generated: no parentheses"),
   stp(
     "rejected",
@@ -304,6 +307,12 @@ const HAND_ROWS: StmtRow[] = [
   chk("table option", "create table z(a primary key) without rowid, x", "option: no shape rule to replace it"),
   no("create table z(a int) without x y", "option: a bad token after"),
   ok("create table z(a int) strict;", "option: then a semicolon"),
+  ok("create table z(a int), strict", "option: a comma before the first"),
+  ok("create table z(a int) , strict , strict", "option: a comma before each"),
+  no("create table z(a int),", "option: a comma alone"),
+  no("create table z(a int),, strict", "option: two commas"),
+  chk("table option", "create table z(a int), x", "option: a comma before an unknown one"),
+  chk("without rowid key", "create table z(a int), strict, without rowid", "option: a comma, then a shape rule"),
   chk("table option", "create table z(a int) x; create table z2(b)", "option: unknown last before a semicolon"),
 
   // --- Shape rules (sqlite3EndTable), each with a trailing-syntax-error companion ---

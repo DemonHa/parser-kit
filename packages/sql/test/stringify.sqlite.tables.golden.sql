@@ -1,6 +1,9 @@
 -- create table z(a)
 CREATE TABLE z (a);
 
+-- create table z(a int), strict
+CREATE TABLE z (a int), STRICT;
+
 -- alter table t rename to z
 ALTER TABLE t RENAME TO z;
 
