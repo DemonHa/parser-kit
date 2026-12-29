@@ -6,9 +6,11 @@
 // character-set lists; run scripts/mysql-keywords.mjs after it moves). The same
 // run checks the printer against the servers: expressions evaluate alike,
 // statements digest alike, tables created from a statement and from its
-// printed form show alike, and a query and its printed form return the same
-// rows. The table checks work in a scratch database (`scratchDatabase` in
-// mysql-oracle.json) and the query checks in another (`queryDatabase`), which
+// printed form show alike, a query and its printed form return the same rows,
+// and a DML statement and its printed form leave the same tables (each run in
+// a transaction that is rolled back). The table checks work in a scratch
+// database (`scratchDatabase` in mysql-oracle.json) and the query and DML
+// checks in another (`queryDatabase`), which
 // each server's oracle user is granted when this script starts it;
 // bring-your-own servers need the grants.
 // The servers, their pinned images and their flags live in mysql-oracle.json,

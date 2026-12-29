@@ -1,8 +1,8 @@
 // The SQLite lexer (src/sqlite/lexer.ts), one describe per reader. Each case
 // marked `// probed` was prepared on SQLite 3.55.0 (the official WASM build)
 // and on 3.39.3 (sql.js 1.8.0), and the comment gives the engines' answer when
-// it isn't the obvious one. `lexer-engine.test.ts` holds `lexer-cases.ts` to
-// the 3.55 engine (SQLITE_ENGINE=1); L2's oracle turns the cases into rows.
+// it isn't the obvious one. The SQLite oracle sends `lexer-cases.ts` to both
+// engines as rows, and acceptance.test.ts holds the lexer to their answers.
 
 import { createInputStream, ParseError, type Token } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";

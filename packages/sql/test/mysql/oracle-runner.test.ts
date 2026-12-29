@@ -1,5 +1,5 @@
 // scripts/mysql-oracle.mjs's --snapshot-only-failure check, which decides
-// whether the mysql-oracle workflow regenerates and uploads the goldens: only
+// whether the sql-oracles workflow's mysql job regenerates and uploads the goldens: only
 // when every failure was a golden's snapshot mismatch. An evaluation, digest or
 // execution mismatch (the printer and the servers disagree) must never be
 // "fixed" by a regenerated golden. The script dispatches on argv and exits, so it is run.

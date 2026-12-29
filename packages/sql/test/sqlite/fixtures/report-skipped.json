@@ -1,0 +1,22 @@
+{
+  "numFailedTests": 0,
+  "testResults": [
+    {
+      "name": "packages/sql/test/sqlite/oracle.test.ts",
+      "status": "skipped",
+      "message": "",
+      "assertionResults": [
+        {
+          "title": "records each engine's answer for every corpus row",
+          "status": "skipped",
+          "failureMessages": []
+        },
+        {
+          "title": "defers every `invalid` SELECT to after the parse",
+          "status": "skipped",
+          "failureMessages": []
+        }
+      ]
+    }
+  ]
+}

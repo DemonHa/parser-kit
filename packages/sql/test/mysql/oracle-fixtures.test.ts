@@ -3,7 +3,14 @@
 import { describe, expect, it } from "vitest";
 import { createMysqlGrammar } from "../../src/mysql/grammar";
 import type { Query } from "../../src/mysql/select";
-import { classOfRefusal, fixturesOf, holdsPlaceholder, orderFixed, unrunnable } from "./oracle-fixtures";
+import {
+  classOfRefusal,
+  effectUnrunnable,
+  fixturesOf,
+  holdsPlaceholder,
+  orderFixed,
+  unrunnable,
+} from "./oracle-fixtures";
 
 const of = (text: string) => fixturesOf(createMysqlGrammar().statement.parse(text));
 const U = "CREATE TABLE u (b INT PRIMARY KEY)";
@@ -25,6 +32,20 @@ describe("the execution check's fixtures", () => {
   it("have no target for a query, which the execution check doesn't run", () => {
     expect(of("SELECT a FROM t")).toBeNull();
     expect(of("SELECT b FROM u")).toBeNull();
+  });
+
+  it("have no target for DML, which the execution check doesn't run", () => {
+    for (const text of [
+      "INSERT INTO t VALUES (1)",
+      "REPLACE INTO u SELECT 1",
+      "UPDATE t SET a = 1",
+      "DELETE FROM u",
+      "LOAD DATA INFILE 'f' INTO TABLE t",
+      "DO 1",
+      "CALL p()",
+    ]) {
+      expect(of(text), text).toBeNull();
+    }
   });
 });
 
@@ -76,5 +97,54 @@ describe("the result check's choices", () => {
     expect(orderFixed(q("SELECT a, b FROM t ORDER BY 1"))).toBe(false);
     expect(orderFixed(q("SELECT a FROM t UNION SELECT a FROM u ORDER BY 1"))).toBe(true);
     expect(orderFixed(q("SELECT a FROM t ORDER BY a"))).toBe(false);
+  });
+});
+
+const effect = (text: string) => effectUnrunnable(createMysqlGrammar().statement.parse(text), new Set(["rand"]));
+
+describe("the effect check's choices", () => {
+  it("runs INSERT, REPLACE, UPDATE and DELETE over the fixtures", () => {
+    for (const text of [
+      "INSERT INTO t (a, b, c) VALUES (100, 1, 'x')",
+      "REPLACE INTO t VALUES (1, 77, 'r')",
+      "INSERT INTO t SET a = 100 AS n ON DUPLICATE KEY UPDATE b = n.b",
+      "INSERT INTO t (a, b, c) SELECT a + 100, b, c FROM u",
+      "UPDATE t AS x SET x.b = 1 WHERE x.a > 1 ORDER BY a LIMIT 2",
+      "UPDATE t JOIN u ON t.a = u.a SET t.b = t.b + 1",
+      "WITH c (k) AS (SELECT a FROM u) UPDATE t, c SET t.b = 9 WHERE t.a = c.k",
+      "DELETE t.*, u FROM t JOIN u ON t.a = u.a",
+      "DELETE x FROM t AS x WHERE x.a = 1",
+      "DELETE FROM t ORDER BY a DESC LIMIT 1",
+    ]) {
+      expect(effect(text), text).toBeNull();
+    }
+  });
+
+  it("skips what has no effect to compare, or one it can't fix", () => {
+    expect(effect("LOAD DATA INFILE 'f' INTO TABLE t")).toBe("LOAD DATA");
+    expect(effect("DO 1")).toBe("DO");
+    expect(effect("CALL p()")).toBe("CALL");
+    // Tables the query database doesn't hold: the rows that probe syntax.
+    expect(effect("INSERT INTO status VALUES (1)")).toBe("a table other than t and u");
+    expect(effect("UPDATE t, oracle_query.u SET t.b = 1")).toBe("a table other than t and u");
+    expect(effect("DELETE FROM t WHERE a IN (SELECT a FROM v)")).toBe("a table other than t and u");
+    // A LIMIT keeps rows MySQL chooses unless the order is on the key.
+    expect(effect("UPDATE t SET b = 1 LIMIT 1")).toBe("LIMIT without an order on the key");
+    expect(effect("DELETE FROM t ORDER BY b LIMIT 1")).toBe("LIMIT without an order on the key");
+    // Which duplicate wins depends on the order a query gives its rows.
+    expect(effect("REPLACE INTO t SELECT a, b, c FROM u")).toBe("duplicates from an unordered query");
+    expect(effect("INSERT IGNORE INTO t SELECT a, b, c FROM u")).toBe("duplicates from an unordered query");
+    expect(effect("INSERT INTO t SELECT a, b, c FROM u ON DUPLICATE KEY UPDATE b = 1")).toBe(
+      "duplicates from an unordered query",
+    );
+    expect(effect("REPLACE INTO t SELECT a, b, c FROM u ORDER BY 1, 2, 3")).toBeNull();
+    // A query the result check can't fix, as a source.
+    expect(effect("INSERT INTO t (a) SELECT a + 100 FROM u LIMIT 1")).toBe("LIMIT without a fixed order");
+    // A multi-table UPDATE whose value reads another table: which joined row wins depends on join order.
+    expect(effect("UPDATE t JOIN u ON t.b = u.b SET t.c = u.c")).toBe("a multi-table value from another table");
+    expect(effect("UPDATE t, u SET t.c = c")).toBe("a multi-table value from another table");
+    // Variables, placeholders and volatile calls.
+    expect(effect("UPDATE t SET b = @x")).toBe("a variable or placeholder");
+    expect(effect("INSERT INTO t (a, b) VALUES (100, RAND())")).toBe("a volatile call");
   });
 });

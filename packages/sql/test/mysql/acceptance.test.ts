@@ -73,6 +73,8 @@ describe("the MySQL oracle corpus", () => {
       "sentinel: a placeholder is classed through PREPARE alone": { status: "accepted" },
       // The result check's fixtures exist and the query reads them (the result check also requires it to run).
       "sentinel: the result check reads the fixtures": { status: "accepted" },
+      // The effect check's statement runs over the fixtures (the effect check also requires it to run).
+      "sentinel: the effect check runs a statement over the fixtures": { status: "accepted" },
     };
     const sentinels = ORACLE_ROWS.filter((row) => row.note.startsWith("sentinel:"));
     expect(sentinels.map((row) => row.note).sort()).toEqual(Object.keys(expected).sort());

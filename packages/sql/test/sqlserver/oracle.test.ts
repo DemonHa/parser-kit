@@ -8,7 +8,7 @@
 // Skipped unless SQLSERVER_ORACLE_2022 and SQLSERVER_ORACLE_2019 hold the two
 // servers' URLs. Run it with `pnpm oracle:sqlserver`
 // (scripts/sqlserver-oracle.mjs), which starts the servers when they aren't
-// given and regenerates the goldens; CI's sqlserver-oracle workflow runs it
+// given and regenerates the goldens; CI's sql-oracles workflow's sqlserver job runs it
 // without -u, so a server answer that moved fails there. acceptance.test.ts
 // holds the corpus to the goldens without a server.
 //

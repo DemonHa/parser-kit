@@ -38,7 +38,7 @@ export const TABLE_PRINTER_CASES: readonly string[] = [
 
 /** Malformed statements for the diagnostics golden: the errors each part of the grammar reports. */
 export const MALFORMED_STATEMENTS: readonly string[] = [
-  "INSERT INTO t VALUES (1)",
+  "INSERT INTO t VALUES (1) AS n ()",
   "CREATE VIEW v AS SELECT 1",
   "CREATE TABLE t ()",
   "CREATE TABLE t (a INT,)",

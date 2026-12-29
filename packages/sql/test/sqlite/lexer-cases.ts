@@ -1,13 +1,15 @@
 // SQLite sources the lexer differential runs against the published
-// @parser-kit/core (`lexer-reference.test.ts`), and that `lexer-engine.test.ts`
-// sends to SQLite 3.55 (SQLITE_ENGINE=1): the forms `lexer.test.ts` covers,
-// valid and not. L2 turns them into oracle rows.
+// @parser-kit/core (`lexer-reference.test.ts`), and that the SQLite oracle
+// sends to SQLite 3.55 and 3.39 as `lex` rows (oracle-corpus.ts): the forms
+// `lexer.test.ts` covers, valid and not. acceptance.test.ts holds the lexer to
+// the engines' pinned answers; adding a case needs `pnpm oracle:sqlite --update`.
 //
-// Each case is a whole statement, sent as written. The engine reports the
-// first error, so an invalid case is valid SQL up to its bad token, and a
-// separator case (`1_`) puts the number where a term goes: the engine refuses
-// those from the grammar (`sqlite3DequoteNumber`), not the tokenizer, and the
-// lexer leaves them to `separatorError`.
+// A case may hold several statements: the engines read them one by one, and
+// the answer is the first that fails (L1's engine test read only the first).
+// The engine reports the first error, so an invalid case is valid SQL up to
+// its bad token, and a separator case (`1_`) puts the number where a term
+// goes: the engine refuses those from the grammar (`sqlite3DequoteNumber`),
+// not the tokenizer, and the lexer leaves them to `separatorError`.
 // `LEXER_ONLY` holds the cases that can't be sent: NUL (the C API stops there).
 
 export const LEXER_CASES: string[] = [
