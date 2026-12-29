@@ -608,8 +608,8 @@ describe("the script lexers: GO lines", () => {
     expect(script("select [a\nGO\nb]")).toEqual(["ident select", "qident a\nGO\nb"]);
     expect(script('select "a\nGO\nb"')).toEqual(["ident select", "qident a\nGO\nb"]);
     expect(script("/*\nGO\n*/")).toEqual(["comment \nGO\n"]);
-    // The lexer nests; sqlcmd's non-nesting GO scan is the script splitter's (script.ts).
-    // oracle: go: sqlcmd's comment scan doesn't nest
+    // The lexer nests; sqlcmd's non-nesting GO scan is the script splitter's (script.ts,
+    // script.test.ts).
     expect(script("/* /* */\nGO\n*/")).toEqual(["comment  /* */\nGO\n"]);
   });
 

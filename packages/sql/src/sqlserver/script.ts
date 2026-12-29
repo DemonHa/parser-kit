@@ -252,7 +252,6 @@ export class ScriptStream implements TokenStream<SqlserverTokenType> {
   private batch: object = {};
   private tokens: TokenStream<SqlserverTokenType> | null = null;
   private last: Tok | null = null;
-  private finished = false;
 
   constructor(
     readonly text: string,
@@ -279,7 +278,6 @@ export class ScriptStream implements TokenStream<SqlserverTokenType> {
       this.slice = null;
     }
     if (this.slice === null) {
-      this.finished = true;
       this.tokens = null;
       return;
     }
@@ -335,11 +333,6 @@ export class ScriptStream implements TokenStream<SqlserverTokenType> {
     return error;
   }
 
-  /** Whether the stream has no batch left. */
-  get done(): boolean {
-    return this.finished || this.split === null;
-  }
-
   /** The current batch's place in the script. */
   get current(): Slice | null {
     return this.slice;
@@ -349,7 +342,6 @@ export class ScriptStream implements TokenStream<SqlserverTokenType> {
   advance(): GoLine | null {
     const slice = this.slice;
     if (slice === null || this.split === null) {
-      this.finished = true;
       this.tokens = null;
       return null;
     }
@@ -414,7 +406,7 @@ const readAll = (input: InputStream): string => {
 };
 
 // The stream a script parse is reading, for the script root (set by the
-// lexer's `tokenize`, inside one parse; the entry functions clear it).
+// lexer's `tokenize`, inside one parse; `withScript` puts the outer value back after it).
 let active: ScriptStream | null = null;
 
 /** The stream of the script parse that is running. */

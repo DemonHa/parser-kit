@@ -1,5 +1,5 @@
-// SQL Server's `format`: text to text. The script is parsed as `parseScript`
-// parses it and printed as the printer's `script` prints it, and its comments
+// SQL Server's `format`: text to text. The script is parsed as the grammar's `script`
+// root parses it and printed as the printer's `script` prints it, and its comments
 // are put back by span, as PostgreSQL's `format` does, with the batch as the
 // unit: no comment crosses a GO line, so each batch sends the comments it sent.
 //
@@ -40,7 +40,7 @@ interface Unit {
 }
 
 /**
- * Formats a SQL Server script: parses it as `parseScript` does (under `modes`,
+ * Formats a SQL Server script: parses it as the grammar's `script` root does (under `modes`,
  * the starting QUOTED_IDENTIFIER setting) and prints it as the printer's
  * `script` does, keeping its comments (see above for where they go). Throws
  * the first `ParseError`.

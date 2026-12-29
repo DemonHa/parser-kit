@@ -479,8 +479,9 @@ export interface SqlserverGrammar {
   statements: Grammar<Stmt[], SqlserverTokenType>;
   /**
    * A script: `GO`-separated batches, as sqlcmd splits them, each read as
-   * `statements` reads its text (script.ts). Parse and diagnose it through
-   * `parseScript` / `diagnoseScript` (script.ts's `withScript`).
+   * `statements` reads its text (script.ts). Its `parse` and `diagnose`
+   * (`parseScript` / `diagnoseScript` once the dialect ships) run inside
+   * script.ts's `withScript`, which scopes the stream slot to one parse.
    */
   script: Grammar<Batch<Stmt>[], SqlserverTokenType>;
 }
