@@ -11,8 +11,11 @@ import { describe, expect, it } from "vitest";
 import { render } from "../../../../scripts/mysql-keywords.mjs";
 import { createMysqlGrammar } from "../../src/mysql/grammar";
 import { createMysqlLexer, type MysqlTokenType } from "../../src/mysql/lexer";
+import { lexFlags } from "../../src/mysql/modes";
+import { createMysqlScript } from "../../src/mysql/script";
 import { CHARSETS, KEYWORDS_80, KEYWORDS_84 } from "../../src/mysql/server-lists";
-import type { GoldenEntry, ServerLists } from "./oracle.test";
+import { splitScript } from "../../src/mysql/split";
+import type { Answer, GoldenEntry, ServerLists } from "./oracle.test";
 import {
   type ExprRow,
   kindOf,
@@ -28,9 +31,29 @@ import {
   sentText,
   sourceText,
 } from "./oracle-corpus";
+import {
+  DUMP_FILES,
+  dumpKey,
+  hashed,
+  modeNames,
+  modesOfRow,
+  ourSplit,
+  runsAlone,
+  type ScriptEntry,
+  scriptRowKey,
+  unsafeCommands,
+} from "./script-oracle";
+import { SCRIPT_ROWS } from "./script-rows";
 
 const read = (name: string) => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8"));
-const GOLDEN: GoldenEntry[] = read("./acceptance.golden.json");
+const ALL_GOLDEN: (GoldenEntry | ScriptEntry)[] = read("./acceptance.golden.json");
+const GOLDEN = ALL_GOLDEN.filter((entry): entry is GoldenEntry => entry.kind !== "script");
+const SCRIPT_GOLDEN = new Map(
+  ALL_GOLDEN.filter((entry): entry is ScriptEntry => entry.kind === "script").map((entry) => [
+    rowKey("script", entry.sql, entry.modes),
+    entry,
+  ]),
+);
 const LISTS: { v84: ServerLists; v80: ServerLists } = read("./server-lists.golden.json");
 const REGENERATE = "regenerate the golden with `pnpm oracle:mysql`";
 
@@ -227,7 +250,7 @@ describe("the MySQL oracle corpus", () => {
   });
 
   it("is what every `// oracle: <note>` pointer in the tests names", () => {
-    const notes = new Set(ORACLE_ROWS.map((row) => row.note));
+    const notes = new Set([...ORACLE_ROWS, ...SCRIPT_ROWS].map((row) => row.note));
     const dir = new URL("./", import.meta.url);
     for (const file of readdirSync(dir).filter((name) => name.endsWith(".test.ts"))) {
       const text = readFileSync(new URL(file, dir), "utf8");
@@ -260,5 +283,108 @@ describe("the server lists", () => {
   it("are what scripts/mysql-keywords.mjs writes from the golden", () => {
     const committed = readFileSync(new URL("../../src/mysql/server-lists.ts", import.meta.url), "utf8");
     expect(committed, "run `node scripts/mysql-keywords.mjs`").toBe(render(LISTS));
+  });
+});
+
+const scriptEntryOf = (key: string, what: string): ScriptEntry => {
+  const entry = SCRIPT_GOLDEN.get(key);
+  if (entry === undefined) throw new Error(`No golden entry for ${what}: ${REGENERATE}`);
+  return entry;
+};
+const accepted = (answer: Answer | undefined) => answer?.status === "accepted" || answer?.status === "invalid";
+
+describe("the MySQL script rows", () => {
+  it("has well-formed rows: unique keys and notes, safe commands, one lexing flag per mode", () => {
+    const keys = SCRIPT_ROWS.map(scriptRowKey);
+    expect(new Set(keys).size).toBe(keys.length);
+    const notes = [...ORACLE_ROWS, ...SCRIPT_ROWS].map((row) => row.note);
+    expect(new Set(notes).size).toBe(notes.length);
+    for (const row of SCRIPT_ROWS) {
+      expect(unsafeCommands(row.script), row.note).toEqual([]);
+      for (const mode of modesOfRow(row)) modeNames(mode);
+    }
+  });
+
+  it("runs every sql_mode-setting, stateful or end-of-input script row alone", () => {
+    expect(runsAlone("SET sql_mode = 'ANSI_QUOTES';\n", "DEFAULT")).toBeDefined();
+    expect(runsAlone("SET @@session.SQL_MODE = '';\n", "DEFAULT")).toBeDefined();
+    for (const command of ["\\x", "\\C utf8mb4", "\\W", "quit", "exit", "\\q"]) {
+      expect(runsAlone(`DO 1;\n${command}\nDO 2;\n`, "DEFAULT"), command).toBeDefined();
+    }
+    expect(runsAlone("DO 1;\nDO 2", "DEFAULT")).toBeDefined();
+    expect(runsAlone("DO 'a\n", "DEFAULT")).toBeDefined();
+    expect(runsAlone("DO 1;\n", "DEFAULT")).toBeUndefined();
+  });
+
+  it("has a golden entry for each row and dump, and no other", () => {
+    const keys = new Set([...SCRIPT_ROWS.map(scriptRowKey), ...DUMP_FILES.map(dumpKey)]);
+    for (const row of SCRIPT_ROWS) scriptEntryOf(scriptRowKey(row), row.note);
+    for (const file of DUMP_FILES) scriptEntryOf(dumpKey(file), file);
+    for (const [key, entry] of SCRIPT_GOLDEN) {
+      expect(keys.has(key), `${JSON.stringify(entry.sql.slice(0, 80))} has no row: ${REGENERATE}`).toBe(true);
+    }
+  });
+
+  it("splits each row as the 8.4 client does (and 8.0, but where a row says why not)", () => {
+    for (const row of SCRIPT_ROWS) {
+      const entry = scriptEntryOf(scriptRowKey(row), row.note);
+      for (const mode of modesOfRow(row)) {
+        const ours = ourSplit(row.script, mode);
+        expect(ours, `${row.note} under ${mode}: 8.4's client`).toEqual(entry.v84[mode]!.split);
+        if (row.v80Split === undefined)
+          expect(ours, `${row.note} under ${mode}: 8.0's client`).toEqual(entry.v80[mode]!.split);
+        else
+          expect(entry.v80[mode]!.split, `${row.note}: v80Split, but 8.0 splits alike`).not.toEqual(
+            entry.v84[mode]!.split,
+          );
+      }
+    }
+  });
+
+  it("reports the client's own errors where the clients do", () => {
+    for (const row of SCRIPT_ROWS) {
+      const entry = scriptEntryOf(scriptRowKey(row), row.note);
+      for (const mode of modesOfRow(row)) {
+        const ours = splitScript(row.script, lexFlags(modeNames(mode)).noBackslashEscapes).pieces.flatMap((piece) =>
+          piece.kind === "error"
+            ? [`line ${row.script.slice(0, piece.start).split("\n").length}: ${piece.message}`]
+            : [],
+        );
+        expect(ours, `${row.note} under ${mode}`).toEqual(entry.v84[mode]!.clientErrors);
+        expect(entry.v80[mode]!.clientErrors, `${row.note} under ${mode}: 8.0`).toEqual(entry.v84[mode]!.clientErrors);
+      }
+    }
+  });
+
+  it("parses a row exactly when the client and either server take every query", () => {
+    for (const row of SCRIPT_ROWS) {
+      const entry = scriptEntryOf(scriptRowKey(row), row.note);
+      for (const mode of modesOfRow(row)) {
+        const { v84, v80 } = { v84: entry.v84[mode]!, v80: entry.v80[mode]! };
+        const servers = v84.segments.every((answers, i) =>
+          answers.every((answer, j) => accepted(answer) || accepted(v80.segments[i]?.[j])),
+        );
+        const expected = v84.clientErrors.length === 0 && servers;
+        let parses = true;
+        try {
+          createMysqlScript(modeNames(mode)).parseScript(row.script);
+        } catch {
+          parses = false;
+        }
+        if (row.lax === undefined) expect(parses, `${row.note} under ${mode}`).toBe(expected);
+      }
+    }
+  });
+
+  it("splits each dump as its own server's client does", () => {
+    for (const file of DUMP_FILES) {
+      const entry = scriptEntryOf(dumpKey(file), file);
+      const text = readFileSync(new URL(`./dumps/${file}`, import.meta.url), "utf8");
+      const answer = (file.endsWith("-84.sql") ? entry.v84 : entry.v80).DEFAULT!;
+      expect(ourSplit(text, "DEFAULT").map(hashed), file).toEqual(answer.split);
+      expect(answer.clientErrors, file).toEqual([]);
+      // Every query the dump holds is one both servers take: what we refuse is stored programs (M10).
+      for (const answers of answer.segments) for (const a of answers) expect(accepted(a), file).toBe(true);
+    }
   });
 });

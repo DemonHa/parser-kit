@@ -111,7 +111,8 @@ export const modeFlags = (mode: string) => lexFlags(modesOfString(mode));
 export const modeKeyOf = (mode: string) => modeKey(modesOfString(mode));
 
 /** The key a row's golden entry is matched by. */
-export const rowKey = (kind: RowKind, sql: string, modes: string[]): string => JSON.stringify([kind, sql, modes]);
+export const rowKey = (kind: RowKind | "script", sql: string, modes: string[]): string =>
+  JSON.stringify([kind, sql, modes]);
 
 const tokens = (...list: string[]) => ({ tokens: list });
 

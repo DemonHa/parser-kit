@@ -75,6 +75,22 @@ import {
   withPassword,
 } from "./oracle-fixtures";
 import { query } from "./query-arbitraries";
+import {
+  clientSplits,
+  containerRunning,
+  DUMP_FILES,
+  DUMP_SCHEMAS,
+  generateDump,
+  hashed,
+  modeNames,
+  modesOfRow,
+  type ScriptAnswer,
+  type ScriptEntry,
+  scriptRowKey,
+  segmentAnswers,
+  unsafeCommands,
+} from "./script-oracle";
+import { SCRIPT_ROWS } from "./script-rows";
 import { session } from "./session-arbitraries";
 import { createTable } from "./table-arbitraries";
 
@@ -109,12 +125,15 @@ export interface GoldenEntry {
  */
 const RECORDED = new Map<string, GoldenEntry>();
 const committedGolden = (() => {
-  let map: Map<string, GoldenEntry> | undefined;
+  let map: Map<string, GoldenEntry | ScriptEntry> | undefined;
   return () => {
     map ??= new Map(
-      (JSON.parse(readFileSync(new URL("./acceptance.golden.json", import.meta.url), "utf8")) as GoldenEntry[]).map(
-        (entry) => [rowKey(entry.kind, entry.sql, entry.modes), entry],
-      ),
+      (
+        JSON.parse(readFileSync(new URL("./acceptance.golden.json", import.meta.url), "utf8")) as (
+          | GoldenEntry
+          | ScriptEntry
+        )[]
+      ).map((entry) => [rowKey(entry.kind, entry.sql, entry.modes), entry]),
     );
     return map;
   };
@@ -122,7 +141,7 @@ const committedGolden = (() => {
 /** A row's answer from one server under one of its modes: this run's, else the golden's. */
 export const answerOf = (row: OracleRow, version: "8.4" | "8.0", mode: string): Answer | undefined => {
   const key = rowKey(kindOf(row), sentText(row), modesOf(row));
-  const entry = RECORDED.get(key) ?? committedGolden().get(key);
+  const entry = (RECORDED.get(key) ?? committedGolden().get(key)) as GoldenEntry | undefined;
   return (version === "8.4" ? entry?.v84 : entry?.v80)?.[mode];
 };
 
@@ -147,7 +166,7 @@ const assertNoDefinerPrivilege = async (
 };
 
 describe.skipIf(!enabled)("the MySQL server oracle", () => {
-  it("records each server's answer for every corpus row", { timeout: 600_000 }, async () => {
+  it("records each server's answer for every corpus row", { timeout: 1_200_000 }, async () => {
     const { default: mysql } = await import("mysql2/promise");
     // Throwaway local servers with a fixed password: fetching the server's key
     // for caching_sha2_password over plain TCP is acceptable here.
@@ -215,7 +234,7 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
       };
 
       const seen = new Set<string>();
-      const golden: GoldenEntry[] = [];
+      const golden: (GoldenEntry | ScriptEntry)[] = [];
       for (const row of ORACLE_ROWS) {
         const modes = modesOf(row);
         const kind = kindOf(row);
@@ -230,6 +249,84 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
         }
         golden.push(entry);
         RECORDED.set(key, entry);
+      }
+
+      // --- script rows and dumps (script-oracle.ts) ---
+      // Each server's own client splits the script rows, and its own mysqldump dumps the scripted schemas;
+      // both need the oracle's containers. Without them (servers started another way) these are skipped
+      // and the committed entries and dumps kept.
+      const containers = servers.map((server) => server.container);
+      const dumps = new Map<string, string>();
+      if (!containers.every(containerRunning)) {
+        console.warn(
+          `The script rows' client checks and the mysqldump fixtures need the oracle's containers (${containers.join(", ")}): skipped, and their committed golden entries and dumps kept.`,
+        );
+        for (const entry of committedGolden().values()) if (entry.kind === "script") golden.push(entry);
+      } else {
+        for (const row of SCRIPT_ROWS) {
+          expect(unsafeCommands(row.script), `${row.note}: client commands a row may not hold`).toEqual([]);
+        }
+        // An account with no privileges and no password runs the clients, so a row can change nothing.
+        for (const connection of connections) await connection.query("CREATE USER IF NOT EXISTS oracle_split@'%'");
+        try {
+          for (const schema of DUMP_SCHEMAS) {
+            const text = readFileSync(new URL(`./dumps/schemas/${schema}.sql`, import.meta.url), "utf8");
+            dumps.set(`${schema}-84.sql`, generateDump(containers[0]!, text));
+            dumps.set(`${schema}-80.sql`, generateDump(containers[1]!, text));
+          }
+          const asks = connections.map((connection) => (sql: string, mode: string) => ask(connection, sql, mode));
+          const parserFor = (mode: string) => {
+            const grammar = createMysqlGrammar(modeNames(mode));
+            return (query: string) => grammar.statements.parse(query);
+          };
+          const split = new Map<string, { split: string[]; clientErrors: string[] }>();
+          for (const mode of new Set(SCRIPT_ROWS.flatMap(modesOfRow))) {
+            const rows = SCRIPT_ROWS.filter((row) => modesOfRow(row).includes(mode));
+            const sqlMode = mode === "DEFAULT" ? config.defaultMode : mode;
+            for (const [v, container] of containers.entries()) {
+              const answers = clientSplits(
+                container,
+                rows.map((row) => row.script),
+                mode,
+                sqlMode,
+              );
+              rows.forEach((row, i) => split.set(`${v} ${mode} ${scriptRowKey(row)}`, answers[i]!));
+            }
+          }
+          for (const row of SCRIPT_ROWS) {
+            const key = scriptRowKey(row);
+            if (seen.has(key)) throw new Error(`Two script rows share ${key}`);
+            seen.add(key);
+            const entry: ScriptEntry = { kind: "script", sql: row.script, modes: modesOfRow(row), v84: {}, v80: {} };
+            for (const mode of entry.modes) {
+              for (const [v, side] of (["v84", "v80"] as const).entries()) {
+                const segments = await segmentAnswers(
+                  row.script,
+                  mode,
+                  asks[v]!,
+                  parserFor(mode),
+                  row.wholeSegment !== undefined,
+                );
+                entry[side][mode] = { ...split.get(`${v} ${mode} ${key}`)!, segments } satisfies ScriptAnswer;
+              }
+            }
+            golden.push(entry);
+          }
+          for (const file of DUMP_FILES) {
+            const v = file.endsWith("-84.sql") ? 0 : 1;
+            const text = dumps.get(file)!;
+            const [answer] = clientSplits(containers[v]!, [text], "DEFAULT", config.defaultMode);
+            const entry: ScriptEntry = { kind: "script", sql: `dump:${file}`, modes: ["DEFAULT"], v84: {}, v80: {} };
+            entry[v === 0 ? "v84" : "v80"].DEFAULT = {
+              split: answer!.split.map(hashed),
+              clientErrors: answer!.clientErrors,
+              segments: await segmentAnswers(text, "DEFAULT", asks[v]!, parserFor("DEFAULT"), false),
+            };
+            golden.push(entry);
+          }
+        } finally {
+          for (const connection of connections) await connection.query("DROP USER IF EXISTS oracle_split@'%'");
+        }
       }
 
       const lists = async (connection: (typeof connections)[number]): Promise<ServerLists> => {
@@ -247,6 +344,7 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
       expect(v80.charsets, "the two servers' character sets").toEqual(v84.charsets);
 
       await expect(`${JSON.stringify(golden, null, 2)}\n`).toMatchFileSnapshot("./acceptance.golden.json");
+      for (const [file, text] of dumps) await expect(text).toMatchFileSnapshot(`./dumps/${file}`);
       await expect(`${JSON.stringify({ v84, v80 }, null, 2)}\n`).toMatchFileSnapshot("./server-lists.golden.json");
     } finally {
       await Promise.all(connections.map((connection) => connection.end()));
