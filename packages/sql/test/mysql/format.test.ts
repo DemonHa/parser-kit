@@ -61,6 +61,10 @@ const problem = (set: ModeSetName, text: string, options: object): string | unde
   return undefined;
 };
 
+/** `list` in `count` slices, so each test takes one and stays well inside the timeout on a slow runner. */
+const slices = <T>(list: readonly T[], count: number): T[][] =>
+  Array.from({ length: count }, (_, i) => list.filter((_, j) => j % count === i));
+
 describe("mysql format over the print corpora", () => {
   for (const set of Object.keys(MODE_SETS) as ModeSetName[]) {
     const { scripts, dropped } = sourcesOf(set);
@@ -69,18 +73,21 @@ describe("mysql format over the print corpora", () => {
       expect(scripts.length).toBeGreaterThan(300);
     });
     for (const options of LAYOUTS) {
-      it(`keeps the script and its comments, and is idempotent (${set}, ${JSON.stringify(options)})`, () => {
-        expect(scripts.flatMap((text) => problem(set, text, options) ?? [])).toEqual([]);
+      slices(scripts, 3).forEach((part, i) => {
+        it(`keeps the script and its comments, and is idempotent (${set}, ${JSON.stringify(options)}, part ${i + 1})`, () => {
+          expect(part.flatMap((text) => problem(set, text, options) ?? [])).toEqual([]);
+        });
       });
     }
-    it(`does the same with a comment before every token (${set})`, () => {
-      const d = mysqlStatements(MODE_SETS[set]);
-      // A comment can change what MySQL reads (`MAX /* c */ (` calls a stored function, a comment before `@'%'`
-      // makes it a user variable): those pairs are left out, and the rest must be most of them.
-      const all = commentedPairs(d, scripts);
-      const pairs = all.filter((pair) => sameTrees(d, [pair]).length === 0);
-      expect(pairs.length).toBeGreaterThan(scripts.length * 0.85);
-      expect(pairs.flatMap(({ text }) => problem(set, text, LAYOUTS[1]) ?? [])).toEqual([]);
+    slices(scripts, 6).forEach((part, i) => {
+      it(`does the same with a comment before every token (${set}, part ${i + 1})`, () => {
+        const d = mysqlStatements(MODE_SETS[set]);
+        // A comment can change what MySQL reads (`MAX /* c */ (` calls a stored function, a comment before `@'%'`
+        // makes it a user variable): those pairs are left out, and the rest must be most of them.
+        const pairs = commentedPairs(d, part).filter((pair) => sameTrees(d, [pair]).length === 0);
+        expect(pairs.length).toBeGreaterThan(part.length * 0.85);
+        expect(pairs.flatMap(({ text }) => problem(set, text, LAYOUTS[1]) ?? [])).toEqual([]);
+      });
     });
   }
 });

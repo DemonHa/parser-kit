@@ -28,38 +28,40 @@ import { STATEMENTS } from "./tables-corpus";
 const LAYOUTS = [{}, { width: 60 }, { width: 1, indent: "\t" }] as const;
 const strip = (items: ScriptItem[]) => stripSpans(items);
 
-/** The corpus sources joined into one script, terminators and commands rotating. */
-const joined = (set: ModeSetName): string => {
+/** The corpus sources in `count` scripts, terminators and commands rotating; one test takes each. */
+const joined = (set: ModeSetName, count: number): string[] => {
   const script = createMysqlScript(MODE_SETS[set]);
   const sources = [...new Set([STATEMENTS, QUERIES, DML, SESSION, DDL, ACCOUNTS].flatMap((list) => list[set]))];
-  return sources
-    .map((source, i) => {
-      for (const text of [
-        [`${source};`, `${source}\\g`, `${source}\\G`, `DELIMITER //\n${source}//\nDELIMITER ;`][i % 4]!,
-        `DELIMITER ;;\n${source};;\nDELIMITER ;`,
-      ]) {
-        try {
-          script.parseScript(text);
-          return text;
-        } catch {}
-      }
-      return "";
-    })
-    .join("\n");
+  const texts = sources.map((source, i) => {
+    for (const text of [
+      [`${source};`, `${source}\\g`, `${source}\\G`, `DELIMITER //\n${source}//\nDELIMITER ;`][i % 4]!,
+      `DELIMITER ;;\n${source};;\nDELIMITER ;`,
+    ]) {
+      try {
+        script.parseScript(text);
+        return text;
+      } catch {}
+    }
+    return "";
+  });
+  return Array.from({ length: count }, (_, i) => texts.filter((_, j) => j % count === i).join("\n"));
 };
 
 describe("mysql stringifyScript", () => {
   for (const set of Object.keys(MODE_SETS) as ModeSetName[]) {
-    // One test per layout, so each stays well inside the default timeout on Node 18.
+    // One test per layout and part, so each stays well inside the timeout on a slow runner.
+    const parts = joined(set, 4);
     for (const options of LAYOUTS) {
-      it(`prints the corpora's scripts back to the same items (${set}, ${JSON.stringify(options)})`, () => {
-        const script = createMysqlScript(MODE_SETS[set]);
-        const printer = createMysqlPrinter(MODE_SETS[set]);
-        const items = script.parseScript(joined(set));
-        expect(items.length).toBeGreaterThan(600);
-        const printed = printer.stringifyScript(items, options);
-        expect(strip(script.parseScript(printed))).toEqual(strip(items));
-        expect(printer.stringifyScript(script.parseScript(printed), options)).toBe(printed);
+      parts.forEach((part, i) => {
+        it(`prints the corpora's scripts back to the same items (${set}, ${JSON.stringify(options)}, part ${i + 1})`, () => {
+          const script = createMysqlScript(MODE_SETS[set]);
+          const printer = createMysqlPrinter(MODE_SETS[set]);
+          const items = script.parseScript(part);
+          expect(items.length).toBeGreaterThan(150);
+          const printed = printer.stringifyScript(items, options);
+          expect(strip(script.parseScript(printed))).toEqual(strip(items));
+          expect(printer.stringifyScript(script.parseScript(printed), options)).toBe(printed);
+        });
       });
     }
   }
