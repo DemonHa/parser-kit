@@ -73817,6 +73817,139 @@
   },
   {
     "kind": "stmt",
+    "sql": "SET transaction.x = 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1193
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1193
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SET GLOBAL transaction.x = 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1193
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1193
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SET @a = 1, transaction.x = 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1193
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1193
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SET charset.x = 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1193
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1193
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SET names.x = 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1193
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1193
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SET @a = 1, names.x = 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1193
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1193
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SET password.x = 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1193
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1193
+      }
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "SET transaction := 1",
     "modes": [
       "DEFAULT"

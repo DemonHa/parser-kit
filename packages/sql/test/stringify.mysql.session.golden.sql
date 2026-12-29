@@ -244,6 +244,27 @@ SET @a = 1, `password` = 2;
 -- SET transaction = 1
 SET `transaction` = 1;
 
+-- SET transaction.x = 1
+SET `transaction`.`x` = 1;
+
+-- SET GLOBAL transaction.x = 1
+SET GLOBAL `transaction`.`x` = 1;
+
+-- SET @a = 1, transaction.x = 1
+SET @a = 1, `transaction`.`x` = 1;
+
+-- SET charset.x = 1
+SET `charset`.`x` = 1;
+
+-- SET names.x = 1
+SET `names`.`x` = 1;
+
+-- SET @a = 1, names.x = 1
+SET @a = 1, `names`.`x` = 1;
+
+-- SET password.x = 1
+SET `password`.`x` = 1;
+
 -- SET transaction := 1
 SET `transaction` := 1;
 

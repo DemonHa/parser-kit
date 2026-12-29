@@ -70,9 +70,10 @@ internals and grammar-authoring gotchas.
     `statements` (`;`-separated, recovering at each `;`) roots (`ast.ts`, the
     export list, comes with the exports), which dispatch on a statement's
     first word (a statement's WITH is read once, then UPDATE, DELETE or the
-    query takes it; `STATEMENT_WORDS` lists the words). `FUNCTION_SYMBOLS` lists the function words MySQL's lexer
-    reads as a function token, never a name, when `(` touches them (or follows
-    whitespace alone under IGNORE_SPACE): `CALL count()` and `INSERT INTO
+    query takes it; `STATEMENT_WORDS` lists the words). `FUNCTION_SYMBOLS`
+    lists the function words MySQL's lexer reads as a function token, never
+    a name, when `(` touches them (or follows whitespace alone under
+    IGNORE_SPACE): `CALL count()` and `INSERT INTO
     now(a) …` are syntax errors, while a comment, a space (without
     IGNORE_SPACE) or a dot before the word makes it a name. Its expression rules follow
     `sql_yacc.yy`'s layers, so constructs appear only where the server allows
@@ -196,8 +197,8 @@ internals and grammar-authoring gotchas.
   errno); the digest refuses any `?`, so a text with a placeholder is classed
   by PREPARE alone, in the query database, where 1295 (a statement PREPARE
   parsed but can't prepare, as SHOW WARNINGS) is `invalid` too: PREPARE
-  reports a syntax error first. After a digest refusal, 1295 throws. It also checks the printer against
-  the servers: expressions evaluate alike; statements digest alike (after a
+  reports a syntax error first. After a digest refusal, 1295 throws. It also
+  checks the printer against the servers: expressions evaluate alike; statements digest alike (after a
   declared normalisation of the spellings the printer folds:
   `digest-normalise.ts`, held to cases by `digest-normalise.test.ts` without a
   server); tables created from a statement and from its printed form show

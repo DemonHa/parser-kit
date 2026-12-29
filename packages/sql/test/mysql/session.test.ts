@@ -77,6 +77,20 @@ describe("SET", () => {
     fails("SET @a = 1, TRANSACTION READ ONLY", /Expected "=" or ":=" but found "read"/);
   });
 
+  it("reads a word that leads another SET form as a variable's first part when a dot follows", () => {
+    // oracle: check: set: TRANSACTION as a first part (1193)
+    expect(tree("SET transaction.x = 1")).toEqual({ kind: "set", items: [assign(sys(["transaction", "x"]), n("1"))] });
+    expect(tree("SET GLOBAL transaction.x = 1")).toMatchObject({
+      items: [{ target: sys(["transaction", "x"], { scope: "global" }) }],
+    });
+    // oracle: check: set: NAMES as a first part (1193)
+    expect(tree("SET names.x = 1, @a = 1, names.y = 2")).toMatchObject({
+      items: [{ target: sys(["names", "x"]) }, {}, { target: sys(["names", "y"]) }],
+    });
+    expect(tree("SET charset.x = 1")).toMatchObject({ items: [{ target: sys(["charset", "x"]) }] });
+    expect(tree("SET password.x = 1")).toMatchObject({ items: [{ target: sys(["password", "x"]) }] });
+  });
+
   it("tells CHARSET the variable from CHARSET the item, and refuses CHARACTER alone", () => {
     // oracle: check: set: CHARSET as a variable (1193)
     expect(tree("SET charset = 1")).toEqual({ kind: "set", items: [assign(sys(["charset"]), n("1"))] });

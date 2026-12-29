@@ -440,6 +440,8 @@ export const sessionRules = (base: SessionBase): SessionRules => {
     return true;
   };
   const isAssign = (tok: Tok | null) => isOp(tok, "=", ":=");
+  /** Whether the token after a word makes the word a variable (`= 1`, `:= 1`, or `.x`, a first part). */
+  const variableNext = (tok: Tok | null) => isAssign(tok) || punc(tok, ".");
 
   /** A whole number under 2^64, as written. */
   const whole = (ctx: Ctx, what: string): string => {
@@ -479,10 +481,10 @@ export const sessionRules = (base: SessionBase): SessionRules => {
   /** Whether a scope word leads here: one followed by `.` is a variable's first part (`SET persist.x`). */
   const scopeHere = (ctx: Ctx): boolean => word(ctx.peek(), ...SYSVAR_SCOPES) && !punc(ctx.peekAhead(1), ".");
 
-  /** Whether `[scope] TRANSACTION` (not a variable named transaction) starts at the cursor. */
+  /** Whether `[scope] TRANSACTION` (not a variable named or starting with transaction) starts at the cursor. */
   const startsSetTransaction = (ctx: Ctx): boolean => {
     const scoped = scopeHere(ctx) ? 1 : 0;
-    return word(ctx.peekAhead(scoped), "transaction") && !isAssign(ctx.peekAhead(scoped + 1));
+    return word(ctx.peekAhead(scoped), "transaction") && !variableNext(ctx.peekAhead(scoped + 1));
   };
 
   const readSetTransaction = (ctx: Ctx, start: Span["start"]): SetTransaction => {
@@ -552,7 +554,7 @@ export const sessionRules = (base: SessionBase): SessionRules => {
   const setItem = (ctx: Ctx, first: boolean): SetItem => {
     const start = ctx.position();
     const tok = ctx.peek();
-    if (word(tok, "names") && !isAssign(ctx.peekAhead(1))) {
+    if (word(tok, "names") && !variableNext(ctx.peekAhead(1))) {
       ctx.next();
       if (eatWord(ctx, "default")) return { kind: "setNames", span: ctx.spanFrom(start) };
       const charset = readCharsetName(ctx);
@@ -563,7 +565,7 @@ export const sessionRules = (base: SessionBase): SessionRules => {
     const charsetWords =
       word(tok, "character", "char") && word(ctx.peekAhead(1), "set")
         ? 2
-        : word(tok, "charset") && !isAssign(ctx.peekAhead(1))
+        : word(tok, "charset") && !variableNext(ctx.peekAhead(1))
           ? 1
           : 0;
     if (charsetWords > 0) {
