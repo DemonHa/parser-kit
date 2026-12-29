@@ -1134,6 +1134,34 @@ export const TABLE_ROWS: (StmtRow | SqlRow)[] = [
   ),
   refused("CREATE TABLE t (a int CONSTRAINT c INDEX i)", "free: a named inline index (1018)", [1018]),
 
+  // --- review round 6: a filtered index's WHERE ---
+  no("CREATE INDEX i ON t (a) WHERE a BETWEEN 1 AND 2", "filter: BETWEEN", { errors: [156] }),
+  no("CREATE INDEX i ON t (a) WHERE a > 1 OR b < 2", "filter: OR", { errors: [156] }),
+  no("CREATE INDEX i ON t (a) WHERE (a > 1 OR b < 2)", "filter: OR in parentheses", { errors: [156] }),
+  no("CREATE INDEX i ON t (a) WHERE NOT a > 1", "filter: NOT", { errors: [156] }),
+  no("CREATE INDEX i ON t (a) WHERE a LIKE 'x'", "filter: LIKE", { errors: [156] }),
+  no("CREATE INDEX i ON t (a) WHERE a NOT IN (1, 2)", "filter: NOT IN", { errors: [102] }),
+  no("CREATE TABLE t (a int, INDEX i (a) WHERE a BETWEEN 1 AND 2)", "filter: BETWEEN on an inline index", {
+    errors: [156],
+  }),
+  no("CREATE TABLE t (a int INDEX i WHERE a > 0 OR a < -5)", "filter: OR on a column's index", { errors: [156] }),
+  ok(
+    "CREATE INDEX i ON t (a) WHERE ((a > 1)) AND (b = 2) AND c IS NULL AND a IN (1, 2) AND a !> 5",
+    "filter: AND-joined comparisons, IS NULL and IN, parenthesised",
+    {
+      setup: T,
+      snapshot: QI_INDEX,
+      modes: BOTH,
+    },
+  ),
+  ok("CREATE INDEX i ON t (a) WHERE a IS NOT DISTINCT FROM 1", "filter: IS NOT DISTINCT FROM (2022)", {
+    only: "2022",
+    errors2019: [156],
+    setup: T,
+    snapshot: QI_INDEX,
+    modes: BOTH,
+  }),
+
   // --- CREATE INDEX ---
   ok("CREATE INDEX ix ON t (a)", "create index: a plain index", { setup: T }),
   ok(

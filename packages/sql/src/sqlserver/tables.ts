@@ -421,6 +421,9 @@ const ACTIONS: readonly [string[], ReferenceAction["action"]][] = [
 /** The index options that take a minus sign (the servers then check the value: 129, 304); others refuse it (102). */
 const SIGNED_INDEX_OPTIONS: ReadonlySet<string> = new Set(["fillfactor", "maxdop"]);
 
+/** The comparisons a filtered index's WHERE takes. */
+const FILTER_COMPARISONS: ReadonlySet<string> = new Set(["=", "<>", "!=", "<", ">", "<=", ">=", "!<", "!>"]);
+
 /** The options CREATE INDEX's legacy `WITH` (no parentheses) takes bare, beside `FILLFACTOR = n`. */
 const LEGACY_INDEX_OPTIONS: ReadonlySet<string> = new Set([
   "pad_index",
@@ -818,6 +821,35 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
     return options;
   };
 
+  /**
+   * A filtered index's WHERE: comparisons, IS [NOT] NULL, IN and (2022) IS
+   * [NOT] DISTINCT FROM, joined by AND, parenthesised or not. The servers'
+   * grammar takes nothing else (OR, NOT, BETWEEN, LIKE and NOT IN are 156 or
+   * 102); what a predicate compares is their check (10735).
+   */
+  const filter = (ctx: Ctx): Expr => {
+    const e = condition(ctx);
+    const bad = (n: Expr): Expr | undefined => {
+      switch (n.kind) {
+        case "binary":
+          if (n.op === "and") return bad(n.left) ?? bad(n.right);
+          return FILTER_COMPARISONS.has(n.op) ? undefined : n;
+        case "isNull":
+        case "distinctFrom":
+          return undefined;
+        case "in":
+          return n.not ? n : undefined;
+        default:
+          return n;
+      }
+    };
+    const found = bad(e);
+    if (found !== undefined) {
+      refuse("A filtered index's WHERE takes comparisons, IS [NOT] NULL and IN, joined by AND", found.span);
+    }
+    return e;
+  };
+
   // --- constraints ---
 
   /**
@@ -952,7 +984,7 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
     const include = columns !== undefined && eatWord(ctx, "include") ? nameList(ctx) : undefined;
     if (eatWord(ctx, "order")) order = nameList(ctx);
     let where: Expr | undefined;
-    if (eatWord(ctx, "where")) where = condition(ctx);
+    if (eatWord(ctx, "where")) where = filter(ctx);
     const options = isWord(ctx.peek(), "with") ? indexOptions(ctx, "none") : [];
     const on = eatWord(ctx, "on") ? storage(ctx) : undefined;
     const filestreamOn = eatWord(ctx, "filestream_on") ? filegroup(ctx) : undefined;
@@ -1269,7 +1301,7 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
       } else break;
     }
     orderFirst &&= include !== undefined;
-    const where = eatWord(ctx, "where") ? condition(ctx) : undefined;
+    const where = eatWord(ctx, "where") ? filter(ctx) : undefined;
     const options = isWord(ctx.peek(), "with") && !isPunc(ctx.peekAhead(1), ";") ? indexOptions(ctx, "index") : [];
     const on = eatWord(ctx, "on") ? storage(ctx) : undefined;
     const filestreamOn = eatWord(ctx, "filestream_on") ? filegroup(ctx) : undefined;

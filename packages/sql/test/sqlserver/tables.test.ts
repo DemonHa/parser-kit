@@ -479,6 +479,23 @@ describe("INCLUDE and ORDER, typeless timestamps, DISABLE CHANGE_TRACKING", () =
   });
 });
 
+describe("a filtered index's WHERE", () => {
+  it("takes comparisons, IS [NOT] NULL, IN and IS [NOT] DISTINCT FROM, joined by AND", () => {
+    // oracle: filter: AND-joined comparisons, IS NULL and IN, parenthesised
+    expect(
+      one("CREATE INDEX i ON t (a) WHERE ((a > 1)) AND (b = 2) AND c IS NULL AND a IN (1, 2) AND a !> 5").where,
+    ).toMatchObject({ kind: "binary", op: "and" });
+    // oracle: filter: OR in parentheses
+    expect(message("CREATE INDEX i ON t (a) WHERE (a > 1 OR b < 2)")).toMatch(
+      /A filtered index's WHERE takes comparisons, IS \[NOT\] NULL and IN, joined by AND/,
+    );
+    // oracle: filter: NOT IN
+    expect(message("CREATE INDEX i ON t (a) WHERE a NOT IN (1, 2)")).toMatch(/A filtered index's WHERE/);
+    // oracle: filter: OR on a column's index
+    expect(message("CREATE TABLE t (a int INDEX i WHERE a > 0 OR a < -5)")).toMatch(/A filtered index's WHERE/);
+  });
+});
+
 describe("the statement boundary and recovery", () => {
   it("ends a table statement where the next statement's first word stands", () => {
     // oracle: tables: a SELECT after a table, no semicolon

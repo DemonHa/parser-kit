@@ -32,6 +32,16 @@ const storage = pick("[PRIMARY]", "fg", "[default]", "ps(a)", "[a b](a)");
 const scalar = expression();
 const cond = condition();
 
+/** A filtered index's WHERE: comparisons, IS [NOT] NULL and IN, joined by AND (the servers take nothing else). */
+const filterPredicate = fc.oneof(
+  fc.tuple(scalar, pick("=", "<>", "<", ">=", "!>"), scalar).map(([l, o, r]) => `(${l}) ${o} (${r})`),
+  fc.tuple(scalar, pick("IS NULL", "IS NOT NULL")).map(([e, i]) => `(${e}) ${i}`),
+  fc.tuple(scalar, fc.array(scalar, { minLength: 1, maxLength: 3 })).map(([e, l]) => `(${e}) IN (${l.join(", ")})`),
+);
+const filter = fc
+  .array(fc.tuple(filterPredicate, fc.boolean()), { minLength: 1, maxLength: 3 })
+  .map((ps) => ps.map(([p, paren]) => (paren ? `(${p})` : p)).join(" AND "));
+
 const indexOption = pick(
   "FILLFACTOR = 80",
   "PAD_INDEX = ON",
@@ -131,7 +141,7 @@ const inlineIndex = fc.oneof(
       pick("", "UNIQUE", "UNIQUE CLUSTERED", "NONCLUSTERED", "NONCLUSTERED HASH"),
       columnList,
       maybe(nameList.map((c) => `INCLUDE ${c}`)),
-      maybe(cond.map((c) => `WHERE ${c}`)),
+      maybe(filter.map((c) => `WHERE ${c}`)),
       withInline,
       onStorage,
     )
@@ -180,7 +190,7 @@ const createIndex = fc
     tableName,
     columnList,
     maybe(nameList.map((c) => `INCLUDE ${c}`)),
-    maybe(cond.map((c) => `WHERE ${c}`)),
+    maybe(filter.map((c) => `WHERE ${c}`)),
     withCreateIndex,
     onStorage,
   )
