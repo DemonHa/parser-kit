@@ -9,7 +9,7 @@ import type { DialectUnderTest } from "./harness/dialect";
 
 // MySQL as the runners in `harness/` see it, one adapter per mode set: one
 // whose `parse` reads one expression, and one whose `parse` reads statements
-// (queries, CREATE TABLE and CREATE INDEX, and DML so far). `parseScript` and `format` come with
+// (queries, CREATE TABLE and CREATE INDEX, DML and session statements so far). `parseScript` and `format` come with
 // scripts; no runner these adapters serve calls them.
 
 /** Token types whose span starts where the token does, so a comment may go right before one. */
@@ -22,6 +22,7 @@ export const PLAIN: ReadonlySet<MysqlTokenType> = new Set([
   "param",
   "uservar",
   "sysvar",
+  "qsysvar",
 ]);
 
 const notYet = (what: string) => () => {

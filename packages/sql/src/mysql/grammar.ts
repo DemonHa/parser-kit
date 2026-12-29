@@ -32,10 +32,11 @@ import {
   repeat,
   type Span,
 } from "@parser-kit/core";
-import { dmlRules } from "./dml";
+import { type Delete, type DmlStmt, dmlRules, type Insert, type Update } from "./dml";
 import { createMysqlLexer, followsComment, type MysqlTokenType, rawName } from "./lexer";
 import { lexFlags, type MysqlMode, modeKey, parsingModes } from "./modes";
 import { continuesQuery, type Over, type Query, type QueryRules, queryRules, startsQuery } from "./select";
+import { sessionRules } from "./session";
 import { type Stmt, tableRules } from "./tables";
 import {
   type Ctx,
@@ -54,6 +55,7 @@ import {
   readName,
   readNumber,
   readPartAfterDot,
+  readSysVarParts,
   type Tok,
 } from "./tokens";
 
@@ -443,6 +445,25 @@ const STATEMENT_WORDS = [
   "load",
   "do",
   "call",
+  "set",
+  "use",
+  "lock",
+  "unlock",
+  "start",
+  "begin",
+  "commit",
+  "rollback",
+  "savepoint",
+  "release",
+  "xa",
+  "prepare",
+  "execute",
+  "deallocate",
+  "drop",
+  "show",
+  "describe",
+  "desc",
+  "explain",
 ];
 
 /** Words the expression grammar dispatches on before `(` to a node other than a plain call. */
@@ -476,7 +497,6 @@ export const CALL_FORMS: ReadonlySet<string> = new Set([
   "weight_string",
 ]);
 
-const SYSVAR_SCOPES = new Set(["global", "session", "local", "persist", "persist_only"]);
 const CAST_TYPES = new Set([
   "binary",
   "char",
@@ -1247,6 +1267,7 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
     { type: "param" },
     { type: "uservar" },
     { type: "sysvar" },
+    { type: "qsysvar" },
     { type: "punc", value: "(" },
     { type: "punc", value: "{" },
   ];
@@ -1307,19 +1328,11 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
         }
         return { kind: "userVar", name: tok.value, span: tok.position };
       }
-      case "sysvar": {
-        ctx.next();
-        const dot = tok.value.indexOf(".");
-        const scope = dot > 0 ? tok.value.slice(0, dot).toLowerCase() : "";
-        if (SYSVAR_SCOPES.has(scope)) {
-          return {
-            kind: "sysVar",
-            scope: scope as "global" | "session" | "local" | "persist" | "persist_only",
-            name: tok.value.slice(dot + 1),
-            span: tok.position,
-          };
-        }
-        return { kind: "sysVar", name: tok.value, span: tok.position };
+      case "sysvar":
+      case "qsysvar": {
+        const { scope, parts } = readSysVarParts(ctx, false);
+        const name = parts.map((part) => part.name).join(".");
+        return { kind: "sysVar", ...(scope && { scope }), name, span: ctx.spanFrom(start) };
       }
       case "qident":
         return nameOrCall(ctx);
@@ -1737,36 +1750,57 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
     highNot,
     query: queries.query,
   });
-  const dml = dmlRules({
+  /** Whether a name token followed by `(` is MySQL's function token: a function word touching `(` (or spaced by whitespace alone under IGNORE_SPACE). */
+  const functionSymbol = (name: Tok, next: Tok | null): boolean =>
+    FUNCTION_SYMBOLS.has(name.value) && name.type === "ident" && isPunc(next, "(") && !spacedCall(name, next);
+  const dml = dmlRules({ readExpr: climb, literal, queries, functionSymbol });
+  const rootQuery = queries.rootQuery;
+
+  /** A statement's WITH is read: UPDATE or DELETE take it, or the query does. */
+  const afterWith = (ctx: Ctx, start: Span["start"]): Query | DmlStmt => {
+    const withClause = queries.readWith(ctx);
+    const next = ctx.peek();
+    if (isWord(next, "update", "delete")) return dml.afterWith(ctx, start, withClause);
+    // One WITH list only: a second WITH is no query start here (`WITH … WITH …` is a syntax error).
+    if (isWord(next, "with") || (!startsQuery(next, ctx.peekAhead(1)) && !isPunc(next, "("))) {
+      return expected(ctx, "a query (SELECT, TABLE, VALUES or a parenthesised query), UPDATE or DELETE");
+    }
+    return queries.rootQueryAfterWith(ctx, start, withClause);
+  };
+  /** What EXPLAIN takes: a query (WITH-led UPDATE and DELETE too), INSERT, REPLACE, UPDATE or DELETE. */
+  const startsExplainable = (ctx: Ctx): boolean => {
+    const tok = ctx.peek();
+    return (
+      startsQuery(tok, ctx.peekAhead(1)) || isPunc(tok, "(") || isWord(tok, "insert", "replace", "update", "delete")
+    );
+  };
+  const session = sessionRules({
     readExpr: climb,
     literal,
     queries,
-    functionSymbol: (name, next) =>
-      FUNCTION_SYMBOLS.has(name.value) && name.type === "ident" && isPunc(next, "(") && !spacedCall(name, next),
+    functionSymbol,
+    startsExplainable,
+    explainable: (ctx) => {
+      const tok = ctx.peek();
+      if (isWord(tok, "with")) return afterWith(ctx, ctx.position()) as Query | Insert | Update | Delete;
+      if (isWord(tok, "insert", "replace", "update", "delete")) return dml.statement(ctx) as Insert | Update | Delete;
+      return rootQuery(ctx);
+    },
   });
-  const rootQuery = queries.rootQuery;
 
   // One statement, dispatched on its first word.
   const oneStatement = makeRule<Stmt, MysqlTokenType>({
     parse: (ctx) => {
       const start = ctx.position();
       const tok = ctx.peek();
-      if (isWord(tok, "with")) {
-        const withClause = queries.readWith(ctx);
-        const next = ctx.peek();
-        if (isWord(next, "update", "delete")) return dml.afterWith(ctx, start, withClause);
-        // One WITH list only: a second WITH is no query start here (`WITH … WITH …` is a syntax error).
-        if (isWord(next, "with") || (!startsQuery(next, ctx.peekAhead(1)) && !isPunc(next, "("))) {
-          return expected(ctx, "a query (SELECT, TABLE, VALUES or a parenthesised query), UPDATE or DELETE");
-        }
-        return queries.rootQueryAfterWith(ctx, start, withClause);
-      }
+      if (isWord(tok, "with")) return afterWith(ctx, start);
       if (startsQuery(tok, ctx.peekAhead(1)) || isPunc(tok, "(")) return rootQuery(ctx);
       if (isWord(tok, "create")) {
         ctx.next();
         return tables.create(ctx, start);
       }
       if (dml.starts(ctx)) return dml.statement(ctx);
+      if (session.starts(ctx)) return session.statement(ctx);
       return expected(ctx, "a statement");
     },
     first: () => [

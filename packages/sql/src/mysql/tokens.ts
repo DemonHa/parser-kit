@@ -1,6 +1,7 @@
 // Token helpers shared by the MySQL grammar's rule files (`grammar.ts` for
 // expressions, `select.ts` for queries, `tables.ts` for CREATE TABLE and
-// CREATE INDEX).
+// CREATE INDEX, `dml.ts` for DML, `session.ts` for session statements), and
+// the `@@` system-variable reader expressions and SET share.
 
 import { describeFound, type ParseContext, type Token } from "@parser-kit/core";
 import { INTRODUCER_CHARSETS, KEYWORDS_BOTH, NEVER_NAMES } from "./keywords";
@@ -96,3 +97,71 @@ export const isIntroducer = (tok: Tok | null): boolean =>
 /** `X'41'` against `0x41` (and `b'1'` against `0b1`): the token's width tells them apart. */
 export const literalForm = (tok: Tok): "quoted" | "prefixed" =>
   tok.position.end.col - tok.position.start.col === tok.value.length + 3 ? "quoted" : "prefixed";
+
+/** The scopes SET may name before a system variable (`SET GLOBAL x`, `SET @@persist.x`). */
+export const SYSVAR_SCOPES: ReadonlySet<string> = new Set(["global", "session", "local", "persist", "persist_only"]);
+/** The scopes an expression's `@@` takes: `SELECT @@persist.x` names the variable `persist.x`. */
+const EXPRESSION_SCOPES: ReadonlySet<string> = new Set(["global", "session", "local"]);
+export type SysVarScope = "global" | "session" | "local" | "persist" | "persist_only";
+/** The scopes that can't be the first of two name parts, bare or backticked (`@@global.local.x`). */
+const NOT_FIRST_OF_TWO = new Set(["global", "session", "local"]);
+
+/** One part of a system variable's name, and whether it was written backticked. */
+export interface SysVarPart {
+  name: string;
+  quoted?: true;
+}
+
+/**
+ * A `@@` system variable at the cursor (a `sysvar` or `qsysvar` token), as MySQL reads it: an
+ * optional scope, then one or two name parts (`@@x`, `@@global.x`, `@@x.y`, `` @@global.`a`.b ``).
+ * A bare scope word first is the scope; a name backticked right after `@@` never is. After a dot
+ * the next part may be a separate token (`` @@global.`x` ``, `@@global. x`), and the dot too
+ * (`@@global .x`, `@@x .y`). GLOBAL, SESSION and
+ * LOCAL are never the first of two parts, and a scope alone names nothing (`@@global`). SET
+ * (`set`) takes all five scopes; an expression only GLOBAL, SESSION and LOCAL.
+ */
+export const readSysVarParts = (ctx: Ctx, set: boolean): { scope?: SysVarScope; parts: SysVarPart[] } => {
+  const scopes = set ? SYSVAR_SCOPES : EXPRESSION_SCOPES;
+  const tok = ctx.peek();
+  if (tok === null || (tok.type !== "sysvar" && tok.type !== "qsysvar")) return expected(ctx, "a system variable");
+  const fail = (): never => ctx.croak(`Expected a variable name but found ${describeFound(tok)}`);
+  ctx.next();
+  let scope: SysVarScope | undefined;
+  const parts: SysVarPart[] = [];
+  let open = false;
+  if (tok.type === "qsysvar") parts.push({ name: tok.value, quoted: true });
+  else {
+    const segments = tok.value.split(".");
+    open = segments.length > 1 && segments.at(-1) === "";
+    if (open) segments.pop();
+    if (segments.some((segment) => segment === "")) fail();
+    // A dot after the token, spaced (`@@global .x`), continues the name as the token's own dot does.
+    if (!open && isPunc(ctx.peek(), ".")) {
+      ctx.next();
+      open = true;
+    }
+    if (scopes.has(segments[0]!.toLowerCase())) {
+      // A scope alone names nothing: `@@global` is a syntax error.
+      if (segments.length === 1 && !open) return fail();
+      scope = segments.shift()!.toLowerCase() as SysVarScope;
+    }
+    for (const segment of segments) parts.push({ name: segment });
+  }
+  // A part after a dot: the token's own trailing dot, or a `.` token after a part (spaced or after a
+  // backticked one); more parts than two are refused below.
+  for (;;) {
+    if (!open) {
+      if (!isPunc(ctx.peek(), ".")) break;
+      ctx.next();
+    }
+    const next = ctx.peek();
+    if (next === null || (next.type !== "ident" && next.type !== "qident")) return fail();
+    ctx.next();
+    parts.push(next.type === "qident" ? { name: next.value, quoted: true } : { name: rawName(next) });
+    open = false;
+  }
+  if (parts.length === 0 || parts.length > 2) return fail();
+  if (parts.length === 2 && NOT_FIRST_OF_TWO.has(parts[0]!.name.toLowerCase())) return fail();
+  return scope === undefined ? { parts } : { scope, parts };
+};

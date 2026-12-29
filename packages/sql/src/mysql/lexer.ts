@@ -33,6 +33,8 @@ export type MysqlTokenType =
   | "param"
   | "uservar"
   | "sysvar"
+  // `` @@`name` ``: a system variable whose name is backticked right after `@@`.
+  | "qsysvar"
   | "comment"
   // A versioned comment's opening `/*!NNNNN`, a nested `/*!` inside one (a
   // marker only: it doesn't push a mode), and its closing `*/`. Trivia, and
@@ -345,7 +347,11 @@ const nameReader = readers.custom<MysqlTokenType>("ident", {
 // A quoted user variable or host is read as MySQL reads it there: `'…'` (and
 // `"…"` without ANSI_QUOTES) as a string, backslash escapes included, and a
 // backticked or ANSI-quoted one as a quoted name. A system variable's name may
-// be backticked after its scope (`` @@global.`sql_mode` ``).
+// be backticked: right after `@@` it is a `qsysvar` token (one name, never a
+// scope: `` @@`global.x` `` names the variable `global.x`), and after a dot the
+// token ends at the dot and the backticked part is the next token, a `qident`, so
+// the grammar sees where each part starts (`` @@global.`a.b` `` against
+// `` @@global.a.`b` ``).
 const variableReader = (flags: MysqlLexFlags) =>
   readers.custom<MysqlTokenType>("uservar", {
     startsWith: "@",
@@ -362,10 +368,9 @@ const variableReader = (flags: MysqlLexFlags) =>
       if (!system && (quote === "'" || (quote === '"' && !flags.ansiQuotes))) {
         return { value: readStringBody(stream, quote, !flags.noBackslashEscapes, start), type };
       }
-      if (quote === "`" || (!system && quote === '"')) return { value: quotedName(quote), type };
-      const value = readWhile(stream, isVariablePart);
-      if (system && value.endsWith(".") && stream.peek() === "`") return { value: value + quotedName("`"), type };
-      return { value, type };
+      if (system && quote === "`") return { value: quotedName(quote), type: "qsysvar" };
+      if (!system && (quote === "`" || quote === '"')) return { value: quotedName(quote), type };
+      return { value: readWhile(stream, isVariablePart), type };
     },
   });
 

@@ -361,9 +361,24 @@ describe("variables", () => {
       "sysvar x",
       "sysvar global.validate_password.policy",
       "sysvar session.sql_mode",
-      "sysvar sql_mode",
+      "qsysvar sql_mode",
     ]);
-    expect(lex("@@global.`sql_mode` @@SESSION.`x``y`")).toEqual(["sysvar global.sql_mode", "sysvar SESSION.x`y"]);
+    // A backticked part ends the token at its dot and is a name token of its own, so the parts stay
+    // apart (`` @@global.`a.b` `` is one part after the scope, `` @@global.a.`b` `` two); a name
+    // backticked right after `@@` is a token of its own type, never a scope (`` @@`global.x` ``).
+    expect(lex("@@global.`sql_mode` @@SESSION.`x``y`")).toEqual([
+      "sysvar global.",
+      "qident sql_mode",
+      "sysvar SESSION.",
+      "qident x`y",
+    ]);
+    expect(lex("@@global.`a.b` @@global.a.`b` @@`global.x`")).toEqual([
+      "sysvar global.",
+      "qident a.b",
+      "sysvar global.a.",
+      "qident b",
+      "qsysvar global.x",
+    ]);
   });
 
   it("lex an account as a name or string followed by a user variable", () => {

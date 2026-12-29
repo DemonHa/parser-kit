@@ -75,6 +75,10 @@ describe("the MySQL oracle corpus", () => {
       "sentinel: the result check reads the fixtures": { status: "accepted" },
       // The effect check's statement runs over the fixtures (the effect check also requires it to run).
       "sentinel: the effect check runs a statement over the fixtures": { status: "accepted" },
+      // A session statement parses (M6b), and a placeholder in a statement PREPARE can't prepare is a
+      // check after the parse (1295), not a refusal the classifier can't read.
+      "sentinel: a session statement is accepted": { status: "accepted" },
+      "sentinel: check: not preparable: a placeholder in SHOW WARNINGS (1295)": { status: "invalid", errno: 1295 },
     };
     const sentinels = ORACLE_ROWS.filter((row) => row.note.startsWith("sentinel:"));
     expect(sentinels.map((row) => row.note).sort()).toEqual(Object.keys(expected).sort());
@@ -133,8 +137,8 @@ describe("the MySQL oracle corpus", () => {
   });
 
   it("marks every `sql` row that is a query, both ways", () => {
-    // Not queries though they parse or start like one: none today.
-    const exceptions: ReadonlySet<string> = new Set([]);
+    // Not queries though they parse or start like one: a SET statement in a versioned comment.
+    const exceptions: ReadonlySet<string> = new Set(["versioned: the version runs straight into the content"]);
     const startsQuery = (row: SqlRow): boolean => {
       try {
         const stream = createMysqlLexer(modeFlags(modesOf(row)[0]!)).parseLexer.tokenize(createInputStream(row.sql));

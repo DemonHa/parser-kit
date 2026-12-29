@@ -22,6 +22,15 @@ describe("the digest normalisation", () => {
     differ("SELECT ? INTO @`x`", "SELECT ? INTO `x`");
   });
 
+  it("reads a backticked system variable as its bare name", () => {
+    // Probed: the digest backticks a plain `@@` name itself, but prints a bare keyword-named one as the
+    // keyword (`@@timestamp` is `@@TIMESTAMP`) and keeps a backticked one (`` @@`timestamp` ``).
+    same("SET @@`timestamp` = ?", "SET @@TIMESTAMP = ?");
+    same("SET @@`sql_mode` = ?", "SET @@`SQL_MODE` = ?");
+    differ("SET @@`a` = ?", "SET @@B = ?");
+    differ("SET @@`a` = ?", "SET @`a` = ?");
+  });
+
   it("merges adjacent strings, but not across an operator", () => {
     same("CREATE TABLE `t` ( `a` INTEGER DEFAULT ? ? )", "CREATE TABLE `t` ( `a` INTEGER DEFAULT ? )");
     differ("CREATE TABLE `t` ( `a` INTEGER CHECK ( ? = ? ) )", "CREATE TABLE `t` ( `a` INTEGER CHECK ( ? ) )");
@@ -64,6 +73,10 @@ describe("the digest normalisation", () => {
     same("DEFAULT CHARSET = ?", "DEFAULT CHARSET = `utf8mb4`");
     same("`a` VARCHARACTER (?) CHARACTER SET ?", "`a` VARCHARACTER (?) CHARACTER SET `latin1`");
     same("COLLATE = ?", "COLLATE `utf8mb4_bin`");
+    // SET NAMES too: `SET NAMES 'utf8mb4'` prints as `SET NAMES utf8mb4`.
+    same("SET NAMES ?", "SET NAMES `utf8mb4`");
+    same("SET NAMES ? COLLATE ?", "SET NAMES `utf8mb4` COLLATE `utf8mb4_bin`");
+    differ("SET NAMES ?", "SET NAMES DEFAULT");
   });
 
   it("drops SIGNED only after a type or a number option", () => {
