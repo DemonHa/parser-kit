@@ -1,4 +1,4 @@
-// scripts/sqlite-oracle.mjs's report checks, which the sqlite-oracle workflow
+// scripts/sqlite-oracle.mjs's report checks, which the sql-oracles workflow's sqlite job
 // relies on: --snapshot-only-failure decides whether it regenerates and
 // uploads the goldens (only when every failure was a golden's snapshot
 // mismatch: an unlisted message or a deferral failure must never be "fixed" by
