@@ -405,6 +405,13 @@ describe("$ words", () => {
       "dollar $a$b",
       "dollar $_x",
     ]);
+    // oracle: check: `$` then a letter number or U+FF3F starts a $ word (error 126 when unknown)
+    expect(lex("$\u2160x $\uff3fx $ \u2160")).toEqual([
+      "dollar $\u2160x",
+      "dollar $\uff3fx",
+      "money $",
+      "ident \u2160",
+    ]);
     expect([...DOLLAR_WORDS]).toEqual(["$action", "$identity", "$rowguid", "$partition"]);
   });
 

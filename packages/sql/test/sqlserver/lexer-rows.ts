@@ -965,6 +965,13 @@ export const LEXER_ROWS: SqlRow[] = [
     note: "check: an unknown $ word is error 126",
   },
   {
+    sql: "SELECT $\u2160x, $\uff3fx",
+    expect: "invalid",
+    errors: [126],
+    lexer: { DEFAULT: tokens("ident SELECT", "dollar $\u2160x", "punc ,", "dollar $\uff3fx") },
+    note: "check: `$` then a letter number or U+FF3F starts a $ word (error 126 when unknown)",
+  },
+  {
     sql: "SELECT /* a /* b */ c */ 1",
     expect: "accepted",
     lexer: { DEFAULT: tokens("ident SELECT", "comment  a /* b */ c ", "number 1") },

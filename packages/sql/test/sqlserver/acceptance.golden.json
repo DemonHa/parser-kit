@@ -1474,6 +1474,29 @@
   },
   {
     "kind": "sql",
+    "sql": "SELECT $Ⅰx, $＿x",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          126
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          126
+        ]
+      }
+    }
+  },
+  {
+    "kind": "sql",
     "sql": "SELECT /* a /* b */ c */ 1",
     "modes": [
       "DEFAULT"

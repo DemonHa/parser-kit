@@ -232,7 +232,8 @@ const numberReader = readers.custom<SqlserverTokenType>("number", {
 // A currency symbol, then spaces (U+0020 only: a tab ends it), a sign and digits with an
 // optional fraction, no exponent; the spaces and sign only when digits follow.
 // A symbol alone is money 0. The value drops the spaces: `$ -5` is `$-5`.
-// `$` directly followed by a letter or `_` is a `$word` instead.
+// `$` directly followed by a name start other than `@` or `#` (a letter, a
+// letter number, `_` or U+FF3F) is a `$word` instead, as the servers read it.
 const moneyReader = readers.custom<SqlserverTokenType>("money", {
   startsWith: (char) => CURRENCY_SYMBOLS.has(char),
   display: "a money literal",
