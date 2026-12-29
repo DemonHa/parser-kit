@@ -158,6 +158,14 @@ describe("the SQLite DDL grammar", () => {
         const c = table(`create table z(a default (${text.replaceAll("?", "1")}))`).columns[0]!.constraints[0]!;
         return isConstantDefault((c as Extract<typeof c, { kind: "default" }>).value);
       };
+      // oracle: default: AND with 0 folds to 0
+      expect(() => parse("create table z(a default (0 and x))")).not.toThrow();
+      // oracle: default: an empty IN folds to a constant
+      expect(() => parse("create table z(a default (x in ()))")).not.toThrow();
+      // oracle: parse-check: default not constant; default: NOT IN () is 1, no fold
+      expect(error("create table z(a default ((x not in ()) and y))").message).toBe(
+        "default value of column [a] is not constant",
+      );
       // oracle: parse-check: default not constant; default: a call with FILTER
       expect(error("create table z(a default (count(*) filter (where 1)))").message).toBe(
         "default value of column [a] is not constant",

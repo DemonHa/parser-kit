@@ -22622,6 +22622,1060 @@
     ]
   },
   {
+    "source": "create table z(a default (x in ()))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "name": {
+          "parts": [
+            "z"
+          ]
+        },
+        "columns": [
+          {
+            "name": {
+              "name": "a"
+            },
+            "constraints": [
+              {
+                "kind": "default",
+                "value": {
+                  "kind": "in",
+                  "operand": {
+                    "kind": "name",
+                    "parts": [
+                      "x"
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 26
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 27
+                      }
+                    }
+                  },
+                  "list": [],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 26
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 33
+                    }
+                  }
+                },
+                "parens": true,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 17
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 15
+              },
+              "end": {
+                "row": 1,
+                "col": 34
+              }
+            }
+          }
+        ],
+        "constraints": [],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 35
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "create table z(a default (x not in ()))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "name": {
+          "parts": [
+            "z"
+          ]
+        },
+        "columns": [
+          {
+            "name": {
+              "name": "a"
+            },
+            "constraints": [
+              {
+                "kind": "default",
+                "value": {
+                  "kind": "in",
+                  "not": true,
+                  "operand": {
+                    "kind": "name",
+                    "parts": [
+                      "x"
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 26
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 27
+                      }
+                    }
+                  },
+                  "list": [],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 26
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 37
+                    }
+                  }
+                },
+                "parens": true,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 17
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 38
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 15
+              },
+              "end": {
+                "row": 1,
+                "col": 38
+              }
+            }
+          }
+        ],
+        "constraints": [],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 39
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "create table z(a default (x in () + 1))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "name": {
+          "parts": [
+            "z"
+          ]
+        },
+        "columns": [
+          {
+            "name": {
+              "name": "a"
+            },
+            "constraints": [
+              {
+                "kind": "default",
+                "value": {
+                  "kind": "binary",
+                  "op": "+",
+                  "left": {
+                    "kind": "in",
+                    "operand": {
+                      "kind": "name",
+                      "parts": [
+                        "x"
+                      ],
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 26
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 27
+                        }
+                      }
+                    },
+                    "list": [],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 26
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 33
+                      }
+                    }
+                  },
+                  "right": {
+                    "kind": "number",
+                    "raw": "1",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 36
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 37
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 26
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 37
+                    }
+                  }
+                },
+                "parens": true,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 17
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 38
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 15
+              },
+              "end": {
+                "row": 1,
+                "col": 38
+              }
+            }
+          }
+        ],
+        "constraints": [],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 39
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "create table z(a default (0 and x))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "name": {
+          "parts": [
+            "z"
+          ]
+        },
+        "columns": [
+          {
+            "name": {
+              "name": "a"
+            },
+            "constraints": [
+              {
+                "kind": "default",
+                "value": {
+                  "kind": "binary",
+                  "op": "and",
+                  "left": {
+                    "kind": "number",
+                    "raw": "0",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 26
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 27
+                      }
+                    }
+                  },
+                  "right": {
+                    "kind": "name",
+                    "parts": [
+                      "x"
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 32
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 33
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 26
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 33
+                    }
+                  }
+                },
+                "parens": true,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 17
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 15
+              },
+              "end": {
+                "row": 1,
+                "col": 34
+              }
+            }
+          }
+        ],
+        "constraints": [],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 35
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "create table z(a default (x and 0x0))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "name": {
+          "parts": [
+            "z"
+          ]
+        },
+        "columns": [
+          {
+            "name": {
+              "name": "a"
+            },
+            "constraints": [
+              {
+                "kind": "default",
+                "value": {
+                  "kind": "binary",
+                  "op": "and",
+                  "left": {
+                    "kind": "name",
+                    "parts": [
+                      "x"
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 26
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 27
+                      }
+                    }
+                  },
+                  "right": {
+                    "kind": "number",
+                    "raw": "0x0",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 32
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 35
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 26
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 35
+                    }
+                  }
+                },
+                "parens": true,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 17
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 36
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 15
+              },
+              "end": {
+                "row": 1,
+                "col": 36
+              }
+            }
+          }
+        ],
+        "constraints": [],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 37
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "create table z(a default ((0) and x))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "name": {
+          "parts": [
+            "z"
+          ]
+        },
+        "columns": [
+          {
+            "name": {
+              "name": "a"
+            },
+            "constraints": [
+              {
+                "kind": "default",
+                "value": {
+                  "kind": "binary",
+                  "op": "and",
+                  "left": {
+                    "kind": "number",
+                    "raw": "0",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 27
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 28
+                      }
+                    }
+                  },
+                  "right": {
+                    "kind": "name",
+                    "parts": [
+                      "x"
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 34
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 35
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 26
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 35
+                    }
+                  }
+                },
+                "parens": true,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 17
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 36
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 15
+              },
+              "end": {
+                "row": 1,
+                "col": 36
+              }
+            }
+          }
+        ],
+        "constraints": [],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 37
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "create table z(a default (y and 0 and x))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "name": {
+          "parts": [
+            "z"
+          ]
+        },
+        "columns": [
+          {
+            "name": {
+              "name": "a"
+            },
+            "constraints": [
+              {
+                "kind": "default",
+                "value": {
+                  "kind": "binary",
+                  "op": "and",
+                  "left": {
+                    "kind": "binary",
+                    "op": "and",
+                    "left": {
+                      "kind": "name",
+                      "parts": [
+                        "y"
+                      ],
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 26
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 27
+                        }
+                      }
+                    },
+                    "right": {
+                      "kind": "number",
+                      "raw": "0",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 32
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 33
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 26
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 33
+                      }
+                    }
+                  },
+                  "right": {
+                    "kind": "name",
+                    "parts": [
+                      "x"
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 38
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 39
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 26
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 39
+                    }
+                  }
+                },
+                "parens": true,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 17
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 40
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 15
+              },
+              "end": {
+                "row": 1,
+                "col": 40
+              }
+            }
+          }
+        ],
+        "constraints": [],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 41
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "create table z(a default ((x in ()) and y))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "name": {
+          "parts": [
+            "z"
+          ]
+        },
+        "columns": [
+          {
+            "name": {
+              "name": "a"
+            },
+            "constraints": [
+              {
+                "kind": "default",
+                "value": {
+                  "kind": "binary",
+                  "op": "and",
+                  "left": {
+                    "kind": "in",
+                    "operand": {
+                      "kind": "name",
+                      "parts": [
+                        "x"
+                      ],
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 27
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 28
+                        }
+                      }
+                    },
+                    "list": [],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 27
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 34
+                      }
+                    }
+                  },
+                  "right": {
+                    "kind": "name",
+                    "parts": [
+                      "y"
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 40
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 41
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 26
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 41
+                    }
+                  }
+                },
+                "parens": true,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 17
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 42
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 15
+              },
+              "end": {
+                "row": 1,
+                "col": 42
+              }
+            }
+          }
+        ],
+        "constraints": [],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 43
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "create table z(a default (abs(0 and x)))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "name": {
+          "parts": [
+            "z"
+          ]
+        },
+        "columns": [
+          {
+            "name": {
+              "name": "a"
+            },
+            "constraints": [
+              {
+                "kind": "default",
+                "value": {
+                  "kind": "call",
+                  "name": "abs",
+                  "args": [
+                    {
+                      "kind": "binary",
+                      "op": "and",
+                      "left": {
+                        "kind": "number",
+                        "raw": "0",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 30
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 31
+                          }
+                        }
+                      },
+                      "right": {
+                        "kind": "name",
+                        "parts": [
+                          "x"
+                        ],
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 36
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 37
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 30
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 37
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 26
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 38
+                    }
+                  }
+                },
+                "parens": true,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 17
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 39
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 15
+              },
+              "end": {
+                "row": 1,
+                "col": 39
+              }
+            }
+          }
+        ],
+        "constraints": [],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 40
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "alter table t add d default (x in ())",
+    "ast": [
+      {
+        "kind": "alterTable",
+        "table": {
+          "parts": [
+            "t"
+          ]
+        },
+        "action": {
+          "kind": "addColumn",
+          "def": {
+            "name": {
+              "name": "d"
+            },
+            "constraints": [
+              {
+                "kind": "default",
+                "value": {
+                  "kind": "in",
+                  "operand": {
+                    "kind": "name",
+                    "parts": [
+                      "x"
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 29
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 30
+                      }
+                    }
+                  },
+                  "list": [],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 29
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 36
+                    }
+                  }
+                },
+                "parens": true,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 20
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 37
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 18
+              },
+              "end": {
+                "row": 1,
+                "col": 37
+              }
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 37
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "create table z(a default (group_concat(1 order by 1)))",
     "ast": [
       {

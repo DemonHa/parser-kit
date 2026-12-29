@@ -1755,6 +1755,84 @@
     "ast": null
   },
   {
+    "source": "create table z(a default ((x not in ()) and y))",
+    "errors": [
+      {
+        "message": "default value of column [a] is not constant (1:17)",
+        "end": {
+          "row": 1,
+          "col": 46
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default (x and false))",
+    "errors": [
+      {
+        "message": "default value of column [a] is not constant (1:17)",
+        "end": {
+          "row": 1,
+          "col": 38
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default (-0 and x))",
+    "errors": [
+      {
+        "message": "default value of column [a] is not constant (1:17)",
+        "end": {
+          "row": 1,
+          "col": 35
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default (1 or x))",
+    "errors": [
+      {
+        "message": "default value of column [a] is not constant (1:17)",
+        "end": {
+          "row": 1,
+          "col": 33
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default (0 and x or y))",
+    "errors": [
+      {
+        "message": "default value of column [a] is not constant (1:17)",
+        "end": {
+          "row": 1,
+          "col": 39
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default (0_0 and x))",
+    "errors": [
+      {
+        "message": "default value of column [a] is not constant (1:17)",
+        "end": {
+          "row": 1,
+          "col": 36
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
     "source": "create table z(a default (?) not null)",
     "errors": [
       {

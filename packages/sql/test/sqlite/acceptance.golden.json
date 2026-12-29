@@ -9363,6 +9363,216 @@
   },
   {
     "kind": "stmt",
+    "sql": "create table z(a default (x in ()))",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create table z(a default (x not in ()))",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create table z(a default (x in () + 1))",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create table z(a default (0 and x))",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create table z(a default (x and 0x0))",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create table z(a default ((0) and x))",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create table z(a default (y and 0 and x))",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create table z(a default ((x in ()) and y))",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create table z(a default (abs(0 and x)))",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "alter table t add d default (x in ())",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create table z(a default ((x not in ()) and y))",
+    "3.55": {
+      "status": "check",
+      "message": "default value of column [a] is not constant",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "check",
+      "message": "default value of column [a] is not constant",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create table z(a default (x and false))",
+    "3.55": {
+      "status": "check",
+      "message": "default value of column [a] is not constant",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "check",
+      "message": "default value of column [a] is not constant",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create table z(a default (-0 and x))",
+    "3.55": {
+      "status": "check",
+      "message": "default value of column [a] is not constant",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "check",
+      "message": "default value of column [a] is not constant",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create table z(a default (1 or x))",
+    "3.55": {
+      "status": "check",
+      "message": "default value of column [a] is not constant",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "check",
+      "message": "default value of column [a] is not constant",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create table z(a default (0 and x or y))",
+    "3.55": {
+      "status": "check",
+      "message": "default value of column [a] is not constant",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "check",
+      "message": "default value of column [a] is not constant",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create table z(a default (0_0 and x))",
+    "3.55": {
+      "status": "check",
+      "message": "default value of column [a] is not constant",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "unrecognized token: \"0_0\"",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "create table z(a default (group_concat(1 order by 1)))",
     "3.55": {
       "status": "accepted",

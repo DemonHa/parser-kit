@@ -237,7 +237,9 @@ const dequoteToken = (text: string): string => {
  * Whether SQLite's `sqlite3ExprIsConstantOrFunction` takes `e` as a column
  * default: literals, operators and any function call without FILTER,
  * nothing that names a column (TRUE and FALSE bare are constants), a
- * parameter or a table.
+ * parameter or a table, after the folds SQLite makes while it parses: `x IN
+ * ()` is 0 (NOT IN 1), and an AND with an integer 0 on either side is 0
+ * (`sqlite3ExprAnd`), whatever the other side.
  * RAISE() is refused by 3.55 but taken by 3.39, so (the union rule) it is.
  */
 export const isConstantDefault = (e: Expr): boolean => {
@@ -257,13 +259,13 @@ export const isConstantDefault = (e: Expr): boolean => {
     case "unary":
       return isConstantDefault(e.operand);
     case "binary":
-      return isConstantDefault(e.left) && isConstantDefault(e.right);
+      return foldsToZero(e) || (isConstantDefault(e.left) && isConstantDefault(e.right));
     case "like":
       return [e.operand, e.pattern, ...(e.escape ? [e.escape] : [])].every(isConstantDefault);
     case "between":
       return [e.operand, e.low, e.high].every(isConstantDefault);
     case "in":
-      return [e.operand, ...e.list].every(isConstantDefault);
+      return e.list.length === 0 || [e.operand, ...e.list].every(isConstantDefault);
     case "nullTest":
     case "collate":
       return isConstantDefault(e.operand);
@@ -282,6 +284,20 @@ export const isConstantDefault = (e: Expr): boolean => {
       return (
         e.filter === undefined && [...e.args, ...(e.orderBy ?? []).map((item) => item.expr)].every(isConstantDefault)
       );
+  }
+};
+
+/** Whether SQLite folds `e` to the integer 0 as it parses: an integer literal 0, `x IN ()`, an AND with such a side. */
+const foldsToZero = (e: Expr): boolean => {
+  switch (e.kind) {
+    case "number":
+      return /^(0+|0[xX]0+)$/.test(e.raw);
+    case "in":
+      return e.list.length === 0 && !e.not;
+    case "binary":
+      return e.op === "and" && (foldsToZero(e.left) || foldsToZero(e.right));
+    default:
+      return false;
   }
 };
 
