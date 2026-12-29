@@ -81,6 +81,8 @@
     "src",
     "!src/mysql",
     "!build/*/mysql",
+    "!src/sqlserver",
+    "!build/*/sqlserver",
     "CHANGELOG.md"
   ],
   "publishConfig": {
