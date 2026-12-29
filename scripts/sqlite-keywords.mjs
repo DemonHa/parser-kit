@@ -40,6 +40,11 @@ const POSITIONS = {
   altered:
     "the column right after ALTER TABLE t ADD, DROP, RENAME or ALTER, with no COLUMN (`alter table t add <word>`)",
   default: "a word DEFAULT (`create table z(a default <word>)`)",
+  tableAlias: "a bare table or subquery alias (`select * from t <word> where 1`)",
+  cte: "a CTE name (`with <word> as (select 1) select 1`)",
+  window:
+    "the first window name of a WINDOW clause, or one after OVER, where the tokenizer decides (`select 1 from t window <word> as ()`); a later name reads `column`",
+  windowBase: "a window's base name (`select count(*) over (<word>) from t`)",
   pragma_value: "a PRAGMA value (`pragma x = <word>`, also after `(`)",
   release: "the savepoint right after RELEASE or ROLLBACK TO, with no SAVEPOINT (`release <word>`)",
 };

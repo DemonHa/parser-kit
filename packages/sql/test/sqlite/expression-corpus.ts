@@ -64,6 +64,13 @@ export const PRINTER_CASES: readonly string[] = [
   "aaaaaaaaaaaaaaaa + bbbbbbbbbbbbbbbbbbbb * cccccccccccccccccccc - dddddddddddddddddddd / eeeeeeeeeeeeeee",
   "aaaaaaaaaaaa IN (bbbbbbbbbbbbbbbb, cccccccccccccccc, dddddddddddddddd, eeeeeeeeeeeeeeee, ffffffffffff)",
   "count(DISTINCT aaaaaaaaaaaa ORDER BY bbbbbbbbbbbbbbb DESC) FILTER (WHERE cccccccccccccc > ddddddddddddddd)",
+  // L5: subqueries, EXISTS, IN a query, OVER.
+  "(SELECT max(a) FROM t) + 1",
+  "NOT EXISTS (SELECT 1 FROM t WHERE t.a = 1)",
+  "a NOT IN (SELECT a FROM t UNION SELECT b FROM u)",
+  "(a, b) IN ((SELECT 1, 2))",
+  "count(*) FILTER (WHERE a > 1) OVER (PARTITION BY b ORDER BY c ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)",
+  "sum(a) OVER w",
 ];
 
 /** Accepted rows the printer re-spells, so they don't print back to the same tree: pinned in expression-print.test.ts. */

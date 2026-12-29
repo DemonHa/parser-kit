@@ -185,7 +185,9 @@ export const expression = ({ constants = false }: ExpressionOptions = {}): fc.Ar
         .map(([x, type]) => atom(`CAST(${x.t} AS${type === "" ? "" : ` ${type}`})`)),
       fc.tuple(e, e, e).map(([x, y, z]) => atom(`CASE WHEN ${x.t} THEN ${y.t} ELSE ${z.t} END`)),
       fc.tuple(e, e, e).map(([x, y, z]) => atom(`CASE ${x.t} WHEN ${y.t} THEN ${z.t} END`)),
-      e.map((x) => atom(`(${x.t})`)),
+      // Parentheses around a row value leave a row value (SQLite drops them): it keeps its flag, so an IN list after
+      // it still gets rows of its size.
+      e.map((x): Piece => ({ ...atom(`(${x.t})`), ...(x.row && { row: true as const }) })),
       ...(constants
         ? []
         : [

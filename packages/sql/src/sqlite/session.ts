@@ -31,10 +31,10 @@ import {
   expected,
   expectPunc,
   expectWord,
-  isNameIn,
   isOp,
   isPunc,
   isWord,
+  nameAt,
   nameText,
   type Tok,
 } from "./tokens";
@@ -148,15 +148,17 @@ const qualified = (parts: Name[]): QualifiedName =>
     ? { parts: parts.map((p) => p.name), quotes: parts.map((p) => p.quote ?? null) }
     : { parts: parts.map((p) => p.name) };
 
-/** `nm`, or a slot's own list: a string, a quoted name, or a word the slot doesn't refuse. */
-const isNm = (tok: Tok | null, position: "column" | "pragma_value" | "release" = "column"): tok is Tok =>
-  tok !== null && (tok.type === "string" || isNameIn(tok, position));
+/**
+ * Whether the token at the cursor is an `nm`, or in a slot's own list: a
+ * string, a quoted name, or a word the slot doesn't refuse and SQLite's
+ * tokenizer doesn't make a window keyword there (`nameAt`).
+ */
+const isNm = (ctx: Ctx, position: "column" | "pragma_value" | "release" = "column"): boolean =>
+  ctx.peek()?.type === "string" || nameAt(ctx, position);
 
 const nm = (ctx: Ctx, what = "a name", position: "column" | "pragma_value" | "release" = "column"): Name => {
-  const tok = ctx.peek();
-  if (!isNm(tok, position)) return expected(ctx, what);
-  ctx.next();
-  return nameOf(tok);
+  if (!isNm(ctx, position)) return expected(ctx, what);
+  return nameOf(ctx.next()!);
 };
 
 /** `nm [. nm]`. */
@@ -210,7 +212,7 @@ export const buildSession = (kit: SessionKit): Session => {
   /** `[TRANSACTION [nm]]`. */
   const transOpt = (ctx: Ctx): { transaction?: true; name?: Name } => {
     if (!eatWord(ctx, "transaction")) return {};
-    if (!isNm(ctx.peek())) return { transaction: true };
+    if (!isNm(ctx)) return { transaction: true };
     return { transaction: true, name: nm(ctx) };
   };
 
@@ -274,7 +276,7 @@ export const buildSession = (kit: SessionKit): Session => {
         return { kind: "detach", ...(database && { database: true as const }), schema, span: spanFrom(start, ctx) };
       }
       case "vacuum": {
-        const schema = !isWord(ctx.peek(), "into") && isNm(ctx.peek()) ? nm(ctx) : undefined;
+        const schema = !isWord(ctx.peek(), "into") && isNm(ctx) ? nm(ctx) : undefined;
         const into = eatWord(ctx, "into") ? expr(ctx) : undefined;
         return {
           kind: "vacuum",
@@ -285,7 +287,7 @@ export const buildSession = (kit: SessionKit): Session => {
       }
       case "analyze":
       case "reindex": {
-        const name = isNm(ctx.peek()) ? fullname(ctx, "a name") : undefined;
+        const name = isNm(ctx) ? fullname(ctx, "a name") : undefined;
         return {
           kind: tok.value as "analyze" | "reindex",
           ...(name !== undefined && { name }),

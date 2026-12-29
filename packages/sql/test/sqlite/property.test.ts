@@ -1,5 +1,6 @@
-// R1 for SQLite expressions, DDL and session statements: generated text
-// (arbitraries.ts, table-arbitraries.ts, session-arbitraries.ts) parses, prints
+// R1 for SQLite expressions, DDL and session statements and queries: generated
+// text (arbitraries.ts, table-arbitraries.ts, session-arbitraries.ts,
+// query-arbitraries.ts) parses, prints
 // back to the same tree and prints the same again, at every width. Seeded and
 // capped as the PostgreSQL property tests are (harness/property.ts).
 
@@ -9,6 +10,7 @@ import { roundTrips, run, TIMEOUT } from "../harness/property";
 import { WIDTHS } from "../harness/round-trip";
 import { sqliteExpressions, sqliteStatements } from "../sqlite-adapter";
 import { expression } from "./arbitraries";
+import { query } from "./query-arbitraries";
 import { sessionStatement } from "./session-arbitraries";
 import { ddlStatement } from "./table-arbitraries";
 
@@ -57,6 +59,42 @@ describe("SQLite session statements, generated", () => {
     () => {
       fc.assert(
         fc.property(sessionStatement(), (text) => {
+          const failures = roundTrips(d, text, OPTION_SETS);
+          if (failures.length > 0) throw new Error(failures.join("\n"));
+        }),
+        run(200),
+      );
+    },
+    TIMEOUT,
+  );
+});
+
+describe("SQLite queries, generated", () => {
+  const d = sqliteStatements();
+  // 20,000 local runs found it: a row value in parentheses (`((0, a))`) lost its row flag in arbitraries.ts, so an
+  // IN list of one-term items followed it, which the IN-terms check refuses. Replayed by its seed and path.
+  it(
+    "R1: replays the row-in-parentheses counterexample",
+    () => {
+      fc.assert(
+        fc.property(query(), (text) => {
+          const failures = roundTrips(d, text, OPTION_SETS);
+          if (failures.length > 0) throw new Error(failures.join("\n"));
+        }),
+        {
+          seed: 20261225,
+          path: "14341:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:1:2:2:1:1:2:3:1:2:1:2:2:2:2",
+          endOnFailure: true,
+        },
+      );
+    },
+    TIMEOUT,
+  );
+  it(
+    "R1: print back to the same tree",
+    () => {
+      fc.assert(
+        fc.property(query(), (text) => {
           const failures = roundTrips(d, text, OPTION_SETS);
           if (failures.length > 0) throw new Error(failures.join("\n"));
         }),

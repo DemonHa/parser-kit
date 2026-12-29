@@ -13,9 +13,9 @@
 // an unknown pragma (`pragma x = …`, the probe for the grammar's value forms)
 // compiles to nothing; such a row says so in `readback`.
 //
-// PENDING_L5 and PENDING_L6 hold texts both engines accept that need the
-// queries (L5) or DML (L6) this parser doesn't read yet; they are not oracle
-// rows until they parse (session.test.ts fails once one does).
+// PENDING_L6 holds texts both engines accept that need the DML (L6) this
+// parser doesn't read yet; they are not oracle rows until they parse
+// (session.test.ts fails once one does). L5's (PENDING_L5) are rows now.
 
 import { REFUSED } from "../../src/sqlite/engine-lists";
 import type { StmtRow } from "./table-rows";
@@ -402,6 +402,21 @@ const HAND_ROWS: SessionRow[] = [
   no("explain query", "explain: QUERY and nothing"),
   no("explain query plan;", "explain: QUERY PLAN and a semicolon"),
   no("query plan begin", "explain: QUERY PLAN without EXPLAIN"),
+  // L5's queries under EXPLAIN and in session statements (PENDING_L5 until L5 merged).
+  ok("explain select 1", "explain: a SELECT (L5)"),
+  ok("explain query plan select * from t where a = 1", "explain: QUERY PLAN over a SELECT (L5)"),
+  ok("explain values (1)", "explain: VALUES (L5)"),
+  ok("explain with c as (select 1) select * from c", "explain: WITH (L5)"),
+  ok("attach (select 'f') as x", "attach: a subquery as the file (L5)"),
+  ok("attach exists (select 1) as x", "attach: EXISTS as the file (L5)"),
+  ok("detach (select 'x')", "detach: a subquery as the name (L5)"),
+  ok("vacuum into (select 'f')", "vacuum: a subquery as the file (L5)"),
+  // WINDOW before a name and AS is the keyword in any name slot (SQLite's tokenizer; L5's `nameAt`).
+  no("savepoint window x as", "window word: WINDOW as a savepoint before a name and AS"),
+  no("pragma window x as", "window word: WINDOW as a pragma before a name and AS"),
+  no("release window x as", "window word: WINDOW after RELEASE before a name and AS"),
+  no("detach window x as", "window word: WINDOW in DETACH before a name and AS"),
+  no("vacuum window x as", "window word: WINDOW as VACUUM's schema before a name and AS"),
 ];
 
 // --- Name probes: every session name slot × unusual spellings, for parser and printer ---
@@ -492,18 +507,6 @@ const HAND_TEXTS = new Set(HAND_ROWS.map((row) => row.stmt));
 export const SESSION_ROWS: readonly SessionRow[] = [
   ...HAND_ROWS,
   ...NAME_ROWS.filter((row) => !HAND_TEXTS.has(row.stmt)),
-];
-
-/** Texts both engines accept that need L5's queries: EXPLAIN over them, and subqueries in these statements. */
-export const PENDING_L5: readonly string[] = [
-  "explain select 1",
-  "explain query plan select * from t where a = 1",
-  "explain values (1)",
-  "explain with c as (select 1) select * from c",
-  "attach (select 'f') as x",
-  "attach exists (select 1) as x",
-  "detach (select 'x')",
-  "vacuum into (select 'f')",
 ];
 
 /** Texts both engines accept that need L6's DML and triggers under EXPLAIN. */

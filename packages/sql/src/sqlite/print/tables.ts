@@ -13,6 +13,7 @@ import { parenList } from "../../shared/print/docs";
 import { NotPrintableError } from "../../shared/print/errors";
 import type { Expr, OrderItem, QualifiedName, TypeName } from "../grammar";
 import type { NamePosition } from "../keywords";
+import type { Query } from "../select";
 import type {
   ColumnConstraint,
   ColumnDef,
@@ -30,6 +31,8 @@ export interface ExprDocs {
   expr(e: Expr): Doc;
   typeName(t: TypeName, quoteLast?: boolean): string;
   orderItem(item: OrderItem): Doc;
+  /** A query (print/query.ts). */
+  query(q: Query): Doc;
 }
 
 const name = (n: Name, position: NamePosition = "column"): string => nameIn(n.name, n.quote, position);
@@ -124,7 +127,35 @@ export const buildTablesPrinter = (docs: ExprDocs): ((s: Stmt) => Doc) => {
     }
   };
 
+  /**
+   * SQLite's tokenizer reads a bare WINDOW as the keyword when a name-like
+   * token and AS follow it. In a column, that is a name or type word `window`
+   * before one more type word and a generated column's bare AS: only a built
+   * tree can hold it (the text would have failed), and its word is quoted.
+   */
+  const windowBeforeAs = (def: ColumnDef): number | null => {
+    const generated = def.constraints[0];
+    if (generated?.kind !== "generated" || generated.always || def.type === undefined) return null;
+    const t = def.type;
+    if (t.size !== undefined) return null;
+    const words = [
+      def.name.quote === undefined ? def.name.name : null,
+      ...t.words.map((w, i) => (t.quotes?.[i] == null ? w : null)),
+    ];
+    const at = words.length - 2;
+    return words[at]?.toLowerCase() === "window" ? at : null;
+  };
+
   const columnDef = (def: ColumnDef, first: NamePosition = "column"): Doc => {
+    const window = windowBeforeAs(def);
+    if (window !== null) {
+      if (window === 0) def = { ...def, name: { name: def.name.name, quote: '"' } };
+      else {
+        const t = def.type!;
+        const quotes = t.words.map((_, i) => (i === window - 1 ? ('"' as const) : (t.quotes?.[i] ?? null)));
+        def = { ...def, type: { ...t, quotes } };
+      }
+    }
     // A type ending in a bare GENERATED ALWAYS before a generated column's AS would read as the constraint's.
     const last = def.type?.words.length ?? 0;
     const quoteLast =
@@ -249,6 +280,30 @@ export const buildTablesPrinter = (docs: ExprDocs): ((s: Stmt) => Doc) => {
           }
         }
       }
+      case "select":
+        return docs.query(s.query);
+      case "createView":
+        if (s.columns !== undefined && s.columns.length === 0) throw new NotPrintableError("a view with no columns");
+        return group([
+          "CREATE ",
+          s.temp === undefined ? "" : `${s.temp.toUpperCase()} `,
+          "VIEW ",
+          s.ifNotExists ? `IF NOT EXISTS ${objectName(s.name, "column")}` : objectName(s.name, "head"),
+          s.columns === undefined ? "" : ` (${s.columns.map((c) => name(c)).join(", ")})`,
+          " AS",
+          indent([line, docs.query(s.query)]),
+        ]);
+      case "createTableAs":
+        return group([
+          "CREATE ",
+          s.temp === undefined ? "" : `${s.temp.toUpperCase()} `,
+          "TABLE ",
+          s.ifNotExists ? `IF NOT EXISTS ${objectName(s.name, "column")}` : objectName(s.name, "head"),
+          " AS",
+          indent([line, docs.query(s.query)]),
+        ]);
+      case "dropView":
+        return ["DROP VIEW ", s.ifExists ? `IF EXISTS ${objectName(s.name, "column")}` : objectName(s.name, "head")];
       case "dropTable":
       case "dropIndex":
         return [

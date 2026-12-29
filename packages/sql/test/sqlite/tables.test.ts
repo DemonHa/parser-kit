@@ -138,8 +138,15 @@ describe("the SQLite DDL grammar", () => {
       expect(error("create table z(a int), x").message).toBe("unknown table option: x");
     });
 
-    it("leaves CREATE TABLE … AS SELECT to L5", () => {
-      expect(error("create table z as select 1").message).toBe("CREATE TABLE … AS SELECT is not supported yet");
+    it("reads CREATE TABLE … AS a query (L5), with nothing before or after it", () => {
+      expect(createSqliteGrammar().statement.parse("create temp table if not exists z as select 1")).toMatchObject({
+        kind: "createTableAs",
+        temp: "temp",
+        ifNotExists: true,
+        query: { body: { kind: "select" } },
+      });
+      expect(error("create table z as (select 1)").message).toMatch(/^Expected SELECT, VALUES or WITH/);
+      expect(error("create table z(a) as select 1").message).toMatch(/^Expected the end of the statement/);
     });
   });
 

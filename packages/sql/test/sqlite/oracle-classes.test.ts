@@ -118,10 +118,11 @@ describe("readAll", () => {
   });
 });
 
-// L4 mirrors the end-of-statement shape rules its statements raise: each is a
-// `check` in its own statement kind only, and stays `invalid` elsewhere (in
-// ADD COLUMN a STRICT or WITHOUT ROWID message depends on the target table).
-describe("the shape rules L4 mirrors", () => {
+// L4 mirrors the end-of-statement shape rules its statements raise, and L5
+// CREATE VIEW's parameter rule: each is a `check` in its own statement kind
+// only, and stays `invalid` elsewhere (in ADD COLUMN a STRICT or WITHOUT ROWID
+// message depends on the target table).
+describe("the shape rules L4 and L5 mirror", () => {
   const SHAPES: [string, StatementKind, string][] = [
     ["PRIMARY KEY missing on table z", "create_table", "without rowid key"],
     ["AUTOINCREMENT not allowed on WITHOUT ROWID tables", "create_table", "without rowid autoincrement"],
@@ -131,6 +132,8 @@ describe("the shape rules L4 mirrors", () => {
     ["Cannot add a PRIMARY KEY column", "alter_add_column", "add column key"],
     ["Cannot add a UNIQUE column", "alter_add_column", "add column key"],
     ["unsupported use of NULLS FIRST", "create_index", "index nulls"],
+    // L5, under L4's precedent: sqlite3CreateView raises it first, before any name lookup.
+    ["parameters are not allowed in views", "create_view", "view parameters"],
   ];
 
   it("are checks in their own kind, on both engines", () => {
@@ -150,6 +153,7 @@ describe("the shape rules L4 mirrors", () => {
       ["PRIMARY KEY missing on table z", "select"],
       ["Cannot add a UNIQUE column", "create_table"],
       ["unsupported use of NULLS FIRST", "insert"],
+      ["parameters are not allowed in views", "select"],
     ];
     for (const [message, kind] of others) {
       expect(classify("3.55", kind, message)?.classes, `${kind}: ${message}`).toEqual(["invalid"]);

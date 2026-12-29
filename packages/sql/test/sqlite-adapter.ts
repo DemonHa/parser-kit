@@ -5,7 +5,8 @@ import { createSqlitePrinter, type SqlitePrintOptions } from "../src/sqlite/prin
 import type { DialectUnderTest } from "./harness/dialect";
 
 // SQLite as the runners in `harness/` see it: `sqliteExpressions()` reads one
-// expression, `sqliteStatements()` the statements parsed so far (L4: DDL; L7: session statements).
+// expression, `sqliteStatements()` the statements parsed so far (L4: DDL; L5:
+// queries, views and CREATE TABLE … AS; L7: session statements).
 // `parseScript` and `format` arrive with scripts (L8); no runner here calls
 // them.
 

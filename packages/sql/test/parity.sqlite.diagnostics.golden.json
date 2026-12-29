@@ -3279,7 +3279,7 @@
     "source": "create temp index z on t(a)",
     "errors": [
       {
-        "message": "Expected TABLE but found \"index\" (1:12)",
+        "message": "Expected TABLE or VIEW but found \"index\" (1:12)",
         "end": {
           "row": 1,
           "col": 17
@@ -3500,7 +3500,7 @@
     "source": "create temp virtual table z using m",
     "errors": [
       {
-        "message": "Expected TABLE but found \"virtual\" (1:12)",
+        "message": "Expected TABLE or VIEW but found \"virtual\" (1:12)",
         "end": {
           "row": 1,
           "col": 19
@@ -3994,7 +3994,7 @@
     "source": "drop column a",
     "errors": [
       {
-        "message": "Expected TABLE or INDEX but found \"column\" (1:5)",
+        "message": "Expected TABLE, VIEW or INDEX but found \"column\" (1:5)",
         "end": {
           "row": 1,
           "col": 11
@@ -6377,6 +6377,71 @@
         "end": {
           "row": 1,
           "col": 5
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "savepoint window x as",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"window\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "pragma window x as",
+    "errors": [
+      {
+        "message": "Expected a pragma name but found \"window\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "release window x as",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"window\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "detach window x as",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"window\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "vacuum window x as",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"window\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 13
         }
       }
     ],
@@ -8964,6 +9029,3672 @@
         "end": {
           "row": 1,
           "col": 20
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select distinct all 1",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"all\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select",
+    "errors": [
+      {
+        "message": "Expected an expression but found end of input (1:6)",
+        "end": {
+          "row": 1,
+          "col": 6
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select from t",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"from\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1,",
+    "errors": [
+      {
+        "message": "Expected an expression but found end of input (1:9)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select , 1",
+    "errors": [
+      {
+        "message": "Expected an expression but found \",\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 8
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select main.t.* from t",
+    "errors": [
+      {
+        "message": "Expected a name but found \"*\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select t. * from",
+    "errors": [
+      {
+        "message": "Expected a table name but found end of input (1:16)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * a from t",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"a\" (1:9)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select t.* as x from t",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"as\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 as from",
+    "errors": [
+      {
+        "message": "Expected an alias but found \"from\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 as",
+    "errors": [
+      {
+        "message": "Expected an alias but found end of input (1:11)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select a as b as c from t",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"as\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select (a) over (partition by b) from t",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"over\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select (a) filter (where 1) from t",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"filter\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from json_each('[1]') over x",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"over\" (1:31)",
+        "end": {
+          "row": 1,
+          "col": 35
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from (select 1) filter (select 1)",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"filter\" (1:25)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from (select 1) over natural join u",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"over\" (1:25)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select abs(1) over window w as ()",
+    "errors": [
+      {
+        "message": "Expected a window name but found \"window\" (1:19)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t window w where 1",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"w\" (1:23)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 from t window w",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"w\" (1:23)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 from t window w as",
+    "errors": [
+      {
+        "message": "Expected \"(\" but found end of input (1:27)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a int window x as (1))",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"window\" (1:21)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(window x as (1))",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"window\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t add a window x as (1)",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"window\" (1:20)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select cast(1 as int window x as (1))",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"window\" (1:21)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a) over strict",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"over\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a) filter (1)",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"filter\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a) over",
+    "errors": [
+      {
+        "message": "unknown table option: over (1:18)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create index z on t(a) over x",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"over\" (1:23)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t left",
+    "errors": [
+      {
+        "message": "Expected JOIN but found end of input (1:20)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t as x as y",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"as\" (1:21)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from main.t.a",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \".\" (1:20)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from",
+    "errors": [
+      {
+        "message": "Expected a table name but found end of input (1:13)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t indexed ti",
+    "errors": [
+      {
+        "message": "Expected BY but found \"ti\" (1:24)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t indexed by",
+    "errors": [
+      {
+        "message": "Expected an index name but found end of input (1:26)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t not",
+    "errors": [
+      {
+        "message": "Expected INDEXED but found end of input (1:19)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t indexed by ti as x",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"as\" (1:30)",
+        "end": {
+          "row": 1,
+          "col": 32
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from json_each('[1]') indexed by x",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"indexed\" (1:31)",
+        "end": {
+          "row": 1,
+          "col": 38
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from (select 1) s indexed by x",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"indexed\" (1:27)",
+        "end": {
+          "row": 1,
+          "col": 34
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from ()",
+    "errors": [
+      {
+        "message": "Expected a table name but found \")\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from (t",
+    "errors": [
+      {
+        "message": "Expected \")\" but found end of input (1:16)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from (select 1",
+    "errors": [
+      {
+        "message": "Expected \")\" but found end of input (1:23)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t join u using ()",
+    "errors": [
+      {
+        "message": "Expected a column name but found \")\" (1:30)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t join u using a",
+    "errors": [
+      {
+        "message": "Expected \"(\" but found \"a\" (1:29)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t join u on 1 using (a)",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"using\" (1:28)",
+        "end": {
+          "row": 1,
+          "col": 33
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t outer join u on 1",
+    "errors": [
+      {
+        "message": "unknown join type: outer (1:16)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t inner outer join u on 1",
+    "errors": [
+      {
+        "message": "unknown join type: inner outer (1:16)",
+        "end": {
+          "row": 1,
+          "col": 32
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t left inner join u on 1",
+    "errors": [
+      {
+        "message": "unknown join type: left inner (1:16)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t inner left join u",
+    "errors": [
+      {
+        "message": "unknown join type: inner left (1:16)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t left foo join u on 1",
+    "errors": [
+      {
+        "message": "unknown join type: left foo (1:16)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t left \"outer\" join u on 1",
+    "errors": [
+      {
+        "message": "unknown join type: left \"outer\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 33
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t left constructor join u",
+    "errors": [
+      {
+        "message": "unknown join type: left constructor (1:16)",
+        "end": {
+          "row": 1,
+          "col": 37
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t natural __proto__ join u",
+    "errors": [
+      {
+        "message": "unknown join type: natural __proto__ (1:16)",
+        "end": {
+          "row": 1,
+          "col": 38
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t left outer foo join u",
+    "errors": [
+      {
+        "message": "unknown join type: left outer foo (1:16)",
+        "end": {
+          "row": 1,
+          "col": 35
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t outer join u x y",
+    "errors": [
+      {
+        "message": "unknown join type: outer (1:16)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t outer join u on 1_",
+    "errors": [
+      {
+        "message": "unknown join type: outer (1:16)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t outer join (select 1_) on 1",
+    "errors": [
+      {
+        "message": "unknown join type: outer (1:16)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t outer join 1",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"1\" (1:27)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t outer join",
+    "errors": [
+      {
+        "message": "Expected a table name but found end of input (1:26)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t left foo join ;",
+    "errors": [
+      {
+        "message": "Expected a table name but found \";\" (1:30)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t left outer foo bar join u",
+    "errors": [
+      {
+        "message": "Expected JOIN but found \"bar\" (1:31)",
+        "end": {
+          "row": 1,
+          "col": 34
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t on 1",
+    "errors": [
+      {
+        "message": "a JOIN clause is required before ON (1:16)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t using (a)",
+    "errors": [
+      {
+        "message": "a JOIN clause is required before USING (1:16)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t on 1 join u",
+    "errors": [
+      {
+        "message": "a JOIN clause is required before ON (1:16)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t on 1_ join u",
+    "errors": [
+      {
+        "message": "a JOIN clause is required before ON (1:16)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t using (a) where 1_",
+    "errors": [
+      {
+        "message": "a JOIN clause is required before USING (1:16)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from (t on 1) join u",
+    "errors": [
+      {
+        "message": "a JOIN clause is required before ON (1:17)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from (t) on 1",
+    "errors": [
+      {
+        "message": "a JOIN clause is required before ON (1:18)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t indexed by ti on 1",
+    "errors": [
+      {
+        "message": "a JOIN clause is required before ON (1:30)",
+        "end": {
+          "row": 1,
+          "col": 32
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t on 1 x y",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"x\" (1:21)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select a from t where",
+    "errors": [
+      {
+        "message": "Expected an expression but found end of input (1:21)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 from t group by",
+    "errors": [
+      {
+        "message": "Expected an expression but found end of input (1:24)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 from t group a",
+    "errors": [
+      {
+        "message": "Expected BY but found \"a\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 from t having 1 group by a",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"group\" (1:25)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 from t where 1 where 2",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"where\" (1:24)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 from t group by a where 1",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"where\" (1:27)",
+        "end": {
+          "row": 1,
+          "col": 32
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 order by",
+    "errors": [
+      {
+        "message": "Expected an expression but found end of input (1:17)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 order by 1 nulls",
+    "errors": [
+      {
+        "message": "Expected FIRST or LAST but found end of input (1:25)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 order by 1 desc asc",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"asc\" (1:25)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 order 1",
+    "errors": [
+      {
+        "message": "Expected BY but found \"1\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 limit",
+    "errors": [
+      {
+        "message": "Expected an expression but found end of input (1:14)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 limit 1 offset",
+    "errors": [
+      {
+        "message": "Expected an expression but found end of input (1:23)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 limit 1,",
+    "errors": [
+      {
+        "message": "Expected an expression but found end of input (1:17)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 limit 1 offset 2, 3",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \",\" (1:25)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 limit 1 order by 1",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"order\" (1:17)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 offset 1",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"1\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select count(*) over indexed from t",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"indexed\" (1:21)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select count(*) over () filter (where a) from t",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"filter\" (1:24)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select count(*) over (rows 1 following) from t",
+    "errors": [
+      {
+        "message": "unsupported frame specification (1:22)",
+        "end": {
+          "row": 1,
+          "col": 38
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select count(*) over (rows between current row and 1 preceding) from t",
+    "errors": [
+      {
+        "message": "unsupported frame specification (1:22)",
+        "end": {
+          "row": 1,
+          "col": 62
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select count(*) over (rows between 1 following and current row) from t",
+    "errors": [
+      {
+        "message": "unsupported frame specification (1:22)",
+        "end": {
+          "row": 1,
+          "col": 62
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select count(*) over (rows between 1 following and 1 preceding) from t",
+    "errors": [
+      {
+        "message": "unsupported frame specification (1:22)",
+        "end": {
+          "row": 1,
+          "col": 62
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select count(*) over (rows 1 following exclude ties) from t",
+    "errors": [
+      {
+        "message": "unsupported frame specification (1:22)",
+        "end": {
+          "row": 1,
+          "col": 51
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select count(*) over (rows 1 following) x y from t",
+    "errors": [
+      {
+        "message": "unsupported frame specification (1:22)",
+        "end": {
+          "row": 1,
+          "col": 38
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select count(*) filter (where 1) over (rows 1 following) from t",
+    "errors": [
+      {
+        "message": "unsupported frame specification (1:39)",
+        "end": {
+          "row": 1,
+          "col": 55
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select a, count(*) over w from t window w as (rows 1 following)",
+    "errors": [
+      {
+        "message": "unsupported frame specification (1:46)",
+        "end": {
+          "row": 1,
+          "col": 62
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 from t window w as (rows 1 following) x",
+    "errors": [
+      {
+        "message": "unsupported frame specification (1:29)",
+        "end": {
+          "row": 1,
+          "col": 45
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select count(*) over (rows 1 following x) from t",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"x\" (1:39)",
+        "end": {
+          "row": 1,
+          "col": 40
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select count(*) over (rows unbounded following) from t",
+    "errors": [
+      {
+        "message": "Expected PRECEDING but found \"following\" (1:37)",
+        "end": {
+          "row": 1,
+          "col": 46
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select count(*) over (rows between unbounded following and current row) from t",
+    "errors": [
+      {
+        "message": "Expected PRECEDING but found \"following\" (1:45)",
+        "end": {
+          "row": 1,
+          "col": 54
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select count(*) over (rows between current row and unbounded preceding) from t",
+    "errors": [
+      {
+        "message": "Expected FOLLOWING but found \"preceding\" (1:61)",
+        "end": {
+          "row": 1,
+          "col": 70
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select count(*) over (rows between 1 preceding) from t",
+    "errors": [
+      {
+        "message": "Expected AND but found \")\" (1:46)",
+        "end": {
+          "row": 1,
+          "col": 47
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select count(*) over (range) from t",
+    "errors": [
+      {
+        "message": "Expected an expression but found \")\" (1:27)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select count(*) over (partition by) from t",
+    "errors": [
+      {
+        "message": "Expected an expression but found \")\" (1:34)",
+        "end": {
+          "row": 1,
+          "col": 35
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select count(*) over (rows 1 preceding exclude) from t",
+    "errors": [
+      {
+        "message": "Expected NO OTHERS, CURRENT ROW, GROUP or TIES but found \")\" (1:46)",
+        "end": {
+          "row": 1,
+          "col": 47
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select count(*) over (rows 1 preceding exclude others) from t",
+    "errors": [
+      {
+        "message": "Expected NO OTHERS, CURRENT ROW, GROUP or TIES but found \"others\" (1:47)",
+        "end": {
+          "row": 1,
+          "col": 53
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select count(*) over (rows 1 preceding exclude current) from t",
+    "errors": [
+      {
+        "message": "Expected ROW but found \")\" (1:54)",
+        "end": {
+          "row": 1,
+          "col": 55
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select count(*) over (order by a partition by b) from t",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"partition\" (1:33)",
+        "end": {
+          "row": 1,
+          "col": 42
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select count(*) over (rows 1 preceding order by a) from t",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"order\" (1:39)",
+        "end": {
+          "row": 1,
+          "col": 44
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 from t order by 1 window w as ()",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"window\" (1:27)",
+        "end": {
+          "row": 1,
+          "col": 33
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 from t window w as (), w2 as (w partition by a",
+    "errors": [
+      {
+        "message": "Expected \")\" but found end of input (1:55)",
+        "end": {
+          "row": 1,
+          "col": 55
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select sum(distinct a) over () from t",
+    "errors": [
+      {
+        "message": "DISTINCT is not supported for window functions (1:7)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select sum(distinct a) over () x y from t",
+    "errors": [
+      {
+        "message": "DISTINCT is not supported for window functions (1:7)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select sum(distinct a) over w x y from t",
+    "errors": [
+      {
+        "message": "DISTINCT is not supported for window functions (1:7)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select count(distinct a) filter (where 1) over () from t",
+    "errors": [
+      {
+        "message": "DISTINCT is not supported for window functions (1:7)",
+        "end": {
+          "row": 1,
+          "col": 49
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select sum(distinct a) over (rows 1 following) from t",
+    "errors": [
+      {
+        "message": "unsupported frame specification (1:29)",
+        "end": {
+          "row": 1,
+          "col": 45
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select sum(a order by b) over () from t",
+    "errors": [
+      {
+        "message": "ORDER BY may not be used with non-aggregate sum() (1:7)",
+        "end": {
+          "row": 1,
+          "col": 32
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 union",
+    "errors": [
+      {
+        "message": "Expected SELECT but found end of input (1:14)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 union distinct select 2",
+    "errors": [
+      {
+        "message": "Expected SELECT but found \"distinct\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 intersect all select 2",
+    "errors": [
+      {
+        "message": "Expected SELECT but found \"all\" (1:19)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "(select 1) union select 2",
+    "errors": [
+      {
+        "message": "Expected a statement but found \"(\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 1
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 union (select 2)",
+    "errors": [
+      {
+        "message": "Expected SELECT but found \"(\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "(select 1)",
+    "errors": [
+      {
+        "message": "Expected a statement but found \"(\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 1
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 limit 1 union select 2",
+    "errors": [
+      {
+        "message": "LIMIT clause should come after UNION not before (1:0)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 order by 1 union all select 2 union select 3",
+    "errors": [
+      {
+        "message": "ORDER BY clause should come after UNION ALL not before (1:0)",
+        "end": {
+          "row": 1,
+          "col": 53
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 union all select 2 order by 1 intersect select 3",
+    "errors": [
+      {
+        "message": "ORDER BY clause should come after INTERSECT not before (1:0)",
+        "end": {
+          "row": 1,
+          "col": 57
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 order by 1 limit 1 except select 2",
+    "errors": [
+      {
+        "message": "ORDER BY clause should come after EXCEPT not before (1:0)",
+        "end": {
+          "row": 1,
+          "col": 43
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 limit 1 union select 2 order by 1 limit 2",
+    "errors": [
+      {
+        "message": "LIMIT clause should come after UNION not before (1:0)",
+        "end": {
+          "row": 1,
+          "col": 50
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 order by 1 union select 2 x",
+    "errors": [
+      {
+        "message": "ORDER BY clause should come after UNION not before (1:0)",
+        "end": {
+          "row": 1,
+          "col": 36
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 order by 1 union select 2;",
+    "errors": [
+      {
+        "message": "ORDER BY clause should come after UNION not before (1:0)",
+        "end": {
+          "row": 1,
+          "col": 34
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 order by 1 union select 2 order by 1_",
+    "errors": [
+      {
+        "message": "ORDER BY clause should come after UNION not before (1:0)",
+        "end": {
+          "row": 1,
+          "col": 46
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select (select 1 order by 1 union select 2) x y",
+    "errors": [
+      {
+        "message": "ORDER BY clause should come after UNION not before (1:8)",
+        "end": {
+          "row": 1,
+          "col": 42
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 order by 1 limit 1 union select 2 limit 1 union select 3",
+    "errors": [
+      {
+        "message": "LIMIT clause should come after UNION not before (1:0)",
+        "end": {
+          "row": 1,
+          "col": 65
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "with c as (select 1) select 1 order by 1 union select 2",
+    "errors": [
+      {
+        "message": "ORDER BY clause should come after UNION not before (1:0)",
+        "end": {
+          "row": 1,
+          "col": 55
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 order by 1 union select 2 )",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \")\" (1:35)",
+        "end": {
+          "row": 1,
+          "col": 36
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 order by 1 union select 2 x y",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"y\" (1:37)",
+        "end": {
+          "row": 1,
+          "col": 38
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select (select 1 order by 1 union select 2 x y)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"y\" (1:45)",
+        "end": {
+          "row": 1,
+          "col": 46
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 order by 1_ union select 2",
+    "errors": [
+      {
+        "message": "unrecognized token: \"1_\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "values ()",
+    "errors": [
+      {
+        "message": "Expected an expression but found \")\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "values (1),",
+    "errors": [
+      {
+        "message": "Expected \"(\" but found end of input (1:11)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "values 1",
+    "errors": [
+      {
+        "message": "Expected \"(\" but found \"1\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 8
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "values (1) order by 1",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"order\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "values (1) limit 1",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"limit\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "values (1), (2) order by 1",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"order\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "values",
+    "errors": [
+      {
+        "message": "Expected \"(\" but found end of input (1:6)",
+        "end": {
+          "row": 1,
+          "col": 6
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "with c as (select 1), c as (select 2) select * from c x y",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"y\" (1:56)",
+        "end": {
+          "row": 1,
+          "col": 57
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "with c as (select 1), d as (select 2) select * from c x y",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"y\" (1:56)",
+        "end": {
+          "row": 1,
+          "col": 57
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "with c(a collate nocase) as (select 1) select * from c",
+    "errors": [
+      {
+        "message": "syntax error after column name \"a\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 8
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "with c(a desc) as (select 1) select * from c",
+    "errors": [
+      {
+        "message": "syntax error after column name \"a\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 8
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "with c() as (select 1) select * from c",
+    "errors": [
+      {
+        "message": "Expected a column name but found \")\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 8
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "with c as select 1 select 1",
+    "errors": [
+      {
+        "message": "Expected \"(\" but found \"select\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "with c as (select 1)",
+    "errors": [
+      {
+        "message": "Expected SELECT but found end of input (1:20)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "with recursive select 1",
+    "errors": [
+      {
+        "message": "Expected a CTE name but found \"select\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "with c (select 1) select 1",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"select\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "with c as materialized select 1",
+    "errors": [
+      {
+        "message": "Expected \"(\" but found \"select\" (1:23)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "with c as (select 1) select * from c union with d as (select 2) select * from d",
+    "errors": [
+      {
+        "message": "Expected SELECT but found \"with\" (1:43)",
+        "end": {
+          "row": 1,
+          "col": 47
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "with c as (select 1),",
+    "errors": [
+      {
+        "message": "Expected a CTE name but found end of input (1:21)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select exists",
+    "errors": [
+      {
+        "message": "Expected \"(\" but found end of input (1:13)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select exists from t",
+    "errors": [
+      {
+        "message": "Expected \"(\" but found \"from\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 exists",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"exists\" (1:9)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select exists (1)",
+    "errors": [
+      {
+        "message": "Expected SELECT, VALUES or WITH but found \"1\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select exists select 1",
+    "errors": [
+      {
+        "message": "Expected \"(\" but found \"select\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select (a,b) in ((select 1), (1,2)) from t",
+    "errors": [
+      {
+        "message": "IN(...) element has 1 term - expected 2 (1:7)",
+        "end": {
+          "row": 1,
+          "col": 35
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select (select)",
+    "errors": [
+      {
+        "message": "Expected an expression but found \")\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select (select 1",
+    "errors": [
+      {
+        "message": "Expected \")\" but found end of input (1:16)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select (select 1) (select 2)",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"(\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select (with) from t",
+    "errors": [
+      {
+        "message": "Expected a CTE name but found \")\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select (with + 1) from t",
+    "errors": [
+      {
+        "message": "Expected a CTE name but found \"+\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 in (with) from t",
+    "errors": [
+      {
+        "message": "Expected a CTE name but found \")\" (1:17)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from (with)",
+    "errors": [
+      {
+        "message": "Expected a CTE name but found \")\" (1:19)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default (exists (select 1)))",
+    "errors": [
+      {
+        "message": "default value of column [a] is not constant (1:17)",
+        "end": {
+          "row": 1,
+          "col": 44
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default (1 in (select 1)))",
+    "errors": [
+      {
+        "message": "default value of column [a] is not constant (1:17)",
+        "end": {
+          "row": 1,
+          "col": 42
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default ((select 1)))",
+    "errors": [
+      {
+        "message": "default value of column [a] is not constant (1:17)",
+        "end": {
+          "row": 1,
+          "col": 37
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default (sum(1) over ()))",
+    "errors": [
+      {
+        "message": "default value of column [a] is not constant (1:17)",
+        "end": {
+          "row": 1,
+          "col": 41
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a default (select 1))",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"select\" (1:26)",
+        "end": {
+          "row": 1,
+          "col": 32
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create view z as select ?",
+    "errors": [
+      {
+        "message": "parameters are not allowed in views (1:0)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create view z as select :a",
+    "errors": [
+      {
+        "message": "parameters are not allowed in views (1:0)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create view z as select 1 where @a",
+    "errors": [
+      {
+        "message": "parameters are not allowed in views (1:0)",
+        "end": {
+          "row": 1,
+          "col": 34
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create view z as select $a::b(c)",
+    "errors": [
+      {
+        "message": "parameters are not allowed in views (1:0)",
+        "end": {
+          "row": 1,
+          "col": 32
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create view z as select ?1 from nosuch",
+    "errors": [
+      {
+        "message": "parameters are not allowed in views (1:0)",
+        "end": {
+          "row": 1,
+          "col": 38
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create view z as select ? order by 1 union select 2",
+    "errors": [
+      {
+        "message": "parameters are not allowed in views (1:0)",
+        "end": {
+          "row": 1,
+          "col": 51
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create view z as select ?, 1_",
+    "errors": [
+      {
+        "message": "parameters are not allowed in views (1:0)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create view v as select ?",
+    "errors": [
+      {
+        "message": "parameters are not allowed in views (1:0)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create view z as select ?1, ?0",
+    "errors": [
+      {
+        "message": "parameters are not allowed in views (1:0)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create view z as select (select ?)",
+    "errors": [
+      {
+        "message": "parameters are not allowed in views (1:0)",
+        "end": {
+          "row": 1,
+          "col": 34
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create view z as select ?0",
+    "errors": [
+      {
+        "message": "variable number must be between ?1 and ?32766 (1:24)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create view z as select ?0, ?1",
+    "errors": [
+      {
+        "message": "variable number must be between ?1 and ?32766 (1:24)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create view z as select ? x y",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"y\" (1:28)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create view z as select 1 x y ?",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"y\" (1:28)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create view z as select 1_, ?",
+    "errors": [
+      {
+        "message": "unrecognized token: \"1_\" (1:24)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create view z(a collate nocase) as select 1",
+    "errors": [
+      {
+        "message": "syntax error after column name \"a\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create view z(a desc) as select 1",
+    "errors": [
+      {
+        "message": "syntax error after column name \"a\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create view z() as select 1",
+    "errors": [
+      {
+        "message": "Expected a column name but found \")\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create view z as select 1 order by 1 union select 2",
+    "errors": [
+      {
+        "message": "ORDER BY clause should come after UNION not before (1:17)",
+        "end": {
+          "row": 1,
+          "col": 51
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create view z as",
+    "errors": [
+      {
+        "message": "Expected SELECT, VALUES or WITH but found end of input (1:16)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create view z",
+    "errors": [
+      {
+        "message": "Expected AS but found end of input (1:13)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create unique view z as select 1",
+    "errors": [
+      {
+        "message": "Expected INDEX but found \"view\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create virtual view z as select 1",
+    "errors": [
+      {
+        "message": "Expected TABLE but found \"view\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create view if exists z as select 1",
+    "errors": [
+      {
+        "message": "Expected NOT but found \"exists\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create view z as (select 1)",
+    "errors": [
+      {
+        "message": "Expected SELECT, VALUES or WITH but found \"(\" (1:17)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create view z.y.x as select 1",
+    "errors": [
+      {
+        "message": "Expected AS but found \".\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "drop view",
+    "errors": [
+      {
+        "message": "Expected a name but found end of input (1:9)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "drop view if z",
+    "errors": [
+      {
+        "message": "Expected EXISTS but found \"z\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "drop view v, z",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \",\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z as select 1 order by 1 union select 2",
+    "errors": [
+      {
+        "message": "ORDER BY clause should come after UNION not before (1:18)",
+        "end": {
+          "row": 1,
+          "col": 52
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a) as select 1",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"as\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z as",
+    "errors": [
+      {
+        "message": "Expected SELECT, VALUES or WITH but found end of input (1:17)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z as (select 1)",
+    "errors": [
+      {
+        "message": "Expected SELECT, VALUES or WITH but found \"(\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z as select 1 without rowid",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"rowid\" (1:35)",
+        "end": {
+          "row": 1,
+          "col": 40
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 as order",
+    "errors": [
+      {
+        "message": "Expected an alias but found \"order\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 as returning",
+    "errors": [
+      {
+        "message": "Expected an alias but found \"returning\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 as Order",
+    "errors": [
+      {
+        "message": "Expected an alias but found \"order\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 order",
+    "errors": [
+      {
+        "message": "Expected BY but found end of input (1:14)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 returning",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"returning\" (1:9)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 left",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"left\" (1:9)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 indexed",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"indexed\" (1:9)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 Order",
+    "errors": [
+      {
+        "message": "Expected BY but found end of input (1:14)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from order",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"order\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from returning",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"returning\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from Order",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"order\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from order.t",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"order\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from returning.t",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"returning\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from Order.t",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"order\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t as order where 1",
+    "errors": [
+      {
+        "message": "Expected an alias but found \"order\" (1:19)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t as returning where 1",
+    "errors": [
+      {
+        "message": "Expected an alias but found \"returning\" (1:19)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t as Order where 1",
+    "errors": [
+      {
+        "message": "Expected an alias but found \"order\" (1:19)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t order where 1",
+    "errors": [
+      {
+        "message": "Expected BY but found \"where\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t returning where 1",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"returning\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t left where 1",
+    "errors": [
+      {
+        "message": "Expected JOIN but found \"where\" (1:21)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t indexed where 1",
+    "errors": [
+      {
+        "message": "Expected BY but found \"where\" (1:24)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t Order where 1",
+    "errors": [
+      {
+        "message": "Expected BY but found \"where\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from (select 1) order where 1",
+    "errors": [
+      {
+        "message": "Expected BY but found \"where\" (1:31)",
+        "end": {
+          "row": 1,
+          "col": 36
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from (select 1) returning where 1",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"returning\" (1:25)",
+        "end": {
+          "row": 1,
+          "col": 34
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from (select 1) left where 1",
+    "errors": [
+      {
+        "message": "Expected JOIN but found \"where\" (1:30)",
+        "end": {
+          "row": 1,
+          "col": 35
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from (select 1) indexed where 1",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"indexed\" (1:25)",
+        "end": {
+          "row": 1,
+          "col": 32
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from (select 1) Order where 1",
+    "errors": [
+      {
+        "message": "Expected BY but found \"where\" (1:31)",
+        "end": {
+          "row": 1,
+          "col": 36
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from order(1)",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"order\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from returning(1)",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"returning\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from Order(1)",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"order\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t indexed by order",
+    "errors": [
+      {
+        "message": "Expected an index name but found \"order\" (1:27)",
+        "end": {
+          "row": 1,
+          "col": 32
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t indexed by returning",
+    "errors": [
+      {
+        "message": "Expected an index name but found \"returning\" (1:27)",
+        "end": {
+          "row": 1,
+          "col": 36
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t indexed by Order",
+    "errors": [
+      {
+        "message": "Expected an index name but found \"order\" (1:27)",
+        "end": {
+          "row": 1,
+          "col": 32
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t join u using (order)",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"order\" (1:30)",
+        "end": {
+          "row": 1,
+          "col": 35
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t join u using (returning)",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"returning\" (1:30)",
+        "end": {
+          "row": 1,
+          "col": 39
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from t join u using (Order)",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"order\" (1:30)",
+        "end": {
+          "row": 1,
+          "col": 35
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select order.* from t",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"order\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select returning.* from t",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"returning\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select Order.* from t",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"order\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "with order as (select 1) select 1",
+    "errors": [
+      {
+        "message": "Expected a CTE name but found \"order\" (1:5)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "with returning as (select 1) select 1",
+    "errors": [
+      {
+        "message": "Expected a CTE name but found \"returning\" (1:5)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "with recursive as (select 1) select 1",
+    "errors": [
+      {
+        "message": "Expected a CTE name but found \"as\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "with Order as (select 1) select 1",
+    "errors": [
+      {
+        "message": "Expected a CTE name but found \"order\" (1:5)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "with c(order) as (select 1) select 1",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"order\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "with c(returning) as (select 1) select 1",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"returning\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "with c(Order) as (select 1) select 1",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"order\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 from t window order as ()",
+    "errors": [
+      {
+        "message": "Expected BY but found \"as\" (1:29)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 from t window returning as ()",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"returning\" (1:23)",
+        "end": {
+          "row": 1,
+          "col": 32
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 from t window filter as ()",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"filter\" (1:23)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 from t window indexed as ()",
+    "errors": [
+      {
+        "message": "Expected BY but found \"as\" (1:31)",
+        "end": {
+          "row": 1,
+          "col": 33
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 from t window Order as ()",
+    "errors": [
+      {
+        "message": "Expected BY but found \"as\" (1:29)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 from t window x as (), order as ()",
+    "errors": [
+      {
+        "message": "Expected a window name but found \"order\" (1:32)",
+        "end": {
+          "row": 1,
+          "col": 37
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 from t window x as (), returning as ()",
+    "errors": [
+      {
+        "message": "Expected a window name but found \"returning\" (1:32)",
+        "end": {
+          "row": 1,
+          "col": 41
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select 1 from t window x as (), Order as ()",
+    "errors": [
+      {
+        "message": "Expected a window name but found \"order\" (1:32)",
+        "end": {
+          "row": 1,
+          "col": 37
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select count(*) over order from t window order as ()",
+    "errors": [
+      {
+        "message": "Expected BY but found \"from\" (1:27)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select count(*) over returning from t window returning as ()",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"returning\" (1:21)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select count(*) over filter from t window filter as ()",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"filter\" (1:21)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select count(*) over indexed from t window indexed as ()",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"indexed\" (1:21)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select count(*) over Order from t window Order as ()",
+    "errors": [
+      {
+        "message": "Expected BY but found \"from\" (1:27)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select count(*) over (order) from t",
+    "errors": [
+      {
+        "message": "Expected BY but found \")\" (1:27)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select count(*) over (returning) from t",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"returning\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select count(*) over (rows) from t",
+    "errors": [
+      {
+        "message": "Expected an expression but found \")\" (1:26)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select count(*) over (partition) from t",
+    "errors": [
+      {
+        "message": "Expected BY but found \")\" (1:31)",
+        "end": {
+          "row": 1,
+          "col": 32
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select count(*) over (Order) from t",
+    "errors": [
+      {
+        "message": "Expected BY but found \")\" (1:27)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create view order as select 1",
+    "errors": [
+      {
+        "message": "Expected a name but found \"order\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create view returning as select 1",
+    "errors": [
+      {
+        "message": "Expected a name but found \"returning\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create view Order as select 1",
+    "errors": [
+      {
+        "message": "Expected a name but found \"order\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create view z(order) as select 1",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"order\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create view z(returning) as select 1",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"returning\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create view z(Order) as select 1",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"order\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "drop view order",
+    "errors": [
+      {
+        "message": "Expected a name but found \"order\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "drop view returning",
+    "errors": [
+      {
+        "message": "Expected a name but found \"returning\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "drop view Order",
+    "errors": [
+      {
+        "message": "Expected a name but found \"order\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 15
         }
       }
     ],

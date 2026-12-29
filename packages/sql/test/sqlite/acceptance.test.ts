@@ -398,7 +398,16 @@ describe("the SQLite engine lists", () => {
   });
 });
 
-describe("the SQLite DDL grammar against the engines", () => {
+/** Whether `text` holds a CREATE TABLE … AS with a CTE whose query has no LIMIT. */
+const unboundedCtas = (text: string): boolean =>
+  createSqliteGrammar()
+    .statements.parse(text)
+    .some(
+      (stmt) =>
+        stmt.kind === "createTableAs" && (stmt.query.with?.ctes.some((c) => c.query.limit === undefined) ?? false),
+    );
+
+describe("the SQLite statement grammar (DDL and queries) against the engines", () => {
   // An engine that stopped partway (a name check) read too little to say: the union rule counts only the
   // others, and a row both stopped on keeps its hand-written `expect`.
   const said = (answer: Answer) => answer.status !== "stopped";
@@ -429,7 +438,20 @@ describe("the SQLite DDL grammar against the engines", () => {
         differences.push(`the parser says ${JSON.stringify(verdict ?? status)}: ${label(row)}`);
     }
     expect(differences).toEqual([]);
-    expect(stmtRows.length).toBeGreaterThan(300);
+    // L4's DDL rows and L5's query rows: a rows file left out of ORACLE_ROWS fails here.
+    expect(stmtRows.length).toBeGreaterThan(1700);
+  });
+
+  // Check 3 runs CREATE TABLE … AS rows, which steps their query: every CTE in one must stop (a CTE that names
+  // itself recurses, RECURSIVE or not), so each carries a LIMIT.
+  it("has CREATE TABLE … AS rows whose every CTE carries a LIMIT", () => {
+    expect(unboundedCtas("create table z as with c(x) as (select 1 union all select x+1 from c) select * from c")).toBe(
+      true,
+    );
+    expect(unboundedCtas("create table z as with c(x) as (select 1 limit 1) select * from c")).toBe(false);
+    expect(unboundedCtas("select 1")).toBe(false);
+    const unbounded = stmtRows.filter((row) => row.expect === "accepted" && unboundedCtas(row.stmt)).map(label);
+    expect(unbounded).toEqual([]);
   });
 
   it("fails as 3.55 does: its message where it isn't a plain syntax error, and at its offset", () => {

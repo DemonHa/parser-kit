@@ -1,7 +1,8 @@
 // The SQLite 3.55 expression grammar (3.39 accepted too: what either engine
 // accepts parses), and the statement roots (`statement`, `statements`) over
-// the DDL rules of tables.ts and the session statements of session.ts, which
-// raise each statement's pending checks before the next statement is read.
+// the DDL rules of tables.ts, the query rules of select.ts (L5) and the session
+// statements of session.ts (L7), which raise each statement's pending checks
+// before the next statement is read.
 // Unexported until the dialect ships.
 //
 // SQLite's own grammar (`parse.y`, an LALR grammar) gives expressions a flat
@@ -41,7 +42,8 @@ import {
   type Rule,
   type Span,
 } from "@parser-kit/core";
-import { createSqliteLexer, type NameQuote, quoteOf, type SqliteTokenType, separatorError } from "./lexer";
+import { createSqliteLexer, type NameQuote, quoteOf, rawName, type SqliteTokenType, separatorError } from "./lexer";
+import { buildQueries, type Over, type Query, startsQuery } from "./select";
 import { buildSession, SESSION_WORDS, type SessionStmt } from "./session";
 import { buildStatements, type Stmt } from "./tables";
 import {
@@ -51,12 +53,13 @@ import {
   expected,
   expectPunc,
   expectWord,
-  isNameIn,
   isOp,
   isPunc,
   isWord,
+  nameAt,
   nameText,
   type Tok,
+  windowKeyword,
 } from "./tokens";
 
 // --- the AST ---
@@ -88,7 +91,7 @@ export interface TypeName {
   span: Span;
 }
 
-/** An ORDER BY item: in a call, a CREATE INDEX column, a table PRIMARY KEY or UNIQUE list (L5 adds a query's). */
+/** An ORDER BY item: in a call, a CREATE INDEX column, a table PRIMARY KEY or UNIQUE list, a query or window. */
 export interface OrderItem {
   expr: Expr;
   direction?: "asc" | "desc";
@@ -146,8 +149,16 @@ export type Expr =
       orderBy?: OrderItem[];
       /** `FILTER (WHERE …)`. */
       filter?: Expr;
+      /** `OVER name` or `OVER (spec)` (L5). */
+      over?: Over;
       span: Span;
-    };
+    }
+  /** `(query)` (L5). */
+  | { kind: "subquery"; query: Query; span: Span }
+  /** `EXISTS (query)`; NOT EXISTS is a `unary` NOT around it. */
+  | { kind: "exists"; query: Query; span: Span }
+  /** `x [NOT] IN (query)`. */
+  | { kind: "inSelect"; not?: true; operand: Expr; query: Query; span: Span };
 
 export type ExprKind = Expr["kind"];
 
@@ -219,9 +230,24 @@ interface Pending {
   end: Position;
   /** Where the token after the term starts (the end of the input when there is none). */
   follower: Position;
+  /**
+   * Whether this check's action overwrites a message already set by an
+   * action that ran on the same follower token (SQLite keeps the last message
+   * its actions set while one token is processed): L5's checks. The others
+   * yield to an earlier one there.
+   */
+  overrides: boolean;
 }
 
 const pendingChecks = new WeakMap<Ctx, Pending[]>();
+
+/**
+ * How many parameters got a number in a parse (SQLite's `nVar`): every one but
+ * `?0` / `?00` and `?N` past the limit, which `sqlite3ExprAssignVarNumber`
+ * refuses before numbering. CREATE VIEW's rule reads it.
+ */
+const numbered = new WeakMap<Ctx, number>();
+const VARIABLE_LIMIT = 32766;
 
 const before = (a: Position, b: Position) => a.row < b.row || (a.row === b.row && a.col < b.col);
 
@@ -236,18 +262,21 @@ const END: Position = { row: Number.POSITIVE_INFINITY, col: Number.POSITIVE_INFI
  * Records a check on the term just read, once the token after it is lexed (a
  * lexer error there throws first, and wins, as in SQLite).
  */
-const pend = (ctx: Ctx, message: string, span: Span): void => {
+const pend = (ctx: Ctx, message: string, span: Span, overrides = false): void => {
   const next = ctx.peek();
   const follower = next === null ? END : next.position.start;
   let list = pendingChecks.get(ctx);
   if (list === undefined) pendingChecks.set(ctx, (list = []));
-  list.push({ message, start: span.start, end: span.end, follower });
+  list.push({ message, start: span.start, end: span.end, follower, overrides });
 };
+
+const sameFollower = (a: Pending, b: Pending) => !before(a.follower, b.follower) && !before(b.follower, a.follower);
 
 /**
  * Runs `parse`, then raises what SQLite would report: the first pending check
  * whose follower comes before the parse's own error (or the first at all when
- * the parse succeeded), else that error.
+ * the parse succeeded), else that error. Among checks with that same
+ * follower, the last one recorded with `overrides` wins over the first.
  */
 const withPendingChecks = <T>(ctx: Ctx, parse: () => T): T => {
   let value: T | undefined;
@@ -263,8 +292,21 @@ const withPendingChecks = <T>(ctx: Ctx, parse: () => T): T => {
   );
   pendingChecks.delete(ctx);
   const failedAt = error?.start;
-  const first = failedAt === undefined ? pending[0] : pending.find((check) => before(check.follower, failedAt));
-  if (first !== undefined) throw new ParseError(first.message, first.start, first.end);
+  const at =
+    failedAt === undefined
+      ? pending.length > 0
+        ? 0
+        : -1
+      : pending.findIndex((check) => before(check.follower, failedAt));
+  if (at >= 0) {
+    // The sort is stable, so the checks raised on that same token follow in the order they were recorded: an
+    // overriding one replaces the message so far, a plain one never does.
+    let chosen = pending[at]!;
+    for (let i = at + 1; i < pending.length && sameFollower(pending[i]!, chosen); i++) {
+      if (pending[i]!.overrides) chosen = pending[i]!;
+    }
+    throw new ParseError(chosen.message, chosen.start, chosen.end);
+  }
   if (error !== undefined) throw error;
   return value as T;
 };
@@ -311,6 +353,13 @@ const numberChecks = (ctx: Ctx, tok: Tok, span: Span): void => {
 
 const buildGrammar = (): SqliteGrammar => {
   const lexers = createSqliteLexer();
+  // The query rules (select.ts) and the DDL's column list, built below; the closures read them at parse time.
+  const queries = buildQueries({
+    expr: (ctx) => climb(ctx, 0),
+    orderItem: (ctx) => orderItem(ctx),
+    pend,
+    columnList: (ctx) => ddl.columnList(ctx),
+  });
 
   const exprList = (ctx: Ctx): Expr[] => {
     const items = [climb(ctx, 0)];
@@ -329,7 +378,7 @@ const buildGrammar = (): SqliteGrammar => {
   /** A name part: a quoted name, a string, or a word `position` doesn't refuse. */
   const readPart = (ctx: Ctx, position: "qualifier" | "member" | "intable"): { name: string; quote: Quote | null } => {
     const tok = ctx.peek();
-    if (tok === null || !(tok.type === "string" || isNameIn(tok, position))) return expected(ctx, "a name");
+    if (tok === null || !(tok.type === "string" || nameAt(ctx, position))) return expected(ctx, "a name");
     ctx.next();
     return { name: nameText(tok), quote: tokenQuote(tok) };
   };
@@ -365,7 +414,7 @@ const buildGrammar = (): SqliteGrammar => {
     const quotes: (Quote | null)[] = [];
     for (;;) {
       const tok = ctx.peek();
-      if (tok === null || !(tok.type === "string" || isNameIn(tok, "type"))) break;
+      if (tok === null || !(tok.type === "string" || nameAt(ctx, "type"))) break;
       ctx.next();
       words.push(nameText(tok));
       quotes.push(tokenQuote(tok));
@@ -419,13 +468,23 @@ const buildGrammar = (): SqliteGrammar => {
         span: spanFrom(start, ctx),
       };
     }
-    if (isWord(ctx.peek(), "filter") && isPunc(ctx.peekAhead(1), "(")) {
+    if (isWord(ctx.peek(), "filter") && windowKeyword(ctx)) {
       ctx.next();
       ctx.next();
       expectWord(ctx, "where");
       const filter = climb(ctx, 0);
       expectPunc(ctx, ")");
       call = { ...call, filter, span: spanFrom(start, ctx) };
+    }
+    if (isWord(ctx.peek(), "over") && windowKeyword(ctx)) {
+      ctx.next();
+      const over = queries.over(ctx);
+      call = { ...call, over, span: spanFrom(start, ctx) };
+      // sqlite3WindowAttach, then sqlite3ExprAddFunctionOrderBy, as the call is reduced; each overrides.
+      if (call.quantifier === "distinct") pend(ctx, "DISTINCT is not supported for window functions", call.span, true);
+      if (call.orderBy !== undefined && call.args.length > 0) {
+        pend(ctx, `ORDER BY may not be used with non-aggregate ${rawName(nameTok)}()`, call.span, true);
+      }
     }
     return call;
   };
@@ -468,6 +527,9 @@ const buildGrammar = (): SqliteGrammar => {
         const node: Expr = { kind: "param", text: tok.value, span: spanFrom(start, ctx) };
         if (/^#[0-9]/.test(tok.value)) pend(ctx, `near "${tok.value}": syntax error`, node.span);
         else if (/^\?0+$/.test(tok.value)) pend(ctx, "variable number must be between ?1 and ?32766", node.span);
+        else if (!/^\?\d+$/.test(tok.value) || Number(tok.value.slice(1)) <= VARIABLE_LIMIT) {
+          numbered.set(ctx, (numbered.get(ctx) ?? 0) + 1);
+        }
         return node;
       }
       case "qident":
@@ -477,6 +539,11 @@ const buildGrammar = (): SqliteGrammar => {
       case "punc":
         if (tok.value === "(") {
           ctx.next();
+          if (startsQuery(ctx.peek())) {
+            const query = queries.query(ctx);
+            expectPunc(ctx, ")");
+            return { kind: "subquery", query, span: spanFrom(start, ctx) };
+          }
           const first = climb(ctx, 0);
           if (!isPunc(ctx.peek(), ",")) {
             expectPunc(ctx, ")");
@@ -511,12 +578,21 @@ const buildGrammar = (): SqliteGrammar => {
             return caseExpr(ctx, start);
           case "raise":
             return raise(ctx, start);
+          case "exists": {
+            // EXISTS is always the keyword (no name takes it), so SQLite fails at the token after it.
+            ctx.next();
+            expectPunc(ctx, "(");
+            if (!startsQuery(ctx.peek())) return expected(ctx, "SELECT, VALUES or WITH");
+            const query = queries.query(ctx);
+            expectPunc(ctx, ")");
+            return { kind: "exists", query, span: spanFrom(start, ctx) };
+          }
         }
-        if (isPunc(ctx.peekAhead(1), "(") && isNameIn(tok, "function")) {
+        if (isPunc(ctx.peekAhead(1), "(") && nameAt(ctx, "function")) {
           ctx.next();
           return callRest(ctx, start, tok);
         }
-        if (isNameIn(tok, isPunc(ctx.peekAhead(1), ".") ? "qualifier" : "expr")) {
+        if (nameAt(ctx, isPunc(ctx.peekAhead(1), ".") ? "qualifier" : "expr")) {
           ctx.next();
           return name(ctx, start, { name: nameText(tok), quote: null });
         }
@@ -697,7 +773,7 @@ const buildGrammar = (): SqliteGrammar => {
       }
       case "collate": {
         const collation = ctx.peek();
-        if (collation === null || !(collation.type === "string" || isNameIn(collation, "collation"))) {
+        if (collation === null || !(collation.type === "string" || nameAt(ctx, "collation"))) {
           return expected(ctx, "a collation name");
         }
         ctx.next();
@@ -717,11 +793,20 @@ const buildGrammar = (): SqliteGrammar => {
   /** After IN: a list, a table, or a table-valued function, then the IN-terms check. */
   const inRest = (ctx: Ctx, start: Position, operand: Expr, not: boolean): Expr => {
     const notField = not ? { not: true as const } : {};
+    if (isPunc(ctx.peek(), "(") && startsQuery(ctx.peekAhead(1))) {
+      ctx.next();
+      const query = queries.query(ctx);
+      expectPunc(ctx, ")");
+      return { kind: "inSelect", ...notField, operand, query, span: spanFrom(start, ctx) };
+    }
     if (isPunc(ctx.peek(), "(")) {
       const list = optionalList(ctx);
       const node: Expr = { kind: "in", ...notField, operand, list, span: spanFrom(start, ctx) };
       const expectedTerms = termsOf(operand);
-      if (expectedTerms > 1) {
+      // A list of one subquery is an IN-subquery to 3.55 (no terms check); 3.39 checks it, but the union rule
+      // follows 3.55.
+      const lone = list.length === 1 && list[0]!.kind === "subquery";
+      if (expectedTerms > 1 && !lone) {
         const bad = list.find((item) => termsOf(item) !== expectedTerms);
         if (bad !== undefined) {
           const n = termsOf(bad);
@@ -764,12 +849,23 @@ const buildGrammar = (): SqliteGrammar => {
     strictDelimited: true,
   });
 
-  const ddl = buildStatements({ expr: (ctx) => climb(ctx, 0), orderItem, pend, numberChecks });
+  const ddl = buildStatements({
+    expr: (ctx) => climb(ctx, 0),
+    orderItem,
+    pend,
+    numberChecks,
+    query: (ctx) => queries.query(ctx),
+    numberedParameters: (ctx) => numbered.get(ctx) ?? 0,
+  });
 
-  /** The statement dispatch: a session word to session.ts, the rest to the DDL rules. */
+  /** The statement dispatch: a session word to session.ts, SELECT, VALUES or WITH to select.ts (L5), the rest to the DDL rules. */
   const dispatch = (ctx: Ctx): Statement => {
     const tok = ctx.peek();
     if (tok !== null && tok.type === "ident" && SESSION_WORDS.has(tok.value)) return session.statement(ctx);
+    if (startsQuery(tok)) {
+      const start = ctx.position();
+      return { kind: "select", query: queries.query(ctx), span: spanFrom(start, ctx) };
+    }
     return ddl.statement(ctx);
   };
   const session = buildSession({ expr: (ctx) => climb(ctx, 0), statement: dispatch });

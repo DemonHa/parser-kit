@@ -17,7 +17,7 @@ import type { Stmt } from "../../src/sqlite/tables";
 const statements = createSqliteGrammar().statements;
 const printer = createSqlitePrinter();
 
-/** DDL statements with `W` where a name goes, and the position that name is printed in. */
+/** Statements with `W` where a name goes, and the position that name is printed in (L4's DDL, L5's queries). */
 const SLOTS: [string, string][] = [
   ["create table W(a)", "head"],
   ["create table if not exists W(a)", "column"],
@@ -35,6 +35,25 @@ const SLOTS: [string, string][] = [
   ["alter table t rename W to W", "altered"],
   ["alter table t drop W", "altered"],
   ["drop table W", "head"],
+  // L5's query slots.
+  ["select 1 as W", "column"],
+  ["select 1 W", "alias"],
+  ["select * from W.W", "column"],
+  ["select * from t W where 1", "tableAlias"],
+  ["select * from (select 1) W where 1", "tableAlias"],
+  ["select * from W(1)", "column"],
+  ["select * from t indexed by W", "column"],
+  ["select * from t join u using (W)", "column"],
+  ["select W.* from t", "qualifier"],
+  ["with W as (select 1) select 1", "cte"],
+  ["with c(W) as (select 1) select 1", "column"],
+  ["select 1 from t window W as ()", "window"],
+  ["select count(*) over W from t window W as ()", "window"],
+  ["select count(*) over (W) from t", "windowBase"],
+  ["create view W as select 1", "head"],
+  ["create view z(W) as select 1", "column"],
+  ["drop view W", "head"],
+  ["create table W as select 1", "head"],
 ];
 
 /** `template` with every `W` replaced by a name built with no quote, printed, as the printer prints the tree. */
@@ -67,7 +86,7 @@ describe("the SQLite printer's quoting", () => {
     }
   });
 
-  it("reads back every keyword, as a built name, in every DDL position", () => {
+  it("reads back every keyword, as a built name, in every DDL and query position", () => {
     const failures: string[] = [];
     for (const [template] of SLOTS) {
       for (const word of [

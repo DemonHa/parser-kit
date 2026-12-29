@@ -5,7 +5,7 @@
 // node-sql-parser's Sqlite mode, and fails when an outcome moves, as
 // pg-coverage.ts does for PostgreSQL. Areas mirror pg-coverage's; each SQLite
 // slice adds the areas it parses (L4: tables and indexes, virtual tables,
-// ALTER/DROP; L7: pragmas and session; later: queries, views and triggers,
+// ALTER/DROP; L5: queries, views; L7: pragmas and session; later: triggers,
 // DML, upserts, dumps).
 //
 // "Accepts" only means "parses without throwing". The bucket `"sql-lite"`
@@ -145,6 +145,96 @@ export const SQLITE_BATTERY: BatteryRow[] = [
     ["hand", "sql-lite", "DROP INDEX IF EXISTS idx_users_email;"],
     ["prisma", "both", 'ALTER TABLE "User" ADD COLUMN "role" TEXT NOT NULL DEFAULT \'USER\';'],
     ["rails", "both", 'DROP TABLE "articles";'],
+  ]),
+  ...section("queries", [
+    ["hand", "both", "SELECT * FROM users WHERE id = ?;"],
+    ["hand", "both", "SELECT id, name FROM users WHERE email = :email LIMIT 1;"],
+    [
+      "hand",
+      "both",
+      "SELECT u.name, count(o.id) AS orders FROM users u LEFT JOIN orders o ON o.user_id = u.id GROUP BY u.id HAVING count(o.id) > 1 ORDER BY orders DESC;",
+    ],
+    ["hand", "both", "SELECT * FROM posts ORDER BY created_at DESC LIMIT 20 OFFSET 40;"],
+    ["hand", "both", "SELECT * FROM posts LIMIT 40, 20;"],
+    ["hand", "both", "SELECT a FROM t UNION ALL SELECT b FROM u ORDER BY 1;"],
+    ["hand", "sql-lite", "SELECT a FROM t INTERSECT SELECT a FROM u EXCEPT SELECT 1;"],
+    ["hand", "sql-lite", "VALUES (1, 'a'), (2, 'b');"],
+    [
+      "hand",
+      "both",
+      "WITH RECURSIVE cnt(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM cnt WHERE x < 10) SELECT x FROM cnt;",
+    ],
+    [
+      "hand",
+      "sql-lite",
+      "WITH recent AS MATERIALIZED (SELECT * FROM posts WHERE created_at > date('now', '-7 days')) SELECT count(*) FROM recent;",
+    ],
+    ["hand", "both", "SELECT name, row_number() OVER (PARTITION BY dept ORDER BY salary DESC) AS rank FROM employees;"],
+    [
+      "hand",
+      "sql-lite",
+      "SELECT day, sum(amount) OVER (ORDER BY day ROWS BETWEEN 6 PRECEDING AND CURRENT ROW) FROM sales;",
+    ],
+    [
+      "hand",
+      "sql-lite",
+      "SELECT x, avg(x) OVER w FROM t WINDOW w AS (ORDER BY x GROUPS BETWEEN 1 PRECEDING AND 1 FOLLOWING EXCLUDE TIES);",
+    ],
+    ["hand", "sql-lite", "SELECT count(*) FILTER (WHERE status = 'done') FROM tasks;"],
+    ["hand", "both", "SELECT * FROM t NATURAL JOIN u;"],
+    ["hand", "sql-lite", "SELECT * FROM t RIGHT JOIN u ON t.a = u.a FULL OUTER JOIN v USING (a);"],
+    ["hand", "both", "SELECT * FROM t CROSS JOIN u;"],
+    ["hand", "sql-lite", "SELECT * FROM t INDEXED BY ti WHERE a = 1;"],
+    ["hand", "sql-lite", "SELECT * FROM t NOT INDEXED;"],
+    ["hand", "both", "SELECT key, value FROM json_each('{\"a\": 1}');"],
+    ["hand", "sql-lite", "SELECT data ->> '$.name' FROM docs WHERE data -> '$.tags' IS NOT NULL;"],
+    ["hand", "both", "SELECT * FROM (SELECT a, b FROM t) AS s WHERE s.a > 1;"],
+    ["hand", "sql-lite", "SELECT * FROM users WHERE id IN (SELECT user_id FROM orders);"],
+    ["hand", "sql-lite", "SELECT * FROM users u WHERE EXISTS (SELECT 1 FROM orders o WHERE o.user_id = u.id);"],
+    ["hand", "both", "SELECT (SELECT max(id) FROM t) AS top;"],
+    ["hand", "sql-lite", "SELECT ?1, :name, @var, $tcl FROM t;"],
+    ["hand", "sql-lite", 'SELECT "order", [group], `key` FROM "select";'],
+    ["hand", "sql-lite", "SELECT DISTINCT a FROM t WHERE b BETWEEN 1 AND 10 AND c LIKE 'x%' ESCAPE '\\';"],
+    ["hand", "sql-lite", "SELECT a FROM t ORDER BY a NULLS LAST;"],
+    ["drizzle", "sql-lite", 'select "id", "name" from "users" where "users"."id" = ? limit ?'],
+    [
+      "drizzle",
+      "sql-lite",
+      'select "users"."id", "posts"."title" from "users" left join "posts" on "users"."id" = "posts"."author_id"',
+    ],
+    [
+      "prisma",
+      "sql-lite",
+      "SELECT `main`.`User`.`id`, `main`.`User`.`email` FROM `main`.`User` WHERE `main`.`User`.`id` = ? LIMIT ? OFFSET ?",
+    ],
+    [
+      "django",
+      "sql-lite",
+      'SELECT "app_book"."id", "app_book"."title" FROM "app_book" INNER JOIN "app_author" ON ("app_book"."author_id" = "app_author"."id") WHERE "app_author"."name" = ?',
+    ],
+    [
+      "rails",
+      "sql-lite",
+      'SELECT "articles".* FROM "articles" WHERE "articles"."published" = ? ORDER BY "articles"."created_at" DESC LIMIT ?',
+    ],
+    ["knex", "both", "select count(*) as `count` from `orders` where `status` in (?, ?)"],
+  ]),
+  ...section("views", [
+    ["hand", "both", "CREATE VIEW active_users AS SELECT * FROM users WHERE deleted_at IS NULL;"],
+    ["hand", "both", "CREATE TEMP VIEW IF NOT EXISTS v2(a, b) AS SELECT x, y FROM t;"],
+    ["hand", "both", "CREATE VIEW totals AS WITH s AS (SELECT a, sum(b) AS total FROM t GROUP BY a) SELECT * FROM s;"],
+    ["hand", "sql-lite", "DROP VIEW IF EXISTS active_users;"],
+    ["hand", "both", "CREATE TABLE archive AS SELECT * FROM posts WHERE created_at < '2020-01-01';"],
+    [
+      "sqlite3-dump",
+      "both",
+      'CREATE VIEW "post_stats" AS SELECT post_id, count(*) AS n FROM comments GROUP BY post_id;',
+    ],
+    [
+      "django",
+      "sql-lite",
+      'CREATE VIEW "app_summary" AS SELECT "app_book"."author_id", COUNT(*) AS "n" FROM "app_book" GROUP BY "app_book"."author_id"',
+    ],
   ]),
   ...section("pragmas and session", [
     ["sqlite3-dump", "sql-lite", "PRAGMA foreign_keys=OFF;"],

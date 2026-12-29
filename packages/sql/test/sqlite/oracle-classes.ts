@@ -27,9 +27,10 @@
 // - `invalid`: raised by the statement's final action or later (name
 //   resolution, code generation, the planner). The grammar took the text, so
 //   the parser accepts. Those marked `shape` below are end-of-statement rules
-//   the tokens alone decide in statements L4 doesn't parse (views, triggers,
-//   INSERT, RETURNING) or raised by name resolution: the slice that parses
-//   each decides, with L4's mirrored ones as precedent.
+//   the tokens alone decide in statements not parsed yet (triggers, INSERT,
+//   RETURNING) or raised by name resolution: the slice that parses each
+//   decides, with L4's and L5's mirrored ones as precedent (L5: CREATE VIEW's
+//   parameters, a `check` in `create_view`).
 // - `limit`: a size limit (`sqlite3_limit`, or a fixed one). Not grammar, so
 //   the parser doesn't mirror it: rows carry a `lax: limit` note.
 //
@@ -239,6 +240,8 @@ export const RULES: readonly Rule[] = [
   C("without rowid key", /^PRIMARY KEY missing on table /, ["create_table"]),
   C("generated only", /^must have at least one non-generated column$/, ["create_table"]),
   C("add column key", /^Cannot add a (PRIMARY KEY|UNIQUE) column$/, ["alter_add_column"]),
+  // shape, mirrored (L5): sqlite3CreateView raises it first, before StartTable and any name lookup.
+  C("view parameters", /^parameters are not allowed in views$/, ["create_view"]),
 
   // --- invalid: the end-of-statement shape rules (build.c EndTable and CreateView, attach.c via
   // FinishTrigger, alter.c AlterFinishAddColumn), then resolution, code generation and the planner.
