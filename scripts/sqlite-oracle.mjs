@@ -24,14 +24,24 @@
 //   node scripts/sqlite-oracle.mjs --tests-ran <vitest JSON report>
 //       Exits 1 when the report has no passed or failed test, so a skipped
 //       suite (SQLITE_ORACLE unset) never goes green.
+//   node scripts/sqlite-oracle.mjs --dumps
+//       The fallback for a machine without the sqlite3 CLI: runs each source in
+//       packages/sql/test/sqlite/fixtures/dump/sources/ on a fresh 3.55 database
+//       and writes its dump (sqlite-dump.mjs) to fixtures/dump/<name>.sql.
+//       The committed dumps are the real CLI's (that folder's README), and
+//       oracle.test.ts holds this
+//       script's output to them byte for byte, so a regeneration this way must
+//       change nothing unless a source changed, and its PR says it was made so.
 //
-// The last two read a JSON file and nothing else: oracle-runner.test.ts runs
-// them under `pnpm test` on Node 18 and 20, where the engines can't load. So
+// --snapshot-only-failure and --tests-ran read a JSON file and nothing else:
+// oracle-runner.test.ts runs them under `pnpm test` on Node 18 and 20, where the
+// engines can't load. --dumps refuses a bad argument before it checks Node or
+// loads an engine, so the runner test checks that part on every Node too. So
 // this file imports only `node:` modules at the top, and loads the engines
 // (devDependencies of packages/sql) only in the modes that check them.
 
 import { spawnSync } from "node:child_process";
-import { appendFileSync, readFileSync } from "node:fs";
+import { appendFileSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -94,6 +104,31 @@ const runOracle = (update) =>
     env: { ...process.env, SQLITE_ORACLE: "1" },
   }).status ?? 1;
 
+const DUMPS = join(ROOT, "packages/sql/test/sqlite/fixtures/dump");
+
+/** Writes each source's dump, by sqlite-dump.mjs over the 3.55 WASM build. */
+const writeDumps = async () => {
+  const { dump } = await import("./sqlite-dump.mjs");
+  const sqlite3 = await (await import(installed(CONFIG.engines["3.55"].package).url)).default();
+  const { capi } = sqlite3;
+  for (const file of readdirSync(join(DUMPS, "sources"))
+    .filter((name) => name.endsWith(".sql"))
+    .sort()) {
+    const db = new sqlite3.oo1.DB(":memory:");
+    try {
+      db.exec(readFileSync(join(DUMPS, "sources", file), "utf8"));
+      const text = dump({
+        rows: (sql) => db.exec({ sql, rowMode: "array", returnValue: "resultRows" }),
+        isKeyword: (name) => capi.sqlite3_keyword_check(name, Buffer.byteLength(name)) !== 0,
+      });
+      writeFileSync(join(DUMPS, file), text);
+      console.log(`sqlite-oracle: wrote ${join("packages/sql/test/sqlite/fixtures/dump", file)}`);
+    } finally {
+      db.close();
+    }
+  }
+};
+
 const readReport = (path) => JSON.parse(readFileSync(path, "utf8"));
 
 /** Whether every failed assertion in a vitest JSON report is a file-snapshot mismatch. */
@@ -124,6 +159,11 @@ if (mode === "--snapshot-only-failure") {
   await checkEngines();
   if (process.env.GITHUB_ENV) appendFileSync(process.env.GITHUB_ENV, "SQLITE_ORACLE=1\n");
   else process.stdout.write("SQLITE_ORACLE=1\n");
+} else if (mode === "--dumps") {
+  // The arguments first, before the Node check and any engine: oracle-runner.test.ts runs this on every Node.
+  if (argument !== undefined) fail(`--dumps takes no argument (got ${argument})`);
+  await checkEngines();
+  await writeDumps();
 } else if (mode === undefined || mode === "--update") {
   await checkEngines();
   const status = mode === "--update" ? runOracle(true) || runOracle(false) : runOracle(false);

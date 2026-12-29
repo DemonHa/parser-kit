@@ -42,7 +42,8 @@ internals and grammar-authoring gotchas.
   `test/shared-grammar.test.ts` pin their contracts.
 - `src/mysql/` — the MySQL dialect, unexported until it ships: the lexer, the
   expression grammar and printer, queries, CREATE TABLE and CREATE INDEX, DML,
-  session statements, and ALTER and the other DDL (M7a) so far.
+  session statements, ALTER and the other DDL (M7a), and triggers, users, roles,
+  GRANT, REVOKE and SET's account forms (M7b) so far.
   - `lexer.ts` reads MySQL 8.4 / 8.0 tokens for each pair of lexing flags
     (ANSI_QUOTES, NO_BACKSLASH_ESCAPES); versioned comments (`/*!NNNNN … */`)
     lex their content as SQL through a lexer mode. The parse stream folds
@@ -61,6 +62,12 @@ internals and grammar-authoring gotchas.
     (`select.t`; `select .t` and ``select.`t` `` keep the keyword): the lexer
     types it `dotname`, which the tool lexer hands on as `ident` and the parse
     stream as a `qident` as written (a character-set introducer stays one).
+    The grammar's entry points (`withSource`) keep the text they parse while
+    they parse it, so `sourceOfTokens` gives a run of tokens back as written
+    (spacing and comments kept; a gap that crosses a versioned comment's
+    marker, entering or leaving one or a nested `/*!`, becomes one space:
+    `crossesMarker`), which a trigger's body keeps. Nothing is recorded per
+    token and the input stream isn't wrapped, so parsing costs what it did.
   - `modes.ts` maps sql_mode names to the five that change parsing (ANSI_QUOTES,
     NO_BACKSLASH_ESCAPES, PIPES_AS_CONCAT, HIGH_NOT_PRECEDENCE, IGNORE_SPACE:
     without it, a space-sensitive builtin followed by a space before `(` is a
@@ -88,7 +95,7 @@ internals and grammar-authoring gotchas.
     `tableBeforeParen` (`select.ts`): CREATE TABLE's and CREATE INDEX's table,
     key and index names, REFERENCES, a key part before its length, CTE names,
     derived tables' aliases, INSERT's and LOAD's table, the row alias, CALL, a
-    view's name. A
+    view's name, GRANT's and REVOKE's items before a column list. A
     keyword in both versions' lists is never MySQL's IDENT_sys, so one-part and
     unquoted it is a call only where MySQL has a form: `CALLABLE_KEYWORDS`
     (probed for every keyword), the reserved `RESERVED_CALLS` and the forms;
@@ -122,8 +129,10 @@ internals and grammar-authoring gotchas.
     list whose partitioning type is unknown: the first definition's VALUES
     form fixes it for the rest, and the first VALUES IN item's width stands
     for the columns, as both servers check them) and `readAlterDefault`.
-    `tokens.ts` holds the token helpers the rule files use, and `readUser`
-    (an account: SHOW, a view's DEFINER).
+    `tokens.ts` holds the token helpers the rule files use, `readUser` (an
+    account: SHOW, a DEFINER, the account statements) and `readRole` (a role:
+    MySQL's `role_ident`, the general name rule less `ROLE_REFUSED`'s 12 words,
+    no CURRENT_USER; the same shape as an account's).
   - `select.ts`: queries (SELECT, set operations, WITH, TABLE, VALUES, the
     query-level ORDER BY, LIMIT, locking and INTO; FROM with its joins, hints,
     derived tables, LATERAL and JSON_TABLE; WINDOW and QUALIFY), with their
@@ -181,19 +190,26 @@ internals and grammar-authoring gotchas.
     .x`), though a backticked one or one touching its dot is a part (`SET
     persist.x`). EXPLAIN reads a table (DESCRIBE's form) unless an option or a
     reserved statement word follows it: `EXPLAIN do` and `EXPLAIN format` name
-    tables. SET PASSWORD, ROLE, DEFAULT ROLE and RESOURCE GROUP wait for M7b;
-    DROP is `ddl.ts`'s but for DROP PREPARE. A user (SHOW GRANTS FOR, SHOW
+    tables. SET PASSWORD (before `=`, `:=`, FOR or TO), ROLE (before anything
+    but `=`, `:=` or `.`: `SET role = 1` and `SET role .x = 1` set variables),
+    DEFAULT ROLE and RESOURCE GROUP (before GROUP) are statements of their own
+    kinds, read before the item list; each stands alone. DROP is `ddl.ts`'s
+    (and `accounts.ts`'s for USER and ROLE) but for DROP PREPARE. A user (SHOW GRANTS FOR, SHOW
     CREATE USER; `readUser` in `tokens.ts`) is `CURRENT_USER [()]` or a name or
     string, `string` keeping which, and its host the user-variable token that
     follows.
-  - `ddl.ts` (M7a): ALTER TABLE (every item, the modifiers, table options, the
+  - `ddl.ts` (M7a, M7b): ALTER TABLE (every item, the modifiers, table options, the
     partitioning tail and the standalone partition and tablespace commands),
-    DROP (every object but TRIGGER, USER and ROLE, which wait for M7b, and
+    DROP (every object but USER and ROLE, which `accounts.ts` reads, and
     PREPARE, which `session.ts` reads), TRUNCATE, RENAME TABLE, CREATE and
-    ALTER DATABASE, and CREATE and ALTER VIEW, with their types, built by
+    ALTER DATABASE, CREATE and ALTER VIEW, and CREATE TRIGGER, with their types, built by
     `grammar.ts` over `tables.ts`'s readers and the query rule. `oneStatement`
-    peeks the word after CREATE: DATABASE, SCHEMA and a view's prefix (OR,
-    ALGORITHM, DEFINER, SQL) go here, TABLE and INDEX to `tables.ts`. ALTER
+    peeks the word after CREATE: USER and ROLE go to `accounts.ts`; DATABASE,
+    SCHEMA, TRIGGER and a view's prefix (OR, ALGORITHM, DEFINER, SQL) here;
+    TABLE and INDEX to `tables.ts`. A DEFINER alone may lead TRIGGER; OR
+    REPLACE, ALGORITHM and SQL SECURITY lead only VIEW. A trigger's name is one
+    or two parts, FOLLOWS and PRECEDES take a name or a string, and DROP
+    TRIGGER is `dropRoutine` with `object: "trigger"`. ALTER
     TABLE reads MySQL's `alter_list`: comma-separated items (an action, a run of
     space-separated table options, or ALGORITHM, LOCK and {WITH | WITHOUT}
     VALIDATION), then `PARTITION BY …` or `REMOVE PARTITIONING` with no comma;
@@ -210,6 +226,35 @@ internals and grammar-authoring gotchas.
     the general name rule decides, as both servers do for every keyword
     (`ddlKeywordRows`). A view's query is the query rule: INTO inside a query
     specification (a later check, 1350), never the trailing query-level INTO.
+  - `body.ts` (M7b): a trigger's body, kept as written until M10 reads stored
+    programs (`{ kind: "rawBody", text, modes }`). `readRawBody` finds its end
+    with a scan, never a tree: a stack of the compound statements open (BEGIN,
+    IF, CASE, LOOP, WHILE, REPEAT, opened only at a statement start; a CASE
+    elsewhere is a CASE expression, whose END closes it only after a token that
+    can end an operand), closers (END at a statement start or before REPEAT),
+    labels (`LABEL_REFUSED` aside), handlers' condition lists, and a word right
+    after `.` always a name. A compound body ends with its closer, any other
+    before `;`; an input that ends inside one is an error. So `statements`
+    splits around a `BEGIN … END` body without DELIMITER. The statements inside
+    aren't checked: a well nested body the servers refuse parses (`lax` `sql`
+    rows). `modes` is the mode key the body was read under: the tree is
+    mode-neutral but for it, and the printer prints a body only for that mode
+    set (`NotPrintableError("rawBody")` elsewhere), since its meaning depends
+    on the modes. M10 replaces the body with a statement tree and drops `modes`.
+  - `accounts.ts` (M7b): CREATE, ALTER (its four shapes: a list with clauses,
+    USER(), DEFAULT ROLE, registration), DROP and RENAME USER, CREATE and DROP
+    ROLE, GRANT (privilege, role and PROXY forms) and REVOKE (those and ALL,
+    GRANT OPTION), with their types, built by `grammar.ts`; `oneStatement` sends
+    GRANT, REVOKE, ALTER/DROP/RENAME USER and DROP ROLE here before `ddl.ts`.
+    CREATE and ALTER USER's clauses come in MySQL's order (DEFAULT ROLE,
+    REQUIRE, WITH, the account options, ATTRIBUTE or COMMENT). GRANT and REVOKE
+    read their item list once, then ON makes it the privilege form (static
+    privileges and dynamic ones, a column list on SELECT, INSERT, UPDATE,
+    REFERENCES or a dynamic one, no host) and TO or FROM the role form (roles
+    only). Password literals are `Secret`s with spans. Spellings the digest
+    keeps are kept as written (ALL or ALL PRIVILEGES, REQUIRE's AND, `:=`, a
+    dynamic privilege as a name or a string, the commas between SET RESOURCE
+    GROUP's ids).
   - `print/`: `createMysqlPrinter(modes)` prints a mode-neutral tree for its own
     mode set: `expr`, `stmt` and `statements` (with `semicolons`). `levels.ts` is
     the layer ladder its parentheses (and the test generator) follow;
@@ -223,10 +268,13 @@ internals and grammar-authoring gotchas.
     family; `session.ts` the session family, which prints the spellings the
     tree keeps and an EXPLAIN statement through the other families; `ddl.ts`
     the DDL family, which prints the spellings the tree keeps and columns,
-    keys, options and partitioning through the tables family;
+    keys, options and partitioning through the tables family, and a trigger's
+    body as written, for its own mode set only; `accounts.ts` the accounts
+    family (M7b), whose accounts and roles print through `printUser`;
     `names.ts` quotes names (always backticked, so a function word
-    before `(` reads back as a name), prints an account (`printUser`, for SHOW
-    and a view's DEFINER) and holds `atParts`, which prints a `@@`
+    before `(` reads back as a name), prints an account (`printUser`, for SHOW, a view's
+    and a trigger's DEFINER, and every account and role of the accounts family
+    and SET's account forms) and holds `atParts`, which prints a `@@`
     variable's parts for SET and expressions alike: a plain part bare, and a
     part holding a dot, an empty one or a scope word first with no scope
     backticked (SET passes its five scopes, an expression its three).
@@ -234,13 +282,14 @@ internals and grammar-authoring gotchas.
   `test/mysql/` holds its tests: `lexer.test.ts`, `lexer-cases.ts` and
   `lexer-reference.test.ts` (the lexer on the published core 0.3.1);
   `expression.test.ts`, `tables.test.ts`, `select.test.ts`, `dml.test.ts`,
-  `session.test.ts` and `ddl.test.ts` (trees, spans, messages); `expression-print.test.ts`,
+  `session.test.ts`, `ddl.test.ts` and `accounts.test.ts` (trees, spans, messages); `expression-print.test.ts`,
   `tables-print.test.ts` (with `tables-corpus.ts`), `select-print.test.ts`
   (with `select-corpus.ts`), `dml-print.test.ts` (with `dml-corpus.ts`),
   `session-print.test.ts` (with `session-corpus.ts`), `ddl-print.test.ts` (with
-  `ddl-corpus.ts`), `property.test.ts` (with
+  `ddl-corpus.ts`), `accounts-print.test.ts` (with `accounts-corpus.ts`), `property.test.ts` (with
   `arbitraries.ts`, `table-arbitraries.ts`, `query-arbitraries.ts`,
-  `dml-arbitraries.ts`, `session-arbitraries.ts` and `ddl-arbitraries.ts`) and
+  `dml-arbitraries.ts`, `session-arbitraries.ts`, `ddl-arbitraries.ts` and
+  `accounts-arbitraries.ts`) and
   `cross-mode.test.ts` (the round trips through `harness/`, with
   `../mysql-adapter.ts`, and printing for another mode); and the server oracle.
   `oracle-corpus.ts` lists whole statements read by hand (`sql` rows; those
@@ -248,9 +297,12 @@ internals and grammar-authoring gotchas.
   modes), `expression-rows.ts` expressions (`expr` rows, sent as `SELECT 0,
   <expr> AS v`), and `table-rows.ts` CREATE TABLE and CREATE INDEX statements,
   `query-rows.ts` queries, `dml-rows.ts` DML, `session-rows.ts` session
-  statements and `ddl-rows.ts` DDL (`stmt` rows, sent as written;
-  `ddlKeywordRows` sends every keyword in the nine positions where a word may
-  lead a DDL action or name; `setVariableKeywordRows` sends
+  statements, `ddl-rows.ts` DDL and triggers and `account-rows.ts` account
+  statements and SET's account forms (`stmt` rows, sent as written;
+  `ddlKeywordRows` sends every keyword in the thirteen positions where a word may
+  lead a DDL action or name, `accountKeywordRows` in the eight where an
+  account statement takes an account, a role, a privilege, a grant level or a
+  resource group, each answered by that position's rule; `setVariableKeywordRows` sends
   every keyword as SET's variable name, `REAL_VARIABLE_KEYWORDS` naming the
   ones that are real variables, and `callKeywordRows` (`expression-rows.ts`)
   every keyword as a one-part call, at `CALLABLE_KEYWORD_ARGS`'s arguments for
@@ -272,9 +324,21 @@ internals and grammar-authoring gotchas.
   and the same holds for ALTER TABLE (and generated ALTERs) and views (SHOW
   CREATE VIEW), while DROP, TRUNCATE and RENAME compare the scratch database's
   tables and views with their row counts; a statement naming a database that
-  may exist (`namesOtherDatabase`: any but `db` and `select`) is never run,
+  may exist (`namesOtherDatabase`: any but `db` and `select`, a global `*.*`
+  grant level, a qualifier in a trigger's body) is never run,
   so only the scratch database changes, and database, routine, tablespace,
   server and resource-group statements are left to the digest check;
+  triggers created from a statement and from its printed form show alike in
+  `information_schema.TRIGGERS` (the server's SHOW CREATE TRIGGER text must
+  re-create them, but for FOLLOWS and PRECEDES, which it leaves out); account
+  statements leave the same accounts (SHOW CREATE USER, the hash masked, and
+  SHOW GRANTS FOR), run only when every account they name is in
+  `SCRATCH_ACCOUNTS` (`namesRealAccount`, an exact allowlist; CURRENT_USER,
+  USER() and the statements acting on the session's own account never run; a
+  view's or trigger's DEFINER is outside the rule, since the oracle user, which
+  the check asserts holds no SYSTEM_USER, SET_USER_ID, SET_ANY_DEFINER or SUPER,
+  can set no other definer), with every password literal replaced by one
+  generated at run time;
   a query and its printed form return the same rows over the query
   database's fixtures `t` and `u`, in order where the query fixes it; and a
   DML statement and its printed form, each run in a transaction that is
@@ -307,7 +371,8 @@ internals and grammar-authoring gotchas.
   PLAN]), the queries (L5: SELECT, compounds, WITH, VALUES, FROM and
   joins, windows, subqueries, CREATE VIEW, DROP VIEW, CREATE TABLE … AS) and
   the DML and triggers (L6: INSERT / REPLACE with upserts and RETURNING,
-  UPDATE, DELETE, WITH before each, CREATE / DROP TRIGGER).
+  UPDATE, DELETE, WITH before each, CREATE / DROP TRIGGER) and the scripts
+  (L8: sqlite3 CLI scripts with dot-commands, `format`, the dump fixtures).
   - `lexer.ts` follows `tokenize.c`, checked against the engine: `"…"`,
     `` `…` `` and `[…]` names (`qident`; `[…]` ends at the first `]`),
     `'…'` strings with `''` only, `x'…'` blobs, numbers with `_` separators
@@ -521,6 +586,51 @@ internals and grammar-authoring gotchas.
     CONFLICT clause does not match`, `N values for M columns` (all after the
     table lookup: `invalid`), and the trigger header's name checks
     (`stopped`).
+  - `script.ts` (L8): sqlite3 CLI scripts. `complete(text)` is
+    `sqlite3_complete`: a port of 3.55's complete.c state machine (NOTHING,
+    START, NORMAL, EXPLAIN, CREATE, TRIGGER, SEMI, END), so a statement ends at
+    a `;` outside quotes and comments, or at `;` END `;` once CREATE [TEMP]
+    TRIGGER (after an optional EXPLAIN …) began it; a `--` comment with no line
+    break after it, or any quote or comment left open, is incomplete.
+    `scanScript(text)` runs it over a whole text with shell.c's
+    `process_input` line rules: a line whose first character (column 0) is
+    `.` while the CLI's buffer is empty is a dot-command, one starting with
+    `#` there is dropped, and the buffer empties at a line end where it is
+    complete, or only whitespace and comments. It returns those CLI lines and
+    the statement ends (the offset after each `;` that ends one). Probed on the
+    real 3.55 CLI (`sqlite-tools-linux-x64-3550000.zip`): `select 1\n.print x`
+    reads `.print x` as SQL (`near "."`), as does an indented `.print`; the
+    machine counts `\v` as "other" (`select 1; \v` then a `.print` line is SQL)
+    while the CLI's blank-line test counts it as whitespace (a line of only
+    `\v` leaves the buffer empty, and an empty buffer takes a line without its
+    leading whitespace, so a `\v` there, even at the very start, is no
+    "other"; a line of `;` and `\v` keeps the buffer, as the CLI does: `;` is no
+    blank); a dot-command keeps a `\r` the CLI doesn't drop (the one before a
+    line's `\n` goes; a last line with no `\n` keeps it), which the printer and
+    `format` write back with one more before a line break; the `go` and `/` terminator lines are not
+    compiled into the stock CLI (`SQLITE_SHELL_LEGACY_COMMAND_TERMINATOR`), so
+    they are SQL; 3.55's heredocs (`.read`, `.check`, `.import` with `<<MARK`)
+    are not read (a follow-up): a dot-command is one line. The script lexers
+    (`lexer.ts`'s `scriptLexer` and `scriptParseLexer`) read their whole input,
+    run `scanScript` once and hand each dot-command line out as one
+    `dotcommand` token and each `#` line as a `comment` (two readers before
+    every other, keyed by row at column 0, so core's rewinds can't confuse
+    them; no SQL rule runs inside the line). `grammar.ts`'s `script` root
+    reads statements and `DotCommand` items (`{ kind: "dotCommand", text, span
+    }`, the line from its `.`, without a `\r` before its `\n`); its diagnosis
+    reports one error per failed statement and resumes after the first `;`
+    token at or after the error that `scanScript` ends a statement at (for a
+    trigger, the one after its END; never an end complete.c finds inside a
+    parameter's TCL suffix, `$a(;)` and the `@`, `:` and `#` forms alike), or at a dot-command, dropping lexer errors met while
+    skipping. That differs from the CLI, which skips the rest of the chunk it
+    read. A statement the CLI splits is refused (`a statement can't run
+    over a sqlite3 CLI line`): the CLI runs what it has read at each line end
+    where its buffer is complete (`scanScript`'s `breaks`), so a statement with
+    a break inside never reaches SQLite whole. complete.c can miss a trigger
+    whose head holds a `\v` (`create \vtrigger …`) and end it at a `;` in its
+    body when the body goes on to the next line. `statement` and `statements` are unchanged (`statements`' `diagnose`
+    still stops at the first error). sql.js 1.8.0 has no `sqlite3_complete`, so
+    completeness is checked on 3.55 only.
   - **Quotes are kept** (the `Expr` names' `quotes`, a call's or collation's
     `quote`): with DQS on (the default build, and 3.39 here) an unknown
     `"x"` falls back to the string `'x'` while `x`, `[x]` and `` `x` `` are
@@ -567,7 +677,19 @@ internals and grammar-authoring gotchas.
     with OR, an upsert after DEFAULT VALUES or after one without a target,
     empty lists, a body step's own WITH, DEFAULT VALUES, RETURNING or INDEXED
     BY), what a mirrored check refuses, and an INSERT … SELECT whose FROM's
-    last item would take the upsert's ON.
+    last item would take the upsert's ON. `script` (L8) prints a script's
+    items one per line, every statement ended by `;` (a dot-command after an
+    unfinished statement would be SQL), a dot-command as its text (refused when
+    it isn't one line starting with `.`; a text ending in `\r` gets one more
+    `\r` before a line break, since the CLI drops one there). `print/format.ts` is `format`:
+    PostgreSQL's comment placement (src/postgres/print/format.ts, its source)
+    less COPY and psql: a comment on a statement's last row trails it, any
+    other between items leads the next on its own line, one inside a
+    statement moves before it, except inside a virtual table's module
+    argument, which the tree keeps as written, so it stays there; `#` lines
+    stay at column 0; an unterminated block comment at the end leaves the
+    output without its final line break. One shared placement for PostgreSQL,
+    SQLite and MySQL is an S5 follow-up.
   - `tokens.ts` holds the token predicates, `nameText`, the parse-context
     helpers (copied from MySQL's while `src/shared/` is locked; a follow-up
     for S5), `isNameIn(token, position)`, and (L5) `nameAt(ctx, position)`,
@@ -651,9 +773,21 @@ internals and grammar-authoring gotchas.
   `dml-print.test.ts` (P1–P4 over `dml-corpus.ts`, DROP TRIGGER included,
   the family golden `test/stringify.sqlite.dml.golden.sql`, NotPrintable
   guards), `property.test.ts`'s DML and trigger R1 over `dml-arbitraries.ts`;
-  the coverage battery `test/sqlite-coverage.ts` (tables and indexes, virtual
-  tables, ALTER/DROP, queries, views, pragmas and session, DML, upserts,
-  triggers); and the engine oracle:
+  L8's `script.test.ts` (the machine, the CLI lines with each probed case
+  marked `// probed (3.55 CLI)`, the script lexers, the script root and its
+  recovery), `script-print.test.ts` (P1–P4 over `script-corpus.ts` and the
+  dumps, the family golden `test/stringify.sqlite.script.golden.sql`, the
+  dot-command guards), `format.test.ts` (the shared format invariants over
+  every corpus, with a comment before every token, at four layouts, and each
+  placement rule), `dump-corpus.test.ts` (the dump fixtures below),
+  `property.test.ts`'s script R1 over `script-arbitraries.ts`; the coverage
+  battery `test/sqlite-coverage.ts` (tables and indexes, virtual tables,
+  ALTER/DROP, queries, views, pragmas and session, DML, upserts, triggers,
+  dumps); the dump fixtures `test/sqlite/fixtures/dump/` (the real sqlite3
+  3.55 CLI's `.dump` of each source in `sources/`, made as that folder's
+  README says, never by `-u`; `pnpm oracle:sqlite --dumps` is the fallback
+  for a machine without the CLI and must write the same bytes; Chinook is MIT,
+  `LICENSE-chinook.md`); and the engine oracle:
   - **Engines.** SQLite 3.55.0 (`@sqlite.org/sqlite-wasm` 3.55.0-build1, DQS=0
     compiled in, `ENABLE_UNKNOWN_SQL_FUNCTION`, which acts only under
     `EXPLAIN`) and 3.39.3 (`sql.js` 1.8.0: DQS on, no FTS5, no error offset;
@@ -761,7 +895,26 @@ internals and grammar-authoring gotchas.
     (the regenerate gate and the no-tests-ran guard), and
     `oracle-classes.test.ts` the classifier's engine-free parts (statement
     kinds, kind- and engine-keyed rules, whether an answer read the whole
-    text).
+    text). **Scripts (L8):** `script` rows (`script-rows.ts`) and `dump` rows
+    (each fixture by file name) sit outside `ORACLE_ROWS`, with their entries
+    after every other in `acceptance.golden.json`: the oracle splits each text
+    with 3.55 itself (from each statement's start, `sqlite3_prepare_v3`'s tail,
+    or where it refuses the statement, the first `;` that `sqlite3_complete`
+    completes it at, as the CLI cuts its input before preparing; a rest no `;`
+    ends is marked `rest`) and records each statement's UTF-8 range (first
+    token to the end of its `;`), for a script each statement's answers on
+    both engines and `sqlite3_complete` for every prefix ending at a `;`;
+    `acceptance.test.ts` holds `complete`, `scanScript` and the `script` root to
+    them (`scanScript`'s ends at `;` tokens: complete.c also ends one at a `;`
+    inside a TCL parameter's `$a(;)`, which prepare reads as one token), and
+    `dump-corpus.test.ts` the dumps. `readAll`'s trigger-END rule is held to
+    `scanScript` on every `stmt` and `script` row (`oracle-classes.test.ts`). The oracle also holds
+    `scripts/sqlite-dump.mjs` (shell.c's `.dump`, with no engine import) to
+    every committed dump byte for byte, runs each dump on a fresh database
+    (DEFENSIVE off) and checks it dumps to itself, and runs its formatted text
+    to compare the schema rows, the stored statements by tree and every
+    table's rows. `scripts/sqlite-oracle.json` pins `ENABLE_FTS5` and
+    `ENABLE_RTREE` for the dumps.
   - **Classes** (`oracle-classes.ts`, from a census of every `sqlite3ErrorMsg`
     reachable from `prepare` in the 3.55.0 source). Timing decides:
     `rejected` (tokenizer or LALR driver); `check`, a shape rule raised before

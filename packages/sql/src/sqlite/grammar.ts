@@ -43,7 +43,17 @@ import {
   type Span,
 } from "@parser-kit/core";
 import { buildDml, DML_WORDS, type DmlStmt } from "./dml";
-import { createSqliteLexer, type NameQuote, quoteOf, rawName, type SqliteTokenType, separatorError } from "./lexer";
+import {
+  createSqliteLexer,
+  type NameQuote,
+  offsetOf,
+  quoteOf,
+  rawName,
+  type SqliteTokenType,
+  scriptScanOf,
+  separatorError,
+} from "./lexer";
+import type { DotCommand } from "./script";
 import { buildQueries, type Over, type Query, startsQuery } from "./select";
 import { buildSession, SESSION_WORDS, type SessionStmt } from "./session";
 import { buildStatements, type Stmt } from "./tables";
@@ -336,7 +346,17 @@ export interface SqliteGrammar {
   statement: Grammar<Statement, SqliteTokenType>;
   /** Statements separated by `;`; empty statements are skipped. Each statement's checks are raised before the next is read. */
   statements: Grammar<Statement[], SqliteTokenType>;
+  /**
+   * A sqlite3 CLI script: `statements`, with the CLI's dot-command lines as
+   * items of their own and its `#` lines as comments (script.ts). A diagnosis
+   * reports one error per failed statement and resumes after the statement's
+   * end as `sqlite3_complete` finds it (for a trigger, the `;` after its END).
+   */
+  script: Grammar<ScriptItem[], SqliteTokenType>;
 }
+
+/** What a script holds, in source order: statements and CLI dot-commands. */
+export type ScriptItem = Statement | DotCommand;
 
 let built: SqliteGrammar | undefined;
 
@@ -938,5 +958,87 @@ const buildGrammar = (): SqliteGrammar => {
     }
   }, "statements") as unknown as Grammar<Statement[], SqliteTokenType>;
 
-  return { expression, expr, statement, statements };
+  // After an error in a statement that started at `start`, the reading
+  // resumes right after the first `;` token at or after the token the error
+  // is reported at (never one before the statement's start) that ends a
+  // statement as `sqlite3_complete` does (for a trigger, the `;` after its
+  // END; complete.c can also end one at a `;` inside a token, a TCL
+  // parameter's `$a(;)`, where nothing resumes), or at a dot-command. Lexer
+  // errors met on the way are dropped: the statement has its error. With no
+  // such `;`, the script ends.
+  const skipStatement = (ctx: Ctx, start: number | undefined, error: ParseError) => {
+    let from: number | undefined;
+    let ends: ReadonlySet<number> | undefined;
+    for (;;) {
+      let token: Tok | null;
+      try {
+        token = ctx.peek();
+      } catch (lexError) {
+        // The lexer consumes the character it refuses, so the loop goes on.
+        if (lexError instanceof ParseError) continue;
+        throw lexError;
+      }
+      if (token === null || token.type === "dotcommand") return;
+      if (from === undefined) {
+        ends = new Set(scriptScanOf(token)?.ends);
+        from = Math.max(offsetOf(token, error.start) ?? 0, start ?? 0);
+      }
+      try {
+        ctx.next();
+      } catch (lexError) {
+        if (!(lexError instanceof ParseError)) throw lexError;
+        continue;
+      }
+      if (isPunc(token, ";")) {
+        const end = offsetOf(token, token.position.end) ?? 0;
+        if (end > from && ends!.has(end)) return;
+      }
+    }
+  };
+
+  const script = defineGrammar<SqliteTokenType, Rule<never, SqliteTokenType>>({
+    lexer: lexers.scriptParseLexer,
+    root: makeRule<never, SqliteTokenType>({
+      parse: (ctx) => {
+        const out: ScriptItem[] = [];
+        for (;;) {
+          let start: number | undefined;
+          try {
+            while (eatPunc(ctx, ";"));
+            const first = ctx.peek();
+            if (first === null) return out as never;
+            if (first.type === "dotcommand") {
+              ctx.next();
+              out.push({ kind: "dotCommand", text: first.value, span: first.position });
+              continue;
+            }
+            start = offsetOf(first, first.position.start);
+            const stmt = oneStatement(ctx);
+            // The CLI runs what it has read at each line end where its buffer is complete (scanScript's
+            // breaks), so a statement with a break inside never reaches SQLite whole: complete.c can miss a
+            // trigger (`create \vtrigger …`) and end it at a `;` in its body. The statement is read; the error
+            // is reported and reading goes on after it.
+            const end = offsetOf(first, stmt.span.end) ?? 0;
+            const inside = scriptScanOf(first)?.breaks.find((at) => at.offset > (start ?? 0) && at.offset < end);
+            if (inside !== undefined) {
+              const at = { row: inside.row, col: 0 };
+              const error = new ParseError("a statement can't run over a sqlite3 CLI line", at, at);
+              if (!ctx.report(error)) throw error;
+              continue;
+            }
+            out.push(stmt);
+          } catch (error) {
+            if (!(error instanceof ParseError) || !ctx.report(error)) throw error;
+            skipStatement(ctx, start, error);
+          }
+        }
+      },
+      first: () => [],
+      expected: () => "a script",
+    }),
+    errorReporting: { propagateLexerErrors: true },
+    strictDelimited: true,
+  }) as unknown as Grammar<ScriptItem[], SqliteTokenType>;
+
+  return { expression, expr, statement, statements, script };
 };

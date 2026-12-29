@@ -6,7 +6,7 @@
       "packageVersion": "3.55.0-build1",
       "version": "3.55.0",
       "sourceId": "2026-12-07 14:18:39 c63252be05c68d554991a6c822b67595ea358916c16f2c27d1c611000e56a985",
-      "compileOptions": ["DQS=0", "ENABLE_UNKNOWN_SQL_FUNCTION"]
+      "compileOptions": ["DQS=0", "ENABLE_UNKNOWN_SQL_FUNCTION", "ENABLE_FTS5", "ENABLE_RTREE"]
     },
     "3.39": {
       "package": "sql.js",

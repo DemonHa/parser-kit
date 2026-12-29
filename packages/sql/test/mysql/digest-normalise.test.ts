@@ -17,6 +17,12 @@ describe("the digest normalisation", () => {
     );
   });
 
+  it("reads SYSTEM_USER as USER, a keyword or a bare account name, but not as a function", () => {
+    // oracle: alter user: an account named user
+    same("ALTER SYSTEM_USER SYSTEM_USER IDENTIFIED BY ?", "ALTER SYSTEM_USER `user` IDENTIFIED BY ?");
+    differ("SELECT SYSTEM_USER ( )", "SELECT USER ( )");
+  });
+
   it("reads a backticked user variable as the digest reads the others", () => {
     same("SELECT ? INTO @`x`", "SELECT ? INTO @?");
     differ("SELECT ? INTO @`x`", "SELECT ? INTO `x`");

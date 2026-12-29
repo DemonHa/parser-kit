@@ -7,6 +7,7 @@
 // already held to the servers.
 
 import { createMysqlGrammar } from "../../src/mysql/grammar";
+import { ACCOUNT_ROWS } from "./account-rows";
 import { MODE_SETS, type ModeSetName } from "./expression-corpus";
 import { SESSION_ROWS } from "./session-rows";
 
@@ -30,6 +31,13 @@ export const SESSION_PRINTER_CASES: readonly string[] = [
   "SHOW RELAYLOG EVENTS IN 'relay-bin.000003' FROM 4 LIMIT 10, 20 FOR CHANNEL 'source_1'",
   "EXPLAIN ANALYZE FORMAT = TREE SELECT o.id, SUM(i.qty) FROM orders AS o JOIN order_items AS i ON i.order_id = o.id GROUP BY o.id",
   "DESC FORMAT = 'json' WITH c AS (SELECT 1 AS k) UPDATE t JOIN c ON c.k = t.a SET t.b = t.b + 1",
+];
+
+/** SET's account forms for the printer's choices, long enough to break at width 80. */
+export const SET_FORM_PRINTER_CASES: readonly string[] = [
+  "SET PASSWORD FOR 'application_user'@'%' = 'placeholder' REPLACE 'previous_placeholder' RETAIN CURRENT PASSWORD",
+  "SET DEFAULT ROLE reporting_reader, reporting_writer TO 'analyst'@'%', 'auditor'@'10.0.0.%', 'support'@'localhost'",
+  "SET RESOURCE GROUP batch_jobs FOR 101, 102 103, 104",
 ];
 
 /** Malformed session statements for the diagnostics golden: the errors each part of the grammar reports. */
@@ -128,7 +136,15 @@ export const SESSION: Readonly<Record<ModeSetName, readonly string[]>> = Object.
     const modes = MODE_SETS[set];
     const own = accepted.filter((row) => SET_OF_ROW[rowModes(row)] === set);
     const shared = accepted.filter((row) => rowModes(row) === "DEFAULT");
-    const sources = [...shared.map((row) => row.stmt), ...SESSION_PRINTER_CASES, ...own.map((row) => row.stmt)];
+    // M7b's SET forms (PASSWORD, ROLE, DEFAULT ROLE, RESOURCE GROUP) come last, so earlier entries keep their places.
+    const setForms = ACCOUNT_ROWS.filter((row) => row.expect === "accepted" && /^SET\b/i.test(row.stmt));
+    const sources = [
+      ...shared.map((row) => row.stmt),
+      ...SESSION_PRINTER_CASES,
+      ...own.map((row) => row.stmt),
+      ...setForms.map((row) => row.stmt),
+      ...SET_FORM_PRINTER_CASES,
+    ];
     return [set, [...new Set(sources)].filter((source) => parses(source, modes))];
   }),
 ) as unknown as Record<ModeSetName, readonly string[]>;

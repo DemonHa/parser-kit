@@ -1,6 +1,7 @@
-// The MySQL oracle's DDL rows (M7a): `stmt` rows for ALTER TABLE, DROP (every
-// object but TRIGGER, USER and ROLE, which wait for M7b), TRUNCATE, RENAME
-// TABLE, CREATE and ALTER DATABASE, and CREATE and ALTER VIEW, sent to the
+// The MySQL oracle's DDL rows (M7a, and M7b's triggers): `stmt` rows for ALTER
+// TABLE, DROP (every object but USER and ROLE, which `account-rows.ts` holds),
+// TRUNCATE, RENAME TABLE, CREATE and ALTER DATABASE, CREATE and ALTER VIEW, and
+// CREATE TRIGGER (each body form the scan reads), sent to the
 // servers exactly as written. `expect` is what the parser does: it parses
 // exactly when either server's grammar takes the text, with `only` where just
 // one server accepts. A row a server refuses with a check it makes after
@@ -11,8 +12,8 @@
 // its text.
 //
 // `ddlKeywordRows` sends every keyword in each position where a word may lead
-// an ALTER TABLE action, or name what TRUNCATE, ALTER DATABASE and CREATE VIEW
-// take: the general name rule answers each (a word is a name unless the
+// an ALTER TABLE action, or name what TRUNCATE, ALTER DATABASE, CREATE VIEW and
+// CREATE and DROP TRIGGER take: the general name rule answers each (a word is a name unless the
 // version reserves or refuses it), as both servers confirmed for every keyword.
 
 import { NOT_NAMES, RESERVED_80, RESERVED_84 } from "../../src/mysql/keywords";
@@ -1017,6 +1018,547 @@ export const DDL_ROWS: StmtRow[] = [
   ),
 ];
 
+/** M7b's rows: CREATE TRIGGER (its body kept as written until M10) and DROP TRIGGER. */
+export const TRIGGER_ROWS: StmtRow[] = [
+  no("DROP TRIGGER g, h", "drop trigger: a list"),
+  no("DROP TRIGGER a.b.c", "drop trigger: DROP TRIGGER a.b.c"),
+  no("DROP TRIGGER 'g'", "drop trigger: a string name"),
+  no(
+    "CREATE OR REPLACE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = 1",
+    "create trigger: CREATE OR REPLACE TRIGGER",
+  ),
+  no(
+    "CREATE ALGORITHM = MERGE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = 1",
+    "create trigger: ALGORITHM before TRIGGER",
+  ),
+  no(
+    "CREATE DEFINER = u SQL SECURITY INVOKER TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = 1",
+    "create trigger: SQL SECURITY before TRIGGER",
+  ),
+  no("CREATE TRIGGER a.b.g BEFORE INSERT ON t FOR EACH ROW SET @a = 1", "create trigger: three-part name"),
+  no("CREATE TRIGGER g BEFORE TRUNCATE ON t FOR EACH ROW SET @a = 1", "create trigger: BEFORE TRUNCATE"),
+  no("CREATE TRIGGER g BEFORE INSERT ON t FOR EACH STATEMENT SET @a = 1", "create trigger: FOR EACH STATEMENT"),
+  no(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW FOLLOWS db.o SET @a = 1",
+    "create trigger: FOLLOWS a two-part name",
+  ),
+  no(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW FOLLOWS select SET @a = 1",
+    "create trigger: FOLLOWS a reserved word",
+  ),
+  no("CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW", "create trigger: no body"),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW IF NEW.a > 0 THEN SET NEW.a = 0; END IF",
+    "create trigger: IF … END IF",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW WHILE @a < 3 DO SET @a = @a + 1; END WHILE",
+    "create trigger: WHILE … END WHILE",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW REPEAT SET @a = @a + 1; UNTIL CASE WHEN @a THEN 1 END END REPEAT",
+    "create trigger: REPEAT … UNTIL CASE … END END REPEAT",
+  ),
+  ok("CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW l: LOOP LEAVE l; END LOOP l", "create trigger: a labelled LOOP"),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW lbl: BEGIN LEAVE lbl; END lbl",
+    "create trigger: a labelled block",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW BEGIN DECLARE CONTINUE HANDLER FOR SQLEXCEPTION BEGIN SET @e = 1; END; INSERT INTO u VALUES (1); END",
+    "create trigger: a handler whose body is a block",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW BEGIN DECLARE EXIT HANDLER FOR SQLSTATE VALUE '23000', NOT FOUND, 1062 BEGIN END; END",
+    "create trigger: a handler's condition list",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW BEGIN SELECT begin INTO @x FROM u; END",
+    "create trigger: BEGIN and END as column names",
+  ),
+  ok("CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = BEGIN", "create trigger: SET @a = BEGIN"),
+  ok("CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW BEGIN XA BEGIN 'x'; END", "create trigger: XA BEGIN in a block"),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW CASE NEW.a WHEN 1 THEN SET NEW.a = 2; ELSE SET NEW.a = CASE WHEN 1 THEN 2 END; END CASE",
+    "create trigger: a CASE expression inside a CASE statement",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW BEGIN IF c THEN SET @a = CASE WHEN 1 THEN begin END; END IF; END",
+    "create trigger: BEGIN after a CASE expression's THEN",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW IF CASE WHEN x THEN IF(b, 1, 0) END THEN SET @a = 1; END IF",
+    "create trigger: IF( inside a CASE expression's condition",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW WHILE 0 DO DO IF(1, 2, 3); END WHILE",
+    "create trigger: DO DO IF( in a WHILE",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW WHILE 0 DO DO CASE WHEN 1 THEN 2 END; END WHILE",
+    "create trigger: DO DO CASE in a WHILE",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET NEW.a = CASE WHEN 1 THEN end END",
+    "create trigger: THEN end END",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW BEGIN SET NEW.a = CASE WHEN end THEN end ELSE end END; END",
+    "create trigger: end as every operand of a CASE expression",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET NEW.a = CASE WHEN 1 AND end THEN 1 END",
+    "create trigger: AND end",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET NEW.a = CASE WHEN (SELECT end FROM u WHERE end = 1) THEN 1 END",
+    "create trigger: a subquery's WHERE end",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET NEW.a = CASE WHEN 1 THEN NOW() + INTERVAL 1 DAY END",
+    "create trigger: INTERVAL 1 DAY END",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET NEW.a = CASE WHEN a IS UNKNOWN THEN NULL ELSE CURRENT_TIMESTAMP END",
+    "create trigger: NULL and CURRENT_TIMESTAMP before END",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET NEW.a = CASE WHEN NEW.b > 0 THEN @x ELSE @y END",
+    "create trigger: a user variable before END",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW BEGIN SET NEW.a = CASE WHEN 1 THEN @@sql_mode END; END",
+    "create trigger: a system variable before END",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET NEW.a = CASE WHEN NEW.end IS NULL THEN 0 ELSE DATEDIFF(NEW.end, NEW.start) END",
+    "create trigger: NEW.end inside a CASE expression",
+  ),
+  ok("CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET NEW.case = 1", "create trigger: NEW.case"),
+  no(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW BEGIN SET @a = 1 END",
+    "create trigger: BEGIN … END without `;`",
+  ),
+  no("CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW BEGIN SET @a = 1; END extra", "create trigger: END extra"),
+  no(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW BEGIN SET @a = 1; END; SELECT 1",
+    "create trigger: a second statement after the body",
+  ),
+  no("CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW begin: BEGIN END", "create trigger: begin as a label"),
+  no(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW l: IF 1 THEN SET @a = 1; END IF",
+    "create trigger: a label before IF",
+  ),
+  no(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW BEGIN l: CASE WHEN 1 THEN SET @a = 1; END CASE; END",
+    "create trigger: a label before CASE in a block",
+  ),
+  no(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW BEGIN BEGIN END x; END",
+    "create trigger: an end label after an unlabelled nested block",
+  ),
+  no(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW BEGIN IF 1 THEN SET @a = 1; END IF x; END",
+    "create trigger: a token after a nested END IF",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW /*!50000 SET @a = 1 */",
+    "create trigger: a body inside a versioned comment",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW /*!50000 BEGIN */ SET @a = 1; END",
+    "create trigger: a body that leaves a versioned comment",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW /*!50000 BEGIN SET @a = 1; */ END",
+    "create trigger: a body that crosses a versioned comment's end",
+  ),
+  ok(
+    "/*!50003 CREATE*/ /*!50017 DEFINER=`root`@`localhost`*/ /*!50003 TRIGGER g BEFORE INSERT ON t FOR EACH ROW BEGIN SET NEW.a = 1; END */",
+    "create trigger: mysqldump's wrapped trigger",
+  ),
+  ok(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW SET NEW.a = 1",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW SET NEW.a = 1",
+  ),
+  ok(
+    "CREATE TRIGGER IF NOT EXISTS trg BEFORE INSERT ON t FOR EACH ROW SET NEW.a = 1",
+    "create trigger: CREATE TRIGGER IF NOT EXISTS trg BEFORE INSERT ON t FOR EACH ROW SET NEW.a = 1",
+  ),
+  ok(
+    "CREATE TRIGGER db.trg AFTER UPDATE ON db.t FOR EACH ROW SET @a = 1",
+    "create trigger: CREATE TRIGGER db.trg AFTER UPDATE ON db.t FOR EACH ROW SET @a = 1",
+  ),
+  no(
+    "CREATE TRIGGER a.b.trg AFTER UPDATE ON t FOR EACH ROW SET @a = 1",
+    "create trigger: CREATE TRIGGER a.b.trg AFTER UPDATE ON t FOR EACH ROW SET @a = 1",
+  ),
+  ok(
+    "CREATE TRIGGER trg AFTER DELETE ON t FOR EACH ROW FOLLOWS other SET @a = 1",
+    "create trigger: CREATE TRIGGER trg AFTER DELETE ON t FOR EACH ROW FOLLOWS other SET @a = 1",
+  ),
+  ok(
+    "CREATE TRIGGER trg AFTER DELETE ON t FOR EACH ROW PRECEDES 'other' SET @a = 1",
+    "create trigger: CREATE TRIGGER trg AFTER DELETE ON t FOR EACH ROW PRECEDES 'other' SET @a = 1",
+  ),
+  ok(
+    "CREATE TRIGGER trg AFTER DELETE ON t FOR EACH ROW PRECEDES `other` SET @a = 1",
+    "create trigger: CREATE TRIGGER trg AFTER DELETE ON t FOR EACH ROW PRECEDES `other` SET @a = 1",
+  ),
+  no(
+    "CREATE TRIGGER trg AFTER DELETE ON t FOR EACH ROW FOLLOWS db.other SET @a = 1",
+    "create trigger: CREATE TRIGGER trg AFTER DELETE ON t FOR EACH ROW FOLLOWS db.other SET @a = 1",
+  ),
+  ok(
+    "CREATE DEFINER = CURRENT_USER TRIGGER trg BEFORE INSERT ON t FOR EACH ROW SET @a = 1",
+    "create trigger: CREATE DEFINER = CURRENT_USER TRIGGER trg BEFORE INSERT ON t FOR EACH ROW SET @a = 1",
+  ),
+  ok(
+    "CREATE DEFINER = 'u'@'h' TRIGGER trg BEFORE INSERT ON t FOR EACH ROW SET @a = 1",
+    "create trigger: CREATE DEFINER = 'u'@'h' TRIGGER trg BEFORE INSERT ON t FOR EACH ROW SET @a = 1",
+  ),
+  ok(
+    "CREATE DEFINER = u@h TRIGGER trg BEFORE INSERT ON t FOR EACH ROW SET @a = 1",
+    "create trigger: CREATE DEFINER = u@h TRIGGER trg BEFORE INSERT ON t FOR EACH ROW SET @a = 1",
+  ),
+  ok(
+    "CREATE DEFINER = CURRENT_USER() TRIGGER IF NOT EXISTS trg BEFORE INSERT ON t FOR EACH ROW SET @a = 1",
+    "create trigger: CREATE DEFINER = CURRENT_USER() TRIGGER IF NOT EXISTS trg BEFORE INSERT ON t FOR EACH ROW SET @a = 1",
+  ),
+  no(
+    "CREATE OR REPLACE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW SET @a = 1",
+    "create trigger: CREATE OR REPLACE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW SET @a = 1",
+  ),
+  no(
+    "CREATE ALGORITHM = MERGE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW SET @a = 1",
+    "create trigger: CREATE ALGORITHM = MERGE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW SET @a = 1",
+  ),
+  no(
+    "CREATE DEFINER = u SQL SECURITY INVOKER TRIGGER trg BEFORE INSERT ON t FOR EACH ROW SET @a = 1",
+    "create trigger: CREATE DEFINER = u SQL SECURITY INVOKER TRIGGER trg BEFORE INSERT ON t FOR EACH ROW SET @a = 1",
+  ),
+  no(
+    "CREATE TRIGGER trg BEFORE TRUNCATE ON t FOR EACH ROW SET @a = 1",
+    "create trigger: CREATE TRIGGER trg BEFORE TRUNCATE ON t FOR EACH ROW SET @a = 1",
+  ),
+  no(
+    "CREATE TRIGGER trg INSTEAD OF INSERT ON t FOR EACH ROW SET @a = 1",
+    "create trigger: CREATE TRIGGER trg INSTEAD OF INSERT ON t FOR EACH ROW SET @a = 1",
+  ),
+  no(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH STATEMENT SET @a = 1",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH STATEMENT SET @a = 1",
+  ),
+  no(
+    "CREATE TRIGGER trg BEFORE INSERT ON t SET @a = 1",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t SET @a = 1",
+  ),
+  no(
+    "CREATE TRIGGER trg BEFORE INSERT OR UPDATE ON t FOR EACH ROW SET @a = 1",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT OR UPDATE ON t FOR EACH ROW SET @a = 1",
+  ),
+  no(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW",
+  ),
+  no(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW FOLLOWS x",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW FOLLOWS x",
+  ),
+  ok(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN END",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN END",
+  ),
+  ok(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN SET @a = 1; END",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN SET @a = 1; END",
+  ),
+  no(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN SET @a = 1 END",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN SET @a = 1 END",
+  ),
+  ok(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN DECLARE x INT; SET x = 1; END",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN DECLARE x INT; SET x = 1; END",
+  ),
+  ok(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW lbl: BEGIN LEAVE lbl; END lbl",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW lbl: BEGIN LEAVE lbl; END lbl",
+  ),
+  ok(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW IF NEW.a > 0 THEN SET NEW.a = 0; END IF",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW IF NEW.a > 0 THEN SET NEW.a = 0; END IF",
+  ),
+  ok(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW IF NEW.a > 0 THEN SET NEW.a = 0; ELSEIF NEW.a < 0 THEN SET NEW.a = 1; ELSE BEGIN END; END IF",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW IF NEW.a > 0 THEN SET NEW.a = 0; ELSEIF NEW.a < 0 THEN SET NEW.a = 1; ELSE BEGIN END; END IF",
+  ),
+  ok(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW CASE NEW.a WHEN 1 THEN SET NEW.a = 2; ELSE SET NEW.a = CASE WHEN 1 THEN 2 END; END CASE",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW CASE NEW.a WHEN 1 THEN SET NEW.a = 2; ELSE SET NEW.a = CASE WHEN 1 THEN 2 END; END CASE",
+  ),
+  ok(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW WHILE @a < 3 DO SET @a = @a + 1; END WHILE",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW WHILE @a < 3 DO SET @a = @a + 1; END WHILE",
+  ),
+  ok(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW REPEAT SET @a = @a + 1; UNTIL @a > 3 END REPEAT",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW REPEAT SET @a = @a + 1; UNTIL @a > 3 END REPEAT",
+  ),
+  ok(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW REPEAT SET @a = @a + 1; UNTIL CASE WHEN @a THEN 1 END END REPEAT",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW REPEAT SET @a = @a + 1; UNTIL CASE WHEN @a THEN 1 END END REPEAT",
+  ),
+  ok(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW l: LOOP LEAVE l; END LOOP l",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW l: LOOP LEAVE l; END LOOP l",
+  ),
+  ok(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN DECLARE CONTINUE HANDLER FOR SQLEXCEPTION BEGIN SET @e = 1; END; INSERT INTO u VALUES (1); END",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN DECLARE CONTINUE HANDLER FOR SQLEXCEPTION BEGIN SET @e = 1; END; INSERT INTO u VALUES (1); END",
+  ),
+  ok(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN DECLARE EXIT HANDLER FOR SQLSTATE VALUE '23000', NOT FOUND, 1062 BEGIN END; END",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN DECLARE EXIT HANDLER FOR SQLSTATE VALUE '23000', NOT FOUND, 1062 BEGIN END; END",
+  ),
+  ok(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN DECLARE c CONDITION FOR 1062; DECLARE EXIT HANDLER FOR c SET @e = 1; END",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN DECLARE c CONDITION FOR 1062; DECLARE EXIT HANDLER FOR c SET @e = 1; END",
+  ),
+  ok(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN SELECT begin INTO @x FROM u; END",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN SELECT begin INTO @x FROM u; END",
+  ),
+  ok(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN SELECT end INTO @x FROM u; END",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN SELECT end INTO @x FROM u; END",
+  ),
+  ok(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW SELECT begin, end INTO @x, @y FROM u",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW SELECT begin, end INTO @x, @y FROM u",
+  ),
+  ok(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW INSERT INTO u VALUES (NEW.a)",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW INSERT INTO u VALUES (NEW.a)",
+  ),
+  ok(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW UPDATE u SET a = OLD.a",
+    "check: create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW UPDATE u SET a = OLD.a (1363)",
+  ),
+  ok(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW RETURN 1",
+    "check: create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW RETURN 1 (1313)",
+  ),
+  ok(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW SELECT 1",
+    "check: create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW SELECT 1 (1415)",
+  ),
+  ok(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW CREATE TABLE x (a INT)",
+    "check: create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW CREATE TABLE x (a INT) (1422)",
+  ),
+  ok(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW CREATE TRIGGER x BEFORE INSERT ON t FOR EACH ROW SET @a = 1",
+    "check: create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW CREATE TRIGGER x BEFORE INSERT ON t FOR EACH ROW SET @a = 1 (1303)",
+  ),
+  ok(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW SET NEW.a = 1;",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW SET NEW.a = 1;",
+  ),
+  no(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW SET NEW.a = 1; SELECT 1",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW SET NEW.a = 1; SELECT 1",
+  ),
+  no(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN SET @a = 1; END; SELECT 1",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN SET @a = 1; END; SELECT 1",
+  ),
+  no(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN SET @a = 1; END extra",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN SET @a = 1; END extra",
+  ),
+  ok(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW SET @a = BEGIN",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW SET @a = BEGIN",
+  ),
+  ok(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN SET @a = (SELECT 1); XA BEGIN 'x'; END",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN SET @a = (SELECT 1); XA BEGIN 'x'; END",
+  ),
+  no(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN BEGIN WORK; END",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN BEGIN WORK; END",
+  ),
+  ok(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN COMMIT; END",
+    "check: create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN COMMIT; END (1422)",
+  ),
+  ok(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN SET @a = 'BEGIN'; END",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN SET @a = 'BEGIN'; END",
+  ),
+  ok(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN SET @a = 1; /* END; */ END",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN SET @a = 1; /* END; */ END",
+  ),
+  no(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN SET @a = 1; -- END;",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN SET @a = 1; -- END;",
+  ),
+  ok(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW /*!50000 SET @a = 1 */",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW /*!50000 SET @a = 1 */",
+  ),
+  ok(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN IF 1 THEN BEGIN END; END IF; END",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN IF 1 THEN BEGIN END; END IF; END",
+  ),
+  ok(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN SET @a = IF(1, 2, 3); END",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN SET @a = IF(1, 2, 3); END",
+  ),
+  ok(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN SET @a = REPEAT('a', 2); END",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN SET @a = REPEAT('a', 2); END",
+  ),
+  no(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW begin: BEGIN END",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW begin: BEGIN END",
+  ),
+  ok(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW `begin`: BEGIN END `begin`",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW `begin`: BEGIN END `begin`",
+  ),
+  no(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN NOT ATOMIC END",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN NOT ATOMIC END",
+  ),
+  ok("DROP TRIGGER trg", "drop trigger: DROP TRIGGER trg"),
+  ok("DROP TRIGGER IF EXISTS trg", "drop trigger: DROP TRIGGER IF EXISTS trg"),
+  ok("DROP TRIGGER db.trg", "drop trigger: DROP TRIGGER db.trg"),
+  no("DROP TRIGGER IF EXISTS", "drop trigger: DROP TRIGGER IF EXISTS"),
+  ok(
+    "CREATE TRIGGER count BEFORE INSERT ON count FOR EACH ROW SET @a = 1",
+    "create trigger: CREATE TRIGGER count BEFORE INSERT ON count FOR EACH ROW SET @a = 1",
+  ),
+  no(
+    "CREATE TRIGGER trg BEFORE INSERT ON count(a) FOR EACH ROW SET @a = 1",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON count(a) FOR EACH ROW SET @a = 1",
+  ),
+  no(
+    "CREATE TRIGGER select BEFORE INSERT ON t FOR EACH ROW SET @a = 1",
+    "create trigger: CREATE TRIGGER select BEFORE INSERT ON t FOR EACH ROW SET @a = 1",
+  ),
+  ok(
+    "CREATE TRIGGER `select` BEFORE INSERT ON `from` FOR EACH ROW FOLLOWS `where` SET @a = 1",
+    "create trigger: CREATE TRIGGER `select` BEFORE INSERT ON `from` FOR EACH ROW FOLLOWS `where` SET @a = 1",
+  ),
+  no(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW FOLLOWS select SET @a = 1",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW FOLLOWS select SET @a = 1",
+  ),
+  ok(
+    'CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW FOLLOWS "x" SET @a = 1',
+    'create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW FOLLOWS "x" SET @a = 1',
+  ),
+  no(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW FOLLOWS x.y SET @a = 1",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW FOLLOWS x.y SET @a = 1",
+  ),
+  no(
+    "CREATE TRIGGER trigger BEFORE INSERT ON t FOR EACH ROW SET @a = 1",
+    "create trigger: CREATE TRIGGER trigger BEFORE INSERT ON t FOR EACH ROW SET @a = 1",
+  ),
+  no(
+    "CREATE TRIGGER before BEFORE INSERT ON t FOR EACH ROW SET @a = 1",
+    "create trigger: CREATE TRIGGER before BEFORE INSERT ON t FOR EACH ROW SET @a = 1",
+  ),
+  ok(
+    "CREATE TRIGGER follows BEFORE INSERT ON t FOR EACH ROW FOLLOWS follows SET @a = 1",
+    "create trigger: CREATE TRIGGER follows BEFORE INSERT ON t FOR EACH ROW FOLLOWS follows SET @a = 1",
+  ),
+  no(
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW precedes: BEGIN END",
+    "create trigger: CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW precedes: BEGIN END",
+  ),
+  no(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW BEGIN END x",
+    "create trigger: CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW BEGIN END x",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW l: BEGIN END m",
+    "check: create trigger: CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW l: BEGIN END m (1310)",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW l: BEGIN END",
+    "create trigger: CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW l: BEGIN END",
+  ),
+  no(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW BEGIN l: IF 1 THEN SET @a = 1; END IF; END",
+    "create trigger: CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW BEGIN l: IF 1 THEN SET @a = 1; END IF; END",
+  ),
+  // Read under its own sql_mode: the oracle's fixpoint reads SHOW CREATE TRIGGER's text under the mode
+  // the trigger was stored with, which the first row needs (without NO_BACKSLASH_ESCAPES its string never ends).
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = 'a\\'",
+    "create trigger: a backslash ending a string under NO_BACKSLASH_ESCAPES",
+    {
+      modes: ["NO_BACKSLASH_ESCAPES"],
+    },
+  ),
+  no("CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = 'a\\'", "create trigger: a backslash escaping a quote"),
+  // A CASE expression ends after a compound interval unit (reserved), an ODBC escape's `}`, an introducer's string.
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = CASE WHEN 1 THEN NOW() + INTERVAL '1 1' DAY_HOUR END",
+    "create trigger: END after NOW() + INTERVAL '1 1' DAY_HOUR",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = CASE WHEN 1 THEN NOW() + INTERVAL '1-1' YEAR_MONTH END",
+    "create trigger: END after NOW() + INTERVAL '1-1' YEAR_MONTH",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = CASE WHEN 1 THEN NOW() + INTERVAL '1 1' DAY_MICROSECOND END",
+    "create trigger: END after NOW() + INTERVAL '1 1' DAY_MICROSECOND",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = CASE WHEN 1 THEN NOW() + INTERVAL '1:1' MINUTE_SECOND END",
+    "create trigger: END after NOW() + INTERVAL '1:1' MINUTE_SECOND",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = CASE WHEN 1 THEN NOW() + INTERVAL '1.1' SECOND_MICROSECOND END",
+    "create trigger: END after NOW() + INTERVAL '1.1' SECOND_MICROSECOND",
+  ),
+  no(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = CASE WHEN 1 THEN 'a' COLLATE binary END",
+    "create trigger: END after 'a' COLLATE binary",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = CASE WHEN 1 THEN {d '2020-01-01'} END",
+    "create trigger: END after {d '2020-01-01'}",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = CASE WHEN 1 THEN {ts '2020-01-01 00:00:00'} END",
+    "create trigger: END after {ts '2020-01-01 00:00:00'}",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = CASE WHEN 1 THEN _binary 'a' END",
+    "create trigger: END after _binary 'a'",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = CASE WHEN 1 THEN 'a' COLLATE utf8mb4_bin END",
+    "create trigger: END after 'a' COLLATE utf8mb4_bin",
+  ),
+  // A nested marker inside a body's versioned comment is trivia, as the wrapper's own are.
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW /*!50000 SET @a = /*! 1 */",
+    "create trigger: a nested marker inside a body's versioned comment",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW /*!50000 SET @a = /*!50000 1 */",
+    "create trigger: a nested versioned marker inside a body's versioned comment",
+  ),
+];
+
 /** The positions `ddlKeywordRows` sends every keyword in, each with its note's name. */
 const KEYWORD_POSITIONS: readonly { position: string; text: (word: string) => string }[] = [
   { position: "alter add", text: (w) => `ALTER TABLE t ADD ${w} INT` },
@@ -1028,6 +1570,13 @@ const KEYWORD_POSITIONS: readonly { position: string; text: (word: string) => st
   { position: "truncate", text: (w) => `TRUNCATE ${w}` },
   { position: "alter database", text: (w) => `ALTER DATABASE ${w} READ ONLY = 0` },
   { position: "create view", text: (w) => `CREATE VIEW ${w} AS SELECT 1` },
+  { position: "trigger name", text: (w) => `CREATE TRIGGER ${w} BEFORE INSERT ON t FOR EACH ROW SET @a = 1` },
+  { position: "trigger table", text: (w) => `CREATE TRIGGER g BEFORE INSERT ON ${w} FOR EACH ROW SET @a = 1` },
+  {
+    position: "trigger follows",
+    text: (w) => `CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW FOLLOWS ${w} SET @a = 1`,
+  },
+  { position: "drop trigger", text: (w) => `DROP TRIGGER ${w}` },
 ];
 
 /** Every keyword in each of `KEYWORD_POSITIONS`, answered by the general name rule per version. */

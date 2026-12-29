@@ -21,7 +21,8 @@ type DdlKind =
   | TablespaceOption["kind"]
   | "removePartitioning"
   | "user"
-  | "currentUser";
+  | "currentUser"
+  | "rawBody";
 
 /** Every DDL-tree variant; the type checker keeps the list complete. */
 const KINDS: Record<DdlKind, true> = {
@@ -38,6 +39,8 @@ const KINDS: Record<DdlKind, true> = {
   dropResourceGroup: true,
   truncate: true,
   renameTable: true,
+  createTrigger: true,
+  rawBody: true,
   createDatabase: true,
   alterDatabase: true,
   createView: true,
@@ -198,5 +201,37 @@ describe("the MySQL DDL printer, default mode", () => {
       kind: "createView",
       name: ["count"],
     });
+  });
+});
+
+describe("the MySQL DDL printer: triggers", () => {
+  const head = "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW ";
+
+  it("prints the header in the spellings SHOW CREATE TRIGGER uses, and the body as written", () => {
+    expect(
+      print(
+        `CREATE DEFINER = u@localhost TRIGGER IF NOT EXISTS db.g AFTER UPDATE ON db.t FOR EACH ROW FOLLOWS 'o' set  @a = 1`,
+      ),
+    ).toBe(
+      "CREATE DEFINER=`u`@'localhost' TRIGGER IF NOT EXISTS `db`.`g` AFTER UPDATE ON `db`.`t` FOR EACH ROW FOLLOWS 'o' set  @a = 1",
+    );
+    expect(print(`${head}PRECEDES o BEGIN\n  SET @a = 1; -- a comment\nEND`)).toBe(
+      "CREATE TRIGGER `g` BEFORE INSERT ON `t` FOR EACH ROW PRECEDES `o` BEGIN\n  SET @a = 1; -- a comment\nEND",
+    );
+    expect(print("DROP TRIGGER IF EXISTS db.g")).toBe("DROP TRIGGER IF EXISTS `db`.`g`");
+  });
+
+  it("prints a body only for the mode set it was read under", () => {
+    // The body's meaning depends on the modes: `"x"` is a string by default and a name under ANSI_QUOTES.
+    const tree = createMysqlGrammar().statement.parse(`${head}SET @a = "x"`);
+    expect(createMysqlPrinter().stmt(tree)).toBe('CREATE TRIGGER `g` BEFORE INSERT ON `t` FOR EACH ROW SET @a = "x"');
+    expect(() => createMysqlPrinter(["ANSI_QUOTES"]).stmt(tree)).toThrow(NotPrintableError);
+    expect(() => createMysqlPrinter(["PIPES_AS_CONCAT"]).stmt(tree)).toThrow(
+      /"rawBody" statement is not yet printable/,
+    );
+    // Read under a mode set, it prints for that mode set.
+    const ansi = createMysqlGrammar(["ANSI_QUOTES"]).statement.parse(`${head}SET @a = "x"`);
+    expect(createMysqlPrinter(["ANSI_QUOTES"]).stmt(ansi)).toContain('SET @a = "x"');
+    expect(() => createMysqlPrinter().stmt(ansi)).toThrow(NotPrintableError);
   });
 });

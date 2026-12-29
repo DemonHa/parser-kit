@@ -13,6 +13,7 @@ import { isDmlStmt } from "../../src/sqlite/dml";
 import { KEYWORDS, REFUSED } from "../../src/sqlite/engine-lists";
 import { createSqliteGrammar } from "../../src/sqlite/grammar";
 import { createSqliteLexer, separatorError } from "../../src/sqlite/lexer";
+import { complete, scanScript } from "../../src/sqlite/script";
 import { LEXER_CASES } from "./lexer-cases";
 import type { EngineLists } from "./oracle.test";
 import {
@@ -40,13 +41,20 @@ import {
   type OracleRow,
   REGENERATE,
   rowKey,
+  SPLIT_ROWS,
+  type SplitEntry,
   type SqlRow,
   type StmtRow,
+  splitKey,
   textOf,
 } from "./oracle-corpus";
 
 const read = (name: string) => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8"));
-const GOLDEN: GoldenEntry[] = read("./acceptance.golden.json");
+const ALL_ENTRIES: (GoldenEntry | SplitEntry)[] = read("./acceptance.golden.json");
+const isSplit = (entry: GoldenEntry | SplitEntry): entry is SplitEntry =>
+  entry.kind === "script" || entry.kind === "dump";
+const GOLDEN: GoldenEntry[] = ALL_ENTRIES.filter((entry): entry is GoldenEntry => !isSplit(entry));
+const SPLITS = new Map(ALL_ENTRIES.filter(isSplit).map((entry) => [rowKey(entry.kind, entry.sql), entry]));
 const LISTS: EngineLists = read("./engine-lists.golden.json");
 const golden = new Map(GOLDEN.map((entry) => [rowKey(entry.kind, entry.sql), entry]));
 
@@ -165,8 +173,12 @@ describe("the SQLite oracle corpus", () => {
 
   it("every row has a golden entry and every entry a row", () => {
     for (const row of ORACLE_ROWS) entryOf(row, golden);
-    const keys = new Set(ORACLE_ROWS.map((row) => rowKey(kindOf(row), textOf(row))));
-    for (const entry of GOLDEN) {
+    for (const row of SPLIT_ROWS) expect(SPLITS.has(splitKey(row)), `${row.note}: ${REGENERATE}`).toBe(true);
+    const keys = new Set([...ORACLE_ROWS.map((row) => rowKey(kindOf(row), textOf(row))), ...SPLIT_ROWS.map(splitKey)]);
+    // The script and dump entries come after every other.
+    const firstSplit = ALL_ENTRIES.findIndex(isSplit);
+    expect(ALL_ENTRIES.slice(firstSplit).every(isSplit)).toBe(true);
+    for (const entry of ALL_ENTRIES) {
       expect(keys.has(rowKey(entry.kind, entry.sql)), `${JSON.stringify(entry.sql)} has no row: ${REGENERATE}`).toBe(
         true,
       );
@@ -523,6 +535,157 @@ describe("the SQLite statement grammar (DDL and queries) against the engines", (
         differences.push(`the engine fails at byte ${answer.offset}, the parser at ${verdict.offset}: ${label(row)}`);
       }
     }
+    expect(differences).toEqual([]);
+  });
+});
+
+// L8: the `script` rows, split by SQLite 3.55 itself (prepare's tail, else `sqlite3_complete`) and
+// prepared statement by statement (oracle.test.ts), against `complete`,
+// `scanScript` and the `script` root.
+describe("SQLite scripts against the engines", () => {
+  const scripts = SPLIT_ROWS.flatMap((row) => ("script" in row ? [row] : []));
+  const entryFor = (row: (typeof scripts)[number]) => SPLITS.get(splitKey(row))!;
+  const utf8 = (text: string, index: number) => Buffer.byteLength(text.slice(0, index));
+  /**
+   * The statement ends `scanScript` finds at a `;` token (complete.c also ends one at a `;` inside a token, a
+   * TCL parameter's `$a(;)`, where the script root never resumes), as UTF-8 byte offsets after each `;`,
+   * empty statements left out.
+   */
+  const scanEnds = (text: string): number[] => {
+    const out: number[] = [];
+    const semicolons = new Set<number>();
+    const lines = [0];
+    for (let i = text.indexOf("\n"); i !== -1; i = text.indexOf("\n", i + 1)) lines.push(i + 1);
+    const stream = createSqliteLexer().lexer.tokenize(createInputStream(text));
+    for (;;) {
+      let token: ReturnType<typeof stream.next>;
+      try {
+        token = stream.next();
+      } catch {
+        // A tokenizer error: the lexer consumed the bad character, so reading goes on after it.
+        continue;
+      }
+      if (token === null) break;
+      if (token.type === "punc" && token.value === ";") {
+        semicolons.add(lines[token.position.end.row - 1]! + token.position.end.col);
+      }
+    }
+    let previous = 0;
+    for (const end of scanScript(text).ends.filter((end) => semicolons.has(end))) {
+      const statement = text
+        .slice(previous, end - 1)
+        .replace(/--[^\n]*(\n|$)|\/\*[\s\S]*?(\*\/|$)/g, " ")
+        .trim();
+      if (statement !== "") out.push(utf8(text, end));
+      previous = end;
+    }
+    return out;
+  };
+  const parsedBy = (answer: Answer | undefined) => answer !== undefined && parsed(answer.status);
+
+  it("has rows, each with its split and its completeness answers", () => {
+    expect(scripts.length).toBeGreaterThan(90);
+    for (const row of scripts) {
+      const entry = entryFor(row);
+      expect(entry.complete?.length, row.note).toBe((row.script.match(/;/g) ?? []).length + 1);
+    }
+  });
+
+  it("calls a text complete exactly where sqlite3_complete does: every prefix that ends at a `;`, and the whole", () => {
+    const differences: string[] = [];
+    for (const row of scripts) {
+      const answers = entryFor(row).complete!;
+      const ours: boolean[] = [];
+      for (let k = row.script.indexOf(";"); k >= 0; k = row.script.indexOf(";", k + 1)) {
+        ours.push(complete(row.script.slice(0, k + 1)));
+      }
+      ours.push(complete(row.script));
+      if (JSON.stringify(ours) !== JSON.stringify(answers)) {
+        differences.push(`${row.note}: engine ${JSON.stringify(answers)}, ours ${JSON.stringify(ours)}`);
+      }
+    }
+    expect(differences).toEqual([]);
+  });
+
+  it("ends statements where the engine's split does (scanScript)", () => {
+    const differences: string[] = [];
+    for (const row of scripts) {
+      const { split } = entryFor(row);
+      // The incomplete rest (no `;` ended it) ends no statement, whatever its last character.
+      const engine = split
+        .filter(({ rest }) => rest === undefined)
+        .filter(
+          ({ range: [, end] }) =>
+            Buffer.from(row.script)
+              .subarray(end - 1, end)
+              .toString() === ";",
+        )
+        .map(({ range: [, end] }) => end);
+      const ours = scanEnds(row.script);
+      if (JSON.stringify(ours) !== JSON.stringify(engine)) {
+        differences.push(`${row.note}: engine ${JSON.stringify(engine)}, ours ${JSON.stringify(ours)}`);
+      }
+    }
+    expect(differences).toEqual([]);
+  });
+
+  it("reads the statements the engines split, each from where it starts, when every one parses", () => {
+    const differences: string[] = [];
+    let checked = 0;
+    for (const row of scripts) {
+      const { split } = entryFor(row);
+      if (!split.every((one) => ENGINES.some((e) => parsedBy(one[e])))) continue;
+      checked++;
+      const items = createSqliteGrammar().script.parse(row.script);
+      const starts = items.map((item) => byteOffset(row.script, item.span.start));
+      const engine = split.map(({ range: [start] }) => start);
+      if (JSON.stringify(starts) !== JSON.stringify(engine)) {
+        differences.push(`${row.note}: engine ${JSON.stringify(engine)}, ours ${JSON.stringify(starts)}`);
+      }
+    }
+    expect(checked).toBeGreaterThan(40);
+    expect(differences).toEqual([]);
+  });
+
+  it("diagnoses one error in each statement both engines refuse, at 3.55's offset, and reads the rest", () => {
+    const differences: string[] = [];
+    let failing = 0;
+    for (const row of scripts) {
+      const { split } = entryFor(row);
+      const { ast, errors } = createSqliteGrammar().script.diagnose(row.script);
+      const refused = split.map((one) => !ENGINES.some((e) => parsedBy(one[e])));
+      failing += refused.filter(Boolean).length;
+      // Each error belongs to the statement whose range holds it (the last one starting at or before it).
+      const at = errors.map((error) => byteOffset(row.script, error.start));
+      const owner = at.map((offset) => {
+        let found = -1;
+        split.forEach(({ range: [start] }, i) => {
+          if (start <= offset) found = i;
+        });
+        return found;
+      });
+      const expected = refused.flatMap((no, i) => (no ? [i] : []));
+      if (JSON.stringify(owner) !== JSON.stringify(expected)) {
+        differences.push(
+          `${row.note}: errors in statements ${JSON.stringify(owner)}, refused ${JSON.stringify(expected)}`,
+        );
+        continue;
+      }
+      owner.forEach((i, n) => {
+        const answer = split[i]!["3.55"]!;
+        if (answer.offset === undefined || answer.offset < 0) return;
+        const wanted = split[i]!.range[0] + answer.offset;
+        if (at[n] !== wanted)
+          differences.push(`${row.note}: the engine fails at byte ${wanted}, the parser at ${at[n]}`);
+      });
+      const read = (ast as unknown[]).length;
+      if (read !== refused.filter((no) => !no).length) {
+        differences.push(
+          `${row.note}: read ${read} statements, the engines parse ${refused.filter((no) => !no).length}`,
+        );
+      }
+    }
+    expect(failing).toBeGreaterThan(5);
     expect(differences).toEqual([]);
   });
 });

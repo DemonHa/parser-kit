@@ -102,7 +102,8 @@ describe("SET", () => {
     // oracle: set: GLOBAL alone
     fails("SET global = 1", /Expected a variable but found "="/);
     fails("SET names = 1", /Expected a variable but found "names"/);
-    fails("SET password = 1", /Expected a variable but found "password"/);
+    // oracle: set password: a number
+    fails("SET password = 1", /Expected a password string but found "1"/);
     expect(tree("SET @a = 1, password = 2")).toMatchObject({ items: [{}, { target: sys(["password"]) }] });
     expect(tree("SET `global` = 1")).toMatchObject({ items: [{ target: sys(["global"]) }] });
   });
@@ -421,5 +422,97 @@ describe("a function word touching `(` where a name may stand", () => {
     fails("EXPLAIN WITH count(a) AS (SELECT 1) SELECT * FROM count", /Expected a CTE name but found "count"/);
     // oracle: function words: EXPLAIN's CTE name before a space
     expect(tree("EXPLAIN WITH count (a) AS (SELECT 1) SELECT * FROM count")).toMatchObject({ kind: "explain" });
+  });
+});
+
+describe("SET's account forms", () => {
+  const span = expect.any(Object);
+  it("reads SET PASSWORD with FOR, :=, TO RANDOM, REPLACE and RETAIN, the passwords with their spans", () => {
+    expect(parse("SET PASSWORD FOR 'u'@'h' := 'x' REPLACE 'y' RETAIN CURRENT PASSWORD")).toMatchObject({
+      kind: "setPassword",
+      for: { kind: "user", name: "u", string: true, host: "h" },
+      value: { kind: "password", password: { value: "x", span }, assign: ":=" },
+      replace: { value: "y", span },
+      retain: true,
+    });
+    const set = parse("SET PASSWORD = 'x'") as { value: { password: { span: { start: { col: number } } } } };
+    expect(set.value.password.span.start.col).toBe(15);
+    expect(tree("SET PASSWORD TO RANDOM")).toEqual({ kind: "setPassword", value: { kind: "random" } });
+    // oracle: set password: a function
+    fails("SET PASSWORD = PASSWORD('x')", /Expected a password string/);
+    // oracle: set password: N'x'
+    fails("SET PASSWORD = N'x'", /Expected a password string/);
+    // oracle: set password: with an item after it
+    fails("SET PASSWORD = 'x', @a = 1", /Expected the end of the statement but found ","/);
+    // oracle: set password: FOR USER()
+    fails("SET PASSWORD FOR USER() = 'x'", /Expected "=", ":=" or TO RANDOM but found "\("/);
+    // oracle: check: set password: as a later item (1193)
+    expect(tree("SET @a = 1, PASSWORD = 'x'")).toMatchObject({ kind: "set" });
+    // oracle: check: set password: GLOBAL PASSWORD (1193)
+    expect(tree("SET GLOBAL PASSWORD = 'x'")).toMatchObject({ kind: "set" });
+  });
+
+  it("reads SET ROLE, and leaves ROLE before =, := or . a variable", () => {
+    expect(tree("SET ROLE ALL EXCEPT r, 'r2'@'%'")).toEqual({
+      kind: "setRole",
+      roles: {
+        all: true,
+        except: [
+          { kind: "user", name: "r" },
+          { kind: "user", name: "r2", string: true, host: "%" },
+        ],
+      },
+    });
+    expect(tree("SET ROLE NONE")).toEqual({ kind: "setRole", roles: "none" });
+    expect(tree("SET ROLE DEFAULT")).toEqual({ kind: "setRole", roles: "default" });
+    expect(tree("SET ROLE ALL")).toEqual({ kind: "setRole", roles: { all: true } });
+    // oracle: set role: a role keyword
+    fails("SET ROLE event", /Expected a role name but found "event"/);
+    expect(tree("SET ROLE `none`")).toMatchObject({ roles: [{ name: "none" }] });
+    // oracle: set role: NONE in a list
+    fails("SET ROLE NONE, r", /Expected the end of the statement but found ","/);
+    // oracle: check: keyword (variable): ROLE (1193)
+    expect(tree("SET ROLE = 1")).toMatchObject({ kind: "set" });
+    expect(tree("SET ROLE := 1")).toMatchObject({ kind: "set" });
+    // oracle: check: set role: ROLE .x (1193)
+    expect(tree("SET role .x = 1")).toMatchObject({ kind: "set", items: [{ target: sys(["role", "x"]) }] });
+    // oracle: check: set role: ROLE.x (1193)
+    expect(tree("SET role.x = 1")).toMatchObject({ kind: "set", items: [{ target: sys(["role", "x"]) }] });
+  });
+
+  it("reads SET DEFAULT ROLE … TO roles", () => {
+    expect(tree("SET DEFAULT ROLE ALL TO u, 'v'@'h'")).toEqual({
+      kind: "setDefaultRole",
+      roles: "all",
+      to: [
+        { kind: "user", name: "u" },
+        { kind: "user", name: "v", string: true, host: "h" },
+      ],
+    });
+    expect(tree("SET DEFAULT ROLE r1, r2 TO u")).toMatchObject({ roles: [{ name: "r1" }, { name: "r2" }] });
+    // oracle: keyword (set default role to): CURRENT_USER
+    fails("SET DEFAULT ROLE r TO CURRENT_USER", /Expected a role name but found "current_user"/);
+    // oracle: set default role: TO a role keyword
+    fails("SET DEFAULT ROLE r TO event", /Expected a role name/);
+    // oracle: set default role: no TO
+    fails("SET DEFAULT ROLE r", /Expected TO/);
+    // oracle: set default role: DEFAULT
+    fails("SET DEFAULT ROLE DEFAULT TO u", /Expected a role name but found "default"/);
+  });
+
+  it("reads SET RESOURCE GROUP, keeping the commas between thread ids", () => {
+    expect(tree("SET RESOURCE GROUP g FOR 1, 2 0x10")).toEqual({
+      kind: "setResourceGroup",
+      name: "g",
+      threads: [{ id: "1" }, { id: "2", comma: true }, { id: "0x10" }],
+    });
+    // oracle: set resource group: a string name
+    fails("SET RESOURCE GROUP 'g'", /Expected a resource group name/);
+    // oracle: set resource group: a trailing comma
+    fails("SET RESOURCE GROUP g FOR 1,", /Expected a whole number/);
+    // oracle: set resource group: a fraction
+    fails("SET RESOURCE GROUP g FOR 1.5", /Expected a whole number/);
+    // oracle: check: set resource group: RESOURCE.x (1193)
+    expect(tree("SET resource.x = 1")).toMatchObject({ kind: "set" });
   });
 });

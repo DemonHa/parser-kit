@@ -229137,5 +229137,2784 @@
         }
       }
     ]
+  },
+  {
+    "source": "select 1;\n.mode csv\nselect 2;",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 8
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 8
+          }
+        }
+      },
+      {
+        "kind": "dotCommand",
+        "text": ".mode csv",
+        "span": {
+          "start": {
+            "row": 2,
+            "col": 0
+          },
+          "end": {
+            "row": 2,
+            "col": 9
+          }
+        }
+      },
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "2",
+                  "span": {
+                    "start": {
+                      "row": 3,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 3,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 3,
+                "col": 0
+              },
+              "end": {
+                "row": 3,
+                "col": 8
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 3,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 8
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 3,
+            "col": 0
+          },
+          "end": {
+            "row": 3,
+            "col": 8
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": ".headers on\n.mode column\nselect * from t;\n.quit",
+    "ast": [
+      {
+        "kind": "dotCommand",
+        "text": ".headers on",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 11
+          }
+        }
+      },
+      {
+        "kind": "dotCommand",
+        "text": ".mode column",
+        "span": {
+          "start": {
+            "row": 2,
+            "col": 0
+          },
+          "end": {
+            "row": 2,
+            "col": 12
+          }
+        }
+      },
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "star",
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "from": {
+              "items": [
+                {
+                  "ref": {
+                    "kind": "table",
+                    "name": {
+                      "parts": [
+                        "t"
+                      ]
+                    },
+                    "span": {
+                      "start": {
+                        "row": 3,
+                        "col": 14
+                      },
+                      "end": {
+                        "row": 3,
+                        "col": 15
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 3,
+                      "col": 14
+                    },
+                    "end": {
+                      "row": 3,
+                      "col": 15
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 3,
+                  "col": 14
+                },
+                "end": {
+                  "row": 3,
+                  "col": 15
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 3,
+                "col": 0
+              },
+              "end": {
+                "row": 3,
+                "col": 15
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 3,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 15
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 3,
+            "col": 0
+          },
+          "end": {
+            "row": 3,
+            "col": 15
+          }
+        }
+      },
+      {
+        "kind": "dotCommand",
+        "text": ".quit",
+        "span": {
+          "start": {
+            "row": 4,
+            "col": 0
+          },
+          "end": {
+            "row": 4,
+            "col": 5
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "PRAGMA foreign_keys=OFF;\nBEGIN TRANSACTION;\nCREATE TABLE t(a, b);\nINSERT INTO t VALUES(1,'x');\nCOMMIT;",
+    "ast": [
+      {
+        "kind": "pragma",
+        "name": {
+          "parts": [
+            "foreign_keys"
+          ]
+        },
+        "value": {
+          "kind": "pragmaName",
+          "name": {
+            "name": "OFF"
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 20
+            },
+            "end": {
+              "row": 1,
+              "col": 23
+            }
+          }
+        },
+        "form": "=",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 23
+          }
+        }
+      },
+      {
+        "kind": "begin",
+        "transaction": true,
+        "span": {
+          "start": {
+            "row": 2,
+            "col": 0
+          },
+          "end": {
+            "row": 2,
+            "col": 17
+          }
+        }
+      },
+      {
+        "kind": "createTable",
+        "name": {
+          "parts": [
+            "t"
+          ]
+        },
+        "columns": [
+          {
+            "name": {
+              "name": "a"
+            },
+            "constraints": [],
+            "span": {
+              "start": {
+                "row": 3,
+                "col": 15
+              },
+              "end": {
+                "row": 3,
+                "col": 16
+              }
+            }
+          },
+          {
+            "name": {
+              "name": "b"
+            },
+            "constraints": [],
+            "span": {
+              "start": {
+                "row": 3,
+                "col": 18
+              },
+              "end": {
+                "row": 3,
+                "col": 19
+              }
+            }
+          }
+        ],
+        "constraints": [],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 3,
+            "col": 0
+          },
+          "end": {
+            "row": 3,
+            "col": 20
+          }
+        }
+      },
+      {
+        "kind": "insert",
+        "verb": "insert",
+        "table": {
+          "parts": [
+            "t"
+          ]
+        },
+        "source": {
+          "kind": "query",
+          "body": {
+            "kind": "values",
+            "rows": [
+              [
+                {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 4,
+                      "col": 21
+                    },
+                    "end": {
+                      "row": 4,
+                      "col": 22
+                    }
+                  }
+                },
+                {
+                  "kind": "string",
+                  "value": "x",
+                  "span": {
+                    "start": {
+                      "row": 4,
+                      "col": 23
+                    },
+                    "end": {
+                      "row": 4,
+                      "col": 26
+                    }
+                  }
+                }
+              ]
+            ],
+            "span": {
+              "start": {
+                "row": 4,
+                "col": 14
+              },
+              "end": {
+                "row": 4,
+                "col": 27
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 4,
+              "col": 14
+            },
+            "end": {
+              "row": 4,
+              "col": 27
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 4,
+            "col": 0
+          },
+          "end": {
+            "row": 4,
+            "col": 27
+          }
+        }
+      },
+      {
+        "kind": "commit",
+        "span": {
+          "start": {
+            "row": 5,
+            "col": 0
+          },
+          "end": {
+            "row": 5,
+            "col": 6
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "create trigger tr after insert on t begin insert into log values (new.a); select 1; end;\n.print done",
+    "ast": [
+      {
+        "kind": "createTrigger",
+        "name": {
+          "parts": [
+            "tr"
+          ]
+        },
+        "timing": "after",
+        "event": {
+          "kind": "insert"
+        },
+        "table": {
+          "parts": [
+            "t"
+          ]
+        },
+        "body": [
+          {
+            "kind": "insert",
+            "verb": "insert",
+            "table": {
+              "parts": [
+                "log"
+              ]
+            },
+            "source": {
+              "kind": "query",
+              "body": {
+                "kind": "values",
+                "rows": [
+                  [
+                    {
+                      "kind": "name",
+                      "parts": [
+                        "new",
+                        "a"
+                      ],
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 66
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 71
+                        }
+                      }
+                    }
+                  ]
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 58
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 72
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 58
+                },
+                "end": {
+                  "row": 1,
+                  "col": 72
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 42
+              },
+              "end": {
+                "row": 1,
+                "col": 72
+              }
+            }
+          },
+          {
+            "kind": "select",
+            "query": {
+              "kind": "query",
+              "body": {
+                "kind": "select",
+                "items": [
+                  {
+                    "kind": "expr",
+                    "expr": {
+                      "kind": "number",
+                      "raw": "1",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 81
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 82
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 81
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 82
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 74
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 82
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 74
+                },
+                "end": {
+                  "row": 1,
+                  "col": 82
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 74
+              },
+              "end": {
+                "row": 1,
+                "col": 82
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 87
+          }
+        }
+      },
+      {
+        "kind": "dotCommand",
+        "text": ".print done",
+        "span": {
+          "start": {
+            "row": 2,
+            "col": 0
+          },
+          "end": {
+            "row": 2,
+            "col": 11
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": ".print it's\n.shell echo \"x\nselect 1.5;",
+    "ast": [
+      {
+        "kind": "dotCommand",
+        "text": ".print it's",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 11
+          }
+        }
+      },
+      {
+        "kind": "dotCommand",
+        "text": ".shell echo \"x",
+        "span": {
+          "start": {
+            "row": 2,
+            "col": 0
+          },
+          "end": {
+            "row": 2,
+            "col": 14
+          }
+        }
+      },
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1.5",
+                  "span": {
+                    "start": {
+                      "row": 3,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 3,
+                      "col": 10
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 10
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 3,
+                "col": 0
+              },
+              "end": {
+                "row": 3,
+                "col": 10
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 3,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 10
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 3,
+            "col": 0
+          },
+          "end": {
+            "row": 3,
+            "col": 10
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": ".x",
+    "ast": [
+      {
+        "kind": "dotCommand",
+        "text": ".x",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "-- leading\nselect 1; -- trailing\n/* between */\nselect 2;\n-- end",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 2,
+                "col": 0
+              },
+              "end": {
+                "row": 2,
+                "col": 8
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 2,
+              "col": 0
+            },
+            "end": {
+              "row": 2,
+              "col": 8
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 2,
+            "col": 0
+          },
+          "end": {
+            "row": 2,
+            "col": 8
+          }
+        }
+      },
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "2",
+                  "span": {
+                    "start": {
+                      "row": 4,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 4,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 4,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 4,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 4,
+                "col": 0
+              },
+              "end": {
+                "row": 4,
+                "col": 8
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 4,
+              "col": 0
+            },
+            "end": {
+              "row": 4,
+              "col": 8
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 4,
+            "col": 0
+          },
+          "end": {
+            "row": 4,
+            "col": 8
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "/* a */ /* b */ select 1; /* c */ /* d */ -- e\n\n\n-- after a blank run\nselect 2",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 23
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 24
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 23
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 24
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 24
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 16
+            },
+            "end": {
+              "row": 1,
+              "col": 24
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 16
+          },
+          "end": {
+            "row": 1,
+            "col": 24
+          }
+        }
+      },
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "2",
+                  "span": {
+                    "start": {
+                      "row": 5,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 5,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 5,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 5,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 5,
+                "col": 0
+              },
+              "end": {
+                "row": 5,
+                "col": 8
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 5,
+              "col": 0
+            },
+            "end": {
+              "row": 5,
+              "col": 8
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 5,
+            "col": 0
+          },
+          "end": {
+            "row": 5,
+            "col": 8
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "select a, -- first\n  b /* second */, c\nfrom t -- the table\nwhere x = 1 /* cond */\norder by a; -- done",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "name",
+                  "parts": [
+                    "a"
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "name",
+                  "parts": [
+                    "b"
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 2
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 3
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 3
+                  }
+                }
+              },
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "name",
+                  "parts": [
+                    "c"
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 18
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 19
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 18
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 19
+                  }
+                }
+              }
+            ],
+            "from": {
+              "items": [
+                {
+                  "ref": {
+                    "kind": "table",
+                    "name": {
+                      "parts": [
+                        "t"
+                      ]
+                    },
+                    "span": {
+                      "start": {
+                        "row": 3,
+                        "col": 5
+                      },
+                      "end": {
+                        "row": 3,
+                        "col": 6
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 3,
+                      "col": 5
+                    },
+                    "end": {
+                      "row": 3,
+                      "col": 6
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 3,
+                  "col": 5
+                },
+                "end": {
+                  "row": 3,
+                  "col": 6
+                }
+              }
+            },
+            "where": {
+              "kind": "binary",
+              "op": "=",
+              "left": {
+                "kind": "name",
+                "parts": [
+                  "x"
+                ],
+                "span": {
+                  "start": {
+                    "row": 4,
+                    "col": 6
+                  },
+                  "end": {
+                    "row": 4,
+                    "col": 7
+                  }
+                }
+              },
+              "right": {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 4,
+                    "col": 10
+                  },
+                  "end": {
+                    "row": 4,
+                    "col": 11
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 4,
+                  "col": 6
+                },
+                "end": {
+                  "row": 4,
+                  "col": 11
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 4,
+                "col": 11
+              }
+            }
+          },
+          "orderBy": [
+            {
+              "expr": {
+                "kind": "name",
+                "parts": [
+                  "a"
+                ],
+                "span": {
+                  "start": {
+                    "row": 5,
+                    "col": 9
+                  },
+                  "end": {
+                    "row": 5,
+                    "col": 10
+                  }
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 5,
+              "col": 10
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 5,
+            "col": 10
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "insert into t (a, /* col */ b) values (1, -- one\n 2) returning *;",
+    "ast": [
+      {
+        "kind": "insert",
+        "verb": "insert",
+        "table": {
+          "parts": [
+            "t"
+          ]
+        },
+        "columns": [
+          {
+            "name": "a"
+          },
+          {
+            "name": "b"
+          }
+        ],
+        "source": {
+          "kind": "query",
+          "body": {
+            "kind": "values",
+            "rows": [
+              [
+                {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 39
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 40
+                    }
+                  }
+                },
+                {
+                  "kind": "number",
+                  "raw": "2",
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 1
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 2
+                    }
+                  }
+                }
+              ]
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 31
+              },
+              "end": {
+                "row": 2,
+                "col": 3
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 31
+            },
+            "end": {
+              "row": 2,
+              "col": 3
+            }
+          }
+        },
+        "returning": [
+          {
+            "kind": "star",
+            "span": {
+              "start": {
+                "row": 2,
+                "col": 14
+              },
+              "end": {
+                "row": 2,
+                "col": 15
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 2,
+            "col": 15
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "create table t (\n  id integer primary key, -- the key\n  /* name */ name text not null\n) strict;",
+    "ast": [
+      {
+        "kind": "createTable",
+        "name": {
+          "parts": [
+            "t"
+          ]
+        },
+        "columns": [
+          {
+            "name": {
+              "name": "id"
+            },
+            "type": {
+              "kind": "typeName",
+              "words": [
+                "integer"
+              ],
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 5
+                },
+                "end": {
+                  "row": 2,
+                  "col": 12
+                }
+              }
+            },
+            "constraints": [
+              {
+                "kind": "primaryKey",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 13
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 24
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 2,
+                "col": 2
+              },
+              "end": {
+                "row": 2,
+                "col": 24
+              }
+            }
+          },
+          {
+            "name": {
+              "name": "name"
+            },
+            "type": {
+              "kind": "typeName",
+              "words": [
+                "text"
+              ],
+              "span": {
+                "start": {
+                  "row": 3,
+                  "col": 18
+                },
+                "end": {
+                  "row": 3,
+                  "col": 22
+                }
+              }
+            },
+            "constraints": [
+              {
+                "kind": "notNull",
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 23
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 31
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 3,
+                "col": 13
+              },
+              "end": {
+                "row": 3,
+                "col": 31
+              }
+            }
+          }
+        ],
+        "constraints": [],
+        "options": [
+          "strict"
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 4,
+            "col": 8
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "-- before\ncreate trigger tr after insert on t begin -- open\n  select 1; /* step */\n  delete from log; -- last\nend; -- trailing\n-- next\nselect 1;",
+    "ast": [
+      {
+        "kind": "createTrigger",
+        "name": {
+          "parts": [
+            "tr"
+          ]
+        },
+        "timing": "after",
+        "event": {
+          "kind": "insert"
+        },
+        "table": {
+          "parts": [
+            "t"
+          ]
+        },
+        "body": [
+          {
+            "kind": "select",
+            "query": {
+              "kind": "query",
+              "body": {
+                "kind": "select",
+                "items": [
+                  {
+                    "kind": "expr",
+                    "expr": {
+                      "kind": "number",
+                      "raw": "1",
+                      "span": {
+                        "start": {
+                          "row": 3,
+                          "col": 9
+                        },
+                        "end": {
+                          "row": 3,
+                          "col": 10
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 3,
+                        "col": 9
+                      },
+                      "end": {
+                        "row": 3,
+                        "col": 10
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 10
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 3,
+                  "col": 2
+                },
+                "end": {
+                  "row": 3,
+                  "col": 10
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 3,
+                "col": 2
+              },
+              "end": {
+                "row": 3,
+                "col": 10
+              }
+            }
+          },
+          {
+            "kind": "delete",
+            "table": {
+              "parts": [
+                "log"
+              ]
+            },
+            "span": {
+              "start": {
+                "row": 4,
+                "col": 2
+              },
+              "end": {
+                "row": 4,
+                "col": 17
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 2,
+            "col": 0
+          },
+          "end": {
+            "row": 5,
+            "col": 3
+          }
+        }
+      },
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 7,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 7,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 7,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 7,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 7,
+                "col": 0
+              },
+              "end": {
+                "row": 7,
+                "col": 8
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 7,
+              "col": 0
+            },
+            "end": {
+              "row": 7,
+              "col": 8
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 7,
+            "col": 0
+          },
+          "end": {
+            "row": 7,
+            "col": 8
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "-- setup\n.mode csv\n#a CLI comment\n/* block */\n.headers on -- not a comment: part of the dot-command\nselect 1; -- trailing\n.print done",
+    "ast": [
+      {
+        "kind": "dotCommand",
+        "text": ".mode csv",
+        "span": {
+          "start": {
+            "row": 2,
+            "col": 0
+          },
+          "end": {
+            "row": 2,
+            "col": 9
+          }
+        }
+      },
+      {
+        "kind": "dotCommand",
+        "text": ".headers on -- not a comment: part of the dot-command",
+        "span": {
+          "start": {
+            "row": 5,
+            "col": 0
+          },
+          "end": {
+            "row": 5,
+            "col": 53
+          }
+        }
+      },
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 6,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 6,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 6,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 6,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 6,
+                "col": 0
+              },
+              "end": {
+                "row": 6,
+                "col": 8
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 6,
+              "col": 0
+            },
+            "end": {
+              "row": 6,
+              "col": 8
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 6,
+            "col": 0
+          },
+          "end": {
+            "row": 6,
+            "col": 8
+          }
+        }
+      },
+      {
+        "kind": "dotCommand",
+        "text": ".print done",
+        "span": {
+          "start": {
+            "row": 7,
+            "col": 0
+          },
+          "end": {
+            "row": 7,
+            "col": 11
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "select 1;\n\n#one\n\n#two\n.print x\n\n\nselect 2;",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 8
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 8
+          }
+        }
+      },
+      {
+        "kind": "dotCommand",
+        "text": ".print x",
+        "span": {
+          "start": {
+            "row": 6,
+            "col": 0
+          },
+          "end": {
+            "row": 6,
+            "col": 8
+          }
+        }
+      },
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "2",
+                  "span": {
+                    "start": {
+                      "row": 9,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 9,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 9,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 9,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 9,
+                "col": 0
+              },
+              "end": {
+                "row": 9,
+                "col": 8
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 9,
+              "col": 0
+            },
+            "end": {
+              "row": 9,
+              "col": 8
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 9,
+            "col": 0
+          },
+          "end": {
+            "row": 9,
+            "col": 8
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "#only CLI comments\n#here",
+    "ast": []
+  },
+  {
+    "source": "select '--' as a, '/*' as b, \"--x\" as c, [/*] as d; -- real",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "string",
+                  "value": "--",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 11
+                    }
+                  }
+                },
+                "alias": {
+                  "name": "a",
+                  "as": true
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 16
+                  }
+                }
+              },
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "string",
+                  "value": "/*",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 18
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 22
+                    }
+                  }
+                },
+                "alias": {
+                  "name": "b",
+                  "as": true
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 18
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 27
+                  }
+                }
+              },
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "name",
+                  "parts": [
+                    "--x"
+                  ],
+                  "quotes": [
+                    "\""
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 29
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 34
+                    }
+                  }
+                },
+                "alias": {
+                  "name": "c",
+                  "as": true
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 29
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 39
+                  }
+                }
+              },
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "name",
+                  "parts": [
+                    "/*"
+                  ],
+                  "quotes": [
+                    "["
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 41
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 45
+                    }
+                  }
+                },
+                "alias": {
+                  "name": "d",
+                  "as": true
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 41
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 50
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 50
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 50
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 50
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "select 'a\n.print not a dot-command\n#nor a comment';",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "string",
+                  "value": "a\n.print not a dot-command\n#nor a comment",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 3,
+                      "col": 15
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 15
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 3,
+                "col": 15
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 15
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 3,
+            "col": 15
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "-- crlf\r\nselect 1; -- t\r\n/* a\r\n b */\r\n.mode csv\r\n#c\r\nselect 2;\r\n-- end",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 2,
+                "col": 0
+              },
+              "end": {
+                "row": 2,
+                "col": 8
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 2,
+              "col": 0
+            },
+            "end": {
+              "row": 2,
+              "col": 8
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 2,
+            "col": 0
+          },
+          "end": {
+            "row": 2,
+            "col": 8
+          }
+        }
+      },
+      {
+        "kind": "dotCommand",
+        "text": ".mode csv",
+        "span": {
+          "start": {
+            "row": 5,
+            "col": 0
+          },
+          "end": {
+            "row": 5,
+            "col": 9
+          }
+        }
+      },
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "2",
+                  "span": {
+                    "start": {
+                      "row": 7,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 7,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 7,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 7,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 7,
+                "col": 0
+              },
+              "end": {
+                "row": 7,
+                "col": 8
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 7,
+              "col": 0
+            },
+            "end": {
+              "row": 7,
+              "col": 8
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 7,
+            "col": 0
+          },
+          "end": {
+            "row": 7,
+            "col": 8
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "select 1; /* bare\rcr */ select 2;",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 8
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 8
+          }
+        }
+      },
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "2",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 31
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 32
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 32
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 24
+              },
+              "end": {
+                "row": 1,
+                "col": 32
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 24
+            },
+            "end": {
+              "row": 1,
+              "col": 32
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 24
+          },
+          "end": {
+            "row": 1,
+            "col": 32
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "select 1; /* no newline at the end */",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 8
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 8
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "select 1; -- no newline at the end",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 8
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 8
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "select 1; /* open to the end",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 8
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 8
+          }
+        }
+      }
+    ]
   }
 ]

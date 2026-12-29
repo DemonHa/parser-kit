@@ -18,6 +18,7 @@
 //   (column attributes, index options, table options, a reference's actions).
 
 import type { Position, Rule, Span } from "@parser-kit/core";
+import type { AccountStmt } from "./accounts";
 import type { DdlStmt } from "./ddl";
 import type { DmlStmt } from "./dml";
 import type { Expr } from "./grammar";
@@ -57,7 +58,7 @@ const op = (tok: Tok | null, ...ops: string[]): boolean => isOp(tok, ...ops);
 
 // --- the AST ---
 
-export type Stmt = CreateTable | CreateTableLike | CreateIndex | Query | DmlStmt | SessionStmt | DdlStmt;
+export type Stmt = CreateTable | CreateTableLike | CreateIndex | Query | DmlStmt | SessionStmt | DdlStmt | AccountStmt;
 export type StmtKind = Stmt["kind"];
 
 /** `CREATE [TEMPORARY] TABLE [IF NOT EXISTS] name [(items)] [options] [partitioning]`. */
@@ -1977,7 +1978,7 @@ export const tableRules = (base: TableBase): TableRules => {
     if (eatWord(ctx, "temporary")) return readCreateTable(ctx, start, true);
     if (isWord(ctx.peek(), "table")) return readCreateTable(ctx, start, false);
     if (isWord(ctx.peek(), "index", "unique", "fulltext", "spatial")) return readCreateIndex(ctx, start);
-    return expected(ctx, "TABLE, INDEX, DATABASE or VIEW");
+    return expected(ctx, "TABLE, INDEX, DATABASE, VIEW, TRIGGER, USER or ROLE");
   };
 
   return {

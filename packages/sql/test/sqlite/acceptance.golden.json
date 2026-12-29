@@ -58994,5 +58994,5351 @@
       "message": "no such trigger: x_1",
       "statements": 0
     }
+  },
+  {
+    "kind": "script",
+    "sql": "select 1; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          9
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          10,
+          19
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 1;select 2",
+    "split": [
+      {
+        "range": [
+          0,
+          9
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          9,
+          17
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      false
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": ";;select 1;;;select 2;;",
+    "split": [
+      {
+        "range": [
+          2,
+          11
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          13,
+          22
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": ";",
+    "split": [],
+    "complete": [
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "",
+    "split": [],
+    "complete": [
+      false
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "  \n\t ",
+    "split": [],
+    "complete": [
+      false
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 1;\n\n\nselect 2;\n",
+    "split": [
+      {
+        "range": [
+          0,
+          9
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          12,
+          21
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 1;\r\nselect 2;\r\n",
+    "split": [
+      {
+        "range": [
+          0,
+          9
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          11,
+          20
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 1;\fselect 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          9
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          10,
+          19
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 1; \u000b select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          9
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          12,
+          21
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select ';'; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          11
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          12,
+          21
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 'it''s;'; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          16
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          17,
+          26
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 1 as \";\"; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          16
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          17,
+          26
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 1 as `;`; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          16
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          17,
+          26
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 1 as [;]; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          16
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          17,
+          26
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select x';'",
+    "split": [
+      {
+        "range": [
+          0,
+          11
+        ],
+        "rest": true,
+        "3.55": {
+          "status": "rejected",
+          "message": "unrecognized token: \"x';'\"",
+          "offset": 7,
+          "statements": 0
+        },
+        "3.39": {
+          "status": "rejected",
+          "message": "unrecognized token: \"x';'\"",
+          "statements": 0
+        }
+      }
+    ],
+    "complete": [
+      false,
+      false
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 1 -- ;\n; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          15
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          16,
+          25
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 1 /* ; */; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          17
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          18,
+          27
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "-- leading\nselect 1; -- trailing\n/* between */ select 2; /* after */",
+    "split": [
+      {
+        "range": [
+          11,
+          20
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          47,
+          56
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 1; -- no line break at the end",
+    "split": [
+      {
+        "range": [
+          0,
+          9
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      false
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 1; /* open to the end",
+    "split": [
+      {
+        "range": [
+          0,
+          9
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      false
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 1; /* closed */",
+    "split": [
+      {
+        "range": [
+          0,
+          9
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 1;\n-- only a comment after\n",
+    "split": [
+      {
+        "range": [
+          0,
+          9
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 1 /* a */ /* b */ ; select 2",
+    "split": [
+      {
+        "range": [
+          0,
+          26
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          27,
+          35
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      false
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "create trigger z1 after insert on t begin select 1; end; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          56
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          57,
+          66
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "create trigger z2 after insert on t begin insert into log values (new.a); delete from log where x = 1; end;\nselect 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          107
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          108,
+          117
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "create trigger z3 after insert on t begin select case when new.a then 1 end; end; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          81
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          82,
+          91
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "create trigger z4 after insert on t begin select 'end;'; end; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          61
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          62,
+          71
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "create trigger z5 after update on t begin update log set x = 1 where x = new.a; end ; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          85
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          86,
+          95
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "create temp trigger z6 after insert on t begin select 1; end; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          61
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          62,
+          71
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "create temporary trigger z7 after insert on t begin select 1; end; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          66
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          67,
+          76
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "create trigger if not exists z8 after insert on t begin select 1; end; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          70
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          71,
+          80
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "create trigger z9 after insert on t for each row when new.a > 0 begin select 1; end; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          84
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          85,
+          94
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "CREATE TRIGGER z10 AFTER INSERT ON t BEGIN SELECT 1; END; SELECT 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          57
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          58,
+          67
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "create trigger z11 after insert on t begin\n  select 1;\nend;\n\nselect 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          59
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          61,
+          70
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "explain create trigger z12 after insert on t begin select 1; end; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          65
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          66,
+          75
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "explain query plan create trigger z13 after insert on t begin select 1; end; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          76
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          77,
+          86
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "create trigger z14 after insert on t begin select 1; end",
+    "split": [
+      {
+        "range": [
+          0,
+          56
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      false,
+      false
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "create trigger z15 after insert on t begin select 1;",
+    "split": [
+      {
+        "range": [
+          0,
+          52
+        ],
+        "rest": true,
+        "3.55": {
+          "status": "rejected",
+          "message": "incomplete input",
+          "offset": -1,
+          "statements": 0
+        },
+        "3.39": {
+          "status": "rejected",
+          "message": "incomplete input",
+          "statements": 0
+        }
+      }
+    ],
+    "complete": [
+      false,
+      false
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "create trigger z16 after insert on t begin select 1 from; end; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          62
+        ],
+        "3.55": {
+          "status": "rejected",
+          "message": "near \";\": syntax error",
+          "offset": 56,
+          "statements": 0
+        },
+        "3.39": {
+          "status": "rejected",
+          "message": "near \";\": syntax error",
+          "statements": 0
+        }
+      },
+      {
+        "range": [
+          63,
+          72
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "create table trigger_z (a); select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          27
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          28,
+          37
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 1 as \"create\", 2 as trigger; select 3;",
+    "split": [
+      {
+        "range": [
+          0,
+          35
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          36,
+          45
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "create view zv as select 1 as \"end\"; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          36
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          37,
+          46
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "begin; select 1; commit;",
+    "split": [
+      {
+        "range": [
+          0,
+          6
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          7,
+          16
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          17,
+          24
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "begin transaction; select 1; end;",
+    "split": [
+      {
+        "range": [
+          0,
+          18
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          19,
+          28
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          29,
+          33
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "PRAGMA foreign_keys=OFF;\nBEGIN TRANSACTION;\nCREATE TABLE zd(a, b);\nINSERT INTO zd VALUES(1,'x');\nCOMMIT;\n",
+    "split": [
+      {
+        "range": [
+          0,
+          24
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          25,
+          43
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          44,
+          66
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          67,
+          96
+        ],
+        "3.55": {
+          "status": "invalid",
+          "message": "no such table: zd",
+          "offset": -1,
+          "statements": 0
+        },
+        "3.39": {
+          "status": "invalid",
+          "message": "no such table: zd",
+          "statements": 0
+        }
+      },
+      {
+        "range": [
+          97,
+          104
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "savepoint s; select 1; release s;",
+    "split": [
+      {
+        "range": [
+          0,
+          12
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          13,
+          22
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          23,
+          33
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "pragma user_version = 1; pragma user_version;",
+    "split": [
+      {
+        "range": [
+          0,
+          24
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          25,
+          45
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 1 from; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          14
+        ],
+        "3.55": {
+          "status": "rejected",
+          "message": "near \";\": syntax error",
+          "offset": 13,
+          "statements": 0
+        },
+        "3.39": {
+          "status": "rejected",
+          "message": "near \";\": syntax error",
+          "statements": 0
+        }
+      },
+      {
+        "range": [
+          15,
+          24
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 1 x y; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          13
+        ],
+        "3.55": {
+          "status": "rejected",
+          "message": "near \"y\": syntax error",
+          "offset": 11,
+          "statements": 0
+        },
+        "3.39": {
+          "status": "rejected",
+          "message": "near \"y\": syntax error",
+          "statements": 0
+        }
+      },
+      {
+        "range": [
+          14,
+          23
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "selec 1; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          8
+        ],
+        "3.55": {
+          "status": "rejected",
+          "message": "near \"selec\": syntax error",
+          "offset": 0,
+          "statements": 0
+        },
+        "3.39": {
+          "status": "rejected",
+          "message": "near \"selec\": syntax error",
+          "statements": 0
+        }
+      },
+      {
+        "range": [
+          9,
+          18
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 1; select ^; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          9
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          10,
+          19
+        ],
+        "3.55": {
+          "status": "rejected",
+          "message": "unrecognized token: \"^\"",
+          "offset": 7,
+          "statements": 0
+        },
+        "3.39": {
+          "status": "rejected",
+          "message": "unrecognized token: \"^\"",
+          "statements": 0
+        }
+      },
+      {
+        "range": [
+          20,
+          29
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 1; select (; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          9
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          10,
+          19
+        ],
+        "3.55": {
+          "status": "rejected",
+          "message": "near \";\": syntax error",
+          "offset": 8,
+          "statements": 0
+        },
+        "3.39": {
+          "status": "rejected",
+          "message": "near \";\": syntax error",
+          "statements": 0
+        }
+      },
+      {
+        "range": [
+          20,
+          29
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 1; select 2 from",
+    "split": [
+      {
+        "range": [
+          0,
+          9
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          10,
+          23
+        ],
+        "rest": true,
+        "3.55": {
+          "status": "rejected",
+          "message": "incomplete input",
+          "offset": -1,
+          "statements": 0
+        },
+        "3.39": {
+          "status": "rejected",
+          "message": "incomplete input",
+          "statements": 0
+        }
+      }
+    ],
+    "complete": [
+      true,
+      false
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 1 order by 1 union select 2; select 3;",
+    "split": [
+      {
+        "range": [
+          0,
+          35
+        ],
+        "3.55": {
+          "status": "check",
+          "message": "ORDER BY clause should come after UNION not before",
+          "offset": -1,
+          "statements": 0
+        },
+        "3.39": {
+          "status": "check",
+          "message": "ORDER BY clause should come after UNION not before",
+          "statements": 0
+        }
+      },
+      {
+        "range": [
+          36,
+          45
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select nosuch; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          14
+        ],
+        "3.55": {
+          "status": "invalid",
+          "message": "no such column: nosuch",
+          "offset": 7,
+          "statements": 0
+        },
+        "3.39": {
+          "status": "invalid",
+          "message": "no such column: nosuch",
+          "statements": 0
+        }
+      },
+      {
+        "range": [
+          15,
+          24
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 1; values (1), (1, 2); select 3;",
+    "split": [
+      {
+        "range": [
+          0,
+          9
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          10,
+          29
+        ],
+        "3.55": {
+          "status": "check",
+          "message": "all VALUES must have the same number of terms",
+          "offset": -1,
+          "statements": 0
+        },
+        "3.39": {
+          "status": "invalid",
+          "message": "all VALUES must have the same number of terms",
+          "statements": 0
+        }
+      },
+      {
+        "range": [
+          30,
+          39
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select $a(;); select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          13
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          14,
+          23
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select $a(;) x; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          15
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          16,
+          25
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 1; \u000bselect 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          9
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          11,
+          20
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 1;\u000b",
+    "split": [
+      {
+        "range": [
+          0,
+          9
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          9,
+          10
+        ],
+        "rest": true,
+        "3.55": {
+          "status": "rejected",
+          "message": "unrecognized token: \"\u000b\"",
+          "offset": 0,
+          "statements": 0
+        },
+        "3.39": {
+          "status": "rejected",
+          "message": "unrecognized token: \"\u000b\"",
+          "statements": 0
+        }
+      }
+    ],
+    "complete": [
+      true,
+      false
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 1;\n\u000b\nselect 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          9
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          12,
+          21
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 'ünïcødé ✓;' as \"é\"; select '🎉';",
+    "split": [
+      {
+        "range": [
+          0,
+          34
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          35,
+          49
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 1 as [日本]; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          21
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          22,
+          31
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "create temp temp trigger zx after insert on t begin select 1; end; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          66
+        ],
+        "3.55": {
+          "status": "rejected",
+          "message": "near \"temp\": syntax error",
+          "offset": 12,
+          "statements": 0
+        },
+        "3.39": {
+          "status": "rejected",
+          "message": "near \"temp\": syntax error",
+          "statements": 0
+        }
+      },
+      {
+        "range": [
+          67,
+          76
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "create temp temp trigger zx; select 1; end; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          43
+        ],
+        "3.55": {
+          "status": "rejected",
+          "message": "near \"temp\": syntax error",
+          "offset": 12,
+          "statements": 0
+        },
+        "3.39": {
+          "status": "rejected",
+          "message": "near \"temp\": syntax error",
+          "statements": 0
+        }
+      },
+      {
+        "range": [
+          44,
+          53
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "create trigger z17 after insert on t begin select 1 as \"end\"; select 2 as [end]; end; select 3;",
+    "split": [
+      {
+        "range": [
+          0,
+          85
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          86,
+          95
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "create trigger z18 after insert on t begin select 1; begin; end; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          64
+        ],
+        "3.55": {
+          "status": "rejected",
+          "message": "near \"begin\": syntax error",
+          "offset": 53,
+          "statements": 0
+        },
+        "3.39": {
+          "status": "rejected",
+          "message": "near \"begin\": syntax error",
+          "statements": 0
+        }
+      },
+      {
+        "range": [
+          65,
+          74
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "create trigger z19 after insert on t begin select 1; end; end; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          57
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          58,
+          62
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          63,
+          72
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      false,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "create trigger z20 after insert on t begin\n  -- end;\n  select 1; /* end; */\nend;\nselect 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          80
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          81,
+          90
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "create trigger z21 after insert on t begin select 1; END;select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          57
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          57,
+          66
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "create trigger z22 before delete on t begin delete from log; end;",
+    "split": [
+      {
+        "range": [
+          0,
+          65
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      false,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "create trigger z23 after insert on t begin update log set x = 1; insert into log values (1); delete from log; select 1; end; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          124
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          125,
+          134
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "explain select 1; explain query plan select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          17
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          18,
+          46
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "explain create table zt2(a); select 1;",
+    "split": [
+      {
+        "range": [
+          0,
+          28
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          29,
+          38
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "create table zt3(a); create trigger z24 after insert on t begin select 1; end; drop trigger z24;",
+    "split": [
+      {
+        "range": [
+          0,
+          20
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          21,
+          78
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          79,
+          96
+        ],
+        "3.55": {
+          "status": "invalid",
+          "message": "no such trigger: z24",
+          "offset": -1,
+          "statements": 0
+        },
+        "3.39": {
+          "status": "invalid",
+          "message": "no such trigger: z24",
+          "statements": 0
+        }
+      }
+    ],
+    "complete": [
+      true,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 1; -- a\n-- b\n/* c */ ;",
+    "split": [
+      {
+        "range": [
+          0,
+          9
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 1;\r\n-- c\r\nselect 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          9
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          17,
+          26
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 1; select 2; select 3; select 4; select 5;",
+    "split": [
+      {
+        "range": [
+          0,
+          9
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          10,
+          19
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          20,
+          29
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          30,
+          39
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          40,
+          49
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "insert into t values (1, 2, 3); insert into t values ('a;b', 'c', 'd');",
+    "split": [
+      {
+        "range": [
+          0,
+          31
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          32,
+          71
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      false,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "update t set a = ';' where b = 'end;'; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          38
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          39,
+          48
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select x'3b'; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          13
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          14,
+          23
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 1 -- trailing\n; select 2",
+    "split": [
+      {
+        "range": [
+          0,
+          22
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          23,
+          31
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      false
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 1 /* multi\nline ; */ ; select 2",
+    "split": [
+      {
+        "range": [
+          0,
+          29
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          30,
+          38
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      false,
+      true,
+      false
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "selec; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          6
+        ],
+        "3.55": {
+          "status": "rejected",
+          "message": "near \"selec\": syntax error",
+          "offset": 0,
+          "statements": 0
+        },
+        "3.39": {
+          "status": "rejected",
+          "message": "near \"selec\": syntax error",
+          "statements": 0
+        }
+      },
+      {
+        "range": [
+          7,
+          16
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 1 from t where a = ; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          27
+        ],
+        "3.55": {
+          "status": "rejected",
+          "message": "near \";\": syntax error",
+          "offset": 26,
+          "statements": 0
+        },
+        "3.39": {
+          "status": "rejected",
+          "message": "near \";\": syntax error",
+          "statements": 0
+        }
+      },
+      {
+        "range": [
+          28,
+          37
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 'a; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          20
+        ],
+        "rest": true,
+        "3.55": {
+          "status": "rejected",
+          "message": "unrecognized token: \"'a; select 2;\"",
+          "offset": 7,
+          "statements": 0
+        },
+        "3.39": {
+          "status": "rejected",
+          "message": "unrecognized token: \"'a; select 2;\"",
+          "statements": 0
+        }
+      }
+    ],
+    "complete": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select \"a; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          20
+        ],
+        "rest": true,
+        "3.55": {
+          "status": "rejected",
+          "message": "unrecognized token: \"\"a; select 2;\"",
+          "offset": 7,
+          "statements": 0
+        },
+        "3.39": {
+          "status": "rejected",
+          "message": "unrecognized token: \"\"a; select 2;\"",
+          "statements": 0
+        }
+      }
+    ],
+    "complete": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select [a; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          20
+        ],
+        "rest": true,
+        "3.55": {
+          "status": "rejected",
+          "message": "unrecognized token: \"[a; select 2;\"",
+          "offset": 7,
+          "statements": 0
+        },
+        "3.39": {
+          "status": "rejected",
+          "message": "unrecognized token: \"[a; select 2;\"",
+          "statements": 0
+        }
+      }
+    ],
+    "complete": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "select 1; select #1; select 2;",
+    "split": [
+      {
+        "range": [
+          0,
+          9
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          10,
+          20
+        ],
+        "3.55": {
+          "status": "rejected",
+          "message": "near \"#1\": syntax error",
+          "offset": 7,
+          "statements": 0
+        },
+        "3.39": {
+          "status": "rejected",
+          "message": "near \"#1\": syntax error",
+          "statements": 0
+        }
+      },
+      {
+        "range": [
+          21,
+          30
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "create table zt(a int primary key, b text); create index zi on zt(b); insert into zt values (1, 'x'); update zt set b = 'y'; delete from zt; drop index zi; drop table zt;",
+    "split": [
+      {
+        "range": [
+          0,
+          43
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          44,
+          69
+        ],
+        "3.55": {
+          "status": "invalid",
+          "message": "no such table: main.zt",
+          "offset": -1,
+          "statements": 0
+        },
+        "3.39": {
+          "status": "invalid",
+          "message": "no such table: main.zt",
+          "statements": 0
+        }
+      },
+      {
+        "range": [
+          70,
+          101
+        ],
+        "3.55": {
+          "status": "invalid",
+          "message": "no such table: zt",
+          "offset": -1,
+          "statements": 0
+        },
+        "3.39": {
+          "status": "invalid",
+          "message": "no such table: zt",
+          "statements": 0
+        }
+      },
+      {
+        "range": [
+          102,
+          124
+        ],
+        "3.55": {
+          "status": "invalid",
+          "message": "no such table: zt",
+          "offset": -1,
+          "statements": 0
+        },
+        "3.39": {
+          "status": "invalid",
+          "message": "no such table: zt",
+          "statements": 0
+        }
+      },
+      {
+        "range": [
+          125,
+          140
+        ],
+        "3.55": {
+          "status": "invalid",
+          "message": "no such table: zt",
+          "offset": -1,
+          "statements": 0
+        },
+        "3.39": {
+          "status": "invalid",
+          "message": "no such table: zt",
+          "statements": 0
+        }
+      },
+      {
+        "range": [
+          141,
+          155
+        ],
+        "3.55": {
+          "status": "invalid",
+          "message": "no such index: zi",
+          "offset": -1,
+          "statements": 0
+        },
+        "3.39": {
+          "status": "invalid",
+          "message": "no such index: zi",
+          "statements": 0
+        }
+      },
+      {
+        "range": [
+          156,
+          170
+        ],
+        "3.55": {
+          "status": "invalid",
+          "message": "no such table: zt",
+          "offset": -1,
+          "statements": 0
+        },
+        "3.39": {
+          "status": "invalid",
+          "message": "no such table: zt",
+          "statements": 0
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "with c(x) as (select 1) select x from c; values (1), (2); select * from t join u on t.a = u.a;",
+    "split": [
+      {
+        "range": [
+          0,
+          40
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          41,
+          57
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          58,
+          94
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "create virtual table zv2 using fts5(a); insert into zv2 values ('x;y'); select * from zv2 where zv2 match 'x';",
+    "split": [
+      {
+        "range": [
+          0,
+          39
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          40,
+          71
+        ],
+        "3.55": {
+          "status": "invalid",
+          "message": "no such table: zv2",
+          "offset": -1,
+          "statements": 0
+        },
+        "3.39": {
+          "status": "invalid",
+          "message": "no such table: zv2",
+          "statements": 0
+        }
+      },
+      {
+        "range": [
+          72,
+          110
+        ],
+        "3.55": {
+          "status": "invalid",
+          "message": "no such table: zv2",
+          "offset": -1,
+          "statements": 0
+        },
+        "3.39": {
+          "status": "invalid",
+          "message": "no such table: zv2",
+          "statements": 0
+        }
+      }
+    ],
+    "complete": [
+      true,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "script",
+    "sql": "attach ':memory:' as za; detach za; vacuum; analyze; reindex;",
+    "split": [
+      {
+        "range": [
+          0,
+          24
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          25,
+          35
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          36,
+          43
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          44,
+          52
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      },
+      {
+        "range": [
+          53,
+          61
+        ],
+        "3.55": {
+          "status": "accepted",
+          "statements": 1
+        },
+        "3.39": {
+          "status": "accepted",
+          "statements": 1
+        }
+      }
+    ],
+    "complete": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "kind": "dump",
+    "sql": "chinook.sql",
+    "split": [
+      {
+        "range": [
+          0,
+          24
+        ]
+      },
+      {
+        "range": [
+          25,
+          43
+        ]
+      },
+      {
+        "range": [
+          44,
+          330
+        ]
+      },
+      {
+        "range": [
+          331,
+          401
+        ]
+      },
+      {
+        "range": [
+          402,
+          452
+        ]
+      },
+      {
+        "range": [
+          453,
+          503
+        ]
+      },
+      {
+        "range": [
+          504,
+          554
+        ]
+      },
+      {
+        "range": [
+          555,
+          596
+        ]
+      },
+      {
+        "range": [
+          597,
+          648
+        ]
+      },
+      {
+        "range": [
+          649,
+          690
+        ]
+      },
+      {
+        "range": [
+          691,
+          738
+        ]
+      },
+      {
+        "range": [
+          739,
+          802
+        ]
+      },
+      {
+        "range": [
+          803,
+          847
+        ]
+      },
+      {
+        "range": [
+          848,
+          987
+        ]
+      },
+      {
+        "range": [
+          988,
+          1025
+        ]
+      },
+      {
+        "range": [
+          1026,
+          1064
+        ]
+      },
+      {
+        "range": [
+          1065,
+          1106
+        ]
+      },
+      {
+        "range": [
+          1107,
+          1156
+        ]
+      },
+      {
+        "range": [
+          1157,
+          1204
+        ]
+      },
+      {
+        "range": [
+          1205,
+          1258
+        ]
+      },
+      {
+        "range": [
+          1259,
+          1303
+        ]
+      },
+      {
+        "range": [
+          1304,
+          1346
+        ]
+      },
+      {
+        "range": [
+          1347,
+          1387
+        ]
+      },
+      {
+        "range": [
+          1388,
+          1433
+        ]
+      },
+      {
+        "range": [
+          1434,
+          2028
+        ]
+      },
+      {
+        "range": [
+          2029,
+          2284
+        ]
+      },
+      {
+        "range": [
+          2285,
+          2452
+        ]
+      },
+      {
+        "range": [
+          2453,
+          2618
+        ]
+      },
+      {
+        "range": [
+          2619,
+          2770
+        ]
+      },
+      {
+        "range": [
+          2771,
+          2971
+        ]
+      },
+      {
+        "range": [
+          2972,
+          3125
+        ]
+      },
+      {
+        "range": [
+          3126,
+          3300
+        ]
+      },
+      {
+        "range": [
+          3301,
+          3456
+        ]
+      },
+      {
+        "range": [
+          3457,
+          3616
+        ]
+      },
+      {
+        "range": [
+          3617,
+          3827
+        ]
+      },
+      {
+        "range": [
+          3828,
+          4455
+        ]
+      },
+      {
+        "range": [
+          4456,
+          4693
+        ]
+      },
+      {
+        "range": [
+          4694,
+          4918
+        ]
+      },
+      {
+        "range": [
+          4919,
+          5148
+        ]
+      },
+      {
+        "range": [
+          5149,
+          5386
+        ]
+      },
+      {
+        "range": [
+          5387,
+          5615
+        ]
+      },
+      {
+        "range": [
+          5616,
+          5850
+        ]
+      },
+      {
+        "range": [
+          5851,
+          6087
+        ]
+      },
+      {
+        "range": [
+          6088,
+          6310
+        ]
+      },
+      {
+        "range": [
+          6311,
+          6446
+        ]
+      },
+      {
+        "range": [
+          6447,
+          6482
+        ]
+      },
+      {
+        "range": [
+          6483,
+          6518
+        ]
+      },
+      {
+        "range": [
+          6519,
+          6555
+        ]
+      },
+      {
+        "range": [
+          6556,
+          6605
+        ]
+      },
+      {
+        "range": [
+          6606,
+          6650
+        ]
+      },
+      {
+        "range": [
+          6651,
+          6687
+        ]
+      },
+      {
+        "range": [
+          6688,
+          6724
+        ]
+      },
+      {
+        "range": [
+          6725,
+          6762
+        ]
+      },
+      {
+        "range": [
+          6763,
+          6797
+        ]
+      },
+      {
+        "range": [
+          6798,
+          6840
+        ]
+      },
+      {
+        "range": [
+          6841,
+          7354
+        ]
+      },
+      {
+        "range": [
+          7355,
+          7476
+        ]
+      },
+      {
+        "range": [
+          7477,
+          7584
+        ]
+      },
+      {
+        "range": [
+          7585,
+          7696
+        ]
+      },
+      {
+        "range": [
+          7697,
+          7809
+        ]
+      },
+      {
+        "range": [
+          7810,
+          7916
+        ]
+      },
+      {
+        "range": [
+          7917,
+          8032
+        ]
+      },
+      {
+        "range": [
+          8033,
+          8148
+        ]
+      },
+      {
+        "range": [
+          8149,
+          8256
+        ]
+      },
+      {
+        "range": [
+          8257,
+          8375
+        ]
+      },
+      {
+        "range": [
+          8376,
+          8489
+        ]
+      },
+      {
+        "range": [
+          8490,
+          8978
+        ]
+      },
+      {
+        "range": [
+          8979,
+          9024
+        ]
+      },
+      {
+        "range": [
+          9025,
+          9070
+        ]
+      },
+      {
+        "range": [
+          9071,
+          9116
+        ]
+      },
+      {
+        "range": [
+          9117,
+          9162
+        ]
+      },
+      {
+        "range": [
+          9163,
+          9209
+        ]
+      },
+      {
+        "range": [
+          9210,
+          9256
+        ]
+      },
+      {
+        "range": [
+          9257,
+          9303
+        ]
+      },
+      {
+        "range": [
+          9304,
+          9350
+        ]
+      },
+      {
+        "range": [
+          9351,
+          9397
+        ]
+      },
+      {
+        "range": [
+          9398,
+          9445
+        ]
+      },
+      {
+        "range": [
+          9446,
+          9597
+        ]
+      },
+      {
+        "range": [
+          9598,
+          9648
+        ]
+      },
+      {
+        "range": [
+          9649,
+          9708
+        ]
+      },
+      {
+        "range": [
+          9709,
+          9771
+        ]
+      },
+      {
+        "range": [
+          9772,
+          9831
+        ]
+      },
+      {
+        "range": [
+          9832,
+          9881
+        ]
+      },
+      {
+        "range": [
+          9882,
+          10029
+        ]
+      },
+      {
+        "range": [
+          10030,
+          10069
+        ]
+      },
+      {
+        "range": [
+          10070,
+          10110
+        ]
+      },
+      {
+        "range": [
+          10111,
+          10153
+        ]
+      },
+      {
+        "range": [
+          10154,
+          10198
+        ]
+      },
+      {
+        "range": [
+          10199,
+          10245
+        ]
+      },
+      {
+        "range": [
+          10246,
+          10290
+        ]
+      },
+      {
+        "range": [
+          10291,
+          10331
+        ]
+      },
+      {
+        "range": [
+          10332,
+          10371
+        ]
+      },
+      {
+        "range": [
+          10372,
+          10418
+        ]
+      },
+      {
+        "range": [
+          10419,
+          10462
+        ]
+      },
+      {
+        "range": [
+          10463,
+          10853
+        ]
+      },
+      {
+        "range": [
+          10854,
+          10895
+        ]
+      },
+      {
+        "range": [
+          10896,
+          10937
+        ]
+      },
+      {
+        "range": [
+          10938,
+          10979
+        ]
+      },
+      {
+        "range": [
+          10980,
+          11021
+        ]
+      },
+      {
+        "range": [
+          11022,
+          11063
+        ]
+      },
+      {
+        "range": [
+          11064,
+          11105
+        ]
+      },
+      {
+        "range": [
+          11106,
+          11147
+        ]
+      },
+      {
+        "range": [
+          11148,
+          11189
+        ]
+      },
+      {
+        "range": [
+          11190,
+          11231
+        ]
+      },
+      {
+        "range": [
+          11232,
+          11273
+        ]
+      },
+      {
+        "range": [
+          11274,
+          11953
+        ]
+      },
+      {
+        "range": [
+          11954,
+          12095
+        ]
+      },
+      {
+        "range": [
+          12096,
+          12249
+        ]
+      },
+      {
+        "range": [
+          12250,
+          12376
+        ]
+      },
+      {
+        "range": [
+          12377,
+          12524
+        ]
+      },
+      {
+        "range": [
+          12525,
+          12631
+        ]
+      },
+      {
+        "range": [
+          12632,
+          12754
+        ]
+      },
+      {
+        "range": [
+          12755,
+          12872
+        ]
+      },
+      {
+        "range": [
+          12873,
+          12990
+        ]
+      },
+      {
+        "range": [
+          12991,
+          13102
+        ]
+      },
+      {
+        "range": [
+          13103,
+          13215
+        ]
+      },
+      {
+        "range": [
+          13216,
+          13273
+        ]
+      },
+      {
+        "range": [
+          13274,
+          13345
+        ]
+      },
+      {
+        "range": [
+          13346,
+          13411
+        ]
+      },
+      {
+        "range": [
+          13412,
+          13477
+        ]
+      },
+      {
+        "range": [
+          13478,
+          13549
+        ]
+      },
+      {
+        "range": [
+          13550,
+          13617
+        ]
+      },
+      {
+        "range": [
+          13618,
+          13695
+        ]
+      },
+      {
+        "range": [
+          13696,
+          13767
+        ]
+      },
+      {
+        "range": [
+          13768,
+          13823
+        ]
+      },
+      {
+        "range": [
+          13824,
+          13879
+        ]
+      },
+      {
+        "range": [
+          13880,
+          13943
+        ]
+      },
+      {
+        "range": [
+          13944,
+          13951
+        ]
+      }
+    ]
+  },
+  {
+    "kind": "dump",
+    "sql": "fts.sql",
+    "split": [
+      {
+        "range": [
+          74,
+          98
+        ]
+      },
+      {
+        "range": [
+          99,
+          117
+        ]
+      },
+      {
+        "range": [
+          118,
+          144
+        ]
+      },
+      {
+        "range": [
+          145,
+          320
+        ]
+      },
+      {
+        "range": [
+          321,
+          396
+        ]
+      },
+      {
+        "range": [
+          397,
+          439
+        ]
+      },
+      {
+        "range": [
+          440,
+          501
+        ]
+      },
+      {
+        "range": [
+          502,
+          693
+        ]
+      },
+      {
+        "range": [
+          694,
+          791
+        ]
+      },
+      {
+        "range": [
+          792,
+          829
+        ]
+      },
+      {
+        "range": [
+          830,
+          904
+        ]
+      },
+      {
+        "range": [
+          905,
+          962
+        ]
+      },
+      {
+        "range": [
+          963,
+          1023
+        ]
+      },
+      {
+        "range": [
+          1024,
+          1099
+        ]
+      },
+      {
+        "range": [
+          1100,
+          1143
+        ]
+      },
+      {
+        "range": [
+          1144,
+          1187
+        ]
+      },
+      {
+        "range": [
+          1188,
+          1261
+        ]
+      },
+      {
+        "range": [
+          1262,
+          1306
+        ]
+      },
+      {
+        "range": [
+          1307,
+          1468
+        ]
+      },
+      {
+        "range": [
+          1469,
+          1544
+        ]
+      },
+      {
+        "range": [
+          1545,
+          1581
+        ]
+      },
+      {
+        "range": [
+          1582,
+          1618
+        ]
+      },
+      {
+        "range": [
+          1619,
+          1692
+        ]
+      },
+      {
+        "range": [
+          1693,
+          4186
+        ]
+      },
+      {
+        "range": [
+          4187,
+          4268
+        ]
+      },
+      {
+        "range": [
+          4269,
+          4326
+        ]
+      },
+      {
+        "range": [
+          4327,
+          4357
+        ]
+      },
+      {
+        "range": [
+          4358,
+          4385
+        ]
+      },
+      {
+        "range": [
+          4386,
+          4393
+        ]
+      }
+    ]
+  },
+  {
+    "kind": "dump",
+    "sql": "orm.sql",
+    "split": [
+      {
+        "range": [
+          0,
+          24
+        ]
+      },
+      {
+        "range": [
+          25,
+          43
+        ]
+      },
+      {
+        "range": [
+          44,
+          179
+        ]
+      },
+      {
+        "range": [
+          180,
+          251
+        ]
+      },
+      {
+        "range": [
+          252,
+          317
+        ]
+      },
+      {
+        "range": [
+          318,
+          399
+        ]
+      },
+      {
+        "range": [
+          400,
+          476
+        ]
+      },
+      {
+        "range": [
+          477,
+          791
+        ]
+      },
+      {
+        "range": [
+          792,
+          835
+        ]
+      },
+      {
+        "range": [
+          836,
+          878
+        ]
+      },
+      {
+        "range": [
+          879,
+          925
+        ]
+      },
+      {
+        "range": [
+          926,
+          973
+        ]
+      },
+      {
+        "range": [
+          974,
+          1017
+        ]
+      },
+      {
+        "range": [
+          1018,
+          1082
+        ]
+      },
+      {
+        "range": [
+          1083,
+          1206
+        ]
+      },
+      {
+        "range": [
+          1207,
+          1258
+        ]
+      },
+      {
+        "range": [
+          1259,
+          1310
+        ]
+      },
+      {
+        "range": [
+          1311,
+          1405
+        ]
+      },
+      {
+        "range": [
+          1406,
+          1455
+        ]
+      },
+      {
+        "range": [
+          1456,
+          1502
+        ]
+      },
+      {
+        "range": [
+          1503,
+          1577
+        ]
+      },
+      {
+        "range": [
+          1578,
+          1613
+        ]
+      },
+      {
+        "range": [
+          1614,
+          1646
+        ]
+      },
+      {
+        "range": [
+          1647,
+          1810
+        ]
+      },
+      {
+        "range": [
+          1811,
+          1885
+        ]
+      },
+      {
+        "range": [
+          1886,
+          2100
+        ]
+      },
+      {
+        "range": [
+          2101,
+          2140
+        ]
+      },
+      {
+        "range": [
+          2141,
+          2181
+        ]
+      },
+      {
+        "range": [
+          2182,
+          2270
+        ]
+      },
+      {
+        "range": [
+          2271,
+          2326
+        ]
+      },
+      {
+        "range": [
+          2327,
+          2501
+        ]
+      },
+      {
+        "range": [
+          2502,
+          2622
+        ]
+      },
+      {
+        "range": [
+          2623,
+          2789
+        ]
+      },
+      {
+        "range": [
+          2790,
+          2899
+        ]
+      },
+      {
+        "range": [
+          2900,
+          2964
+        ]
+      },
+      {
+        "range": [
+          2965,
+          2999
+        ]
+      },
+      {
+        "range": [
+          3000,
+          3026
+        ]
+      },
+      {
+        "range": [
+          3027,
+          3080
+        ]
+      },
+      {
+        "range": [
+          3081,
+          3109
+        ]
+      },
+      {
+        "range": [
+          3110,
+          3155
+        ]
+      },
+      {
+        "range": [
+          3156,
+          3201
+        ]
+      },
+      {
+        "range": [
+          3202,
+          3257
+        ]
+      },
+      {
+        "range": [
+          3258,
+          3311
+        ]
+      },
+      {
+        "range": [
+          3312,
+          3361
+        ]
+      },
+      {
+        "range": [
+          3362,
+          3418
+        ]
+      },
+      {
+        "range": [
+          3419,
+          3479
+        ]
+      },
+      {
+        "range": [
+          3480,
+          3563
+        ]
+      },
+      {
+        "range": [
+          3564,
+          3638
+        ]
+      },
+      {
+        "range": [
+          3639,
+          3666
+        ]
+      },
+      {
+        "range": [
+          3667,
+          3674
+        ]
+      }
+    ]
+  },
+  {
+    "kind": "dump",
+    "sql": "triggers.sql",
+    "split": [
+      {
+        "range": [
+          0,
+          24
+        ]
+      },
+      {
+        "range": [
+          25,
+          43
+        ]
+      },
+      {
+        "range": [
+          44,
+          287
+        ]
+      },
+      {
+        "range": [
+          288,
+          330
+        ]
+      },
+      {
+        "range": [
+          331,
+          370
+        ]
+      },
+      {
+        "range": [
+          371,
+          555
+        ]
+      },
+      {
+        "range": [
+          556,
+          609
+        ]
+      },
+      {
+        "range": [
+          610,
+          660
+        ]
+      },
+      {
+        "range": [
+          661,
+          765
+        ]
+      },
+      {
+        "range": [
+          766,
+          821
+        ]
+      },
+      {
+        "range": [
+          822,
+          868
+        ]
+      },
+      {
+        "range": [
+          869,
+          927
+        ]
+      },
+      {
+        "range": [
+          928,
+          954
+        ]
+      },
+      {
+        "range": [
+          955,
+          1008
+        ]
+      },
+      {
+        "range": [
+          1009,
+          1037
+        ]
+      },
+      {
+        "range": [
+          1038,
+          1084
+        ]
+      },
+      {
+        "range": [
+          1085,
+          1221
+        ]
+      },
+      {
+        "range": [
+          1222,
+          1347
+        ]
+      },
+      {
+        "range": [
+          1348,
+          1628
+        ]
+      },
+      {
+        "range": [
+          1629,
+          1846
+        ]
+      },
+      {
+        "range": [
+          1847,
+          1938
+        ]
+      },
+      {
+        "range": [
+          1939,
+          2002
+        ]
+      },
+      {
+        "range": [
+          2003,
+          2084
+        ]
+      },
+      {
+        "range": [
+          2085,
+          2140
+        ]
+      },
+      {
+        "range": [
+          2141,
+          2168
+        ]
+      },
+      {
+        "range": [
+          2169,
+          2176
+        ]
+      }
+    ]
   }
 ]

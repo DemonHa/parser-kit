@@ -8,7 +8,7 @@
 // statement grammar and node-sql-parser's MySQL mode, and fails when an outcome
 // moves, as pg-coverage.ts does for PostgreSQL. Areas mirror pg-coverage's; the
 // later MySQL slices add theirs (M7a added ALTER, DROP, TRUNCATE, RENAME, databases and
-// views).
+// views; M7b triggers, users, roles, GRANT, REVOKE and SET's account forms).
 //
 // "Accepts" only means "parses without throwing".
 
@@ -359,5 +359,53 @@ export const MYSQL_BATTERY: BatteryRow[] = [
     ["hand", "sql-lite", "ALTER TABLE events DROP PARTITION p2024;"],
     ["hand", "both", "ALTER TABLE users ENGINE = InnoDB;"],
     ["hand", "sql-lite", "ALTER TABLE users CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"],
+  ]),
+  ...section("ddl", [
+    // M7b: triggers, as mysqldump (--triggers), ORM migrations and hand-written scripts write them.
+    [
+      "mysqldump",
+      "both",
+      "/*!50003 CREATE*/ /*!50017 DEFINER=`root`@`localhost`*/ /*!50003 TRIGGER `orders_bi` BEFORE INSERT ON `orders` FOR EACH ROW BEGIN\n  IF NEW.total < 0 THEN\n    SET NEW.total = 0;\n  END IF;\nEND */;",
+    ],
+    [
+      "orm",
+      "both",
+      "CREATE TRIGGER `users_updated_at` BEFORE UPDATE ON `users` FOR EACH ROW SET NEW.updated_at = NOW();",
+    ],
+    ["orm", "both", "DROP TRIGGER IF EXISTS `users_updated_at`;"],
+    [
+      "hand",
+      "sql-lite",
+      "CREATE TRIGGER audit_orders AFTER INSERT ON orders FOR EACH ROW INSERT INTO audit_log (table_name, row_id, created_at) VALUES ('orders', NEW.id, NOW());",
+    ],
+    [
+      "hand",
+      "sql-lite",
+      "CREATE DEFINER = CURRENT_USER TRIGGER stock_check BEFORE UPDATE ON items FOR EACH ROW FOLLOWS audit_items BEGIN DECLARE msg VARCHAR(255); IF NEW.qty < 0 THEN SET NEW.qty = 0; END IF; END;",
+    ],
+  ]),
+  ...section("accounts", [
+    // M7b: users, roles, grants and SET's account forms, as provisioning scripts, ORMs and mysqldump (--users) write them.
+    ["admin", "both", "CREATE USER 'app'@'%' IDENTIFIED BY 'placeholder';"],
+    [
+      "admin",
+      "both",
+      "CREATE USER IF NOT EXISTS 'app'@'localhost' IDENTIFIED WITH caching_sha2_password BY 'placeholder' REQUIRE SSL PASSWORD EXPIRE INTERVAL 90 DAY;",
+    ],
+    ["admin", "both", "GRANT SELECT, INSERT, UPDATE, DELETE ON `shop`.* TO 'app'@'%';"],
+    ["admin", "sql-lite", "GRANT ALL PRIVILEGES ON *.* TO 'admin'@'localhost' WITH GRANT OPTION;"],
+    ["admin", "sql-lite", "REVOKE INSERT, UPDATE ON shop.orders FROM 'app'@'%';"],
+    ["admin", "sql-lite", "DROP USER IF EXISTS 'app'@'%';"],
+    ["admin", "sql-lite", "ALTER USER 'app'@'%' IDENTIFIED BY 'placeholder';"],
+    ["admin", "sql-lite", "RENAME USER 'app'@'%' TO 'service'@'%';"],
+    ["roles", "sql-lite", "CREATE ROLE 'app_read', 'app_write';"],
+    ["roles", "both", "GRANT SELECT ON shop.* TO 'app_read';"],
+    ["roles", "both", "GRANT 'app_read', 'app_write' TO 'app'@'%';"],
+    ["roles", "sql-lite", "SET DEFAULT ROLE ALL TO 'app'@'%';"],
+    ["roles", "sql-lite", "SET ROLE 'app_read';"],
+    ["roles", "sql-lite", "DROP ROLE 'app_read', 'app_write';"],
+    ["admin", "sql-lite", "SET PASSWORD FOR 'app'@'%' = 'placeholder';"],
+    ["mysqldump", "sql-lite", "GRANT USAGE ON *.* TO `replica`@`%`;"],
+    ["mysqldump", "sql-lite", "GRANT REPLICATION SLAVE, REPLICATION CLIENT ON *.* TO `replica`@`%`;"],
   ]),
 ];

@@ -6,7 +6,14 @@
 
 import { createInputStream, ParseError, type Token } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
-import { createMysqlLexer, type MysqlLexFlags, type MysqlTokenType, rawName } from "../../src/mysql/lexer";
+import { createMysqlGrammar } from "../../src/mysql/grammar";
+import {
+  createMysqlLexer,
+  crossesMarker,
+  type MysqlLexFlags,
+  type MysqlTokenType,
+  rawName,
+} from "../../src/mysql/lexer";
 import { collectComments } from "../../src/shared/lexer/comments";
 
 const DEFAULT: MysqlLexFlags = { ansiQuotes: false, noBackslashEscapes: false };
@@ -508,11 +515,35 @@ describe("lexing time", () => {
       expect(performance.now() - started, unit).toBeLessThan(2000);
     }
   });
+
+  it("keeps the parse stream linear in a long script", () => {
+    // A trigger body keeps its source text: keeping it must cost the parse nothing per character read.
+    const script = Array.from(
+      { length: 4000 },
+      (_, i) => `SELECT a${i}, b, c + 1 FROM t WHERE x = ${i} AND y IN (1, 2, 3) ORDER BY a`,
+    ).join(";\n");
+    const started = performance.now();
+    expect(createMysqlGrammar().statements.parse(script)).toHaveLength(4000);
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
 });
 
 describe("lexer pairs", () => {
   it("are built once per pair of lexing flags", () => {
     expect(createMysqlLexer({ ansiQuotes: true, noBackslashEscapes: false })).toBe(createMysqlLexer(ANSI));
     expect(createMysqlLexer(ANSI)).not.toBe(createMysqlLexer(DEFAULT));
+  });
+});
+
+describe("a trigger body's source text", () => {
+  it("tells a gap holding a versioned comment's marker from plain trivia", () => {
+    expect(crossesMarker("  ")).toBe(false);
+    expect(crossesMarker(" /* a comment */ -- another\n # and one more\n")).toBe(false);
+    expect(crossesMarker(" /* a */ */ ")).toBe(true);
+    expect(crossesMarker(" /*!50000 ")).toBe(true);
+    expect(crossesMarker(" /*! ")).toBe(true);
+    expect(crossesMarker(" */ /*!50000 ")).toBe(true);
+    // A comment that mentions a marker is still a plain comment.
+    expect(crossesMarker(" -- not /*! here\n")).toBe(false);
   });
 });

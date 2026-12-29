@@ -52,3 +52,37 @@ export const NEVER_NAMES: ReadonlySet<string> = new Set([
 
 /** The character sets an introducer may name, lower case. */
 export const INTRODUCER_CHARSETS: ReadonlySet<string> = new Set(CHARSETS);
+
+/**
+ * The non-reserved keywords MySQL's `role_ident` refuses (`ident_keywords_ambiguous_1_roles_and_labels`
+ * and `…_3_roles`, the same in 8.4 and 8.0): a role name is a name less these. The role keyword
+ * sweeps confirm each on both servers.
+ */
+export const ROLE_REFUSED: ReadonlySet<string> = new Set([
+  "execute",
+  "restart",
+  "shutdown",
+  "event",
+  "file",
+  "none",
+  "process",
+  "proxy",
+  "reload",
+  "replication",
+  "resource",
+  "super",
+]);
+
+/**
+ * The non-reserved keywords MySQL's `label_ident` refuses (`ident_keywords_ambiguous_1_roles_and_labels`
+ * and `…_2_labels`, the same in 8.4 and 8.0): a stored-program label is a name less these.
+ */
+export const LABEL_REFUSED: ReadonlySet<string> = new Set([
+  "execute",
+  "restart",
+  "shutdown",
+  ...["ascii", "begin", "byte", "cache", "charset", "checksum", "clone", "comment", "commit", "contains"],
+  ...["deallocate", "do", "end", "flush", "follows", "handler", "help", "import", "install", "language"],
+  ...["no", "precedes", "prepare", "repair", "reset", "rollback", "savepoint", "signed", "slave", "start"],
+  ...["stop", "truncate", "unicode", "uninstall", "xa"],
+]);

@@ -398,12 +398,28 @@ describe("DROP", () => {
     expect(tree("DROP PREPARE s")).toEqual({ kind: "deallocatePrepare", keyword: "drop", name: "s" });
   });
 
-  it("refuses what M7b adds (TRIGGER, USER, ROLE) with DROP's message, which names every object it takes", () => {
-    const message =
-      'Expected TABLE, INDEX, VIEW, DATABASE, FUNCTION, PROCEDURE, EVENT, TABLESPACE, UNDO TABLESPACE, LOGFILE GROUP, SERVER, SPATIAL REFERENCE SYSTEM, RESOURCE GROUP or PREPARE but found "trigger"';
-    fails("DROP TRIGGER tr", message);
-    fails("DROP USER u", /^Expected TABLE, .* or PREPARE but found "user"/);
-    fails("DROP ROLE r", /^Expected TABLE, .* or PREPARE but found "role"/);
+  it("names every object DROP takes in its message", () => {
+    fails(
+      "DROP OPERATOR x",
+      'Expected TABLE, INDEX, VIEW, DATABASE, FUNCTION, PROCEDURE, EVENT, TRIGGER, TABLESPACE, UNDO TABLESPACE, LOGFILE GROUP, SERVER, SPATIAL REFERENCE SYSTEM, RESOURCE GROUP, USER, ROLE or PREPARE but found "operator"',
+    );
+  });
+
+  it("reads DROP TRIGGER [IF EXISTS] [db.]name, one name", () => {
+    expect(tree("DROP TRIGGER IF EXISTS db.g")).toEqual({
+      kind: "dropRoutine",
+      object: "trigger",
+      ifExists: true,
+      name: ["db", "g"],
+    });
+    // oracle: drop trigger: a list
+    fails("DROP TRIGGER g, h", /Expected the end of the statement but found ","/);
+    // oracle: drop trigger: DROP TRIGGER a.b.c
+    fails("DROP TRIGGER a.b.c", /Expected the end of the statement but found "\."/);
+    // oracle: drop trigger: a string name
+    fails("DROP TRIGGER 'g'", /Expected a trigger name/);
+    expect(tree("DROP USER u")).toMatchObject({ kind: "dropUser" });
+    expect(tree("DROP ROLE r")).toMatchObject({ kind: "dropRole" });
   });
 
   it("reads 10,000 dropped tables without running out of stack", () => {
@@ -427,7 +443,8 @@ describe("TRUNCATE and RENAME", () => {
     });
     // oracle: rename: RENAME TABLE t AS u
     fails("RENAME TABLE t AS u", /Expected TO but found "as"/);
-    fails("RENAME USER u TO v", /Expected TABLE or TABLES but found "user"/);
+    expect(tree("RENAME USER u TO v")).toMatchObject({ kind: "renameUser" });
+    fails("RENAME VIEW v TO w", /Expected TABLE, TABLES or USER but found "view"/);
   });
 
   it("reads 10,000 renamed pairs without running out of stack", () => {
@@ -528,7 +545,7 @@ describe("CREATE and ALTER VIEW", () => {
     // oracle: create view: CREATE ALGORITHM = DEFAULT VIEW v AS SELECT 1
     fails("CREATE ALGORITHM = DEFAULT VIEW v AS SELECT 1", /Expected UNDEFINED, MERGE or TEMPTABLE/);
     // oracle: create view: CREATE DEFINER = u OR REPLACE VIEW v AS SELECT 1
-    fails("CREATE DEFINER = u OR REPLACE VIEW v AS SELECT 1", /Expected VIEW but found "or"/);
+    fails("CREATE DEFINER = u OR REPLACE VIEW v AS SELECT 1", /Expected VIEW or TRIGGER but found "or"/);
   });
 });
 
@@ -536,21 +553,244 @@ describe("the statement dispatch", () => {
   it("sends CREATE's prefixes here and CREATE TABLE and INDEX to the tables rules", () => {
     expect(tree("CREATE TABLE t (a INT)")).toMatchObject({ kind: "createTable" });
     fails("CREATE OR REPLACE TABLE t (a INT)", /Expected VIEW but found "table"/);
-    fails("CREATE PROCEDURE p() SELECT 1", /Expected TABLE, INDEX, DATABASE or VIEW but found "procedure"/);
+    fails(
+      "CREATE PROCEDURE p() SELECT 1",
+      /Expected TABLE, INDEX, DATABASE, VIEW, TRIGGER, USER or ROLE but found "procedure"/,
+    );
   });
 
-  it("refuses what M7b adds: CREATE TRIGGER, USER and ROLE, ALTER USER, and a DEFINER before TRIGGER", () => {
+  it("sends CREATE TRIGGER (after a DEFINER alone), USER and ROLE, and ALTER USER on", () => {
+    expect(tree("CREATE TRIGGER tr BEFORE INSERT ON t FOR EACH ROW SET @a = 1")).toMatchObject({
+      kind: "createTrigger",
+    });
+    expect(tree("CREATE USER u")).toMatchObject({ kind: "createUser" });
+    expect(tree("CREATE ROLE r")).toMatchObject({ kind: "createRole" });
+    expect(tree("CREATE DEFINER = u TRIGGER tr BEFORE INSERT ON t FOR EACH ROW SET @a = 1")).toMatchObject({
+      kind: "createTrigger",
+      definer: { kind: "user", name: "u" },
+    });
+    expect(tree("ALTER USER u ACCOUNT LOCK")).toMatchObject({ kind: "alterUser" });
+    fails("ALTER DEFINER = u EVENT e ENABLE", /Expected VIEW but found "event"/);
+    fails("ALTER EVENT e ENABLE", /Expected TABLE, DATABASE, VIEW or USER but found "event"/);
+  });
+});
+
+describe("CREATE TRIGGER", () => {
+  const head = "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW ";
+  const body = (text: string, modes: string[] = []) =>
+    (parse(head + text, modes) as { body: { text: string } }).body.text;
+
+  it("reads the header and keeps the body as written, with the modes it was read under", () => {
+    expect(
+      tree(
+        "CREATE DEFINER = 'u'@'%' TRIGGER IF NOT EXISTS db.g AFTER UPDATE ON db.t FOR EACH ROW FOLLOWS 'o' SET  NEW.a = 1",
+        ["ANSI_QUOTES"],
+      ),
+    ).toEqual({
+      kind: "createTrigger",
+      definer: { kind: "user", name: "u", string: true, host: "%" },
+      ifNotExists: true,
+      name: ["db", "g"],
+      timing: "after",
+      event: "update",
+      table: ["db", "t"],
+      order: { kind: "follows", name: "o", string: true },
+      body: { kind: "rawBody", text: "SET  NEW.a = 1", modes: "ANSI_QUOTES" },
+    });
+    expect(tree(`${head}PRECEDES \`o\` SET @a = 1`)).toMatchObject({ order: { kind: "precedes", name: "o" } });
+    // The body's span covers its first token to its last.
+    const trigger = parse(`${head}SET @a = 1;`) as { body: { span: { start: { col: number }; end: { col: number } } } };
+    expect([trigger.body.span.start.col, trigger.body.span.end.col]).toEqual([head.length, head.length + 10]);
+  });
+
+  it("refuses what the servers refuse in the header", () => {
+    // oracle: create trigger: CREATE OR REPLACE TRIGGER
     fails(
-      "CREATE TRIGGER tr BEFORE INSERT ON t FOR EACH ROW SET @a = 1",
-      /Expected TABLE, INDEX, DATABASE or VIEW but found "trigger"/,
-    );
-    fails("CREATE USER u", /Expected TABLE, INDEX, DATABASE or VIEW but found "user"/);
-    fails("CREATE ROLE r", /Expected TABLE, INDEX, DATABASE or VIEW but found "role"/);
-    fails(
-      "CREATE DEFINER = u TRIGGER tr BEFORE INSERT ON t FOR EACH ROW SET @a = 1",
+      "CREATE OR REPLACE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = 1",
       /Expected VIEW but found "trigger"/,
     );
-    fails("ALTER USER u ACCOUNT LOCK", /Expected TABLE, DATABASE or VIEW but found "user"/);
-    fails("ALTER DEFINER = u EVENT e ENABLE", /Expected VIEW but found "event"/);
+    // oracle: create trigger: ALGORITHM before TRIGGER
+    fails("CREATE ALGORITHM = MERGE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = 1", /Expected VIEW/);
+    // oracle: create trigger: SQL SECURITY before TRIGGER
+    fails(
+      "CREATE DEFINER = u SQL SECURITY INVOKER TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = 1",
+      /Expected VIEW/,
+    );
+    // oracle: create trigger: three-part name
+    fails("CREATE TRIGGER a.b.g BEFORE INSERT ON t FOR EACH ROW SET @a = 1", /Expected BEFORE or AFTER/);
+    // oracle: create trigger: BEFORE TRUNCATE
+    fails("CREATE TRIGGER g BEFORE TRUNCATE ON t FOR EACH ROW SET @a = 1", /Expected INSERT, UPDATE or DELETE/);
+    // oracle: create trigger: FOR EACH STATEMENT
+    fails("CREATE TRIGGER g BEFORE INSERT ON t FOR EACH STATEMENT SET @a = 1", /Expected ROW/);
+    // oracle: create trigger: FOLLOWS a two-part name
+    fails(`${head}FOLLOWS db.o SET @a = 1`, /Expected a trigger body but found "\."/);
+    // oracle: create trigger: FOLLOWS a reserved word
+    fails(`${head}FOLLOWS select SET @a = 1`, /Expected a trigger name/);
+    // oracle: create trigger: no body
+    fails(head.trimEnd(), /Expected a trigger body/);
+    fails(`${head}FOLLOWS x`, /Expected a trigger body/);
+  });
+
+  it("ends a one-statement body before `;`, and a compound one with its closer", () => {
+    expect(body("SET NEW.a = 1;")).toBe("SET NEW.a = 1");
+    expect(body("BEGIN SET @a = 1; SET @b = 2; END")).toBe("BEGIN SET @a = 1; SET @b = 2; END");
+    expect(body("BEGIN END")).toBe("BEGIN END");
+    // oracle: create trigger: IF … END IF
+    expect(body("IF NEW.a > 0 THEN SET NEW.a = 0; END IF")).toBe("IF NEW.a > 0 THEN SET NEW.a = 0; END IF");
+    // oracle: create trigger: WHILE … END WHILE
+    expect(body("WHILE @a < 3 DO SET @a = @a + 1; END WHILE")).toBe("WHILE @a < 3 DO SET @a = @a + 1; END WHILE");
+    // oracle: create trigger: REPEAT … UNTIL CASE … END END REPEAT
+    expect(body("REPEAT SET @a = @a + 1; UNTIL CASE WHEN @a THEN 1 END END REPEAT")).toContain("END REPEAT");
+    // oracle: create trigger: a labelled LOOP
+    expect(body("l: LOOP LEAVE l; END LOOP l")).toBe("l: LOOP LEAVE l; END LOOP l");
+    // oracle: create trigger: a labelled block
+    expect(body("lbl: BEGIN LEAVE lbl; END lbl")).toBe("lbl: BEGIN LEAVE lbl; END lbl");
+    // oracle: create trigger: a handler whose body is a block
+    expect(
+      body("BEGIN DECLARE CONTINUE HANDLER FOR SQLEXCEPTION BEGIN SET @e = 1; END; INSERT INTO u VALUES (1); END"),
+    ).toMatch(/INSERT INTO u VALUES \(1\); END$/);
+    // oracle: create trigger: a handler's condition list
+    expect(body("BEGIN DECLARE EXIT HANDLER FOR SQLSTATE VALUE '23000', NOT FOUND, 1062 BEGIN END; END")).toMatch(
+      /BEGIN END; END$/,
+    );
+    // A comment and a string holding END or `;` close nothing.
+    expect(body("BEGIN SET @a = 'END;'; /* END; */ END")).toBe("BEGIN SET @a = 'END;'; /* END; */ END");
+  });
+
+  it("splits statements around a compound body", () => {
+    const list = createMysqlGrammar().statements.parse(
+      `${head}BEGIN IF NEW.x THEN SET @a = 1; END IF; END; SELECT 1; ${head}SET @c = 1; SELECT 2`,
+    ) as { kind: string }[];
+    expect(list.map((s) => s.kind)).toEqual(["createTrigger", "query", "createTrigger", "query"]);
+  });
+
+  it("opens nothing with BEGIN, IF, CASE or REPEAT used in an expression", () => {
+    // oracle: create trigger: BEGIN and END as column names
+    expect(body("BEGIN SELECT begin INTO @x FROM u; END")).toBe("BEGIN SELECT begin INTO @x FROM u; END");
+    // oracle: create trigger: SET @a = BEGIN
+    expect(body("SET @a = BEGIN")).toBe("SET @a = BEGIN");
+    // oracle: create trigger: XA BEGIN in a block
+    expect(body("BEGIN XA BEGIN 'x'; END")).toBe("BEGIN XA BEGIN 'x'; END");
+    expect(body("BEGIN SET @a = IF(1, 2, 3); SET @b = REPEAT('a', 2); END")).toMatch(/END$/);
+    // oracle: create trigger: a CASE expression inside a CASE statement
+    expect(body("CASE NEW.a WHEN 1 THEN SET NEW.a = 2; ELSE SET NEW.a = CASE WHEN 1 THEN 2 END; END CASE")).toMatch(
+      /END CASE$/,
+    );
+  });
+
+  it("gives a CASE expression a frame of its own, whose THEN and ELSE start nothing", () => {
+    // oracle: create trigger: BEGIN after a CASE expression's THEN
+    expect(body("BEGIN IF c THEN SET @a = CASE WHEN 1 THEN begin END; END IF; END")).toMatch(/END IF; END$/);
+    // oracle: create trigger: IF( inside a CASE expression's condition
+    expect(body("IF CASE WHEN x THEN IF(b, 1, 0) END THEN SET @a = 1; END IF")).toMatch(/END IF$/);
+  });
+
+  it("starts a statement after WHILE's own DO only", () => {
+    // oracle: create trigger: DO DO IF( in a WHILE
+    expect(body("WHILE 0 DO DO IF(1, 2, 3); END WHILE")).toBe("WHILE 0 DO DO IF(1, 2, 3); END WHILE");
+    // oracle: create trigger: DO DO CASE in a WHILE
+    expect(body("WHILE 0 DO DO CASE WHEN 1 THEN 2 END; END WHILE")).toMatch(/END WHILE$/);
+  });
+
+  it("closes a CASE expression only after a token that can end an operand", () => {
+    // oracle: create trigger: THEN end END
+    expect(body("SET NEW.a = CASE WHEN 1 THEN end END")).toBe("SET NEW.a = CASE WHEN 1 THEN end END");
+    // oracle: create trigger: end as every operand of a CASE expression
+    expect(body("BEGIN SET NEW.a = CASE WHEN end THEN end ELSE end END; END")).toMatch(/END; END$/);
+    // oracle: create trigger: AND end
+    expect(body("SET NEW.a = CASE WHEN 1 AND end THEN 1 END")).toMatch(/1 END$/);
+    // oracle: create trigger: a subquery's WHERE end
+    expect(body("SET NEW.a = CASE WHEN (SELECT end FROM u WHERE end = 1) THEN 1 END")).toMatch(/1 END$/);
+    // oracle: create trigger: INTERVAL 1 DAY END
+    expect(body("SET NEW.a = CASE WHEN 1 THEN NOW() + INTERVAL 1 DAY END")).toMatch(/DAY END$/);
+    // oracle: create trigger: NULL and CURRENT_TIMESTAMP before END
+    expect(body("SET NEW.a = CASE WHEN a IS UNKNOWN THEN NULL ELSE CURRENT_TIMESTAMP END")).toMatch(/TIMESTAMP END$/);
+    // oracle: create trigger: a user variable before END
+    expect(body("SET NEW.a = CASE WHEN NEW.b > 0 THEN @x ELSE @y END")).toMatch(/@y END$/);
+    // oracle: create trigger: a system variable before END
+    expect(body("BEGIN SET NEW.a = CASE WHEN 1 THEN @@sql_mode END; END")).toMatch(/END; END$/);
+    // QUALIFY is reserved in 8.4 only: a column in 8.0, so it ends an operand.
+    expect(body("BEGIN SET NEW.a = CASE WHEN 1 THEN qualify END; END")).toMatch(/END; END$/);
+  });
+
+  it("closes a CASE expression after a reserved interval unit and an ODBC escape's `}`", () => {
+    const then = "SET @a = CASE WHEN 1 THEN";
+    for (const end of [
+      "NOW() + INTERVAL '1 1' DAY_HOUR",
+      "NOW() + INTERVAL '1-1' YEAR_MONTH",
+      "NOW() + INTERVAL '1 1' DAY_MICROSECOND",
+      "NOW() + INTERVAL '1:1' MINUTE_SECOND",
+      "NOW() + INTERVAL '1.1' SECOND_MICROSECOND",
+      "{d '2020-01-01'}",
+      "{ts '2020-01-01 00:00:00'}",
+    ]) {
+      // Each is a row, noted `create trigger: END after <end>`.
+      expect(body(`${then} ${end} END`)).toBe(`${then} ${end} END`);
+    }
+    // oracle: create trigger: END after 'a' COLLATE binary
+    fails(`${head}${then} 'a' COLLATE binary END`, /Expected END/);
+  });
+
+  it("reads a word right after `.` as a name", () => {
+    // oracle: create trigger: NEW.end inside a CASE expression
+    expect(body("SET NEW.a = CASE WHEN NEW.end IS NULL THEN 0 ELSE DATEDIFF(NEW.end, NEW.start) END")).toMatch(
+      /NEW.start\) END$/,
+    );
+    // oracle: create trigger: NEW.case
+    expect(body("SET NEW.case = 1")).toBe("SET NEW.case = 1");
+  });
+
+  it("refuses the structure the servers refuse", () => {
+    // oracle: create trigger: BEGIN … END without `;`
+    fails(`${head}BEGIN SET @a = 1 END`, /Expected END but found end of input/);
+    // oracle: create trigger: END extra
+    fails(`${head}BEGIN SET @a = 1; END extra`, /Expected the end of the statement but found "extra"/);
+    // oracle: create trigger: a second statement after the body
+    fails(`${head}BEGIN SET @a = 1; END; SELECT 1`, /Expected the end of the statement but found "select"/);
+    fails(`${head}SET NEW.a = 1; SELECT 1`, /Expected the end of the statement but found "select"/);
+    // oracle: create trigger: begin as a label
+    fails(`${head}begin: BEGIN END`, /Expected END/);
+    // oracle: create trigger: a label before IF
+    fails(`${head}l: IF 1 THEN SET @a = 1; END IF`, /Expected BEGIN, LOOP, WHILE or REPEAT but found "if"/);
+    // oracle: create trigger: a label before CASE in a block
+    fails(`${head}BEGIN l: CASE WHEN 1 THEN SET @a = 1; END CASE; END`, /Expected BEGIN, LOOP, WHILE or REPEAT/);
+    // oracle: create trigger: an end label after an unlabelled nested block
+    fails(`${head}BEGIN BEGIN END x; END`, /Expected ";" but found "x"/);
+    // oracle: create trigger: a token after a nested END IF
+    fails(`${head}BEGIN IF 1 THEN SET @a = 1; END IF x; END`, /Expected ";" but found "x"/);
+    fails(`${head}BEGIN IF 1 THEN SET @a = 1; END WHILE; END`, /Expected END IF/);
+  });
+
+  it("keeps a body inside a versioned comment, and drops the markers of one it crosses", () => {
+    // oracle: create trigger: a body inside a versioned comment
+    expect(body("/*!50000 SET @a = 1 */")).toBe("SET @a = 1");
+    // oracle: create trigger: a body that leaves a versioned comment
+    expect(body("/*!50000 BEGIN */ SET @a = 1; END")).toBe("BEGIN SET @a = 1; END");
+    // oracle: create trigger: a body that crosses a versioned comment's end
+    expect(body("/*!50000 BEGIN SET @a = 1; */ END")).toBe("BEGIN SET @a = 1; END");
+    // oracle: create trigger: a nested marker inside a body's versioned comment
+    expect(body("/*!50000 SET @a = /*! 1 */")).toBe("SET @a = 1");
+    // oracle: create trigger: a nested versioned marker inside a body's versioned comment
+    expect(body("/*!50000 SET @a = /*!50000 1 */")).toBe("SET @a = 1");
+    // oracle: create trigger: mysqldump's wrapped trigger
+    expect(
+      tree(
+        "/*!50003 CREATE*/ /*!50017 DEFINER=`root`@`localhost`*/ /*!50003 TRIGGER g BEFORE INSERT ON t FOR EACH ROW BEGIN SET NEW.a = 1; END */",
+      ),
+    ).toMatchObject({ kind: "createTrigger", body: { text: "BEGIN SET NEW.a = 1; END" } });
+  });
+
+  it("reads the body under the statement's modes", () => {
+    // oracle: create trigger: a backslash ending a string under NO_BACKSLASH_ESCAPES
+    expect(body("SET @a = 'a\\'", ["NO_BACKSLASH_ESCAPES"])).toBe("SET @a = 'a\\'");
+    // oracle: create trigger: a backslash escaping a quote
+    fails(`${head}SET @a = 'a\\'`, /Unterminated string/);
+  });
+
+  it("scans 1,000 nested blocks in linear time", () => {
+    const nested = `${"BEGIN ".repeat(1000)}SET @a = 1;${" END;".repeat(999)} END`;
+    const started = performance.now();
+    expect(body(nested).endsWith("END")).toBe(true);
+    expect(performance.now() - started).toBeLessThan(500);
   });
 });

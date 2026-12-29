@@ -3,8 +3,13 @@
 // the engine or the row, and whether an answer means the engine read the
 // whole text.
 
+import { createInputStream } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
+import { createSqliteLexer } from "../../src/sqlite/lexer";
+import { scanScript } from "../../src/sqlite/script";
 import { classify, readAll, type StatementKind, statementKind } from "./oracle-classes";
+import { ORACLE_ROWS, textOf } from "./oracle-corpus";
+import { SCRIPT_ROWS } from "./script-rows";
 
 describe("statementKind", () => {
   it("reads the kind the rules are keyed on", () => {
@@ -171,5 +176,37 @@ describe("the shape rules L4 and L5 mirror", () => {
     for (const [message, kind] of others) {
       expect(classify("3.55", kind, message)?.classes, `${kind}: ${message}`).toEqual(["invalid"]);
     }
+  });
+});
+
+// readAll keeps its own copy of the trigger-END rule (a trigger ends at the first `;` after the first `end` that
+// follows a `;`); scanScript (src/sqlite/script.ts) follows sqlite3_complete. They must agree on where the first
+// statement of every `stmt` and `script` row ends: readAll calls an `invalid` first statement the whole text
+// exactly when only `;`s (and comments) follow that end.
+describe("readAll against scanScript", () => {
+  const lexes = (text: string) => {
+    try {
+      const stream = createSqliteLexer().lexer.tokenize(createInputStream(text));
+      while (stream.next() !== null);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  it("ends every row's first statement where scanScript does", () => {
+    const texts = [
+      ...ORACLE_ROWS.filter((row) => "stmt" in row).map(textOf),
+      ...SCRIPT_ROWS.map((row) => row.script),
+    ].filter(lexes);
+    expect(texts.length).toBeGreaterThan(1500);
+    const differences: string[] = [];
+    for (const text of texts) {
+      const [first] = scanScript(text).ends;
+      const rest = first === undefined ? "" : text.slice(first);
+      const only = rest.replace(/--[^\n]*(\n|$)|\/\*[\s\S]*?(\*\/|$)/g, " ").replace(/[\s;]/g, "") === "";
+      const ours = readAll(text, { status: "invalid", statements: 0 });
+      if (ours !== only) differences.push(`readAll ${ours}, scanScript ${only}: ${JSON.stringify(text)}`);
+    }
+    expect(differences).toEqual([]);
   });
 });

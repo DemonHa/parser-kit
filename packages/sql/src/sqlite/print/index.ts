@@ -16,8 +16,17 @@ import { commaList, firstChar, parenList, parens } from "../../shared/print/docs
 import { NotPrintableError } from "../../shared/print/errors";
 import { layoutFor } from "../../shared/print/layout";
 import { isDmlStmt } from "../dml";
-import { BP, type Expr, type OrderItem, type QualifiedName, type Statement, type TypeName } from "../grammar";
+import {
+  BP,
+  type Expr,
+  type OrderItem,
+  type QualifiedName,
+  type ScriptItem,
+  type Statement,
+  type TypeName,
+} from "../grammar";
 import type { NamePosition } from "../keywords";
+import type { DotCommand } from "../script";
 import { isSessionStmt } from "../session";
 import { buildDmlPrinter } from "./dml";
 import { endsInOpenLike, headOf, isNotAfterIs, rightMin, tailOf } from "./levels";
@@ -45,7 +54,30 @@ export interface SqlitePrinter {
   stmt(s: Statement, options?: SqlitePrintOptions): string;
   /** Statements, one per line, each ending as `semicolons` says. */
   statements(list: readonly Statement[], options?: SqlitePrintOptions): string;
+  /**
+   * A sqlite3 CLI script (`script`'s items): one item per line, each statement
+   * ending in `;` (the CLI would read a dot-command after an unfinished
+   * statement as SQL), each dot-command as its text.
+   */
+  script(items: readonly ScriptItem[], options?: SqliteScriptPrintOptions): string;
 }
+
+/** `script`'s options: `statements`', less `semicolons` (every statement in a script ends in `;`). */
+export type SqliteScriptPrintOptions = Omit<SqlitePrintOptions, "semicolons">;
+
+/**
+ * A dot-command as printed: its text, if it reads back as that one
+ * dot-command (a `.` first, no line break, no NUL). The CLI drops one `\r`
+ * before a line's `\n`, so a text ending in `\r` gets one more unless it is
+ * the script's last line, where nothing follows it.
+ */
+export const dotCommandText = (item: DotCommand, last: boolean): string => {
+  const { text } = item;
+  if (typeof text !== "string" || !text.startsWith(".") || /[\n\0]/.test(text)) {
+    throw new NotPrintableError(`a dot-command that isn't one line starting with "." (${JSON.stringify(text)})`);
+  }
+  return text.endsWith("\r") && !last ? `${text}\r` : text;
+};
 
 let built: SqlitePrinter | undefined;
 
@@ -295,6 +327,16 @@ const buildPrinter = (): SqlitePrinter => {
               ? [printStatement(s), ";"]
               : printStatement(s),
           ),
+        )
+        .join("\n");
+    },
+    script: (items, options) => {
+      const layout = layoutFor(options);
+      return items
+        .map((item, i) =>
+          item.kind === "dotCommand"
+            ? dotCommandText(item, i === items.length - 1)
+            : layout([printStatement(item), ";"]),
         )
         .join("\n");
     },

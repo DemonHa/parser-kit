@@ -6,7 +6,7 @@
 // pg-coverage.ts does for PostgreSQL. Areas mirror pg-coverage's; each SQLite
 // slice adds the areas it parses (L4: tables and indexes, virtual tables,
 // ALTER/DROP; L5: queries, views; L7: pragmas and session; L6: DML, upserts,
-// triggers; later: dumps).
+// triggers; L8: dumps, from the fixtures in sqlite/fixtures/dump/).
 //
 // "Accepts" only means "parses without throwing". The bucket `"sql-lite"`
 // (harness/coverage.ts) means "this package only", not "SQLite": the name is
@@ -369,5 +369,40 @@ export const SQLITE_BATTERY: BatteryRow[] = [
     ["hand", "sql-lite", "REINDEX;"],
     ["hand", "sql-lite", "REINDEX idx_users_email;"],
     ["hand", "sql-lite", "EXPLAIN QUERY PLAN PRAGMA table_info(users);"],
+  ]),
+  ...section("dumps", [
+    // From fixtures/dump/: the real sqlite3 3.55 CLI's `.dump` output (sqlite/dump-corpus.test.ts parses every line).
+    [
+      "sqlite3-dump",
+      "both",
+      'CREATE TABLE IF NOT EXISTS "User" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "email" TEXT NOT NULL, "name" TEXT, "avatar" BLOB);',
+    ],
+    ["sqlite3-dump", "both", "INSERT INTO User VALUES(1,'ada@example.com','Ada',x'89504e470d0a1a0a');"],
+    ["sqlite3-dump", "both", "INSERT INTO User VALUES(3,'cy@example.com',unistr('Line one\\u000aline two'),x'');"],
+    ["sqlite3-dump", "both", "INSERT INTO Post VALUES(3,'Big',1,1.0e+300,2);"],
+    ["sqlite3-dump", "both", "INSERT INTO \"order\" VALUES(1,'x');"],
+    ["sqlite3-dump", "sql-lite", "PRAGMA writable_schema=ON;"],
+    [
+      "sqlite3-dump",
+      "both",
+      "INSERT INTO sqlite_schema(type,name,tbl_name,rootpage,sql)VALUES('table','docs','docs',0,'CREATE VIRTUAL TABLE docs USING fts5(title, body, tokenize = ''porter unicode61'')');",
+    ],
+    ["sqlite3-dump", "both", "CREATE TABLE IF NOT EXISTS 'docs_data'(id INTEGER PRIMARY KEY, block BLOB);"],
+    ["sqlite3-dump", "both", 'CREATE TABLE IF NOT EXISTS "boxes_rowid"(rowid INTEGER PRIMARY KEY,nodeno);'],
+    ["sqlite3-dump", "both", "CREATE TABLE IF NOT EXISTS sqlite_sequence(name,seq);"],
+    ["sqlite3-dump", "both", "DELETE FROM sqlite_sequence;"],
+    ["sqlite3-dump", "both", "INSERT INTO sqlite_sequence VALUES('User',4);"],
+    ["sqlite3-dump", "sql-lite", "PRAGMA writable_schema=OFF;"],
+    [
+      "sqlite3-dump",
+      "sql-lite",
+      "CREATE TABLE [Album]\n(\n    [AlbumId] INTEGER  NOT NULL,\n    [Title] NVARCHAR(160)  NOT NULL,\n    [ArtistId] INTEGER  NOT NULL,\n    CONSTRAINT [PK_Album] PRIMARY KEY  ([AlbumId]),\n    FOREIGN KEY ([ArtistId]) REFERENCES [Artist] ([ArtistId]) \n\t\tON DELETE NO ACTION ON UPDATE NO ACTION\n);",
+    ],
+    ["sqlite3-dump", "sql-lite", "CREATE INDEX [IFK_AlbumArtistId] ON [Album] ([ArtistId]);"],
+    [
+      "sqlite3-dump",
+      "both",
+      "CREATE TRIGGER ledger_insert AFTER INSERT ON ledger\nBEGIN\n  UPDATE accounts SET balance = balance + new.amount WHERE id = new.account;\n  INSERT INTO audit (what, at) VALUES ('insert; ' || new.note, new.at);\nEND;",
+    ],
   ]),
 ];

@@ -1,5 +1,6 @@
 import {
   defineLexer,
+  type Grammar,
   type InputStream,
   type LexContext,
   type Lexer,
@@ -581,6 +582,92 @@ const markingComments = (tokens: TokenStream<MysqlTokenType>): TokenStream<Mysql
 
 const asComment = (token: Token<MysqlTokenType>): Token<MysqlTokenType> =>
   token.type === "vopen" || token.type === "vnest" || token.type === "vclose" ? { ...token, type: "comment" } : token;
+
+// --- source text ---
+// A trigger's body is kept as written until M10 reads it (`body.ts`). The
+// grammar's entry points (`withSource`) keep the text they parse while they
+// parse it, so the grammar can give a run of tokens back as written: spacing
+// and comments between them kept, and a versioned comment's markers dropped
+// where the run crosses one. Nothing is recorded per token, and the input
+// stream is never wrapped, so the lexer keeps its speed (and core its fast path).
+
+/** The texts being parsed, innermost last: a parse is synchronous, and a nested one pushes its own. */
+const parsing: string[] = [];
+
+/**
+ * `grammar` with every entry point keeping the text it parses while it parses it, which `sourceOfTokens`
+ * slices. Every MySQL grammar the dialect exposes goes through it.
+ */
+export const withSource = <Out>(grammar: Grammar<Out, MysqlTokenType>): Grammar<Out, MysqlTokenType> => {
+  const over =
+    <A extends unknown[], R>(run: (text: string, ...rest: A) => R) =>
+    (text: string, ...rest: A): R => {
+      parsing.push(text);
+      try {
+        return run(text, ...rest);
+      } finally {
+        parsing.pop();
+      }
+    };
+  return {
+    ...grammar,
+    parse: over((text) => grammar.parse(text)),
+    diagnose: over((text) => grammar.diagnose(text)),
+    parseValue: (rule, text) => over((t: string) => grammar.parseValue(rule, t))(text),
+  };
+};
+
+/**
+ * Whether the trivia between two tokens holds a versioned comment's marker: an opening marker (with its
+ * version), a nested one, or the end of a versioned comment (a comment end that closes no plain comment).
+ * Between two tokens there is only whitespace, comments and markers, so a short scan tells them apart.
+ */
+export const crossesMarker = (gap: string): boolean => {
+  for (let i = 0; i < gap.length; ) {
+    if (gap.startsWith("/*!", i)) return true;
+    if (gap.startsWith("*/", i)) return true;
+    if (gap.startsWith("/*", i)) {
+      const end = gap.indexOf("*/", i + 2);
+      if (end < 0) return false;
+      i = end + 2;
+    } else if (gap[i] === "#" || gap.startsWith("--", i)) {
+      const end = gap.indexOf("\n", i);
+      if (end < 0) return false;
+      i = end + 1;
+    } else i++;
+  }
+  return false;
+};
+
+/** Where each row of the text being parsed starts, for the last text asked about. */
+let rowsOf: { text: string; rows: number[] } | undefined;
+
+/**
+ * The source text of a run of tokens of the parse under way, first to last, as written: each token and
+ * the gap after it (spacing and comments) as in the source, except a gap that crosses a versioned
+ * comment's marker (entering or leaving one, or a nested marker), which becomes one space (the markers
+ * are trivia). Undefined outside `withSource`'s entry points.
+ */
+export const sourceOfTokens = (tokens: readonly Token<MysqlTokenType>[]): string | undefined => {
+  const text = parsing.at(-1);
+  if (text === undefined || tokens.length === 0) return undefined;
+  if (rowsOf?.text !== text) {
+    const rows = [0];
+    for (let i = 0; i < text.length; i++) if (text[i] === "\n") rows.push(i + 1);
+    rowsOf = { text, rows };
+  }
+  const rows = rowsOf.rows;
+  const at = ({ row, col }: { row: number; col: number }) => rows[row - 1]! + col;
+  let out = "";
+  for (const [i, token] of tokens.entries()) {
+    out += text.slice(at(token.position.start), at(token.position.end));
+    const next = tokens[i + 1];
+    if (next === undefined) break;
+    const gap = text.slice(at(token.position.end), at(next.position.start));
+    out += crossesMarker(gap) ? " " : gap;
+  }
+  return out;
+};
 
 export interface MysqlLexers {
   /** Every token, comments and versioned markers included, names as written: for tools. */
