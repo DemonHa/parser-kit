@@ -4,12 +4,12 @@ description: "Parse, analyse, rewrite, print or format PostgreSQL or MySQL in Ja
 license: MIT
 metadata:
   package: "@parser-kit/sql"
-  package-version: "0.4.0"
+  package-version: "0.5.0"
 ---
 
 # Using @parser-kit/sql
 
-A typed SQL parser built on `@parser-kit/core`. Its dialects are **PostgreSQL 17** and **MySQL 8.4** (unreleased), with what 8.0 accepts, each on its own subpath. SQLite, T-SQL and the rest are not supported: don't use it for them. Everything below but the [MySQL](#mysql) section is PostgreSQL's, the closing Limits included (MySQL's limits are in its own section); MySQL's object has the same shape.
+A typed SQL parser built on `@parser-kit/core`. Its dialects are **PostgreSQL 17** and **MySQL 8.4** (since 0.5.0), with what 8.0 accepts, each on its own subpath. SQLite, T-SQL and the rest are not supported: don't use it for them. Everything below but the [MySQL](#mysql) section is PostgreSQL's, the closing Limits included (MySQL's limits are in its own section); MySQL's object has the same shape.
 
 ## Read first
 
@@ -22,8 +22,8 @@ A typed SQL parser built on `@parser-kit/core`. Its dialects are **PostgreSQL 17
 | Import | Gives |
 |---|---|
 | `@parser-kit/sql/postgres` | `postgres` (parse, print, format) and every AST type unqualified (`Stmt`, `Query`, `Expr`, `ScriptItem`, …), plus `StringifyOptions`, `StringifyScriptOptions`, `StringifyInput`, `StringifyScriptInput`, `FormatOptions`, `PostgresDialect`, `PostgresParser`, `PostgresTokenType`, `Diagnosis` and `NotPrintableError`. The usual choice. |
-| `@parser-kit/sql/mysql` (unreleased) | `mysql` (parse, print, format, `withMode`) and MySQL's AST types unqualified (`Stmt`, `Expr`, `ScriptItem`, `ClientCommand`, …), plus `StringifyOptions`, `StringifyScriptOptions`, `MysqlScriptPrintOptions`, `StringifyInput`, `StringifyScriptInput`, `FormatOptions`, `MysqlDialect`, `MysqlParser`, `MysqlTokenType`, `MysqlSqlMode`, `Diagnosis` and `NotPrintableError` (the same class as `/postgres`'s). MySQL is on this subpath only, not on the root. |
-| `@parser-kit/sql/mysql/parser` (unreleased) | A parse-only `mysql` (a `MysqlParser`, whose `withMode` returns parse-only objects), the AST types, `Diagnosis`, `MysqlParser`, `MysqlTokenType` and `MysqlSqlMode`. The printer adds about 18 KB min+gz to the parser's 55 KB. |
+| `@parser-kit/sql/mysql` (since 0.5.0) | `mysql` (parse, print, format, `withMode`) and MySQL's AST types unqualified (`Stmt`, `Expr`, `ScriptItem`, `ClientCommand`, …), plus `StringifyOptions`, `StringifyScriptOptions`, `MysqlScriptPrintOptions`, `StringifyInput`, `StringifyScriptInput`, `FormatOptions`, `MysqlDialect`, `MysqlParser`, `MysqlTokenType`, `MysqlSqlMode`, `Diagnosis` and `NotPrintableError` (the same class as `/postgres`'s). MySQL is on this subpath only, not on the root. |
+| `@parser-kit/sql/mysql/parser` (since 0.5.0) | A parse-only `mysql` (a `MysqlParser`, whose `withMode` returns parse-only objects), the AST types, `Diagnosis`, `MysqlParser`, `MysqlTokenType` and `MysqlSqlMode`. The printer adds about 18 KB min+gz to the parser's 55 KB. |
 | `@parser-kit/sql` | PostgreSQL only, for compatibility: the same `postgres` object, `NotPrintableError`, `PostgresDialect`, `PostgresParser`, `PostgresTokenType` and `Diagnosis`, with the AST types under the `Postgres` namespace (`Postgres.Stmt`). Prefer the subpaths. The printer's option and input types (`StringifyOptions`, `FormatOptions`, …) are exported from `@parser-kit/sql/postgres` only. |
 | `@parser-kit/sql/postgres/parser` | A parse-only `postgres` (a `PostgresParser`, no `stringify` / `stringifyScript` / `format`), the AST types, `Diagnosis`, `PostgresParser` and `PostgresTokenType`, but none of the printer's types, `PostgresDialect` or `NotPrintableError`. Use it in bundles that only parse: the printer and formatter add about 27 KB min+gz to the parser's 62 KB. |
 
@@ -78,7 +78,7 @@ The full list is the README's [AST conventions](https://github.com/DemonHa/parse
 
 ## MySQL
 
-(unreleased) `import { mysql } from "@parser-kit/sql/mysql"`. It reads MySQL 8.4 and what 8.0 accepts: a statement parses when either server's grammar takes it. Examples: [references/recipes.md](references/recipes.md#mysql).
+(since 0.5.0) `import { mysql } from "@parser-kit/sql/mysql"`. It reads MySQL 8.4 and what 8.0 accepts: a statement parses when either server's grammar takes it. Examples: [references/recipes.md](references/recipes.md#mysql).
 
 | Call | Reads | Returns |
 |---|---|---|
