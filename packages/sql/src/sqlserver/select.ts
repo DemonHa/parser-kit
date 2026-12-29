@@ -1019,13 +1019,18 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
   };
 
   /** An operand of a set operation: a SELECT or a parenthesised query. */
-  const operand = (ctx: Ctx, allow: Allow): Query => {
+  /**
+   * An operand: a SELECT, or a parenthesised query read under the same rules
+   * (`statement`: inside a statement's own parentheses no operand takes its
+   * own ORDER BY either, 156).
+   */
+  const operand = (ctx: Ctx, allow: Allow, statement = false): Query => {
     const start = ctx.position();
     if (isWord(ctx.peek(), "select")) return readSelect(ctx, allow);
     if (isPunc(ctx.peek(), "(")) {
       ctx.next();
       if (isWord(ctx.peek(), "with")) return ctx.croak("A parenthesised query takes no WITH");
-      const query = readQuery(ctx, allow, false, false, false);
+      const query = readQuery(ctx, allow, false, statement, false);
       expectPunc(ctx, ")");
       return { kind: "parenQuery", query, span: ctx.spanFrom(start) };
     }
@@ -1075,7 +1080,7 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
    * `… UNION ALL SELECT b FROM u ORDER BY b OFFSET 1 ROWS` skips a row of u only.
    */
   const operandIn = (ctx: Ctx, chain: Chain): Query => {
-    const q = operand(ctx, chain.allow);
+    const q = operand(ctx, chain.allow, chain.statement);
     if (chain.statement || q.kind !== "select" || !isWord(ctx.peek(), "order")) return q;
     assignOrder(ctx, q);
     return tail(ctx, q, q.span.start, undefined);

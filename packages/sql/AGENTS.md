@@ -794,7 +794,8 @@ internals and grammar-authoring gotchas.
     otherwise a parenthesised join (`((t JOIN u ON 1 = 1))`); ORDER BY after
     a parenthesised query body stands only in a statement's own query (156
     in a subquery, CTE, derived table or view), while ORDER BY inside one
-    is the reverse: refused in a statement's own query at any depth (156),
+    is the reverse: refused in a statement's own query at any depth, a
+    parenthesised set operand's own included (156),
     taken in a view, a derived table or a subquery, and WITH TIES is held to the
     ORDER BY of the whole query it ends, through its parentheses; `IN ((SELECT …))` is a subquery (the servers give no
     512 for a multi-row one), `IN ((SELECT 1), 2)` a list. Index ids and

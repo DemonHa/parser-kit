@@ -573,6 +573,27 @@ const SET_OPERATIONS: StmtRow[] = [
     "SELECT 1 a UNION (SELECT 2) ORDER BY a OFFSET 0 ROWS",
     "set: ORDER BY after a parenthesised last operand in a statement",
   ),
+  no(
+    "(SELECT 1 a UNION SELECT a FROM t ORDER BY a)",
+    "set: no ORDER BY inside a statement's parenthesised set operation",
+  ),
+  no("(SELECT TOP 1 a FROM t ORDER BY a UNION SELECT 1)", "set: no operand ORDER BY inside a statement's parentheses"),
+  no(
+    "((SELECT TOP 1 a FROM t ORDER BY a UNION SELECT 2))",
+    "set: no operand ORDER BY inside a statement's doubled parentheses",
+  ),
+  no(
+    "SELECT 1 UNION (SELECT 2 UNION SELECT a FROM t ORDER BY a)",
+    "set: no ORDER BY inside a statement's parenthesised operand",
+  ),
+  no(
+    "SELECT 1 UNION (SELECT TOP 1 a FROM t ORDER BY a UNION SELECT 2)",
+    "set: no operand ORDER BY inside a statement's parenthesised operand",
+  ),
+  ok(
+    "SELECT * FROM (SELECT 1 a UNION (SELECT TOP 1 a FROM t ORDER BY a UNION SELECT 2)) x",
+    "set: an operand ORDER BY inside a derived table's parenthesised operand",
+  ),
   check(
     "SELECT * FROM (SELECT 1 a UNION (SELECT 2) INTERSECT SELECT 3 ORDER BY a) x",
     "set: a bare last operand's ORDER BY without TOP (1033)",

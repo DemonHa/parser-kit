@@ -337,7 +337,7 @@ describe("set operations and WITH", () => {
     );
     // oracle: set: no ORDER BY in a doubly parenthesised operand
     expect(message("SELECT 1 a UNION ((SELECT TOP 1 a FROM t ORDER BY a))")).toBe(
-      "A set operation's operand takes no ORDER BY, even in parentheses (1:17)",
+      "A statement's parenthesised query takes no ORDER BY inside (1:18)",
     );
   });
 
@@ -415,6 +415,20 @@ describe("set operations and WITH", () => {
     // oracle: set: no ORDER BY after a parenthesised last operand in a derived table
     expect(message("SELECT * FROM (SELECT 1 a UNION (SELECT 2) ORDER BY a) x")).toBe(
       "ORDER BY follows a parenthesised query only in a statement's own query (1:43)",
+    );
+    for (const text of [
+      // oracle: set: no operand ORDER BY inside a statement's parentheses
+      "(SELECT TOP 1 a FROM t ORDER BY a UNION SELECT 1)",
+      // oracle: set: no ORDER BY inside a statement's parenthesised set operation
+      "(SELECT 1 a UNION SELECT a FROM t ORDER BY a)",
+      // oracle: set: no operand ORDER BY inside a statement's parenthesised operand
+      "SELECT 1 UNION (SELECT TOP 1 a FROM t ORDER BY a UNION SELECT 2)",
+    ]) {
+      expect(() => parse(text), text).toThrow();
+    }
+    // oracle: set: an operand ORDER BY inside a derived table's parenthesised operand
+    expect(parse("SELECT * FROM (SELECT 1 a UNION (SELECT TOP 1 a FROM t ORDER BY a UNION SELECT 2)) x")).toHaveLength(
+      1,
     );
     // oracle: set: ORDER BY after a parenthesised last operand in a statement
     expect(one("SELECT 1 a UNION (SELECT 2) ORDER BY a OFFSET 0 ROWS")).toMatchObject({ orderBy: [{}], offset: {} });
