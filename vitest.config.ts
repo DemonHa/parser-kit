@@ -48,6 +48,8 @@ export default defineConfig({
     ],
   },
   test: {
+    // An event-loop turn after each test, so vitest's worker RPC doesn't time out (see the file).
+    setupFiles: ["test/yield.ts"],
     include: [
       "packages/core/src/**/*.test.ts",
       "packages/sql/test/**/*.test.ts",
