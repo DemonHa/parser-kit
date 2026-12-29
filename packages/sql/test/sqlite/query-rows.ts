@@ -499,6 +499,14 @@ const HAND_ROWS: StmtRow[] = [
   ok("with c as (with d as (select 1) select * from d) select * from c", "with: nested"),
   ok("with c(a) as (select 1, 2) select * from c", "with: a column count mismatch (resolution)"),
   ok("WITH 'c' AS (SELECT 1) SELECT * FROM c", "with: a string CTE name"),
+  ok("with recursive recursive as (select 1) select 1", "with: RECURSIVE as a CTE name after WITH RECURSIVE"),
+  ok("with a as (select 1), recursive as (select 1) select * from recursive", "with: RECURSIVE as a later CTE name"),
+  ok(
+    "with recursive a as (select 1), recursive as (select 1) select 1",
+    "with: RECURSIVE as a later CTE name after WITH RECURSIVE",
+  ),
+  ok("with recursive recursive(x) as (select 1) select 1", "with: RECURSIVE as a CTE name with columns"),
+  ok("select (with recursive recursive as (select 1) select 1)", "with: RECURSIVE as a CTE name in a subquery"),
   stp("accepted", "with c as (select 1), c as (select 2) select * from c", "with: a duplicate CTE name"),
   stp(
     "rejected",

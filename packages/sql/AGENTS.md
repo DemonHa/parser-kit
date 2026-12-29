@@ -478,7 +478,9 @@ internals and grammar-authoring gotchas.
     DEFAULT) and `release` (`release <word>`: the column list and SAVEPOINT);
     the other session slots read `column`, ATTACH's and DETACH's `expr`. L5
     added `tableAlias` (a bare table or subquery alias: `ids`, as `type`),
-    `cte` (the column list and RECURSIVE), `window` (a WINDOW or OVER name:
+    `cte` (the column list and RECURSIVE; it applies only to the first CTE name
+    with no RECURSIVE before it, since RECURSIVE is the keyword only right after
+    WITH: every other CTE name reads `column`), `window` (a WINDOW or OVER name:
     the column list, FILTER and INDEXED, exactly what the tokenizer doesn't
     count as a name) and `windowBase` (OVER's base window: the column list,
     GROUPS, PARTITION, RANGE, ROWS); an `AS` alias, a FROM table, a table

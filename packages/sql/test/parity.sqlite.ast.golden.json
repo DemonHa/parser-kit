@@ -109008,6 +109008,1024 @@
     ]
   },
   {
+    "source": "with recursive recursive as (select 1) select 1",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "with": {
+            "recursive": true,
+            "ctes": [
+              {
+                "name": {
+                  "name": "recursive"
+                },
+                "query": {
+                  "kind": "query",
+                  "body": {
+                    "kind": "select",
+                    "items": [
+                      {
+                        "kind": "expr",
+                        "expr": {
+                          "kind": "number",
+                          "raw": "1",
+                          "span": {
+                            "start": {
+                              "row": 1,
+                              "col": 36
+                            },
+                            "end": {
+                              "row": 1,
+                              "col": 37
+                            }
+                          }
+                        },
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 36
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 37
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 29
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 37
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 29
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 37
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 15
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 38
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 38
+              }
+            }
+          },
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 46
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 47
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 46
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 47
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 39
+              },
+              "end": {
+                "row": 1,
+                "col": 47
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 47
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 47
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "with a as (select 1), recursive as (select 1) select * from recursive",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "with": {
+            "ctes": [
+              {
+                "name": {
+                  "name": "a"
+                },
+                "query": {
+                  "kind": "query",
+                  "body": {
+                    "kind": "select",
+                    "items": [
+                      {
+                        "kind": "expr",
+                        "expr": {
+                          "kind": "number",
+                          "raw": "1",
+                          "span": {
+                            "start": {
+                              "row": 1,
+                              "col": 18
+                            },
+                            "end": {
+                              "row": 1,
+                              "col": 19
+                            }
+                          }
+                        },
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 18
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 19
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 11
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 19
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 11
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 19
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 20
+                  }
+                }
+              },
+              {
+                "name": {
+                  "name": "recursive"
+                },
+                "query": {
+                  "kind": "query",
+                  "body": {
+                    "kind": "select",
+                    "items": [
+                      {
+                        "kind": "expr",
+                        "expr": {
+                          "kind": "number",
+                          "raw": "1",
+                          "span": {
+                            "start": {
+                              "row": 1,
+                              "col": 43
+                            },
+                            "end": {
+                              "row": 1,
+                              "col": 44
+                            }
+                          }
+                        },
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 43
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 44
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 36
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 44
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 36
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 44
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 22
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 45
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 45
+              }
+            }
+          },
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "star",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 53
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 54
+                  }
+                }
+              }
+            ],
+            "from": {
+              "items": [
+                {
+                  "ref": {
+                    "kind": "table",
+                    "name": {
+                      "parts": [
+                        "recursive"
+                      ]
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 60
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 69
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 60
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 69
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 60
+                },
+                "end": {
+                  "row": 1,
+                  "col": 69
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 46
+              },
+              "end": {
+                "row": 1,
+                "col": 69
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 69
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 69
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "with recursive a as (select 1), recursive as (select 1) select 1",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "with": {
+            "recursive": true,
+            "ctes": [
+              {
+                "name": {
+                  "name": "a"
+                },
+                "query": {
+                  "kind": "query",
+                  "body": {
+                    "kind": "select",
+                    "items": [
+                      {
+                        "kind": "expr",
+                        "expr": {
+                          "kind": "number",
+                          "raw": "1",
+                          "span": {
+                            "start": {
+                              "row": 1,
+                              "col": 28
+                            },
+                            "end": {
+                              "row": 1,
+                              "col": 29
+                            }
+                          }
+                        },
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 28
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 29
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 21
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 29
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 21
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 29
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 15
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 30
+                  }
+                }
+              },
+              {
+                "name": {
+                  "name": "recursive"
+                },
+                "query": {
+                  "kind": "query",
+                  "body": {
+                    "kind": "select",
+                    "items": [
+                      {
+                        "kind": "expr",
+                        "expr": {
+                          "kind": "number",
+                          "raw": "1",
+                          "span": {
+                            "start": {
+                              "row": 1,
+                              "col": 53
+                            },
+                            "end": {
+                              "row": 1,
+                              "col": 54
+                            }
+                          }
+                        },
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 53
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 54
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 46
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 54
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 46
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 54
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 32
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 55
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 55
+              }
+            }
+          },
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 63
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 64
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 63
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 64
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 56
+              },
+              "end": {
+                "row": 1,
+                "col": 64
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 64
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 64
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "with recursive recursive(x) as (select 1) select 1",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "with": {
+            "recursive": true,
+            "ctes": [
+              {
+                "name": {
+                  "name": "recursive"
+                },
+                "columns": [
+                  {
+                    "name": "x"
+                  }
+                ],
+                "query": {
+                  "kind": "query",
+                  "body": {
+                    "kind": "select",
+                    "items": [
+                      {
+                        "kind": "expr",
+                        "expr": {
+                          "kind": "number",
+                          "raw": "1",
+                          "span": {
+                            "start": {
+                              "row": 1,
+                              "col": 39
+                            },
+                            "end": {
+                              "row": 1,
+                              "col": 40
+                            }
+                          }
+                        },
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 39
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 40
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 32
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 40
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 32
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 40
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 15
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 41
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 41
+              }
+            }
+          },
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 49
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 50
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 49
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 50
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 42
+              },
+              "end": {
+                "row": 1,
+                "col": 50
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 50
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 50
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "select (with recursive recursive as (select 1) select 1)",
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "subquery",
+                  "query": {
+                    "kind": "query",
+                    "with": {
+                      "recursive": true,
+                      "ctes": [
+                        {
+                          "name": {
+                            "name": "recursive"
+                          },
+                          "query": {
+                            "kind": "query",
+                            "body": {
+                              "kind": "select",
+                              "items": [
+                                {
+                                  "kind": "expr",
+                                  "expr": {
+                                    "kind": "number",
+                                    "raw": "1",
+                                    "span": {
+                                      "start": {
+                                        "row": 1,
+                                        "col": 44
+                                      },
+                                      "end": {
+                                        "row": 1,
+                                        "col": 45
+                                      }
+                                    }
+                                  },
+                                  "span": {
+                                    "start": {
+                                      "row": 1,
+                                      "col": 44
+                                    },
+                                    "end": {
+                                      "row": 1,
+                                      "col": 45
+                                    }
+                                  }
+                                }
+                              ],
+                              "span": {
+                                "start": {
+                                  "row": 1,
+                                  "col": 37
+                                },
+                                "end": {
+                                  "row": 1,
+                                  "col": 45
+                                }
+                              }
+                            },
+                            "span": {
+                              "start": {
+                                "row": 1,
+                                "col": 37
+                              },
+                              "end": {
+                                "row": 1,
+                                "col": 45
+                              }
+                            }
+                          },
+                          "span": {
+                            "start": {
+                              "row": 1,
+                              "col": 23
+                            },
+                            "end": {
+                              "row": 1,
+                              "col": 46
+                            }
+                          }
+                        }
+                      ],
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 8
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 46
+                        }
+                      }
+                    },
+                    "body": {
+                      "kind": "select",
+                      "items": [
+                        {
+                          "kind": "expr",
+                          "expr": {
+                            "kind": "number",
+                            "raw": "1",
+                            "span": {
+                              "start": {
+                                "row": 1,
+                                "col": 54
+                              },
+                              "end": {
+                                "row": 1,
+                                "col": 55
+                              }
+                            }
+                          },
+                          "span": {
+                            "start": {
+                              "row": 1,
+                              "col": 54
+                            },
+                            "end": {
+                              "row": 1,
+                              "col": 55
+                            }
+                          }
+                        }
+                      ],
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 47
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 55
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 8
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 55
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 56
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 56
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 56
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 56
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 56
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "with c as (select 1), c as (select 2) select * from c",
     "ast": [
       {

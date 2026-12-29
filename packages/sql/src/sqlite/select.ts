@@ -311,9 +311,14 @@ export const buildQueries = (kit: QueryKit): Queries => {
 
   // --- WITH ---
 
-  const cte = (ctx: Ctx): Cte => {
+  /**
+   * A CTE, its name in `position`: RECURSIVE is the keyword only right after
+   * WITH, so only the first name with no RECURSIVE before it refuses the word
+   * (`cte`); every other is an `nm` (`column`).
+   */
+  const cte = (ctx: Ctx, position: "cte" | "column"): Cte => {
     const start = ctx.position();
-    const name = nm(ctx, "cte", "a CTE name");
+    const name = nm(ctx, position, "a CTE name");
     const columns = isPunc(ctx.peek(), "(") ? kit.columnList(ctx) : undefined;
     expectWord(ctx, "as");
     let materialized: Cte["materialized"];
@@ -340,8 +345,8 @@ export const buildQueries = (kit: QueryKit): Queries => {
     const start = ctx.position();
     expectWord(ctx, "with");
     const recursive = eatWord(ctx, "recursive");
-    const ctes = [cte(ctx)];
-    while (eatPunc(ctx, ",")) ctes.push(cte(ctx));
+    const ctes = [cte(ctx, recursive ? "column" : "cte")];
+    while (eatPunc(ctx, ",")) ctes.push(cte(ctx, "column"));
     return { ...(recursive && { recursive: true as const }), ctes, span: spanFrom(start, ctx) };
   };
 

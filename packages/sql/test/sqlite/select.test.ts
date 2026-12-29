@@ -301,6 +301,19 @@ describe("the SQLite query grammar", () => {
       expect(error("with c(a desc) as (select 1) select * from c").message).toBe('syntax error after column name "a"');
     });
 
+    it("takes RECURSIVE as a keyword only right after WITH, and as a CTE name anywhere else", () => {
+      // oracle: with: RECURSIVE as a later CTE name
+      expect(tree("with a as (select 1), recursive as (select 1) select * from recursive")).toMatchObject({
+        query: { with: { ctes: [{ name: { name: "a" } }, { name: { name: "recursive" } }] } },
+      });
+      // oracle: with: RECURSIVE as a CTE name after WITH RECURSIVE
+      expect(tree("with recursive recursive as (select 1) select 1")).toMatchObject({
+        query: { with: { recursive: true, ctes: [{ name: { name: "recursive" } }] } },
+      });
+      // oracle: query name probe: cte, recursive
+      expect(error("with recursive as (select 1) select 1").at).toBe("as (select 1) select 1");
+    });
+
     it("leaves WITH before INSERT, UPDATE and DELETE to L6 (both engines take them)", () => {
       for (const text of PENDING_L6) expect(() => parseAll(text), text).toThrow(ParseError);
     });

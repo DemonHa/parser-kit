@@ -293,10 +293,11 @@ export const buildQueryPrinter = (docs: QueryDocs): QueryPrinter => {
     return clause(
       w.recursive ? "WITH RECURSIVE" : "WITH",
       commaList(
-        w.ctes.map((c) => {
+        w.ctes.map((c, i) => {
           if (c.columns !== undefined && c.columns.length === 0) throw new NotPrintableError("a CTE with no columns");
           return [
-            name(c.name, "cte"),
+            // RECURSIVE is the keyword only right after WITH: elsewhere a CTE name is an `nm`.
+            name(c.name, i === 0 && !w.recursive ? "cte" : "column"),
             c.columns === undefined ? "" : ` (${c.columns.map((n) => name(n)).join(", ")})`,
             " AS ",
             c.materialized === undefined ? "" : `${c.materialized.toUpperCase()} `,
