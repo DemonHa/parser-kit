@@ -1101,7 +1101,8 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
       );
       return { name, value };
     }
-    // A bare word (SINGLE_BLOB, …); the servers check the name (155).
+    // A bare word (SINGLE_BLOB, …); the servers check the name (155), but a reserved word is 156.
+    if (isReserved(tok)) return expected(ctx, "a BULK option");
     ctx.next();
     return { name };
   };

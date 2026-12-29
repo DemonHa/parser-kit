@@ -126356,6 +126356,157 @@
     ]
   },
   {
+    "source": "SELECT t.a FROM t JOIN u ON t.a = u.a OPTION (MERGE JOIN)",
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "name",
+              "parts": [
+                "t",
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 10
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 10
+              }
+            }
+          }
+        ],
+        "from": [
+          {
+            "kind": "join",
+            "type": "inner",
+            "left": {
+              "kind": "table",
+              "name": [
+                "t"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 16
+                },
+                "end": {
+                  "row": 1,
+                  "col": 17
+                }
+              }
+            },
+            "right": {
+              "kind": "table",
+              "name": [
+                "u"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 23
+                },
+                "end": {
+                  "row": 1,
+                  "col": 24
+                }
+              }
+            },
+            "on": {
+              "kind": "binary",
+              "op": "=",
+              "left": {
+                "kind": "name",
+                "parts": [
+                  "t",
+                  "a"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 28
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 31
+                  }
+                }
+              },
+              "right": {
+                "kind": "name",
+                "parts": [
+                  "u",
+                  "a"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 34
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 37
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 28
+                },
+                "end": {
+                  "row": 1,
+                  "col": 37
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 37
+              }
+            }
+          }
+        ],
+        "option": [
+          {
+            "hint": "merge join"
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 57
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "SELECT a FROM vt OPTION (EXPAND VIEWS)",
     "ast": [
       {

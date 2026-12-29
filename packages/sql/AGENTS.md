@@ -1210,30 +1210,31 @@ internals and grammar-authoring gotchas.
   and the system-versioned `tt` with its history `tt_history`, filled with
   fixed periods before versioning is turned on, so each FOR SYSTEM_TIME form
   returns its own rows) and runs every accepted query row that names only the
-  fixture (and its CTEs), declares nothing and assigns nothing, the query
-  printer cases that do, and generated queries (T5b's deterministic forms
-  included: PIVOT / UNPIVOT, `{oj}`, OPENJSON over literals, ordered FOR XML /
-  JSON, OPTION), each beside its printed form: the same QueryHashes
-  (SHOWPLAN_XML: structure), result shape (describe_first_result_set: names
-  and types) and rows (as tedious returns them, in order under a top-level
-  ORDER BY, sorted otherwise: literals and TOP / OFFSET counts, which the hash
-  ignores; long decimals and sub-millisecond times stay the evaluation
-  check's, which serialises on the server); a query with INTO runs in a
-  rolled-back transaction and compares the row count and the new table's
-  columns; a text that fails must fail alike. A TABLESAMPLE without REPEATABLE
-  samples at random, so its rows aren't compared (`randomRows`, the view check
-  too); FOR XML's XMLDATA and XMLSCHEMA name their inline schema by a
-  per-session counter, which the comparison normalises. OPENXML rows over the
-  handle `@d` run after a preamble that fills it (`sp_xml_preparedocument`
-  over a fixed document, freed after the row). Parse-only, never run
-  (`runnable`): OPENQUERY and OPENROWSET (a linked server, a provider or
-  files), CONTAINSTABLE and FREETEXTTABLE (full-text isn't installed in either
-  image: `FULLTEXTSERVICEPROPERTY('IsFullTextInstalled')` is 0), and FOR
-  BROWSE (tedious never finishes reading browse-mode metadata). At least 60%
-  of the eligible rows, and a quarter of the generated queries, must run on
-  each server. The view check creates each accepted view row and its printed
-  form in turn in the same database and compares the view's columns, flags
-  (CHECK OPTION, VIEW_METADATA, SCHEMABINDING, ENCRYPTION) and rows.
+  fixture (and its CTEs), declares nothing but OPENXML's handle `@d` and
+  assigns nothing, the query printer cases that do, and generated queries
+  (T5b's deterministic forms included: PIVOT / UNPIVOT, `{oj}`, OPENJSON over
+  literals, ordered FOR XML / JSON, OPTION), each beside its printed form: the
+  same QueryHashes (SHOWPLAN_XML: structure), result shape
+  (describe_first_result_set: names and types) and rows (as tedious returns
+  them, in order under a top-level ORDER BY, sorted otherwise: literals and
+  TOP / OFFSET counts, which the hash ignores; long decimals and
+  sub-millisecond times stay the evaluation check's, which serialises on the
+  server); a query with INTO runs in a rolled-back transaction and compares
+  the row count and the new table's columns; a text that fails must fail
+  alike. A TABLESAMPLE without REPEATABLE samples at random, so its rows
+  aren't compared (`randomRows`, the view check too); FOR XML's XMLDATA and
+  XMLSCHEMA name their inline schema by a per-session counter, which the
+  comparison normalises. OPENXML rows over the handle `@d` run after a
+  preamble that fills it (`sp_xml_preparedocument` over a fixed document,
+  freed after the row). Parse-only, never run (`runnable`): OPENQUERY and
+  OPENROWSET (a linked server, a provider or files), CONTAINSTABLE and
+  FREETEXTTABLE (full-text isn't installed in either image:
+  `FULLTEXTSERVICEPROPERTY('IsFullTextInstalled')` is 0), and FOR BROWSE
+  (tedious never finishes reading browse-mode metadata). At least 60% of the
+  eligible rows, and a quarter of the generated queries, must run on each
+  server. The view check creates each accepted view row and its printed form
+  in turn in the same database and compares the view's columns, flags (CHECK
+  OPTION, VIEW_METADATA, SCHEMABINDING, ENCRYPTION) and rows.
 - `src/postgres/` — the PostgreSQL dialect: `lexer.ts` (tokens, folding,
   strings, psql script lexers), `grammar.ts` (AST types, reserved words, the
   Pratt table, one rule per statement, the two root grammars), `ast.ts` (the

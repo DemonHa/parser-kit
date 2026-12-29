@@ -411,6 +411,9 @@ const OPENROWSET: StmtRow[] = [
       errors: [155],
     },
   ),
+  no("SELECT * FROM OPENROWSET(BULK 'a', FORMATFILE = 'f', FROM) r", "openrowset: a reserved word as an option"),
+  no("SELECT * FROM OPENROWSET(BULK 'a', FORMATFILE = 'f', ORDER) r", "openrowset: ORDER with no columns"),
+  no("SELECT * FROM OPENROWSET(BULK 'a', FORMATFILE = 'f', [KEEPNULLS]) r", "openrowset: a bracketed option"),
   no("SELECT * FROM OPENROWSET(BULK @f, SINGLE_BLOB) r", "openrowset: a variable file", { declare: "@f varchar(9)" }),
   ok(
     "SELECT * FROM OPENROWSET(BULK 'a', FORMATFILE = 'f', FORMATFILE_DATA_SOURCE = 'x') r",
@@ -685,6 +688,7 @@ const OPTION: StmtRow[] = [
   ok("SELECT a FROM t GROUP BY a OPTION (ORDER GROUP)", "option: ORDER GROUP"),
   ok("SELECT a FROM t UNION SELECT a FROM u OPTION (CONCAT UNION, HASH UNION, MERGE UNION)", "option: UNION hints"),
   ok("SELECT t.a FROM t JOIN u ON t.a = u.a OPTION (LOOP JOIN, HASH JOIN)", "option: JOIN hints"),
+  ok("SELECT t.a FROM t JOIN u ON t.a = u.a OPTION (MERGE JOIN)", "option: MERGE JOIN"),
   ok("SELECT a FROM vt OPTION (EXPAND VIEWS)", "option: EXPAND VIEWS"),
   ok("SELECT a FROM t OPTION (FAST 10)", "option: FAST"),
   ok("SELECT a FROM t OPTION (FAST 0)", "option: FAST 0"),

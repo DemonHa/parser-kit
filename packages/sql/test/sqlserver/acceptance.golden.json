@@ -41470,6 +41470,75 @@
   },
   {
     "kind": "stmt",
+    "sql": "SELECT * FROM OPENROWSET(BULK 'a', FORMATFILE = 'f', FROM) r",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT * FROM OPENROWSET(BULK 'a', FORMATFILE = 'f', ORDER) r",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT * FROM OPENROWSET(BULK 'a', FORMATFILE = 'f', [KEEPNULLS]) r",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "DECLARE @f varchar(9);\nSELECT * FROM OPENROWSET(BULK @f, SINGLE_BLOB) r",
     "modes": [
       "DEFAULT"
@@ -45392,6 +45461,23 @@
   {
     "kind": "stmt",
     "sql": "SELECT t.a FROM t JOIN u ON t.a = u.a OPTION (LOOP JOIN, HASH JOIN)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT t.a FROM t JOIN u ON t.a = u.a OPTION (MERGE JOIN)",
     "modes": [
       "DEFAULT"
     ],

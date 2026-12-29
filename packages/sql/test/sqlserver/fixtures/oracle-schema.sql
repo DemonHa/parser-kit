@@ -28,8 +28,9 @@ CREATE VIEW vt AS SELECT a, b FROM dbo.t
 GO
 CREATE FUNCTION f (@n int) RETURNS TABLE AS RETURN (SELECT a, b, c, s, d FROM dbo.t WHERE a >= @n)
 GO
--- T5b: a system-versioned temporal table for FOR SYSTEM_TIME and FOR BROWSE
--- (its primary key is the unique index BROWSE needs). Its periods are fixed,
+-- T5b: a system-versioned temporal table for FOR SYSTEM_TIME (FOR BROWSE rows
+-- name it too, but never run: tedious never finishes reading browse-mode
+-- metadata). Its periods are fixed,
 -- not the clock's: both tables are filled while plain, then versioning is
 -- turned on over them, so each FOR SYSTEM_TIME form returns its own rows.
 CREATE TABLE tt_history (a int NOT NULL, b int, s varchar(10), vf datetime2 NOT NULL, vt_ datetime2 NOT NULL)
