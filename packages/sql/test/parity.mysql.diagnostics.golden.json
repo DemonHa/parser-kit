@@ -925,7 +925,7 @@
     "source": "WITH c AS (SELECT 1) WITH d AS (SELECT 2) SELECT 1",
     "errors": [
       {
-        "message": "Expected a query (SELECT, TABLE, VALUES or a parenthesised query) but found \"with\" (1:21)",
+        "message": "Expected a query (SELECT, TABLE, VALUES or a parenthesised query), UPDATE or DELETE but found \"with\" (1:21)",
         "end": {
           "row": 1,
           "col": 25

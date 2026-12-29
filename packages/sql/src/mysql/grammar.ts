@@ -1755,7 +1755,8 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
         const withClause = queries.readWith(ctx);
         const next = ctx.peek();
         if (isWord(next, "update", "delete")) return dml.afterWith(ctx, start, withClause);
-        if (!isWord(next, "select") && !startsQuery(next, ctx.peekAhead(1)) && !isPunc(next, "(")) {
+        // One WITH list only: a second WITH is no query start here (`WITH … WITH …` is a syntax error).
+        if (isWord(next, "with") || (!startsQuery(next, ctx.peekAhead(1)) && !isPunc(next, "("))) {
           return expected(ctx, "a query (SELECT, TABLE, VALUES or a parenthesised query), UPDATE or DELETE");
         }
         return queries.rootQueryAfterWith(ctx, start, withClause);

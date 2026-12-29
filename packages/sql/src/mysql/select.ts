@@ -1078,7 +1078,7 @@ export const queryRules = (base: QueryBase): QueryRules => {
 
   /**
    * SELECT's item list, for DO: a copy of readSelect's inline loop, which stays inline so that a
-   * subquery costs one frame less per nesting level (select.test.ts holds the two to the same trees).
+   * subquery costs one frame less per nesting level (dml.test.ts holds the two to the same trees).
    */
   const selectItems = (ctx: Ctx): SelectItem[] => {
     const items: SelectItem[] = [];

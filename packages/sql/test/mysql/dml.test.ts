@@ -33,6 +33,11 @@ describe("statements", () => {
       "WITH c AS (SELECT 1) INSERT INTO t SELECT 1",
       'Expected a query (SELECT, TABLE, VALUES or a parenthesised query), UPDATE or DELETE but found "insert"',
     );
+    // oracle: update: WITH twice
+    fails(
+      "WITH c AS (SELECT 1) WITH d AS (SELECT 1) UPDATE t SET b = 1",
+      'Expected a query (SELECT, TABLE, VALUES or a parenthesised query), UPDATE or DELETE but found "with"',
+    );
     // oracle: update: WITH in parentheses
     fails("(WITH c AS (SELECT 1) UPDATE t SET b = 1)", /but found "update"/);
     // oracle: replace: the function at the start
