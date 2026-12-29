@@ -229,9 +229,11 @@ internals and grammar-authoring gotchas.
   them; §5.1 has a card per PR). What a later slice needs from it is repeated
   here or in the code. SQLite 3.55 is the target, and what 3.39 accepts parses
   too (the union rule: a form either engine accepts parses). So far: the
-  lexer, the engine oracle, the expression grammar and printer, and the DDL
+  lexer, the engine oracle, the expression grammar and printer, the DDL
   (L4: CREATE TABLE, CREATE INDEX, CREATE VIRTUAL TABLE, ALTER TABLE, DROP
-  TABLE / INDEX).
+  TABLE / INDEX), and the session statements (L7: PRAGMA, transactions and
+  savepoints, ATTACH / DETACH, VACUUM, ANALYZE, REINDEX, EXPLAIN [QUERY
+  PLAN]).
   - `lexer.ts` follows `tokenize.c`, checked against the engine: `"…"`,
     `` `…` `` and `[…]` names (`qident`; `[…]` ends at the first `]`),
     `'…'` strings with `''` only, `x'…'` blobs, numbers with `_` separators
@@ -262,7 +264,12 @@ internals and grammar-authoring gotchas.
   - `grammar.ts`: `createSqliteGrammar()` (no modes; built once) gives the
     `expression` root (one expression, the whole input), the `expr` rule, and
     the statement roots: `statement` (one statement, an optional `;`, the
-    end) and `statements` (`;`-separated, empty ones skipped). Each statement
+    end) and `statements` (`;`-separated, empty ones skipped), over the
+    `Statement` union (tables.ts's `Stmt`, session.ts's `SessionStmt`; each
+    statement slice adds its type there). One dispatch (`oneStatement`'s
+    `dispatch`) sends a statement to its slice by its first word (the session
+    words to session.ts, the rest to tables.ts); EXPLAIN reads its statement
+    through the same dispatch, so every later statement kind works under it. Each statement
     is read inside its own pending checks, which are raised before the next
     statement is read (SQLite prepares one at a time). One
     precedence-climbing loop over `BP`, the binding powers of `parse.y`'s `%left`/`%right` table (OR, AND, NOT,
@@ -334,6 +341,24 @@ internals and grammar-authoring gotchas.
     resolution stay `invalid`. Precedent for L5 (`parameters are not allowed
     in views`) and L6 (`trigger cannot use variables`): the same kind of rule,
     for those slices to decide on the same test.
+  - `session.ts` (L7): PRAGMA, BEGIN / COMMIT / END / ROLLBACK, SAVEPOINT,
+    RELEASE, ATTACH, DETACH, VACUUM, ANALYZE, REINDEX and the EXPLAIN [QUERY
+    PLAN] prefix (`SessionStmt`). Names are `nm` (the `column` list) except two
+    slots of their own: a PRAGMA value (`nmnum`: also ON, DELETE and DEFAULT;
+    position `pragma_value`) and the name right after RELEASE or ROLLBACK TO
+    (SAVEPOINT is the keyword there; position `release`). A PRAGMA number is an
+    INTEGER or FLOAT token only, its sign kept apart (`- 1` is `-1`): a
+    digit-separated one is a QNUMBER, which only expressions take (3.55 says
+    `near "1_000"`, 3.39's tokenizer refuses it). ATTACH and DETACH take
+    expressions (a bare name there is read as a string after the parse). An
+    optional keyword is taken as soon as it's seen, as Lemon shifts it:
+    `release savepoint` and `rollback to savepoint` are incomplete, `attach
+    database as x` fails at `as`, a transaction name comes only after
+    TRANSACTION and can't be TO. EXPLAIN comes once. The sweep (both engines,
+    every form and name slot) found no check raised while SQLite parses these
+    statements: every refusal is a syntax error, and what SQLite reports after
+    the parse (`unknown database x`, `no such table: x`, `unable to identify
+    the object to be reindexed`, a name ATTACH resolves) is `invalid`.
   - **Quotes are kept** (the `Expr` names' `quotes`, a call's or collation's
     `quote`): with DQS on (the default build, and 3.39 here) an unknown
     `"x"` falls back to the string `'x'` while `x`, `[x]` and `` `x` `` are
@@ -345,7 +370,11 @@ internals and grammar-authoring gotchas.
     `print/tables.ts` for the DDL: a table's elements one per line when it
     doesn't fit, spellings kept: TEMP or TEMPORARY, COLUMN, a missing comma,
     module arguments as written; a built DEFAULT that isn't a literal, a signed
-    literal or a word is parenthesised), keywords
+    literal or a word is parenthesised; `print/session.ts` for the session
+    statements: one line, spellings kept (`=` / `==` / `(…)`, a PRAGMA sign,
+    COMMIT or END, TRANSACTION, SAVEPOINT, DATABASE, a BEGIN mode), ATTACH's
+    and DETACH's first expression parenthesised when, with no DATABASE, its
+    first printed token would be a bare `database`), keywords
     upper case, spellings as written (`==`/`=`, `!=`/`<>`, ISNULL/NOTNULL/NOT
     NULL, DISTINCT/ALL, ASC/DESC, number and parameter text). `levels.ts`
     holds each node's head (its top operator's binding power) and tail (how
@@ -380,7 +409,10 @@ internals and grammar-authoring gotchas.
     CREATE TABLE and the like: the column list and IF), `altered` (right after
     ALTER TABLE … ADD and the like: and COLUMN) and `default` (a DEFAULT
     word: the column list and JOIN_KW, not NULL; the printer's set adds NULL
-    and CURRENT_* by hand, which the probe prepares as literals). Every other
+    and CURRENT_* by hand, which the probe prepares as literals). L7 added
+    `pragma_value` (`pragma x = <word>`: the column list less ON, DELETE and
+    DEFAULT) and `release` (`release <word>`: the column list and SAVEPOINT);
+    the other session slots read `column`, ATTACH's and DETACH's `expr`. Every other
     DDL slot reads `column`, `type`, `collation` or `expr`. Later slices add
     positions (table alias, pragma, …) to `POSITIONS` in `oracle.test.ts`; a
     position not yet recorded quotes on the strictest recorded list.
@@ -402,8 +434,15 @@ internals and grammar-authoring gotchas.
   are appended by `expression-print.test.ts`, the one writer of each parity
   golden), `quoting.test.ts` (built names in every DDL position),
   `schema-normalise.test.ts`, `property.test.ts`'s DDL R1 over
-  `table-arbitraries.ts`; the coverage battery `test/sqlite-coverage.ts`
-  (tables and indexes, virtual tables, ALTER/DROP); and the engine oracle:
+  `table-arbitraries.ts`; `session.test.ts` (session trees and refusals,
+  the session rows' rules: a PRAGMA first, no process-wide pragma, and the
+  tripwire for `PENDING_L5` / `PENDING_L6`), `session-print.test.ts` (P1–P4
+  over `session-corpus.ts`, the family golden
+  `test/stringify.sqlite.session.golden.sql`, built names in every session
+  slot, the NotPrintable guards), `property.test.ts`'s session R1 over
+  `session-arbitraries.ts`; the coverage battery `test/sqlite-coverage.ts`
+  (tables and indexes, virtual tables, ALTER/DROP, pragmas and session); and
+  the engine oracle:
   - **Engines.** SQLite 3.55.0 (`@sqlite.org/sqlite-wasm` 3.55.0-build1, DQS=0
     compiled in, `ENABLE_UNKNOWN_SQL_FUNCTION`, which acts only under
     `EXPLAIN`) and 3.39.3 (`sql.js` 1.8.0: DQS on, no FTS5, no error offset;
@@ -444,8 +483,23 @@ internals and grammar-authoring gotchas.
     index expressions and WHEREs, each column's collation), and every stored
     table and index statement must parse. A run-time error (an unknown module,
     a STORED column added) must be the same for both forms. Conflict clauses,
-    constraint names and deferrability no pragma shows are held by P2. These
-    are the only steps that run statements. A row with `unprinted` (why) is
+    constraint names and deferrability no pragma shows are held by P2. Check 3
+    leaves out session statements by the parsed tree's kind (the text's kind
+    strips EXPLAIN) and runs an EXPLAIN of one DDL statement on its statement
+    alone. Check 1 for the session rows (`session-rows.ts`, L7) compiles every
+    statement the parser reads (`accepted` or `invalid`) and its printed form
+    (widths 80 and 1), statement by statement, and an EXPLAIN's statement on
+    its own (with QUERY PLAN, its plan rows too): the same bytecode, or the
+    same error; a row with a PRAGMA on fresh connections, the others on one
+    connection per engine. The PRAGMA read-back runs each accepted PRAGMA
+    row's pragmas and their printed forms on fresh connections, then reads
+    each pragma back: the same rows and errors. A row that reads back nothing
+    (an unknown pragma, the probe for the grammar's value forms; a setter with
+    no getter) says why in its `readback`, and the check fails on one that
+    doesn't, so every value spelling is also a row on a pragma with a value
+    (`user_version`, `cache_size`, `foreign_keys`, `journal_mode`, …). No row
+    names a pragma that changes process-wide state (`BANNED_PRAGMAS`). These
+    are the only steps that run statements, each on connections of its own. A row with `unprinted` (why) is
     left out of the round trips and check 3: two STRICT types only 3.39
     passes, by its text trim of a trailing `always` / `generated`, which reads
     the spacing printing changes. A `stmt` row's `expect` follows
