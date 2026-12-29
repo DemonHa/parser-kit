@@ -373,6 +373,13 @@ describe("calls and special forms", () => {
     expect(scalar("TRIM(BOTH ~1 FROM a)")).toMatchObject({ side: "both", chars: { op: "~" } });
     // oracle: TRIM: a side word then a value with no FROM is a column (2019)
     expect(scalar("TRIM(LEADING -1)")).toEqual({ kind: "trim", from: bin("-", name("LEADING"), n("1")) });
+    // oracle: TRIM: check: 195, a side word before a parenthesis with no FROM is a call (2019)
+    expect(scalar("TRIM(LEADING(1))")).toEqual({
+      kind: "trim",
+      from: { kind: "call", name: ["LEADING"], args: [n("1")] },
+    });
+    // oracle: TRIM: check: 195 on 2019, a side word before a parenthesis then FROM is the side (2022)
+    expect(scalar("TRIM(LEADING ('x') FROM a)")).toMatchObject({ side: "leading", chars: { value: "x" } });
     // A malformed side form reports where it breaks, not at the characters.
     expect(() => scalar("TRIM(LEADING 'x' FROM)")).toThrow('Expected an expression but found ")" (1:21)');
     expect(() => scalar("TRIM(LEADING 'x' FORM a)")).toThrow('Expected FROM but found "form" (1:17)');

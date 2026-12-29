@@ -931,10 +931,12 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     // reading, `TRIM(LEADING -1 FROM x)` included); otherwise it is a column,
     // as 2019 reads `TRIM(BOTH FROM x)` and `TRIM(LEADING -1)`.
     if (isWord(ctx.peek(), "leading", "trailing", "both") && startsCharacters(ctx.peekAhead(1))) {
-      // Only before a sign or `~` can the word still be a column (`TRIM(LEADING -1)`): there the
-      // side form is tried and the column is read if it fails. Elsewhere it is the side form, whose
-      // own error stands.
-      const sided = isOp(ctx.peekAhead(1), "-", "+", "~") ? ctx.tryParse(trimSide) : trimSide.parse(ctx);
+      // Only before a sign, `~` or `(` can the word still be a column or a call (`TRIM(LEADING -1)`,
+      // `TRIM(LEADING(1))`, as 2019 reads them): there the side form is tried and the other
+      // reading taken if it fails. Elsewhere it is the side form, whose own error stands.
+      const next = ctx.peekAhead(1);
+      const ambiguous = isOp(next, "-", "+", "~") || isPunc(next, "(");
+      const sided = ambiguous ? ctx.tryParse(trimSide) : trimSide.parse(ctx);
       if (sided !== null) {
         const { span: _, ...node } = sided as Extract<Expr, { kind: "trim" }>;
         return { ...node, span: ctx.spanFrom(start) };

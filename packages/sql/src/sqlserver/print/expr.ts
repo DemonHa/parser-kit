@@ -49,7 +49,12 @@ export const dataType = (t: DataType): string => {
   if (t.kind !== "dataType") throw new Error(`Unknown data type kind ${(t as { kind: string }).kind}`);
   let text = t.words ? t.name[0]! : dotted(t.name);
   if (t.xml !== undefined) {
-    text += `(${t.xml.form !== undefined ? `${kw(t.xml.form)} ` : ""}${dotted(t.xml.schema)})`;
+    // A bare one-part `max` with no CONTENT or DOCUMENT is a length: a collection named max stays bracketed.
+    const schema =
+      t.xml.form === undefined && t.xml.schema.length === 1 && t.xml.schema[0]!.toLowerCase() === "max"
+        ? bracket(t.xml.schema[0]!)
+        : dotted(t.xml.schema);
+    text += `(${t.xml.form !== undefined ? `${kw(t.xml.form)} ` : ""}${schema})`;
   } else if (t.args !== undefined) {
     text += `(${t.args.map((a) => (a === "max" ? "MAX" : a)).join(", ")})`;
   }

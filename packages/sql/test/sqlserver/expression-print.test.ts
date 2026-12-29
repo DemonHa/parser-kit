@@ -187,6 +187,13 @@ describe("the SQL Server printer, default mode", () => {
     expect(print("LEFT('a', 1)")).toBe("LEFT('a', 1)");
   });
 
+  it("brackets an xml schema collection named max, which bare is a length", () => {
+    // oracle: types: a bracketed max in xml is a schema collection
+    expect(print("CAST(a AS xml([max]))")).toBe("CAST(a AS xml([max]))");
+    expect(print("CAST(a AS xml(max))")).toBe("CAST(a AS xml(MAX))");
+    expect(print("CAST(a AS xml(DOCUMENT [max]))")).toBe("CAST(a AS xml(DOCUMENT max))");
+  });
+
   it("keeps a backslash before a line break with a continuation after it", () => {
     // `'a\` `\`⏎ ⏎`b'` decodes to a, backslash, line break, b.
     // oracle: literals: a backslash before a line break, kept by a continuation

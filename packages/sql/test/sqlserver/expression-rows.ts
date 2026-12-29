@@ -385,6 +385,7 @@ export const EXPRESSION_ROWS: (ExprRow | CondRow | StmtRow)[] = [
   ok("CAST(1 AS [xml](x))", "types: a bracketed xml takes a schema collection"),
   ok("CAST(1 AS xml(1))", "types: xml with a number is a length, not a schema collection"),
   ok("CAST(1 AS xml(max))", "types: xml(max) is a length"),
+  ok("CAST(1 AS xml([max]))", "types: a bracketed max in xml is a schema collection"),
   ok("CAST(1 AS [xml](1, 2))", "types: check: 192, xml with two numbers", { errors: [192] }),
   ok("CAST(1 AS [varchar](max))", "types: a bracketed varchar takes MAX", { value: '"1"' }),
   no("CAST(1 AS nchar(max))", "types: nchar takes no MAX", { errors: [156] }),
@@ -434,6 +435,18 @@ export const EXPRESSION_ROWS: (ExprRow | CondRow | StmtRow)[] = [
   ok("TRIM(LEADING +'x' FROM 'xxa')", "TRIM: a side word before a sign is the side (2022's reading)"),
   ok("TRIM(BOTH ~1 FROM 'a')", "TRIM: a side word before ~ is the side (2022)", { ...V2022, errors2019: [102] }),
   ok("TRIM(both)", "TRIM: a lone side word is a column (2019), printed bracketed", { only: "2019", errors: [102] }),
+  ok("TRIM(LEADING(1))", "TRIM: check: 195, a side word before a parenthesis with no FROM is a call (2019)", {
+    only: "2019",
+    errors: [102],
+    errors2019: [195],
+  }),
+  ok(
+    "TRIM(LEADING ('x') FROM 'xxa')",
+    "TRIM: check: 195 on 2019, a side word before a parenthesis then FROM is the side (2022)",
+    {
+      errors2019: [195],
+    },
+  ),
   ok("TRIM(LEADING -1)", "TRIM: a side word then a value with no FROM is a column (2019)", {
     only: "2019",
     errors: [102],
