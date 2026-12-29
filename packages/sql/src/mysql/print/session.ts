@@ -28,13 +28,10 @@ import type {
   Xid,
 } from "../session";
 import type { Stmt } from "../tables";
-import { PLAIN } from "./names";
+import { atParts, PLAIN, SET_SCOPES } from "./names";
 
 const defineFamily = defineAnyFamily as DefineFamily<Stmt>;
 const kw = (word: string) => word.toUpperCase();
-/** A `@@` part's plain spelling: letters, digits, `_` and `$`, as M3's printer reads it back. */
-const PLAIN_PART = /^[A-Za-z0-9_$]+$/;
-const SCOPE_WORDS = new Set(["global", "session", "local", "persist", "persist_only"]);
 
 /** What the family needs from the mode set's other printers. */
 export interface SessionPrintBase {
@@ -50,24 +47,9 @@ export const sessionFamily = (base: SessionPrintBase) => {
   const qualified = (parts: readonly string[]) => parts.map(name).join(".");
   const words = (...list: (string | false | undefined)[]) => list.filter((w): w is string => !!w).join(" ");
 
-  /**
-   * A `@@` part bare where it reads back as the same part: not a scope word first with no scope, and
-   * not digit-led after a backticked part, where `.1` would lex as a number (`` @@`a-b`.`1` ``).
-   */
-  const atParts = (parts: readonly string[], scopeless: boolean): string => {
-    const out: string[] = [];
-    for (const [i, part] of parts.entries()) {
-      const bare =
-        PLAIN_PART.test(part) &&
-        !(scopeless && i === 0 && SCOPE_WORDS.has(part.toLowerCase())) &&
-        !(i > 0 && /^\d/.test(part) && out[i - 1]!.startsWith("`"));
-      out.push(bare ? part : name(part));
-    }
-    return out.join(".");
-  };
   const systemVariable = (v: SystemVariable): string => {
     if (v.at) {
-      const parts = atParts(v.name, v.scope === undefined);
+      const parts = atParts(v.name, v.scope === undefined, SET_SCOPES);
       return `@@${v.scope === undefined ? "" : `${v.scope}.`}${parts}`;
     }
     return `${v.scope === undefined ? "" : `${kw(v.scope)} `}${qualified(v.name)}`;

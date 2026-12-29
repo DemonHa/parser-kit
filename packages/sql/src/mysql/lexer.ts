@@ -12,6 +12,7 @@ import {
 } from "@parser-kit/core";
 import { withoutComments } from "../shared/lexer/comments";
 import { readQuotedBody } from "../shared/lexer/quoted";
+import { INTRODUCER_CHARSETS } from "./keywords";
 
 // The MySQL 8.4 / 8.0 lexer. Unexported until the dialect ships: the grammar
 // (later slices) is its only user. It follows MySQL's own scanner
@@ -22,6 +23,10 @@ import { readQuotedBody } from "../shared/lexer/quoted";
 // reads: ANSI_QUOTES (`"…"` is a name) and NO_BACKSLASH_ESCAPES.
 export type MysqlTokenType =
   | "ident"
+  // A word that a `.` and a name character touch (`select.t`): MySQL's scanner never looks such a
+  // word up as a keyword. The tool lexer hands it on as an `ident`; the parse stream as a `qident`
+  // with its text as written (a name, never a keyword), unless it is a character-set introducer.
+  | "dotname"
   | "qident"
   | "string"
   | "nstring"
@@ -277,7 +282,7 @@ const numberReader = readers.custom<MysqlTokenType>("number", {
   read: (stream, ctx: LexContext) => {
     const last = ctx.lastToken;
     if (stream.peek() === ".") {
-      if (last?.type === "ident" && touches(last, stream)) return null;
+      if ((last?.type === "ident" || last?.type === "dotname") && touches(last, stream)) return null;
       const lead = lookAhead(stream, () => true, 2);
       if (!isDigit(lead[1] ?? "")) return null;
       return stream.next() + readDigits(stream) + readExponent(stream);
@@ -335,10 +340,17 @@ const quotedName = (quote: string) =>
     },
   });
 
+// A word, or a `dotname` when a dot and a name character touch it (sql_lex.cc's MY_LEX_IDENT reads
+// `select.t`'s `select` as an identifier; `select .t` and ``select.`t` `` keep the keyword).
 const nameReader = readers.custom<MysqlTokenType>("ident", {
   startsWith: isNameStart,
   display: "a name",
-  read: (stream) => readWhile(stream, isNamePart),
+  read: (stream) => {
+    const value = readWhile(stream, isNamePart);
+    if (stream.peek() !== ".") return value;
+    const after = lookAhead(stream, () => true, 2);
+    return isNamePart(after[1] ?? "") ? { value, type: "dotname" } : value;
+  },
 });
 
 // `@name` (dots allowed: `@a.b`, and the host in `'u'@127.0.0.1`), `@'name'`,
@@ -520,6 +532,16 @@ const rawNames = new WeakMap<Token<MysqlTokenType>, string>();
  */
 export const rawName = (token: Token<MysqlTokenType>): string => rawNames.get(token) ?? token.value;
 
+/** A `dotname` as the tool lexer gives it: an `ident`. */
+const asIdent = (token: Token<MysqlTokenType>): Token<MysqlTokenType> =>
+  token.type === "dotname" ? { ...token, type: "ident" } : token;
+/** A `dotname` as the grammar reads it: a name as written (a `qident`), or an introducer (`_utf8mb4.x`). */
+const asName = (token: Token<MysqlTokenType>): Token<MysqlTokenType> => {
+  if (token.type !== "dotname") return token;
+  const introducer = token.value.startsWith("_") && INTRODUCER_CHARSETS.has(token.value.slice(1).toLowerCase());
+  return { ...token, type: introducer ? "ident" : "qident" };
+};
+
 const ASCII_UPPER = /[A-Z]/g;
 const fold = (token: Token<MysqlTokenType>): Token<MysqlTokenType> => {
   if (token.type !== "ident") return token;
@@ -577,10 +599,11 @@ export const createMysqlLexer = (flags: MysqlLexFlags): MysqlLexers => {
     const base = defineLexer<MysqlTokenType>(mysqlLexerDef(flags));
     const tokenize = (input: InputStream) => checkingVersioned(base.tokenize(input));
     lexers = {
-      lexer: { labels: base.labels, tokenize },
+      lexer: { labels: base.labels, tokenize: (input) => mapped(tokenize(input), asIdent) },
       parseLexer: {
         labels: base.labels,
-        tokenize: (input) => mapped(withoutComments(markingComments(mapped(tokenize(input), asComment))), fold),
+        tokenize: (input) =>
+          mapped(withoutComments(markingComments(mapped(tokenize(input), (token) => asName(asComment(token))))), fold),
       },
     };
     built.set(key, lexers);

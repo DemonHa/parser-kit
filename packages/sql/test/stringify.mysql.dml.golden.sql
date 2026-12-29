@@ -1224,6 +1224,15 @@ INSERT INTO `t` VALUES (10, 1, 'x') AS `max`;
 -- UPDATE count SET a = 1
 UPDATE `count` SET `a` = 1;
 
+-- INSERT INTO select.t VALUES (1)
+INSERT INTO `select`.`t` VALUES (1);
+
+-- WITH max (x) AS (SELECT 1) UPDATE t SET a = 1
+WITH `max` (`x`) AS (SELECT 1) UPDATE `t` SET `a` = 1;
+
+-- UPDATE t, (SELECT 1) AS max (x) SET t.a = 1
+UPDATE `t`, (SELECT 1) AS `max` (`x`) SET `t`.`a` = 1;
+
 -- INSERT INTO `users` (`id`, `email`, `name`, `created_at`) VALUES (1, 'a@example.com', 'Ann', '2024-01-01 00:00:00'), (2, 'b@example.com', 'Bob', '2024-01-02 00:00:00') AS `new` ON DUPLICATE KEY UPDATE `email` = `new`.`email`, `name` = `new`.`name`
 INSERT INTO `users` (`id`, `email`, `name`, `created_at`)
 VALUES

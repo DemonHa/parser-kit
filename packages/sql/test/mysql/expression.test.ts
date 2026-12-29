@@ -5,7 +5,8 @@
 
 import { stripSpans } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
-import { createMysqlGrammar, type Expr } from "../../src/mysql/grammar";
+import { CALLABLE_KEYWORDS, createMysqlGrammar, type Expr } from "../../src/mysql/grammar";
+import { CALLABLE_KEYWORD_ARGS } from "./expression-rows";
 
 const parse = (text: string, modes: string[] = []): Expr => createMysqlGrammar(modes).expression.parse(text);
 const tree = (text: string, modes: string[] = []) => stripSpans(parse(text, modes));
@@ -188,6 +189,28 @@ describe("INTERVAL", () => {
   it("is the INTERVAL() function with two or more arguments", () => {
     expect(tree("INTERVAL(1, 2, 3)")).toEqual({ kind: "call", name: ["INTERVAL"], args: [n("1"), n("2"), n("3")] });
   });
+
+  it("is the function when a comma stands at the parenthesis's own depth, and no query holds it", () => {
+    const call = (...args: unknown[]) => ({ kind: "call", name: ["INTERVAL"], args });
+    // oracle: interval: a subquery first argument and a comma is the function
+    expect(tree("INTERVAL((SELECT 1), 2)")).toEqual(call(expect.objectContaining({ kind: "subquery" }), n("2")));
+    // A comma inside a nested parenthesis or call isn't the function's.
+    expect(tree("INTERVAL (CONCAT(1, 2)) DAY + 1")).toEqual(
+      bin("+", iv({ kind: "call", name: ["CONCAT"], args: [n("1"), n("2")] }), n("1")),
+    );
+    expect(tree("INTERVAL ((1, 2) = (1, 2)) DAY + 1")).toMatchObject({ kind: "binary", left: { kind: "interval" } });
+    // oracle: interval: a query in the parenthesis is the value, commas and all
+    expect(tree("INTERVAL (SELECT 1, 2) DAY + 1")).toMatchObject({
+      left: { kind: "interval", value: { kind: "subquery" } },
+    });
+    // oracle: interval: a set operation in the parenthesis is the value
+    expect(tree("INTERVAL ((SELECT 1) UNION SELECT 2) DAY + 1")).toMatchObject({
+      left: { kind: "interval", value: { kind: "subquery" } },
+    });
+    // One argument is the value's parenthesis: the unit must follow.
+    fails("INTERVAL(1)", /Expected an interval unit/);
+    fails("INTERVAL(1, )", /Expected an expression but found "\)"/);
+  });
 });
 
 describe("strings and literals", () => {
@@ -277,9 +300,9 @@ describe("names, variables and parameters", () => {
     expect(tree("@a + @@global.sql_mode + @@x + ?")).toEqual(
       bin(
         "+",
-        bin("+", bin("+", { kind: "userVar", name: "a" }, { kind: "sysVar", scope: "global", name: "sql_mode" }), {
+        bin("+", bin("+", { kind: "userVar", name: "a" }, { kind: "sysVar", scope: "global", name: ["sql_mode"] }), {
           kind: "sysVar",
-          name: "x",
+          name: ["x"],
         }),
         { kind: "param" },
       ),
@@ -287,21 +310,21 @@ describe("names, variables and parameters", () => {
   });
 
   it("read a system variable's scope and parts as the servers do", () => {
-    const sys = (name: string, scope?: string) => ({ kind: "sysVar", ...(scope && { scope }), name });
+    const sys = (name: string[], scope?: string) => ({ kind: "sysVar", ...(scope && { scope }), name });
     // A name backticked right after `@@` is one name, never a scope (1193 on both servers).
     // oracle: check: unknown variable (1193): variables: a backticked name holding a scope word is no scope
-    expect(tree("@@`global.sql_mode`")).toEqual(sys("global.sql_mode"));
-    expect(tree("@@global.`sql_mode`")).toEqual(sys("sql_mode", "global"));
+    expect(tree("@@`global.sql_mode`")).toEqual(sys(["global.sql_mode"]));
+    expect(tree("@@global.`sql_mode`")).toEqual(sys(["sql_mode"], "global"));
     // oracle: check: unknown variable (1193): variables: a backticked part, then a component
-    expect(tree("@@global.`a`.b")).toEqual(sys("a.b", "global"));
-    expect(tree("@@global.`a.b`")).toEqual(sys("a.b", "global"));
-    expect(tree("@@`x`.y")).toEqual(sys("x.y"));
-    expect(tree("@@global. sql_mode")).toEqual(sys("sql_mode", "global"));
+    expect(tree("@@global.`a`.b")).toEqual(sys(["a", "b"], "global"));
+    expect(tree("@@global.`a.b`")).toEqual(sys(["a.b"], "global"));
+    expect(tree("@@`x`.y")).toEqual(sys(["x", "y"]));
+    expect(tree("@@global. sql_mode")).toEqual(sys(["sql_mode"], "global"));
     // A space before the dot too, after a scope or a bare part.
     // oracle: variables: a space before the scope's dot
-    expect(tree("@@global .sql_mode")).toEqual(sys("sql_mode", "global"));
+    expect(tree("@@global .sql_mode")).toEqual(sys(["sql_mode"], "global"));
     // oracle: check: unknown variable (1193): variables: a space before a component's dot
-    expect(tree("@@sql_mode .x")).toEqual(sys("sql_mode.x"));
+    expect(tree("@@sql_mode .x")).toEqual(sys(["sql_mode", "x"]));
     fails("@@global .local .x", /Expected a variable name/);
     // At most two parts after the scope, and GLOBAL, SESSION or LOCAL never first of two.
     // oracle: variables: a scope word first of two parts after a scope
@@ -312,14 +335,36 @@ describe("names, variables and parameters", () => {
     fails("@@`x`.`y`.z", /Expected a variable name/);
     // oracle: variables: a bare scope is no variable
     fails("@@global", /Expected a variable name/);
-    expect(tree("@@global.global")).toEqual(sys("global", "global"));
+    expect(tree("@@global.global")).toEqual(sys(["global"], "global"));
     fails("@@local", /Expected a variable name/);
     // In an expression only GLOBAL, SESSION and LOCAL are scopes: `@@persist.x` names the variable
     // `persist.x` (1193 on both servers), and `@@persist` is a name (SET reads all five as scopes).
     // oracle: check: unknown variable (1193): variables: PERSIST is no scope in an expression
-    expect(tree("@@persist.sql_mode")).toEqual(sys("persist.sql_mode"));
-    expect(tree("@@persist_only")).toEqual(sys("persist_only"));
+    expect(tree("@@persist.sql_mode")).toEqual(sys(["persist", "sql_mode"]));
+    expect(tree("@@persist_only")).toEqual(sys(["persist_only"]));
     fails("@@persist.a.b", /Expected a variable name/);
+    // The parts stay apart, each as written: a part may hold dots, or be empty (1193 on both servers).
+    // oracle: check: unknown variable (1193): variables: one backticked part holding two dots
+    expect(tree("@@`a.b.c`")).toEqual(sys(["a.b.c"]));
+    // oracle: check: unknown variable (1193): variables: a component holding a dot
+    expect(tree("@@x.`y.z`")).toEqual(sys(["x", "y.z"]));
+    expect(tree("@@`x`.`y.z`")).toEqual(sys(["x", "y.z"]));
+    // oracle: check: unknown variable (1193): variables: a backticked part starting with a dot
+    expect(tree("@@`.x`")).toEqual(sys([".x"]));
+    // oracle: check: unknown variable (1193): variables: a backticked part ending with a dot
+    expect(tree("@@`x.`")).toEqual(sys(["x."]));
+    // oracle: check: unknown variable (1193): variables: an empty backticked component
+    expect(tree("@@x.``")).toEqual(sys(["x", ""]));
+    // oracle: check: unknown variable (1193): variables: an empty backticked name
+    expect(tree("@@``")).toEqual(sys([""]));
+    // oracle: check: unknown variable (1193): variables: a scoped part starting with a dot
+    expect(tree("@@global.`.x`")).toEqual(sys([".x"], "global"));
+    // oracle: variables: three bare parts
+    fails("@@x.y.z", /Expected a variable name/);
+    // oracle: variables: a dot right after @@
+    fails("@@.x", /Expected a variable name/);
+    // oracle: variables: a trailing dot
+    fails("@@x.", /Expected a variable name/);
   });
 });
 
@@ -456,6 +501,78 @@ describe("calls and keyword forms", () => {
   });
 });
 
+describe("keywords as call names", () => {
+  // A keyword in both servers' lists is never MySQL's IDENT_sys, so it names no stored function: a
+  // one-part, unquoted keyword is a call only where MySQL has a form for it (sent to both servers
+  // for every keyword, with 0 to 4 arguments, and strings).
+  it("refuses a keyword MySQL doesn't call, the error at its `(`", () => {
+    // oracle: keyword (call): STATUS
+    fails("status(1)", /found "\("/);
+    // oracle: keyword (call): FIRST
+    fails("first(1)", /found "\("/);
+    // oracle: keyword (call): ROLLUP
+    fails("rollup(1)", /found "\("/);
+    // oracle: calls: a keyword MySQL doesn't call, spaced
+    fails("status (1)", /found "\("/);
+    fails("status (1)", /found "\("/, ["IGNORE_SPACE"]);
+    // The word alone is a name.
+    expect(tree("status")).toEqual(name("status"));
+  });
+
+  it("reads a backticked or qualified keyword as a stored function", () => {
+    // oracle: calls: a backticked keyword is a stored function
+    expect(tree("`status`(1)")).toEqual({ kind: "call", name: ["status"], args: [n("1")], quoted: true });
+    // oracle: calls: a qualified keyword is a stored function
+    expect(tree("oracle.status(1)")).toEqual({ kind: "call", name: ["oracle", "status"], args: [n("1")] });
+  });
+
+  it("calls the keywords MySQL calls, at the arguments the servers took", () => {
+    expect([...CALLABLE_KEYWORDS].sort()).toEqual(
+      Object.keys(CALLABLE_KEYWORD_ARGS)
+        .map((w) => w.toLowerCase())
+        .sort(),
+    );
+    for (const [word, args] of Object.entries(CALLABLE_KEYWORD_ARGS)) {
+      expect(() => parse(`${word}${args}`), word).not.toThrow();
+    }
+    // oracle: keyword (call): JSON_VALUE
+    expect(tree("JSON_VALUE('{}', '$.a')")).toMatchObject({ kind: "call", name: ["JSON_VALUE"] });
+  });
+
+  it("reads CHARACTER(…) as CHAR(…), as MySQL's lexer does", () => {
+    // oracle: calls: CHARACTER(…) is CHAR(…)
+    expect(tree("CHARACTER(65)")).toEqual({ kind: "char", args: [n("65")] });
+    // oracle: calls: CHARACTER(… USING cs) is CHAR(… USING cs)
+    expect(tree("CHARACTER(65, 66 USING utf8mb4)")).toEqual({
+      kind: "char",
+      args: [n("65"), n("66")],
+      using: "utf8mb4",
+    });
+    // oracle: calls: CHARACTER, a space and ( is CHAR's form
+    expect(tree("CHARACTER (65)")).toEqual({ kind: "char", args: [n("65")] });
+  });
+
+  it("holds SQL_TSI_<unit>(…) to its unit's arity, keeping its spelling", () => {
+    // oracle: keyword (call): SQL_TSI_DAY
+    expect(tree("SQL_TSI_DAY(1)")).toEqual({ kind: "call", name: ["SQL_TSI_DAY"], args: [n("1")] });
+    // oracle: calls: SQL_TSI_DAY takes no second argument
+    fails("SQL_TSI_DAY(1, 1)", /SQL_TSI_DAY/);
+    // oracle: calls: SQL_TSI_WEEK takes WEEK's second argument
+    expect(tree("SQL_TSI_WEEK(1, 1)")).toMatchObject({ kind: "call", args: [n("1"), n("1")] });
+  });
+
+  it("reads WEIGHT_STRING's four-argument form", () => {
+    // oracle: calls: WEIGHT_STRING's four-argument form
+    expect(tree("WEIGHT_STRING('a', 1, 2, 0)")).toEqual({
+      kind: "weightString",
+      expr: { kind: "string", value: "a" },
+      levels: ["1", "2", "0"],
+    });
+    // oracle: calls: WEIGHT_STRING takes no second argument alone
+    fails("WEIGHT_STRING('a', 1)", /Expected ","/);
+  });
+});
+
 describe("mode sets", () => {
   it("build one grammar per parsing mode set, ignoring the other modes", () => {
     expect(createMysqlGrammar(["PIPES_AS_CONCAT", "STRICT_TRANS_TABLES"])).toBe(
@@ -527,6 +644,36 @@ describe("nesting depth", () => {
   // parenthesis passes through each of the grammar's layers, so the layers are
   // kept to short stack frames; at the time of writing the default stack takes
   // about 640 levels here (PostgreSQL's `SELECT ((…))`: about 850).
+  // SECURITY.md: untrusted input must not hang the parser. Choosing between the INTERVAL()
+  // function and an INTERVAL value used to parse each level twice (exponential: 18 levels of
+  // `INTERVAL (…) DAY + 1` took about 2.6 s); a scan ahead now decides, once per INTERVAL(.
+  it("parses nested INTERVAL( in bounded time, in every position that decides it", () => {
+    const levels = 60;
+    const nest = (wrap: (inner: string) => string) => {
+      let text = "1";
+      for (let i = 0; i < levels; i++) text = wrap(text);
+      return text;
+    };
+    for (const text of [
+      nest((x) => `INTERVAL(${x}, 1)`),
+      nest((x) => `INTERVAL (${x}) DAY + 1`),
+      nest((x) => `ADDDATE(1, INTERVAL (${x}) DAY)`),
+      nest((x) => `1 + INTERVAL (${x}) DAY`),
+      nest((x) => `1 + INTERVAL(${x}, 2)`),
+    ]) {
+      const started = performance.now();
+      parse(text);
+      expect(performance.now() - started, text.slice(0, 40)).toBeLessThan(500);
+    }
+    // A malformed nest fails just as fast.
+    const started = performance.now();
+    fails(
+      nest((x) => `INTERVAL(${x})`),
+      /Expected an interval unit/,
+    );
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
   it("parses 500 nested parentheses, and 500 nested unary operators", () => {
     const depth = 500;
     expect(parse(`${"(".repeat(depth)}1${")".repeat(depth)}`)).toMatchObject({ kind: "number", raw: "1" });

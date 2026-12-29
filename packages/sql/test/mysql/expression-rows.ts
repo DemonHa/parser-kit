@@ -109,6 +109,13 @@ export const HAND_ROWS: ExprRow[] = [
   ok("1 + INTERVAL(1, 2)", "interval: the INTERVAL() function after +"),
   ok("1 - INTERVAL(5, 2)", "interval: the INTERVAL() function after -"),
   ok("'2020-01-01' + INTERVAL(1) DAY", "interval: a parenthesised value after +"),
+  ok("INTERVAL((SELECT 1), 2)", "interval: a subquery first argument and a comma is the function"),
+  ok("INTERVAL (SELECT 1, 2) DAY + 1", "interval: a query in the parenthesis is the value, commas and all"),
+  ok("INTERVAL ((SELECT 1) UNION SELECT 2) DAY + 1", "interval: a set operation in the parenthesis is the value"),
+  ok("INTERVAL (CONCAT(1, 2)) DAY + 1", "interval: a nested call's comma isn't the function's"),
+  ok("INTERVAL(INTERVAL(1, 2), 3)", "interval: the function nests"),
+  ok("ADDDATE('2020-01-01', INTERVAL (1) DAY)", "interval: ADDDATE with a parenthesised value"),
+  no("INTERVAL(1, )", "interval: no empty argument"),
 
   // --- Strings ---
   ok("'a' 'b'", "strings: adjacent strings join (join, not alias)"),
@@ -188,6 +195,33 @@ export const HAND_ROWS: ExprRow[] = [
   ok("@@session.`global.x`", "check: unknown variable (1193): variables: a scoped part holding a scope word and a dot"),
   ok("@@global.`local.x`", "check: unknown variable (1193): variables: a scoped part holding LOCAL and a dot"),
   ok("@@global.`global`", "check: unknown variable (1193): variables: a scoped backticked scope word alone"),
+  ok("@@`session.x`", "check: unknown variable (1193): variables: a backticked name holding SESSION and a dot"),
+  ok("@@global.sql_mode", "variables: a scoped variable"),
+  ok("@@x.y", "check: unknown variable (1193): variables: a bare component"),
+  ok("@@`a.b.c`", "check: unknown variable (1193): variables: one backticked part holding two dots"),
+  ok("@@x.`y.z`", "check: unknown variable (1193): variables: a component holding a dot"),
+  ok("@@`x`.`y.z`", "check: unknown variable (1193): variables: a backticked part, then a component holding a dot"),
+  ok("@@`.x`", "check: unknown variable (1193): variables: a backticked part starting with a dot"),
+  ok("@@`x.`", "check: unknown variable (1193): variables: a backticked part ending with a dot"),
+  ok("@@x.``", "check: unknown variable (1193): variables: an empty backticked component"),
+  ok("@@`x`.``", "check: unknown variable (1193): variables: a backticked part, then an empty component"),
+  ok("@@``", "check: unknown variable (1193): variables: an empty backticked name"),
+  ok("@@global.`.x`", "check: unknown variable (1193): variables: a scoped part starting with a dot"),
+  no("@@.x", "variables: a dot right after @@"),
+  no("@@x.", "variables: a trailing dot"),
+  // --- keywords as call names (callKeywordRows sends every keyword) ---
+  no("status (1)", "calls: a keyword MySQL doesn't call, spaced"),
+  ok("`status`(1)", "calls: a backticked keyword is a stored function"),
+  ok("oracle.status(1)", "calls: a qualified keyword is a stored function"),
+  ok("CHARACTER(65)", "calls: CHARACTER(…) is CHAR(…)"),
+  ok("CHARACTER(65, 66 USING utf8mb4)", "calls: CHARACTER(… USING cs) is CHAR(… USING cs)"),
+  ok("CHARACTER (65)", "calls: CHARACTER, a space and ( is CHAR's form"),
+  no("SQL_TSI_DAY(1, 1)", "calls: SQL_TSI_DAY takes no second argument"),
+  ok("SQL_TSI_WEEK(1, 1)", "calls: SQL_TSI_WEEK takes WEEK's second argument"),
+  ok("WEIGHT_STRING('a', 1, 2, 0)", "calls: WEIGHT_STRING's four-argument form"),
+  no("WEIGHT_STRING('a', 1)", "calls: WEIGHT_STRING takes no second argument alone"),
+  no("WEIGHT_STRING('a', 1, 2)", "calls: WEIGHT_STRING takes three numbers or none"),
+  no("WEIGHT_STRING('a' AS CHAR(2), 1, 2, 0)", "calls: WEIGHT_STRING takes AS or the numbers, not both"),
   ok('@@global."sql_mode"', "variables: an ANSI-quoted part after the scope's dot", ANSI),
   no("@@global.local.x", "variables: a scope word first of two parts after a scope"),
   no("@@global.`local`.x", "variables: a backticked scope word first of two parts after a scope"),
@@ -317,6 +351,56 @@ export const HAND_ROWS: ExprRow[] = [
   ok("IFNULL(1)", "check: native function arity (IFNULL)"),
 ];
 
+/**
+ * The arguments each callable keyword was accepted with when every keyword was sent to both servers
+ * as `SELECT 0, <kw>(…) AS v` with 0 to 4 numbers, and the refused ones again with strings and
+ * columns: the non-reserved keywords in both versions' lists that MySQL calls (`CALLABLE_KEYWORDS`
+ * in grammar.ts). `callKeywordRows` sends each at these arguments, the others at `(1)`, so a row
+ * tells callable from refused rather than an arity.
+ */
+export const CALLABLE_KEYWORD_ARGS: Readonly<Record<string, string>> = {
+  ASCII: "(1)",
+  AVG: "(1)",
+  CHARSET: "(1)",
+  COALESCE: "(1)",
+  COLLATION: "(1)",
+  DATE: "(1)",
+  DAY: "(1)",
+  FORMAT: "(1, 1)",
+  GEOMCOLLECTION: "()",
+  GEOMETRYCOLLECTION: "()",
+  HOUR: "(1)",
+  JSON_VALUE: "('{}', '$.a')",
+  LINESTRING: "(POINT(1, 1), POINT(2, 2))",
+  MICROSECOND: "(1)",
+  MINUTE: "(1)",
+  MONTH: "(1)",
+  MULTILINESTRING: "(LINESTRING(POINT(1, 1), POINT(2, 2)))",
+  MULTIPOINT: "(POINT(1, 1))",
+  MULTIPOLYGON: "(1)",
+  POINT: "(1, 1)",
+  POLYGON: "(1)",
+  QUARTER: "(1)",
+  REVERSE: "(1)",
+  ROW_COUNT: "()",
+  SECOND: "(1)",
+  SQL_TSI_DAY: "(1)",
+  SQL_TSI_HOUR: "(1)",
+  SQL_TSI_MINUTE: "(1)",
+  SQL_TSI_MONTH: "(1)",
+  SQL_TSI_QUARTER: "(1)",
+  SQL_TSI_SECOND: "(1)",
+  SQL_TSI_WEEK: "(1)",
+  SQL_TSI_YEAR: "(1)",
+  TIME: "(1)",
+  TIMESTAMP: "(1)",
+  TRUNCATE: "(1, 1)",
+  USER: "()",
+  WEEK: "(1)",
+  WEIGHT_STRING: "(1)",
+  YEAR: "(1)",
+};
+
 /** Every word in either server's keyword list, as an `expr` row; `expect` and `only` follow from the lists. */
 export const keywordRows = (parses: (word: string) => "name" | "other" | "rejected"): ExprRow[] => {
   const words = [...new Set([...KEYWORDS_84, ...KEYWORDS_80].map(([word]) => word))].sort();
@@ -334,6 +418,27 @@ export const keywordRows = (parses: (word: string) => "name" | "other" | "reject
       const refused80 = RESERVED_80.has(word) || notName(word, "8.0");
       if (refused84 !== refused80) row.only = refused84 ? "8.0" : "8.4";
     }
+    return row;
+  });
+};
+
+/** Keywords one version lists that the listing version calls too (8.4's LOG(x)): no `only` for them. */
+const CALLED_WHERE_LISTED = new Set(["LOG"]);
+
+/**
+ * Every word in either server's keyword list as a one-part call (`<kw>(1)`, or a callable keyword at
+ * the arguments the servers took: `CALLABLE_KEYWORD_ARGS`), as an `expr` row. `expect` is what the
+ * parser does; a keyword only one version lists is the other's IDENT_sys, a stored function there,
+ * so only that version accepts its call.
+ */
+export const callKeywordRows = (parses: (text: string) => boolean): ExprRow[] => {
+  const words = [...new Set([...KEYWORDS_84, ...KEYWORDS_80].map(([word]) => word))].sort();
+  const in84 = new Set(KEYWORDS_84.map(([word]) => word));
+  const in80 = new Set(KEYWORDS_80.map(([word]) => word));
+  return words.map((word) => {
+    const expr = `${word}${CALLABLE_KEYWORD_ARGS[word] ?? "(1)"}`;
+    const row: ExprRow = { expr, expect: parses(expr) ? "accepted" : "rejected", note: `keyword (call): ${word}` };
+    if (in84.has(word) !== in80.has(word) && !CALLED_WHERE_LISTED.has(word)) row.only = in84.has(word) ? "8.0" : "8.4";
     return row;
   });
 };

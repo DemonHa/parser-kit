@@ -6,7 +6,7 @@
 
 import { stripSpans } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
-import type { ExprKind } from "../../src/mysql/grammar";
+import type { Expr, ExprKind } from "../../src/mysql/grammar";
 import { createMysqlGrammar } from "../../src/mysql/grammar";
 import { createMysqlPrinter } from "../../src/mysql/print";
 import { parityAst, parityDiagnostics, serialise } from "../harness/parity";
@@ -14,9 +14,15 @@ import { type Case, familyGolden, idempotent, parsesBack, printedCoverage, WIDTH
 import { mysqlExpressions, mysqlStatements } from "../mysql-adapter";
 import { DML, MALFORMED_DML } from "./dml-corpus";
 import { EXPRESSIONS, MALFORMED, MODE_SETS, type ModeSetName, PRINTER_CASES } from "./expression-corpus";
+import { HAND_ROWS } from "./expression-rows";
 import { MALFORMED_QUERIES, QUERIES } from "./select-corpus";
 import { MALFORMED_SESSION, SESSION } from "./session-corpus";
 import { MALFORMED_STATEMENTS, STATEMENTS } from "./tables-corpus";
+
+/** The `expr` rows' texts, which the servers answer (`pnpm oracle:mysql`). */
+const EXPR_ROW_TEXTS = new Set(HAND_ROWS.map((row) => row.expr));
+
+const SPAN = { start: { row: 1, col: 0 }, end: { row: 1, col: 0 } };
 
 /** Every expression variant; the type checker keeps the list complete. */
 const KINDS: Record<ExprKind, true> = {
@@ -188,6 +194,22 @@ describe("the MySQL expression printer, default mode", () => {
     }
   });
 
+  it("backticks a one-part call named by a keyword MySQL doesn't call", () => {
+    // `status(1)` doesn't read back (STATUS is a keyword, never a stored function's bare name).
+    const printer = createMysqlPrinter();
+    const call = (word: string): Expr => ({
+      kind: "call",
+      name: [word],
+      args: [{ kind: "number", raw: "1", span: SPAN }],
+      span: SPAN,
+    });
+    expect(printer.expr(call("status"))).toBe("`status`(1)");
+    expect(printer.expr(call("first"))).toBe("`first`(1)");
+    // A keyword MySQL calls stays bare.
+    expect(printer.expr(call("reverse"))).toBe("reverse(1)");
+    expect(printer.expr(call("JSON_VALUE"))).toBe("JSON_VALUE(1)");
+  });
+
   it("prints CHAR(…) on one line where it fits", () => {
     const printer = createMysqlPrinter();
     expect(printer.expr(createMysqlGrammar().expression.parse("CHAR(65, 66 USING utf8mb4)"))).toBe(
@@ -222,9 +244,24 @@ describe("the MySQL expression printer, default mode", () => {
       ["@@global.`sql_mode`", "@@global.sql_mode"],
       ["@@persist.sql_mode", "@@persist.sql_mode"],
       ["@@x.y", "@@x.y"],
+      // A part holding a dot, or empty, is backticked: bare, it would read as more parts or none.
+      ["@@`a.b.c`", "@@`a.b.c`"],
+      ["@@x.`y.z`", "@@x.`y.z`"],
+      ["@@`x`.`y.z`", "@@x.`y.z`"],
+      ["@@`a.b`", "@@`a.b`"],
+      ["@@global.`a.b`", "@@global.`a.b`"],
+      ["@@`.x`", "@@`.x`"],
+      ["@@`x.`", "@@`x.`"],
+      ["@@x.``", "@@x.``"],
+      ["@@`x`.``", "@@x.``"],
+      ["@@``", "@@``"],
+      ["@@global.`.x`", "@@global.`.x`"],
     ] as const) {
       expect(printer.expr(parse(source)), source).toBe(printed);
       expect(stripSpans(parse(printed)), printed).toEqual(stripSpans(parse(source)));
+      // No oracle check sees a printed `@@` form (a variable isn't evaluated, and an unknown one is
+      // a check, not digested), so each printed text is an oracle row itself.
+      expect(EXPR_ROW_TEXTS.has(printed), `${printed} is an oracle row`).toBe(true);
     }
   });
 });

@@ -420,6 +420,37 @@ describe("names", () => {
     expect(tokens.map(rawName)).toEqual(["SELECT", "MyCol", "FROM", "MyTable", ",", "Café"]);
   });
 
+  it("read a word as a name when a dot and a name character touch it, as MySQL's scanner does", () => {
+    // sql_lex.cc (MY_LEX_IDENT) looks a word up as a keyword only when no `.` followed by an identifier
+    // character touches it: `select.t` is the name `select`. The parse stream hands such a word on as a
+    // quoted name (never a keyword), as written; the tool lexer keeps it an `ident`.
+    const types = (sql: string) => parse(sql).map((t) => `${t.type} ${t.value}`);
+    // oracle: dots: a reserved word before a touching dot is a table's database
+    expect(types("SELECT * FROM select.t")).toEqual([
+      "ident select",
+      "op *",
+      "ident from",
+      "qident select",
+      "punc .",
+      "ident t",
+    ]);
+    expect(types("Select.T")).toEqual(["qident Select", "punc .", "ident t"]);
+    expect(types("t.a")).toEqual(["qident t", "punc .", "ident a"]);
+    // A digit-led name after the dot is still a name, not a number.
+    expect(types("select.1t t.1a")).toEqual(["qident select", "punc .", "ident 1t", "qident t", "punc .", "ident 1a"]);
+    // A space on either side of the dot, or a backtick after it, leaves the keyword.
+    // oracle: dots: a reserved word, a space and a dot is the keyword
+    expect(types("select .t")).toEqual(["ident select", "punc .", "ident t"]);
+    expect(types("select. t")).toEqual(["ident select", "punc .", "ident t"]);
+    // oracle: dots: a reserved word before a dot and a backticked name is the keyword
+    expect(types("select.`t`")).toEqual(["ident select", "punc .", "qident t"]);
+    expect(types("select.*")).toEqual(["ident select", "punc .", "op *"]);
+    // A character-set introducer stays one. // oracle: dots: an introducer before a touching dot
+    expect(types("_utf8mb4.x")).toEqual(["ident _utf8mb4", "punc .", "ident x"]);
+    // The tool lexer: names as written, types unchanged.
+    expect(lex("select.t t.1a")).toEqual(["ident select", "punc .", "ident t", "ident t", "punc .", "ident 1a"]);
+  });
+
   it("hand back the same folded token on every peek", () => {
     const stream = createMysqlLexer(DEFAULT).parseLexer.tokenize(createInputStream("SELECT"));
     const first = stream.peek();

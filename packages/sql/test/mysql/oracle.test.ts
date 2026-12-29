@@ -457,7 +457,8 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
           const before = await show(source, mode, fixtures, table);
           const after = await show(printed, mode, fixtures, table);
           created++;
-          const otherDatabase = /\bdb\./.test(source);
+          // `db` and `select` (a reserved word before its dot) name databases that don't exist.
+          const otherDatabase = /\b(db|select)\./i.test(source);
           if (before.errno !== undefined && MISSING_FIXTURE.has(before.errno) && !otherDatabase) {
             failures.push(`${version} ${label}: a fixture is missing (errno ${before.errno}): ${source}`);
             return false;
@@ -483,7 +484,10 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
             );
             return true;
           }
-          const outputFixtures = fixtures.filter((f) => !f.startsWith("CREATE TABLE t "));
+          // The server's text re-creates the table itself (`t`, or an index's table by its own name).
+          const outputFixtures = fixtures.filter(
+            (f) => !f.startsWith("CREATE TABLE t ") && !f.startsWith(`CREATE TABLE \`${table}\` `),
+          );
           const again = await show(reprinted, outputMode, outputFixtures, table);
           // Where the server's own text, run as it is, doesn't make the same table either, the printer can't
           // be held to it: only the rows NOT_FIXPOINT names, and each is reported.

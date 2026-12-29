@@ -67,15 +67,19 @@ export const fixturesOf = (stmt: Stmt): { fixtures: string[]; table: string } | 
   const fixtures: string[] = [];
   if (namesU(stmt)) fixtures.push("CREATE TABLE u (b INT PRIMARY KEY)");
   switch (stmt.kind) {
-    case "createIndex":
+    case "createIndex": {
+      // The table the index is on, by its own name (`t`, or `count` in `CREATE INDEX i ON count (a)`).
+      const name = stmt.table.at(-1)!;
+      const table = name === "t" ? "t" : `\`${name.replace(/`/g, "``")}\``;
       fixtures.push(
         stmt.type === "fulltext"
-          ? "CREATE TABLE t (a TEXT, body TEXT)"
+          ? `CREATE TABLE ${table} (a TEXT, body TEXT)`
           : stmt.type === "spatial"
-            ? "CREATE TABLE t (a POINT NOT NULL SRID 0)"
-            : "CREATE TABLE t (a INT, b INT, c TEXT, user_id INT, status VARCHAR(20), total INT)",
+            ? `CREATE TABLE ${table} (a POINT NOT NULL SRID 0)`
+            : `CREATE TABLE ${table} (a INT, b INT, c TEXT, user_id INT, status VARCHAR(20), total INT)`,
       );
       return { fixtures, table: stmt.table.at(-1)! };
+    }
     case "createTable":
     case "createTableLike":
       return { fixtures, table: stmt.name.at(-1)! };

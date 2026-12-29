@@ -3466,6 +3466,694 @@
     ]
   },
   {
+    "source": "INTERVAL((SELECT 1), 2)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "INTERVAL"
+        ],
+        "args": [
+          {
+            "kind": "subquery",
+            "query": {
+              "kind": "query",
+              "body": {
+                "kind": "select",
+                "options": [],
+                "items": [
+                  {
+                    "expr": {
+                      "kind": "number",
+                      "raw": "1",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 17
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 18
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 17
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 18
+                      }
+                    }
+                  }
+                ],
+                "windows": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 10
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 18
+                  }
+                }
+              },
+              "locking": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 10
+                },
+                "end": {
+                  "row": 1,
+                  "col": 18
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 9
+              },
+              "end": {
+                "row": 1,
+                "col": 19
+              }
+            }
+          },
+          {
+            "kind": "number",
+            "raw": "2",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 21
+              },
+              "end": {
+                "row": 1,
+                "col": 22
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 23
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "INTERVAL (SELECT 1, 2) DAY + 1",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "+",
+        "left": {
+          "kind": "interval",
+          "value": {
+            "kind": "subquery",
+            "query": {
+              "kind": "query",
+              "body": {
+                "kind": "select",
+                "options": [],
+                "items": [
+                  {
+                    "expr": {
+                      "kind": "number",
+                      "raw": "1",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 17
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 18
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 17
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 18
+                      }
+                    }
+                  },
+                  {
+                    "expr": {
+                      "kind": "number",
+                      "raw": "2",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 20
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 21
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 20
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 21
+                      }
+                    }
+                  }
+                ],
+                "windows": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 10
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 21
+                  }
+                }
+              },
+              "locking": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 10
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 9
+              },
+              "end": {
+                "row": 1,
+                "col": 22
+              }
+            }
+          },
+          "unit": "day",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 26
+            }
+          }
+        },
+        "right": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 29
+            },
+            "end": {
+              "row": 1,
+              "col": 30
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 30
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "INTERVAL ((SELECT 1) UNION SELECT 2) DAY + 1",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "+",
+        "left": {
+          "kind": "interval",
+          "value": {
+            "kind": "subquery",
+            "query": {
+              "kind": "query",
+              "body": {
+                "kind": "setOp",
+                "op": "union",
+                "left": {
+                  "kind": "parenQuery",
+                  "query": {
+                    "kind": "query",
+                    "body": {
+                      "kind": "select",
+                      "options": [],
+                      "items": [
+                        {
+                          "expr": {
+                            "kind": "number",
+                            "raw": "1",
+                            "span": {
+                              "start": {
+                                "row": 1,
+                                "col": 18
+                              },
+                              "end": {
+                                "row": 1,
+                                "col": 19
+                              }
+                            }
+                          },
+                          "span": {
+                            "start": {
+                              "row": 1,
+                              "col": 18
+                            },
+                            "end": {
+                              "row": 1,
+                              "col": 19
+                            }
+                          }
+                        }
+                      ],
+                      "windows": [],
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 11
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 19
+                        }
+                      }
+                    },
+                    "locking": [],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 11
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 19
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 10
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 20
+                    }
+                  }
+                },
+                "right": {
+                  "kind": "select",
+                  "options": [],
+                  "items": [
+                    {
+                      "expr": {
+                        "kind": "number",
+                        "raw": "2",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 34
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 35
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 34
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 35
+                        }
+                      }
+                    }
+                  ],
+                  "windows": [],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 27
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 35
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 10
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 35
+                  }
+                }
+              },
+              "locking": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 10
+                },
+                "end": {
+                  "row": 1,
+                  "col": 35
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 9
+              },
+              "end": {
+                "row": 1,
+                "col": 36
+              }
+            }
+          },
+          "unit": "day",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 40
+            }
+          }
+        },
+        "right": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 43
+            },
+            "end": {
+              "row": 1,
+              "col": 44
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 44
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "INTERVAL (CONCAT(1, 2)) DAY + 1",
+    "ast": [
+      {
+        "kind": "binary",
+        "op": "+",
+        "left": {
+          "kind": "interval",
+          "value": {
+            "kind": "call",
+            "name": [
+              "CONCAT"
+            ],
+            "args": [
+              {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 17
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 18
+                  }
+                }
+              },
+              {
+                "kind": "number",
+                "raw": "2",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 20
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 21
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 22
+              }
+            }
+          },
+          "unit": "day",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 27
+            }
+          }
+        },
+        "right": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 30
+            },
+            "end": {
+              "row": 1,
+              "col": 31
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 31
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "INTERVAL(INTERVAL(1, 2), 3)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "INTERVAL"
+        ],
+        "args": [
+          {
+            "kind": "call",
+            "name": [
+              "INTERVAL"
+            ],
+            "args": [
+              {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 18
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 19
+                  }
+                }
+              },
+              {
+                "kind": "number",
+                "raw": "2",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 21
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 22
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 9
+              },
+              "end": {
+                "row": 1,
+                "col": 23
+              }
+            }
+          },
+          {
+            "kind": "number",
+            "raw": "3",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 25
+              },
+              "end": {
+                "row": 1,
+                "col": 26
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 27
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "ADDDATE('2020-01-01', INTERVAL (1) DAY)",
+    "ast": [
+      {
+        "kind": "dateAdd",
+        "name": "adddate",
+        "date": {
+          "kind": "string",
+          "value": "2020-01-01",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 8
+            },
+            "end": {
+              "row": 1,
+              "col": 20
+            }
+          }
+        },
+        "interval": {
+          "kind": "interval",
+          "value": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 32
+              },
+              "end": {
+                "row": 1,
+                "col": 33
+              }
+            }
+          },
+          "unit": "day",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 22
+            },
+            "end": {
+              "row": 1,
+              "col": 38
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 39
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "'a' 'b'",
     "ast": [
       {
@@ -5231,7 +5919,9 @@
             "right": {
               "kind": "sysVar",
               "scope": "global",
-              "name": "sql_mode",
+              "name": [
+                "sql_mode"
+              ],
               "span": {
                 "start": {
                   "row": 1,
@@ -5257,7 +5947,9 @@
           "right": {
             "kind": "sysVar",
             "scope": "session",
-            "name": "sql_mode",
+            "name": [
+              "sql_mode"
+            ],
             "span": {
               "start": {
                 "row": 1,
@@ -5282,7 +5974,9 @@
         },
         "right": {
           "kind": "sysVar",
-          "name": "sql_mode",
+          "name": [
+            "sql_mode"
+          ],
           "span": {
             "start": {
               "row": 1,
@@ -5312,7 +6006,9 @@
     "ast": [
       {
         "kind": "sysVar",
-        "name": "global.sql_mode",
+        "name": [
+          "global.sql_mode"
+        ],
         "span": {
           "start": {
             "row": 1,
@@ -5332,7 +6028,10 @@
       {
         "kind": "sysVar",
         "scope": "global",
-        "name": "a.b",
+        "name": [
+          "a",
+          "b"
+        ],
         "span": {
           "start": {
             "row": 1,
@@ -5352,7 +6051,10 @@
       {
         "kind": "sysVar",
         "scope": "global",
-        "name": "a.b",
+        "name": [
+          "a",
+          "b"
+        ],
         "span": {
           "start": {
             "row": 1,
@@ -5372,7 +6074,9 @@
       {
         "kind": "sysVar",
         "scope": "global",
-        "name": "a.b",
+        "name": [
+          "a.b"
+        ],
         "span": {
           "start": {
             "row": 1,
@@ -5392,7 +6096,10 @@
       {
         "kind": "sysVar",
         "scope": "global",
-        "name": "a.b",
+        "name": [
+          "a",
+          "b"
+        ],
         "span": {
           "start": {
             "row": 1,
@@ -5411,7 +6118,10 @@
     "ast": [
       {
         "kind": "sysVar",
-        "name": "x.y",
+        "name": [
+          "x",
+          "y"
+        ],
         "span": {
           "start": {
             "row": 1,
@@ -5430,7 +6140,9 @@
     "ast": [
       {
         "kind": "sysVar",
-        "name": "a.b",
+        "name": [
+          "a.b"
+        ],
         "span": {
           "start": {
             "row": 1,
@@ -5450,7 +6162,9 @@
       {
         "kind": "sysVar",
         "scope": "global",
-        "name": "sql_mode",
+        "name": [
+          "sql_mode"
+        ],
         "span": {
           "start": {
             "row": 1,
@@ -5470,7 +6184,9 @@
       {
         "kind": "sysVar",
         "scope": "global",
-        "name": "sql_mode",
+        "name": [
+          "sql_mode"
+        ],
         "span": {
           "start": {
             "row": 1,
@@ -5489,7 +6205,10 @@
     "ast": [
       {
         "kind": "sysVar",
-        "name": "sql_mode.x",
+        "name": [
+          "sql_mode",
+          "x"
+        ],
         "span": {
           "start": {
             "row": 1,
@@ -5508,7 +6227,10 @@
     "ast": [
       {
         "kind": "sysVar",
-        "name": "x.y",
+        "name": [
+          "x",
+          "y"
+        ],
         "span": {
           "start": {
             "row": 1,
@@ -5528,7 +6250,9 @@
       {
         "kind": "sysVar",
         "scope": "global",
-        "name": "global",
+        "name": [
+          "global"
+        ],
         "span": {
           "start": {
             "row": 1,
@@ -5547,7 +6271,10 @@
     "ast": [
       {
         "kind": "sysVar",
-        "name": "persist.sql_mode",
+        "name": [
+          "persist",
+          "sql_mode"
+        ],
         "span": {
           "start": {
             "row": 1,
@@ -5566,7 +6293,9 @@
     "ast": [
       {
         "kind": "sysVar",
-        "name": "persist_only",
+        "name": [
+          "persist_only"
+        ],
         "span": {
           "start": {
             "row": 1,
@@ -5585,7 +6314,9 @@
     "ast": [
       {
         "kind": "sysVar",
-        "name": "global",
+        "name": [
+          "global"
+        ],
         "span": {
           "start": {
             "row": 1,
@@ -5605,7 +6336,9 @@
       {
         "kind": "sysVar",
         "scope": "session",
-        "name": "global.x",
+        "name": [
+          "global.x"
+        ],
         "span": {
           "start": {
             "row": 1,
@@ -5625,7 +6358,9 @@
       {
         "kind": "sysVar",
         "scope": "global",
-        "name": "local.x",
+        "name": [
+          "local.x"
+        ],
         "span": {
           "start": {
             "row": 1,
@@ -5645,7 +6380,9 @@
       {
         "kind": "sysVar",
         "scope": "global",
-        "name": "global",
+        "name": [
+          "global"
+        ],
         "span": {
           "start": {
             "row": 1,
@@ -5654,6 +6391,546 @@
           "end": {
             "row": 1,
             "col": 17
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "@@`session.x`",
+    "ast": [
+      {
+        "kind": "sysVar",
+        "name": [
+          "session.x"
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 13
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "@@global.sql_mode",
+    "ast": [
+      {
+        "kind": "sysVar",
+        "scope": "global",
+        "name": [
+          "sql_mode"
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 17
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "@@x.y",
+    "ast": [
+      {
+        "kind": "sysVar",
+        "name": [
+          "x",
+          "y"
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 5
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "@@`a.b.c`",
+    "ast": [
+      {
+        "kind": "sysVar",
+        "name": [
+          "a.b.c"
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 9
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "@@x.`y.z`",
+    "ast": [
+      {
+        "kind": "sysVar",
+        "name": [
+          "x",
+          "y.z"
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 9
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "@@`x`.`y.z`",
+    "ast": [
+      {
+        "kind": "sysVar",
+        "name": [
+          "x",
+          "y.z"
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 11
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "@@`.x`",
+    "ast": [
+      {
+        "kind": "sysVar",
+        "name": [
+          ".x"
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 6
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "@@`x.`",
+    "ast": [
+      {
+        "kind": "sysVar",
+        "name": [
+          "x."
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 6
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "@@x.``",
+    "ast": [
+      {
+        "kind": "sysVar",
+        "name": [
+          "x",
+          ""
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 6
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "@@`x`.``",
+    "ast": [
+      {
+        "kind": "sysVar",
+        "name": [
+          "x",
+          ""
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 8
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "@@``",
+    "ast": [
+      {
+        "kind": "sysVar",
+        "name": [
+          ""
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 4
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "@@global.`.x`",
+    "ast": [
+      {
+        "kind": "sysVar",
+        "scope": "global",
+        "name": [
+          ".x"
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 13
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "`status`(1)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "status"
+        ],
+        "args": [
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 9
+              },
+              "end": {
+                "row": 1,
+                "col": 10
+              }
+            }
+          }
+        ],
+        "quoted": true,
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 11
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "oracle.status(1)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "oracle",
+          "status"
+        ],
+        "args": [
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 15
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 16
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CHARACTER(65)",
+    "ast": [
+      {
+        "kind": "char",
+        "args": [
+          {
+            "kind": "number",
+            "raw": "65",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 12
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 13
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CHARACTER(65, 66 USING utf8mb4)",
+    "ast": [
+      {
+        "kind": "char",
+        "args": [
+          {
+            "kind": "number",
+            "raw": "65",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 12
+              }
+            }
+          },
+          {
+            "kind": "number",
+            "raw": "66",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 16
+              }
+            }
+          }
+        ],
+        "using": "utf8mb4",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 31
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CHARACTER (65)",
+    "ast": [
+      {
+        "kind": "char",
+        "args": [
+          {
+            "kind": "number",
+            "raw": "65",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 13
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 14
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SQL_TSI_WEEK(1, 1)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "SQL_TSI_WEEK"
+        ],
+        "args": [
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 13
+              },
+              "end": {
+                "row": 1,
+                "col": 14
+              }
+            }
+          },
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 17
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 18
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "WEIGHT_STRING('a', 1, 2, 0)",
+    "ast": [
+      {
+        "kind": "weightString",
+        "expr": {
+          "kind": "string",
+          "value": "a",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 14
+            },
+            "end": {
+              "row": 1,
+              "col": 17
+            }
+          }
+        },
+        "levels": [
+          "1",
+          "2",
+          "0"
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 27
           }
         }
       }
@@ -11939,7 +13216,9 @@
         },
         "right": {
           "kind": "sysVar",
-          "name": "x`y",
+          "name": [
+            "x`y"
+          ],
           "span": {
             "start": {
               "row": 1,
@@ -49756,6 +51035,1278 @@
           "end": {
             "row": 1,
             "col": 45
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE select.t (a INT)",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "select",
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 25
+                },
+                "end": {
+                  "row": 1,
+                  "col": 28
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 23
+              },
+              "end": {
+                "row": 1,
+                "col": 28
+              }
+            }
+          }
+        ],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 29
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE count (a INT)",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "count"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 22
+                },
+                "end": {
+                  "row": 1,
+                  "col": 25
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 20
+              },
+              "end": {
+                "row": 1,
+                "col": 25
+              }
+            }
+          }
+        ],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 26
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE `count`(a INT)",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "count"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 23
+                },
+                "end": {
+                  "row": 1,
+                  "col": 26
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 21
+              },
+              "end": {
+                "row": 1,
+                "col": 26
+              }
+            }
+          }
+        ],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 27
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE db.count(a INT)",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "db",
+          "count"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 24
+                },
+                "end": {
+                  "row": 1,
+                  "col": 27
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 22
+              },
+              "end": {
+                "row": 1,
+                "col": 27
+              }
+            }
+          }
+        ],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 28
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE INDEX i ON count (a)",
+    "ast": [
+      {
+        "kind": "createIndex",
+        "type": null,
+        "name": "i",
+        "table": [
+          "count"
+        ],
+        "parts": [
+          {
+            "column": "a",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 25
+              },
+              "end": {
+                "row": 1,
+                "col": 26
+              }
+            }
+          }
+        ],
+        "options": [],
+        "tail": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 27
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE INDEX i ON t (count (10))",
+    "ast": [
+      {
+        "kind": "createIndex",
+        "type": null,
+        "name": "i",
+        "table": [
+          "t"
+        ],
+        "parts": [
+          {
+            "column": "count",
+            "length": "10",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 21
+              },
+              "end": {
+                "row": 1,
+                "col": 31
+              }
+            }
+          }
+        ],
+        "options": [],
+        "tail": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 32
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (count CHAR(20), KEY (count (10)))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "count",
+            "dataType": {
+              "kind": "dataType",
+              "name": "char",
+              "args": [
+                "20"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 22
+                },
+                "end": {
+                  "row": 1,
+                  "col": 30
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 30
+              }
+            }
+          },
+          {
+            "kind": "index",
+            "parts": [
+              {
+                "column": "count",
+                "length": "10",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 37
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 47
+                  }
+                }
+              }
+            ],
+            "options": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 32
+              },
+              "end": {
+                "row": 1,
+                "col": 48
+              }
+            }
+          }
+        ],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 49
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (count CHAR(20), KEY (`count`(10)))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "count",
+            "dataType": {
+              "kind": "dataType",
+              "name": "char",
+              "args": [
+                "20"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 22
+                },
+                "end": {
+                  "row": 1,
+                  "col": 30
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 30
+              }
+            }
+          },
+          {
+            "kind": "index",
+            "parts": [
+              {
+                "column": "count",
+                "length": "10",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 37
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 48
+                  }
+                }
+              }
+            ],
+            "options": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 32
+              },
+              "end": {
+                "row": 1,
+                "col": 49
+              }
+            }
+          }
+        ],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 50
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a INT, KEY count (a))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          },
+          {
+            "kind": "index",
+            "name": "count",
+            "parts": [
+              {
+                "column": "a",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 34
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 35
+                  }
+                }
+              }
+            ],
+            "options": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 23
+              },
+              "end": {
+                "row": 1,
+                "col": 36
+              }
+            }
+          }
+        ],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 37
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a INT, SPATIAL now (a))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          },
+          {
+            "kind": "spatial",
+            "name": "now",
+            "parts": [
+              {
+                "column": "a",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 36
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 37
+                  }
+                }
+              }
+            ],
+            "options": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 23
+              },
+              "end": {
+                "row": 1,
+                "col": 38
+              }
+            }
+          }
+        ],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 39
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a INT, FOREIGN KEY max (a) REFERENCES u(a))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          },
+          {
+            "kind": "foreignKey",
+            "name": "max",
+            "parts": [
+              {
+                "column": "a",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 40
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 41
+                  }
+                }
+              }
+            ],
+            "references": {
+              "table": [
+                "u"
+              ],
+              "columns": [
+                "a"
+              ],
+              "actions": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 43
+                },
+                "end": {
+                  "row": 1,
+                  "col": 58
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 23
+              },
+              "end": {
+                "row": 1,
+                "col": 58
+              }
+            }
+          }
+        ],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 59
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a INT, KEY `count`(a))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          },
+          {
+            "kind": "index",
+            "name": "count",
+            "parts": [
+              {
+                "column": "a",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 35
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 36
+                  }
+                }
+              }
+            ],
+            "options": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 23
+              },
+              "end": {
+                "row": 1,
+                "col": 37
+              }
+            }
+          }
+        ],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 38
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a INT, CONSTRAINT count CHECK (a > 0))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          },
+          {
+            "kind": "check",
+            "expr": {
+              "kind": "binary",
+              "op": ">",
+              "left": {
+                "kind": "name",
+                "parts": [
+                  "a"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 47
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 48
+                  }
+                }
+              },
+              "right": {
+                "kind": "number",
+                "raw": "0",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 51
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 52
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 47
+                },
+                "end": {
+                  "row": 1,
+                  "col": 52
+                }
+              }
+            },
+            "constraint": "count",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 23
+              },
+              "end": {
+                "row": 1,
+                "col": 53
+              }
+            }
+          }
+        ],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 54
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE max (a INT PRIMARY KEY, b INT, FOREIGN KEY (b) REFERENCES max (a))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "max"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 20
+                },
+                "end": {
+                  "row": 1,
+                  "col": 23
+                }
+              }
+            },
+            "attributes": [
+              {
+                "kind": "primaryKey",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 24
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 35
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 18
+              },
+              "end": {
+                "row": 1,
+                "col": 35
+              }
+            }
+          },
+          {
+            "kind": "column",
+            "name": "b",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 39
+                },
+                "end": {
+                  "row": 1,
+                  "col": 42
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 37
+              },
+              "end": {
+                "row": 1,
+                "col": 42
+              }
+            }
+          },
+          {
+            "kind": "foreignKey",
+            "parts": [
+              {
+                "column": "b",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 57
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 58
+                  }
+                }
+              }
+            ],
+            "references": {
+              "table": [
+                "max"
+              ],
+              "columns": [
+                "a"
+              ],
+              "actions": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 60
+                },
+                "end": {
+                  "row": 1,
+                  "col": 78
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 44
+              },
+              "end": {
+                "row": 1,
+                "col": 78
+              }
+            }
+          }
+        ],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 79
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a INT REFERENCES count (a))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "references": {
+              "table": [
+                "count"
+              ],
+              "columns": [
+                "a"
+              ],
+              "actions": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 22
+                },
+                "end": {
+                  "row": 1,
+                  "col": 42
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 42
+              }
+            }
+          }
+        ],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 43
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a INT, FOREIGN KEY (a) REFERENCES db.max(a))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          },
+          {
+            "kind": "foreignKey",
+            "parts": [
+              {
+                "column": "a",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 36
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 37
+                  }
+                }
+              }
+            ],
+            "references": {
+              "table": [
+                "db",
+                "max"
+              ],
+              "columns": [
+                "a"
+              ],
+              "actions": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 39
+                },
+                "end": {
+                  "row": 1,
+                  "col": 59
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 23
+              },
+              "end": {
+                "row": 1,
+                "col": 59
+              }
+            }
+          }
+        ],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 60
           }
         }
       }
@@ -128010,6 +130561,2023 @@
     ]
   },
   {
+    "source": "SELECT * FROM select.t",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "star",
+                "parts": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "table",
+              "name": [
+                "select",
+                "t"
+              ],
+              "hints": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 22
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 22
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 22
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT * FROM SELECT.T",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "star",
+                "parts": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "table",
+              "name": [
+                "SELECT",
+                "T"
+              ],
+              "hints": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 22
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 22
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 22
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT select.a FROM t",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "name",
+                "parts": [
+                  "select",
+                  "a"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 15
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "table",
+              "name": [
+                "t"
+              ],
+              "hints": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 21
+                },
+                "end": {
+                  "row": 1,
+                  "col": 22
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 22
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 22
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT select.t.a FROM t",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "name",
+                "parts": [
+                  "select",
+                  "t",
+                  "a"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 17
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 17
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "table",
+              "name": [
+                "t"
+              ],
+              "hints": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 23
+                },
+                "end": {
+                  "row": 1,
+                  "col": 24
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 24
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 24
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT 1 FROM t WHERE select.a = 1",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "table",
+              "name": [
+                "t"
+              ],
+              "hints": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            }
+          ],
+          "where": {
+            "kind": "binary",
+            "op": "=",
+            "left": {
+              "kind": "name",
+              "parts": [
+                "select",
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 22
+                },
+                "end": {
+                  "row": 1,
+                  "col": 30
+                }
+              }
+            },
+            "right": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 33
+                },
+                "end": {
+                  "row": 1,
+                  "col": 34
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 22
+              },
+              "end": {
+                "row": 1,
+                "col": 34
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 34
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 34
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT * FROM t JOIN u ON select.a = u.a",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "star",
+                "parts": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "join",
+              "type": "inner",
+              "left": {
+                "kind": "table",
+                "name": [
+                  "t"
+                ],
+                "hints": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 14
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 15
+                  }
+                }
+              },
+              "right": {
+                "kind": "table",
+                "name": [
+                  "u"
+                ],
+                "hints": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 21
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 22
+                  }
+                }
+              },
+              "on": {
+                "kind": "binary",
+                "op": "=",
+                "left": {
+                  "kind": "name",
+                  "parts": [
+                    "select",
+                    "a"
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 26
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 34
+                    }
+                  }
+                },
+                "right": {
+                  "kind": "name",
+                  "parts": [
+                    "u",
+                    "a"
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 37
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 40
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 26
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 40
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 40
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 40
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 40
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT interval.a FROM t",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "name",
+                "parts": [
+                  "interval",
+                  "a"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 17
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 17
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "table",
+              "name": [
+                "t"
+              ],
+              "hints": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 23
+                },
+                "end": {
+                  "row": 1,
+                  "col": 24
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 24
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 24
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT database.t.a FROM t",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "name",
+                "parts": [
+                  "database",
+                  "t",
+                  "a"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 19
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 19
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "table",
+              "name": [
+                "t"
+              ],
+              "hints": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 25
+                },
+                "end": {
+                  "row": 1,
+                  "col": 26
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 26
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 26
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT 1 AS v FROM DUAL.x",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "alias": {
+                "name": "v",
+                "as": true
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 13
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "table",
+              "name": [
+                "DUAL",
+                "x"
+              ],
+              "hints": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 19
+                },
+                "end": {
+                  "row": 1,
+                  "col": 25
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 25
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 25
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT * FROM select.1t",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "star",
+                "parts": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "table",
+              "name": [
+                "select",
+                "1t"
+              ],
+              "hints": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 23
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 23
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 23
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "WITH count (a) AS (SELECT 1) SELECT * FROM count",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "star",
+                "parts": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 36
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 37
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 36
+                },
+                "end": {
+                  "row": 1,
+                  "col": 37
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "table",
+              "name": [
+                "count"
+              ],
+              "hints": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 43
+                },
+                "end": {
+                  "row": 1,
+                  "col": 48
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 29
+            },
+            "end": {
+              "row": 1,
+              "col": 48
+            }
+          }
+        },
+        "locking": [],
+        "with": {
+          "ctes": [
+            {
+              "name": "count",
+              "columns": [
+                "a"
+              ],
+              "query": {
+                "kind": "query",
+                "body": {
+                  "kind": "select",
+                  "options": [],
+                  "items": [
+                    {
+                      "expr": {
+                        "kind": "number",
+                        "raw": "1",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 26
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 27
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 26
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 27
+                        }
+                      }
+                    }
+                  ],
+                  "windows": [],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 19
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 27
+                    }
+                  }
+                },
+                "locking": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 19
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 27
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 5
+                },
+                "end": {
+                  "row": 1,
+                  "col": 28
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 28
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 48
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "WITH `count`(a) AS (SELECT 1) SELECT * FROM `count`",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "star",
+                "parts": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 37
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 38
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 37
+                },
+                "end": {
+                  "row": 1,
+                  "col": 38
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "table",
+              "name": [
+                "count"
+              ],
+              "hints": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 44
+                },
+                "end": {
+                  "row": 1,
+                  "col": 51
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 30
+            },
+            "end": {
+              "row": 1,
+              "col": 51
+            }
+          }
+        },
+        "locking": [],
+        "with": {
+          "ctes": [
+            {
+              "name": "count",
+              "columns": [
+                "a"
+              ],
+              "query": {
+                "kind": "query",
+                "body": {
+                  "kind": "select",
+                  "options": [],
+                  "items": [
+                    {
+                      "expr": {
+                        "kind": "number",
+                        "raw": "1",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 27
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 28
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 27
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 28
+                        }
+                      }
+                    }
+                  ],
+                  "windows": [],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 20
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 28
+                    }
+                  }
+                },
+                "locking": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 20
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 28
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 5
+                },
+                "end": {
+                  "row": 1,
+                  "col": 29
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 29
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 51
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "WITH count AS (SELECT 1) SELECT * FROM count",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "star",
+                "parts": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 32
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 33
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 32
+                },
+                "end": {
+                  "row": 1,
+                  "col": 33
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "table",
+              "name": [
+                "count"
+              ],
+              "hints": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 39
+                },
+                "end": {
+                  "row": 1,
+                  "col": 44
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 25
+            },
+            "end": {
+              "row": 1,
+              "col": 44
+            }
+          }
+        },
+        "locking": [],
+        "with": {
+          "ctes": [
+            {
+              "name": "count",
+              "query": {
+                "kind": "query",
+                "body": {
+                  "kind": "select",
+                  "options": [],
+                  "items": [
+                    {
+                      "expr": {
+                        "kind": "number",
+                        "raw": "1",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 22
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 23
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 22
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 23
+                        }
+                      }
+                    }
+                  ],
+                  "windows": [],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 15
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 23
+                    }
+                  }
+                },
+                "locking": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 15
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 23
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 5
+                },
+                "end": {
+                  "row": 1,
+                  "col": 24
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 24
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 44
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT * FROM (SELECT 1) AS max (x)",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "star",
+                "parts": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "derived",
+              "query": {
+                "kind": "query",
+                "body": {
+                  "kind": "select",
+                  "options": [],
+                  "items": [
+                    {
+                      "expr": {
+                        "kind": "number",
+                        "raw": "1",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 22
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 23
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 22
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 23
+                        }
+                      }
+                    }
+                  ],
+                  "windows": [],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 15
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 23
+                    }
+                  }
+                },
+                "locking": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 15
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 23
+                  }
+                }
+              },
+              "alias": {
+                "name": "max",
+                "as": true
+              },
+              "columns": [
+                "x"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 35
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 35
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 35
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT * FROM (SELECT 1) max (x)",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "star",
+                "parts": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "derived",
+              "query": {
+                "kind": "query",
+                "body": {
+                  "kind": "select",
+                  "options": [],
+                  "items": [
+                    {
+                      "expr": {
+                        "kind": "number",
+                        "raw": "1",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 22
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 23
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 22
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 23
+                        }
+                      }
+                    }
+                  ],
+                  "windows": [],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 15
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 23
+                    }
+                  }
+                },
+                "locking": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 15
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 23
+                  }
+                }
+              },
+              "alias": {
+                "name": "max"
+              },
+              "columns": [
+                "x"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 32
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 32
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 32
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT * FROM (SELECT 1) AS `max`(x)",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "star",
+                "parts": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "derived",
+              "query": {
+                "kind": "query",
+                "body": {
+                  "kind": "select",
+                  "options": [],
+                  "items": [
+                    {
+                      "expr": {
+                        "kind": "number",
+                        "raw": "1",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 22
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 23
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 22
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 23
+                        }
+                      }
+                    }
+                  ],
+                  "windows": [],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 15
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 23
+                    }
+                  }
+                },
+                "locking": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 15
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 23
+                  }
+                }
+              },
+              "alias": {
+                "name": "max",
+                "as": true
+              },
+              "columns": [
+                "x"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 36
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 36
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 36
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT * FROM (SELECT 1) AS max",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "star",
+                "parts": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "derived",
+              "query": {
+                "kind": "query",
+                "body": {
+                  "kind": "select",
+                  "options": [],
+                  "items": [
+                    {
+                      "expr": {
+                        "kind": "number",
+                        "raw": "1",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 22
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 23
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 22
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 23
+                        }
+                      }
+                    }
+                  ],
+                  "windows": [],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 15
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 23
+                    }
+                  }
+                },
+                "locking": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 15
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 23
+                  }
+                }
+              },
+              "alias": {
+                "name": "max",
+                "as": true
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 31
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 31
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 31
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "SELECT `users`.`id`, `users`.`email`, COUNT(`orders`.`id`) AS `order_count`, SUM(`orders`.`total`) AS `spent` FROM `users` LEFT JOIN `orders` ON `orders`.`user_id` = `users`.`id` AND `orders`.`status` <> 'cancelled' WHERE `users`.`created_at` >= '2024-01-01' GROUP BY `users`.`id`, `users`.`email` HAVING COUNT(`orders`.`id`) > 2 ORDER BY `spent` DESC LIMIT 20 OFFSET 40",
     "ast": [
       {
@@ -164919,6 +169487,377 @@
     ]
   },
   {
+    "source": "INSERT INTO select.t VALUES (1)",
+    "ast": [
+      {
+        "kind": "insert",
+        "options": [],
+        "table": [
+          "select",
+          "t"
+        ],
+        "into": true,
+        "source": {
+          "kind": "insertValues",
+          "keyword": "values",
+          "rows": [
+            {
+              "items": [
+                {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 29
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 30
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 28
+                },
+                "end": {
+                  "row": 1,
+                  "col": 31
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 21
+            },
+            "end": {
+              "row": 1,
+              "col": 31
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 31
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "WITH max (x) AS (SELECT 1) UPDATE t SET a = 1",
+    "ast": [
+      {
+        "kind": "update",
+        "options": [],
+        "tables": [
+          {
+            "kind": "table",
+            "name": [
+              "t"
+            ],
+            "hints": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 34
+              },
+              "end": {
+                "row": 1,
+                "col": 35
+              }
+            }
+          }
+        ],
+        "set": [
+          {
+            "column": [
+              "a"
+            ],
+            "value": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 44
+                },
+                "end": {
+                  "row": 1,
+                  "col": 45
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 40
+              },
+              "end": {
+                "row": 1,
+                "col": 45
+              }
+            }
+          }
+        ],
+        "with": {
+          "ctes": [
+            {
+              "name": "max",
+              "columns": [
+                "x"
+              ],
+              "query": {
+                "kind": "query",
+                "body": {
+                  "kind": "select",
+                  "options": [],
+                  "items": [
+                    {
+                      "expr": {
+                        "kind": "number",
+                        "raw": "1",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 24
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 25
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 24
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 25
+                        }
+                      }
+                    }
+                  ],
+                  "windows": [],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 17
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 25
+                    }
+                  }
+                },
+                "locking": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 17
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 25
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 5
+                },
+                "end": {
+                  "row": 1,
+                  "col": 26
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 26
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 45
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "UPDATE t, (SELECT 1) AS max (x) SET t.a = 1",
+    "ast": [
+      {
+        "kind": "update",
+        "options": [],
+        "tables": [
+          {
+            "kind": "table",
+            "name": [
+              "t"
+            ],
+            "hints": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          },
+          {
+            "kind": "derived",
+            "query": {
+              "kind": "query",
+              "body": {
+                "kind": "select",
+                "options": [],
+                "items": [
+                  {
+                    "expr": {
+                      "kind": "number",
+                      "raw": "1",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 18
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 19
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 18
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 19
+                      }
+                    }
+                  }
+                ],
+                "windows": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 11
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 19
+                  }
+                }
+              },
+              "locking": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 11
+                },
+                "end": {
+                  "row": 1,
+                  "col": 19
+                }
+              }
+            },
+            "alias": {
+              "name": "max",
+              "as": true
+            },
+            "columns": [
+              "x"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 31
+              }
+            }
+          }
+        ],
+        "set": [
+          {
+            "column": [
+              "t",
+              "a"
+            ],
+            "value": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 42
+                },
+                "end": {
+                  "row": 1,
+                  "col": 43
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 36
+              },
+              "end": {
+                "row": 1,
+                "col": 43
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 43
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "INSERT INTO `users` (`id`, `email`, `name`, `created_at`) VALUES (1, 'a@example.com', 'Ann', '2024-01-01 00:00:00'), (2, 'b@example.com', 'Bob', '2024-01-02 00:00:00') AS `new` ON DUPLICATE KEY UPDATE `email` = `new`.`email`, `name` = `new`.`name`",
     "ast": [
       {
@@ -175231,7 +180170,9 @@
             },
             "value": {
               "kind": "sysVar",
-              "name": "CHARACTER_SET_CLIENT",
+              "name": [
+                "CHARACTER_SET_CLIENT"
+              ],
               "span": {
                 "start": {
                   "row": 1,
@@ -175292,7 +180233,9 @@
             },
             "value": {
               "kind": "sysVar",
-              "name": "UNIQUE_CHECKS",
+              "name": [
+                "UNIQUE_CHECKS"
+              ],
               "span": {
                 "start": {
                   "row": 1,
@@ -191154,6 +196097,342 @@
     ]
   },
   {
+    "source": "SHOW COLUMNS FROM select.t",
+    "ast": [
+      {
+        "kind": "show",
+        "show": "columns",
+        "table": {
+          "keyword": "from",
+          "name": [
+            "select",
+            "t"
+          ]
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 26
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET character.x = 1",
+    "ast": [
+      {
+        "kind": "set",
+        "items": [
+          {
+            "kind": "setVariable",
+            "target": {
+              "kind": "systemVariable",
+              "name": [
+                "character",
+                "x"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 4
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            },
+            "value": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 19
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 4
+              },
+              "end": {
+                "row": 1,
+                "col": 19
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 19
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET persist.x = 1",
+    "ast": [
+      {
+        "kind": "set",
+        "items": [
+          {
+            "kind": "setVariable",
+            "target": {
+              "kind": "systemVariable",
+              "name": [
+                "persist",
+                "x"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 4
+                },
+                "end": {
+                  "row": 1,
+                  "col": 13
+                }
+              }
+            },
+            "value": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 16
+                },
+                "end": {
+                  "row": 1,
+                  "col": 17
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 4
+              },
+              "end": {
+                "row": 1,
+                "col": 17
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 17
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "EXPLAIN WITH count (a) AS (SELECT 1) SELECT * FROM count",
+    "ast": [
+      {
+        "kind": "explain",
+        "keyword": "explain",
+        "target": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "options": [],
+            "items": [
+              {
+                "expr": {
+                  "kind": "star",
+                  "parts": [],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 44
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 45
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 44
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 45
+                  }
+                }
+              }
+            ],
+            "windows": [],
+            "from": [
+              {
+                "kind": "table",
+                "name": [
+                  "count"
+                ],
+                "hints": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 51
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 56
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 37
+              },
+              "end": {
+                "row": 1,
+                "col": 56
+              }
+            }
+          },
+          "locking": [],
+          "with": {
+            "ctes": [
+              {
+                "name": "count",
+                "columns": [
+                  "a"
+                ],
+                "query": {
+                  "kind": "query",
+                  "body": {
+                    "kind": "select",
+                    "options": [],
+                    "items": [
+                      {
+                        "expr": {
+                          "kind": "number",
+                          "raw": "1",
+                          "span": {
+                            "start": {
+                              "row": 1,
+                              "col": 34
+                            },
+                            "end": {
+                              "row": 1,
+                              "col": 35
+                            }
+                          }
+                        },
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 34
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 35
+                          }
+                        }
+                      }
+                    ],
+                    "windows": [],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 27
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 35
+                      }
+                    }
+                  },
+                  "locking": [],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 27
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 35
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 13
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 36
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 8
+              },
+              "end": {
+                "row": 1,
+                "col": 36
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 8
+            },
+            "end": {
+              "row": 1,
+              "col": 56
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 56
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "SET @OLD_CHARACTER_SET_CLIENT = @@CHARACTER_SET_CLIENT, @OLD_CHARACTER_SET_RESULTS = @@CHARACTER_SET_RESULTS, NAMES utf8mb4",
     "ast": [
       {
@@ -191177,7 +196456,9 @@
             },
             "value": {
               "kind": "sysVar",
-              "name": "CHARACTER_SET_CLIENT",
+              "name": [
+                "CHARACTER_SET_CLIENT"
+              ],
               "span": {
                 "start": {
                   "row": 1,
@@ -191218,7 +196499,9 @@
             },
             "value": {
               "kind": "sysVar",
-              "name": "CHARACTER_SET_RESULTS",
+              "name": [
+                "CHARACTER_SET_RESULTS"
+              ],
               "span": {
                 "start": {
                   "row": 1,
