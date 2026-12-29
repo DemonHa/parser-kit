@@ -6,9 +6,11 @@
 // The parser accepts a text exactly when either server's grammar takes it
 // (8.4 or 8.0): what MySQL refuses after parsing (an unknown table, two INTO
 // clauses, ALL with DISTINCT) parses. Query spellings are kept as written
-// (INNER, CROSS, OUTER, AS, KEY in hints, UNION DISTINCT, LIMIT's comma form),
-// since the digest keeps them; only DISTINCTROW (as DISTINCT) and SOME (as
-// ANY) fold, as the digest folds them. Chains (set operations, joins, lists)
+// (INNER, CROSS, OUTER, AS, KEY in hints, UNION DISTINCT, LIMIT's comma form,
+// FIELDS or COLUMNS after INTO OUTFILE), since the digest keeps them; only the
+// words MySQL's lexer reads as one token fold, as the digest folds them:
+// DISTINCTROW as DISTINCT, SOME as ANY, JSON_TABLE's FIELDS as COLUMNS, and
+// INTO OUTFILE's CHARSET and CHAR SET as CHARACTER SET. Chains (set operations, joins, lists)
 // are loops, joins waiting for their ON on an explicit stack; parentheses and
 // subqueries recurse.
 
@@ -553,7 +555,7 @@ export const queryRules = (base: QueryBase): QueryRules => {
     expectWord(ctx, "into");
     if (eatWord(ctx, "outfile")) {
       const node: Omit<Extract<Into, { kind: "outfile" }>, "span"> = { kind: "outfile", file: readPlainString(ctx) };
-      if (word(ctx.peek(), "character") && word(ctx.peekAhead(1), "set")) {
+      if (word(ctx.peek(), "character", "char") && word(ctx.peekAhead(1), "set")) {
         ctx.next();
         ctx.next();
         node.charset = readCharsetName(ctx);

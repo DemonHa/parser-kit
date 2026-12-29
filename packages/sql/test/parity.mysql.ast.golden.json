@@ -61587,6 +61587,104 @@
     ]
   },
   {
+    "source": "SELECT a INTO OUTFILE '/tmp/f' CHAR SET utf8mb4 FROM t",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "name",
+                "parts": [
+                  "a"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "into": {
+            "kind": "outfile",
+            "file": "/tmp/f",
+            "charset": "utf8mb4",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 9
+              },
+              "end": {
+                "row": 1,
+                "col": 47
+              }
+            }
+          },
+          "from": [
+            {
+              "kind": "table",
+              "name": [
+                "t"
+              ],
+              "hints": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 53
+                },
+                "end": {
+                  "row": 1,
+                  "col": 54
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 54
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 54
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "SELECT a INTO OUTFILE '/tmp/f' FIELDS TERMINATED BY ',' OPTIONALLY ENCLOSED BY '\"' ESCAPED BY '\\\\' LINES STARTING BY '>' TERMINATED BY '\\n' FROM t",
     "ast": [
       {

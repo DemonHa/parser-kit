@@ -86,8 +86,11 @@ internals and grammar-authoring gotchas.
     types, built by `grammar.ts`; its expression rules take subqueries and
     window calls from here. Query spellings are kept as written (INNER and
     CROSS, OUTER, AS, KEY and INDEX in hints, UNION DISTINCT, LIMIT's comma),
-    so the printer gives them back; only DISTINCTROW (as DISTINCT) and SOME (as
-    ANY) fold, as the server's digest folds them. A statement that
+    and FIELDS or COLUMNS after INTO OUTFILE, so the printer gives them back;
+    only the words MySQL's lexer reads as one token fold, as the server's
+    digest folds them: DISTINCTROW as DISTINCT, SOME as ANY, JSON_TABLE's
+    FIELDS as COLUMNS, and INTO OUTFILE's CHARSET and CHAR SET as CHARACTER
+    SET. A statement that
     starts with a query word or `(` is a query; CREATE TABLE takes one after
     its definition (`… [IGNORE|REPLACE] [AS] query`). Its readers that nest
     (joins, set operations) loop rather than recurse, and a subquery calls
@@ -103,7 +106,7 @@ internals and grammar-authoring gotchas.
     the layer ladder its parentheses (and the test generator) follow;
     `tables.ts` is the CREATE family, through the shared registry, in the
     spellings SHOW CREATE TABLE uses; `select.ts` the query family, which
-    prints a query's spellings as written and parenthesises set operations
+    prints a query's spellings as written (less the folds above) and parenthesises set operations
     only where their grouping needs it; `names.ts` quotes names.
 
   `test/mysql/` holds its tests: `lexer.test.ts`, `lexer-cases.ts` and

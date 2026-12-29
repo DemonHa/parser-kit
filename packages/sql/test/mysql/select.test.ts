@@ -515,4 +515,11 @@ describe("the forms review probed: FROM, INTO, JSON_TABLE, windows and locking",
       distinct: true,
     });
   });
+
+  it("reads INTO OUTFILE's character set in each spelling", () => {
+    // oracle: into: OUTFILE with CHAR SET
+    expect(tree("SELECT a INTO OUTFILE '/tmp/f' CHAR SET utf8mb4 FROM t").body.into.charset).toBe("utf8mb4");
+    // oracle: into: OUTFILE with CHARSET
+    expect(tree("SELECT a INTO OUTFILE '/tmp/f' CHARSET utf8mb4 FROM t").body.into.charset).toBe("utf8mb4");
+  });
 });

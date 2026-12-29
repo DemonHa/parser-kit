@@ -46020,6 +46020,25 @@
   },
   {
     "kind": "stmt",
+    "sql": "SELECT a INTO OUTFILE '/tmp/f' CHAR SET utf8mb4 FROM t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT `a` INTO OUTFILE ? CHARACTER SET `utf8mb4` FROM `t`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT `a` INTO OUTFILE ? CHARACTER SET `utf8mb4` FROM `t`"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "SELECT a INTO OUTFILE '/tmp/f' CHARACTER SET select FROM t",
     "modes": [
       "DEFAULT"

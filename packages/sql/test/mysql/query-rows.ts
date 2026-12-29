@@ -144,6 +144,7 @@ export const QUERY_ROWS: StmtRow[] = [
   ok("SELECT a FROM t INTO OUTFILE '/tmp/f'", "into: OUTFILE at the end"),
   ok("SELECT a INTO OUTFILE '/tmp/f' CHARACTER SET utf8mb4 FROM t", "into: OUTFILE with a character set"),
   ok("SELECT a INTO OUTFILE '/tmp/f' CHARSET utf8mb4 FROM t", "into: OUTFILE with CHARSET"),
+  ok("SELECT a INTO OUTFILE '/tmp/f' CHAR SET utf8mb4 FROM t", "into: OUTFILE with CHAR SET"),
   no("SELECT a INTO OUTFILE '/tmp/f' CHARACTER SET select FROM t", "into: OUTFILE with a reserved character set"),
   ok(
     "SELECT a INTO OUTFILE '/tmp/f' FIELDS TERMINATED BY ',' OPTIONALLY ENCLOSED BY '\"' ESCAPED BY '\\\\' LINES STARTING BY '>' TERMINATED BY '\\n' FROM t",
