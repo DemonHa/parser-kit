@@ -290,12 +290,13 @@ const slice = (text: string, span: { start: { row: number; col: number }; end: {
 };
 
 /**
- * Whether a tree holds a form only SQL Server 2019 reads this way: a TRIM with
- * no side whose argument starts with a column or a call spelled LEADING,
- * TRAILING or BOTH (2022 reads the word as the side, or refuses the text). The
- * printer brackets such a column, which 2022 then reads too.
+ * Whether a tree, parsed from `text`, holds a form only SQL Server 2019 reads
+ * this way: a TRIM with no side whose argument starts with a bare column or a
+ * call spelled LEADING, TRAILING or BOTH (2022 reads the word as the side, or
+ * refuses the text). A bracketed or quoted name (`[LEADING]`) reads alike on
+ * both. The printer brackets such a column, which 2022 then reads too.
  */
-const only2019 = (tree: unknown): boolean =>
+const only2019 = (tree: unknown, text: string): boolean =>
   nodesOf(tree).some((node) => {
     const n = node as unknown as Expr;
     if (n.kind !== "trim" || n.side !== undefined) return false;
@@ -303,8 +304,9 @@ const only2019 = (tree: unknown): boolean =>
     while (first.kind === "binary" || first.kind === "atTimeZone" || first.kind === "collate") {
       first = first.kind === "binary" ? first.left : first.operand;
     }
+    const bare = first.kind === "call" || (first.kind === "name" && !/^["[]/.test(slice(text, first.span)));
     const word = first.kind === "name" ? first.parts : first.kind === "call" ? first.name : [];
-    return word.length === 1 && /^(leading|trailing|both)$/i.test(word[0]!);
+    return bare && word.length === 1 && /^(leading|trailing|both)$/i.test(word[0]!);
   });
 
 /** How many generated expressions and conditions each server evaluates per mode. */
@@ -467,7 +469,7 @@ describe.skipIf(!enabled)("the SQL Server oracle", () => {
           ] as const) {
             for (const text of sources) {
               const tree = (isExpr ? grammar.expression : grammar.condition).parse(text);
-              if (!evaluable(tree) || (server === "v2019" ? only2022(tree) : only2019(tree))) continue;
+              if (!evaluable(tree) || (server === "v2019" ? only2022(tree) : only2019(tree, text))) continue;
               const printed = printer.expr(tree);
               await compare(
                 `source, ${mode}`,
@@ -508,25 +510,27 @@ describe.skipIf(!enabled)("the SQL Server oracle", () => {
       for (const mode of ["DEFAULT", "QUOTED_IDENTIFIER_OFF"] as const) {
         const grammar = createSqlserverGrammar(mode === "DEFAULT" ? [] : [mode]);
         const on = mode === "DEFAULT";
-        // [source, printed, its tree]: a source is asked only of the servers that read it as the tree does.
-        const pairs: [string, string, unknown][] = [
-          ...[...SCALARS, ...(on ? ON_ONLY.scalars : [])].map((text): [string, string, unknown] => {
+        // [source, printed, its tree, the text it was parsed from]: a source is asked only of the
+        // servers that read it as the tree does.
+        type Pair = [string, string, unknown, string];
+        const pairs: Pair[] = [
+          ...[...SCALARS, ...(on ? ON_ONLY.scalars : [])].map((text): Pair => {
             const tree = grammar.expression.parse(text);
-            return [wrap("expr", text), wrap("expr", printer.expr(tree)), tree];
+            return [wrap("expr", text), wrap("expr", printer.expr(tree)), tree, text];
           }),
-          ...CONDITIONS.map((text): [string, string, unknown] => {
+          ...CONDITIONS.map((text): Pair => {
             const tree = grammar.condition.parse(text);
-            return [wrap("cond", text), wrap("cond", printer.expr(tree)), tree];
+            return [wrap("cond", text), wrap("cond", printer.expr(tree)), tree, text];
           }),
-          ...[...STATEMENTS, ...(on ? ON_ONLY.statements : [])].map((text): [string, string, unknown] => {
+          ...[...STATEMENTS, ...(on ? ON_ONLY.statements : [])].map((text): Pair => {
             const tree = grammar.statements.parse(text);
-            return [text, printer.statements(tree), tree];
+            return [text, printer.statements(tree), tree, text];
           }),
         ];
         for (const [i, session] of sessions.entries()) {
           expect(await session.batch(`SET QUOTED_IDENTIFIER ${on ? "ON" : "OFF"}`)).toEqual([]);
-          for (const [source, printed, tree] of pairs) {
-            if (i === 0 ? only2019(tree) : only2022(tree)) continue;
+          for (const [source, printed, tree, text] of pairs) {
+            if (i === 0 ? only2019(tree, text) : only2022(tree)) continue;
             compared++;
             const before = statusOf(await session.batch(source));
             const after = statusOf(await session.batch(printed));
