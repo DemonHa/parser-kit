@@ -11,7 +11,7 @@ import {
   type Token,
   type TokenStream,
 } from "@parser-kit/core";
-import { reportComments as report, withoutComments } from "../shared/lexer/comments";
+import { reportComments as report, skipBlockComment, withoutComments } from "../shared/lexer/comments";
 import { type QuotedForm, readQuotedBody } from "../shared/lexer/quoted";
 
 // The PostgreSQL lexer, the counterpart to js-lite's: it exercises the
@@ -502,30 +502,6 @@ const quotedIdentifierReader: Reader<SqlTokenType> = readers.custom("qident", {
   display: "a quoted identifier",
   read: (stream) => readIdentifierBody(stream, stream.position()),
 });
-
-// Skip a `/* … */` body with the cursor just past its opener, nesting as PG's
-// does; false when the input ends first, with the cursor at the end.
-const skipBlockComment = (stream: InputStream, onChar?: (text: string) => void): boolean => {
-  let depth = 1;
-  for (;;) {
-    // Peek first: `next()` at the end of input still advances the position.
-    const char = stream.peek();
-    if (char === "") return false;
-    stream.next();
-    if (char === "*" && stream.peek() === "/") {
-      stream.next();
-      depth -= 1;
-      if (depth === 0) return true;
-      onChar?.("*/");
-    } else if (char === "/" && stream.peek() === "*") {
-      stream.next();
-      depth += 1;
-      onChar?.("/*");
-    } else {
-      onChar?.(char);
-    }
-  }
-};
 
 // `/* … */`, nested. Unlike core's `blockComment` it croaks when the input
 // ends inside one, as PG does.
