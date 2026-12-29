@@ -146,8 +146,9 @@ export interface OptimizeVariable {
  * (`recompile`, `hash group`, `maxdop`, `optimize for`, `use hint`, `table
  * hint`). The fields hold its arguments: `value` a number (`MAXDOP 1`, `FAST
  * n`), a number or string after `=` (`MAX_GRANT_PERCENT = 10`, `LABEL = 'x'`)
- * or USE PLAN's string; `variables` OPTIMIZE FOR's list (absent for OPTIMIZE FOR
- * UNKNOWN); `names` USE HINT's strings; `object` and `hints` TABLE HINT's.
+ * or USE PLAN's string; `variables` OPTIMIZE FOR's list (always present on
+ * `optimize for`; OPTIMIZE FOR UNKNOWN is its own hint, `optimize for unknown`,
+ * with no fields); `names` USE HINT's strings; `object` and `hints` TABLE HINT's.
  */
 export interface QueryHint {
   hint: string;
