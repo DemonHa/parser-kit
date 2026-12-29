@@ -12,6 +12,7 @@ import { createMysqlPrinter } from "../../src/mysql/print";
 import { parityAst, parityDiagnostics, serialise } from "../harness/parity";
 import { type Case, familyGolden, idempotent, parsesBack, printedCoverage, WIDTHS } from "../harness/round-trip";
 import { mysqlExpressions, mysqlStatements } from "../mysql-adapter";
+import { ACCOUNTS, MALFORMED_ACCOUNTS } from "./accounts-corpus";
 import { DDL, MALFORMED_DDL } from "./ddl-corpus";
 import { DML, MALFORMED_DML } from "./dml-corpus";
 import { EXPRESSIONS, MALFORMED, MODE_SETS, type ModeSetName, PRINTER_CASES } from "./expression-corpus";
@@ -120,7 +121,7 @@ describe("the MySQL expression printer, default mode", () => {
     await expect(familyGolden(d, pinned)).toMatchFileSnapshot("../stringify.mysql.expr.golden.sql");
   });
 
-  // The expressions' entries, then the statements' (tables, queries, DML, session, DDL): one test per golden file.
+  // The expressions' entries, then the statements' (tables, queries, DML, session, DDL, accounts): one test per golden file.
   it("pins every AST, spans included", async () => {
     const expressions = parityAst(d, EXPRESSIONS.default);
     const statements = parityAst(mysqlStatements([]), STATEMENTS.default);
@@ -128,6 +129,7 @@ describe("the MySQL expression printer, default mode", () => {
     const dml = parityAst(mysqlStatements([]), DML.default);
     const session = parityAst(mysqlStatements([]), SESSION.default);
     const ddl = parityAst(mysqlStatements([]), DDL.default);
+    const accounts = parityAst(mysqlStatements([]), ACCOUNTS.default);
     expect([
       ...expressions.failures,
       ...statements.failures,
@@ -135,6 +137,7 @@ describe("the MySQL expression printer, default mode", () => {
       ...dml.failures,
       ...session.failures,
       ...ddl.failures,
+      ...accounts.failures,
     ]).toEqual([]);
     const text = serialise([
       ...JSON.parse(expressions.text),
@@ -143,6 +146,7 @@ describe("the MySQL expression printer, default mode", () => {
       ...JSON.parse(dml.text),
       ...JSON.parse(session.text),
       ...JSON.parse(ddl.text),
+      ...JSON.parse(accounts.text),
     ]);
     await expect(text).toMatchFileSnapshot("../parity.mysql.ast.golden.json");
   });
@@ -154,6 +158,7 @@ describe("the MySQL expression printer, default mode", () => {
     const dml = parityDiagnostics(mysqlStatements([]), MALFORMED_DML);
     const session = parityDiagnostics(mysqlStatements([]), MALFORMED_SESSION);
     const ddl = parityDiagnostics(mysqlStatements([]), MALFORMED_DDL);
+    const accounts = parityDiagnostics(mysqlStatements([]), MALFORMED_ACCOUNTS);
     expect([
       ...expressions.failures,
       ...statements.failures,
@@ -161,6 +166,7 @@ describe("the MySQL expression printer, default mode", () => {
       ...dml.failures,
       ...session.failures,
       ...ddl.failures,
+      ...accounts.failures,
     ]).toEqual([]);
     const text = serialise([
       ...JSON.parse(expressions.text),
@@ -169,6 +175,7 @@ describe("the MySQL expression printer, default mode", () => {
       ...JSON.parse(dml.text),
       ...JSON.parse(session.text),
       ...JSON.parse(ddl.text),
+      ...JSON.parse(accounts.text),
     ]);
     await expect(text).toMatchFileSnapshot("../parity.mysql.diagnostics.golden.json");
   });

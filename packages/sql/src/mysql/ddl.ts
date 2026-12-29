@@ -22,6 +22,7 @@
 // ends the list.
 
 import type { Span } from "@parser-kit/core";
+import { type RawBody, readRawBody } from "./body";
 import { type Query, readPlainString, tableBeforeParen as tableBefore } from "./select";
 import {
   type ColumnDef,
@@ -82,7 +83,8 @@ export type DdlStmt =
   | CreateDatabase
   | AlterDatabase
   | CreateView
-  | AlterView;
+  | AlterView
+  | CreateTrigger;
 
 /** `ALTER TABLE name [items] [PARTITION BY … | REMOVE PARTITIONING]`. */
 export interface AlterTable {
@@ -221,10 +223,10 @@ export interface DropDatabase {
   span: Span;
 }
 
-/** `DROP {FUNCTION | PROCEDURE | EVENT} [IF EXISTS] [db.]name`. */
+/** `DROP {FUNCTION | PROCEDURE | EVENT | TRIGGER} [IF EXISTS] [db.]name`. */
 export interface DropRoutine {
   kind: "dropRoutine";
-  object: "function" | "procedure" | "event";
+  object: "function" | "procedure" | "event" | "trigger";
   ifExists?: true;
   name: string[];
   span: Span;
@@ -342,6 +344,24 @@ export interface AlterView extends ViewBody {
   kind: "alterView";
 }
 
+/**
+ * `CREATE [DEFINER = user] TRIGGER [IF NOT EXISTS] [db.]name {BEFORE | AFTER} {INSERT | UPDATE | DELETE}
+ * ON [db.]t FOR EACH ROW [{FOLLOWS | PRECEDES} other] body`. The body stays as written until M10.
+ */
+export interface CreateTrigger {
+  kind: "createTrigger";
+  definer?: User;
+  ifNotExists?: true;
+  name: string[];
+  timing: "before" | "after";
+  event: "insert" | "update" | "delete";
+  table: string[];
+  /** FOLLOWS or PRECEDES another trigger of the table: a name, or a string (`string`). */
+  order?: { kind: "follows" | "precedes"; name: string; string?: true };
+  body: RawBody;
+  span: Span;
+}
+
 // --- the rules ---
 
 export interface DdlBase {
@@ -355,6 +375,8 @@ export interface DdlBase {
   functionSymbol: (name: Tok, next: Tok | null) => boolean;
   /** HIGH_NOT_PRECEDENCE: its NOT is no NOT before ENFORCED. */
   highNot: boolean;
+  /** The grammar's mode key (`modeKey`), which a trigger's body records. */
+  modes: string;
 }
 
 export interface DdlRules {
@@ -364,15 +386,15 @@ export interface DdlRules {
   statement: (ctx: Ctx) => DdlStmt;
   /** Whether the word after CREATE (at `ctx.peekAhead(1)`) leads one of CREATE's forms read here. */
   startsCreate: (ctx: Ctx) => boolean;
-  /** CREATE DATABASE or CREATE VIEW, the cursor after CREATE (`start` on it). */
+  /** CREATE DATABASE, CREATE VIEW or CREATE TRIGGER, the cursor after CREATE (`start` on it). */
   create: (ctx: Ctx, start: Span["start"]) => DdlStmt;
 }
 
-/** The objects DROP takes here, for its message (TRIGGER, USER and ROLE wait for M7b). */
+/** The objects DROP takes, for its message (USER and ROLE are `accounts.ts`'s, PREPARE `session.ts`'s). */
 const DROP_OBJECTS =
-  "TABLE, INDEX, VIEW, DATABASE, FUNCTION, PROCEDURE, EVENT, TABLESPACE, UNDO TABLESPACE, LOGFILE GROUP, SERVER, SPATIAL REFERENCE SYSTEM, RESOURCE GROUP or PREPARE";
+  "TABLE, INDEX, VIEW, DATABASE, FUNCTION, PROCEDURE, EVENT, TRIGGER, TABLESPACE, UNDO TABLESPACE, LOGFILE GROUP, SERVER, SPATIAL REFERENCE SYSTEM, RESOURCE GROUP, USER, ROLE or PREPARE";
 /** The words that may follow CREATE for a form read here. */
-const CREATE_WORDS = ["database", "schema", "view", "or", "algorithm", "definer", "sql"];
+const CREATE_WORDS = ["database", "schema", "view", "or", "algorithm", "definer", "sql", "trigger"];
 
 export const ddlRules = (base: DdlBase): DdlRules => {
   const { tables } = base;
@@ -885,14 +907,15 @@ export const ddlRules = (base: DdlBase): DdlRules => {
       }
       case "function":
       case "procedure":
-      case "event": {
+      case "event":
+      case "trigger": {
         ctx.next();
         const exists = ifExists(ctx);
         const name = [readName(ctx, `a ${tok!.value} name`)];
         if (eatPunc(ctx, ".")) name.push(readPartAfterDot(ctx));
         return finish({
           kind: "dropRoutine",
-          object: tok!.value as "function" | "procedure" | "event",
+          object: tok!.value as DropRoutine["object"],
           ...(exists && { ifExists: true as const }),
           name,
         });
@@ -1011,27 +1034,30 @@ export const ddlRules = (base: DdlBase): DdlRules => {
 
   // --- views ---
 
-  /** CREATE's or ALTER's view prefix and body, the cursor after OR REPLACE (when written). */
-  const readView = (ctx: Ctx, start: Span["start"], create: { orReplace: boolean } | null): DdlStmt => {
+  /**
+   * CREATE's or ALTER's view prefix and body, the cursor after OR REPLACE (when written), or after a
+   * DEFINER that CREATE read already (`definer`), when TRIGGER didn't follow it.
+   */
+  const readView = (ctx: Ctx, start: Span["start"], create: { orReplace: boolean } | null, definer?: User): DdlStmt => {
     const node = {} as Omit<ViewBody, "span" | "name" | "query">;
-    if (word(ctx.peek(), "algorithm")) {
+    if (definer !== undefined) node.definer = definer;
+    else if (word(ctx.peek(), "algorithm")) {
       ctx.next();
       if (!isOp(ctx.peek(), "=")) return expected(ctx, '"="');
       ctx.next();
       if (!word(ctx.peek(), "undefined", "merge", "temptable")) return expected(ctx, "UNDEFINED, MERGE or TEMPTABLE");
       node.algorithm = ctx.next()!.value as ViewBody["algorithm"];
     }
-    if (word(ctx.peek(), "definer")) {
-      ctx.next();
-      if (!isOp(ctx.peek(), "=")) return expected(ctx, '"="');
-      ctx.next();
-      node.definer = readUser(ctx);
-    }
+    if (definer === undefined && word(ctx.peek(), "definer")) node.definer = readDefiner(ctx);
     if (word(ctx.peek(), "sql")) {
       ctx.next();
       expectWord(ctx, "security");
       if (!word(ctx.peek(), "definer", "invoker")) return expected(ctx, "DEFINER or INVOKER");
       node.security = ctx.next()!.value as "definer" | "invoker";
+    }
+    // After a DEFINER alone, CREATE takes TRIGGER too.
+    if (definer !== undefined && node.security === undefined && !word(ctx.peek(), "view")) {
+      return expected(ctx, "VIEW or TRIGGER");
     }
     expectWord(ctx, "view");
     const name = tableBefore(ctx, base.functionSymbol);
@@ -1049,6 +1075,62 @@ export const ddlRules = (base: DdlBase): DdlRules => {
     const span = ctx.spanFrom(start);
     if (create === null) return { kind: "alterView", ...body, span };
     return { kind: "createView", ...(create.orReplace && { orReplace: true as const }), ...body, span };
+  };
+
+  /** `DEFINER = user`, the cursor on DEFINER. */
+  const readDefiner = (ctx: Ctx): User => {
+    ctx.next();
+    if (!isOp(ctx.peek(), "=")) return expected(ctx, '"="');
+    ctx.next();
+    return readUser(ctx);
+  };
+
+  // --- triggers ---
+
+  /** CREATE TRIGGER, the cursor on TRIGGER (`definer`: read before it). */
+  const readTrigger = (ctx: Ctx, start: Span["start"], definer: User | undefined): CreateTrigger => {
+    expectWord(ctx, "trigger");
+    let ifNotExists = false;
+    if (eatWord(ctx, "if")) {
+      expectWord(ctx, "not");
+      expectWord(ctx, "exists");
+      ifNotExists = true;
+    }
+    const name = [readName(ctx, "a trigger name")];
+    if (eatPunc(ctx, ".")) name.push(readPartAfterDot(ctx));
+    if (!word(ctx.peek(), "before", "after")) return expected(ctx, "BEFORE or AFTER");
+    const timing = ctx.next()!.value as CreateTrigger["timing"];
+    if (!word(ctx.peek(), "insert", "update", "delete")) return expected(ctx, "INSERT, UPDATE or DELETE");
+    const event = ctx.next()!.value as CreateTrigger["event"];
+    expectWord(ctx, "on");
+    const table = readTableName(ctx);
+    expectWord(ctx, "for");
+    expectWord(ctx, "each");
+    expectWord(ctx, "row");
+    let order: CreateTrigger["order"];
+    if (word(ctx.peek(), "follows", "precedes")) {
+      const kind = ctx.next()!.value as "follows" | "precedes";
+      const other = ctx.peek();
+      if (other?.type === "string") {
+        ctx.next();
+        order = { kind, name: other.value, string: true };
+      } else order = { kind, name: readName(ctx, "a trigger name") };
+    }
+    // A trigger name is one part after FOLLOWS (`FOLLOWS db.o` is a syntax error), and no body starts with `.`.
+    if (punc(ctx.peek(), ".")) return expected(ctx, "a trigger body");
+    const body = readRawBody(ctx, base.modes);
+    return {
+      kind: "createTrigger",
+      ...(definer !== undefined && { definer }),
+      ...(ifNotExists && { ifNotExists: true as const }),
+      name,
+      timing,
+      event,
+      table,
+      ...(order !== undefined && { order }),
+      body,
+      span: ctx.spanFrom(start),
+    };
   };
 
   // --- CREATE ---
@@ -1071,6 +1153,13 @@ export const ddlRules = (base: DdlBase): DdlRules => {
         options,
         span: ctx.spanFrom(start),
       };
+    }
+    if (word(ctx.peek(), "trigger")) return readTrigger(ctx, start, undefined);
+    // A DEFINER alone may lead TRIGGER; OR REPLACE, ALGORITHM and SQL SECURITY lead only VIEW.
+    if (word(ctx.peek(), "definer")) {
+      const definer = readDefiner(ctx);
+      if (word(ctx.peek(), "trigger")) return readTrigger(ctx, start, definer);
+      return readView(ctx, start, { orReplace: false }, definer);
     }
     let orReplace = false;
     if (eatWord(ctx, "or")) {
@@ -1095,7 +1184,7 @@ export const ddlRules = (base: DdlBase): DdlRules => {
       return { kind: "alterDatabase", ...(name !== undefined && { name }), options, span: ctx.spanFrom(start) };
     }
     if (word(tok, "view", "algorithm", "definer", "sql")) return readView(ctx, start, null);
-    return expected(ctx, "TABLE, DATABASE or VIEW");
+    return expected(ctx, "TABLE, DATABASE, VIEW or USER");
   };
 
   const statement = (ctx: Ctx): DdlStmt => {
@@ -1117,7 +1206,7 @@ export const ddlRules = (base: DdlBase): DdlRules => {
       case "rename": {
         ctx.next();
         const which = ctx.peek();
-        if (!word(which, "table", "tables")) return expected(ctx, "TABLE or TABLES");
+        if (!word(which, "table", "tables")) return expected(ctx, "TABLE, TABLES or USER");
         ctx.next();
         const pairs: RenameTable["pairs"] = [];
         do {

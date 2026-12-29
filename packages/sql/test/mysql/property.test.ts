@@ -8,8 +8,9 @@ import { describe, it } from "vitest";
 import { roundTrips, run, TIMEOUT } from "../harness/property";
 import { WIDTHS } from "../harness/round-trip";
 import { mysqlExpressions, mysqlStatements } from "../mysql-adapter";
+import { accounts } from "./accounts-arbitraries";
 import { expression } from "./arbitraries";
-import { ddl } from "./ddl-arbitraries";
+import { ddl, trigger } from "./ddl-arbitraries";
 import { dml } from "./dml-arbitraries";
 import { MODE_SETS, type ModeSetName } from "./expression-corpus";
 import { query } from "./query-arbitraries";
@@ -123,6 +124,25 @@ describe("MySQL DDL statements, generated", () => {
       () => {
         fc.assert(
           fc.property(ddl({ highNot }), (text) => {
+            const failures = roundTrips(d, text, OPTION_SETS);
+            if (failures.length > 0) throw new Error(failures.join("\n"));
+          }),
+          run(100),
+        );
+      },
+      TIMEOUT,
+    );
+  }
+});
+
+describe("MySQL triggers and account statements, generated", () => {
+  for (const set of Object.keys(MODE_SETS) as ModeSetName[]) {
+    const d = mysqlStatements(MODE_SETS[set]);
+    it(
+      `R1: print back to the same tree, ${set}`,
+      () => {
+        fc.assert(
+          fc.property(fc.oneof(trigger, accounts()), (text) => {
             const failures = roundTrips(d, text, OPTION_SETS);
             if (failures.length > 0) throw new Error(failures.join("\n"));
           }),

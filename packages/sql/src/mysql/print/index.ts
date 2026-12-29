@@ -19,6 +19,7 @@ import { INTRODUCER_CHARSETS, NEVER_NAMES } from "../keywords";
 import { createMysqlLexer } from "../lexer";
 import { type MysqlMode, modeKey, parsingModes } from "../modes";
 import type { Stmt } from "../tables";
+import { accountsFamily } from "./accounts";
 import { ddlFamily } from "./ddl";
 import { dmlFamily } from "./dml";
 import { BIT, binaryLevel, isLeadingInterval, LEVEL, levelOf, prefixOperandMin, SIMPLE, tailOf } from "./levels";
@@ -471,8 +472,10 @@ const buildPrinter = (modes: readonly MysqlMode[]): MysqlPrinter => {
     charset: tables.charset,
     enforcement: tables.enforcement,
     word: tables.word,
+    modes: modes.join(","),
   });
-  const families = [tables.family, queries.family, dml.family, session.family, ddl.family] as const;
+  const accounts = accountsFamily({ str, name: quoteName });
+  const families = [tables.family, queries.family, dml.family, session.family, ddl.family, accounts.family] as const;
   const noSharedKinds: Shared<typeof families> extends never ? true : false = true;
   void noSharedKinds;
   const printStatement = definePrinter<Stmt>()("kind", {
@@ -481,6 +484,7 @@ const buildPrinter = (modes: readonly MysqlMode[]): MysqlPrinter => {
     ...handlersOf(dml.family),
     ...handlersOf(session.family),
     ...handlersOf(ddl.family),
+    ...handlersOf(accounts.family),
   });
 
   return {

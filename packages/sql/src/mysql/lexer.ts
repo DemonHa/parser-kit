@@ -582,6 +582,90 @@ const markingComments = (tokens: TokenStream<MysqlTokenType>): TokenStream<Mysql
 const asComment = (token: Token<MysqlTokenType>): Token<MysqlTokenType> =>
   token.type === "vopen" || token.type === "vnest" || token.type === "vclose" ? { ...token, type: "comment" } : token;
 
+// --- source text ---
+// A trigger's body is kept as written until M10 reads it (`body.ts`). The
+// parse stream records the characters it reads and, for each token, which
+// versioned comment it was read in (0 outside any), so the grammar can give a
+// run of tokens back as written: spacing and comments between them kept, and a
+// versioned comment's markers dropped where the run enters or leaves one.
+
+interface Recorded {
+  text: string;
+  /** Where each row starts in `text` (row 1 at 0). */
+  rows: number[];
+  /** The versioned comment each token was read in, by its start position (none: outside any). */
+  wrappers: Map<string, number>;
+}
+
+const tokenSources = new WeakMap<Token<MysqlTokenType>, Recorded>();
+const positionKey = (position: Position) => `${position.row}:${position.col}`;
+
+/** `input`, keeping every character read (a reload drops what came after its snapshot). */
+const recording = (input: InputStream, into: Recorded): InputStream => {
+  let mark: [number, number] = [0, 1];
+  return {
+    ...input,
+    next: () => {
+      const ch = input.next();
+      into.text += ch;
+      if (ch === "\n") into.rows.push(into.text.length);
+      return ch;
+    },
+    snapshot: () => {
+      mark = [into.text.length, into.rows.length];
+      input.snapshot();
+    },
+    reload: () => {
+      into.text = into.text.slice(0, mark[0]);
+      into.rows.length = mark[1];
+      input.reload();
+    },
+  };
+};
+
+/** Records, for each token, the versioned comment it is read in (a count of the `/*!` seen so far). */
+const markingWrappers = (tokens: TokenStream<MysqlTokenType>, into: Recorded): TokenStream<MysqlTokenType> => {
+  let opened = 0;
+  let current = 0;
+  const mark = (token: Token<MysqlTokenType> | null) => {
+    if (token !== null && current !== 0 && token.type !== "vopen" && token.type !== "vclose") {
+      into.wrappers.set(positionKey(token.position.start), current);
+    }
+    return token;
+  };
+  return {
+    ...tokens,
+    peek: () => mark(tokens.peek()),
+    next: () => {
+      const token = mark(tokens.next());
+      if (token?.type === "vopen") current = ++opened;
+      else if (token?.type === "vclose") current = 0;
+      return token;
+    },
+  };
+};
+
+/**
+ * The source text of a run of parse-stream tokens, first to last, as written: each token and the
+ * gap after it (spacing and comments) as in the source, except a gap where the run enters or leaves
+ * a versioned comment, which becomes one space (the comment's markers are trivia). Undefined for
+ * tokens the parse stream didn't read.
+ */
+export const sourceOfTokens = (tokens: readonly Token<MysqlTokenType>[]): string | undefined => {
+  const source = tokens.length > 0 ? tokenSources.get(tokens[0]!) : undefined;
+  if (source === undefined) return undefined;
+  const at = ({ row, col }: { row: number; col: number }) => source.rows[row - 1]! + col;
+  const wrapper = (token: Token<MysqlTokenType>) => source.wrappers.get(positionKey(token.position.start)) ?? 0;
+  let text = "";
+  for (const [i, token] of tokens.entries()) {
+    text += source.text.slice(at(token.position.start), at(token.position.end));
+    const next = tokens[i + 1];
+    if (next === undefined) break;
+    text += wrapper(token) === wrapper(next) ? source.text.slice(at(token.position.end), at(next.position.start)) : " ";
+  }
+  return text;
+};
+
 export interface MysqlLexers {
   /** Every token, comments and versioned markers included, names as written: for tools. */
   lexer: Lexer<MysqlTokenType>;
@@ -602,8 +686,18 @@ export const createMysqlLexer = (flags: MysqlLexFlags): MysqlLexers => {
       lexer: { labels: base.labels, tokenize: (input) => mapped(tokenize(input), asIdent) },
       parseLexer: {
         labels: base.labels,
-        tokenize: (input) =>
-          mapped(withoutComments(markingComments(mapped(tokenize(input), (token) => asName(asComment(token))))), fold),
+        tokenize: (input) => {
+          const source: Recorded = { text: "", rows: [0], wrappers: new Map() };
+          const read = markingWrappers(tokenize(recording(input, source)), source);
+          const folded = mapped(
+            withoutComments(markingComments(mapped(read, (token) => asName(asComment(token))))),
+            fold,
+          );
+          return mapped(folded, (token) => {
+            tokenSources.set(token, source);
+            return token;
+          });
+        },
       },
     };
     built.set(key, lexers);

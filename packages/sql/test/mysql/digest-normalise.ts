@@ -131,6 +131,13 @@ export const REWRITES: readonly Rewrite[] = [
   },
 
   {
+    // The digest prints the USER keyword (ALTER USER's, CREATE USER's) as SYSTEM_USER, its lexer's token, and
+    // so a bare account named `user` too, where the printer backticks the name: `` `user` `` digests as USER.
+    // Not before `(`: SYSTEM_USER() and USER() are different functions.
+    name: "USER, the keyword or a bare name, digests as SYSTEM_USER",
+    apply: each((t, _b, a) => (t === "SYSTEM_USER" && a !== "(" ? ["USER"] : null)),
+  },
+  {
     // MySQL compares column and index names without case; the digest prints a bare name that is a
     // keyword as that keyword, and a backticked one with its backticks.
     name: "a name is the same backticked or not, in any case",

@@ -232,6 +232,40 @@ export const sessionFamily = (base: SessionPrintBase) => {
           `SET ${s.scope === undefined ? "" : `${kw(s.scope)} `}TRANSACTION`,
           indent([line, commaList(s.characteristics.map(characteristic))]),
         ]),
+      setPassword: (s) =>
+        group([
+          `SET PASSWORD${s.for === undefined ? "" : ` FOR ${user(s.for)}`}`,
+          s.value.kind === "random" ? " TO RANDOM" : ` ${s.value.assign ?? "="} ${str(s.value.password.value)}`,
+          s.replace === undefined ? "" : indent([line, `REPLACE ${str(s.replace.value)}`]),
+          s.retain ? indent([line, "RETAIN CURRENT PASSWORD"]) : "",
+        ]),
+      setRole: (s) =>
+        group([
+          "SET ROLE",
+          indent([
+            line,
+            typeof s.roles === "string"
+              ? kw(s.roles)
+              : Array.isArray(s.roles)
+                ? commaList(s.roles.map(user))
+                : [
+                    s.roles.all && "ALL",
+                    s.roles.except === undefined ? "" : [" EXCEPT ", commaList(s.roles.except.map(user))],
+                  ],
+          ]),
+        ]),
+      setDefaultRole: (s) =>
+        group([
+          "SET DEFAULT ROLE",
+          indent([line, typeof s.roles === "string" ? kw(s.roles) : commaList(s.roles.map(user))]),
+          indent([line, "TO ", commaList(s.to.map(user))]),
+        ]),
+      setResourceGroup: (s) =>
+        `SET RESOURCE GROUP ${name(s.name)}${
+          s.threads === undefined
+            ? ""
+            : ` FOR ${s.threads.map((t, i) => `${i === 0 ? "" : t.comma ? ", " : " "}${t.id}`).join("")}`
+        }`,
       use: (s) => `USE ${name(s.database)}`,
       lockTables: (s) => group([`LOCK ${kw(s.keyword)}`, indent([line, commaList(s.tables.map(lockedTable))])]),
       lockInstance: () => "LOCK INSTANCE FOR BACKUP",

@@ -32,6 +32,7 @@ import {
   repeat,
   type Span,
 } from "@parser-kit/core";
+import { accountRules } from "./accounts";
 import { ddlRules } from "./ddl";
 import { type Delete, type DmlStmt, dmlRules, type Insert, type Update } from "./dml";
 import { KEYWORDS_BOTH } from "./keywords";
@@ -542,6 +543,8 @@ const STATEMENT_WORDS = [
   "alter",
   "truncate",
   "rename",
+  "grant",
+  "revoke",
   "show",
   "describe",
   "desc",
@@ -1865,7 +1868,14 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
     query: queries.query,
   });
   const dml = dmlRules({ readExpr: climb, literal, queries, functionSymbol });
-  const ddl = ddlRules({ tables, query: (ctx) => queries.query.parse(ctx), functionSymbol, highNot });
+  const ddl = ddlRules({
+    tables,
+    query: (ctx) => queries.query.parse(ctx),
+    functionSymbol,
+    highNot,
+    modes: modes.join(","),
+  });
+  const accounts = accountRules({ functionSymbol });
   const rootQuery = queries.rootQuery;
 
   /** A statement's WITH is read: UPDATE or DELETE take it, or the query does. */
@@ -1908,13 +1918,18 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
       if (isWord(tok, "with")) return afterWith(ctx, start);
       if (startsQuery(tok, ctx.peekAhead(1)) || isPunc(tok, "(")) return rootQuery(ctx);
       if (isWord(tok, "create")) {
-        // DATABASE, SCHEMA and the view forms are `ddl.ts`'s; TABLE and INDEX `tables.ts`'s.
+        // USER and ROLE are `accounts.ts`'s; DATABASE, SCHEMA, TRIGGER and the view forms `ddl.ts`'s;
+        // TABLE and INDEX `tables.ts`'s.
+        const account = accounts.startsCreate(ctx);
         const own = ddl.startsCreate(ctx);
         ctx.next();
+        if (account) return accounts.create(ctx, start);
         return own ? ddl.create(ctx, start) : tables.create(ctx, start);
       }
       if (dml.starts(ctx)) return dml.statement(ctx);
-      // Before the session statements: DROP is `ddl.ts`'s but for DROP PREPARE.
+      // GRANT, REVOKE and ALTER/DROP/RENAME USER and DROP ROLE first, then the rest of ALTER, DROP and
+      // RENAME (`ddl.ts`'s, but for DROP PREPARE, which the session statements read).
+      if (accounts.starts(ctx)) return accounts.statement(ctx);
       if (ddl.starts(ctx)) return ddl.statement(ctx);
       if (session.starts(ctx)) return session.statement(ctx);
       return expected(ctx, "a statement");
