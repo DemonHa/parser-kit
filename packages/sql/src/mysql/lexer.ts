@@ -5,6 +5,7 @@ import {
   type LexContext,
   type Lexer,
   type LexerDef,
+  ParseError,
   type Position,
   type Reader,
   readers,
@@ -47,7 +48,11 @@ export type MysqlTokenType =
   // re-typed as `comment` in the parse stream (see `createMysqlLexer`).
   | "vopen"
   | "vnest"
-  | "vclose";
+  | "vclose"
+  // The script lexer's (`script.ts`): a mysql client command's whole text (`DELIMITER ;;`, `\G`), and the
+  // delimiter that ends a statement (`;`, `;;`, `//`). The other lexers never emit them.
+  | "clientcmd"
+  | "delimiter";
 
 /** The sql_mode flags that change lexing; the grammar's modes map onto these. */
 export interface MysqlLexFlags {
@@ -588,8 +593,9 @@ const asComment = (token: Token<MysqlTokenType>): Token<MysqlTokenType> =>
 // grammar's entry points (`withSource`) keep the text they parse while they
 // parse it, so the grammar can give a run of tokens back as written: spacing
 // and comments between them kept, and a versioned comment's markers dropped
-// where the run crosses one. Nothing is recorded per token, and the input
-// stream is never wrapped, so the lexer keeps its speed (and core its fast path).
+// where the run crosses one (in a script, the script's text: see "script
+// positions" below). Nothing is recorded per token, and the input stream is
+// never wrapped, so the lexer keeps its speed (and core its fast path).
 
 /** The texts being parsed, innermost last: a parse is synchronous, and a nested one pushes its own. */
 const parsing: string[] = [];
@@ -602,7 +608,7 @@ export const withSource = <Out>(grammar: Grammar<Out, MysqlTokenType>): Grammar<
   const over =
     <A extends unknown[], R>(run: (text: string, ...rest: A) => R) =>
     (text: string, ...rest: A): R => {
-      parsing.push(text);
+      parsing.push(shift?.text ?? text);
       try {
         return run(text, ...rest);
       } finally {
@@ -669,6 +675,72 @@ export const sourceOfTokens = (tokens: readonly Token<MysqlTokenType>[]): string
   return out;
 };
 
+// --- script positions ---
+// A script is parsed one segment (what the mysql client sends as one query) at
+// a time, each with the grammar's own entry points (`script.ts`). While a
+// segment is parsed, `shift` holds where it starts in the script and the
+// script's text (its blanked copy, `split.ts`): the lexers move every token's
+// position, the stream's position and a lexer error's by it, so spans, errors
+// and reported comments are the script's, and `withSource` keeps the script's
+// text, so `sourceOfTokens` slices it. Outside a script it is unset, and the
+// lexers return the stream they always did: the token stream is wrapped only
+// while a segment is parsed (core's input stream never is, so its fast path
+// stays).
+
+interface Shift {
+  /** The script's 1-based row and 0-based column where the segment starts. */
+  row: number;
+  col: number;
+  /** The script's (blanked) text. */
+  text: string;
+}
+
+let shift: Shift | undefined;
+
+/** Runs `run` (a segment's parse) with positions moved to `at` in `text`. Synchronous; nests. */
+export const atScriptPosition = <T>(at: Shift, run: () => T): T => {
+  const outer = shift;
+  shift = at;
+  try {
+    return run();
+  } finally {
+    shift = outer;
+  }
+};
+
+const moved = (by: Shift, p: Position): Position =>
+  p.row === 1 ? { row: by.row, col: by.col + p.col } : { row: by.row + p.row - 1, col: p.col };
+
+/** `tokens` with every position moved by `by`, a lexer error's included. */
+const shifted = (tokens: TokenStream<MysqlTokenType>, by: Shift): TokenStream<MysqlTokenType> => {
+  const seen = new WeakMap<Token<MysqlTokenType>, Token<MysqlTokenType>>();
+  const move = (token: Token<MysqlTokenType> | null) => {
+    if (token === null) return null;
+    let out = seen.get(token);
+    if (out === undefined) {
+      const { start, end } = token.position;
+      out = { ...token, position: { start: moved(by, start), end: moved(by, end) } };
+      seen.set(token, out);
+    }
+    return out;
+  };
+  const guard = <R>(read: () => R): R => {
+    try {
+      return read();
+    } catch (error) {
+      if (!(error instanceof ParseError)) throw error;
+      throw new ParseError(error.msg, moved(by, error.start), moved(by, error.end));
+    }
+  };
+  return {
+    next: () => guard(() => move(tokens.next())),
+    peek: () => guard(() => move(tokens.peek())),
+    eof: () => guard(() => tokens.eof()),
+    croak: tokens.croak,
+    position: () => moved(by, tokens.position()),
+  };
+};
+
 export interface MysqlLexers {
   /** Every token, comments and versioned markers included, names as written: for tools. */
   lexer: Lexer<MysqlTokenType>;
@@ -684,7 +756,10 @@ export const createMysqlLexer = (flags: MysqlLexFlags): MysqlLexers => {
   let lexers = built.get(key);
   if (lexers === undefined) {
     const base = defineLexer<MysqlTokenType>(mysqlLexerDef(flags));
-    const tokenize = (input: InputStream) => checkingVersioned(base.tokenize(input));
+    const tokenize = (input: InputStream) => {
+      const raw = checkingVersioned(base.tokenize(input));
+      return shift === undefined ? raw : shifted(raw, shift);
+    };
     lexers = {
       lexer: { labels: base.labels, tokenize: (input) => mapped(tokenize(input), asIdent) },
       parseLexer: {

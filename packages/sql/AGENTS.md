@@ -43,7 +43,8 @@ internals and grammar-authoring gotchas.
 - `src/mysql/` — the MySQL dialect, unexported until it ships: the lexer, the
   expression grammar and printer, queries, CREATE TABLE and CREATE INDEX, DML,
   session statements, ALTER and the other DDL (M7a), and triggers, users, roles,
-  GRANT, REVOKE and SET's account forms (M7b) so far.
+  GRANT, REVOKE and SET's account forms (M7b), and scripts and `format` (M8)
+  so far.
   - `lexer.ts` reads MySQL 8.4 / 8.0 tokens for each pair of lexing flags
     (ANSI_QUOTES, NO_BACKSLASH_ESCAPES); versioned comments (`/*!NNNNN … */`)
     lex their content as SQL through a lexer mode. The parse stream folds
@@ -66,8 +67,10 @@ internals and grammar-authoring gotchas.
     they parse it, so `sourceOfTokens` gives a run of tokens back as written
     (spacing and comments kept; a gap that crosses a versioned comment's
     marker, entering or leaving one or a nested `/*!`, becomes one space:
-    `crossesMarker`), which a trigger's body keeps. Nothing is recorded per
-    token and the input stream isn't wrapped, so parsing costs what it did.
+    `crossesMarker`), which a trigger's body keeps (in a script, the script's
+    text). Nothing is recorded per token and the input stream isn't wrapped;
+    the token stream is wrapped only while a script segment is parsed (the
+    position shift, `script.ts`), so `parse` costs what it did.
   - `modes.ts` maps sql_mode names to the five that change parsing (ANSI_QUOTES,
     NO_BACKSLASH_ESCAPES, PIPES_AS_CONCAT, HIGH_NOT_PRECEDENCE, IGNORE_SPACE:
     without it, a space-sensitive builtin followed by a space before `(` is a
@@ -255,6 +258,40 @@ internals and grammar-authoring gotchas.
     keeps are kept as written (ALL or ALL PRIVILEGES, REQUIRE's AND, `:=`, a
     dynamic privilege as a name or a string, the commas between SET RESOURCE
     GROUP's ids).
+  - `split.ts` (M8): the mysql client's script splitter, a port of the 8.4
+    client's line reader (`client/mysql.cc`: `read_and_execute`,
+    `find_command`, `add_line`, `get_arg`) with comments kept (`--comments`,
+    8.4's default), held to the 8.4 and 8.0 clients by the script rows. Facts
+    the clients showed: a `;` (the delimiter) inside `/*! … */` splits, inside
+    a `/*+ … */` hint it doesn't; DELIMITER is a command only while the buffer
+    is empty (8.4 also after comments only; 8.0 not), in any case, taking its
+    first word (quotes and backslashes as `get_arg` reads them); the split
+    depends on NO_BACKSLASH_ESCAPES (the server's status flag) but not on
+    ANSI_QUOTES (a backslash escapes in `"…"` whatever the mode); a CR before
+    the LF is dropped; a `#` or `-- ` comment read with an empty buffer is a
+    query of its own; a buffer that is a command at its delimiter runs as the
+    command (`use db;`, `go;` sends `go`); backslash commands act anywhere
+    outside strings and plain comments (`\g`, `\G`, `\d` mid-statement, `\c`
+    drops the buffer); `quit` stops the client. It returns, in order of effect,
+    segments (what the client sends as one query, maybe several statements),
+    commands and the client's own errors, and a `blanked` copy of the text with
+    every command, delimiter, dropped CR and cleared text written as spaces, so
+    a segment is one slice of it at the source's positions.
+  - `script.ts` (M8): `createMysqlScript(modes)` gives `parseScript` and
+    `diagnoseScript` (items: statements and `clientCommand`s); each segment is
+    parsed by `statements` with its positions moved to the script's
+    (`atScriptPosition` in `lexer.ts`: the parse and tool lexers move tokens,
+    their stream's position and lexer errors while a shift is set, and
+    `withSource` keeps the script's blanked text), so spans, errors, reported
+    comments and trigger bodies are the script's. `diagnoseScript` ends a
+    segment at its first error, as the server stops a multi-statement query.
+    `parseScript` reads on after `quit`, and one mode set reads the whole
+    script (a `SET sql_mode` inside it changes nothing). Stored programs and
+    events are refused until M10, so a dump made with `--routines` or
+    `--events` that has any parses only through `diagnoseScript`.
+    `createMysqlScriptLexer(flags)` is the script lexer: the tool lexer's
+    tokens of each segment, a `clientcmd` token per command and a `delimiter`
+    token per statement delimiter; it reads its input to a string first.
   - `print/`: `createMysqlPrinter(modes)` prints a mode-neutral tree for its own
     mode set: `expr`, `stmt` and `statements` (with `semicolons`). `levels.ts` is
     the layer ladder its parentheses (and the test generator) follow;
@@ -278,6 +315,16 @@ internals and grammar-authoring gotchas.
     variable's parts for SET and expressions alike: a plain part bare, and a
     part holding a dot, an empty one or a scope word first with no scope
     backticked (SET passes its five scopes, an expression its three).
+    `script.ts` is `stringifyScript` (each statement ended by the current
+    delimiter, or `\g` / `\G` for a following `go` / `ego`; a statement the
+    delimiter would split is wrapped in `DELIMITER ;;` lines; commands print by
+    letter but DELIMITER, `quit` (its `\q` reads back as `exit`) and the two
+    with no letter, which print by name). `format.ts` is `format`, a MySQL copy of
+    PostgreSQL's comment placement: a whole-statement versioned wrapper is
+    kept, partial ones are dropped when every version is a 5-digit one at most
+    80000 (or none), and otherwise the statement (or a trigger with a marker
+    inside its body) is left as written; a trigger body's comments print in
+    the body.
 
   `test/mysql/` holds its tests: `lexer.test.ts`, `lexer-cases.ts` and
   `lexer-reference.test.ts` (the lexer on the published core 0.3.1);
@@ -358,6 +405,24 @@ internals and grammar-authoring gotchas.
   until its row is added. The MySQL parity and family goldens sit with
   PostgreSQL's (`test/parity.mysql.*.golden.json`,
   `test/stringify.mysql.*.golden.sql`).
+  Scripts (M8): `script-rows.ts` holds script rows, which the oracle runs through
+  each server's own `mysql` client (`script-oracle.ts`: `docker exec` into the
+  oracle's containers, as an account with no privileges, batched with a marker
+  and a reset between rows; rows that could change the client's or session's
+  state run alone), recording each client's split and own errors and the
+  servers' answer for each query of our split (per statement where we parse it,
+  widened to balanced versioned comments) as `script` entries in
+  `acceptance.golden.json`. The same record test loads `dumps/schemas/*.sql`
+  into a scratch database as root, dumps them with each server's own mysqldump
+  into `dumps/<schema>-84.sql` and `-80.sql` (file snapshots, so `pnpm
+  oracle:mysql` rewrites them) and records each dump's split. Without the
+  containers (bring-your-own servers) these are skipped with a note and the
+  committed entries and dumps kept. `acceptance.test.ts` holds `split.ts` to
+  the recorded splits without a server; `dump-corpus.test.ts` (with
+  `dump-corpus.ts`, rewritten by `MYSQLDUMP_CORPUS_WRITE=1`) pins each dump
+  query's outcome and holds the dumps to `parseScript`, `diagnoseScript`, the
+  printer and `format`; `script.test.ts`, `script-print.test.ts` and
+  `format.test.ts` hold the rest.
 - `src/sqlite/` — the SQLite dialect, unexported until it ships, built slice
   by slice from the signed-off "SQLite dialect plan", the maintainers'
   published page (https://claude.ai/artifact/GzCSTy3ZQA7gLYn7waPpZn, shared by

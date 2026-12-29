@@ -16,7 +16,11 @@
 // ROLE_ADMIN globally, SELECT on mysql.*, GRANT OPTION on the scratch database);
 // bring-your-own servers need the same grants, and should be dedicated ones.
 // The servers, their pinned images and their flags live in mysql-oracle.json,
-// which the oracle test checks each server against.
+// which the oracle test checks each server against. The script rows' client
+// checks and the mysqldump fixtures run each container's own `mysql` and
+// `mysqldump` (root inside the container), so they need the containers this
+// script starts; with bring-your-own servers they are skipped with a note, and
+// their committed golden entries and dumps are kept.
 //
 //   node scripts/mysql-oracle.mjs
 //       With MYSQL_ORACLE_84 and MYSQL_ORACLE_80 set (servers started another

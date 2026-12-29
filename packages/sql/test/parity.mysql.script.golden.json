@@ -1,0 +1,458 @@
+[
+  {
+    "source": "-- header\n/*!40101 SET NAMES utf8mb4 */;\nDELIMITER ;;\n/*!50003 CREATE*/ /*!50017 DEFINER=`root`@`localhost`*/ /*!50003 TRIGGER `t1` BEFORE INSERT ON `t` FOR EACH ROW BEGIN\n  SET NEW.a = 1;\nEND */;;\nDELIMITER ;\n",
+    "items": [
+      {
+        "kind": "set",
+        "items": [
+          {
+            "kind": "setNames",
+            "charset": "utf8mb4",
+            "span": {
+              "start": {
+                "row": 2,
+                "col": 13
+              },
+              "end": {
+                "row": 2,
+                "col": 26
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 2,
+            "col": 9
+          },
+          "end": {
+            "row": 2,
+            "col": 26
+          }
+        }
+      },
+      {
+        "kind": "clientCommand",
+        "command": "delimiter",
+        "args": ";;",
+        "span": {
+          "start": {
+            "row": 3,
+            "col": 0
+          },
+          "end": {
+            "row": 3,
+            "col": 12
+          }
+        }
+      },
+      {
+        "kind": "createTrigger",
+        "definer": {
+          "kind": "user",
+          "name": "root",
+          "host": "localhost",
+          "span": {
+            "start": {
+              "row": 4,
+              "col": 35
+            },
+            "end": {
+              "row": 4,
+              "col": 53
+            }
+          }
+        },
+        "name": [
+          "t1"
+        ],
+        "timing": "before",
+        "event": "insert",
+        "table": [
+          "t"
+        ],
+        "body": {
+          "kind": "rawBody",
+          "text": "BEGIN\n  SET NEW.a = 1;\nEND",
+          "modes": "",
+          "span": {
+            "start": {
+              "row": 4,
+              "col": 112
+            },
+            "end": {
+              "row": 6,
+              "col": 3
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 4,
+            "col": 9
+          },
+          "end": {
+            "row": 6,
+            "col": 3
+          }
+        }
+      },
+      {
+        "kind": "clientCommand",
+        "command": "delimiter",
+        "args": ";",
+        "span": {
+          "start": {
+            "row": 7,
+            "col": 0
+          },
+          "end": {
+            "row": 7,
+            "col": 11
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DO 1\\g\nSELECT 2\\G\n\\d //\nDO 3; DO 4//\n\\d ;\nuse db\nDO 5",
+    "items": [
+      {
+        "kind": "do",
+        "items": [
+          {
+            "expr": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 3
+                },
+                "end": {
+                  "row": 1,
+                  "col": 4
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 3
+              },
+              "end": {
+                "row": 1,
+                "col": 4
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 4
+          }
+        }
+      },
+      {
+        "kind": "clientCommand",
+        "command": "go",
+        "args": "",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 4
+          },
+          "end": {
+            "row": 1,
+            "col": 6
+          }
+        }
+      },
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "number",
+                "raw": "2",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 7
+                },
+                "end": {
+                  "row": 2,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "span": {
+            "start": {
+              "row": 2,
+              "col": 0
+            },
+            "end": {
+              "row": 2,
+              "col": 8
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 2,
+            "col": 0
+          },
+          "end": {
+            "row": 2,
+            "col": 8
+          }
+        }
+      },
+      {
+        "kind": "clientCommand",
+        "command": "ego",
+        "args": "",
+        "span": {
+          "start": {
+            "row": 2,
+            "col": 8
+          },
+          "end": {
+            "row": 2,
+            "col": 10
+          }
+        }
+      },
+      {
+        "kind": "clientCommand",
+        "command": "delimiter",
+        "args": "//",
+        "span": {
+          "start": {
+            "row": 3,
+            "col": 0
+          },
+          "end": {
+            "row": 3,
+            "col": 5
+          }
+        }
+      },
+      {
+        "kind": "do",
+        "items": [
+          {
+            "expr": {
+              "kind": "number",
+              "raw": "3",
+              "span": {
+                "start": {
+                  "row": 4,
+                  "col": 3
+                },
+                "end": {
+                  "row": 4,
+                  "col": 4
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 4,
+                "col": 3
+              },
+              "end": {
+                "row": 4,
+                "col": 4
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 4,
+            "col": 0
+          },
+          "end": {
+            "row": 4,
+            "col": 4
+          }
+        }
+      },
+      {
+        "kind": "do",
+        "items": [
+          {
+            "expr": {
+              "kind": "number",
+              "raw": "4",
+              "span": {
+                "start": {
+                  "row": 4,
+                  "col": 9
+                },
+                "end": {
+                  "row": 4,
+                  "col": 10
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 4,
+                "col": 9
+              },
+              "end": {
+                "row": 4,
+                "col": 10
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 4,
+            "col": 6
+          },
+          "end": {
+            "row": 4,
+            "col": 10
+          }
+        }
+      },
+      {
+        "kind": "clientCommand",
+        "command": "delimiter",
+        "args": ";",
+        "span": {
+          "start": {
+            "row": 5,
+            "col": 0
+          },
+          "end": {
+            "row": 5,
+            "col": 4
+          }
+        }
+      },
+      {
+        "kind": "clientCommand",
+        "command": "use",
+        "args": "db",
+        "span": {
+          "start": {
+            "row": 6,
+            "col": 0
+          },
+          "end": {
+            "row": 6,
+            "col": 6
+          }
+        }
+      },
+      {
+        "kind": "do",
+        "items": [
+          {
+            "expr": {
+              "kind": "number",
+              "raw": "5",
+              "span": {
+                "start": {
+                  "row": 7,
+                  "col": 3
+                },
+                "end": {
+                  "row": 7,
+                  "col": 4
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 7,
+                "col": 3
+              },
+              "end": {
+                "row": 7,
+                "col": 4
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 7,
+            "col": 0
+          },
+          "end": {
+            "row": 7,
+            "col": 4
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "DO 1;\nSELEC 2;\nDELIMITER\nDO 'x\n",
+    "items": {
+      "thrown": "Parse Error: Expected a statement but found \"selec\" (2:0)"
+    }
+  },
+  {
+    "source": "-- header\n/*!40101 SET NAMES utf8mb4 */;\nDELIMITER ;;\n/*!50003 CREATE*/ /*!50017 DEFINER=`root`@`localhost`*/ /*!50003 TRIGGER `t1` BEFORE INSERT ON `t` FOR EACH ROW BEGIN\n  SET NEW.a = 1;\nEND */;;\nDELIMITER ;\n",
+    "errors": []
+  },
+  {
+    "source": "DO 1\\g\nSELECT 2\\G\n\\d //\nDO 3; DO 4//\n\\d ;\nuse db\nDO 5",
+    "errors": []
+  },
+  {
+    "source": "DO 1;\nSELEC 2;\nDELIMITER\nDO 'x\n",
+    "errors": [
+      {
+        "message": "Expected a statement but found \"selec\" (2:0)",
+        "end": {
+          "row": 2,
+          "col": 5
+        }
+      },
+      {
+        "message": "DELIMITER must be followed by a 'delimiter' character or string (3:0)",
+        "end": {
+          "row": 3,
+          "col": 9
+        }
+      },
+      {
+        "message": "Unterminated string (4:3)",
+        "end": {
+          "row": 5,
+          "col": 0
+        }
+      }
+    ]
+  }
+]
