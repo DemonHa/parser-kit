@@ -775,7 +775,7 @@ It is held to the servers themselves: every statement in its corpus (about 23,00
 
 ### mysqldump corpus
 
-`test/mysql/dumps/` holds dumps of three scripted schemas (tables, triggers, routines and events), each made by MySQL 8.4's and 8.0's own mysqldump with `--routines --triggers --events`. Every statement parses, prints and parses back to the same tree; the dumps without routines or events parse whole through `parseScript` and keep their text through `format`.
+`test/mysql/dumps/` holds dumps of three scripted schemas (tables, triggers, routines and events), each made by MySQL 8.4's and 8.0's own mysqldump with `--routines --triggers --events`. Every statement but the stored procedures, functions and events (see below) parses, prints and parses back to the same tree; the dumps without routines or events parse whole through `parseScript` and keep their text through `format`.
 
 ### Not yet supported
 
@@ -856,7 +856,7 @@ pnpm bench:save                                                          # re-re
 pnpm bench:merge packages/sql/bench/mysql.bench.ts                       # re-record one file's entries only
 ```
 
-The committed `bench-baseline.json` covers every bench file: the per-construct corpus, the large files, the pagila dump, the workloads and printing (`stringify.bench.ts`), MySQL (`mysql.bench.ts`, merged in on its own with `pnpm bench:merge`, so the other files' numbers stayed as recorded), as well as the dbml benches and core's renderer. Its PostgreSQL, dbml and core entries are the second of the three runs behind the PostgreSQL tables above, and its MySQL entry is the one run behind the MySQL table, so `bench:compare` shows a delta for every group. Group names carry no counts or measured sizes, so a corpus change keeps their rows. Benchmarks don't run in CI.
+The committed `bench-baseline.json` covers every bench file: the per-construct corpus, the large files, the pagila dump, the workloads and printing (`stringify.bench.ts`), MySQL (`mysql.bench.ts`, merged in on its own with `pnpm bench:merge`, so the other files' numbers stayed as recorded), as well as the dbml benches and core's renderer. Its PostgreSQL, dbml and core entries are the second of the three runs behind the PostgreSQL tables above, and its MySQL entry is the second of the two runs behind the MySQL table (the only one for the mysqldump group), so `bench:compare` shows a delta for every group. Group names carry no counts or measured sizes, so a corpus change keeps their rows. Benchmarks don't run in CI.
 
 ## Using with AI coding agents
 

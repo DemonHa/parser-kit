@@ -69,8 +69,8 @@ verify() {
 # min+gz of /<name>/parser, /<name>, and its printer and formatter (the
 # difference). A ship PR adds its line here and nothing else in this script;
 # every dialect without one must stay out of the tarball. MySQL's budgets are
-# the first multiple of 256 at or above its measured size + 1% (55,175, 73,800
-# and 18,625 bytes when it shipped, December 2026).
+# the first multiple of 256 at or above its measured size + 1% (55,175, 73,819
+# and 18,644 bytes when it shipped, December 2026).
 ALL_DIALECTS="mysql sqlite sqlserver"
 SHIPPED=()
 ship() { SHIPPED+=("$*"); }

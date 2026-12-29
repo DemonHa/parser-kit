@@ -2,6 +2,7 @@ import { stripSpans } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
 import { createMysqlGrammar } from "../../src/mysql/grammar";
 import { createMysqlPrinter } from "../../src/mysql/print";
+import { createMysqlScript } from "../../src/mysql/script";
 
 // `stringify`, the one printing entry `mysql.stringify` forwards to: a list of
 // statements or one statement prints as `statements` does, an expression as
@@ -50,5 +51,12 @@ describe("MysqlPrinter.stringify", () => {
     const tree = stripSpans(grammar.statements.parse("insert into t values (1, 'x')"));
     expect(printer.stringify(tree)).toBe("INSERT INTO `t` VALUES (1, 'x');");
     expect(printer.stringify(stripSpans(grammar.expression.parse("'a' || 'b'")))).toBe("'a' OR 'b'");
+  });
+
+  it("prints a script's items without spans, as with them", () => {
+    const text =
+      "DELIMITER ;;\nCREATE TRIGGER tr BEFORE INSERT ON t FOR EACH ROW SET NEW.a = 1;;\nDELIMITER ;\nUSE db\nSELECT 1\\G\n";
+    const items = createMysqlScript().parseScript(text);
+    expect(printer.stringifyScript(stripSpans(items))).toBe(printer.stringifyScript(items));
   });
 });
