@@ -41829,6 +41829,96 @@
   },
   {
     "kind": "stmt",
+    "sql": "SELECT * FROM OPENROWSET(BULK 'a', FORMAT = 'CSV', DATAFILETYPE = 'char', DELIMITER = ',') WITH (a int) r",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102,
+          319
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT * FROM OPENROWSET(BULK 'a', FORMATFILE = 'f', DATAFILETYPE = 1) r",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT * FROM OPENROWSET(BULK 'a', FORMATFILE = 'f', BATCHSIZE = 1) r",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT * FROM OPENROWSET(BULK 'a', FORMATFILE = 'f', TABLOCK) r",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          155
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          155
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "SELECT * FROM OPENROWSET(BULK 'a', FORMAT = 'CSV', FIRSTROW = 2) WITH (a int) r",
     "modes": [
       "DEFAULT"

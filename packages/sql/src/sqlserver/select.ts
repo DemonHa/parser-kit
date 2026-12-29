@@ -1068,6 +1068,9 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
     "fieldquote",
     "fieldterminator",
     "rowterminator",
+    // SQL Server 2022.
+    "datafiletype",
+    "delimiter",
   ]);
 
   const bulkOption = (ctx: Ctx): BulkOption => {

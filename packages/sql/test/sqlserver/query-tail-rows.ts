@@ -443,6 +443,16 @@ const OPENROWSET: StmtRow[] = [
   ),
   only22("SELECT * FROM OPENROWSET(BULK 'a', FORMAT = 'PARQUET') r", "openrowset: PARQUET (2022)"),
   only22(
+    "SELECT * FROM OPENROWSET(BULK 'a', FORMAT = 'CSV', DATAFILETYPE = 'char', DELIMITER = ',') WITH (a int) r",
+    "openrowset: DATAFILETYPE and DELIMITER (2022)",
+    { errors2019: [102, 319] },
+  ),
+  no("SELECT * FROM OPENROWSET(BULK 'a', FORMATFILE = 'f', DATAFILETYPE = 1) r", "openrowset: a number DATAFILETYPE"),
+  no("SELECT * FROM OPENROWSET(BULK 'a', FORMATFILE = 'f', BATCHSIZE = 1) r", "openrowset: BULK INSERT's BATCHSIZE"),
+  check("SELECT * FROM OPENROWSET(BULK 'a', FORMATFILE = 'f', TABLOCK) r", "openrowset: BULK INSERT's TABLOCK (155)", {
+    errors: [155],
+  }),
+  only22(
     "SELECT * FROM OPENROWSET(BULK 'a', FORMAT = 'CSV', FIRSTROW = 2) WITH (a int) r",
     "openrowset: a schema (2022)",
   ),

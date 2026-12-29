@@ -111505,6 +111505,238 @@
     ]
   },
   {
+    "source": "SELECT * FROM OPENROWSET(BULK 'a', FORMAT = 'CSV', DATAFILETYPE = 'char', DELIMITER = ',') WITH (a int) r",
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "star",
+            "qualifier": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "from": [
+          {
+            "kind": "openrowset",
+            "bulk": {
+              "file": {
+                "kind": "string",
+                "value": "a",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 30
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 33
+                  }
+                }
+              },
+              "options": [
+                {
+                  "name": "format",
+                  "value": {
+                    "kind": "string",
+                    "value": "CSV",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 44
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 49
+                      }
+                    }
+                  }
+                },
+                {
+                  "name": "datafiletype",
+                  "value": {
+                    "kind": "string",
+                    "value": "char",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 66
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 72
+                      }
+                    }
+                  }
+                },
+                {
+                  "name": "delimiter",
+                  "value": {
+                    "kind": "string",
+                    "value": ",",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 86
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 89
+                      }
+                    }
+                  }
+                }
+              ],
+              "schema": [
+                {
+                  "name": "a",
+                  "type": {
+                    "kind": "dataType",
+                    "name": [
+                      "int"
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 99
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 102
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "alias": {
+              "name": "r"
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 105
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 105
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT * FROM OPENROWSET(BULK 'a', FORMATFILE = 'f', TABLOCK) r",
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "star",
+            "qualifier": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "from": [
+          {
+            "kind": "openrowset",
+            "bulk": {
+              "file": {
+                "kind": "string",
+                "value": "a",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 30
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 33
+                  }
+                }
+              },
+              "options": [
+                {
+                  "name": "formatfile",
+                  "value": {
+                    "kind": "string",
+                    "value": "f",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 48
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 51
+                      }
+                    }
+                  }
+                },
+                {
+                  "name": "tablock"
+                }
+              ]
+            },
+            "alias": {
+              "name": "r"
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 63
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 63
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "SELECT * FROM OPENROWSET(BULK 'a', FORMAT = 'CSV', FIRSTROW = 2) WITH (a int) r",
     "ast": [
       {
