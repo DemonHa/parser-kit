@@ -462,4 +462,57 @@ describe("the forms review probed: FROM, INTO, JSON_TABLE, windows and locking",
     // server-check: no row, since the parser refuses what the servers answer with 1248.
     fails("SELECT 1 FROM (SELECT 1) ) ) )", /Expected the end of the statement/);
   });
+
+  it("reads MySQL's lexer aliases: DISTINCTROW after a set operator, FIELDS for COLUMNS", () => {
+    // oracle: set operations: UNION DISTINCTROW
+    expect(tree("SELECT a FROM t UNION DISTINCTROW SELECT a FROM u").body).toMatchObject({
+      op: "union",
+      distinct: true,
+    });
+    // oracle: set operations: EXCEPT DISTINCTROW
+    expect(tree("SELECT a FROM t EXCEPT DISTINCTROW SELECT a FROM u").body).toMatchObject({
+      op: "except",
+      distinct: true,
+    });
+    // oracle: json_table: FIELDS for COLUMNS
+    expect(tree("SELECT 1 FROM JSON_TABLE('[]', '$' FIELDS (a INT PATH '$')) j").body.from[0].columns).toHaveLength(1);
+    // oracle: json_table: NESTED PATH with FIELDS
+    expect(
+      tree("SELECT 1 FROM JSON_TABLE('[]', '$' COLUMNS (NESTED PATH '$' FIELDS (b INT PATH '$'))) j").body.from[0]
+        .columns[0],
+    ).toMatchObject({ kind: "nested" });
+  });
+
+  it("reads a JSON_TABLE column named nested, and NESTED only before PATH", () => {
+    // oracle: json_table: a column named nested
+    expect(
+      tree("SELECT 1 FROM JSON_TABLE('[]', '$' COLUMNS (nested INT PATH '$')) j").body.from[0].columns[0],
+    ).toMatchObject({
+      kind: "path",
+      name: "nested",
+    });
+    // oracle: json_table: an ordinality column named nested
+    expect(
+      tree("SELECT 1 FROM JSON_TABLE('[]', '$' COLUMNS (nested FOR ORDINALITY)) j").body.from[0].columns[0],
+    ).toEqual({
+      kind: "ordinality",
+      name: "nested",
+    });
+    // oracle: json_table: NESTED without PATH
+    fails("SELECT 1 FROM JSON_TABLE('[]', '$' COLUMNS (NESTED '$' COLUMNS (b INT PATH '$'))) j", /Expected/);
+  });
+
+  it("reads ST_COLLECT as the aggregate it is: DISTINCT and OVER", () => {
+    // oracle: winfn: ST_COLLECT OVER
+    expect(tree("SELECT ST_COLLECT(POINT(a, b)) OVER () FROM t").body.items[0].expr).toMatchObject({
+      kind: "aggregate",
+      name: "st_collect",
+      over: { kind: "windowSpec" },
+    });
+    // oracle: aggregates: ST_COLLECT DISTINCT
+    expect(tree("SELECT ST_COLLECT(DISTINCT POINT(a, b)) FROM t").body.items[0].expr).toMatchObject({
+      kind: "aggregate",
+      distinct: true,
+    });
+  });
 });

@@ -703,12 +703,15 @@ export const queryRules = (base: QueryBase): QueryRules => {
   };
 
   const readJsonColumns = (ctx: Ctx): JsonTableColumn[] => {
-    expectWord(ctx, "columns");
+    // MySQL's lexer reads FIELDS as COLUMNS; it folds.
+    if (!eatWord(ctx, "columns") && !eatWord(ctx, "fields")) return expected(ctx, "COLUMNS");
     expectPunc(ctx, "(");
     const columns: JsonTableColumn[] = [];
     do {
-      if (eatWord(ctx, "nested")) {
-        expectWord(ctx, "path");
+      // NESTED is a non-reserved word: before anything but PATH it is a column's name.
+      if (word(ctx.peek(), "nested") && word(ctx.peekAhead(1), "path")) {
+        ctx.next();
+        ctx.next();
         const path = readPath(ctx);
         columns.push({ kind: "nested", path, columns: readJsonColumns(ctx) });
         continue;
@@ -1133,7 +1136,8 @@ export const queryRules = (base: QueryBase): QueryRules => {
   const setOp = (ctx: Ctx, op: SetOp["op"], left: QueryBody, right: () => QueryBody): QueryBody => {
     const node: Omit<SetOp, "span" | "right"> = { kind: "setOp", op, left };
     if (eatWord(ctx, "all")) node.all = true;
-    else if (eatWord(ctx, "distinct")) node.distinct = true;
+    // MySQL's lexer reads DISTINCTROW as DISTINCT; it folds, as in the select options.
+    else if (eatWord(ctx, "distinct") || eatWord(ctx, "distinctrow")) node.distinct = true;
     const r = right();
     return { ...node, right: r, span: { start: left.span.start, end: r.span.end } } as SetOp;
   };

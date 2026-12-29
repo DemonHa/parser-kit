@@ -225,6 +225,7 @@ export const AGGREGATES: ReadonlySet<string> = new Set([
   "max",
   "min",
   "std",
+  "st_collect",
   "stddev",
   "stddev_pop",
   "stddev_samp",
@@ -349,7 +350,6 @@ export const CALL_ARITY: Readonly<Record<string, readonly [number, number]>> = {
   // Aliases (MID is SUBSTRING; SESSION_USER and SYSTEM_USER are USER).
   mid: [2, 3],
   session_user: [0, 0],
-  st_collect: [1, 1],
   system_user: [0, 0],
   // The comma forms of the words with a form of their own.
   adddate: [2, 2],
@@ -363,7 +363,15 @@ export const AGGREGATE_ARITY: Readonly<Record<string, readonly [number, number]>
   group_concat: [1, Number.POSITIVE_INFINITY],
   json_objectagg: [2, 2],
 };
-export const AGGREGATE_DISTINCT: ReadonlySet<string> = new Set(["avg", "count", "group_concat", "max", "min", "sum"]);
+export const AGGREGATE_DISTINCT: ReadonlySet<string> = new Set([
+  "avg",
+  "count",
+  "group_concat",
+  "max",
+  "min",
+  "st_collect",
+  "sum",
+]);
 
 /**
  * Builtins whose name, followed by a space before `(`, makes a call to a

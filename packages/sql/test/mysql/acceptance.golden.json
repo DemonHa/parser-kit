@@ -58527,5 +58527,195 @@
         "digest": "SELECT ( `a` LIKE ? ESCAPE ? ) ? FROM `t`"
       }
     }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT a FROM t UNION DISTINCTROW SELECT a FROM u",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT `a` FROM `t` UNION DISTINCTROW SELECT `a` FROM `u`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT `a` FROM `t` UNION DISTINCTROW SELECT `a` FROM `u`"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT a FROM t INTERSECT DISTINCTROW SELECT a FROM u",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT `a` FROM `t` INTERSECT DISTINCTROW SELECT `a` FROM `u`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT `a` FROM `t` INTERSECT DISTINCTROW SELECT `a` FROM `u`"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT a FROM t EXCEPT DISTINCTROW SELECT a FROM u",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT `a` FROM `t` EXCEPT DISTINCTROW SELECT `a` FROM `u`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT `a` FROM `t` EXCEPT DISTINCTROW SELECT `a` FROM `u`"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM JSON_TABLE('[]', '$' FIELDS (a INT PATH '$')) j",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM JSON_TABLE ( ?, ... FIELDS ( `a` INTEGER PATH ? ) ) `j`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM JSON_TABLE ( ?, ... FIELDS ( `a` INTEGER PATH ? ) ) `j`"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM JSON_TABLE('[]', '$' COLUMNS (NESTED PATH '$' FIELDS (b INT PATH '$'))) j",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM JSON_TABLE ( ?, ... FIELDS ( NESTED PATH ? FIELDS ( `b` INTEGER PATH ? ) ) ) `j`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM JSON_TABLE ( ?, ... FIELDS ( NESTED PATH ? FIELDS ( `b` INTEGER PATH ? ) ) ) `j`"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM JSON_TABLE('[]', '$' COLUMNS (nested INT PATH '$')) j",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM JSON_TABLE ( ?, ... FIELDS ( NESTED INTEGER PATH ? ) ) `j`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM JSON_TABLE ( ?, ... FIELDS ( NESTED INTEGER PATH ? ) ) `j`"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM JSON_TABLE('[]', '$' COLUMNS (nested FOR ORDINALITY)) j",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM JSON_TABLE ( ?, ... FIELDS ( NESTED FOR ORDINALITY ) ) `j`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM JSON_TABLE ( ?, ... FIELDS ( NESTED FOR ORDINALITY ) ) `j`"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT ST_COLLECT(POINT(a, b)) OVER () FROM t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ST_COLLECT ( POINT ( `a` , `b` ) ) OVER ( ) FROM `t`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ST_COLLECT ( POINT ( `a` , `b` ) ) OVER ( ) FROM `t`"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT ST_COLLECT(DISTINCT POINT(a, b)) FROM t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ST_COLLECT ( DISTINCTROW POINT ( `a` , `b` ) ) FROM `t`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ST_COLLECT ( DISTINCTROW POINT ( `a` , `b` ) ) FROM `t`"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT ST_COLLECT(DISTINCT POINT(a, b)) OVER () FROM t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ST_COLLECT ( DISTINCTROW POINT ( `a` , `b` ) ) OVER ( ) FROM `t`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ST_COLLECT ( DISTINCTROW POINT ( `a` , `b` ) ) OVER ( ) FROM `t`"
+      }
+    }
   }
 ]

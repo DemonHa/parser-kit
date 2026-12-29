@@ -1720,6 +1720,40 @@ SELECT (`a` = 'x') 'y' FROM `t`;
 -- SELECT (a LIKE 'x' ESCAPE '!') 'y' FROM t
 SELECT (`a` LIKE 'x' ESCAPE '!') 'y' FROM `t`;
 
+-- SELECT a FROM t UNION DISTINCTROW SELECT a FROM u
+SELECT `a` FROM `t` UNION DISTINCT SELECT `a` FROM `u`;
+
+-- SELECT a FROM t INTERSECT DISTINCTROW SELECT a FROM u
+SELECT `a` FROM `t` INTERSECT DISTINCT SELECT `a` FROM `u`;
+
+-- SELECT a FROM t EXCEPT DISTINCTROW SELECT a FROM u
+SELECT `a` FROM `t` EXCEPT DISTINCT SELECT `a` FROM `u`;
+
+-- SELECT 1 FROM JSON_TABLE('[]', '$' FIELDS (a INT PATH '$')) j
+SELECT 1 FROM JSON_TABLE('[]', '$' COLUMNS (`a` INT PATH '$')) `j`;
+
+-- SELECT 1 FROM JSON_TABLE('[]', '$' COLUMNS (NESTED PATH '$' FIELDS (b INT PATH '$'))) j
+SELECT 1
+FROM
+  JSON_TABLE('[]', '$' COLUMNS (
+    NESTED PATH '$' COLUMNS (`b` INT PATH '$')
+  )) `j`;
+
+-- SELECT 1 FROM JSON_TABLE('[]', '$' COLUMNS (nested INT PATH '$')) j
+SELECT 1 FROM JSON_TABLE('[]', '$' COLUMNS (`nested` INT PATH '$')) `j`;
+
+-- SELECT 1 FROM JSON_TABLE('[]', '$' COLUMNS (nested FOR ORDINALITY)) j
+SELECT 1 FROM JSON_TABLE('[]', '$' COLUMNS (`nested` FOR ORDINALITY)) `j`;
+
+-- SELECT ST_COLLECT(POINT(a, b)) OVER () FROM t
+SELECT ST_COLLECT(POINT(`a`, `b`)) OVER () FROM `t`;
+
+-- SELECT ST_COLLECT(DISTINCT POINT(a, b)) FROM t
+SELECT ST_COLLECT(DISTINCT POINT(`a`, `b`)) FROM `t`;
+
+-- SELECT ST_COLLECT(DISTINCT POINT(a, b)) OVER () FROM t
+SELECT ST_COLLECT(DISTINCT POINT(`a`, `b`)) OVER () FROM `t`;
+
 -- SELECT `users`.`id`, `users`.`email`, COUNT(`orders`.`id`) AS `order_count`, SUM(`orders`.`total`) AS `spent` FROM `users` LEFT JOIN `orders` ON `orders`.`user_id` = `users`.`id` AND `orders`.`status` <> 'cancelled' WHERE `users`.`created_at` >= '2024-01-01' GROUP BY `users`.`id`, `users`.`email` HAVING COUNT(`orders`.`id`) > 2 ORDER BY `spent` DESC LIMIT 20 OFFSET 40
 SELECT
   `users`.`id`,

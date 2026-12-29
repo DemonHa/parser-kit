@@ -1081,4 +1081,22 @@ export const QUERY_ROWS: StmtRow[] = [
   ok("SELECT (N'x') 'y'", "items: a string alias after a parenthesised national string"),
   ok("SELECT (a = 'x') 'y' FROM t", "items: a string alias after a parenthesised comparison"),
   ok("SELECT (a LIKE 'x' ESCAPE '!') 'y' FROM t", "items: a string alias after a parenthesised ESCAPE"),
+
+  // --- lexer aliases (DISTINCTROW, FIELDS), a column named nested, ST_COLLECT as an aggregate ---
+  ok("SELECT a FROM t UNION DISTINCTROW SELECT a FROM u", "set operations: UNION DISTINCTROW"),
+  ok("SELECT a FROM t INTERSECT DISTINCTROW SELECT a FROM u", "set operations: INTERSECT DISTINCTROW"),
+  ok("SELECT a FROM t EXCEPT DISTINCTROW SELECT a FROM u", "set operations: EXCEPT DISTINCTROW"),
+  ok("SELECT 1 FROM JSON_TABLE('[]', '$' FIELDS (a INT PATH '$')) j", "json_table: FIELDS for COLUMNS"),
+  ok(
+    "SELECT 1 FROM JSON_TABLE('[]', '$' COLUMNS (NESTED PATH '$' FIELDS (b INT PATH '$'))) j",
+    "json_table: NESTED PATH with FIELDS",
+  ),
+  ok("SELECT 1 FROM JSON_TABLE('[]', '$' COLUMNS (nested INT PATH '$')) j", "json_table: a column named nested"),
+  ok(
+    "SELECT 1 FROM JSON_TABLE('[]', '$' COLUMNS (nested FOR ORDINALITY)) j",
+    "json_table: an ordinality column named nested",
+  ),
+  ok("SELECT ST_COLLECT(POINT(a, b)) OVER () FROM t", "winfn: ST_COLLECT OVER"),
+  ok("SELECT ST_COLLECT(DISTINCT POINT(a, b)) FROM t", "aggregates: ST_COLLECT DISTINCT"),
+  ok("SELECT ST_COLLECT(DISTINCT POINT(a, b)) OVER () FROM t", "winfn: ST_COLLECT DISTINCT OVER"),
 ];
