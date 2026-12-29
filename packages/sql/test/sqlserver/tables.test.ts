@@ -449,6 +449,36 @@ describe("empty filegroups, the wait list, and options written once", () => {
   });
 });
 
+describe("INCLUDE and ORDER, typeless timestamps, DISABLE CHANGE_TRACKING", () => {
+  it("takes INCLUDE after a column list, then ORDER, in both positions", () => {
+    // oracle: indexes: a column's index with a column list and INCLUDE
+    expect(one("CREATE TABLE t (a int, b int INDEX i (a) INCLUDE (b))").items).toMatchObject([
+      {},
+      { attributes: [{ kind: "index", columns: [{ name: "a" }], include: ["b"] }] },
+    ]);
+    // oracle: indexes: INCLUDE without a column list
+    expect(message("CREATE TABLE t (a int, b int, INDEX i INCLUDE (b))")).toMatch(/Expected/);
+    // oracle: check: create index: ORDER before INCLUDE (35342 on 2022)
+    expect(one("CREATE NONCLUSTERED COLUMNSTORE INDEX i ON t (a) ORDER (a) INCLUDE (b)")).toMatchObject({
+      order: ["a"],
+      include: ["b"],
+      orderFirst: true,
+    });
+    // oracle: indexes: ORDER before INCLUDE in the item list
+    expect(message("CREATE TABLE t (a int, b int, INDEX i (a) ORDER (a) INCLUDE (b))")).toMatch(/Expected/);
+  });
+
+  it("gives a typeless timestamp the free list only", () => {
+    // oracle: tables: a typeless timestamp takes no COLLATE
+    expect(message("CREATE TABLE t (timestamp COLLATE Latin1_General_BIN)")).toMatch(/Expected/);
+  });
+
+  it("gives DISABLE CHANGE_TRACKING no options", () => {
+    // oracle: alter: DISABLE CHANGE_TRACKING takes no options
+    expect(message("ALTER TABLE t DISABLE CHANGE_TRACKING WITH (TRACK_COLUMNS_UPDATED = ON)")).toMatch(/Expected/);
+  });
+});
+
 describe("the statement boundary and recovery", () => {
   it("ends a table statement where the next statement's first word stands", () => {
     // oracle: tables: a SELECT after a table, no semicolon

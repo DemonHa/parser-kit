@@ -626,7 +626,10 @@ internals and grammar-authoring gotchas.
     GENERATED never does; a column needs a type unless it is named
     timestamp; a table needs a column that isn't computed; IDENTITY's seed
     and increment are signed decimal literals; key, foreign-key and index
-    column lists are optional on a column and in the item list alike; table
+    column lists are optional on a column and in the item list alike, and
+    an index's INCLUDE follows a column list, then ORDER (2022; in CREATE
+    INDEX either order); a column named timestamp with no type takes the
+    free list only; table
     positions take empty leading and middle name parts (`db..t`, `.t`), a
     local temp table's name at most 116 characters (193, bare or
     bracketed); a filegroup or partition scheme may be written as a string,

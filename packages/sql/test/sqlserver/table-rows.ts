@@ -1060,6 +1060,80 @@ export const TABLE_ROWS: (StmtRow | SqlRow)[] = [
     },
   ),
 
+  // --- review round 5 ---
+  ok(
+    "CREATE TABLE t (a int, b int INDEX i (a) INCLUDE (b))",
+    "indexes: a column's index with a column list and INCLUDE",
+  ),
+  no("CREATE TABLE t (a int, b int, INDEX i INCLUDE (b))", "indexes: INCLUDE without a column list", { errors: [102] }),
+  no(
+    "CREATE TABLE t (a int, b int, INDEX i CLUSTERED COLUMNSTORE INCLUDE (b))",
+    "indexes: INCLUDE on a columnstore index with no columns",
+    {
+      errors: [102],
+    },
+  ),
+  check("CREATE COLUMNSTORE INDEX i ON t (a) INCLUDE (b)", "create index: INCLUDE on a columnstore index (35311)", {
+    errors: [35311],
+  }),
+  check("CREATE INDEX i ON t (a) INCLUDE (b) ORDER (a)", "create index: ORDER on a rowstore index (35329 on 2022)", {
+    only: "2022",
+    errors: [35329],
+    errors2019: [156],
+  }),
+  check(
+    "CREATE NONCLUSTERED COLUMNSTORE INDEX i ON t (a) ORDER (a) INCLUDE (b)",
+    "create index: ORDER before INCLUDE (35342 on 2022)",
+    {
+      only: "2022",
+      errors: [35342],
+      errors2019: [156],
+    },
+  ),
+  check(
+    "CREATE TABLE t (a int, b int, INDEX i (a) INCLUDE (b) ORDER (a))",
+    "indexes: ORDER after INCLUDE in the item list (35329 on 2022)",
+    {
+      only: "2022",
+      errors: [35329],
+      errors2019: [156],
+    },
+  ),
+  no(
+    "CREATE TABLE t (a int, b int, INDEX i (a) ORDER (a) INCLUDE (b))",
+    "indexes: ORDER before INCLUDE in the item list",
+    {
+      errors: [102],
+    },
+  ),
+  check("CREATE TABLE t (a int INDEX i ORDER (a))", "indexes: ORDER on a column's index (35329 on 2022)", {
+    only: "2022",
+    errors: [35329],
+    errors2019: [156],
+  }),
+  no("CREATE TABLE t (timestamp COLLATE Latin1_General_BIN)", "tables: a typeless timestamp takes no COLLATE", {
+    errors: [156],
+  }),
+  no("CREATE TABLE t (timestamp GENERATED ALWAYS AS ROW START)", "tables: a typeless timestamp takes no GENERATED", {
+    errors: [102],
+  }),
+  ok("CREATE TABLE t (timestamp IDENTITY, a int)", "tables: a typeless timestamp takes the free list", {
+    snapshot: "2749: IDENTITY on a timestamp column",
+  }),
+  no(
+    "ALTER TABLE t DISABLE CHANGE_TRACKING WITH (TRACK_COLUMNS_UPDATED = ON)",
+    "alter: DISABLE CHANGE_TRACKING takes no options",
+    {
+      errors: [102],
+    },
+  ),
+  refused(
+    "CREATE TABLE t (a int PRIMARY KEY HASH (a))",
+    "free: HASH without NONCLUSTERED on a key (12317)",
+    [12317, 10789],
+  ),
+  refused("CREATE TABLE t (a int CONSTRAINT c INDEX i)", "free: a named inline index (1018)", [1018]),
+
   // --- CREATE INDEX ---
   ok("CREATE INDEX ix ON t (a)", "create index: a plain index", { setup: T }),
   ok(

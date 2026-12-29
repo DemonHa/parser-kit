@@ -72,9 +72,12 @@ export interface CreateIndex {
   table: string[];
   /** Absent only on a columnstore index written without a column list. */
   columns?: IndexColumn[];
-  /** `ORDER (cols)` on a clustered columnstore index (2022). */
+  /** `ORDER (cols)` (2022; the servers check which index takes it). */
   order?: string[];
+  /** After a column list. */
   include?: string[];
+  /** ORDER was written before INCLUDE (both are taken in either order here). */
+  orderFirst?: true;
   where?: Expr;
   options: Option[];
   on?: Storage;
@@ -945,9 +948,9 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
     let order: string[] | undefined;
     // A column list is optional in both positions (the servers' grammar; a rowstore index needs one when built).
     if (isPunc(ctx.peek(), "(")) columns = indexColumns(ctx);
-    if (columnstore && eatWord(ctx, "order")) order = nameList(ctx);
-    // INCLUDE only in the item list (102 on a column); WHERE in both.
-    const include = table && eatWord(ctx, "include") ? nameList(ctx) : undefined;
+    // INCLUDE follows a column list (102 without one), then ORDER (2022; ORDER before INCLUDE is 102 here).
+    const include = columns !== undefined && eatWord(ctx, "include") ? nameList(ctx) : undefined;
+    if (eatWord(ctx, "order")) order = nameList(ctx);
     let where: Expr | undefined;
     if (eatWord(ctx, "where")) where = condition(ctx);
     const options = isWord(ctx.peek(), "with") ? indexOptions(ctx, "none") : [];
@@ -1147,7 +1150,8 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
       // Error 173 on the servers (a check, made here): only a column named timestamp may leave out its type.
       refuse(`Column ${name} needs a data type (only a column named timestamp may leave it out)`, nameTok.position);
     }
-    const attributes = head(ctx, type);
+    // A typeless timestamp takes the free list only (COLLATE, MASKED, GENERATED after it are 102 or 156).
+    const attributes = type !== undefined ? head(ctx, type) : [];
     freeList(ctx, attributes, add);
     return { kind: "column", name, ...(type !== undefined && { type }), attributes, span: ctx.spanFrom(start) };
   };
@@ -1253,8 +1257,18 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
     const table = tableName(ctx);
     let columns: IndexColumn[] | undefined;
     if (!columnstore || isPunc(ctx.peek(), "(")) columns = indexColumns(ctx);
-    const order = columnstore && eatWord(ctx, "order") ? nameList(ctx) : undefined;
-    const include = !columnstore && eatWord(ctx, "include") ? nameList(ctx) : undefined;
+    // INCLUDE and ORDER (2022) in either order; the servers check which index takes them.
+    let include: string[] | undefined;
+    let order: string[] | undefined;
+    let orderFirst = false;
+    for (;;) {
+      if (include === undefined && columns !== undefined && eatWord(ctx, "include")) include = nameList(ctx);
+      else if (order === undefined && eatWord(ctx, "order")) {
+        order = nameList(ctx);
+        orderFirst = include === undefined;
+      } else break;
+    }
+    orderFirst &&= include !== undefined;
     const where = eatWord(ctx, "where") ? condition(ctx) : undefined;
     const options = isWord(ctx.peek(), "with") && !isPunc(ctx.peekAhead(1), ";") ? indexOptions(ctx, "index") : [];
     const on = eatWord(ctx, "on") ? storage(ctx) : undefined;
@@ -1268,6 +1282,7 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
       table,
       ...(columns !== undefined && { columns }),
       ...(order !== undefined && { order }),
+      ...(orderFirst && { orderFirst: true as const }),
       ...(include !== undefined && { include }),
       ...(where !== undefined && { where }),
       options,
@@ -1457,7 +1472,8 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
     } else if (isWord(tok, "enable", "disable") && isWord(ctx.peekAhead(1), "change_tracking")) {
       const enable = ctx.next()!.value === "enable";
       ctx.next();
-      const options = withList(ctx, CHANGE_TRACKING_OPTIONS, true);
+      // Only ENABLE takes options (102 after DISABLE).
+      const options = enable ? withList(ctx, CHANGE_TRACKING_OPTIONS, true) : [];
       action = { kind: "changeTracking", enable, options, span: ctx.spanFrom(astart) };
     } else if (isWord(tok, "set") && isPunc(ctx.peekAhead(1), "(")) {
       ctx.next();
