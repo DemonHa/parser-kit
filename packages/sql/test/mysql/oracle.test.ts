@@ -16,8 +16,16 @@
 // digest failure comes back as errno 3677 with no detail, so the oracle then
 // PREPAREs the same text (through `SET @s = ?`, so it too arrives exactly):
 // 1064 or 1149 is a syntax error (`rejected`), any other errno a check MySQL
-// makes while building its tree (`invalid`, with that errno). The sentinel rows
-// prove the setup and the classifier.
+// makes while building its tree (`invalid`, with that errno). The digest refuses
+// any `?`, so a text holding a placeholder goes to PREPARE alone, in the query
+// database (`oracle_query`, whose fixtures `t` and `u` it may name). The sentinel
+// rows prove the setup and the classifier.
+//
+// The same run checks the printer against the servers: expressions evaluate
+// alike, statements digest alike, tables created from a statement and from its
+// printed form show alike (in `oracle_ddl`), and a query and its printed form
+// return the same rows over `t` and `u` (in `oracle_query`). The choices these
+// checks make without a server live in oracle-fixtures.ts.
 
 import { readFileSync } from "node:fs";
 import fc from "fast-check";
@@ -25,7 +33,6 @@ import { describe, expect, it } from "vitest";
 import config from "../../../../scripts/mysql-oracle.json";
 import { createMysqlGrammar, type Expr } from "../../src/mysql/grammar";
 import { createMysqlPrinter } from "../../src/mysql/print";
-import type { Stmt } from "../../src/mysql/tables";
 import { SEED } from "../harness/property";
 import { expression } from "./arbitraries";
 import { FIRED, normaliseDigest, REWRITES } from "./digest-normalise";
@@ -41,16 +48,18 @@ import {
   type ServerStatus,
   sentText,
 } from "./oracle-corpus";
+import { classOfRefusal, fixturesOf, holdsPlaceholder, orderFixed, unrunnable } from "./oracle-fixtures";
+import { query } from "./query-arbitraries";
 import { createTable } from "./table-arbitraries";
 
 const COULD_NOT_PARSE = 3677;
-/** A PREPARE error that means the grammar refused the text. */
-const SYNTAX_ERRORS = new Set([1064, 1149]);
-/** PREPARE's answer for a statement that can't be prepared: no class can be read from it. */
-const NOT_PREPARABLE = 1295;
 
-/** One server's answer: `errno` is the check's, on `invalid` only; `digest` on `accepted` only. */
-export type Answer = { status: ServerStatus; errno?: number; digest?: string };
+/**
+ * One server's answer: `errno` is the check's, on `invalid` only; `digest` on `accepted` only.
+ * `prepared`: the text holds a `?`, which the digest refuses, so the answer is PREPARE's alone (in
+ * the query database, where its fixtures exist) and there is no digest.
+ */
+export type Answer = { status: ServerStatus; errno?: number; digest?: string; prepared?: true };
 /** One server's lists: every keyword (`WORD` or `WORD*` when reserved) and every character set, sorted. */
 export interface ServerLists {
   keywords: string[];
@@ -118,8 +127,25 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
         expect(found!.lc, `${server.env}: lc_messages`).toBe(config.lcMessages);
       }
 
+      for (const connection of connections) await ensureQueryDatabase((sql) => connection.query(sql));
+
       const ask = async (connection: (typeof connections)[number], sql: string, mode: string): Promise<Answer> => {
         await connection.query("SET SESSION sql_mode = ?", [mode === "DEFAULT" ? config.defaultMode : mode]);
+        if (holdsPlaceholder(sql, mode)) {
+          // The digest refuses any `?`: PREPARE alone classes the text, where the fixtures it names exist.
+          await connection.execute("SET @oracle_text = ?", [`${sql}\n/* oracle: no trailing-semicolon trim */`]);
+          await connection.query(`USE ${QUERY_DATABASE}`);
+          try {
+            await connection.query("PREPARE oracle_statement FROM @oracle_text");
+            await connection.query("DEALLOCATE PREPARE oracle_statement");
+            return { status: "accepted", prepared: true };
+          } catch (error) {
+            const errno = (error as { errno?: number }).errno ?? -1;
+            return { ...classOfRefusal(errno, `${JSON.stringify(sql)} under ${mode}`), prepared: true };
+          } finally {
+            await connection.query(`USE ${config.database}`);
+          }
+        }
         try {
           const [rows] = await connection.execute("SELECT STATEMENT_DIGEST_TEXT(?) AS digest", [sql]);
           return { status: "accepted", digest: (rows as { digest: string }[])[0]!.digest };
@@ -136,11 +162,7 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
           await connection.query("PREPARE oracle_statement FROM @oracle_text");
         } catch (error) {
           const errno = (error as { errno?: number }).errno ?? -1;
-          if (SYNTAX_ERRORS.has(errno)) return { status: "rejected" };
-          if (errno === NOT_PREPARABLE) {
-            throw new Error(`${JSON.stringify(sql)} under ${mode}: can't be prepared, so its refusal can't be classed`);
-          }
-          return { status: "invalid", errno };
+          return classOfRefusal(errno, `${JSON.stringify(sql)} under ${mode}`);
         }
         await connection.query("DEALLOCATE PREPARE oracle_statement");
         throw new Error(`${JSON.stringify(sql)} under ${mode}: the digest failed but PREPARE succeeded`);
@@ -319,15 +341,20 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
         // Not the keyword rows: the digest prints a bare name that is a keyword as the keyword's canonical
         // token (`ANY` as `SOME`, `DAY` as `SQL_TSI_DAY`), so it can't compare those names. The parser check
         // holds the name rule to the servers.
+        // Nor the rows with a `?`: the digest refuses them (their answers are PREPARE's alone).
         for (const row of ORACLE_ROWS) {
-          if (!("stmt" in row) || row.note.startsWith("keyword (column):")) continue;
+          if (!("stmt" in row) || row.note.startsWith("keyword (")) continue;
           const mode = modesOf(row)[0]!;
-          if (answerOf(row, version, mode)?.status !== "accepted") continue;
+          const answer = answerOf(row, version, mode);
+          if (answer?.status !== "accepted" || answer.prepared) continue;
           await compare(`row "${row.note}"`, row.stmt, mode);
         }
         for (const set of Object.keys(MODE_SETS) as ModeSetName[]) {
           const modes = MODE_SETS[set];
           const mode = modes.length === 0 ? "DEFAULT" : modes.join(",");
+          for (const text of fc.sample(query(), { numRuns: GENERATED_QUERIES, seed: SEED })) {
+            await compare(`generated query, ${set}`, text, mode);
+          }
           for (const text of fc.sample(createTable({ highNot: modes.includes("HIGH_NOT_PRECEDENCE" as never) }), {
             numRuns: GENERATED_TABLES,
             seed: SEED,
@@ -403,8 +430,11 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
         const check = async (label: string, source: string, mode: string): Promise<boolean> => {
           const modes = mode === "DEFAULT" ? [] : mode.split(",");
           const stmt = createMysqlGrammar(modes).statement.parse(source);
+          // Table statements only: a query's tables are the result check's.
+          const target = fixturesOf(stmt);
+          if (target === null) return false;
           const printed = createMysqlPrinter(modes).stmt(stmt);
-          const { fixtures, table } = fixturesOf(stmt);
+          const { fixtures, table } = target;
           const before = await show(source, mode, fixtures, table);
           const after = await show(printed, mode, fixtures, table);
           created++;
@@ -454,7 +484,7 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
         };
 
         for (const row of ORACLE_ROWS) {
-          if (!("stmt" in row) || row.note.startsWith("keyword (column):")) continue;
+          if (!("stmt" in row) || row.note.startsWith("keyword (")) continue;
           const mode = modesOf(row)[0]!;
           if (answerOf(row, version, mode)?.status !== "accepted") continue;
           await check(`row "${row.note}"`, row.stmt, mode);
@@ -482,10 +512,146 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
       await Promise.all(connections.map((connection) => connection.end()));
     }
   });
+
+  // The result check: a query and its printed form return the same rows, in the query database's
+  // fixtures (`t`, `u`). It proves the printer keeps precedence, set-operation grouping and join nesting.
+  it("returns the same rows for each query and its printed form", { timeout: 600_000 }, async () => {
+    const { default: mysql } = await import("mysql2/promise");
+    const connections = await Promise.all(
+      urls.map((uri) => mysql.createConnection({ uri: uri as string, allowPublicKeyRetrieval: true })),
+    );
+    try {
+      const failures: string[] = [];
+      const skips = new Map<string, number>();
+      const skip = (reason: string) => skips.set(reason, (skips.get(reason) ?? 0) + 1);
+      let handCompared = 0;
+      let handEligible = 0;
+      for (const [i, connection] of connections.entries()) {
+        const version = i === 0 ? "8.4" : "8.0";
+        const query_ = (sql: string) => connection.query(sql);
+        await ensureQueryDatabase(query_);
+        await connection.query(`USE ${QUERY_DATABASE}`);
+        /** The rows a text returns under a mode, sorted unless `ordered`; or its errno. */
+        const run = async (sql: string, mode: string, locking: boolean): Promise<Outcome> => {
+          const named = mode === "DEFAULT" ? config.defaultMode : `${mode},ONLY_FULL_GROUP_BY`;
+          await connection.query("SET SESSION sql_mode = ?", [named]);
+          if (locking) await connection.query("BEGIN");
+          try {
+            const [rows, fields] = await connection.query({ sql, rowsAsArray: true });
+            const width = (fields as unknown[] | undefined)?.length ?? 0;
+            return { value: { width, rows: (rows as unknown[][]).map((row) => row.map(normalise)) } };
+          } catch (error) {
+            return { errno: (error as { errno?: number }).errno ?? -1 };
+          } finally {
+            if (locking) await connection.query("ROLLBACK");
+          }
+        };
+        /** Compares one query; whether its source ran (so it counts as compared). */
+        const compare = async (label: string, source: string, mode: string): Promise<boolean> => {
+          const modes = mode === "DEFAULT" ? [] : mode.split(",");
+          const stmt = createMysqlGrammar(modes).statement.parse(source);
+          if (stmt.kind !== "query") return false;
+          const reason = unrunnable(stmt, VOLATILE);
+          if (reason !== null) {
+            skip(reason);
+            return false;
+          }
+          const printed = createMysqlPrinter(modes).stmt(stmt);
+          const locking = stmt.locking.length > 0;
+          const before = await run(source, mode, locking);
+          if (before.errno !== undefined) {
+            if (MISSING_FIXTURE.has(before.errno) && /\b(t|u)\b/.test(source) && !/\b(db|oracle|x)\./.test(source)) {
+              failures.push(`${version} ${label}: a fixture is missing (errno ${before.errno}): ${source}`);
+            } else skip(`the source errs (${before.errno})`);
+            return false;
+          }
+          const after = await run(printed, mode, locking);
+          if (after.errno !== undefined) {
+            failures.push(
+              `${version} ${label}: the printed form errs (${after.errno}) where the source ran:\n  ${source}\n  ${printed}`,
+            );
+            return true;
+          }
+          const ordered = orderFixed(stmt);
+          const shape = (o: Outcome) => {
+            const v = o.value as { width: number; rows: unknown[][] };
+            const rows = v.rows.map((row) => JSON.stringify(row));
+            return JSON.stringify({ width: v.width, rows: ordered ? rows : [...rows].sort() });
+          };
+          if (shape(before) !== shape(after)) {
+            failures.push(`${version} ${label}:\n  ${source}\n  ${printed}\n  ${shape(before)}\n  ${shape(after)}`);
+          }
+          return true;
+        };
+
+        for (const row of ORACLE_ROWS) {
+          if (!("stmt" in row) || row.note.startsWith("keyword (")) continue;
+          const mode = modesOf(row)[0]!;
+          const answer = answerOf(row, version, mode);
+          if (answer?.status !== "accepted" || answer.prepared) continue;
+          const stmt = createMysqlGrammar(mode === "DEFAULT" ? [] : mode.split(",")).statement.parse(row.stmt);
+          if (stmt.kind !== "query") continue;
+          if (unrunnable(stmt, VOLATILE) === null) handEligible++;
+          const ran = await compare(`row "${row.note}"`, row.stmt, mode);
+          if (ran) handCompared++;
+          if (row.note.startsWith("sentinel:") && !ran)
+            failures.push(`${version} the result check's sentinel didn't run: ${row.stmt}`);
+        }
+        for (const set of Object.keys(MODE_SETS) as ModeSetName[]) {
+          const modes = MODE_SETS[set];
+          const mode = modes.length === 0 ? "DEFAULT" : modes.join(",");
+          const texts = fc.sample(query(), { numRuns: GENERATED_QUERIES, seed: SEED });
+          let ran = 0;
+          for (const text of texts) if (await compare(`generated query, ${set}`, text, mode)) ran++;
+          if (ran < texts.length * 0.9)
+            failures.push(`${version} generated, ${set}: only ${ran} of ${texts.length} queries ran`);
+        }
+        await connection.query(`DROP DATABASE ${QUERY_DATABASE}`);
+        await connection.query(`USE ${config.database}`);
+      }
+      if (handCompared < handEligible * 0.6) {
+        failures.push(`only ${handCompared} of ${handEligible} runnable hand query rows compared (both servers)`);
+      }
+      console.log(
+        `[oracle] compared the rows of ${handCompared} hand queries (of ${handEligible} runnable) and the generated ones; skipped: ${[...skips].map(([reason, count]) => `${reason} ×${count}`).join(", ") || "none"}`,
+      );
+      expect(failures).toEqual([]);
+    } finally {
+      await Promise.all(connections.map((connection) => connection.end()));
+    }
+  });
 });
 
 /** The scratch database the execution check creates and drops: never the database the oracle URL names. */
 const SCRATCH = config.scratchDatabase;
+/** The query checks' database: the fixtures `t` and `u`, made by `ensureQueryDatabase`. */
+const QUERY_DATABASE = config.queryDatabase;
+
+/** The fixtures query rows read: `a` is a unique key, `b` has duplicates and a NULL, `c` a NULL. */
+const QUERY_FIXTURES = [
+  "CREATE TABLE t (a INT PRIMARY KEY, b INT, c VARCHAR(10))",
+  "INSERT INTO t VALUES (1, 10, 'x'), (2, 20, NULL), (3, 20, 'y'), (4, NULL, 'z')",
+  "CREATE TABLE u (a INT PRIMARY KEY, b INT, c VARCHAR(10))",
+  "INSERT INTO u VALUES (1, 10, 'x'), (3, 30, 'w'), (5, 20, NULL)",
+];
+
+/**
+ * Makes the query database if missing and its fixtures afresh: idempotent, so the record test and
+ * the result check can each run alone, and a re-run starts clean.
+ */
+export const ensureQueryDatabase = async (query: (sql: string) => Promise<unknown>): Promise<void> => {
+  try {
+    await query(`CREATE DATABASE IF NOT EXISTS ${QUERY_DATABASE}`);
+  } catch (error) {
+    throw new Error(
+      `can't create the query database ${QUERY_DATABASE} (${(error as Error).message}); the oracle user needs \`GRANT ALL ON ${QUERY_DATABASE}.* TO …\``,
+    );
+  }
+  await query(`DROP TABLE IF EXISTS ${QUERY_DATABASE}.t, ${QUERY_DATABASE}.u`);
+  for (const sql of QUERY_FIXTURES)
+    await query(sql.replace(/^(CREATE TABLE|INSERT INTO) (\w)/, `$1 ${QUERY_DATABASE}.$2`));
+};
+
 /** Generated CREATE TABLE texts per mode set and server, for the digest and execution checks. */
 const GENERATED_TABLES = 100;
 /**
@@ -496,26 +662,6 @@ const NOT_FIXPOINT = new Set(['row "foreign keys: a part order"']);
 /** Errors that mean a fixture the statement needs is missing: a failure, never a match. */
 const MISSING_FIXTURE = new Set([1146, 1049, 1824]);
 
-/** The fixtures a statement needs, and the table to show after it. */
-const fixturesOf = (stmt: Stmt): { fixtures: string[]; table: string } => {
-  const fixtures: string[] = [];
-  const text = JSON.stringify(stmt);
-  const usesU =
-    (stmt.kind === "createTableLike" && stmt.like.length === 1 && stmt.like[0] === "u") || /"table":\["u"\]/.test(text);
-  if (usesU) fixtures.push("CREATE TABLE u (b INT PRIMARY KEY)");
-  if (stmt.kind === "createIndex") {
-    fixtures.push(
-      stmt.type === "fulltext"
-        ? "CREATE TABLE t (a TEXT, body TEXT)"
-        : stmt.type === "spatial"
-          ? "CREATE TABLE t (a POINT NOT NULL SRID 0)"
-          : "CREATE TABLE t (a INT, b INT, c TEXT, user_id INT, status VARCHAR(20), total INT)",
-    );
-    return { fixtures, table: stmt.table.at(-1)! };
-  }
-  return { fixtures, table: stmt.name.at(-1)! };
-};
-
 /** What a statement gave: its value, or the error number. */
 type Outcome = { value: unknown; errno?: undefined } | { errno: number; value?: undefined };
 
@@ -523,6 +669,9 @@ type Outcome = { value: unknown; errno?: undefined } | { errno: number; value?: 
 const LAX = new Set(
   ORACLE_ROWS.filter((row): row is ExprRow => "expr" in row && row.lax !== undefined).map((row) => row.expr),
 );
+
+/** Generated queries per mode set and server, for the digest and result checks. */
+const GENERATED_QUERIES = 100;
 
 /** Generated expressions per mode set and server. */
 const GENERATED = 200;
@@ -579,6 +728,19 @@ const evaluable = (e: Expr): boolean => {
         // A quoted call is a stored function: none exists, so both sides give the same errno (Q7's check).
         if (n.name.length > 1 || VOLATILE.has(n.name[0]!.toLowerCase())) ok = false;
         break;
+      // A window call's value depends on rows; a subquery that reads a table, on a table this check
+      // doesn't bind: the result check runs those (query rows).
+      case "windowCall":
+        ok = false;
+        return;
+      case "aggregate":
+        if (n.over !== undefined) ok = false;
+        break;
+    }
+    const k = (node as { kind?: string }).kind;
+    if (k === "tableQuery" || k === "table" || k === "derived" || k === "jsonTable") {
+      ok = false;
+      return;
     }
     for (const value of Object.values(node)) if (value !== null && typeof value === "object") visit(value);
   };

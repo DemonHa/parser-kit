@@ -15,7 +15,7 @@ import { MODE_SETS, type ModeSetName } from "./expression-corpus";
 import { MALFORMED_STATEMENTS, STATEMENTS, TABLE_PRINTER_CASES } from "./tables-corpus";
 
 type TableKind =
-  | Stmt["kind"]
+  | Exclude<Stmt["kind"], "query">
   | ColumnAttribute["kind"]
   | TableKey["kind"]
   | IndexOption["kind"]

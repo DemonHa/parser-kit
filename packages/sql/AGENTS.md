@@ -41,7 +41,8 @@ internals and grammar-authoring gotchas.
   `test/shared-lexer.test.ts`, `test/shared-print.test.ts` and
   `test/shared-grammar.test.ts` pin their contracts.
 - `src/mysql/` — the MySQL dialect, unexported until it ships: the lexer, the
-  expression grammar and printer, and CREATE TABLE and CREATE INDEX so far.
+  expression grammar and printer, queries, and CREATE TABLE and CREATE INDEX
+  so far.
   - `lexer.ts` reads MySQL 8.4 / 8.0 tokens for each pair of lexing flags
     (ANSI_QUOTES, NO_BACKSLASH_ESCAPES); versioned comments (`/*!NNNNN … */`)
     lex their content as SQL through a lexer mode. The parse stream folds
@@ -81,40 +82,73 @@ internals and grammar-authoring gotchas.
     SUBPARTITIONS 0, which ends MySQL's parse, the parser still needs the
     rest well formed. Type names follow the server's lexer (`int4` is
     `int`); keyword-only variants fold; what MySQL takes repeated or in
-    either order keeps its order. `tokens.ts` holds the token helpers both rule files use.
+    either order keeps its order. `tokens.ts` holds the token helpers the rule files use.
+  - `select.ts`: queries (SELECT, set operations, WITH, TABLE, VALUES, the
+    query-level ORDER BY, LIMIT, locking and INTO; FROM with its joins, hints,
+    derived tables, LATERAL and JSON_TABLE; WINDOW and QUALIFY), with their
+    types, built by `grammar.ts`; its expression rules take subqueries and
+    window calls from here. Query spellings are kept as written (INNER and
+    CROSS, OUTER, AS, KEY and INDEX in hints, UNION DISTINCT, LIMIT's comma),
+    and FIELDS or COLUMNS after INTO OUTFILE, so the printer gives them back;
+    what folds is the words MySQL's lexer reads as one token (DISTINCTROW as
+    DISTINCT, SOME as ANY, JSON_TABLE's FIELDS as COLUMNS, CHAR SET as
+    CHARACTER SET), INTO OUTFILE's CHARSET as CHARACTER SET (a rewrite the
+    digest check declares, as for CREATE TABLE), and JSON_TABLE column types,
+    printed as CREATE TABLE's types are. A statement that
+    starts with a query word or `(` is a query; CREATE TABLE takes one after
+    its definition (`… [IGNORE|REPLACE] [AS] query`). Its readers that nest
+    (joins, set operations) loop rather than recurse, and a subquery calls
+    the SELECT reader directly, so deep nesting stays off the stack's limit.
+    One exception, pinned in `select.test.ts`: MySQL raises 1248 (a derived
+    table without an alias) as it closes the derived table and reads no
+    further, while the parser still needs the rest well formed, as after
+    PARTITIONS 0. `qualify` after a derived table is 8.0's alias where a
+    column list and the end of a table reference follow (8.4 reads a clause
+    there and stops at that 1248).
   - `print/`: `createMysqlPrinter(modes)` prints a mode-neutral tree for its own
     mode set: `expr`, `stmt` and `statements` (with `semicolons`). `levels.ts` is
     the layer ladder its parentheses (and the test generator) follow;
-    `tables.ts` is the statement family, through the shared registry, in the
-    spellings SHOW CREATE TABLE uses.
+    `tables.ts` is the CREATE family, through the shared registry, in the
+    spellings SHOW CREATE TABLE uses; `select.ts` the query family, which
+    prints a query's spellings as written (less the folds above) and adds
+    parentheses only where the tree lacks ones the grammar needs (a built set
+    operation's operand, an item ending in a string before a string alias
+    written without AS); `names.ts` quotes names.
 
   `test/mysql/` holds its tests: `lexer.test.ts`, `lexer-cases.ts` and
   `lexer-reference.test.ts` (the lexer on the published core 0.3.1);
-  `expression.test.ts` and `tables.test.ts` (trees, spans, messages);
-  `expression-print.test.ts`, `tables-print.test.ts` (with `tables-corpus.ts`),
-  `property.test.ts` (with `arbitraries.ts` and `table-arbitraries.ts`) and
+  `expression.test.ts`, `tables.test.ts` and `select.test.ts` (trees, spans,
+  messages); `expression-print.test.ts`, `tables-print.test.ts` (with
+  `tables-corpus.ts`), `select-print.test.ts` (with `select-corpus.ts`),
+  `property.test.ts` (with `arbitraries.ts`, `table-arbitraries.ts` and
+  `query-arbitraries.ts`) and
   `cross-mode.test.ts` (the round trips through `harness/`, with
   `../mysql-adapter.ts`, and printing for another mode); and the server oracle.
-  `oracle-corpus.ts` lists whole statements the parser doesn't read yet (`sql`
-  rows), `expression-rows.ts` expressions (`expr` rows, sent as `SELECT 0,
-  <expr> AS v`) and `table-rows.ts` CREATE TABLE and CREATE INDEX statements
-  (`stmt` rows, sent as written). `oracle.test.ts` asks MySQL 8.4 and 8.0 about
+  `oracle-corpus.ts` lists whole statements read by hand (`sql` rows; those
+  marked `query` are also held to the statement parser, under each of their
+  modes), `expression-rows.ts` expressions (`expr` rows, sent as `SELECT 0,
+  <expr> AS v`), and `table-rows.ts` CREATE TABLE and CREATE INDEX statements
+  and `query-rows.ts` queries (`stmt` rows, sent as written). `oracle.test.ts` asks MySQL 8.4 and 8.0 about
   each (`pnpm oracle:mysql`) and pins the answers in `acceptance.golden.json`
   and the servers' lists in `server-lists.golden.json`. A digest failure is
   classed through a server-side PREPARE: `rejected` (a syntax error, 1064 or
   1149) or `invalid` (a check MySQL makes while building its tree, with its
-  errno). It also checks the printer against the servers: expressions evaluate
-  alike; statements digest alike (after a declared normalisation of the
-  spellings the printer folds: `digest-normalise.ts`, held to cases by
-  `digest-normalise.test.ts` without a server); and tables created from a statement and from
-  its printed form show alike in a scratch database, whose SHOW CREATE TABLE
-  text must itself parse and re-create the table. `acceptance.test.ts` holds
+  errno); the digest refuses any `?`, so a text with a placeholder is classed
+  by PREPARE alone, in the query database. It also checks the printer against
+  the servers: expressions evaluate alike; statements digest alike (after a
+  declared normalisation of the spellings the printer folds:
+  `digest-normalise.ts`, held to cases by `digest-normalise.test.ts` without a
+  server); tables created from a statement and from its printed form show
+  alike in a scratch database, whose SHOW CREATE TABLE text must itself parse
+  and re-create the table (`oracle-fixtures.ts` names the tables each needs);
+  and a query and its printed form return the same rows over the query
+  database's fixtures `t` and `u`, in order where the query fixes it. `acceptance.test.ts` holds
   the rows to the goldens without a server. An `sql` row's `expect` is what
   this package's reading of MySQL says 8.4 answers (`accepted`, `rejected` or
   `invalid`), with `v80` where 8.0 differs; an `expr` or `stmt` row's `expect`
   is what the parser does: it parses exactly when either server's grammar took
   the text (`accepted` or `invalid`), with `only` where just one accepts (the
-  two exceptions under `tables.ts` above have no rows), and an `invalid`
+  exceptions under `tables.ts` and `select.ts` above have no rows), and an `invalid`
   answer needs a `check:` note naming the check. `lax` marks where
   this package is deliberately laxer (never on `stmt` rows).
   `../mysql-coverage.ts` is the MySQL coverage battery against node-sql-parser.
@@ -123,6 +157,60 @@ internals and grammar-authoring gotchas.
   until its row is added. The MySQL parity and family goldens sit with
   PostgreSQL's (`test/parity.mysql.*.golden.json`,
   `test/stringify.mysql.*.golden.sql`).
+- `src/sqlite/` — the SQLite dialect, unexported until it ships, built slice
+  by slice from the signed-off "SQLite dialect plan", the maintainers'
+  published page (https://claude.ai/artifact/GzCSTy3ZQA7gLYn7waPpZn, shared by
+  them; §5.1 has a card per PR). What a later slice needs from it is repeated
+  here or in the code. SQLite 3.55 is the target, and what 3.39 accepts parses
+  too (the union rule: a form either engine accepts parses). So far: the
+  lexer.
+  - `lexer.ts` follows `tokenize.c`, checked against the engine: `"…"`,
+    `` `…` `` and `[…]` names (`qident`; `[…]` ends at the first `]`),
+    `'…'` strings with `''` only, `x'…'` blobs, numbers with `_` separators
+    (each between two digits), `?`/`?NNN` and `:` `@` `#` `$` parameters
+    with TCL suffixes (`$a::b(c)`), `--` and non-nesting `/* */` comments
+    (an unterminated one runs to the end; `/*` as the last two characters is
+    `/` and `*`). It has no context. Every error is SQLite's
+    `unrecognized token: "<text>"`, spanning the bad token, which starts
+    where `sqlite3_error_offset` points, and quoting the engine's text. A
+    misplaced digit separator (`1_`, `1._5`) is no lexing error: SQLite
+    reports it from the grammar, with offset -1, so the lexer hands the
+    number out and `separatorError(text)` gives SQLite's
+    message (quoting its half-dequoted copy: `1_2_` is `122_`). Things the
+    engine showed that the plan's §2 didn't say: `#a` is a parameter (a lone
+    `#` is the error); `\v` is whitespace only inside a run another whitespace
+    character starts (`spaceReader`); a hex number running into name
+    characters (`0x1g`, `0x1_`) is one error on 3.55 but a number and an alias
+    on 3.39, so the lexer takes 3.39's split (not before a `$`, which 3.39
+    reads as a parameter and refuses too) (rows for L2: `only: "3.39"`); NUL
+    is refused anywhere (the C API ends a statement there; a JS string has
+    none). The parse stream folds unquoted names' ASCII letters;
+    `rawName(token)` gives them back (`mapped`/`fold`/`rawName` copy MySQL's
+    while `src/shared/` is locked). `quoted.ts`'s reader isn't used: SQLite
+    stops at a NUL, and `[…]` has no doubling.
+  - For the grammar (L3 on): call `separatorError` when a number term is
+    reduced, which SQLite does after reading one more token (so `select 1_ !`
+    reports the `!`, and `select 1_ + 'a` the `1_`). `#1` lexes as a
+    parameter, which `parse.y` refuses outside nested parses as `near "#1":
+    syntax error`; `?NNN` lexes whatever its digits, and `?0` and `?32767` up
+    are the grammar's `variable number must be between ?1 and ?32766`; a
+    reserved word is refused after a dot too (`t.order` is a syntax error,
+    unlike MySQL); a `.` before a digit is a number's even after a name (`t.1`
+    is `t` and `.1`). `tokens.ts` holds the token predicates and `nameText`;
+    the parse-context helpers come with the grammar.
+  - `keywords.ts`: the 147 keywords, the 58 refused as a column name and the
+    seven `JOIN_KW` words, hand-checked on both engines until L2 generates
+    them (`engine-lists.golden.json`).
+
+  `test/sqlite/` holds its tests: `lexer.test.ts` (each case marked `//
+  probed` was prepared on both engines), `lexer-cases.ts` (whole statements,
+  each valid up to its bad token), `lexer-reference.test.ts` (the lexer on the
+  published core 0.3.1), `keywords.test.ts`, `tokens.test.ts`, and
+  `lexer-engine.test.ts`, which holds the lexer to SQLite 3.55
+  (`@sqlite.org/sqlite-wasm`, a devDependency loaded lazily) when
+  `SQLITE_ENGINE=1`: the engine refuses a case's token exactly when the lexer
+  does, with the same message and offset (UTF-8 bytes). It is temporary: L2's
+  oracle replaces it and deletes it.
 - `src/sqlserver/` — the SQL Server dialect (2022, plus what 2019 accepts),
   unexported until it ships: only the lexer so far.
   - `lexer.ts` reads SQL Server's tokens for each QUOTED_IDENTIFIER setting
@@ -269,9 +357,9 @@ internals and grammar-authoring gotchas.
 
 Only `build/`, `src/` and the changelog are published (`files` in `package.json`), plus the files npm always adds; CI's Package
 job (`../../scripts/verify-packages.sh`) fails if tests, benches, goldens or
-fixtures reach the tarball. `src/mysql` and `build/*/mysql` are left out of
-`files` until the MySQL dialect ships, and so are `src/sqlserver` and
-`build/*/sqlserver` until SQL Server ships; the same job fails if any of them
+fixtures reach the tarball. Each unshipped dialect's `src/<dialect>` and
+`build/*/<dialect>` (MySQL's, SQLite's and SQL Server's so far) are left out
+of `files` until that dialect ships, and the same job fails if any of them
 reaches the tarball (one list of unshipped dialects there).
 
 ## Rules

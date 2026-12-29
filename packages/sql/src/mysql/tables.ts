@@ -21,6 +21,7 @@ import { makeRule, type Position, type Rule, type Span } from "@parser-kit/core"
 import type { Expr } from "./grammar";
 import type { MysqlTokenType } from "./lexer";
 import { rawName } from "./lexer";
+import { type Query, startsQuery } from "./select";
 import {
   type Ctx,
   eatPunc,
@@ -52,7 +53,7 @@ const op = (tok: Tok | null, ...ops: string[]): boolean => isOp(tok, ...ops);
 
 // --- the AST ---
 
-export type Stmt = CreateTable | CreateTableLike | CreateIndex;
+export type Stmt = CreateTable | CreateTableLike | CreateIndex | Query;
 export type StmtKind = Stmt["kind"];
 
 /** `CREATE [TEMPORARY] TABLE [IF NOT EXISTS] name [(items)] [options] [partitioning]`. */
@@ -65,6 +66,11 @@ export interface CreateTable {
   items: TableItem[] | null;
   options: TableOption[];
   partition?: Partitioning;
+  /**
+   * `[IGNORE|REPLACE] [AS] query` after the rest. `as` when AS was written; a query written in
+   * parentheses without AS (`CREATE TABLE t (SELECT 1)`) has a parenthesised body.
+   */
+  select?: { mode?: "ignore" | "replace"; as?: true; query: Query };
   span: Span;
 }
 
@@ -473,15 +479,16 @@ export interface TableBase {
   spacedCall: (name: Tok, next: Tok | null) => boolean;
   /** HIGH_NOT_PRECEDENCE: its NOT is no NOT for the enforcement clause, so `NOT ENFORCED` is a syntax error. */
   highNot: boolean;
+  /** A query, without the query-level INTO (CREATE TABLE … AS). */
+  query: Rule<Query, MysqlTokenType>;
+  /** A query statement: its root query, where the query-level INTO is allowed. */
+  rootQuery: (ctx: Ctx) => Query;
 }
 
 export interface TableRules {
-  /** One statement: CREATE TABLE or CREATE INDEX. */
+  /** One statement: a query, CREATE TABLE or CREATE INDEX. */
   statement: Rule<Stmt, MysqlTokenType>;
 }
-
-const pendingSelect = (ctx: Ctx): never =>
-  ctx.croak("CREATE TABLE … AS SELECT is not supported yet in MySQL statements");
 
 /** A decimal number token: a field length (`1.5` yes, `1e2` and `0x10` no). */
 const DECIMAL = /^(\d+\.?\d*|\.\d+)$/;
@@ -685,7 +692,7 @@ const typeWordAt = (ctx: Ctx, offset: number): string | null => {
   return TYPE_WORDS[tok.value] ?? tok.value;
 };
 
-const readDataType = (ctx: Ctx): DataType => {
+export const readDataType = (ctx: Ctx): DataType => {
   const start = ctx.position();
   let name: string | null = null;
   let info: TypeInfo | undefined;
@@ -1758,9 +1765,18 @@ export const tableRules = (base: TableBase): TableRules => {
 
   // --- statements ---
 
-  /** What makes CREATE TABLE … AS SELECT (and its kin), which waits for SELECT. */
-  const isSelectTail = (ctx: Ctx): boolean =>
-    isWord(ctx.peek(), "as", "ignore", "replace", "select", "table", "values", "with") || isPunc(ctx.peek(), "(");
+  /**
+   * CREATE TABLE's query, after the rest: `[IGNORE|REPLACE] [AS] query`, the query bare or in
+   * parentheses. Null when none follows.
+   */
+  const readTableQuery = (ctx: Ctx): CreateTable["select"] | null => {
+    const tok = ctx.peek();
+    if (!word(tok, "ignore", "replace", "as") && !startsQuery(tok, ctx.peekAhead(1)) && !punc(tok, "(")) return null;
+    const select: Omit<NonNullable<CreateTable["select"]>, "query"> = {};
+    if (word(ctx.peek(), "ignore", "replace")) select.mode = ctx.next()!.value as "ignore" | "replace";
+    if (eatWord(ctx, "as")) select.as = true;
+    return { ...select, query: base.query.parse(ctx) };
+  };
 
   const readCreateTable = (ctx: Ctx, start: ReturnType<Ctx["position"]>, temporary: boolean): Stmt => {
     expectWord(ctx, "table");
@@ -1784,8 +1800,19 @@ export const tableRules = (base: TableBase): TableRules => {
         ctx.next();
         return like(true);
       }
-      if (isWord(ctx.peekAhead(1), "select", "with", "table", "values") || isPunc(ctx.peekAhead(1), "(")) {
-        return pendingSelect(ctx);
+      // `(` then a query (or another `(`) starts the query, not the element list.
+      if (startsQuery(ctx.peekAhead(1), ctx.peekAhead(2)) || isPunc(ctx.peekAhead(1), "(")) {
+        const select = readTableQuery(ctx)!;
+        return {
+          kind: "createTable",
+          temporary,
+          ifNotExists,
+          name,
+          items: null,
+          options: [],
+          select,
+          span: ctx.spanFrom(start),
+        };
       }
       ctx.next();
       items = [readTableItem(ctx)];
@@ -1795,7 +1822,8 @@ export const tableRules = (base: TableBase): TableRules => {
     const options = readTableOptions(ctx);
     const node: Omit<CreateTable, "span"> = { kind: "createTable", temporary, ifNotExists, name, items, options };
     if (isWord(ctx.peek(), "partition")) node.partition = readPartitioning(ctx);
-    if (isSelectTail(ctx)) return pendingSelect(ctx);
+    const select = readTableQuery(ctx);
+    if (select) node.select = select;
     return { ...node, span: ctx.spanFrom(start) };
   };
 
@@ -1844,15 +1872,23 @@ export const tableRules = (base: TableBase): TableRules => {
   const statement = makeRule<Stmt, MysqlTokenType>({
     parse: (ctx) => {
       const start = ctx.position();
-      if (!isWord(ctx.peek(), "create")) return expected(ctx, "a statement (CREATE TABLE or CREATE INDEX)");
+      if (startsQuery(ctx.peek(), ctx.peekAhead(1)) || isPunc(ctx.peek(), "(")) return base.rootQuery(ctx);
+      if (!isWord(ctx.peek(), "create")) return expected(ctx, "a statement (a query, CREATE TABLE or CREATE INDEX)");
       ctx.next();
       if (eatWord(ctx, "temporary")) return readCreateTable(ctx, start, true);
       if (isWord(ctx.peek(), "table")) return readCreateTable(ctx, start, false);
       if (isWord(ctx.peek(), "index", "unique", "fulltext", "spatial")) return readCreateIndex(ctx, start);
       return expected(ctx, "TABLE or INDEX");
     },
-    first: () => [{ type: "ident", value: "create" }],
-    expected: () => "a statement (CREATE TABLE or CREATE INDEX)",
+    first: () => [
+      { type: "ident", value: "create" },
+      { type: "ident", value: "select" },
+      { type: "ident", value: "with" },
+      { type: "ident", value: "table" },
+      { type: "ident", value: "values" },
+      { type: "punc", value: "(" },
+    ],
+    expected: () => "a statement (a query, CREATE TABLE or CREATE INDEX)",
   });
 
   return { statement };

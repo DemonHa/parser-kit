@@ -135,11 +135,18 @@ export const REWRITES: readonly Rewrite[] = [
     apply: each((t) => (t.startsWith("`") ? [t.slice(1, -1).replace(/``/g, "`").toUpperCase()] : null)),
   },
   {
+    // A `?` right after `?` or after a folded list's `...` is a string joined to the one before it: a
+    // separate value would need a comma (JSON_TABLE's `'$' '[*]'` after `'[]',` digests `?, ... ?`).
     name: "adjacent strings are one string",
     apply: (tokens) => {
-      const out = tokens.filter((t, i) => !(t === "?" && tokens[i - 1] === "?"));
+      const out = tokens.filter((t, i) => !(t === "?" && (tokens[i - 1] === "?" || tokens[i - 1] === "...")));
       return out.length === tokens.length ? null : out;
     },
+  },
+  {
+    // The digest prints `@x`, `@'x'` and `@"x"` as `@?`, but keeps a backticked user variable as written.
+    name: "a backticked user variable is @?",
+    apply: each((t) => (/^@`(?:[^`]|``)*`$/.test(t) ? ["@?"] : null)),
   },
   {
     // The digest folds a list of literals to `(...)`, but keeps `( ? )` for a parenthesised literal, and

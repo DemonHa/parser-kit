@@ -60,20 +60,29 @@ const lexAll = (row: OracleRow): string[] => {
 
 describe("the MySQL oracle corpus", () => {
   it("has sentinels that prove the classifier and the setup", () => {
+    // Each sentinel's answer on both servers, by note: what proves the classifier and the setup.
+    const expected: Readonly<Record<string, { status: string; errno?: number }>> = {
+      "sentinel: a statement is accepted": { status: "accepted" },
+      "sentinel: a syntax error is rejected": { status: "rejected" },
+      "sentinel: the default database is set (otherwise naming a table is rejected)": { status: "accepted" },
+      "sentinel: a backslash escapes the closing quote": { status: "rejected" },
+      "sentinel: the text arrives unescaped and the session mode applies": { status: "accepted" },
+      // A check, whose errno PREPARE reports.
+      "sentinel: check: column length limit (1074)": { status: "invalid", errno: 1074 },
+      // The digest refuses a `?`: PREPARE alone classes it, in the query database.
+      "sentinel: a placeholder is classed through PREPARE alone": { status: "accepted" },
+      // The result check's fixtures exist and the query reads them (the result check also requires it to run).
+      "sentinel: the result check reads the fixtures": { status: "accepted" },
+    };
     const sentinels = ORACLE_ROWS.filter((row) => row.note.startsWith("sentinel:"));
-    expect(sentinels.length).toBe(6);
+    expect(sentinels.map((row) => row.note).sort()).toEqual(Object.keys(expected).sort());
     for (const row of sentinels) {
       const entry = entryOf(row);
+      const want = expected[row.note]!;
       for (const mode of modesOf(row)) {
-        if ("stmt" in row) {
-          // The classifier's sentinel: refused by a check, whose errno PREPARE reports.
-          for (const answer of [entry.v84[mode], entry.v80[mode]]) {
-            expect(answer, label(row)).toEqual({ status: "invalid", errno: 1074 });
-          }
-          continue;
+        for (const answer of [entry.v84[mode], entry.v80[mode]]) {
+          expect({ status: answer?.status, errno: answer?.errno }, label(row)).toEqual({ errno: undefined, ...want });
         }
-        expect(entry.v84[mode]?.status, label(row)).toBe(row.expect);
-        expect(entry.v80[mode]?.status, label(row)).toBe(row.expect);
       }
     }
   });
@@ -101,6 +110,50 @@ describe("the MySQL oracle corpus", () => {
       // A trailing comment would comment out the ` AS v` the server is sent.
       expect(/(--|#)[^\n]*$/.test(row.expr), label(row)).toBe(false);
     }
+  });
+
+  it("holds `sql` rows marked `query` to the statement parser, under each of their modes", () => {
+    const failures: string[] = [];
+    for (const row of sqlRows.filter((r) => r.query)) {
+      for (const mode of modesOf(row)) {
+        const took = [row.expect, row.v80?.expect ?? row.expect].some((s) => s === "accepted" || s === "invalid");
+        const want = took || row.lax !== undefined;
+        let parsed = true;
+        try {
+          createMysqlGrammar(mode === "DEFAULT" ? [] : mode.split(",")).statement.parse(row.sql);
+        } catch {
+          parsed = false;
+        }
+        if (parsed !== want) failures.push(`${label(row)} under ${mode}: ${parsed ? "parses" : "refused"}`);
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  it("marks every `sql` row that is a query, both ways", () => {
+    // Not queries though they parse or start like one: none today.
+    const exceptions: ReadonlySet<string> = new Set([]);
+    const startsQuery = (row: SqlRow): boolean => {
+      try {
+        const stream = createMysqlLexer(modeFlags(modesOf(row)[0]!)).parseLexer.tokenize(createInputStream(row.sql));
+        const first = stream.next();
+        return first !== null && (["select", "with", "table", "values"].includes(first.value) || first.value === "(");
+      } catch {
+        return /^\s*select\b/i.test(row.sql);
+      }
+    };
+    const parses = (row: SqlRow): boolean => {
+      try {
+        createMysqlGrammar(modesOf(row)[0] === "DEFAULT" ? [] : modesOf(row)[0]!.split(",")).statement.parse(row.sql);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    const unmarked = sqlRows.filter(
+      (row) => !row.query && !exceptions.has(row.note) && (startsQuery(row) || parses(row)),
+    );
+    expect(unmarked.map(label)).toEqual([]);
   });
 
   it("matches the golden entry for entry", () => {
