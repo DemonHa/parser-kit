@@ -172,3 +172,25 @@ aaaaaaaaaaaa IN (
 count(
   DISTINCT aaaaaaaaaaaa ORDER BY bbbbbbbbbbbbbbb DESC
 ) FILTER (WHERE cccccccccccccc > ddddddddddddddd)
+
+-- (SELECT max(a) FROM t) + 1
+(SELECT max(a) FROM t) + 1
+
+-- NOT EXISTS (SELECT 1 FROM t WHERE t.a = 1)
+NOT EXISTS (SELECT 1 FROM t WHERE t.a = 1)
+
+-- a NOT IN (SELECT a FROM t UNION SELECT b FROM u)
+a NOT IN (SELECT a FROM t UNION SELECT b FROM u)
+
+-- (a, b) IN ((SELECT 1, 2))
+(a, b) IN ((SELECT 1, 2))
+
+-- count(*) FILTER (WHERE a > 1) OVER (PARTITION BY b ORDER BY c ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)
+count(*) FILTER (WHERE a > 1) OVER (
+  PARTITION BY b
+  ORDER BY c
+  ROWS BETWEEN 1 PRECEDING AND CURRENT ROW
+)
+
+-- sum(a) OVER w
+sum(a) OVER w

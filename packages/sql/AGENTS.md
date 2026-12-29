@@ -229,9 +229,10 @@ internals and grammar-authoring gotchas.
   them; §5.1 has a card per PR). What a later slice needs from it is repeated
   here or in the code. SQLite 3.55 is the target, and what 3.39 accepts parses
   too (the union rule: a form either engine accepts parses). So far: the
-  lexer, the engine oracle, the expression grammar and printer, and the DDL
+  lexer, the engine oracle, the expression grammar and printer, the DDL
   (L4: CREATE TABLE, CREATE INDEX, CREATE VIRTUAL TABLE, ALTER TABLE, DROP
-  TABLE / INDEX).
+  TABLE / INDEX) and the queries (L5: SELECT, compounds, WITH, VALUES, FROM
+  and joins, windows, subqueries, CREATE VIEW, DROP VIEW, CREATE TABLE … AS).
   - `lexer.ts` follows `tokenize.c`, checked against the engine: `"…"`,
     `` `…` `` and `[…]` names (`qident`; `[…]` ends at the first `]`),
     `'…'` strings with `''` only, `x'…'` blobs, numbers with `_` separators
@@ -289,7 +290,21 @@ internals and grammar-authoring gotchas.
     around expressions truncates the list on rollback. A reserved word is
     refused after a dot too (`t.order`); a string is a name part where
     `parse.y`'s `nm` takes one (`'t'.a`, `IN 't'`) and a type or collation
-    word (`ids`). Subqueries, EXISTS and OVER are L5's.
+    word (`ids`). L5 adds the subquery sites (`(` then SELECT, VALUES or
+    WITH, which after `(` always starts a query though WITH is a name
+    elsewhere; EXISTS, always the keyword; `x [NOT] IN (query)`) and OVER
+    after a call (after FILTER), with the window-call checks: DISTINCT, then
+    ORDER BY in the call (both on the call's reduction, overriding). A list of
+    one subquery (`(a, b) IN ((SELECT 1, 2))`) stays an `in` list with no
+    IN-terms check: 3.55 reads it as an IN-subquery, 3.39 checks its terms.
+    **Pending checks, last message wins:** SQLite runs every parser action
+    one token triggers and `sqlite3ErrorMsg` overwrites, so among checks
+    raised on the same follower token the one reduced last wins unless its
+    action yields to an earlier error. `pend(…, overrides)` records which: L5's
+    checks override; L3's and L4's don't (L4's own pair, a shape rule
+    replacing an unknown last table option, is decided in `tables.ts`).
+    Probed: `select * from t on 1_ join u` reports the JOIN check, `create view
+    z as select ?, 1_` the view's.
   - `tables.ts`: the DDL rules (`buildStatements`, given the expression rules
     and the pending-check hook by `grammar.ts`) and their AST (`Stmt`). Names
     are `parse.y`'s `nm` (the `column` list), types and collations `ids`, a
@@ -303,8 +318,10 @@ internals and grammar-authoring gotchas.
     the first table option (`(a), STRICT`, kept as `optionsComma`). A
     trailing bare GENERATED ALWAYS of the type before AS is the generated column's (`always`), else
     it stays a type word, as `sqlite3AddColumn` trims it. Module arguments
-    are kept as written, split at top-level commas. CREATE TABLE … AS waits
-    for L5.
+    are kept as written, split at top-level commas. L5 adds CREATE TABLE …
+    AS (`createTableAs`: AS only right after the name, no options), CREATE
+    [TEMP] VIEW [IF NOT EXISTS] with a column list (the `eidlist` check), and
+    DROP VIEW; queries (`select`) are routed by `grammar.ts`'s statement root.
 
     **Checks mirrored**, in SQLite's order and timing: as a constraint or list
     item is reduced (pending checks): COLLATE or a direction in a column-name
@@ -331,9 +348,40 @@ internals and grammar-authoring gotchas.
     PRIMARY KEY / UNIQUE column` yields to the column's own checks
     (`sqlite3AlterFinishAddColumn` returns once one is set). CREATE INDEX
     refuses NULLS (before its table is looked up). Rules that come from name
-    resolution stay `invalid`. Precedent for L5 (`parameters are not allowed
-    in views`) and L6 (`trigger cannot use variables`): the same kind of rule,
-    for those slices to decide on the same test.
+    resolution stay `invalid`. L5 mirrors CREATE VIEW's `parameters are not
+    allowed in views` on the same test (`sqlite3CreateView` raises it first,
+    before any name lookup; only a parameter that got a number counts:
+    `?0`/`?00` and `?N` past the limit don't, so `create view z as select ?0`
+    keeps `?0`'s check). Precedent for L6 (`trigger cannot use variables`).
+  - `select.ts` (L5): the query rules (`buildQueries`) and their AST, shaped
+    after MySQL's for S5: a `Query` (WITH, a body, ORDER BY and LIMIT of the
+    whole) over a body of SELECTs and VALUES chained by set operations to the
+    left (a oneselect is never parenthesised, so a set operation's right side
+    never is one); FROM is a flat list of items, each with its join (`,` or up
+    to three words and JOIN), ON or USING (ON after a comma too); parentheses
+    in FROM are kept (`parens`), since `(t join u) x` is a nested subquery to
+    SQLite. Spellings kept: AS, the join words, `LIMIT a, b`, UNION ALL,
+    MATERIALIZED. **WINDOW, OVER and FILTER** are keywords only where
+    `tokenize.c` makes them so: OVER right after `)` and before `(` or a
+    name-like token, FILTER right after `)` and before `(`, WINDOW before a
+    name-like token and AS, anywhere (`create table z(a int window x as (1))`
+    fails at `window`); comments don't count. The lexer's `previousToken`
+    gives the token before; `tokens.ts`'s `windowKeyword` decides, `nameLike`
+    is what `getToken` counts as a name (the `window` position's complement),
+    and every reader that takes a bare word as a name, in `grammar.ts`,
+    `tables.ts` and `select.ts`, calls `nameAt` (a test holds the files to it:
+    no `isNameIn(` there). **Checks mirrored**, each overriding, with SQLite's
+    timing: the compound clause order (`parserDoubleLinkSelect`, once the whole
+    query is reduced, naming the last offender and the operator after it,
+    ORDER BY over LIMIT), an unknown join type (`sqlite3JoinType`, once the
+    token after JOIN is read: quoted words and contradictions refused), ON or
+    USING on the first FROM item, an unsupported frame (`sqlite3WindowAlloc`;
+    a frame with only a start ends at CURRENT ROW). Not mirrored: `all VALUES
+    must have the same number of terms` (3.55 refuses mid-statement, 3.39
+    parses: the union rule accepts, rows `only: "3.39"`), limits, name checks
+    (`duplicate WITH table name`, `no such window` / `cannot override` in a
+    WINDOW clause, `stopped`), and what a view body defers (NATURAL with ON,
+    RANGE offsets without one ORDER BY term, HAVING without GROUP BY: `invalid`).
   - **Quotes are kept** (the `Expr` names' `quotes`, a call's or collation's
     `quote`): with DQS on (the default build, and 3.39 here) an unknown
     `"x"` falls back to the string `'x'` while `x`, `[x]` and `` `x` `` are
@@ -354,6 +402,21 @@ internals and grammar-authoring gotchas.
     where the grammar would read the text otherwise, and a left operand whose
     head is below its parent's always (`(a ISNULL) * 2`). Infix chains print
     down their left spine in a loop. `names.ts` quotes by position.
+    `print/query.ts` (L5) prints queries, a clause per line when they don't
+    fit, spellings as written, and refuses trees no text reads back as (a
+    join on the first FROM item, ON with USING, join words `sqlite3JoinType`
+    refuses, a set operation on a right side, ORDER BY or LIMIT after VALUES,
+    a frame SQLite refuses, `LIMIT`'s comma form without an offset). The
+    window words in printed contexts: a bare alias `over` that would follow
+    `)` and come before a name-like token (the WINDOW clause, a JOIN_KW join),
+    and in the DDL printer a bare `window` column or type word before one more
+    word and a generated column's AS, are double-quoted; only a built tree can
+    hold one (the text it came from would have failed), so a parsed tree
+    prints back to itself. **Printing renames unaliased result columns:**
+    SQLite names them by their text (`select (a) + (b)` names its column `(a)
+    + (b)`, printed `a + b`), so an outer query that names such a column of a
+    subquery, CTE or view by its text no longer resolves after printing; such
+    rows are `unprinted`.
   - `tokens.ts` holds the token predicates, `nameText`, the parse-context
     helpers (copied from MySQL's while `src/shared/` is locked; a follow-up
     for S5) and `isNameIn(token, position)`. `lexer.ts`'s `quoteOf(token)`
@@ -381,9 +444,16 @@ internals and grammar-authoring gotchas.
     ALTER TABLE … ADD and the like: and COLUMN) and `default` (a DEFAULT
     word: the column list and JOIN_KW, not NULL; the printer's set adds NULL
     and CURRENT_* by hand, which the probe prepares as literals). Every other
-    DDL slot reads `column`, `type`, `collation` or `expr`. Later slices add
-    positions (table alias, pragma, …) to `POSITIONS` in `oracle.test.ts`; a
-    position not yet recorded quotes on the strictest recorded list.
+    DDL slot reads `column`, `type`, `collation` or `expr`. L5 added
+    `tableAlias` (a bare table or subquery alias: `ids`, as `type`), `cte` (the
+    column list and RECURSIVE), `window` (a WINDOW or OVER name: the column
+    list, FILTER and INDEXED, exactly what the tokenizer doesn't count as a
+    name) and `windowBase` (OVER's base window: the column list, GROUPS,
+    PARTITION, RANGE, ROWS); an `AS` alias, a FROM table, a table function,
+    INDEXED BY, USING and view or CTE columns read `column`, `t.*` reads
+    `qualifier`, a view name `head`. Later slices add positions (pragma, …)
+    to `POSITIONS` in `oracle.test.ts`; a position not yet recorded quotes on
+    the strictest recorded list.
 
   `test/sqlite/` holds its tests: `lexer.test.ts` (each case marked `//
   probed` was prepared on both engines), `lexer-cases.ts` (whole statements,
@@ -400,10 +470,17 @@ internals and grammar-authoring gotchas.
   `tables-print.test.ts` (P1–P4 over `tables-corpus.ts`, the family golden
   `test/stringify.sqlite.tables.golden.sql`; the statements' parity entries
   are appended by `expression-print.test.ts`, the one writer of each parity
-  golden), `quoting.test.ts` (built names in every DDL position),
+  golden), `quoting.test.ts` (built names in every DDL and query position),
   `schema-normalise.test.ts`, `property.test.ts`'s DDL R1 over
-  `table-arbitraries.ts`; the coverage battery `test/sqlite-coverage.ts`
-  (tables and indexes, virtual tables, ALTER/DROP); and the engine oracle:
+  `table-arbitraries.ts`; L5's `select.test.ts` (query trees, every check
+  with its timing and the last-wins rule, the window keywords, depth, the
+  `PENDING_L6` texts), `query-print.test.ts` (P1–P4 over `query-corpus.ts`,
+  the family golden `test/stringify.sqlite.query.golden.sql`, the window
+  words printed, NotPrintable guards), `column-names.ts` with
+  `column-names.test.ts` (the naming rule below), `property.test.ts`'s query
+  R1 over `query-arbitraries.ts`; the coverage battery
+  `test/sqlite-coverage.ts` (tables and indexes, virtual tables, ALTER/DROP,
+  queries, views); and the engine oracle:
   - **Engines.** SQLite 3.55.0 (`@sqlite.org/sqlite-wasm` 3.55.0-build1, DQS=0
     compiled in, `ENABLE_UNKNOWN_SQL_FUNCTION`, which acts only under
     `EXPLAIN`) and 3.39.3 (`sql.js` 1.8.0: DQS on, no FTS5, no error offset;
@@ -433,19 +510,32 @@ internals and grammar-authoring gotchas.
     engine can explain it (the others are counted), compiles as its text with
     every operand wrapped in parentheses by the parser's spans, and as its
     printed form; and generated constants (`arbitraries.ts`) evaluate as their
-    printed form. Check 3 (L4) runs every accepted `stmt` row
-    (`table-rows.ts`: the DDL, each check with its timing, a table of name
-    probes in every DDL slot) and its printed form (widths 80 and 1) in fresh
+    printed form. Check 1 for queries (L5) explains every accepted query row
+    (`query-rows.ts`: every form, each check with its timing, the window
+    keywords in each context, a table of name probes in every query slot) and
+    its printed form (widths 80 and 1) on each engine that accepted it: the
+    programs must match, and the result-column names where they can't depend
+    on spelling (`column-names.ts`: aliased items, bare column references,
+    stars over tables only). Check 3 (L4) runs every accepted `stmt` row that
+    holds no query (`table-rows.ts`: the DDL, each check with its timing, a
+    table of name probes in every DDL slot; L5's views, CREATE TABLE … AS and
+    DROP VIEW) and its printed form (widths 80 and 1) in fresh
     databases on the fixture schema and compares their schemas: every schema's
     `sqlite_schema` rows, `pragma_table_list`, and per table and index
     `pragma_table_xinfo` / `index_list` / `index_xinfo` / `foreign_key_list`,
     types and defaults normalised (`schema-normalise.ts`), plus the bytecode of
     probe queries over what no pragma shows (CHECK and generated expressions,
     index expressions and WHEREs, each column's collation), and every stored
-    table and index statement must parse. A run-time error (an unknown module,
+    table and index statement must parse. Views (L5): each view's
+    `pragma_table_xinfo` and the bytecode of reading it, its stored statement
+    parsed; a view or CREATE TABLE … AS table's column named from its query's
+    text is compared by position (the CTAS names come from the row's parsed
+    tree, since SQLite stores a synthesised CREATE TABLE). A run-time error (an unknown module,
     a STORED column added) must be the same for both forms. Conflict clauses,
-    constraint names and deferrability no pragma shows are held by P2. These
-    are the only steps that run statements. A row with `unprinted` (why) is
+    constraint names and deferrability no pragma shows are held by P2. Check 3
+    is the only step that runs statements; a CREATE TABLE … AS row steps its
+    query, so every CTE in one carries a LIMIT (`acceptance.test.ts` fails one
+    that doesn't: a CTE recurses by naming itself, RECURSIVE or not). A row with `unprinted` (why) is
     left out of the round trips and check 3: two STRICT types only 3.39
     passes, by its text trim of a trailing `always` / `generated`, which reads
     the spacing printing changes. A `stmt` row's `expect` follows
@@ -474,9 +564,10 @@ internals and grammar-authoring gotchas.
     nothing, so the answer constrains nothing (`stopped:` note, and a DDL row
     may collide with a fixture name only then); `invalid`, raised by the final
     action or later (resolution, codegen), so the parser accepts, including
-    end-of-statement shape rules not mirrored yet (`parameters are not allowed
-    in views`, `trigger cannot use variables`, marked `shape` there: for the
-    slice that parses each to decide, with L4's as precedent); L4 widened
+    end-of-statement shape rules not mirrored yet (`trigger cannot use
+    variables`, marked `shape` there: for the slice that parses it to decide,
+    with L4's and L5's as precedent); L5 mirrors `parameters are not allowed
+    in views` in `create_view` (`view parameters`); L4 widened
     `check` to the end-of-statement rules the tokens alone decide and nothing
     defers, in their own statement kind only (`create_table`: STRICT types,
     WITHOUT ROWID's key and AUTOINCREMENT, generated columns only;

@@ -57,11 +57,21 @@ describe("the SQLite keyword data", () => {
       head: [59, 59],
       altered: [59, 59],
       default: [64, 68],
+      tableAlias: [66, 66],
+      cte: [59, 59],
+      window: [60, 60],
+      windowBase: [62, 62],
     });
     // A word starting another construct is no bare name in an expression.
     const extra = (set: ReadonlySet<string>) => [...set].filter((word) => !NOT_COLUMN_NAMES.has(word)).sort();
     expect(extra(PARSER_REFUSES.expr)).toEqual(["CAST", "CURRENT_DATE", "CURRENT_TIME", "CURRENT_TIMESTAMP", "RAISE"]);
     expect(extra(PARSER_REFUSES.collation)).toEqual([...JOIN_KW, "INDEXED"].sort());
+    // L5's query positions: a bare table alias reads `ids` (as a type or collation word does), a CTE name
+    // isn't RECURSIVE, and a window name is what SQLite's tokenizer counts as a name: no FILTER or INDEXED.
+    expect(PARSER_REFUSES.tableAlias).toEqual(PARSER_REFUSES.collation);
+    expect(extra(PARSER_REFUSES.cte)).toEqual(["RECURSIVE"]);
+    expect(extra(PARSER_REFUSES.window)).toEqual(["FILTER", "INDEXED"]);
+    expect(extra(PARSER_REFUSES.windowBase)).toEqual(["GROUPS", "PARTITION", "RANGE", "ROWS"]);
     // Only 3.55 calls the JOIN_KW words: the grammar takes `left(1)`, the printer quotes it.
     expect([...PRINTER_QUOTES.function].filter((word) => !PARSER_REFUSES.function.has(word)).sort()).toEqual(
       [...JOIN_KW].sort(),

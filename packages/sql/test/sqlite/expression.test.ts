@@ -201,10 +201,22 @@ describe("the SQLite expression grammar", () => {
       expect(tree("((1, 2))")).toMatchObject({ kind: "row", items: [{}, {}] });
     });
 
-    it("leaves subqueries, EXISTS and OVER to L5", () => {
-      for (const text of ["EXISTS (SELECT 1)", "(SELECT 1)", "1 IN (SELECT 1)", "count(*) OVER ()"]) {
-        expect(() => parse(text), text).toThrow(ParseError);
-      }
+    it("reads L5's subqueries, EXISTS, IN a query and OVER", () => {
+      expect(tree("(SELECT 1)")).toMatchObject({
+        kind: "subquery",
+        query: { kind: "query", body: { kind: "select" } },
+      });
+      expect(tree("EXISTS (VALUES (1))")).toMatchObject({ kind: "exists", query: { body: { kind: "values" } } });
+      expect(tree("NOT EXISTS (SELECT 1)")).toMatchObject({ kind: "unary", op: "not", operand: { kind: "exists" } });
+      expect(tree("1 NOT IN (WITH c AS (SELECT 1) SELECT * FROM c)")).toMatchObject({
+        kind: "inSelect",
+        not: true,
+        query: { with: { ctes: [{}] } },
+      });
+      expect(tree("count(*) OVER ()")).toMatchObject({ kind: "call", star: true, over: { kind: "windowSpec" } });
+      expect(tree("sum(a) FILTER (WHERE a) OVER w")).toMatchObject({ filter: {}, over: { kind: "windowName" } });
+      // A list of one subquery stays a list: 3.39 reads it so, and printing keeps both pairs of parentheses.
+      expect(tree("(a, b) IN ((SELECT 1, 2))")).toMatchObject({ kind: "in", list: [{ kind: "subquery" }] });
     });
 
     it("spans a node from its left operand's text, a parenthesis included", () => {
@@ -294,8 +306,19 @@ describe("the SQLite expression grammar", () => {
     });
 
     it("never backtracks, so a check recorded is a check on the final tree", () => {
-      const source = readFileSync(new URL("../../src/sqlite/grammar.ts", import.meta.url), "utf8");
-      expect(source).not.toMatch(/\b(attempt|tryParse|optional|oneOf)\(/);
+      for (const file of ["grammar.ts", "select.ts"]) {
+        const source = readFileSync(new URL(`../../src/sqlite/${file}`, import.meta.url), "utf8");
+        expect(source, file).not.toMatch(/\b(attempt|tryParse|optional|oneOf)\(/);
+      }
+    });
+
+    // SQLite's tokenizer makes WINDOW, OVER and FILTER keywords by the tokens around them, in any name slot, so
+    // every reader that takes a bare word as a name asks `nameAt` (which asks `windowKeyword`), never `isNameIn`.
+    it("reads every bare name through nameAt", () => {
+      for (const file of ["grammar.ts", "tables.ts", "select.ts"]) {
+        const source = readFileSync(new URL(`../../src/sqlite/${file}`, import.meta.url), "utf8");
+        expect(source, file).not.toMatch(/\bisNameIn\(/);
+      }
     });
   });
 

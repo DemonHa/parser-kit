@@ -32,8 +32,10 @@ import { describe, expect, it } from "vitest";
 import config from "../../../../scripts/sqlite-oracle.json";
 import { createSqliteGrammar, type Expr } from "../../src/sqlite/grammar";
 import { createSqlitePrinter } from "../../src/sqlite/print";
+import type { Query } from "../../src/sqlite/select";
 import type { Stmt } from "../../src/sqlite/tables";
 import { expression } from "./arbitraries";
+import { comparableNames } from "./column-names";
 import { classify, type EngineName, type Refusal, type Status, statementKind } from "./oracle-classes";
 import {
   type Answer,
@@ -65,7 +67,11 @@ export type Position =
   | "intable"
   | "head"
   | "altered"
-  | "default";
+  | "default"
+  | "tableAlias"
+  | "cte"
+  | "window"
+  | "windowBase";
 
 /** What a probe prepared to: its first result column's name (null when it failed), and the engine's message. */
 interface Probed {
@@ -118,6 +124,12 @@ export const POSITIONS: Record<
   altered: { probe: (word) => `alter table t add ${word}`, took: (p) => !refusedBySyntax(p) },
   // NULL and CURRENT_* prepare here as literals, not words: keywords.ts adds them to the printer's set by hand.
   default: { probe: (word) => `create table z(a default ${word})`, took: (p) => !refusedBySyntax(p) },
+  // The query positions (L5). A word the tokenizer reads as a keyword there (WINDOW before a name and AS,
+  // OVER after `)`) is refused by syntax too, so these lists also say what the tokenizer counts as a name.
+  tableAlias: { probe: (word) => `select * from t ${word} where 1`, took: (p) => !refusedBySyntax(p) },
+  cte: { probe: (word) => `with ${word} as (select 1) select 1`, took: (p) => !refusedBySyntax(p) },
+  window: { probe: (word) => `select 1 from t window ${word} as ()`, took: (p) => !refusedBySyntax(p) },
+  windowBase: { probe: (word) => `select count(*) over (${word}) from t`, took: (p) => !refusedBySyntax(p) },
 };
 
 const enabled = process.env.SQLITE_ORACLE === "1";
@@ -133,6 +145,8 @@ interface Engine {
   probe(sql: string): Probed;
   /** `EXPLAIN sql` on the shared connection: every row but its `addr`, as JSON, or the error's message. */
   explain(sql: string): { program: string } | { error: string };
+  /** Every result-column name of `sql`, prepared (never stepped) on the shared connection, or the error's message. */
+  columns(sql: string): { names: string[] } | { error: string };
   /** Runs `sql` on the shared connection and gives its first row as JSON, or the error's message. */
   evaluate(sql: string): string;
   /** A fresh connection on the fixture schema, for the statements check 3 runs. */
@@ -236,10 +250,29 @@ const openPrimary = async (): Promise<Engine & { keywords(): string[] }> => {
     }
     return out.sort();
   };
+  const columns = (sql: string): { names: string[] } | { error: string } => {
+    const stack = wasm.pstack.pointer;
+    try {
+      const ppStmt = wasm.pstack.allocPtr() as number;
+      const rc = capi.sqlite3_prepare_v3(shared.pointer!, sql, -1, 0, ppStmt, null);
+      const stmt = wasm.peekPtr(ppStmt);
+      if (rc !== 0 || !stmt) {
+        if (stmt) capi.sqlite3_finalize(stmt);
+        return { error: rc !== 0 ? capi.sqlite3_errmsg(shared.pointer!) : "no statement" };
+      }
+      const names: string[] = [];
+      for (let i = 0; i < capi.sqlite3_column_count(stmt); i++) names.push(capi.sqlite3_column_name(stmt, i) ?? "");
+      capi.sqlite3_finalize(stmt);
+      return { names };
+    } finally {
+      wasm.pstack.restore(stack);
+    }
+  };
   return {
     name: "3.55",
     ask,
     probe,
+    columns,
     explain: (sql) => {
       try {
         const rows = shared.exec({ sql: `EXPLAIN ${sql}`, rowMode: "array", returnValue: "resultRows" }) as unknown[][];
@@ -318,6 +351,16 @@ const openFloor = async (): Promise<Engine> => {
         return { name, message: null };
       } catch (error) {
         return { name: null, message: (error as Error).message };
+      }
+    },
+    columns: (sql) => {
+      try {
+        const statement = shared.prepare(sql);
+        const names = statement.getColumnNames();
+        statement.free();
+        return { names };
+      } catch (error) {
+        return { error: (error as Error).message };
       }
     },
     explain: (sql) => {
@@ -583,6 +626,70 @@ describe.skipIf(!enabled)("the SQLite engine oracle", () => {
     }
   });
 
+  // Check 1 (plan §3.3) for queries: every accepted query row and its printed form (widths 80 and 1) compile to the
+  // same program on each engine that accepted it, and name their result columns alike where the names can't depend
+  // on spelling (column-names.ts). A mismatch names the text, the engine and the printed form.
+  it("compiles every query and its printed form alike", { timeout: 300_000 }, async () => {
+    const primary = await openPrimary();
+    const floor = await openFloor();
+    try {
+      const statements = createSqliteGrammar().statements;
+      const printer = createSqlitePrinter();
+      const golden = new Map(
+        (JSON.parse(readFileSync(new URL("./acceptance.golden.json", import.meta.url), "utf8")) as GoldenEntry[]).map(
+          (entry) => [rowKey(entry.kind, entry.sql), entry],
+        ),
+      );
+      const failures: string[] = [];
+      const counts = { compared: 0, namesCompared: 0, notAccepted: 0, unexplained: 0, unprinted: 0 };
+      for (const row of ORACLE_ROWS) {
+        if (!("stmt" in row) || row.expect !== "accepted") continue;
+        const tree = statements.parse(row.stmt);
+        if (tree.length !== 1 || tree[0]!.kind !== "select") continue;
+        if (row.unprinted !== undefined) {
+          counts.unprinted++;
+          continue;
+        }
+        const query = tree[0].query;
+        const entry = golden.get(rowKey("stmt", row.stmt))!;
+        for (const engine of [primary, floor] as Engine[]) {
+          if (entry[engine.name].status !== "accepted") {
+            counts.notAccepted++;
+            continue;
+          }
+          const source = engine.explain(row.stmt);
+          const sourceNames = engine.columns(row.stmt);
+          if ("error" in source || "error" in sourceNames) {
+            counts.unexplained++;
+            continue;
+          }
+          for (const width of [80, 1]) {
+            const printed = printer.stmt(tree[0], { width });
+            const where = `${engine.name}, width ${width}: ${JSON.stringify(row.stmt)} printed ${JSON.stringify(printed)}`;
+            const other = engine.explain(printed);
+            if ("error" in other) failures.push(`${where}: ${other.error}`);
+            else if (other.program !== source.program) failures.push(`${where}: the programs differ`);
+            const otherNames = engine.columns(printed);
+            if ("error" in otherNames) continue;
+            const a = comparableNames(query, sourceNames.names);
+            const b = comparableNames(query, otherNames.names);
+            if (JSON.stringify(a) !== JSON.stringify(b)) {
+              failures.push(`${where}: the column names differ: ${JSON.stringify(a)} against ${JSON.stringify(b)}`);
+            }
+            if (a.some((n) => n !== null)) counts.namesCompared++;
+          }
+          counts.compared++;
+        }
+      }
+      console.log(`[sqlite oracle] queries by bytecode: ${JSON.stringify(counts)}`);
+      expect(failures).toEqual([]);
+      expect(counts.compared).toBeGreaterThan(400);
+    } finally {
+      primary.close();
+      floor.close();
+    }
+  });
+
   // Check 3 (plan §3.3): every accepted DDL row and its printed form (widths 80 and 1) build the same schema,
   // each run in a fresh database on the fixture schema. A run-time error (an unknown module, a STORED column
   // added) must be the same for both forms.
@@ -607,6 +714,15 @@ describe.skipIf(!enabled)("the SQLite engine oracle", () => {
           continue;
         }
         const tree = statements.parse(row.stmt);
+        // Check 3 runs DDL only: a query here would be stepped (check 1 holds queries, by bytecode).
+        if (tree.some((stmt) => stmt.kind === "select")) continue;
+        const ctas = new Map(
+          tree.flatMap((stmt) =>
+            stmt.kind === "createTableAs"
+              ? [[stmt.name.parts[stmt.name.parts.length - 1]!.toLowerCase(), stmt.query] as const]
+              : [],
+          ),
+        );
         const entry = golden.get(rowKey("stmt", row.stmt))!;
         for (const engine of [primary, floor] as Engine[]) {
           if (entry[engine.name].status !== "accepted") {
@@ -616,7 +732,7 @@ describe.skipIf(!enabled)("the SQLite engine oracle", () => {
           const source = engine.scratch();
           try {
             const sourceError = source.run(row.stmt);
-            const expected = sourceError === null ? describeSchema(source) : null;
+            const expected = sourceError === null ? describeSchema(source, ctas) : null;
             let byError = sourceError !== null;
             for (const width of [80, 1]) {
               const printed = printer.statements(tree, { width });
@@ -633,7 +749,7 @@ describe.skipIf(!enabled)("the SQLite engine oracle", () => {
                   byError = true;
                   continue;
                 }
-                const got = describeSchema(other);
+                const got = describeSchema(other, ctas);
                 for (const problem of got.problems) failures.push(`${where}: ${problem}`);
                 if (got.text !== expected!.text)
                   failures.push(`${where}: the schemas differ\n${diffLines(expected!.text, got.text)}`);
@@ -696,7 +812,7 @@ const slice = (sql: string, span: { start: { row: number; col: number }; end: { 
  * expressions and WHEREs, each column's collation. Every stored table and
  * index statement must parse.
  */
-const describeSchema = (db: Scratch): { text: string; problems: string[] } => {
+const describeSchema = (db: Scratch, ctas: ReadonlyMap<string, Query>): { text: string; problems: string[] } => {
   const statements = createSqliteGrammar().statements;
   const problems: string[] = [];
   const lines: string[] = [];
@@ -728,15 +844,59 @@ const describeSchema = (db: Scratch): { text: string; problems: string[] } => {
     ][];
     for (const [type, name, table, sql] of objects) {
       lines.push(json([schema, type, name, table]));
-      if (type !== "table" && type !== "index") continue;
+      if (type !== "table" && type !== "index" && type !== "view") continue;
       const prefix = `${ident(schema)}.`;
-      if (type === "table") {
-        const columns = db.rows(`SELECT * FROM pragma_table_xinfo(${str(name)}, ${str(schema)})`);
+      if (type === "view") {
+        // A view's columns are named from its query's text where unaliased (column-names.ts): those are compared by
+        // position. Its query is held by the bytecode of reading it.
+        let view: Stmt | undefined;
+        try {
+          view = sql === null ? undefined : statements.parse(sql)[0];
+        } catch (error) {
+          problems.push(`the stored view ${name} doesn't parse: ${(error as Error).message}: ${sql}`);
+        }
+        let columns: unknown[][];
+        try {
+          columns = db.rows(`SELECT * FROM pragma_table_xinfo(${str(name)}, ${str(schema)})`);
+        } catch (error) {
+          // A view over a table the row dropped or renamed fails alike for both forms.
+          lines.push(`view ${name}: error: ${(error as Error).message}`);
+          continue;
+        }
+        const names =
+          view?.kind === "createView" && view.columns === undefined
+            ? comparableNames(
+                view.query,
+                columns.map((c) => c[1] as string),
+              )
+            : columns.map((c) => c[1] as string);
         lines.push(
           json(
-            columns.map(([cid, col, colType, notnull, dflt, pk, hidden]) => [
+            columns.map(([cid, , colType, notnull, dflt, pk, hidden], i) => [
               cid,
-              col,
+              names[i] ?? `#${cid}`,
+              colType,
+              notnull,
+              dflt,
+              pk,
+              hidden,
+            ]),
+          ),
+        );
+        lines.push(`view ${name}: ${explain(`SELECT * FROM ${prefix}${ident(name)}`)}`);
+        continue;
+      }
+      if (type === "table") {
+        const columns = db.rows(`SELECT * FROM pragma_table_xinfo(${str(name)}, ${str(schema)})`);
+        // A CREATE TABLE … AS table's columns are named as its query's are (column-names.ts).
+        const query = ctas.get(name.toLowerCase());
+        const names = columns.map((c) => c[1] as string);
+        const shown = query === undefined ? names : comparableNames(query, names).map((n, i) => n ?? `#${i}`);
+        lines.push(
+          json(
+            columns.map(([cid, , colType, notnull, dflt, pk, hidden], i) => [
+              cid,
+              shown[i],
               normaliseType(colType as string),
               notnull,
               defaultValue(dflt as string | null),
@@ -745,11 +905,11 @@ const describeSchema = (db: Scratch): { text: string; problems: string[] } => {
             ]),
           ),
         );
-        for (const [, col] of columns) {
+        columns.forEach(([, col], i) => {
           lines.push(
-            `collation ${name}.${col}: ${explain(`SELECT ${ident(col as string)} = 'x' FROM ${prefix}${ident(name)}`)}`,
+            `collation ${name}.${shown[i]}: ${explain(`SELECT ${ident(col as string)} = 'x' FROM ${prefix}${ident(name)}`)}`,
           );
-        }
+        });
         lines.push(json(db.rows(`SELECT * FROM pragma_index_list(${str(name)}, ${str(schema)}) ORDER BY name`)));
         lines.push(json(db.rows(`SELECT * FROM pragma_foreign_key_list(${str(name)}, ${str(schema)})`)));
       } else {

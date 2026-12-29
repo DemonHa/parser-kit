@@ -548,6 +548,18 @@ export const sourceBetween = (first: Token<SqliteTokenType>, last: Token<SqliteT
   return source.text.slice(at(first.position.start), at(last.position.end));
 };
 
+// --- the token before ---
+// SQLite's tokenizer decides OVER and FILTER by the token before them (`)`),
+// which the grammar can't peek back at. The parse stream records, for each
+// token it hands out, the one it handed out before it (comments are gone by
+// then, as they are to SQLite's `lastTokenParsed`).
+
+const previousTokens = new WeakMap<Token<SqliteTokenType>, Token<SqliteTokenType> | null>();
+
+/** The token the parse stream read just before `token` (null for the first), or undefined for one it didn't read. */
+export const previousToken = (token: Token<SqliteTokenType>): Token<SqliteTokenType> | null | undefined =>
+  previousTokens.get(token);
+
 let built: SqliteLexers | undefined;
 
 /** The lexers, built on first use and kept. */
@@ -568,9 +580,12 @@ export const createSqliteLexer = (): SqliteLexers => {
         labels: base.labels,
         tokenize: (input) => {
           const source: Recorded = { text: "", rows: [0] };
+          let last: Token<SqliteTokenType> | null = null;
           return mapped(withoutComments(tokenize(recording(input, source))), (token) => {
             const out = fold(token);
             tokenSources.set(out, source);
+            previousTokens.set(out, last);
+            last = out;
             return out;
           });
         },

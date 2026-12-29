@@ -1,7 +1,9 @@
-// The SQLite DDL grammar: CREATE TABLE, CREATE INDEX, CREATE VIRTUAL TABLE,
-// ALTER TABLE and DROP TABLE / INDEX, after SQLite 3.55's `parse.y` (3.39
-// accepted too: what either engine accepts parses). Unexported until the
-// dialect ships; grammar.ts builds it with the expression rules it rests on.
+// The SQLite DDL grammar: CREATE TABLE (and, L5, CREATE TABLE … AS), CREATE
+// INDEX, CREATE VIRTUAL TABLE, ALTER TABLE, CREATE VIEW and DROP TABLE / INDEX
+// / VIEW (L5's views and CTAS read their query through select.ts), after
+// SQLite 3.55's `parse.y` (3.39 accepted too: what either engine accepts
+// parses). Unexported until the dialect ships; grammar.ts builds it with the
+// expression rules it rests on.
 //
 // Every name is `parse.y`'s `nm` (a quoted name, a string, or a word the
 // `column` list doesn't refuse), types and collations are `ids`, a DEFAULT
@@ -36,6 +38,7 @@
 import type { Position, Span } from "@parser-kit/core";
 import type { Expr, OrderItem, QualifiedName, Quote, TypeName } from "./grammar";
 import { quoteOf, sourceBetween } from "./lexer";
+import type { Query } from "./select";
 import {
   type Ctx,
   eatPunc,
@@ -43,10 +46,10 @@ import {
   expected,
   expectPunc,
   expectWord,
-  isNameIn,
   isOp,
   isPunc,
   isWord,
+  nameAt,
   nameText,
   type Tok,
 } from "./tokens";
@@ -174,7 +177,29 @@ export type Stmt =
     }
   | { kind: "alterTable"; table: QualifiedName; action: AlterAction; span: Span }
   | { kind: "dropTable"; ifExists?: true; name: QualifiedName; span: Span }
-  | { kind: "dropIndex"; ifExists?: true; name: QualifiedName; span: Span };
+  | { kind: "dropIndex"; ifExists?: true; name: QualifiedName; span: Span }
+  /** A query as a statement (L5): SELECT, VALUES or WITH. */
+  | { kind: "select"; query: Query; span: Span }
+  | {
+      kind: "createView";
+      /** TEMP or TEMPORARY, as written. */
+      temp?: "temp" | "temporary";
+      ifNotExists?: true;
+      name: QualifiedName;
+      columns?: Name[];
+      query: Query;
+      span: Span;
+    }
+  | { kind: "dropView"; ifExists?: true; name: QualifiedName; span: Span }
+  /** `CREATE TABLE … AS query`: no columns, constraints or options. */
+  | {
+      kind: "createTableAs";
+      temp?: "temp" | "temporary";
+      ifNotExists?: true;
+      name: QualifiedName;
+      query: Query;
+      span: Span;
+    };
 
 export type StmtKind = Stmt["kind"];
 
@@ -185,9 +210,13 @@ export interface ExprKit {
   expr(ctx: Ctx): Expr;
   orderItem(ctx: Ctx): OrderItem;
   /** Records a check on what was just read, to fire once the token after it is read. */
-  pend(ctx: Ctx, message: string, span: Span): void;
+  pend(ctx: Ctx, message: string, span: Span, overrides?: boolean): void;
   /** A number term's own checks (a misplaced digit separator), as an expression atom pends them. */
   numberChecks(ctx: Ctx, tok: Tok, span: Span): void;
+  /** A query (L5's select.ts), the cursor on SELECT, VALUES or WITH. */
+  query(ctx: Ctx): Query;
+  /** How many parameters the expression grammar has numbered so far in this parse (not `?0`, not past the limit). */
+  numberedParameters(ctx: Ctx): number;
 }
 
 const CONFLICT_ACTIONS: readonly ConflictAction[] = ["rollback", "abort", "fail", "ignore", "replace"];
@@ -257,6 +286,9 @@ export const isConstantDefault = (e: Expr): boolean => {
       return e.parts.length === 1 && e.quotes === undefined && /^(true|false)$/i.test(e.parts[0]!);
     case "param":
     case "inTable":
+    case "subquery":
+    case "exists":
+    case "inSelect":
       return false;
     case "unary":
       return isConstantDefault(e.operand);
@@ -282,9 +314,11 @@ export const isConstantDefault = (e: Expr): boolean => {
     case "row":
       return e.items.every(isConstantDefault);
     case "call":
-      // A call with FILTER is not constant (probed on both engines); ORDER BY and DISTINCT in a call are.
+      // A call with FILTER or OVER is not constant (probed on both engines); ORDER BY and DISTINCT in a call are.
       return (
-        e.filter === undefined && [...e.args, ...(e.orderBy ?? []).map((item) => item.expr)].every(isConstantDefault)
+        e.filter === undefined &&
+        e.over === undefined &&
+        [...e.args, ...(e.orderBy ?? []).map((item) => item.expr)].every(isConstantDefault)
       );
   }
 };
@@ -357,6 +391,8 @@ export const strictTypeError = (table: string, column: string, type: DeclaredTyp
 
 export interface Statements {
   statement(ctx: Ctx): Stmt;
+  /** A parenthesised list of column names (`eidlist`), with its check: for CTE columns. */
+  columnList(ctx: Ctx): Name[];
 }
 
 export const buildStatements = (kit: ExprKit): Statements => {
@@ -365,11 +401,12 @@ export const buildStatements = (kit: ExprKit): Statements => {
   /** `nm`: a quoted name, a string, or a word the column list doesn't refuse. */
   const nm = (ctx: Ctx, what = "a name"): Tok => {
     const tok = ctx.peek();
-    if (tok === null || !(tok.type === "string" || isNameIn(tok, "column"))) return expected(ctx, what);
+    if (tok === null || !(tok.type === "string" || nameAt(ctx, "column"))) return expected(ctx, what);
     ctx.next();
     return tok;
   };
-  const isNm = (tok: Tok | null): tok is Tok => tok !== null && (tok.type === "string" || isNameIn(tok, "column"));
+  /** Whether the token at the cursor is an `nm`. */
+  const isNm = (ctx: Ctx): boolean => ctx.peek()?.type === "string" || nameAt(ctx, "column");
 
   /** `nm [. nm]`. */
   const fullname = (ctx: Ctx): QualifiedName => {
@@ -411,7 +448,7 @@ export const buildStatements = (kit: ExprKit): Statements => {
     const tokens: Tok[] = [];
     for (;;) {
       const tok = ctx.peek();
-      if (tok === null || !(tok.type === "string" || isNameIn(tok, "type"))) break;
+      if (tok === null || !(tok.type === "string" || nameAt(ctx, "type"))) break;
       ctx.next();
       tokens.push(tok);
     }
@@ -496,7 +533,7 @@ export const buildStatements = (kit: ExprKit): Statements => {
     const literal = term(ctx);
     if (literal !== null) return { value: literal };
     const tok = ctx.peek();
-    if (tok !== null && (tok.type === "qident" || (tok.type === "ident" && isNameIn(tok, "default")))) {
+    if (tok !== null && nameAt(ctx, "default")) {
       ctx.next();
       const quote = quoteOf(tok);
       return {
@@ -520,7 +557,7 @@ export const buildStatements = (kit: ExprKit): Statements => {
       let extra = false;
       if (eatWord(ctx, "collate")) {
         const collation = ctx.peek();
-        if (collation === null || !(collation.type === "string" || isNameIn(collation, "collation"))) {
+        if (collation === null || !(collation.type === "string" || nameAt(ctx, "collation"))) {
           return expected(ctx, "a collation name");
         }
         ctx.next();
@@ -711,7 +748,7 @@ export const buildStatements = (kit: ExprKit): Statements => {
         case "collate": {
           ctx.next();
           const collation = ctx.peek();
-          if (collation === null || !(collation.type === "string" || isNameIn(collation, "collation"))) {
+          if (collation === null || !(collation.type === "string" || nameAt(ctx, "collation"))) {
             return expected(ctx, "a collation name");
           }
           ctx.next();
@@ -739,8 +776,8 @@ export const buildStatements = (kit: ExprKit): Statements => {
           // which `default` takes as the literal and here starts a NULL constraint.
           if (
             word !== null &&
-            (word.type === "qident" ||
-              (word.type === "ident" && isNameIn(word, "default") && word.value !== "indexed" && word.value !== "null"))
+            nameAt(ctx, "default") &&
+            !(word.type === "ident" && (word.value === "indexed" || word.value === "null"))
           ) {
             ctx.next();
             if (word.type === "ident" && (word.value === "stored" || word.value === "virtual")) {
@@ -891,7 +928,17 @@ export const buildStatements = (kit: ExprKit): Statements => {
     expectWord(ctx, "table");
     const exists = ifNotExists(ctx);
     const name = fullname(ctx);
-    if (isWord(ctx.peek(), "as")) return ctx.croak("CREATE TABLE … AS SELECT is not supported yet");
+    if (eatWord(ctx, "as")) {
+      if (!isWord(ctx.peek(), "select", "values", "with")) return expected(ctx, "SELECT, VALUES or WITH");
+      return {
+        kind: "createTableAs",
+        ...(temp !== undefined && { temp }),
+        ...(exists && { ifNotExists: true as const }),
+        name,
+        query: kit.query(ctx),
+        span: spanFrom(start, ctx),
+      };
+    }
     expectPunc(ctx, "(");
     const columns: { def: ColumnDef; declared: DeclaredType }[] = [];
     const constraints: TableConstraint[] = [];
@@ -914,7 +961,7 @@ export const buildStatements = (kit: ExprKit): Statements => {
     const options: TableOption[] = [];
     let unknownLast: { message: string; span: Span } | undefined;
     const optionsComma = eatPunc(ctx, ",");
-    if (optionsComma || isWord(ctx.peek(), "without") || isNm(ctx.peek())) {
+    if (optionsComma || isWord(ctx.peek(), "without") || isNm(ctx)) {
       do {
         const at = ctx.peek()!;
         let option: TableOption | undefined;
@@ -1022,22 +1069,50 @@ export const buildStatements = (kit: ExprKit): Statements => {
     };
   };
 
+  /** CREATE VIEW (L5), the cursor on VIEW. */
+  const createView = (ctx: Ctx, start: Position, temp: "temp" | "temporary" | undefined): Stmt => {
+    expectWord(ctx, "view");
+    const params = kit.numberedParameters(ctx);
+    const exists = ifNotExists(ctx);
+    const name = fullname(ctx);
+    const columns = isPunc(ctx.peek(), "(") ? eidlist(ctx) : undefined;
+    expectWord(ctx, "as");
+    if (!isWord(ctx.peek(), "select", "values", "with")) return expected(ctx, "SELECT, VALUES or WITH");
+    const stmt: Stmt = {
+      kind: "createView",
+      ...(temp !== undefined && { temp }),
+      ...(exists && { ifNotExists: true as const }),
+      name,
+      ...(columns !== undefined && { columns }),
+      query: kit.query(ctx),
+      span: spanFrom(start, ctx),
+    };
+    // sqlite3CreateView's first test, as the statement is reduced: any parameter that got a number (`?0` and
+    // `?N` past the limit get none). It overrides a message set on the same token.
+    if (kit.numberedParameters(ctx) > params) pend(ctx, "parameters are not allowed in views", stmt.span, true);
+    return stmt;
+  };
+
   const create = (ctx: Ctx): Stmt => {
     const start = ctx.position();
     expectWord(ctx, "create");
     const tok = ctx.peek();
     if (isWord(tok, "temp", "temporary")) {
       ctx.next();
-      return createTable(ctx, start, tok.value as "temp" | "temporary");
+      const temp = tok.value as "temp" | "temporary";
+      if (isWord(ctx.peek(), "view")) return createView(ctx, start, temp);
+      if (!isWord(ctx.peek(), "table")) return expected(ctx, "TABLE or VIEW");
+      return createTable(ctx, start, temp);
     }
     if (isWord(tok, "table")) return createTable(ctx, start, undefined);
+    if (isWord(tok, "view")) return createView(ctx, start, undefined);
     if (isWord(tok, "unique")) {
       ctx.next();
       return createIndex(ctx, start, true);
     }
     if (isWord(tok, "index")) return createIndex(ctx, start, false);
     if (isWord(tok, "virtual")) return createVirtualTable(ctx, start);
-    return expected(ctx, "TABLE, INDEX or VIRTUAL TABLE");
+    return expected(ctx, "TABLE, VIEW, INDEX or VIRTUAL TABLE");
   };
 
   const alter = (ctx: Ctx): Stmt => {
@@ -1104,12 +1179,12 @@ export const buildStatements = (kit: ExprKit): Statements => {
     const start = ctx.position();
     expectWord(ctx, "drop");
     const tok = ctx.peek();
-    if (!isWord(tok, "table", "index")) return expected(ctx, "TABLE or INDEX");
+    if (!isWord(tok, "table", "index", "view")) return expected(ctx, "TABLE, VIEW or INDEX");
     ctx.next();
     const exists = ifExists(ctx);
     const name = fullname(ctx);
     return {
-      kind: tok.value === "table" ? "dropTable" : "dropIndex",
+      kind: tok.value === "table" ? "dropTable" : tok.value === "view" ? "dropView" : "dropIndex",
       ...(exists && { ifExists: true as const }),
       name,
       span: spanFrom(start, ctx),
@@ -1124,5 +1199,6 @@ export const buildStatements = (kit: ExprKit): Statements => {
       if (isWord(tok, "drop")) return drop(ctx);
       return expected(ctx, "a statement");
     },
+    columnList: eidlist,
   };
 };

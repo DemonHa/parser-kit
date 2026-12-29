@@ -6,7 +6,8 @@ import type { Stmt } from "../src/sqlite/tables";
 import type { DialectUnderTest } from "./harness/dialect";
 
 // SQLite as the runners in `harness/` see it: `sqliteExpressions()` reads one
-// expression, `sqliteStatements()` the statements parsed so far (L4: DDL).
+// expression, `sqliteStatements()` the statements parsed so far (L4: DDL; L5: queries,
+// views and CREATE TABLE … AS).
 // `parseScript` and `format` arrive with scripts (L8); no runner here calls
 // them.
 

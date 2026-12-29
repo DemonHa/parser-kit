@@ -13,6 +13,7 @@ import { parityAst, parityDiagnostics, serialise } from "../harness/parity";
 import { familyGolden, idempotent, parsesBack, printedCoverage, WIDTHS } from "../harness/round-trip";
 import { sqliteExpressions, sqliteStatements } from "../sqlite-adapter";
 import { EXPRESSIONS, MALFORMED, PRINTER_CASES } from "./expression-corpus";
+import { MALFORMED_QUERIES, QUERY_STATEMENTS } from "./query-corpus";
 import { MALFORMED_STATEMENTS, STATEMENTS } from "./tables-corpus";
 
 /** Every expression variant; the type checker keeps the list complete. */
@@ -37,6 +38,9 @@ const KINDS: Record<ExprKind, true> = {
   row: true,
   raise: true,
   call: true,
+  subquery: true,
+  exists: true,
+  inSelect: true,
 };
 
 const d = sqliteExpressions();
@@ -88,10 +92,10 @@ describe("the SQLite expression printer", () => {
     }
   });
 
-  // The expressions' entries, then the statements' (tables-corpus.ts): one test per golden file.
+  // The expressions' entries, then the statements' (tables-corpus.ts, then query-corpus.ts): one test per golden file.
   it("pins every AST, spans included", async () => {
     const expressions = parityAst(d, EXPRESSIONS);
-    const statements = parityAst(sqliteStatements(), STATEMENTS);
+    const statements = parityAst(sqliteStatements(), [...STATEMENTS, ...QUERY_STATEMENTS]);
     expect([...expressions.failures, ...statements.failures]).toEqual([]);
     const text = serialise([...JSON.parse(expressions.text), ...JSON.parse(statements.text)]);
     await expect(text).toMatchFileSnapshot("../parity.sqlite.ast.golden.json");
@@ -99,7 +103,7 @@ describe("the SQLite expression printer", () => {
 
   it("pins every diagnostic", async () => {
     const expressions = parityDiagnostics(d, MALFORMED);
-    const statements = parityDiagnostics(sqliteStatements(), MALFORMED_STATEMENTS);
+    const statements = parityDiagnostics(sqliteStatements(), [...MALFORMED_STATEMENTS, ...MALFORMED_QUERIES]);
     expect([...expressions.failures, ...statements.failures]).toEqual([]);
     const text = serialise([...JSON.parse(expressions.text), ...JSON.parse(statements.text)]);
     await expect(text).toMatchFileSnapshot("../parity.sqlite.diagnostics.golden.json");

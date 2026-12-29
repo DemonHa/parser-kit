@@ -6,8 +6,9 @@
 // rules in levels.ts: where the grammar would read the text otherwise, and a
 // left operand whose head is below its parent's even where it would read back
 // (`(a ISNULL) * 2`), since the printer decides without knowing where the
-// node sits and `c = (a ISNULL) + 1` needs it. Statements come with the
-// statement slices (L4 on).
+// node sits and `c = (a ISNULL) + 1` needs it. Statements print through
+// print/tables.ts (DDL) and print/query.ts (queries, L5); subqueries, EXISTS
+// and OVER print through print/query.ts too.
 
 import { type Doc, group, indent, join, line } from "@parser-kit/core/print";
 import { commaList, firstChar, parenList, parens } from "../../shared/print/docs";
@@ -18,6 +19,7 @@ import type { NamePosition } from "../keywords";
 import type { Stmt } from "../tables";
 import { endsInOpenLike, headOf, isNotAfterIs, rightMin, tailOf } from "./levels";
 import { nameIn } from "./names";
+import { buildQueryPrinter } from "./query";
 import { buildTablesPrinter } from "./tables";
 
 export interface SqlitePrintOptions {
@@ -81,8 +83,20 @@ const typeName = (t: TypeName, quoteLast = false): string => {
   return t.size === undefined ? words : `${words}(${t.size.join(", ")})`;
 };
 
-type LeftLed = Extract<Expr, { kind: "binary" | "like" | "between" | "in" | "inTable" | "nullTest" | "collate" }>;
-const LEFT_LED: ReadonlySet<string> = new Set(["binary", "like", "between", "in", "inTable", "nullTest", "collate"]);
+type LeftLed = Extract<
+  Expr,
+  { kind: "binary" | "like" | "between" | "in" | "inTable" | "inSelect" | "nullTest" | "collate" }
+>;
+const LEFT_LED: ReadonlySet<string> = new Set([
+  "binary",
+  "like",
+  "between",
+  "in",
+  "inTable",
+  "inSelect",
+  "nullTest",
+  "collate",
+]);
 const isLeftLed = (e: Expr): e is LeftLed => LEFT_LED.has(e.kind);
 const leftOf = (e: LeftLed): Expr => (e.kind === "binary" ? e.left : e.operand);
 /** The slot a left-led node's left operand sits in, and the operator that follows it: both its own binding power. */
@@ -148,6 +162,8 @@ const buildPrinter = (): SqlitePrinter => {
         ]);
       case "in":
         return group([left, e.not ? " NOT IN " : " IN ", parenList(e.list.map(free))]);
+      case "inSelect":
+        return group([left, e.not ? " NOT IN " : " IN ", parens(queries.query(e.query))]);
       case "inTable": {
         if (e.table.parts.length > 2) throw new NotPrintableError("an IN table of more than two parts");
         const table = qualified(e.table, "intable");
@@ -197,9 +213,14 @@ const buildPrinter = (): SqlitePrinter => {
       case "between":
       case "in":
       case "inTable":
+      case "inSelect":
       case "nullTest":
       case "collate":
         return leftLed(e);
+      case "subquery":
+        return parens(queries.query(e.query));
+      case "exists":
+        return ["EXISTS ", parens(queries.query(e.query))];
       case "cast":
         return ["CAST(", free(e.expr), " AS", e.type === undefined ? "" : [" ", typeName(e.type)], ")"];
       case "case":
@@ -231,7 +252,12 @@ const buildPrinter = (): SqlitePrinter => {
           args = parens(join(" ", parts));
         }
         const call: Doc = [name, args];
-        return e.filter === undefined ? call : group([call, " FILTER (WHERE ", free(e.filter), ")"]);
+        if (e.filter === undefined && e.over === undefined) return call;
+        return group([
+          call,
+          e.filter === undefined ? "" : [" FILTER (WHERE ", free(e.filter), ")"],
+          e.over === undefined ? "" : [" OVER ", queries.over(e.over)],
+        ]);
       }
       default: {
         const never: never = e;
@@ -240,7 +266,8 @@ const buildPrinter = (): SqlitePrinter => {
     }
   };
 
-  const printStatement = buildTablesPrinter({ expr: print, typeName, orderItem });
+  const queries = buildQueryPrinter({ expr: print, orderItem });
+  const printStatement = buildTablesPrinter({ expr: print, typeName, orderItem, query: queries.query });
 
   return {
     expr: (e, options) => layoutFor(options)(print(e)),

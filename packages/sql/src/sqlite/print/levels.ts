@@ -27,6 +27,7 @@ export const headOf = (e: Expr): number => {
     case "between":
     case "in":
     case "inTable":
+    case "inSelect":
       return e.not ? BP.not : BP.equality;
     case "nullTest":
       return e.form === "not null" ? BP.not : BP.equality;
