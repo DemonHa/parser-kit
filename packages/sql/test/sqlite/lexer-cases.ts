@@ -6,7 +6,8 @@
 // Each case is a whole statement, sent as written. The engine reports the
 // first error, so an invalid case is valid SQL up to its bad token, and a
 // separator case (`1_`) puts the number where a term goes: the engine refuses
-// those from the grammar (`sqlite3DequoteNumber`), not the tokenizer.
+// those from the grammar (`sqlite3DequoteNumber`), not the tokenizer, and the
+// lexer leaves them to `separatorError`.
 // `LEXER_ONLY` holds the cases that can't be sent: NUL (the C API stops there).
 
 export const LEXER_CASES: string[] = [
@@ -76,6 +77,10 @@ export const LEXER_CASES: string[] = [
   "select 1_2e5_",
   "select 1_2_3_",
   "select 1__2_",
+  "select 1_ + 'a",
+  "select 1_ !",
+  "select 1_2_ x'0'",
+  "select 9_@]",
   "select 1abc",
   "select 1.5abc",
   "select 1e5a",

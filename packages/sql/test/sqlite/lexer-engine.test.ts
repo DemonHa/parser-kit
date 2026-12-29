@@ -10,12 +10,13 @@
 // Each case is prepared with `sqlite3_prepare_v3` on a connection with DQS
 // off. The engine answers `unrecognized token: "X"` exactly when the lexer
 // fails with that message, and then `sqlite3_error_offset` (UTF-8 bytes) is
-// the lexer's error start. A separator error is raised from the grammar, with
-// no offset (-1): the message alone is compared.
+// the lexer's error start. A misplaced digit separator is SQLite's grammar's
+// error, with no offset (-1): there the lexer must lex the case, and
+// `separatorError` on one of its number tokens must give the engine's message.
 
 import { createInputStream, ParseError } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
-import { createSqliteLexer } from "../../src/sqlite/lexer";
+import { createSqliteLexer, separatorError } from "../../src/sqlite/lexer";
 import { LEXER_CASES } from "./lexer-cases";
 
 const enabled = process.env.SQLITE_ENGINE === "1";
@@ -23,11 +24,23 @@ const enabled = process.env.SQLITE_ENGINE === "1";
 /** Cases 3.55 refuses and 3.39 reads as a hex number and an alias: the lexer takes 3.39's reading (the union rule). */
 const ONLY_339 = new Set(["select 0x1g", "select 0x1_", "select 0x1__2", "select 0x1_0g", "select 0x1g$"]);
 
-/** What the lexer says of `text`: nothing, or its error with the start as a UTF-8 byte offset. */
+/**
+ * What the lexer says of `text`: nothing, its error with the start as a UTF-8
+ * byte offset, or (offset -1) the separator error of its first number token
+ * that has one, once the token after it has been read, as the grammar (L3)
+ * will report it.
+ */
 const lexerVerdict = (text: string): { message: string; offset: number } | null => {
   try {
     const stream = createSqliteLexer().lexer.tokenize(createInputStream(text));
-    while (stream.next() !== null);
+    for (let token = stream.next(); token !== null; token = stream.next()) {
+      const separator = token.type === "number" ? separatorError(token.value) : null;
+      if (separator === null) continue;
+      // SQLite reduces the term, and reports this, after reading one more
+      // token: a bad token right after the number is reported first.
+      stream.next();
+      return { message: separator, offset: -1 };
+    }
     return null;
   } catch (e) {
     expect(e).toBeInstanceOf(ParseError);

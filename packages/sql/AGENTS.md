@@ -134,9 +134,11 @@ internals and grammar-authoring gotchas.
     unterminated one runs to the end; `/*` as the last two characters is `/`
     and `*`). It has no context. Every error is SQLite's
     `unrecognized token: "<text>"`, spanning the bad token, which starts
-    where `sqlite3_error_offset` points; the quoted text is the engine's (for
-    a bad digit separator, which SQLite reports from the grammar with offset
-    -1, its half-dequoted copy: `1_2_` is quoted `122_`). Things the engine showed
+    where `sqlite3_error_offset` points, and quoting the engine's text. A
+    misplaced digit separator (`1_`, `1._5`) is no lexing error: SQLite
+    reports it from the grammar, with offset -1, so the lexer hands the
+    number out and `separatorError(text)` gives SQLite's message (quoting
+    its half-dequoted copy: `1_2_` is `122_`). Things the engine showed
     that the plan's §2 didn't say: `#a` is a parameter (a lone `#` is the
     error); `\v` is whitespace only inside a run another whitespace
     character starts (`spaceReader`); a hex number running into name
@@ -148,7 +150,9 @@ internals and grammar-authoring gotchas.
     ASCII letters; `rawName(token)` gives them back (`mapped`/`fold`/`rawName`
     copy MySQL's while `src/shared/` is locked). `quoted.ts`'s reader isn't
     used: SQLite stops at a NUL, and `[…]` has no doubling.
-  - For the grammar (L3 on): `#1` lexes as a parameter, which `parse.y`
+  - For the grammar (L3 on): call `separatorError` when a number term is
+    reduced, which SQLite does after reading one more token (so
+    `select 1_ !` reports the `!`, and `select 1_ + 'a` the `1_`). `#1` lexes as a parameter, which `parse.y`
     refuses outside nested parses as `near "#1": syntax error`; `?NNN` lexes
     whatever its digits, and `?0` and `?32767` up are the grammar's
     `variable number must be between ?1 and ?32766`; a reserved word is

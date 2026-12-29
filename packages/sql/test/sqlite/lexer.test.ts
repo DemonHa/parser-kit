@@ -7,7 +7,7 @@
 import { createInputStream, ParseError, type Token } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
 import { collectComments } from "../../src/shared/lexer/comments";
-import { createSqliteLexer, rawName, type SqliteTokenType } from "../../src/sqlite/lexer";
+import { createSqliteLexer, rawName, type SqliteTokenType, separatorError } from "../../src/sqlite/lexer";
 
 const all = (stream: { next(): Token<SqliteTokenType> | null }): Token<SqliteTokenType>[] => {
   const out: Token<SqliteTokenType>[] = [];
@@ -242,17 +242,19 @@ describe("numbers", () => {
     );
   });
 
-  it("refuse a separator that isn't between two digits", () => {
-    // probed: unrecognized token, raised from the grammar (offset -1 on the engine)
-    for (const text of ["1_", "1__0", "1._5", "1_.5", "1.5_", "1e5_", "1._"]) {
-      expect(error(`select ${text}`), text).toEqual(bad(text, 7));
-    }
-  });
-
-  it("quote a separator error as SQLite does: its half-dequoted copy, at the last bad `_`", () => {
-    // sqlite3DequoteNumber drops each `_` in place and reports a bad one with
-    // the buffer as it stands, the last report winning. probed (offset -1):
+  it("leave a separator that isn't between two digits to the grammar, with SQLite's message", () => {
+    // SQLite refuses these from the grammar (sqlite3DequoteNumber, when it
+    // reduces the term; offset -1), after reading the next token: so the lexer
+    // hands out the number, and `separatorError` gives the grammar the message.
+    // It quotes the engine's half-dequoted copy, the last report winning. probed:
     const cases: [string, string][] = [
+      ["1_", "1_"],
+      ["1__0", "1__0"],
+      ["1._5", "1._5"],
+      ["1_.5", "1_.5"],
+      ["1.5_", "1.5_"],
+      ["1e5_", "1e5_"],
+      ["1._", "1._"],
       ["1_2_", "122_"],
       ["1_0__0", "100__0"],
       ["1_2._5", "12.._5"],
@@ -261,8 +263,20 @@ describe("numbers", () => {
       ["1__2_", "12_2_"],
     ];
     for (const [text, quoted] of cases) {
-      expect(error(`select ${text}`), text).toEqual([`unrecognized token: "${quoted}"`, 7, 7 + text.length]);
+      expect(lex(`select ${text}`), text).toEqual(["ident select", `number ${text}`]);
+      expect(separatorError(text), text).toBe(`unrecognized token: "${quoted}"`);
     }
+    for (const text of ["1_000", "12_3.4", "1_000.5_5e1_0", ".5_5", "1.5e+5_0", "0x1_0", "0xA_B", "1", "0x1"]) {
+      expect(separatorError(text), text).toBeNull();
+    }
+  });
+
+  it("report a bad token after a bad separator first, as SQLite does", () => {
+    // probed: `select 1_ !` is unrecognized token: "!" at 10; `select 1_2_ x'0'`
+    // is "x'0'" at 12; `select 9_@]` is "@" at 9
+    expect(error("select 1_ !")).toEqual(bad("!", 10));
+    expect(error("select 1_2_ x'0'")).toEqual(bad("x'0'", 12));
+    expect(error("select 9_@]")).toEqual(bad("@", 9));
   });
 
   it("make a number followed by name characters one error token", () => {

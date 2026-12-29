@@ -21,9 +21,8 @@ import { withoutComments } from "../shared/lexer/comments";
 //
 // Every lexing error is SQLite's `unrecognized token: "<text>"`, spanning the
 // bad token, which starts where `sqlite3_error_offset` points. The quoted text
-// is the engine's: the token, except for a bad digit separator, which SQLite
-// reports from the grammar with no offset, quoting its half-dequoted copy
-// (`separatorError`).
+// is the engine's. A misplaced digit separator is no lexing error: SQLite
+// reports it from the grammar, and so will ours (`separatorError`).
 export type SqliteTokenType =
   // An unquoted name or keyword (the parse stream folds its ASCII letters).
   | "ident"
@@ -223,16 +222,11 @@ const blobReader = readers.custom<SqliteTokenType>("blob", {
 
 // --- numbers ---
 
-/**
- * What sqlite3DequoteNumber reports for `text` (a number token, `0x` included
- * for hex), or null when every `_` sits between two digits of its kind. It
- * drops each `_` in place, copying the characters after it down, and reports
- * a bad one with the buffer as it stands then, half copied (`1_2_` is
- * reported as `122_`); the last report wins.
- */
-const separatorError = (text: string): string | null => {
-  const hex = /^0[xX]/.test(text);
-  const isDigitOf = hex ? isHexDigit : isDigit;
+/** The text sqlite3DequoteNumber quotes for `text`, or null when every `_` sits between two digits of its kind. */
+const separatorReport = (text: string): string | null => {
+  const isDigitOf = /^0[xX]/.test(text) ? isHexDigit : isDigit;
+  // It drops each `_` in place, copying what follows down, and reports a bad
+  // one with the buffer as it stands then, half copied; the last report wins.
   const buffer = [...text];
   let out = 0;
   let reported: string | null = null;
@@ -241,6 +235,19 @@ const separatorError = (text: string): string | null => {
     else if (!isDigitOf(text[i - 1] ?? "") || !isDigitOf(text[i + 1] ?? "")) reported = buffer.join("");
   }
   return reported;
+};
+
+/**
+ * SQLite's error for a number token whose `_` separators aren't each between
+ * two digits (`1_`, `1__0`, `1._5`), or null. SQLite raises it from the
+ * grammar, when it reduces the term (after reading the next token, so a bad
+ * token after it is reported first), with no offset, quoting its half-dequoted
+ * copy of the number (`1_2_` is quoted `122_`). So the lexer hands such a
+ * number out, and the grammar (L3) reports this on it.
+ */
+export const separatorError = (text: string): string | null => {
+  const report = separatorReport(text);
+  return report === null ? null : `unrecognized token: "${report}"`;
 };
 
 const HEX = /^0[xX][0-9a-fA-F]+/;
@@ -263,7 +270,7 @@ const numberReader = readers.custom<SqliteTokenType>("number", {
     const run = lookAhead(stream, isIdChar);
     const hex = HEX.exec(run);
     if (hex) {
-      if (/^0[xX][0-9a-fA-F_]+$/.test(run) && separatorError(run) === null) return consume(stream, run.length);
+      if (/^0[xX][0-9a-fA-F_]+$/.test(run) && separatorReport(run) === null) return consume(stream, run.length);
       // 3.39's split, unless the rest starts with `$`: a parameter there, no
       // alias, so 3.39 refuses too, and the error is 3.55's.
       if (run[hex[0].length] !== "$") return consume(stream, hex[0].length);
@@ -279,8 +286,7 @@ const numberReader = readers.custom<SqliteTokenType>("number", {
     }
     const tail = readWhile(stream, isIdChar);
     if (tail !== "") return unrecognized(stream, text + tail, start);
-    const separator = separatorError(text);
-    if (separator !== null) return unrecognized(stream, separator, start);
+    // A misplaced separator is the grammar's to report (`separatorError`).
     return text;
   },
 });
