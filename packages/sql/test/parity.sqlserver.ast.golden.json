@@ -199804,6 +199804,491 @@
     ]
   },
   {
+    "source": "MERGE t USING ((SELECT 1 a) UNION SELECT using FROM x) s ON 1 = 1 WHEN MATCHED THEN DELETE;",
+    "ast": [
+      {
+        "kind": "merge",
+        "target": {
+          "kind": "table",
+          "name": [
+            "t"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 6
+            },
+            "end": {
+              "row": 1,
+              "col": 7
+            }
+          }
+        },
+        "source": {
+          "kind": "derived",
+          "query": {
+            "kind": "setOperation",
+            "op": "union",
+            "left": {
+              "kind": "parenQuery",
+              "query": {
+                "kind": "select",
+                "items": [
+                  {
+                    "kind": "expr",
+                    "expr": {
+                      "kind": "number",
+                      "raw": "1",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 23
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 24
+                        }
+                      }
+                    },
+                    "alias": "a",
+                    "aliasForm": "bare",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 23
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 26
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 26
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 15
+                },
+                "end": {
+                  "row": 1,
+                  "col": 27
+                }
+              }
+            },
+            "right": {
+              "kind": "select",
+              "items": [
+                {
+                  "kind": "expr",
+                  "expr": {
+                    "kind": "name",
+                    "parts": [
+                      "using"
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 41
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 46
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 41
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 46
+                    }
+                  }
+                }
+              ],
+              "from": [
+                {
+                  "kind": "table",
+                  "name": [
+                    "x"
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 52
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 53
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 34
+                },
+                "end": {
+                  "row": 1,
+                  "col": 53
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 15
+              },
+              "end": {
+                "row": 1,
+                "col": 53
+              }
+            }
+          },
+          "alias": {
+            "name": "s"
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 14
+            },
+            "end": {
+              "row": 1,
+              "col": 56
+            }
+          }
+        },
+        "on": {
+          "kind": "binary",
+          "op": "=",
+          "left": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 60
+              },
+              "end": {
+                "row": 1,
+                "col": 61
+              }
+            }
+          },
+          "right": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 64
+              },
+              "end": {
+                "row": 1,
+                "col": 65
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 60
+            },
+            "end": {
+              "row": 1,
+              "col": 65
+            }
+          }
+        },
+        "when": [
+          {
+            "match": "matched",
+            "action": {
+              "type": "delete"
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 66
+              },
+              "end": {
+                "row": 1,
+                "col": 90
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 90
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "MERGE t USING s ON t.a IN (((SELECT 1)) UNION SELECT using FROM x) WHEN MATCHED THEN DELETE;",
+    "ast": [
+      {
+        "kind": "merge",
+        "target": {
+          "kind": "table",
+          "name": [
+            "t"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 6
+            },
+            "end": {
+              "row": 1,
+              "col": 7
+            }
+          }
+        },
+        "source": {
+          "kind": "table",
+          "name": [
+            "s"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 14
+            },
+            "end": {
+              "row": 1,
+              "col": 15
+            }
+          }
+        },
+        "on": {
+          "kind": "inSubquery",
+          "operand": {
+            "kind": "name",
+            "parts": [
+              "t",
+              "a"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 19
+              },
+              "end": {
+                "row": 1,
+                "col": 22
+              }
+            }
+          },
+          "query": {
+            "kind": "setOperation",
+            "op": "union",
+            "left": {
+              "kind": "parenQuery",
+              "query": {
+                "kind": "parenQuery",
+                "query": {
+                  "kind": "select",
+                  "items": [
+                    {
+                      "kind": "expr",
+                      "expr": {
+                        "kind": "number",
+                        "raw": "1",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 36
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 37
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 36
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 37
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 29
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 37
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 28
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 38
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 27
+                },
+                "end": {
+                  "row": 1,
+                  "col": 39
+                }
+              }
+            },
+            "right": {
+              "kind": "select",
+              "items": [
+                {
+                  "kind": "expr",
+                  "expr": {
+                    "kind": "name",
+                    "parts": [
+                      "using"
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 53
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 58
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 53
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 58
+                    }
+                  }
+                }
+              ],
+              "from": [
+                {
+                  "kind": "table",
+                  "name": [
+                    "x"
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 64
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 65
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 46
+                },
+                "end": {
+                  "row": 1,
+                  "col": 65
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 27
+              },
+              "end": {
+                "row": 1,
+                "col": 65
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 19
+            },
+            "end": {
+              "row": 1,
+              "col": 66
+            }
+          }
+        },
+        "when": [
+          {
+            "match": "matched",
+            "action": {
+              "type": "delete"
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 67
+              },
+              "end": {
+                "row": 1,
+                "col": 91
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 91
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "MERGE t USING (SELECT 1 a FROM using) s ON 1 = 1 WHEN MATCHED THEN DELETE;",
     "ast": [
       {

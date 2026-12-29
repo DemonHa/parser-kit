@@ -365,6 +365,10 @@ describe("MERGE", () => {
     expect(errorOf("MERGE t USING u ON 1 = 1 WHEN MATCHED THEN DELETE SELECT using FROM x")).toBe(
       "A MERGE statement ends with `;` (1:50)",
     );
+    // oracle: merge: using in a subquery's later operand
+    expect(
+      tree("MERGE t USING s ON t.a IN (((SELECT 1)) UNION SELECT using FROM x) WHEN MATCHED THEN DELETE;"),
+    ).toMatchObject({ kind: "merge" });
     // oracle: merge: using in a subquery
     expect(tree("MERGE t USING u ON a IN (SELECT using FROM u) WHEN MATCHED THEN DELETE;")).toMatchObject({
       kind: "merge",
@@ -461,6 +465,10 @@ describe("DML statements in a batch", () => {
   it("read deep and long inputs in linear time", () => {
     const rows = Array.from({ length: 10_000 }, (_, i) => `(${i})`).join(", ");
     expect(grammar.statement.parse(`INSERT t VALUES ${rows}`).kind).toBe("insert");
+    const deep = `MERGE t USING u ON a IN (${"(".repeat(20_000)}SELECT 1${")".repeat(20_000)}) WHEN MATCHED THEN DELETE;`;
+    const before = Date.now();
+    expect(() => grammar.statements.diagnose(deep)).not.toThrow(TypeError);
+    expect(Date.now() - before).toBeLessThan(2000);
     const whens = Array.from({ length: 1_000 }, () => "WHEN MATCHED THEN DELETE").join(" ");
     const started = Date.now();
     expect(errorOf(`MERGE t USING u ON 1 = 1 ${whens};`)).toMatch(/stands once/);

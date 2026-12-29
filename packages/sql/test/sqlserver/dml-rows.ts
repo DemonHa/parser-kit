@@ -508,6 +508,21 @@ export const DML_ROWS: readonly StmtRow[] = [
     errors: [102],
   }),
   ok("MERGE t USING u ON a IN (SELECT using FROM u) WHEN MATCHED THEN DELETE;", "merge: using in a subquery"),
+  ok(
+    "MERGE t USING ((SELECT 1 a) UNION SELECT using FROM x) s ON 1 = 1 WHEN MATCHED THEN DELETE;",
+    "merge: using in a derived set operation's later operand",
+  ),
+  ok(
+    "MERGE t USING s ON t.a IN (((SELECT 1)) UNION SELECT using FROM x) WHEN MATCHED THEN DELETE;",
+    "merge: using in a subquery's later operand",
+  ),
+  no(
+    "MERGE t USING s ON (1 = 1) AND using.a = 1 WHEN MATCHED THEN DELETE;",
+    "merge: using after a closed parenthesis",
+    {
+      errors: [102],
+    },
+  ),
   ok("MERGE t USING (SELECT 1 a FROM using) s ON 1 = 1 WHEN MATCHED THEN DELETE;", "merge: using in a derived table"),
   ok("WITH using AS (SELECT 1 a) MERGE t USING u ON 1 = 1 WHEN MATCHED THEN DELETE;", "merge: a CTE named using"),
   ok("MERGE t USING u ON 1 = 1 WHEN MATCHED THEN UPDATE SET a = [using];", "merge: a bracketed column using"),

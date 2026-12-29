@@ -751,13 +751,20 @@ export const dmlRules = (deps: DmlDeps): DmlRules => {
     // Open parentheses, each marked whether it holds a query (where `using` is a name again).
     const open: boolean[] = [];
     let inQuery = 0;
+    let runQuery = false;
     for (let i = 1; ; i++) {
       const tok = ctx.peekAhead(i);
       if (tok === null || (open.length === 0 && isPunc(tok, ";"))) return out;
       // The scan ends where the next statement starts, so a batch of MERGEs with no `;` is read in linear time.
       if (nextStatement(ctx, i, open.length === 0)) return out;
       if (isPunc(tok, "(")) {
-        const query = isWord(ctx.peekAhead(i + 1), "select");
+        // A query, or a run of `(` that leads to one (`((SELECT 1) UNION SELECT …)`), read once per run.
+        if (!isPunc(ctx.peekAhead(i - 1), "(")) {
+          let j = i + 1;
+          while (isPunc(ctx.peekAhead(j), "(")) j++;
+          runQuery = isWord(ctx.peekAhead(j), "select");
+        }
+        const query = runQuery;
         open.push(query);
         if (query) inQuery++;
       } else if (isPunc(tok, ")")) {
