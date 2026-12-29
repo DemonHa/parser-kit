@@ -17,7 +17,8 @@
 // - what MySQL takes repeated, or in either order, keeps its source order
 //   (column attributes, index options, table options, a reference's actions).
 
-import { makeRule, type Position, type Rule, type Span } from "@parser-kit/core";
+import type { Position, Rule, Span } from "@parser-kit/core";
+import type { DmlStmt } from "./dml";
 import type { Expr } from "./grammar";
 import type { MysqlTokenType } from "./lexer";
 import { rawName } from "./lexer";
@@ -53,7 +54,7 @@ const op = (tok: Tok | null, ...ops: string[]): boolean => isOp(tok, ...ops);
 
 // --- the AST ---
 
-export type Stmt = CreateTable | CreateTableLike | CreateIndex | Query;
+export type Stmt = CreateTable | CreateTableLike | CreateIndex | Query | DmlStmt;
 export type StmtKind = Stmt["kind"];
 
 /** `CREATE [TEMPORARY] TABLE [IF NOT EXISTS] name [(items)] [options] [partitioning]`. */
@@ -481,13 +482,11 @@ export interface TableBase {
   highNot: boolean;
   /** A query, without the query-level INTO (CREATE TABLE … AS). */
   query: Rule<Query, MysqlTokenType>;
-  /** A query statement: its root query, where the query-level INTO is allowed. */
-  rootQuery: (ctx: Ctx) => Query;
 }
 
 export interface TableRules {
-  /** One statement: a query, CREATE TABLE or CREATE INDEX. */
-  statement: Rule<Stmt, MysqlTokenType>;
+  /** CREATE TABLE or CREATE INDEX, the cursor after CREATE (`start` on it). */
+  create: (ctx: Ctx, start: ReturnType<Ctx["position"]>) => Stmt;
 }
 
 /** A decimal number token: a field length (`1.5` yes, `1e2` and `0x10` no). */
@@ -1869,27 +1868,12 @@ export const tableRules = (base: TableBase): TableRules => {
     return { ...node, span: ctx.spanFrom(start) };
   };
 
-  const statement = makeRule<Stmt, MysqlTokenType>({
-    parse: (ctx) => {
-      const start = ctx.position();
-      if (startsQuery(ctx.peek(), ctx.peekAhead(1)) || isPunc(ctx.peek(), "(")) return base.rootQuery(ctx);
-      if (!isWord(ctx.peek(), "create")) return expected(ctx, "a statement (a query, CREATE TABLE or CREATE INDEX)");
-      ctx.next();
-      if (eatWord(ctx, "temporary")) return readCreateTable(ctx, start, true);
-      if (isWord(ctx.peek(), "table")) return readCreateTable(ctx, start, false);
-      if (isWord(ctx.peek(), "index", "unique", "fulltext", "spatial")) return readCreateIndex(ctx, start);
-      return expected(ctx, "TABLE or INDEX");
-    },
-    first: () => [
-      { type: "ident", value: "create" },
-      { type: "ident", value: "select" },
-      { type: "ident", value: "with" },
-      { type: "ident", value: "table" },
-      { type: "ident", value: "values" },
-      { type: "punc", value: "(" },
-    ],
-    expected: () => "a statement (a query, CREATE TABLE or CREATE INDEX)",
-  });
+  const create = (ctx: Ctx, start: ReturnType<Ctx["position"]>): Stmt => {
+    if (eatWord(ctx, "temporary")) return readCreateTable(ctx, start, true);
+    if (isWord(ctx.peek(), "table")) return readCreateTable(ctx, start, false);
+    if (isWord(ctx.peek(), "index", "unique", "fulltext", "spatial")) return readCreateIndex(ctx, start);
+    return expected(ctx, "TABLE or INDEX");
+  };
 
-  return { statement };
+  return { create };
 };

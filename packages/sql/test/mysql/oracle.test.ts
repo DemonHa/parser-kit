@@ -23,8 +23,10 @@
 //
 // The same run checks the printer against the servers: expressions evaluate
 // alike, statements digest alike, tables created from a statement and from its
-// printed form show alike (in `oracle_ddl`), and a query and its printed form
-// return the same rows over `t` and `u` (in `oracle_query`). The choices these
+// printed form show alike (in `oracle_ddl`), a query and its printed form
+// return the same rows over `t` and `u` (in `oracle_query`), and a DML statement
+// and its printed form leave the same `t` and `u` (in `oracle_query`, each in a
+// transaction that is rolled back). The choices these
 // checks make without a server live in oracle-fixtures.ts.
 
 import { readFileSync } from "node:fs";
@@ -36,6 +38,7 @@ import { createMysqlPrinter } from "../../src/mysql/print";
 import { SEED } from "../harness/property";
 import { expression } from "./arbitraries";
 import { FIRED, normaliseDigest, REWRITES } from "./digest-normalise";
+import { dml } from "./dml-arbitraries";
 import { CROSS_MODE, EXPRESSIONS, MODE_SETS, type ModeSetName } from "./expression-corpus";
 import {
   type ExprRow,
@@ -48,7 +51,14 @@ import {
   type ServerStatus,
   sentText,
 } from "./oracle-corpus";
-import { classOfRefusal, fixturesOf, holdsPlaceholder, orderFixed, unrunnable } from "./oracle-fixtures";
+import {
+  classOfRefusal,
+  effectUnrunnable,
+  fixturesOf,
+  holdsPlaceholder,
+  orderFixed,
+  unrunnable,
+} from "./oracle-fixtures";
 import { query } from "./query-arbitraries";
 import { createTable } from "./table-arbitraries";
 
@@ -355,6 +365,9 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
           for (const text of fc.sample(query(), { numRuns: GENERATED_QUERIES, seed: SEED })) {
             await compare(`generated query, ${set}`, text, mode);
           }
+          for (const text of fc.sample(dml(), { numRuns: GENERATED_DML, seed: SEED })) {
+            await compare(`generated DML, ${set}`, text, mode);
+          }
           for (const text of fc.sample(createTable({ highNot: modes.includes("HIGH_NOT_PRECEDENCE" as never) }), {
             numRuns: GENERATED_TABLES,
             seed: SEED,
@@ -620,6 +633,112 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
       await Promise.all(connections.map((connection) => connection.end()));
     }
   });
+
+  // The effect check: a DML statement and its printed form, each run in a transaction that is rolled
+  // back, report the same affected-row count and leave the same `t` and `u`.
+  it("leaves the same tables after each DML statement and its printed form", { timeout: 1_200_000 }, async () => {
+    const { default: mysql } = await import("mysql2/promise");
+    const connections = await Promise.all(
+      urls.map((uri) => mysql.createConnection({ uri: uri as string, allowPublicKeyRetrieval: true })),
+    );
+    try {
+      const failures: string[] = [];
+      const skips = new Map<string, number>();
+      const skip = (reason: string) => skips.set(reason, (skips.get(reason) ?? 0) + 1);
+      let handCompared = 0;
+      let handEligible = 0;
+      for (const [i, connection] of connections.entries()) {
+        const version = i === 0 ? "8.4" : "8.0";
+        await ensureQueryDatabase((sql) => connection.query(sql));
+        await connection.query(`USE ${QUERY_DATABASE}`);
+        const tables = async (): Promise<string> => {
+          const read = async (name: string) =>
+            (await connection.query({ sql: `SELECT * FROM ${name} ORDER BY a`, rowsAsArray: true }))[0];
+          return JSON.stringify({ t: await read("t"), u: await read("u") });
+        };
+        const fixtures = await tables();
+        /** What a text does under a mode: its affected-row count and the tables after it; or its errno. */
+        const run = async (sql: string, mode: string): Promise<Outcome> => {
+          const named = mode === "DEFAULT" ? config.defaultMode : `${mode},ONLY_FULL_GROUP_BY`;
+          await connection.query("SET SESSION sql_mode = ?", [named]);
+          await connection.query("START TRANSACTION");
+          try {
+            const [result] = await connection.query(sql);
+            const affected = (result as { affectedRows?: number }).affectedRows;
+            return { value: `${affected} ${await tables()}` };
+          } catch (error) {
+            return { errno: (error as { errno?: number }).errno ?? -1 };
+          } finally {
+            // A rollback that fails would leave the next statement other fixtures: that ends the run.
+            await connection.query("ROLLBACK");
+          }
+        };
+        /** Compares one statement; whether its source ran (so it counts as compared). */
+        const compare = async (label: string, source: string, mode: string): Promise<boolean> => {
+          const modes = mode === "DEFAULT" ? [] : mode.split(",");
+          const stmt = createMysqlGrammar(modes).statement.parse(source);
+          const reason = effectUnrunnable(stmt, VOLATILE);
+          if (reason !== null) {
+            skip(reason);
+            return false;
+          }
+          const printed = createMysqlPrinter(modes).stmt(stmt);
+          const before = await run(source, mode);
+          if (before.errno !== undefined) {
+            if (MISSING_FIXTURE.has(before.errno)) {
+              failures.push(`${version} ${label}: a fixture is missing (errno ${before.errno}): ${source}`);
+            } else skip(`the source errs (${before.errno})`);
+            return false;
+          }
+          const after = await run(printed, mode);
+          if (after.errno !== undefined) {
+            failures.push(
+              `${version} ${label}: the printed form errs (${after.errno}) where the source ran:\n  ${source}\n  ${printed}`,
+            );
+          } else if (before.value !== after.value) {
+            failures.push(`${version} ${label}:\n  ${source}\n  ${printed}\n  ${before.value}\n  ${after.value}`);
+          }
+          return true;
+        };
+
+        for (const row of ORACLE_ROWS) {
+          if (!("stmt" in row) || row.note.startsWith("keyword (")) continue;
+          const mode = modesOf(row)[0]!;
+          const answer = answerOf(row, version, mode);
+          if (answer?.status !== "accepted" || answer.prepared) continue;
+          const stmt = createMysqlGrammar(mode === "DEFAULT" ? [] : mode.split(",")).statement.parse(row.stmt);
+          if (stmt.kind !== "insert" && stmt.kind !== "update" && stmt.kind !== "delete") continue;
+          if (effectUnrunnable(stmt, VOLATILE) === null) handEligible++;
+          const ran = await compare(`row "${row.note}"`, row.stmt, mode);
+          if (ran) handCompared++;
+          if (row.note.startsWith("sentinel:") && !ran)
+            failures.push(`${version} the effect check's sentinel didn't run: ${row.stmt}`);
+        }
+        for (const set of Object.keys(MODE_SETS) as ModeSetName[]) {
+          const modes = MODE_SETS[set];
+          const mode = modes.length === 0 ? "DEFAULT" : modes.join(",");
+          const texts = fc.sample(dml(), { numRuns: GENERATED_DML, seed: SEED });
+          let ran = 0;
+          for (const text of texts) if (await compare(`generated DML, ${set}`, text, mode)) ran++;
+          if (ran < texts.length * 0.9)
+            failures.push(`${version} generated, ${set}: only ${ran} of ${texts.length} statements ran`);
+        }
+        // Every statement was rolled back: the fixtures must be as they were.
+        if ((await tables()) !== fixtures) failures.push(`${version}: the fixtures changed during the run`);
+        await connection.query(`DROP DATABASE ${QUERY_DATABASE}`);
+        await connection.query(`USE ${config.database}`);
+      }
+      if (handCompared < handEligible * 0.6) {
+        failures.push(`only ${handCompared} of ${handEligible} runnable hand DML rows compared (both servers)`);
+      }
+      console.log(
+        `[oracle] compared the effects of ${handCompared} hand DML statements (of ${handEligible} runnable) and the generated ones; skipped: ${[...skips].map(([reason, count]) => `${reason} ×${count}`).join(", ") || "none"}`,
+      );
+      expect(failures).toEqual([]);
+    } finally {
+      await Promise.all(connections.map((connection) => connection.end()));
+    }
+  });
 });
 
 /** The scratch database the execution check creates and drops: never the database the oracle URL names. */
@@ -672,6 +791,8 @@ const LAX = new Set(
 
 /** Generated queries per mode set and server, for the digest and result checks. */
 const GENERATED_QUERIES = 100;
+/** Generated DML statements per mode set and server, for the digest and effect checks. */
+const GENERATED_DML = 100;
 
 /** Generated expressions per mode set and server. */
 const GENERATED = 200;

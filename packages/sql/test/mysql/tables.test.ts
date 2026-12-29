@@ -103,12 +103,10 @@ describe("statements", () => {
   });
 
   it("refuse other statements for now", () => {
-    fails(
-      "INSERT INTO t VALUES (1)",
-      /Expected a statement \(a query, CREATE TABLE or CREATE INDEX\) but found "insert"/,
-    );
+    fails("SHOW TABLES", /Expected a statement but found "show"/);
     fails("CREATE VIEW v AS SELECT 1", /Expected TABLE or INDEX but found "view"/);
     expect(tree("SELECT 1")).toMatchObject({ kind: "query", body: { kind: "select" } });
+    expect(tree("INSERT INTO t VALUES (1)")).toMatchObject({ kind: "insert", source: { kind: "insertValues" } });
   });
 
   it("read AS SELECT and its kin", () => {

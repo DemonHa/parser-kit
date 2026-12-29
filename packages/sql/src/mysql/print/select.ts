@@ -351,5 +351,17 @@ export const queriesFamily = (base: QueryPrintBase) => {
   };
 
   const family = defineFamily("queries", { query: (q) => query(q) }, []);
-  return { family, query, over };
+  return {
+    family,
+    query,
+    over,
+    tableRef,
+    item,
+    withClause,
+    orderItems,
+    limitValue,
+    exportOption,
+    alias,
+    clause,
+  };
 };

@@ -1,11 +1,12 @@
 // A MySQL coverage battery: realistic CREATE TABLE and CREATE INDEX statements,
 // in the forms schema import meets (mysqldump output, ORM migrations, hand-written
-// DDL), and queries (ORM, reporting and hand-written), each recorded with which
-// of the two parsers accepts it.
+// DDL), queries (ORM, reporting and hand-written) and DML (ORM writes and
+// upserts, mysqldump's INSERTs, hand-written joins, LOAD DATA, CALL), each
+// recorded with which of the two parsers accepts it.
 // `mysql-coverage.test.ts` re-runs every row through this package's MySQL
 // statement grammar and node-sql-parser's MySQL mode, and fails when an outcome
 // moves, as pg-coverage.ts does for PostgreSQL. Areas mirror pg-coverage's; the
-// later MySQL slices add theirs (DML, ALTER and other DDL).
+// later MySQL slices add theirs (session statements, ALTER and other DDL).
 //
 // "Accepts" only means "parses without throwing".
 
@@ -106,6 +107,80 @@ export const MYSQL_BATTERY: BatteryRow[] = [
       "SELECT a INTO OUTFILE '/tmp/a.csv' FIELDS TERMINATED BY ',' ENCLOSED BY '\"' LINES TERMINATED BY '\\n' FROM t;",
     ],
     ["handwritten", "sql-lite", "SELECT * FROM { OJ t LEFT OUTER JOIN u ON t.a = u.a };"],
+  ]),
+  ...section("dml", [
+    ["orm", "both", "INSERT INTO `users` (`email`, `name`, `created_at`) VALUES (?, ?, ?);"],
+    ["orm", "both", "INSERT INTO `users` (`email`, `name`) VALUES ('a@example.com', 'Ann'), ('b@example.com', 'Bob');"],
+    [
+      "orm",
+      "both",
+      "INSERT INTO `users` (`id`, `email`) VALUES (1, 'a@example.com') ON DUPLICATE KEY UPDATE `email` = VALUES(`email`);",
+    ],
+    [
+      "orm",
+      "sql-lite",
+      "INSERT INTO `users` (`id`, `email`) VALUES (1, 'a@example.com') AS `new` ON DUPLICATE KEY UPDATE `email` = `new`.`email`;",
+    ],
+    ["orm", "both", "INSERT IGNORE INTO `tags` (`name`) VALUES ('mysql'), ('sql');"],
+    ["orm", "both", "UPDATE `users` SET `name` = ?, `updated_at` = NOW() WHERE `id` = ?;"],
+    ["orm", "both", "DELETE FROM `sessions` WHERE `expires_at` < NOW();"],
+    ["orm", "both", "DELETE FROM `jobs` WHERE `queue` = 'default' ORDER BY `id` LIMIT 100;"],
+    ["orm", "both", "UPDATE `posts` SET `views` = `views` + 1 WHERE `id` = 42 LIMIT 1;"],
+    ["orm", "both", "REPLACE INTO `cache` (`key`, `value`, `expiration`) VALUES ('k', 'v', 1700000000);"],
+    ["orm", "both", "INSERT INTO `settings` SET `name` = 'theme', `value` = 'dark';"],
+    [
+      "mysqldump",
+      "both",
+      "INSERT INTO `users` VALUES (1,'a@example.com','Ann','2024-01-01 00:00:00'),(2,'b@example.com','Bob',NULL);",
+    ],
+    // M6b, the session statements, reads LOCK TABLES.
+    ["mysqldump", "node", "LOCK TABLES `users` WRITE;"],
+    ["mysqldump", "both", "INSERT INTO `logs` VALUES (1,'line one\\nline two',0x89504E47),(2,'',NULL);"],
+    ["hand", "both", "INSERT INTO archive (id, total) SELECT id, total FROM orders WHERE created_at < '2020-01-01';"],
+    [
+      "hand",
+      "both",
+      "INSERT INTO archive SELECT * FROM orders WHERE status = 'closed' ON DUPLICATE KEY UPDATE total = archive.total;",
+    ],
+    ["hand", "sql-lite", "INSERT INTO t (a, b) VALUES (1, 2), (3, DEFAULT);"],
+    ["hand", "sql-lite", "INSERT LOW_PRIORITY INTO t VALUES (1);"],
+    ["hand", "both", "INSERT INTO t VALUES ROW(1, 2), ROW(3, 4);"],
+    ["hand", "sql-lite", "INSERT INTO t TABLE staging;"],
+    ["hand", "both", "UPDATE orders o JOIN users u ON u.id = o.user_id SET o.email = u.email WHERE o.email IS NULL;"],
+    ["hand", "both", "UPDATE orders, users SET orders.email = users.email WHERE orders.user_id = users.id;"],
+    ["hand", "sql-lite", "UPDATE LOW_PRIORITY IGNORE t SET a = a + 1 ORDER BY a DESC;"],
+    [
+      "hand",
+      "both",
+      "WITH stale AS (SELECT id FROM sessions WHERE last_seen < NOW() - INTERVAL 1 DAY) DELETE FROM sessions WHERE id IN (SELECT id FROM stale);",
+    ],
+    ["hand", "both", "DELETE o FROM orders o LEFT JOIN users u ON u.id = o.user_id WHERE u.id IS NULL;"],
+    [
+      "hand",
+      "both",
+      "DELETE orders, items FROM orders JOIN items ON items.order_id = orders.id WHERE orders.status = 'void';",
+    ],
+    [
+      "hand",
+      "sql-lite",
+      "DELETE FROM orders, items USING orders JOIN items ON items.order_id = orders.id WHERE orders.status = 'void';",
+    ],
+    ["hand", "sql-lite", "DELETE QUICK IGNORE FROM t WHERE a > 10;"],
+    ["hand", "sql-lite", "DELETE FROM t PARTITION (p0) WHERE a = 1;"],
+    [
+      "hand",
+      "sql-lite",
+      "LOAD DATA LOCAL INFILE '/tmp/users.csv' INTO TABLE users FIELDS TERMINATED BY ',' ENCLOSED BY '\"' LINES TERMINATED BY '\\n' IGNORE 1 LINES (email, name);",
+    ],
+    [
+      "hand",
+      "sql-lite",
+      "LOAD DATA INFILE '/var/lib/mysql-files/t.tsv' REPLACE INTO TABLE t (a, @b) SET b = NULLIF(@b, '');",
+    ],
+    ["hand", "sql-lite", "LOAD XML LOCAL INFILE 'people.xml' INTO TABLE people ROWS IDENTIFIED BY '<person>';"],
+    ["hand", "sql-lite", "DO SLEEP(1);"],
+    ["hand", "both", "CALL refresh_stats();"],
+    ["hand", "both", "CALL app.add_user('a@example.com', @id);"],
   ]),
   ...section("tables and indexes", [
     [

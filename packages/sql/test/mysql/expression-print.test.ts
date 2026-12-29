@@ -12,6 +12,7 @@ import { createMysqlPrinter } from "../../src/mysql/print";
 import { parityAst, parityDiagnostics, serialise } from "../harness/parity";
 import { type Case, familyGolden, idempotent, parsesBack, printedCoverage, WIDTHS } from "../harness/round-trip";
 import { mysqlExpressions, mysqlStatements } from "../mysql-adapter";
+import { DML, MALFORMED_DML } from "./dml-corpus";
 import { EXPRESSIONS, MALFORMED, MODE_SETS, type ModeSetName, PRINTER_CASES } from "./expression-corpus";
 import { MALFORMED_QUERIES, QUERIES } from "./select-corpus";
 import { MALFORMED_STATEMENTS, STATEMENTS } from "./tables-corpus";
@@ -116,11 +117,13 @@ describe("the MySQL expression printer, default mode", () => {
     const expressions = parityAst(d, EXPRESSIONS.default);
     const statements = parityAst(mysqlStatements([]), STATEMENTS.default);
     const queries = parityAst(mysqlStatements([]), QUERIES.default);
-    expect([...expressions.failures, ...statements.failures, ...queries.failures]).toEqual([]);
+    const dml = parityAst(mysqlStatements([]), DML.default);
+    expect([...expressions.failures, ...statements.failures, ...queries.failures, ...dml.failures]).toEqual([]);
     const text = serialise([
       ...JSON.parse(expressions.text),
       ...JSON.parse(statements.text),
       ...JSON.parse(queries.text),
+      ...JSON.parse(dml.text),
     ]);
     await expect(text).toMatchFileSnapshot("../parity.mysql.ast.golden.json");
   });
@@ -129,11 +132,13 @@ describe("the MySQL expression printer, default mode", () => {
     const expressions = parityDiagnostics(d, MALFORMED);
     const statements = parityDiagnostics(mysqlStatements([]), MALFORMED_STATEMENTS);
     const queries = parityDiagnostics(mysqlStatements([]), MALFORMED_QUERIES);
-    expect([...expressions.failures, ...statements.failures, ...queries.failures]).toEqual([]);
+    const dml = parityDiagnostics(mysqlStatements([]), MALFORMED_DML);
+    expect([...expressions.failures, ...statements.failures, ...queries.failures, ...dml.failures]).toEqual([]);
     const text = serialise([
       ...JSON.parse(expressions.text),
       ...JSON.parse(statements.text),
       ...JSON.parse(queries.text),
+      ...JSON.parse(dml.text),
     ]);
     await expect(text).toMatchFileSnapshot("../parity.mysql.diagnostics.golden.json");
   });

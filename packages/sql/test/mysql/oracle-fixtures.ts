@@ -1,9 +1,11 @@
 // The oracle's decisions that need no server (oracle.test.ts): how a PREPARE refusal is classed,
-// which tables a table statement needs created first for the execution check, and which queries
-// the result check can compare and in what order. Apart from the oracle test, so the suite holds
-// them to cases without a server (oracle-fixtures.test.ts).
+// which tables a table statement needs created first for the execution check, which queries
+// the result check can compare and in what order, and which DML statements the effect check can
+// run. Apart from the oracle test, so the suite holds them to cases without a server
+// (oracle-fixtures.test.ts).
 
 import { createInputStream } from "@parser-kit/core";
+import type { Update } from "../../src/mysql/dml";
 import type { Expr } from "../../src/mysql/grammar";
 import { createMysqlLexer } from "../../src/mysql/lexer";
 import type { Over, Query, QueryBody, Select, WindowSpec } from "../../src/mysql/select";
@@ -70,6 +72,12 @@ export const fixturesOf = (stmt: Stmt): { fixtures: string[]; table: string } | 
     case "createTableLike":
       return { fixtures, table: stmt.name.at(-1)! };
     case "query":
+    case "insert":
+    case "update":
+    case "delete":
+    case "loadData":
+    case "do":
+    case "callProcedure":
       return null;
     default: {
       const never: never = stmt;
@@ -163,4 +171,114 @@ export const orderFixed = (q: Query): boolean => {
     q.orderBy.map(({ expr }: { expr: Expr }) => (expr.kind === "number" ? Number(expr.raw) : 0)),
   );
   return Array.from({ length: width }, (_, i) => i + 1).every((p) => positions.has(p));
+};
+
+/** The names a tree's table references, CTEs and aliases use: what a statement may name as a table. */
+const tablesOf = (stmt: Stmt): { tables: string[][]; local: Set<string> } => {
+  const tables: string[][] = [];
+  const local = new Set<string>();
+  const visit = (node: unknown): void => {
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item);
+      return;
+    }
+    if (node === null || typeof node !== "object") return;
+    const n = node as Record<string, unknown> & { kind?: string };
+    if (n.kind === "table" || n.kind === "tableQuery") tables.push(n.name as string[]);
+    if ("ctes" in n) for (const cte of n.ctes as { name: string }[]) local.add(cte.name.toLowerCase());
+    if (n.alias !== undefined && typeof n.alias === "object" && n.alias !== null && "name" in n.alias) {
+      local.add(String((n.alias as { name: string }).name).toLowerCase());
+    }
+    for (const [key, value] of Object.entries(n)) if (key !== "span") visit(value);
+  };
+  visit(stmt);
+  if (stmt.kind === "insert") tables.push(stmt.table);
+  if (stmt.kind === "delete" && stmt.from.kind === "single") tables.push(stmt.from.table);
+  if (stmt.kind === "delete" && stmt.from.kind === "multi") tables.push(...stmt.from.targets.map((t) => t.name));
+  return { tables, local };
+};
+
+/** Whether ORDER BY fixes which rows a LIMIT keeps: an item on `a`, the fixtures' key. */
+const orderedOnKey = (orderBy: readonly { expr: Expr }[] | undefined): boolean =>
+  orderBy?.some(({ expr }) => expr.kind === "name" && expr.parts.at(-1)?.toLowerCase() === "a") ?? false;
+
+/** Whether a multi-table UPDATE's value reads a column of a table other than its assignment's target. */
+const readsOtherTable = (s: Update): boolean => {
+  const multi = s.tables.length > 1 || s.tables[0]!.kind !== "table";
+  if (!multi) return false;
+  return s.set.some((a) => {
+    const target = a.column.length > 1 ? a.column.at(-2)!.toLowerCase() : undefined;
+    let other = false;
+    const visit = (node: unknown): void => {
+      if (other || node === null || typeof node !== "object") return;
+      if (Array.isArray(node)) {
+        for (const item of node) visit(item);
+        return;
+      }
+      const n = node as Record<string, unknown> & { kind?: string };
+      if (n.kind === "name") {
+        const parts = n.parts as string[];
+        // An unqualified column could be any joined table's.
+        if (parts.length === 1 || target === undefined || parts.at(-2)!.toLowerCase() !== target) other = true;
+        return;
+      }
+      for (const [key, value] of Object.entries(n)) if (key !== "span") visit(value);
+    };
+    visit(a.value);
+    return other;
+  });
+};
+
+/**
+ * Why the effect check can't run a DML statement and its printed form and compare the tables they
+ * leave, or null when it can: no effect to compare (LOAD DATA needs a file, DO has none, CALL a
+ * routine), a table the query database lacks, rows MySQL chooses (a LIMIT not ordered on the key,
+ * duplicates from an unordered query, a multi-table value from another table), or a value that
+ * changes between runs.
+ */
+export const effectUnrunnable = (stmt: Stmt, volatile: ReadonlySet<string>): string | null => {
+  switch (stmt.kind) {
+    case "loadData":
+      return "LOAD DATA";
+    case "do":
+      return "DO";
+    case "callProcedure":
+      return "CALL";
+    case "insert":
+    case "update":
+    case "delete":
+      break;
+    default:
+      return stmt.kind;
+  }
+  const { tables, local } = tablesOf(stmt);
+  const fixture = (name: string[]) =>
+    name.length === 1 && (["t", "u"].includes(name[0]!.toLowerCase()) || local.has(name[0]!.toLowerCase()));
+  if (!tables.every(fixture)) return "a table other than t and u";
+  let reason: string | null = null;
+  const visit = (node: unknown): void => {
+    if (reason !== null || node === null || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item);
+      return;
+    }
+    const n = node as Record<string, unknown> & { kind?: string };
+    if (n.kind === "param" || n.kind === "userVar" || n.kind === "sysVar") reason = "a variable or placeholder";
+    else if (n.kind === "niladic") reason = "a volatile call";
+    else if (n.kind === "call" && volatile.has(((n.name as string[])[0] ?? "").toLowerCase()))
+      reason = "a volatile call";
+    for (const [key, value] of Object.entries(n)) if (key !== "span") visit(value);
+  };
+  visit(stmt);
+  if (reason !== null) return reason;
+  if (stmt.kind === "insert") {
+    if (stmt.source.kind !== "query") return null;
+    const why = unrunnable(stmt.source, volatile);
+    if (why !== null) return why;
+    const duplicates = stmt.replace || stmt.options.includes("ignore") || stmt.onDuplicate !== undefined;
+    return duplicates && !orderFixed(stmt.source) ? "duplicates from an unordered query" : null;
+  }
+  if (stmt.limit !== undefined && !orderedOnKey(stmt.orderBy)) return "LIMIT without an order on the key";
+  if (stmt.kind === "update" && readsOtherTable(stmt)) return "a multi-table value from another table";
+  return null;
 };
