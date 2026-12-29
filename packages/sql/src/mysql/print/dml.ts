@@ -6,8 +6,9 @@
 // options in source order, `t.*` targets, LINES or ROWS, FIELDS or COLUMNS), so
 // a statement and its printed form digest alike. Names are always backticked,
 // so a function word before `(` (`` INSERT INTO `count` (a) ``) reads back as a
-// name; LOAD DATA's MEMORY size is IDENT_sys, backticked only where it must be. An assignment's value prints at the expression grammar's top level:
-// `SET a = b = c` is the tree `a = (b = c)` and prints back as written.
+// name; LOAD DATA's MEMORY size is IDENT_sys, backticked only where it must be.
+// An assignment's value prints at the expression grammar's top level: `SET a =
+// b = c` is the tree `a = (b = c)` and prints back as written.
 
 import { type Doc, group, indent, join, line } from "@parser-kit/core/print";
 import { commaList, parenList } from "../../shared/print/docs";

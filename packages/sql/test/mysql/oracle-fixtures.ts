@@ -1,7 +1,8 @@
 // The oracle's decisions that need no server (oracle.test.ts): how a PREPARE refusal is classed,
 // which tables a table statement needs created first for the execution check, which queries
-// the result check can compare and in what order, and which DML statements the effect check can run. Apart from the oracle test, so the suite holds
-// them to cases without a server (oracle-fixtures.test.ts).
+// the result check can compare and in what order, and which DML statements the effect check can
+// run. Apart from the oracle test, so the suite holds them to cases without a server
+// (oracle-fixtures.test.ts).
 
 import { createInputStream } from "@parser-kit/core";
 import type { Update } from "../../src/mysql/dml";
