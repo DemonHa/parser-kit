@@ -32,7 +32,7 @@ export const TRIGGER_PRINTER_CASES: readonly string[] = [
 /**
  * Malformed DDL for the diagnostics golden: errors after the dispatch (a missing name, a bad option,
  * a standalone command after an item). A text whose message is a dispatch list (DROP's, ALTER's,
- * RENAME's, CREATE's) is a `fails` case in ddl.test.ts instead, because M7b grows those lists.
+ * RENAME's, CREATE's) is a `fails` case in ddl.test.ts instead, because later slices grow those lists.
  */
 export const MALFORMED_DDL: readonly string[] = [
   "ALTER TABLE",

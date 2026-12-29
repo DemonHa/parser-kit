@@ -184,10 +184,11 @@ export const alterFixture = (stmt: Extract<Stmt, { kind: "alterTable" }>): strin
 };
 
 /**
- * The fixtures a table statement needs, and what to show after it; null for a statement the execution
- * check doesn't run: a query, a statement that changes server state beyond the scratch database
- * (databases, routines, tablespaces, servers, resource groups, session statements), and any statement
- * that names a database that may exist (`namesOtherDatabase`).
+ * The fixtures a table statement needs, and what to show after it; null for a statement the table check
+ * doesn't run: a query, a statement that changes server state beyond the scratch database (databases,
+ * routines, tablespaces, servers, resource groups, session statements), and any statement that names a
+ * database that may exist (`namesOtherDatabase`). Triggers and account statements (M7b) are null here
+ * too: `triggerFixturesOf` and `accountFixturesOf` serve their own checks.
  */
 export const fixturesOf = (stmt: Stmt): { fixtures: string[]; show: Show } | null => {
   if (namesOtherDatabase(stmt) !== null) return null;

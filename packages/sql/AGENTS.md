@@ -42,7 +42,8 @@ internals and grammar-authoring gotchas.
   `test/shared-grammar.test.ts` pin their contracts.
 - `src/mysql/` — the MySQL dialect, unexported until it ships: the lexer, the
   expression grammar and printer, queries, CREATE TABLE and CREATE INDEX, DML,
-  session statements, and ALTER and the other DDL (M7a) so far.
+  session statements, ALTER and the other DDL (M7a), and triggers, users, roles,
+  GRANT, REVOKE and SET's account forms (M7b) so far.
   - `lexer.ts` reads MySQL 8.4 / 8.0 tokens for each pair of lexing flags
     (ANSI_QUOTES, NO_BACKSLASH_ESCAPES); versioned comments (`/*!NNNNN … */`)
     lex their content as SQL through a lexer mode. The parse stream folds
@@ -61,6 +62,10 @@ internals and grammar-authoring gotchas.
     (`select.t`; `select .t` and ``select.`t` `` keep the keyword): the lexer
     types it `dotname`, which the tool lexer hands on as `ident` and the parse
     stream as a `qident` as written (a character-set introducer stays one).
+    The parse stream records the source it reads and, for each token, the
+    versioned comment it was read in: `sourceOfTokens` gives a run of tokens
+    back as written (spacing and comments kept, a versioned comment's markers
+    dropped where the run enters or leaves one), which a trigger's body keeps.
   - `modes.ts` maps sql_mode names to the five that change parsing (ANSI_QUOTES,
     NO_BACKSLASH_ESCAPES, PIPES_AS_CONCAT, HIGH_NOT_PRECEDENCE, IGNORE_SPACE:
     without it, a space-sensitive builtin followed by a space before `(` is a
@@ -88,7 +93,7 @@ internals and grammar-authoring gotchas.
     `tableBeforeParen` (`select.ts`): CREATE TABLE's and CREATE INDEX's table,
     key and index names, REFERENCES, a key part before its length, CTE names,
     derived tables' aliases, INSERT's and LOAD's table, the row alias, CALL, a
-    view's name. A
+    view's name, GRANT's and REVOKE's items before a column list. A
     keyword in both versions' lists is never MySQL's IDENT_sys, so one-part and
     unquoted it is a call only where MySQL has a form: `CALLABLE_KEYWORDS`
     (probed for every keyword), the reserved `RESERVED_CALLS` and the forms;
@@ -122,8 +127,10 @@ internals and grammar-authoring gotchas.
     list whose partitioning type is unknown: the first definition's VALUES
     form fixes it for the rest, and the first VALUES IN item's width stands
     for the columns, as both servers check them) and `readAlterDefault`.
-    `tokens.ts` holds the token helpers the rule files use, and `readUser`
-    (an account: SHOW, a view's DEFINER).
+    `tokens.ts` holds the token helpers the rule files use, `readUser` (an
+    account: SHOW, a DEFINER, the account statements) and `readRole` (a role:
+    MySQL's `role_ident`, the general name rule less `ROLE_REFUSED`'s 12 words,
+    no CURRENT_USER; the same shape as an account's).
   - `select.ts`: queries (SELECT, set operations, WITH, TABLE, VALUES, the
     query-level ORDER BY, LIMIT, locking and INTO; FROM with its joins, hints,
     derived tables, LATERAL and JSON_TABLE; WINDOW and QUALIFY), with their
@@ -181,19 +188,26 @@ internals and grammar-authoring gotchas.
     .x`), though a backticked one or one touching its dot is a part (`SET
     persist.x`). EXPLAIN reads a table (DESCRIBE's form) unless an option or a
     reserved statement word follows it: `EXPLAIN do` and `EXPLAIN format` name
-    tables. SET PASSWORD, ROLE, DEFAULT ROLE and RESOURCE GROUP wait for M7b;
-    DROP is `ddl.ts`'s but for DROP PREPARE. A user (SHOW GRANTS FOR, SHOW
+    tables. SET PASSWORD (before `=`, `:=`, FOR or TO), ROLE (before anything
+    but `=`, `:=` or `.`: `SET role = 1` and `SET role .x = 1` set variables),
+    DEFAULT ROLE and RESOURCE GROUP (before GROUP) are statements of their own
+    kinds, read before the item list; each stands alone. DROP is `ddl.ts`'s
+    (and `accounts.ts`'s for USER and ROLE) but for DROP PREPARE. A user (SHOW GRANTS FOR, SHOW
     CREATE USER; `readUser` in `tokens.ts`) is `CURRENT_USER [()]` or a name or
     string, `string` keeping which, and its host the user-variable token that
     follows.
-  - `ddl.ts` (M7a): ALTER TABLE (every item, the modifiers, table options, the
+  - `ddl.ts` (M7a, M7b): ALTER TABLE (every item, the modifiers, table options, the
     partitioning tail and the standalone partition and tablespace commands),
-    DROP (every object but TRIGGER, USER and ROLE, which wait for M7b, and
+    DROP (every object but USER and ROLE, which `accounts.ts` reads, and
     PREPARE, which `session.ts` reads), TRUNCATE, RENAME TABLE, CREATE and
-    ALTER DATABASE, and CREATE and ALTER VIEW, with their types, built by
+    ALTER DATABASE, CREATE and ALTER VIEW, and CREATE TRIGGER, with their types, built by
     `grammar.ts` over `tables.ts`'s readers and the query rule. `oneStatement`
-    peeks the word after CREATE: DATABASE, SCHEMA and a view's prefix (OR,
-    ALGORITHM, DEFINER, SQL) go here, TABLE and INDEX to `tables.ts`. ALTER
+    peeks the word after CREATE: USER and ROLE go to `accounts.ts`; DATABASE,
+    SCHEMA, TRIGGER and a view's prefix (OR, ALGORITHM, DEFINER, SQL) here;
+    TABLE and INDEX to `tables.ts`. A DEFINER alone may lead TRIGGER; OR
+    REPLACE, ALGORITHM and SQL SECURITY lead only VIEW. A trigger's name is one
+    or two parts, FOLLOWS and PRECEDES take a name or a string, and DROP
+    TRIGGER is `dropRoutine` with `object: "trigger"`. ALTER
     TABLE reads MySQL's `alter_list`: comma-separated items (an action, a run of
     space-separated table options, or ALGORITHM, LOCK and {WITH | WITHOUT}
     VALIDATION), then `PARTITION BY …` or `REMOVE PARTITIONING` with no comma;
@@ -210,6 +224,35 @@ internals and grammar-authoring gotchas.
     the general name rule decides, as both servers do for every keyword
     (`ddlKeywordRows`). A view's query is the query rule: INTO inside a query
     specification (a later check, 1350), never the trailing query-level INTO.
+  - `body.ts` (M7b): a trigger's body, kept as written until M10 reads stored
+    programs (`{ kind: "rawBody", text, modes }`). `readRawBody` finds its end
+    with a scan, never a tree: a stack of the compound statements open (BEGIN,
+    IF, CASE, LOOP, WHILE, REPEAT, opened only at a statement start; a CASE
+    elsewhere is a CASE expression, whose END closes it only after a token that
+    can end an operand), closers (END at a statement start or before REPEAT),
+    labels (`LABEL_REFUSED` aside), handlers' condition lists, and a word right
+    after `.` always a name. A compound body ends with its closer, any other
+    before `;`; an input that ends inside one is an error. So `statements`
+    splits around a `BEGIN … END` body without DELIMITER. The statements inside
+    aren't checked: a well nested body the servers refuse parses (`lax` `sql`
+    rows). `modes` is the mode key the body was read under: the tree is
+    mode-neutral but for it, and the printer prints a body only for that mode
+    set (`NotPrintableError("rawBody")` elsewhere), since its meaning depends
+    on the modes. M10 replaces the body with a statement tree and drops `modes`.
+  - `accounts.ts` (M7b): CREATE, ALTER (its four shapes: a list with clauses,
+    USER(), DEFAULT ROLE, registration), DROP and RENAME USER, CREATE and DROP
+    ROLE, GRANT (privilege, role and PROXY forms) and REVOKE (those and ALL,
+    GRANT OPTION), with their types, built by `grammar.ts`; `oneStatement` sends
+    GRANT, REVOKE, ALTER/DROP/RENAME USER and DROP ROLE here before `ddl.ts`.
+    CREATE and ALTER USER's clauses come in MySQL's order (DEFAULT ROLE,
+    REQUIRE, WITH, the account options, ATTRIBUTE or COMMENT). GRANT and REVOKE
+    read their item list once, then ON makes it the privilege form (static
+    privileges and dynamic ones, a column list on SELECT, INSERT, UPDATE,
+    REFERENCES or a dynamic one, no host) and TO or FROM the role form (roles
+    only). Password literals are `Secret`s with spans. Spellings the digest
+    keeps are kept as written (ALL or ALL PRIVILEGES, REQUIRE's AND, `:=`, a
+    dynamic privilege as a name or a string, the commas between SET RESOURCE
+    GROUP's ids).
   - `print/`: `createMysqlPrinter(modes)` prints a mode-neutral tree for its own
     mode set: `expr`, `stmt` and `statements` (with `semicolons`). `levels.ts` is
     the layer ladder its parentheses (and the test generator) follow;
@@ -223,7 +266,9 @@ internals and grammar-authoring gotchas.
     family; `session.ts` the session family, which prints the spellings the
     tree keeps and an EXPLAIN statement through the other families; `ddl.ts`
     the DDL family, which prints the spellings the tree keeps and columns,
-    keys, options and partitioning through the tables family;
+    keys, options and partitioning through the tables family, and a trigger's
+    body as written, for its own mode set only; `accounts.ts` the accounts
+    family (M7b), whose accounts and roles print through `printUser`;
     `names.ts` quotes names (always backticked, so a function word
     before `(` reads back as a name), prints an account (`printUser`, for SHOW
     and a view's DEFINER) and holds `atParts`, which prints a `@@`
@@ -234,13 +279,14 @@ internals and grammar-authoring gotchas.
   `test/mysql/` holds its tests: `lexer.test.ts`, `lexer-cases.ts` and
   `lexer-reference.test.ts` (the lexer on the published core 0.3.1);
   `expression.test.ts`, `tables.test.ts`, `select.test.ts`, `dml.test.ts`,
-  `session.test.ts` and `ddl.test.ts` (trees, spans, messages); `expression-print.test.ts`,
+  `session.test.ts`, `ddl.test.ts` and `accounts.test.ts` (trees, spans, messages); `expression-print.test.ts`,
   `tables-print.test.ts` (with `tables-corpus.ts`), `select-print.test.ts`
   (with `select-corpus.ts`), `dml-print.test.ts` (with `dml-corpus.ts`),
   `session-print.test.ts` (with `session-corpus.ts`), `ddl-print.test.ts` (with
-  `ddl-corpus.ts`), `property.test.ts` (with
+  `ddl-corpus.ts`), `accounts-print.test.ts` (with `accounts-corpus.ts`), `property.test.ts` (with
   `arbitraries.ts`, `table-arbitraries.ts`, `query-arbitraries.ts`,
-  `dml-arbitraries.ts`, `session-arbitraries.ts` and `ddl-arbitraries.ts`) and
+  `dml-arbitraries.ts`, `session-arbitraries.ts`, `ddl-arbitraries.ts` and
+  `accounts-arbitraries.ts`) and
   `cross-mode.test.ts` (the round trips through `harness/`, with
   `../mysql-adapter.ts`, and printing for another mode); and the server oracle.
   `oracle-corpus.ts` lists whole statements read by hand (`sql` rows; those
@@ -248,9 +294,12 @@ internals and grammar-authoring gotchas.
   modes), `expression-rows.ts` expressions (`expr` rows, sent as `SELECT 0,
   <expr> AS v`), and `table-rows.ts` CREATE TABLE and CREATE INDEX statements,
   `query-rows.ts` queries, `dml-rows.ts` DML, `session-rows.ts` session
-  statements and `ddl-rows.ts` DDL (`stmt` rows, sent as written;
-  `ddlKeywordRows` sends every keyword in the nine positions where a word may
-  lead a DDL action or name; `setVariableKeywordRows` sends
+  statements, `ddl-rows.ts` DDL and triggers and `account-rows.ts` account
+  statements and SET's account forms (`stmt` rows, sent as written;
+  `ddlKeywordRows` sends every keyword in the thirteen positions where a word may
+  lead a DDL action or name, `accountKeywordRows` in the eight where an
+  account statement takes an account, a role, a privilege, a grant level or a
+  resource group, each answered by that position's rule; `setVariableKeywordRows` sends
   every keyword as SET's variable name, `REAL_VARIABLE_KEYWORDS` naming the
   ones that are real variables, and `callKeywordRows` (`expression-rows.ts`)
   every keyword as a one-part call, at `CALLABLE_KEYWORD_ARGS`'s arguments for
@@ -272,9 +321,21 @@ internals and grammar-authoring gotchas.
   and the same holds for ALTER TABLE (and generated ALTERs) and views (SHOW
   CREATE VIEW), while DROP, TRUNCATE and RENAME compare the scratch database's
   tables and views with their row counts; a statement naming a database that
-  may exist (`namesOtherDatabase`: any but `db` and `select`) is never run,
+  may exist (`namesOtherDatabase`: any but `db` and `select`, a global `*.*`
+  grant level, a qualifier in a trigger's body) is never run,
   so only the scratch database changes, and database, routine, tablespace,
   server and resource-group statements are left to the digest check;
+  triggers created from a statement and from its printed form show alike in
+  `information_schema.TRIGGERS` (the server's SHOW CREATE TRIGGER text must
+  re-create them, but for FOLLOWS and PRECEDES, which it leaves out); account
+  statements leave the same accounts (SHOW CREATE USER, the hash masked, and
+  SHOW GRANTS FOR), run only when every account they name is in
+  `SCRATCH_ACCOUNTS` (`namesRealAccount`, an exact allowlist; CURRENT_USER,
+  USER() and the statements acting on the session's own account never run; a
+  view's or trigger's DEFINER is outside the rule, since the oracle user, which
+  the check asserts holds no SYSTEM_USER, SET_USER_ID, SET_ANY_DEFINER or SUPER,
+  can set no other definer), with every password literal replaced by one
+  generated at run time;
   a query and its printed form return the same rows over the query
   database's fixtures `t` and `u`, in order where the query fixes it; and a
   DML statement and its printed form, each run in a transaction that is

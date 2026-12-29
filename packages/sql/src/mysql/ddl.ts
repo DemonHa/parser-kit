@@ -1,8 +1,10 @@
-// MySQL's ALTER and other DDL (slice M7a): ALTER TABLE, DROP (every object but
-// TRIGGER, USER and ROLE, which wait for M7b, and PREPARE, which `session.ts`
-// reads), TRUNCATE, RENAME TABLE, CREATE and ALTER DATABASE, and CREATE and
-// ALTER VIEW. Built by `grammar.ts` over `tables.ts`'s readers (columns, keys,
-// table options, partitioning) and `select.ts`'s query rules.
+// MySQL's ALTER and other DDL (slices M7a and M7b): ALTER TABLE, DROP (every
+// object but USER and ROLE, which `accounts.ts` reads, and PREPARE, which
+// `session.ts` reads), TRUNCATE, RENAME TABLE, CREATE and ALTER DATABASE,
+// CREATE and ALTER VIEW, and CREATE TRIGGER (after a DEFINER alone, or none;
+// its body kept as written until M10, `body.ts`). Built by `grammar.ts` over
+// `tables.ts`'s readers (columns, keys, table options, partitioning) and
+// `select.ts`'s query rules.
 //
 // The parser accepts a text exactly when either server's grammar takes it
 // (8.4 or 8.0). Spellings the digest keeps are kept as written (COLUMN, KEY or

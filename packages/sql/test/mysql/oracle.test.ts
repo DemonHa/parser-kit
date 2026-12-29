@@ -435,7 +435,7 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
           await query(`CREATE DATABASE ${SCRATCH}`);
         } catch (error) {
           throw new Error(
-            `${version}: can't create the scratch database ${SCRATCH} (${(error as Error).message}); the oracle user needs \`GRANT ALL ON ${SCRATCH}.* TO …\``,
+            `${version}: can't create the scratch database ${SCRATCH} (${(error as Error).message}); the oracle user needs \`GRANT ALL ON ${SCRATCH}.* TO … WITH GRANT OPTION\` (the account check grants there)`,
           );
         }
         await query(`USE ${SCRATCH}`);

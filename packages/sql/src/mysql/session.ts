@@ -1,5 +1,7 @@
 // MySQL's session statements: SET (variables, NAMES, CHARACTER SET,
-// TRANSACTION), USE, LOCK and UNLOCK, transactions (START TRANSACTION, BEGIN,
+// TRANSACTION, and M7b's PASSWORD, ROLE, DEFAULT ROLE and RESOURCE GROUP, each
+// a statement of its own kind, which take accounts and roles as `accounts.ts`
+// reads them), USE, LOCK and UNLOCK, transactions (START TRANSACTION, BEGIN,
 // COMMIT, ROLLBACK, SAVEPOINT, RELEASE SAVEPOINT, XA), PREPARE, EXECUTE and
 // DEALLOCATE, SHOW, DESCRIBE and EXPLAIN. Built by `grammar.ts` over its
 // expression rules, `select.ts`'s readers and the statements EXPLAIN takes.
