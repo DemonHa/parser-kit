@@ -71,6 +71,11 @@ export const HAND_ROWS: ExprRow[] = [
   ok("BINARY 'a' = 'A'", "layers: BINARY binds tighter than ="),
   ok("'a' COLLATE utf8mb4_bin = 'A'", "layers: COLLATE binds tighter than ="),
   ok("'a' COLLATE utf8mb4_bin COLLATE utf8mb4_bin", "layers: COLLATE chains"),
+  no("'a' COLLATE _latin1", "names: an introducer is no collation"),
+  no("CONVERT('a' USING _latin1)", "names: an introducer is no character set in CONVERT"),
+  no("CHAR(65 USING _latin1)", "names: an introducer is no character set in CHAR"),
+  no("CAST('a' AS CHAR CHARACTER SET _latin1)", "names: an introducer is no character set in CAST"),
+  no("DEFAULT(_latin1)", "names: an introducer is no column in DEFAULT()"),
   ok("@a := 1 = 1", "layers: an assignment takes a whole expression"),
   ok("1 = @a := 2", "layers: an assignment is a comparison operand"),
   ok("a || b", "layers: || is OR by default"),
@@ -257,6 +262,11 @@ export const HAND_ROWS: ExprRow[] = [
   ok("1 NOT IN (1, 2)", "predicates: NOT IN"),
   ok("1 NOT BETWEEN 0 AND 2", "predicates: NOT BETWEEN"),
   ok("'a' NOT LIKE 'b' ESCAPE 'c'", "predicates: NOT LIKE ESCAPE"),
+
+  // --- Checks MySQL makes while building its tree: the parser leaves them to the server ---
+  ok("CONCAT_WS('a')", "check: native function arity (CONCAT_WS)"),
+  ok("LPAD('a')", "check: native function arity (LPAD)"),
+  ok("IFNULL(1)", "check: native function arity (IFNULL)"),
 ];
 
 /** Every word in either server's keyword list, as an `expr` row; `expect` and `only` follow from the lists. */

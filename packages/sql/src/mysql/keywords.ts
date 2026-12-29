@@ -12,6 +12,17 @@ export const RESERVED_84: ReadonlySet<string> = reserved(KEYWORDS_84);
 /** Reserved in MySQL 8.0. */
 export const RESERVED_80: ReadonlySet<string> = reserved(KEYWORDS_80);
 
+/**
+ * Keywords in both versions, reserved or not: never MySQL's IDENT_sys (a plain word that is no keyword,
+ * or a backticked name), which some positions take instead of a name (WITH PARSER, a size).
+ */
+export const KEYWORDS_BOTH: ReadonlySet<string> = new Set(
+  KEYWORDS_84.map(([word]) => word).filter((word) => KEYWORDS_80.some(([other]) => other === word)),
+);
+
+/** Keywords in either version: what a printer backticks where MySQL takes IDENT_sys. */
+export const KEYWORDS_ANY: ReadonlySet<string> = new Set([...KEYWORDS_84, ...KEYWORDS_80].map(([word]) => word));
+
 export interface NotName {
   word: string;
   /** The versions whose servers refuse the word as a name. */

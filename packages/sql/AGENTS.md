@@ -37,8 +37,8 @@ internals and grammar-authoring gotchas.
   `dispatchFirst`), each generic over the dialect's token type.
   `test/shared-lexer.test.ts`, `test/shared-print.test.ts` and
   `test/shared-grammar.test.ts` pin their contracts.
-- `src/mysql/` — the MySQL dialect, unexported until it ships: the lexer and
-  the expression grammar and printer so far.
+- `src/mysql/` — the MySQL dialect, unexported until it ships: the lexer, the
+  expression grammar and printer, and CREATE TABLE and CREATE INDEX so far.
   - `lexer.ts` reads MySQL 8.4 / 8.0 tokens for each pair of lexing flags
     (ANSI_QUOTES, NO_BACKSLASH_ESCAPES); versioned comments (`/*!NNNNN … */`)
     lex their content as SQL through a lexer mode. The parse stream folds
@@ -54,31 +54,68 @@ internals and grammar-authoring gotchas.
   - `server-lists.ts` is generated (`scripts/mysql-keywords.mjs`) from the
     servers' own keyword and character-set lists; `keywords.ts` derives the
     name rule from it (a word is a name unless every version refuses it).
-  - `grammar.ts`: `createMysqlGrammar(modes)` builds the expression grammar for
-    one mode set (memoised), with the `Expr` types (`ast.ts`, the export list,
-    comes with the exports). Its rules follow `sql_yacc.yy`'s layers, so
-    constructs appear only where the server allows them; the upper layers are
-    short climbing loops to keep deep nesting off the stack's limit.
+  - `grammar.ts`: `createMysqlGrammar(modes)` builds the grammar for one mode
+    set (memoised): the expression rules, with the `Expr` types, and the
+    `statement` (one statement, as the server's digest takes it) and
+    `statements` (`;`-separated, recovering at each `;`) roots (`ast.ts`, the
+    export list, comes with the exports). Its expression rules follow
+    `sql_yacc.yy`'s layers, so constructs appear only where the server allows
+    them; the upper layers are short climbing loops to keep deep nesting off
+    the stack's limit.
+  - `tables.ts`: CREATE TABLE (types, column attributes, generated columns,
+    keys, foreign keys, CHECK, table options, partitioning, LIKE) and CREATE
+    INDEX, with their types, built by `grammar.ts` over its expression rules.
+    The parser checks syntax only: what MySQL refuses while building its tree
+    (a default its type doesn't allow, a length over the limit, an unknown
+    collation) parses. MySQL also reports some checks it makes while parsing
+    as syntax errors (partition definitions and counts, partitioning
+    expressions, option values), and the parser mirrors those in MySQL's
+    order, stopping where MySQL stops (after a later check, such as a
+    partition value outside MySQL's partitioning functions). Two
+    exceptions, pinned in `tables.test.ts`: an unqualified stored function
+    in a partitioning expression or a partition value parses (the parser
+    has no list of native functions), and after PARTITIONS 0 or
+    SUBPARTITIONS 0, which ends MySQL's parse, the parser still needs the
+    rest well formed. Type names follow the server's lexer (`int4` is
+    `int`); keyword-only variants fold; what MySQL takes repeated or in
+    either order keeps its order. `tokens.ts` holds the token helpers both rule files use.
   - `print/`: `createMysqlPrinter(modes)` prints a mode-neutral tree for its own
-    mode set; `levels.ts` is the layer ladder its parentheses (and the test
-    generator) follow.
+    mode set: `expr`, `stmt` and `statements` (with `semicolons`). `levels.ts` is
+    the layer ladder its parentheses (and the test generator) follow;
+    `tables.ts` is the statement family, through the shared registry, in the
+    spellings SHOW CREATE TABLE uses.
 
   `test/mysql/` holds its tests: `lexer.test.ts`, `lexer-cases.ts` and
   `lexer-reference.test.ts` (the lexer on the published core 0.3.1);
-  `expression.test.ts` (trees, spans, messages); `expression-print.test.ts`,
-  `property.test.ts` and `cross-mode.test.ts` (the round trips through
-  `harness/`, with `../mysql-adapter.ts`, and printing for another mode); and the
-  server oracle. `oracle-corpus.ts` lists whole statements (`sql` rows) and
-  `expression-rows.ts` expressions (`expr` rows, sent as `SELECT 0, <expr> AS
-  v`); `oracle.test.ts` asks MySQL 8.4 and 8.0 about each (`pnpm oracle:mysql`),
-  pins the answers in `acceptance.golden.json` and the servers' lists in
-  `server-lists.golden.json`, and evaluates expressions against their printed
-  form; `acceptance.test.ts` holds the rows to the goldens without a server. An
-  `sql` row's `expect` is what this package's reading of MySQL says 8.4
-  answers, with `v80` where 8.0 differs, until statements parse; an `expr`
-  row's `expect` is what the parser does, the union of the servers' answers,
-  with `only` where they differ. `lax` marks where this package is deliberately
-  laxer. A test marked `// oracle: <note>` is confirmed by the row with that
+  `expression.test.ts` and `tables.test.ts` (trees, spans, messages);
+  `expression-print.test.ts`, `tables-print.test.ts` (with `tables-corpus.ts`),
+  `property.test.ts` (with `arbitraries.ts` and `table-arbitraries.ts`) and
+  `cross-mode.test.ts` (the round trips through `harness/`, with
+  `../mysql-adapter.ts`, and printing for another mode); and the server oracle.
+  `oracle-corpus.ts` lists whole statements the parser doesn't read yet (`sql`
+  rows), `expression-rows.ts` expressions (`expr` rows, sent as `SELECT 0,
+  <expr> AS v`) and `table-rows.ts` CREATE TABLE and CREATE INDEX statements
+  (`stmt` rows, sent as written). `oracle.test.ts` asks MySQL 8.4 and 8.0 about
+  each (`pnpm oracle:mysql`) and pins the answers in `acceptance.golden.json`
+  and the servers' lists in `server-lists.golden.json`. A digest failure is
+  classed through a server-side PREPARE: `rejected` (a syntax error, 1064 or
+  1149) or `invalid` (a check MySQL makes while building its tree, with its
+  errno). It also checks the printer against the servers: expressions evaluate
+  alike; statements digest alike (after a declared normalisation of the
+  spellings the printer folds: `digest-normalise.ts`, held to cases by
+  `digest-normalise.test.ts` without a server); and tables created from a statement and from
+  its printed form show alike in a scratch database, whose SHOW CREATE TABLE
+  text must itself parse and re-create the table. `acceptance.test.ts` holds
+  the rows to the goldens without a server. An `sql` row's `expect` is what
+  this package's reading of MySQL says 8.4 answers (`accepted`, `rejected` or
+  `invalid`), with `v80` where 8.0 differs; an `expr` or `stmt` row's `expect`
+  is what the parser does: it parses exactly when either server's grammar took
+  the text (`accepted` or `invalid`), with `only` where just one accepts (the
+  two exceptions under `tables.ts` above have no rows), and an `invalid`
+  answer needs a `check:` note naming the check. `lax` marks where
+  this package is deliberately laxer (never on `stmt` rows).
+  `../mysql-coverage.ts` is the MySQL coverage battery against node-sql-parser.
+  A test marked `// oracle: <note>` is confirmed by the row with that
   note; `// server-check` marks a case stated from MySQL's manual or source
   until its row is added. The MySQL parity and family goldens sit with
   PostgreSQL's (`test/parity.mysql.*.golden.json`,

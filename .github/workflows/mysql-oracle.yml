@@ -3,8 +3,11 @@ name: MySQL oracle
 # Runs packages/sql/test/mysql/oracle.test.ts against MySQL 8.4 and 8.0 (the
 # images pinned in scripts/mysql-oracle.json). It fails when a server's answer
 # differs from the committed goldens (acceptance.golden.json and
-# server-lists.golden.json), or when an expression and its printed form
-# evaluate differently. It is a separate workflow, not a ci.yml job, because a
+# server-lists.golden.json), when an expression and its printed form evaluate
+# differently, when a statement and its printed form digest differently (after
+# the declared normalisation), or when a table created from a statement and one
+# from its printed form show differently (SHOW CREATE TABLE, which must also
+# parse and re-create the same table). It is a separate workflow, not a ci.yml job, because a
 # paths filter applies to a whole workflow and ci.yml's required jobs run on
 # every PR. It is advisory, not a required
 # check: see AGENTS.md (PR review loop) for how a red run is handled.
@@ -48,7 +51,7 @@ jobs:
     name: MySQL oracle (8.4, 8.0)
     runs-on: ubuntu-latest
     # Server starts are bounded (scripts/mysql-oracle.mjs); this bounds a hung test run.
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
@@ -77,7 +80,7 @@ jobs:
         if: failure() && steps.oracle.outcome == 'failure'
         run: |
           node scripts/mysql-oracle.mjs --snapshot-only-failure oracle-report.json
-          pnpm exec vitest run packages/sql/test/mysql/oracle.test.ts -u
+          pnpm exec vitest run packages/sql/test/mysql/oracle.test.ts -t "records each server's answer" -u
       - name: Upload the regenerated goldens
         if: failure() && steps.regenerate.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -9,26 +9,38 @@
 // bare where the bare spelling reads back as the same call.
 
 import { createInputStream } from "@parser-kit/core";
-import { type Doc, group, indent, join, line } from "@parser-kit/core/print";
+import { type Doc, definePrinter, group, indent, join, line } from "@parser-kit/core/print";
 import { commaList, firstChar, parenList, parens } from "../../shared/print/docs";
 import { NotPrintableError } from "../../shared/print/errors";
 import { layoutFor } from "../../shared/print/layout";
+import { handlersOf } from "../../shared/print/registry";
 import { CALL_FALLBACK, CALL_FORMS, type CastType, type Expr, RESERVED_CALLS } from "../grammar";
 import { INTRODUCER_CHARSETS, NEVER_NAMES } from "../keywords";
 import { createMysqlLexer } from "../lexer";
 import { type MysqlMode, modeKey, parsingModes } from "../modes";
+import type { Stmt } from "../tables";
 import { BIT, binaryLevel, isLeadingInterval, LEVEL, levelOf, prefixOperandMin, SIMPLE, tailOf } from "./levels";
+import { PLAIN, tablesFamily } from "./tables";
 
 export interface MysqlPrintOptions {
   /** The line width to fit; Infinity (the default) prints one line. */
   width?: number;
   /** Spaces per indent level, or the indent string. Default 2. */
   indent?: number | string;
+  /**
+   * Which statements `statements` ends with `;`: every one (`"always"`, the
+   * default), all but the last (`"between"`), or none (`"never"`).
+   */
+  semicolons?: "always" | "between" | "never";
 }
 
 export interface MysqlPrinter {
   /** An expression as MySQL text, for this printer's mode set. */
   expr(e: Expr, options?: MysqlPrintOptions): string;
+  /** One statement, without its `;`. */
+  stmt(s: Stmt, options?: MysqlPrintOptions): string;
+  /** Statements, one per line, each ending as `semicolons` says. */
+  statements(list: readonly Stmt[], options?: MysqlPrintOptions): string;
 }
 
 const built = new Map<string, MysqlPrinter>();
@@ -50,9 +62,9 @@ export const createMysqlPrinter = (modes: Iterable<string> = []): MysqlPrinter =
 /** A name, always backticked (valid in every mode). */
 export const quoteName = (name: string): string => `\`${name.replace(/`/g, "``")}\``;
 
-/** A charset or collation name: bare when plain, else a string. */
+/** A charset or collation name: bare when plain and no reserved word (BINARY is one), else a string. */
 const charsetName = (name: string, str: (value: string) => string): string =>
-  /^[A-Za-z0-9_]+$/.test(name) ? name : str(name);
+  PLAIN.test(name) && (!NEVER_NAMES.has(name.toUpperCase()) || name.toUpperCase() === "BINARY") ? name : str(name);
 
 const ESCAPES: Readonly<Record<string, string>> = {
   "\\": "\\\\",
@@ -363,7 +375,25 @@ const buildPrinter = (modes: readonly MysqlMode[]): MysqlPrinter => {
     }
   };
 
+  // Statements, through the shared family registry: one family today.
+  const tables = tablesFamily({ expr: print, bitOperand: (e) => operand(e, BIT), str, name: quoteName, highNot });
+  const printStatement = definePrinter<Stmt>()("kind", { ...handlersOf(tables) });
+
   return {
     expr: (e, options) => layoutFor(options)(print(e)),
+    stmt: (s, options) => layoutFor(options)(printStatement(s)),
+    statements: (list, options) => {
+      const layout = layoutFor(options);
+      const semicolons = options?.semicolons ?? "always";
+      return list
+        .map((s, i) =>
+          layout(
+            semicolons === "always" || (semicolons === "between" && i < list.length - 1)
+              ? [printStatement(s), ";"]
+              : printStatement(s),
+          ),
+        )
+        .join("\n");
+    },
   };
 };

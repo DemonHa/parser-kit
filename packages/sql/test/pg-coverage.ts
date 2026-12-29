@@ -15,11 +15,9 @@
 // This is deliberately not `corpus.ts`: that file's rows are what the benchmark
 // times, and what `bench-baseline.json` was recorded on.
 
-/**
- * Which parsers accept the statement: `"both"`, `"sql-lite"` only,
- * `"node"` (node-sql-parser) only, or `"neither"`.
- */
-export type Bucket = "both" | "sql-lite" | "node" | "neither";
+import type { Bucket } from "./harness/coverage";
+
+export type { Bucket };
 
 export type BatteryRow = {
   /** Coarse area, as grouped in the README's coverage table. */

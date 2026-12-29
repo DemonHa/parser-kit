@@ -12,32 +12,45 @@
 import { createMysqlGrammar } from "../../src/mysql/grammar";
 import { lexFlags, modeKey, modesOfString } from "../../src/mysql/modes";
 import { HAND_ROWS, keywordRows } from "./expression-rows";
+import { columnKeywordRows, TABLE_ROWS } from "./table-rows";
 
-export type OracleStatus = "accepted" | "rejected";
+/**
+ * What a server answered: `accepted` (the digest parsed it), `rejected` (a
+ * syntax error, errno 1064 or 1149 when prepared) or `invalid` (the grammar
+ * took it and a check MySQL makes while building its tree refused it; the
+ * golden records that check's errno).
+ */
+export type ServerStatus = "accepted" | "rejected" | "invalid";
+/** What this package's parser does with a row. */
+export type ParserExpect = "accepted" | "rejected";
 
 interface RowBase {
   /**
    * The sql_modes to run it under, each a comma-separated set of individual
    * mode names, or "DEFAULT" (the default when left out): the explicit default
    * string in scripts/mysql-oracle.json. Every mode of an `sql` row must map to
-   * the same lexer flags; every mode of an `expr` row to the same `modeKey`.
+   * the same lexer flags; every mode of an `expr` or `stmt` row to the same `modeKey`.
    */
   modes?: string[];
   /** Where this package is deliberately laxer than the servers, and why: the statuses are then not checked. */
   lax?: string;
   /** MySQL 8.4's digest under the row's first mode, where the digest is what tells the readings apart. */
   digest?: string;
-  /** What the row confirms. Unique: tests point at it with `// oracle: <note>`. */
+  /**
+   * What the row confirms. Unique: tests point at it with `// oracle: <note>`.
+   * A row with an `invalid` answer starts it with `check:` (after an optional
+   * `sentinel: `), naming the check MySQL makes.
+   */
   note: string;
 }
 
-/** A whole statement, read by hand until the grammar parses statements. */
+/** A whole statement, read by hand until the grammar parses its kind (then it is a `stmt` row). */
 export interface SqlRow extends RowBase {
   sql: string;
   /** What this package's reading of MySQL says MySQL 8.4 does, under every listed mode. */
-  expect: OracleStatus;
+  expect: ServerStatus;
   /** Where MySQL 8.0 gives the other answer, and why. */
-  v80?: { expect: OracleStatus; why: string };
+  v80?: { expect: ServerStatus; why: string };
   /** The tool lexer's tokens (`type value`) under the row's flags, or the error it throws. */
   lexer: { tokens: string[] } | { error: RegExp };
 }
@@ -50,22 +63,37 @@ export interface SqlRow extends RowBase {
  */
 export interface ExprRow extends RowBase {
   expr: string;
-  /** What this package's parser does: the union of the servers' answers (accepted if either accepts). */
-  expect: OracleStatus;
-  /** Where the servers differ: the one version that accepts. */
+  /**
+   * What this package's parser does: accepted exactly when either server's
+   * grammar took the text (its status is `accepted` or `invalid`).
+   */
+  expect: ParserExpect;
+  /** Where just one server accepts: that one. */
   only?: "8.4" | "8.0";
   /** Optional for `expr` rows: the parser check covers the tokens. */
   lexer?: { tokens: string[] } | { error: RegExp };
 }
 
-export type OracleRow = SqlRow | ExprRow;
+/** A whole statement the grammar parses, sent exactly as written; `expect` and `only` as for `expr` rows. */
+export interface StmtRow extends RowBase {
+  stmt: string;
+  expect: ParserExpect;
+  only?: "8.4" | "8.0";
+  lexer?: { tokens: string[] } | { error: RegExp };
+}
+
+export type OracleRow = SqlRow | ExprRow | StmtRow;
+export type RowKind = "sql" | "expr" | "stmt";
 
 export const modesOf = (row: OracleRow): string[] => row.modes ?? ["DEFAULT"];
-export const kindOf = (row: OracleRow): "sql" | "expr" => ("sql" in row ? "sql" : "expr");
+export const kindOf = (row: OracleRow): RowKind => ("sql" in row ? "sql" : "expr" in row ? "expr" : "stmt");
 /** The text sent to the servers. */
-export const sentText = (row: OracleRow): string => ("sql" in row ? row.sql : `SELECT 0, ${row.expr} AS v`);
+export const sentText = (row: OracleRow): string =>
+  "sql" in row ? row.sql : "expr" in row ? `SELECT 0, ${row.expr} AS v` : row.stmt;
 /** The text a row's lexer and parser checks read. */
-export const sourceText = (row: OracleRow): string => ("sql" in row ? row.sql : row.expr);
+export const sourceText = (row: OracleRow): string => ("sql" in row ? row.sql : "expr" in row ? row.expr : row.stmt);
+/** The note without its `sentinel: ` prefix, where a `check:` note is looked for. */
+export const noteBody = (row: OracleRow): string => row.note.replace(/^sentinel: /, "");
 
 /** The lexer flags a mode string implies. Throws on an unknown or combined name. */
 export const modeFlags = (mode: string) => lexFlags(modesOfString(mode));
@@ -73,8 +101,7 @@ export const modeFlags = (mode: string) => lexFlags(modesOfString(mode));
 export const modeKeyOf = (mode: string) => modeKey(modesOfString(mode));
 
 /** The key a row's golden entry is matched by. */
-export const rowKey = (kind: "sql" | "expr", sql: string, modes: string[]): string =>
-  JSON.stringify([kind, sql, modes]);
+export const rowKey = (kind: RowKind, sql: string, modes: string[]): string => JSON.stringify([kind, sql, modes]);
 
 const tokens = (...list: string[]) => ({ tokens: list });
 
@@ -511,4 +538,10 @@ const readWord = (word: string): "name" | "other" | "rejected" => {
   }
 };
 
-export const ORACLE_ROWS: OracleRow[] = [...SQL_ROWS, ...HAND_ROWS, ...keywordRows(readWord)];
+export const ORACLE_ROWS: OracleRow[] = [
+  ...SQL_ROWS,
+  ...HAND_ROWS,
+  ...keywordRows(readWord),
+  ...TABLE_ROWS,
+  ...columnKeywordRows(),
+];

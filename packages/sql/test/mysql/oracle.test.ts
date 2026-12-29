@@ -12,23 +12,45 @@
 //
 // Each statement goes through `execute()`, a server-side prepared statement,
 // so it arrives exactly as written: `query()` would escape it on the client,
-// and under NO_BACKSLASH_ESCAPES the server would then digest other text. Every
-// parse failure comes back as errno 3677 with no detail, so the sentinel rows
-// prove the setup instead (see the corpus).
+// and under NO_BACKSLASH_ESCAPES the server would then digest other text. A
+// digest failure comes back as errno 3677 with no detail, so the oracle then
+// PREPAREs the same text (through `SET @s = ?`, so it too arrives exactly):
+// 1064 or 1149 is a syntax error (`rejected`), any other errno a check MySQL
+// makes while building its tree (`invalid`, with that errno). The sentinel rows
+// prove the setup and the classifier.
 
+import { readFileSync } from "node:fs";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import config from "../../../../scripts/mysql-oracle.json";
 import { createMysqlGrammar, type Expr } from "../../src/mysql/grammar";
 import { createMysqlPrinter } from "../../src/mysql/print";
+import type { Stmt } from "../../src/mysql/tables";
 import { SEED } from "../harness/property";
 import { expression } from "./arbitraries";
+import { FIRED, normaliseDigest, REWRITES } from "./digest-normalise";
 import { CROSS_MODE, EXPRESSIONS, MODE_SETS, type ModeSetName } from "./expression-corpus";
-import { type ExprRow, kindOf, modesOf, ORACLE_ROWS, type OracleStatus, rowKey, sentText } from "./oracle-corpus";
+import {
+  type ExprRow,
+  kindOf,
+  modesOf,
+  ORACLE_ROWS,
+  type OracleRow,
+  type RowKind,
+  rowKey,
+  type ServerStatus,
+  sentText,
+} from "./oracle-corpus";
+import { createTable } from "./table-arbitraries";
 
 const COULD_NOT_PARSE = 3677;
+/** A PREPARE error that means the grammar refused the text. */
+const SYNTAX_ERRORS = new Set([1064, 1149]);
+/** PREPARE's answer for a statement that can't be prepared: no class can be read from it. */
+const NOT_PREPARABLE = 1295;
 
-type Answer = { status: OracleStatus; digest?: string };
+/** One server's answer: `errno` is the check's, on `invalid` only; `digest` on `accepted` only. */
+export type Answer = { status: ServerStatus; errno?: number; digest?: string };
 /** One server's lists: every keyword (`WORD` or `WORD*` when reserved) and every character set, sorted. */
 export interface ServerLists {
   keywords: string[];
@@ -36,7 +58,7 @@ export interface ServerLists {
 }
 
 export interface GoldenEntry {
-  kind: "sql" | "expr";
+  kind: RowKind;
   /** The text as sent: an `sql` row's statement, or `SELECT 0, <expr> AS v`. */
   sql: string;
   modes: string[];
@@ -44,12 +66,37 @@ export interface GoldenEntry {
   v80: Record<string, Answer>;
 }
 
+/**
+ * The answers the record test got in this run, by row key. The later checks
+ * read these, so a row added or changed since the golden was written is
+ * checked against what the servers say now; they fall back to the committed
+ * golden only when the record test didn't run (a `-t` run of another test).
+ */
+const RECORDED = new Map<string, GoldenEntry>();
+const committedGolden = (() => {
+  let map: Map<string, GoldenEntry> | undefined;
+  return () => {
+    map ??= new Map(
+      (JSON.parse(readFileSync(new URL("./acceptance.golden.json", import.meta.url), "utf8")) as GoldenEntry[]).map(
+        (entry) => [rowKey(entry.kind, entry.sql, entry.modes), entry],
+      ),
+    );
+    return map;
+  };
+})();
+/** A row's answer from one server under one of its modes: this run's, else the golden's. */
+export const answerOf = (row: OracleRow, version: "8.4" | "8.0", mode: string): Answer | undefined => {
+  const key = rowKey(kindOf(row), sentText(row), modesOf(row));
+  const entry = RECORDED.get(key) ?? committedGolden().get(key);
+  return (version === "8.4" ? entry?.v84 : entry?.v80)?.[mode];
+};
+
 const servers = [config.servers.v84, config.servers.v80] as const;
 const urls = servers.map((server) => process.env[server.env]);
 const enabled = urls.every((url) => url !== undefined && url !== "");
 
 describe.skipIf(!enabled)("the MySQL server oracle", () => {
-  it("records each server's answer for every corpus row", { timeout: 300_000 }, async () => {
+  it("records each server's answer for every corpus row", { timeout: 600_000 }, async () => {
     const { default: mysql } = await import("mysql2/promise");
     // Throwaway local servers with a fixed password: fetching the server's key
     // for caching_sha2_password over plain TCP is acceptable here.
@@ -77,9 +124,26 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
           const [rows] = await connection.execute("SELECT STATEMENT_DIGEST_TEXT(?) AS digest", [sql]);
           return { status: "accepted", digest: (rows as { digest: string }[])[0]!.digest };
         } catch (error) {
-          if ((error as { errno?: number }).errno === COULD_NOT_PARSE) return { status: "rejected" };
-          throw new Error(`${JSON.stringify(sql)} under ${mode}: ${(error as Error).message}`);
+          if ((error as { errno?: number }).errno !== COULD_NOT_PARSE) {
+            throw new Error(`${JSON.stringify(sql)} under ${mode}: ${(error as Error).message}`);
+          }
         }
+        // The digest gives no reason: PREPARE gives the errno that tells a syntax error from a check.
+        // PREPARE trims trailing semicolons before it parses (`… ;;` would prepare), and a trailing
+        // comment stops the trim; a check comes after the parse, so the comment can't change its errno.
+        await connection.execute("SET @oracle_text = ?", [`${sql}\n/* oracle: no trailing-semicolon trim */`]);
+        try {
+          await connection.query("PREPARE oracle_statement FROM @oracle_text");
+        } catch (error) {
+          const errno = (error as { errno?: number }).errno ?? -1;
+          if (SYNTAX_ERRORS.has(errno)) return { status: "rejected" };
+          if (errno === NOT_PREPARABLE) {
+            throw new Error(`${JSON.stringify(sql)} under ${mode}: can't be prepared, so its refusal can't be classed`);
+          }
+          return { status: "invalid", errno };
+        }
+        await connection.query("DEALLOCATE PREPARE oracle_statement");
+        throw new Error(`${JSON.stringify(sql)} under ${mode}: the digest failed but PREPARE succeeded`);
       };
 
       const seen = new Set<string>();
@@ -97,6 +161,7 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
           entry.v80[mode] = await ask(connections[1]!, sql, mode);
         }
         golden.push(entry);
+        RECORDED.set(key, entry);
       }
 
       const lists = async (connection: (typeof connections)[number]): Promise<ServerLists> => {
@@ -120,9 +185,10 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
     }
   });
 
-  // The tree oracle (parent plan §2.4): an expression and its printed form must
-  // give the same value on the servers, under the same mode. The digest check
-  // waits for statements (M4): the printer changes spellings on purpose.
+  // The tree oracle for expressions: an expression and its printed form must give
+  // the same value on the servers, under the same mode. Expressions get no digest
+  // check of their own: the printer changes their spellings on purpose, and the
+  // value is the stronger test. Statements get one, below.
   it("evaluates each expression and its printed form to the same value", { timeout: 600_000 }, async () => {
     const { default: mysql } = await import("mysql2/promise");
     const connections = await Promise.all(
@@ -165,11 +231,11 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
           }
         };
 
-        // Every accepted `expr` row this server takes, under its mode.
+        // Every `expr` row this server accepts, under its mode (an `invalid` answer can't be evaluated).
         for (const row of ORACLE_ROWS) {
-          if (!("expr" in row) || row.expect !== "accepted" || row.lax !== undefined) continue;
-          if (row.only !== undefined && row.only !== version) continue;
+          if (!("expr" in row) || row.lax !== undefined) continue;
           const mode = modesOf(row)[0]!;
+          if (answerOf(row, version, mode)?.status !== "accepted") continue;
           const modes = mode === "DEFAULT" ? [] : mode.split(",");
           const tree = createMysqlGrammar(modes).expression.parse(row.expr);
           if (!evaluable(tree)) continue;
@@ -212,7 +278,243 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
       await Promise.all(connections.map((connection) => connection.end()));
     }
   });
+
+  // The digest check: a statement and its printed form digest alike on the servers,
+  // once the declared normalisation (normaliseDigest, in digest-normalise.ts) has removed the spellings the printer folds.
+  it("digests each statement and its printed form alike", { timeout: 600_000 }, async () => {
+    const { default: mysql } = await import("mysql2/promise");
+    const connections = await Promise.all(
+      urls.map((uri) => mysql.createConnection({ uri: uri as string, allowPublicKeyRetrieval: true })),
+    );
+    try {
+      const failures: string[] = [];
+      let compared = 0;
+      for (const [i, connection] of connections.entries()) {
+        const version = i === 0 ? "8.4" : "8.0";
+        const digest = async (sql: string, mode: string): Promise<string | null> => {
+          await connection.query("SET SESSION sql_mode = ?", [mode === "DEFAULT" ? config.defaultMode : mode]);
+          try {
+            const [rows] = await connection.execute("SELECT STATEMENT_DIGEST_TEXT(?) AS digest", [sql]);
+            return (rows as { digest: string }[])[0]!.digest;
+          } catch {
+            return null;
+          }
+        };
+        const compare = async (label: string, source: string, mode: string) => {
+          const modes = mode === "DEFAULT" ? [] : mode.split(",");
+          const printed = createMysqlPrinter(modes).stmt(createMysqlGrammar(modes).statement.parse(source));
+          const before = await digest(source, mode);
+          const after = await digest(printed, mode);
+          compared++;
+          if (before === null) {
+            failures.push(`${version} ${label}: the server can't digest the original: ${source}`);
+          } else if (after === null) {
+            failures.push(`${version} ${label}: the server can't digest the printed form: ${printed}`);
+          } else {
+            const pipes = modes.includes("PIPES_AS_CONCAT");
+            const [a, b] = [normaliseDigest(before, pipes), normaliseDigest(after, pipes)];
+            if (a !== b) failures.push(`${version} ${label}:\n  ${source}\n  ${printed}\n  ${a}\n  ${b}`);
+          }
+        };
+        // Not the keyword rows: the digest prints a bare name that is a keyword as the keyword's canonical
+        // token (`ANY` as `SOME`, `DAY` as `SQL_TSI_DAY`), so it can't compare those names. The parser check
+        // holds the name rule to the servers.
+        for (const row of ORACLE_ROWS) {
+          if (!("stmt" in row) || row.note.startsWith("keyword (column):")) continue;
+          const mode = modesOf(row)[0]!;
+          if (answerOf(row, version, mode)?.status !== "accepted") continue;
+          await compare(`row "${row.note}"`, row.stmt, mode);
+        }
+        for (const set of Object.keys(MODE_SETS) as ModeSetName[]) {
+          const modes = MODE_SETS[set];
+          const mode = modes.length === 0 ? "DEFAULT" : modes.join(",");
+          for (const text of fc.sample(createTable({ highNot: modes.includes("HIGH_NOT_PRECEDENCE" as never) }), {
+            numRuns: GENERATED_TABLES,
+            seed: SEED,
+          })) {
+            await compare(`generated, ${set}`, text, mode);
+          }
+        }
+      }
+      console.log(`[oracle] digested ${compared} statements and their printed forms`);
+      expect(failures).toEqual([]);
+      expect(REWRITES.filter((rewrite) => !FIRED.has(rewrite.name)).map((rewrite) => rewrite.name)).toEqual([]);
+    } finally {
+      await Promise.all(connections.map((connection) => connection.end()));
+    }
+  });
+
+  // The execution check: a table created from a statement and one created from its printed form show alike
+  // (SHOW CREATE TABLE), and the server's own SHOW CREATE TABLE text parses and re-creates the same table.
+  it("creates the same table from each statement and its printed form", { timeout: 600_000 }, async () => {
+    const { default: mysql } = await import("mysql2/promise");
+    const connections = await Promise.all(
+      urls.map((uri) =>
+        mysql.createConnection({ uri: uri as string, allowPublicKeyRetrieval: true, multipleStatements: false }),
+      ),
+    );
+    try {
+      const failures: string[] = [];
+      const skipped: string[] = [];
+      let created = 0;
+      for (const [i, connection] of connections.entries()) {
+        const version = i === 0 ? "8.4" : "8.0";
+        const query = (sql: string) => connection.query(sql);
+        try {
+          await query(`DROP DATABASE IF EXISTS ${SCRATCH}`);
+          await query(`CREATE DATABASE ${SCRATCH}`);
+        } catch (error) {
+          throw new Error(
+            `${version}: can't create the scratch database ${SCRATCH} (${(error as Error).message}); the oracle user needs \`GRANT ALL ON ${SCRATCH}.* TO …\``,
+          );
+        }
+        await query(`USE ${SCRATCH}`);
+        /** Drops every table in the scratch database, and a temporary table of the name the statement made. */
+        const clean = async (table: string) => {
+          await query(`DROP TEMPORARY TABLE IF EXISTS \`${table.replace(/`/g, "``")}\``);
+          await query("SET FOREIGN_KEY_CHECKS = 0");
+          const [rows] = await connection.query(
+            "SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = ?",
+            [SCRATCH],
+          );
+          for (const { name } of rows as { name: string }[]) await query(`DROP TABLE \`${name.replace(/`/g, "``")}\``);
+          await query("SET FOREIGN_KEY_CHECKS = 1");
+        };
+        /** Runs `text` after `fixtures`; the table's SHOW CREATE TABLE, or the statement's errno. */
+        const show = async (text: string, mode: string, fixtures: readonly string[], table: string) => {
+          await connection.query("SET SESSION sql_mode = ?", [mode === "DEFAULT" ? config.defaultMode : mode]);
+          await clean(table);
+          for (const fixture of fixtures) await query(fixture);
+          try {
+            try {
+              await query(text);
+            } catch (error) {
+              return { errno: (error as { errno?: number }).errno ?? -1 };
+            }
+            // The START TRANSACTION table option holds the session until COMMIT or ROLLBACK.
+            await query("COMMIT");
+            const [rows] = await query(`SHOW CREATE TABLE \`${table}\``);
+            return { show: (rows as Record<string, string>[])[0]!["Create Table"]! };
+          } finally {
+            await clean(table);
+          }
+        };
+        /** Compares one statement; whether its original created the table. */
+        const check = async (label: string, source: string, mode: string): Promise<boolean> => {
+          const modes = mode === "DEFAULT" ? [] : mode.split(",");
+          const stmt = createMysqlGrammar(modes).statement.parse(source);
+          const printed = createMysqlPrinter(modes).stmt(stmt);
+          const { fixtures, table } = fixturesOf(stmt);
+          const before = await show(source, mode, fixtures, table);
+          const after = await show(printed, mode, fixtures, table);
+          created++;
+          const otherDatabase = /\bdb\./.test(source);
+          if (before.errno !== undefined && MISSING_FIXTURE.has(before.errno) && !otherDatabase) {
+            failures.push(`${version} ${label}: a fixture is missing (errno ${before.errno}): ${source}`);
+            return false;
+          }
+          if (JSON.stringify(before) !== JSON.stringify(after)) {
+            failures.push(
+              `${version} ${label}:\n  ${source}\n  ${printed}\n  ${JSON.stringify(before)}\n  ${JSON.stringify(after)}`,
+            );
+            return false;
+          }
+          if (before.show === undefined) return false;
+          // The server's own text parses, read as mysqldump reloads it: without NO_BACKSLASH_ESCAPES.
+          const outputModes = modes.filter((m) => m !== "NO_BACKSLASH_ESCAPES");
+          const outputMode = outputModes.length === 0 ? "DEFAULT" : outputModes.join(",");
+          let reprinted: string;
+          try {
+            reprinted = createMysqlPrinter(outputModes).stmt(
+              createMysqlGrammar(outputModes).statement.parse(before.show),
+            );
+          } catch (error) {
+            failures.push(
+              `${version} ${label}: the server's output doesn't parse (${(error as Error).message}):\n  ${before.show}`,
+            );
+            return true;
+          }
+          const outputFixtures = fixtures.filter((f) => !f.startsWith("CREATE TABLE t "));
+          const again = await show(reprinted, outputMode, outputFixtures, table);
+          // Where the server's own text, run as it is, doesn't make the same table either, the printer can't
+          // be held to it: only the rows NOT_FIXPOINT names, and each is reported.
+          const raw = again.show === before.show ? again : await show(before.show, outputMode, outputFixtures, table);
+          if (again.show !== before.show && raw.show !== before.show) {
+            if (NOT_FIXPOINT.has(label)) skipped.push(`${version} ${label}`);
+            else
+              failures.push(
+                `${version} ${label}: the server's own output doesn't re-create the table:\n  ${before.show}\n  ${JSON.stringify(raw)}`,
+              );
+          } else if (again.show !== before.show) {
+            failures.push(
+              `${version} ${label}: the server's output, printed, makes another table:\n  ${before.show}\n  ${reprinted}\n  ${JSON.stringify(again)}`,
+            );
+          }
+          return true;
+        };
+
+        for (const row of ORACLE_ROWS) {
+          if (!("stmt" in row) || row.note.startsWith("keyword (column):")) continue;
+          const mode = modesOf(row)[0]!;
+          if (answerOf(row, version, mode)?.status !== "accepted") continue;
+          await check(`row "${row.note}"`, row.stmt, mode);
+        }
+        for (const set of Object.keys(MODE_SETS) as ModeSetName[]) {
+          const modes = MODE_SETS[set];
+          const mode = modes.length === 0 ? "DEFAULT" : modes.join(",");
+          let executed = 0;
+          const texts = fc.sample(createTable({ highNot: modes.includes("HIGH_NOT_PRECEDENCE" as never) }), {
+            numRuns: GENERATED_TABLES,
+            seed: SEED,
+          });
+          for (const text of texts) if (await check(`generated, ${set}`, text, mode)) executed++;
+          if (executed < texts.length * 0.9) {
+            failures.push(`${version} generated, ${set}: only ${executed} of ${texts.length} tables could be created`);
+          }
+        }
+        await query(`DROP DATABASE ${SCRATCH}`);
+      }
+      console.log(
+        `[oracle] created ${created} tables and their printed forms; output not a fixpoint: ${skipped.join(", ") || "none"}`,
+      );
+      expect(failures).toEqual([]);
+    } finally {
+      await Promise.all(connections.map((connection) => connection.end()));
+    }
+  });
 });
+
+/** The scratch database the execution check creates and drops: never the database the oracle URL names. */
+const SCRATCH = config.scratchDatabase;
+/** Generated CREATE TABLE texts per mode set and server, for the digest and execution checks. */
+const GENERATED_TABLES = 100;
+/**
+ * Rows whose SHOW CREATE TABLE text, run again as it is, makes another table on the server itself: a
+ * foreign key over a DESC key part gains an index of its own. The server-output check skips only these.
+ */
+const NOT_FIXPOINT = new Set(['row "foreign keys: a part order"']);
+/** Errors that mean a fixture the statement needs is missing: a failure, never a match. */
+const MISSING_FIXTURE = new Set([1146, 1049, 1824]);
+
+/** The fixtures a statement needs, and the table to show after it. */
+const fixturesOf = (stmt: Stmt): { fixtures: string[]; table: string } => {
+  const fixtures: string[] = [];
+  const text = JSON.stringify(stmt);
+  const usesU =
+    (stmt.kind === "createTableLike" && stmt.like.length === 1 && stmt.like[0] === "u") || /"table":\["u"\]/.test(text);
+  if (usesU) fixtures.push("CREATE TABLE u (b INT PRIMARY KEY)");
+  if (stmt.kind === "createIndex") {
+    fixtures.push(
+      stmt.type === "fulltext"
+        ? "CREATE TABLE t (a TEXT, body TEXT)"
+        : stmt.type === "spatial"
+          ? "CREATE TABLE t (a POINT NOT NULL SRID 0)"
+          : "CREATE TABLE t (a INT, b INT, c TEXT, user_id INT, status VARCHAR(20), total INT)",
+    );
+    return { fixtures, table: stmt.table.at(-1)! };
+  }
+  return { fixtures, table: stmt.name.at(-1)! };
+};
 
 /** What a statement gave: its value, or the error number. */
 type Outcome = { value: unknown; errno?: undefined } | { errno: number; value?: undefined };
