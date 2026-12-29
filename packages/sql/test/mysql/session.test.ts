@@ -266,6 +266,18 @@ describe("SHOW", () => {
     });
   });
 
+  it("holds FOR QUERY to MySQL's NUM and FROM to its ulonglong_num", () => {
+    // oracle: show profile: FOR QUERY past NUM
+    fails("SHOW PROFILE FOR QUERY 2147483648", /Expected a query number but found "2147483648"/);
+    // oracle: show profile: FOR QUERY the largest NUM
+    expect(tree("SHOW PROFILE FOR QUERY 2147483647")).toMatchObject({ forQuery: "2147483647" });
+    // oracle: show binlog: FROM a decimal
+    expect(tree("SHOW BINLOG EVENTS FROM 1.5")).toMatchObject({ from: "1.5" });
+    // oracle: show binlog: FROM past 2^64
+    expect(tree("SHOW RELAYLOG EVENTS FROM 18446744073709551616")).toMatchObject({ from: "18446744073709551616" });
+    fails("SHOW BINLOG EVENTS IN 'x' FROM 0x10", /Expected a log position/);
+  });
+
   it("reads an empty host", () => {
     // oracle: show create user: an empty host
     expect(tree("SHOW CREATE USER u@")).toEqual({

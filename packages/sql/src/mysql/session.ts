@@ -443,10 +443,10 @@ export const sessionRules = (base: SessionBase): SessionRules => {
   /** Whether the token after a word makes the word a variable (`= 1`, `:= 1`, or `.x`, a first part). */
   const variableNext = (tok: Tok | null) => isAssign(tok) || punc(tok, ".");
 
-  /** A whole number under 2^64, as written. */
-  const whole = (ctx: Ctx, what: string): string => {
+  /** MySQL's NUM: a whole number up to 2^31 - 1, as written. */
+  const smallWhole = (ctx: Ctx, what: string): string => {
     const tok = ctx.peek();
-    if (tok?.type !== "number" || !/^\d+$/.test(tok.value) || BigInt(tok.value) > MAX_ULONGLONG) {
+    if (tok?.type !== "number" || !/^\d+$/.test(tok.value) || BigInt(tok.value) > 2147483647n) {
       return expected(ctx, what);
     }
     return ctx.next()!.value;
@@ -938,7 +938,8 @@ export const sessionRules = (base: SessionBase): SessionRules => {
         while (eatPunc(ctx, ",")) type();
       }
       const node: Extract<ShowBody, { show: "profile" }> = { show: "profile", types };
-      if (eatWords(ctx, "for", "query")) node.forQuery = whole(ctx, "a query number");
+      // MySQL's NUM: a whole number up to 2^31 - 1 (a larger one is another token there).
+      if (eatWords(ctx, "for", "query")) node.forQuery = smallWhole(ctx, "a query number");
       return { ...node, ...limit(ctx) };
     }
     if (eatWords(ctx, "binary", "logs")) return { show: "binaryLogs" };
@@ -952,7 +953,12 @@ export const sessionRules = (base: SessionBase): SessionRules => {
       const node: Extract<ShowBody, { show: "binlogEvents" }> = { show: "binlogEvents" };
       if (relay) node.relay = true;
       if (eatWord(ctx, "in")) node.log = readPlainString(ctx, "a log name");
-      if (eatWord(ctx, "from")) node.from = whole(ctx, "a log position");
+      // MySQL's ulonglong_num: any whole number, decimal or float (no hex).
+      if (eatWord(ctx, "from")) {
+        const tok = ctx.peek();
+        if (tok?.type !== "number") return expected(ctx, "a log position");
+        node.from = ctx.next()!.value;
+      }
       Object.assign(node, limit(ctx));
       return relay ? { ...node, ...channel(ctx) } : node;
     }

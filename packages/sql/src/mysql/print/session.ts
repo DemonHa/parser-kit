@@ -50,12 +50,24 @@ export const sessionFamily = (base: SessionPrintBase) => {
   const qualified = (parts: readonly string[]) => parts.map(name).join(".");
   const words = (...list: (string | false | undefined)[]) => list.filter((w): w is string => !!w).join(" ");
 
-  /** A `@@` part bare where it reads back as the same part; a scope word first, with no scope, backticked. */
-  const atPart = (part: string, scopeless: boolean, i: number) =>
-    PLAIN_PART.test(part) && !(scopeless && i === 0 && SCOPE_WORDS.has(part.toLowerCase())) ? part : name(part);
+  /**
+   * A `@@` part bare where it reads back as the same part: not a scope word first with no scope, and
+   * not digit-led after a backticked part, where `.1` would lex as a number (`` @@`a-b`.`1` ``).
+   */
+  const atParts = (parts: readonly string[], scopeless: boolean): string => {
+    const out: string[] = [];
+    for (const [i, part] of parts.entries()) {
+      const bare =
+        PLAIN_PART.test(part) &&
+        !(scopeless && i === 0 && SCOPE_WORDS.has(part.toLowerCase())) &&
+        !(i > 0 && /^\d/.test(part) && out[i - 1]!.startsWith("`"));
+      out.push(bare ? part : name(part));
+    }
+    return out.join(".");
+  };
   const systemVariable = (v: SystemVariable): string => {
     if (v.at) {
-      const parts = v.name.map((p, i) => atPart(p, v.scope === undefined, i)).join(".");
+      const parts = atParts(v.name, v.scope === undefined);
       return `@@${v.scope === undefined ? "" : `${v.scope}.`}${parts}`;
     }
     return `${v.scope === undefined ? "" : `${kw(v.scope)} `}${qualified(v.name)}`;

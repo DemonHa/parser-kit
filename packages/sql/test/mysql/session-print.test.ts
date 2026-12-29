@@ -168,6 +168,12 @@ describe("the MySQL session printer, default mode", () => {
     expect(print("SET DEFAULT.key_buffer_size = 1")).toBe("SET `DEFAULT`.`key_buffer_size` = 1");
   });
 
+  it("backticks a digit-led @@ part after a backticked one, which would otherwise lex as a number", () => {
+    // oracle: check: set: @@ a digit-led part after a backticked one (1193)
+    expect(print("SET @@`a-b`.`1` = 1")).toBe("SET @@`a-b`.`1` = 1");
+    expect(print("SET @@x.`1` = 1")).toBe("SET @@x.1 = 1");
+  });
+
   it("prints a SET value at the top level, as the parser reads it", () => {
     expect(print("SET @a = b = c")).toBe("SET @a = `b` = `c`");
     expect(print("SET sql_mode = BINARY, autocommit = BINARY 'x'")).toBe(

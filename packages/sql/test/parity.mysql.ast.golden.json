@@ -171798,6 +171798,136 @@
     ]
   },
   {
+    "source": "SET @@`a-b`.`1` = 1",
+    "ast": [
+      {
+        "kind": "set",
+        "items": [
+          {
+            "kind": "setVariable",
+            "target": {
+              "kind": "systemVariable",
+              "at": true,
+              "name": [
+                "a-b",
+                "1"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 4
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            },
+            "value": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 19
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 4
+              },
+              "end": {
+                "row": 1,
+                "col": 19
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 19
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SET @@x.`1` = 1",
+    "ast": [
+      {
+        "kind": "set",
+        "items": [
+          {
+            "kind": "setVariable",
+            "target": {
+              "kind": "systemVariable",
+              "at": true,
+              "name": [
+                "x",
+                "1"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 4
+                },
+                "end": {
+                  "row": 1,
+                  "col": 11
+                }
+              }
+            },
+            "value": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 4
+              },
+              "end": {
+                "row": 1,
+                "col": 15
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 15
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "SET @@global.global = 1",
     "ast": [
       {
@@ -183782,6 +183912,27 @@
     ]
   },
   {
+    "source": "SHOW PROFILE FOR QUERY 2147483647",
+    "ast": [
+      {
+        "kind": "show",
+        "show": "profile",
+        "types": [],
+        "forQuery": "2147483647",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 33
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "SHOW PROFILE LIMIT ?",
     "ast": [
       {
@@ -184147,6 +184298,87 @@
           "end": {
             "row": 1,
             "col": 44
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SHOW BINLOG EVENTS FROM 18446744073709551616",
+    "ast": [
+      {
+        "kind": "show",
+        "show": "binlogEvents",
+        "from": "18446744073709551616",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 44
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SHOW BINLOG EVENTS FROM 1.5",
+    "ast": [
+      {
+        "kind": "show",
+        "show": "binlogEvents",
+        "from": "1.5",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 27
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SHOW BINLOG EVENTS FROM 1e3",
+    "ast": [
+      {
+        "kind": "show",
+        "show": "binlogEvents",
+        "from": "1e3",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 27
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SHOW RELAYLOG EVENTS FROM 1.5",
+    "ast": [
+      {
+        "kind": "show",
+        "show": "binlogEvents",
+        "relay": true,
+        "from": "1.5",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 29
           }
         }
       }

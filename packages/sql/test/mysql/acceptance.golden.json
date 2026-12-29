@@ -73144,6 +73144,61 @@
   },
   {
     "kind": "stmt",
+    "sql": "SET @@`a-b`.`1` = 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1193
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1193
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SET @@`a-b`.1 = 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SET @@x.`1` = 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1193
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1193
+      }
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "SET @@`x`.`y`.z = 1",
     "modes": [
       "DEFAULT"
@@ -82396,6 +82451,59 @@
   },
   {
     "kind": "stmt",
+    "sql": "SHOW PROFILE FOR QUERY 2147483647",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SHOW PROFILE FOR QUERY ?"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SHOW PROFILE FOR QUERY ?"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SHOW PROFILE FOR QUERY 2147483648",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SHOW PROFILE FOR QUERY 18446744073709551615",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "SHOW PROFILE FOR QUERY 0x10",
     "modes": [
       "DEFAULT"
@@ -82758,6 +82866,82 @@
       "DEFAULT": {
         "status": "accepted",
         "digest": "SHOW BINLOG EVENTS FROM ?"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SHOW BINLOG EVENTS FROM 18446744073709551616",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SHOW BINLOG EVENTS FROM ?"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SHOW BINLOG EVENTS FROM ?"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SHOW BINLOG EVENTS FROM 1.5",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SHOW BINLOG EVENTS FROM ?"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SHOW BINLOG EVENTS FROM ?"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SHOW BINLOG EVENTS FROM 1e3",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SHOW BINLOG EVENTS FROM ?"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SHOW BINLOG EVENTS FROM ?"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SHOW RELAYLOG EVENTS FROM 1.5",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SHOW RELAYLOG EVENTS FROM ?"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SHOW RELAYLOG EVENTS FROM ?"
       }
     }
   },
