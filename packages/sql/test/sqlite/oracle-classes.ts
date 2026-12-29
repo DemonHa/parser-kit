@@ -13,8 +13,13 @@
 // - `check`: a grammar-shape rule raised before the statement's last token
 //   was read (from a parse.y action or a function it calls), or one raised at
 //   the end that still fires inside a CREATE VIEW body, where resolution is
-//   deferred. The parser mirrors it: it rejects the statement. Each has a
-//   name; a row that gets one carries a `parse-check: <name>` note.
+//   deferred, or (L4) one raised at the end, before any name resolution, that
+//   the statement's tokens alone decide and nothing defers: the shape rules
+//   of CREATE TABLE (STRICT types, WITHOUT ROWID's key, generated columns
+//   only), ADD COLUMN (a PRIMARY KEY or UNIQUE column) and CREATE INDEX
+//   (NULLS), each in its own statement kind only. The parser mirrors it: it
+//   rejects the statement. Each has a name; a row that gets one carries a
+//   `parse-check: <name>` note.
 // - `stopped`: raised before the last token, depending on names (from the
 //   schema, or declared earlier in the statement) the parser doesn't track.
 //   The engine never read the rest, so the answer constrains nothing: its
@@ -22,8 +27,9 @@
 // - `invalid`: raised by the statement's final action or later (name
 //   resolution, code generation, the planner). The grammar took the text, so
 //   the parser accepts. Those marked `shape` below are end-of-statement rules
-//   the tokens alone decide; mirroring one would be a deliberate strictness,
-//   L4's call.
+//   the tokens alone decide in statements L4 doesn't parse (views, triggers,
+//   INSERT, RETURNING) or raised by name resolution: the slice that parses
+//   each decides, with L4's mirrored ones as precedent.
 // - `limit`: a size limit (`sqlite3_limit`, or a fixed one). Not grammar, so
 //   the parser doesn't mirror it: rows carry a `lax: limit` note.
 //
@@ -163,7 +169,9 @@ export const RULES: readonly Rule[] = [
   C("join required", /^a JOIN clause is required before (ON|USING)$/),
   C("join type", /^unknown join type: /),
   C("nulls", /^unsupported use of NULLS (FIRST|LAST)$/, ["create_table", "create_trigger"]),
-  I(/^unsupported use of NULLS (FIRST|LAST)$/, ["create_index", "insert"]), // shape, at the end
+  // shape, mirrored (L4): sqlite3CreateIndex raises it at the end, before it looks the table up.
+  C("index nulls", /^unsupported use of NULLS (FIRST|LAST)$/, ["create_index"]),
+  I(/^unsupported use of NULLS (FIRST|LAST)$/, ["insert"]), // shape, at the end
   C("default not constant", /^default value of column \[.+\] is not constant$/, ["create_table", "alter_add_column"]),
   C("generated default", /^cannot use DEFAULT on a generated column$/, ["create_table", "alter_add_column"]),
   C("generated column", /^error in generated column "/, ["create_table", "alter_add_column"]),
@@ -222,6 +230,15 @@ export const RULES: readonly Rule[] = [
   L(/^too many references to ".+": max \d+$/),
   L(/^too many RIGHT JOINs$/),
   L(/^generated columns nested too deep$/),
+
+  // --- check: the end-of-statement shape rules L4 mirrors (shape, mirrored): sqlite3EndTable's, which
+  // report only the first that fires and replace an unknown last table option, and
+  // sqlite3AlterFinishAddColumn's, which yield to the column's own checks.
+  C("strict datatype", /^(missing|unknown) datatype for /, ["create_table"]),
+  C("without rowid autoincrement", /^AUTOINCREMENT not allowed on WITHOUT ROWID tables$/, ["create_table"]),
+  C("without rowid key", /^PRIMARY KEY missing on table /, ["create_table"]),
+  C("generated only", /^must have at least one non-generated column$/, ["create_table"]),
+  C("add column key", /^Cannot add a (PRIMARY KEY|UNIQUE) column$/, ["alter_add_column"]),
 
   // --- invalid: the end-of-statement shape rules (build.c EndTable and CreateView, attach.c via
   // FinishTrigger, alter.c AlterFinishAddColumn), then resolution, code generation and the planner.

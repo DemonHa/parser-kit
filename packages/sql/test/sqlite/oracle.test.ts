@@ -60,13 +60,20 @@ export type Position =
   | "function"
   | "collation"
   | "type"
-  | "intable";
+  | "intable"
+  | "head"
+  | "altered"
+  | "default";
 
 /** What a probe prepared to: its first result column's name (null when it failed), and the engine's message. */
 interface Probed {
   name: string | undefined | null;
   message: string | null;
 }
+
+/** Whether a probe failed in the tokenizer or the grammar (rather than preparing, or failing later). */
+const refusedBySyntax = (p: Probed): boolean =>
+  p.name === null && p.message !== null && /syntax error|^incomplete input$|^unrecognized token/.test(p.message);
 
 /**
  * The probe for a keyword in each position, and whether the engine took the
@@ -103,6 +110,12 @@ export const POSITIONS: Record<
   },
   type: { probe: (word) => `select cast(1 as ${word})`, took: (p) => p.name !== null },
   intable: { probe: (word) => `select 1 in ${word}`, took: (p, word) => p.message === `no such table: ${word}` },
+  // The DDL positions (L4), where the word is a name unless the grammar refuses it. The other DDL slots read
+  // the `column` list (`parse.y`'s `nm`), types and collations the `type` and `collation` ones, sortlists `expr`.
+  head: { probe: (word) => `create table ${word}(a)`, took: (p) => !refusedBySyntax(p) },
+  altered: { probe: (word) => `alter table t add ${word}`, took: (p) => !refusedBySyntax(p) },
+  // NULL and CURRENT_* prepare here as literals, not words: keywords.ts adds them to the printer's set by hand.
+  default: { probe: (word) => `create table z(a default ${word})`, took: (p) => !refusedBySyntax(p) },
 };
 
 const enabled = process.env.SQLITE_ORACLE === "1";

@@ -500,6 +500,54 @@ const withoutSpace = (tokens: TokenStream<SqliteTokenType>): TokenStream<SqliteT
   };
 };
 
+// --- source text ---
+// SQLite quotes some source text verbatim in its messages (a STRICT column's
+// declared type, as written from its first token to its last). The parse
+// stream records the characters it reads, so the grammar can slice them.
+
+interface Recorded {
+  text: string;
+  /** Where each row starts in `text` (row 1 at 0). */
+  rows: number[];
+}
+
+const tokenSources = new WeakMap<Token<SqliteTokenType>, Recorded>();
+
+/** `input`, keeping every character read (a reload drops what came after its snapshot). */
+const recording = (input: InputStream, into: Recorded): InputStream => {
+  let mark: [number, number] = [0, 1];
+  return {
+    ...input,
+    next: () => {
+      const ch = input.next();
+      into.text += ch;
+      if (ch === "\n") into.rows.push(into.text.length);
+      return ch;
+    },
+    snapshot: () => {
+      mark = [into.text.length, into.rows.length];
+      input.snapshot();
+    },
+    reload: () => {
+      into.text = into.text.slice(0, mark[0]);
+      into.rows.length = mark[1];
+      input.reload();
+    },
+  };
+};
+
+/**
+ * The source text from the start of `first` to the end of `last`, as written
+ * (comments and spacing included), from the parse stream that read them;
+ * undefined for tokens it didn't read.
+ */
+export const sourceBetween = (first: Token<SqliteTokenType>, last: Token<SqliteTokenType>): string | undefined => {
+  const source = tokenSources.get(first);
+  if (source === undefined) return undefined;
+  const at = ({ row, col }: { row: number; col: number }) => source.rows[row - 1]! + col;
+  return source.text.slice(at(first.position.start), at(last.position.end));
+};
+
 let built: SqliteLexers | undefined;
 
 /** The lexers, built on first use and kept. */
@@ -518,7 +566,14 @@ export const createSqliteLexer = (): SqliteLexers => {
       lexer: { labels: base.labels, tokenize },
       parseLexer: {
         labels: base.labels,
-        tokenize: (input) => mapped(withoutComments(tokenize(input)), fold),
+        tokenize: (input) => {
+          const source: Recorded = { text: "", rows: [0] };
+          return mapped(withoutComments(tokenize(recording(input, source))), (token) => {
+            const out = fold(token);
+            tokenSources.set(out, source);
+            return out;
+          });
+        },
       },
     };
   }

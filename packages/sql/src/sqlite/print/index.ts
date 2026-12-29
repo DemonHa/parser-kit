@@ -15,19 +15,30 @@ import { NotPrintableError } from "../../shared/print/errors";
 import { layoutFor } from "../../shared/print/layout";
 import { BP, type Expr, type OrderItem, type QualifiedName, type TypeName } from "../grammar";
 import type { NamePosition } from "../keywords";
+import type { Stmt } from "../tables";
 import { endsInOpenLike, headOf, isNotAfterIs, rightMin, tailOf } from "./levels";
 import { nameIn } from "./names";
+import { buildTablesPrinter } from "./tables";
 
 export interface SqlitePrintOptions {
   /** The line width to fit; Infinity (the default) prints one line. */
   width?: number;
   /** Spaces per indent level, or the indent string. Default 2. */
   indent?: number | string;
+  /**
+   * Which statements `statements` ends with `;`: every one (`"always"`, the
+   * default), all but the last (`"between"`), or none (`"never"`).
+   */
+  semicolons?: "always" | "between" | "never";
 }
 
 export interface SqlitePrinter {
   /** An expression as SQLite text. */
   expr(e: Expr, options?: SqlitePrintOptions): string;
+  /** One statement, without its `;`. */
+  stmt(s: Stmt, options?: SqlitePrintOptions): string;
+  /** Statements, one per line, each ending as `semicolons` says. */
+  statements(list: readonly Stmt[], options?: SqlitePrintOptions): string;
 }
 
 let built: SqlitePrinter | undefined;
@@ -58,10 +69,15 @@ const qualified = (name: QualifiedName, first: NamePosition): string => {
     .join(".");
 };
 
-const typeName = (t: TypeName): string => {
+/** A type's words and size; with `quoteLast`, its last word double-quoted (a bare one would read otherwise). */
+const typeName = (t: TypeName, quoteLast = false): string => {
   if (t.kind !== "typeName") throw new NotPrintableError((t as { kind: string }).kind);
   if (t.words.length === 0) throw new NotPrintableError("a type with no words");
-  const words = t.words.map((word, i) => nameIn(word, t.quotes?.[i], "type")).join(" ");
+  const words = t.words
+    .map((word, i) =>
+      quoteLast && i === t.words.length - 1 ? nameIn(word, '"', "type") : nameIn(word, t.quotes?.[i], "type"),
+    )
+    .join(" ");
   return t.size === undefined ? words : `${words}(${t.size.join(", ")})`;
 };
 
@@ -224,5 +240,23 @@ const buildPrinter = (): SqlitePrinter => {
     }
   };
 
-  return { expr: (e, options) => layoutFor(options)(print(e)) };
+  const printStatement = buildTablesPrinter({ expr: print, typeName, orderItem });
+
+  return {
+    expr: (e, options) => layoutFor(options)(print(e)),
+    stmt: (s, options) => layoutFor(options)(printStatement(s)),
+    statements: (list, options) => {
+      const layout = layoutFor(options);
+      const semicolons = options?.semicolons ?? "always";
+      return list
+        .map((s, i) =>
+          layout(
+            semicolons === "always" || (semicolons === "between" && i < list.length - 1)
+              ? [printStatement(s), ";"]
+              : printStatement(s),
+          ),
+        )
+        .join("\n");
+    },
+  };
 };

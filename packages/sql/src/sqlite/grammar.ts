@@ -39,6 +39,7 @@ import {
   type Span,
 } from "@parser-kit/core";
 import { createSqliteLexer, type NameQuote, quoteOf, type SqliteTokenType, separatorError } from "./lexer";
+import { buildStatements, type Stmt } from "./tables";
 import {
   type Ctx,
   eatPunc,
@@ -266,8 +267,12 @@ const withPendingChecks = <T>(ctx: Ctx, parse: () => T): T => {
 export interface SqliteGrammar {
   /** One expression and the end of input. */
   expression: Grammar<Expr, SqliteTokenType>;
-  /** The expression rule itself, for statement rules built on it (L4 on); its pending checks are the root's to raise. */
+  /** The expression rule itself, for statement rules built on it; its pending checks are the root's to raise. */
   expr: Rule<Expr, SqliteTokenType>;
+  /** One statement, an optional `;`, and the end of input. */
+  statement: Grammar<Stmt, SqliteTokenType>;
+  /** Statements separated by `;`; empty statements are skipped. Each statement's checks are raised before the next is read. */
+  statements: Grammar<Stmt[], SqliteTokenType>;
 }
 
 let built: SqliteGrammar | undefined;
@@ -290,6 +295,12 @@ const tokenQuote = (tok: Tok): Quote | null =>
 
 /** How many terms an IN operand or list item has: a row value's size, else 1. */
 const termsOf = (e: Expr): number => (e.kind === "row" ? e.items.length : 1);
+
+/** A number term's check: a misplaced digit separator, raised as the term is reduced. */
+const numberChecks = (ctx: Ctx, tok: Tok, span: Span): void => {
+  const message = separatorError(tok.value);
+  if (message !== null) pend(ctx, message, span);
+};
 
 const buildGrammar = (): SqliteGrammar => {
   const lexers = createSqliteLexer();
@@ -435,8 +446,7 @@ const buildGrammar = (): SqliteGrammar => {
       case "number": {
         ctx.next();
         const node: Expr = { kind: "number", raw: tok.value, span: spanFrom(start, ctx) };
-        const message = separatorError(tok.value);
-        if (message !== null) pend(ctx, message, node.span);
+        numberChecks(ctx, tok, node.span);
         return node;
       }
       case "string":
@@ -747,5 +757,43 @@ const buildGrammar = (): SqliteGrammar => {
     strictDelimited: true,
   });
 
-  return { expression, expr };
+  const ddl = buildStatements({ expr: (ctx) => climb(ctx, 0), orderItem, pend, numberChecks });
+
+  /** One statement and what may follow it: `;` or the end of input, inside its own pending checks. */
+  const oneStatement = (ctx: Ctx): Stmt =>
+    withPendingChecks(ctx, () => {
+      const stmt = ddl.statement(ctx);
+      if (!ctx.eof() && !isPunc(ctx.peek(), ";")) return expected(ctx, "the end of the statement");
+      return stmt;
+    });
+
+  const statementRoot = (parse: (ctx: Ctx) => Stmt | Stmt[], what: string) =>
+    defineGrammar<SqliteTokenType, Rule<never, SqliteTokenType>>({
+      lexer: lexers.parseLexer,
+      root: makeRule<never, SqliteTokenType>({
+        parse: (ctx) => parse(ctx) as never,
+        first: () => [],
+        expected: () => what,
+      }),
+      errorReporting: { propagateLexerErrors: true },
+      strictDelimited: true,
+    });
+
+  const statement = statementRoot((ctx) => {
+    const stmt = oneStatement(ctx);
+    eatPunc(ctx, ";");
+    if (!ctx.eof()) return expected(ctx, "the end of input");
+    return stmt;
+  }, "a statement") as unknown as Grammar<Stmt, SqliteTokenType>;
+
+  const statements = statementRoot((ctx) => {
+    const out: Stmt[] = [];
+    for (;;) {
+      while (eatPunc(ctx, ";"));
+      if (ctx.eof()) return out;
+      out.push(oneStatement(ctx));
+    }
+  }, "statements") as unknown as Grammar<Stmt[], SqliteTokenType>;
+
+  return { expression, expr, statement, statements };
 };
