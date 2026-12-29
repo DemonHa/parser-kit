@@ -58,30 +58,21 @@ export const lastSlot = (e: Expr): { child: Expr; min: number; wrapped?: true } 
 /** Whether a child in a slot read at `min` would be wrapped for its head alone. */
 export const wrapsFor = (child: Expr, min: number): boolean => headOf(child) < min;
 
-const tails = new WeakMap<Expr, number>();
-
-/** How far a node's trailing operand reaches, as printed: an operator at this level or tighter after the node is read into it. */
+/**
+ * How far a node's trailing operand reaches, as printed: an operator at this
+ * level or tighter after the node is read into it. Walked down the right
+ * edge in a loop (deep right-nested trees, `NOT NOT … a`, stay off the
+ * stack), and never cached: a tree may change between prints.
+ */
 export const tailOf = (e: Expr): number => {
-  const known = tails.get(e);
-  if (known !== undefined) return known;
   let tail = Number.POSITIVE_INFINITY;
-  // Walk the right edge iteratively: deep right-nested trees (`not not … a`) stay off the stack.
-  const edge: { min: number }[] = [];
-  for (let node: Expr | null = e; node !== null; ) {
+  for (let node: Expr = e; ; ) {
     const slot = lastSlot(node);
-    if (slot === null) break;
-    edge.push({ min: slot.min });
-    if (slot.wrapped || wrapsFor(slot.child, slot.min)) break;
-    const cached = tails.get(slot.child);
-    if (cached !== undefined) {
-      edge.push({ min: cached });
-      break;
-    }
+    if (slot === null) return tail;
+    tail = Math.min(tail, slot.min);
+    if (slot.wrapped || wrapsFor(slot.child, slot.min)) return tail;
     node = slot.child;
   }
-  for (const { min } of edge) tail = Math.min(tail, min);
-  tails.set(e, tail);
-  return tail;
 };
 
 /**

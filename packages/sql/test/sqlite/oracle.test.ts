@@ -436,6 +436,7 @@ describe.skipIf(!enabled)("the SQLite engine oracle", () => {
       );
       const failures: string[] = [];
       const counts = { matrix: 0, rows: 0, skipped: 0, regexp: 0 };
+      const regexpPairs = new Set<string>();
       const cut = (text: string) => (text.length > 200 ? `${text.slice(0, 200)}…` : text);
       /** Compares `x` with its wrapped and printed forms on `engine`; false when the engine can't explain `x`. */
       const check = (engine: Engine, x: string, tree: Expr): boolean => {
@@ -460,8 +461,10 @@ describe.skipIf(!enabled)("the SQLite engine oracle", () => {
         for (const engine of [primary, floor] as Engine[]) {
           if (check(engine, text, tree)) counts.matrix++;
           // 3.39 has no regexp(), so it can't explain REGEXP; 3.55 resolves it under EXPLAIN.
-          else if (engine.name === "3.39" && /REGEXP/.test(text)) counts.regexp++;
-          else failures.push(`${engine.name} can't explain the matrix text ${JSON.stringify(text)} (${pair})`);
+          else if (engine.name === "3.39" && /REGEXP/.test(text)) {
+            counts.regexp++;
+            regexpPairs.add(pair);
+          } else failures.push(`${engine.name} can't explain the matrix text ${JSON.stringify(text)} (${pair})`);
         }
       }
       // The depth rows are left out: wrapping each of hundreds of levels nests past 3.39's parser stack.
@@ -478,8 +481,10 @@ describe.skipIf(!enabled)("the SQLite engine oracle", () => {
         }
       }
       console.log(`[sqlite oracle] bytecode: ${JSON.stringify(counts)}`);
+      console.log(`[sqlite oracle] not explained on 3.39 (no regexp()): ${[...regexpPairs].join("; ")}`);
       expect(failures).toEqual([]);
       expect(counts.matrix).toBeGreaterThan(4000);
+      expect(counts.rows).toBeGreaterThan(300);
     } finally {
       primary.close();
       floor.close();

@@ -315,7 +315,9 @@ describe("the SQLite expression grammar against the engines", () => {
       const verdict = parserVerdict(row.expr);
       if (verdict === null || parsed(answer.status) || answer.status === "limit") continue;
       const message = answer.message!;
-      const syntax = /^near ".*": syntax error$/s.test(message) || message === "incomplete input";
+      // `near "#1"` is the grammar's `#` check (expression.test.ts), whose message the parser mirrors.
+      const syntax =
+        (/^near ".*": syntax error$/s.test(message) && !/^near "#\d/.test(message)) || message === "incomplete input";
       if (
         syntax ? !(verdict.message === message || verdict.message.startsWith("Expected ")) : verdict.message !== message
       ) {

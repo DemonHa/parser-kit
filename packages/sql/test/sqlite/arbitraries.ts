@@ -3,10 +3,10 @@
 // binding power of its top operator; Infinity for atoms and prefix-led
 // pieces), its tail (the lowest binding power an operator after it would need
 // to be read into its last operand) and whether a LIKE without ESCAPE ends it.
-// An operand is parenthesised by the generator's own rules, not the
-// printer's: so a printer that parenthesises differently, or a grammar that
-// reads a level differently, is caught by the round trip (R1) rather than
-// agreed with.
+// An operand is parenthesised here by the same head/tail rules the printer
+// follows (print/levels.ts), written again over text rather than trees: R1
+// holds both to the parser, and the oracle holds the parser and printer to the
+// engines' bytecode, which is what catches a rule both got wrong.
 //
 // `constants` builds what the oracle evaluates on both engines (§3.3 check
 // 2): no names, parameters, CURRENT_* or nondeterministic calls, no row

@@ -38,7 +38,6 @@ import {
   type Rule,
   type Span,
 } from "@parser-kit/core";
-import { PARSER_REFUSES } from "./keywords";
 import { createSqliteLexer, type NameQuote, quoteOf, type SqliteTokenType, separatorError } from "./lexer";
 import {
   type Ctx,
@@ -202,7 +201,6 @@ export const BINARY_BP: Readonly<Record<string, number>> = {
 
 const LIKE_OPS = ["like", "glob", "regexp", "match"] as const;
 const RAISE_ACTIONS = ["ignore", "rollback", "abort", "fail"] as const;
-const CURRENT_TIME = ["current_time", "current_date", "current_timestamp"] as const;
 
 // --- pending checks ---
 
@@ -749,19 +747,3 @@ const buildGrammar = (): SqliteGrammar => {
 
   return { expression, expr };
 };
-
-/** The CURRENT_* keywords, for the printer and the generator. */
-export const CURRENT_TIME_WORDS: readonly string[] = CURRENT_TIME;
-/** The LIKE-family operators, for the printer and the generator. */
-export const LIKE_WORDS: readonly string[] = LIKE_OPS;
-/** Words that would be read as something other than a name at the start of an expression. */
-export const EXPRESSION_WORDS: ReadonlySet<string> = new Set([
-  "null",
-  "not",
-  "case",
-  "cast",
-  "raise",
-  "exists",
-  ...CURRENT_TIME,
-  ...[...PARSER_REFUSES.expr].map((word) => word.toLowerCase()),
-]);

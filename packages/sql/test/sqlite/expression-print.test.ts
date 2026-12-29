@@ -164,6 +164,13 @@ describe("the SQLite expression printer", () => {
     }
   });
 
+  it("prints a tree changed after a first print as the tree it is now", () => {
+    const tree = parse("(a + b) = c") as Expr & { kind: "binary"; left: Expr & { kind: "binary" } };
+    expect(print(tree)).toBe("a + b = c");
+    tree.left.right = parse("NOT b");
+    expect(print(tree)).toBe("(a + NOT b) = c");
+  });
+
   it("refuses what it can't print", () => {
     const span = parse("x").span;
     expect(() => print({ kind: "row", items: [{ kind: "null", span }], span })).toThrow(/row value/);
