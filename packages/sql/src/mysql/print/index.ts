@@ -23,6 +23,7 @@ import { dmlFamily } from "./dml";
 import { BIT, binaryLevel, isLeadingInterval, LEVEL, levelOf, prefixOperandMin, SIMPLE, tailOf } from "./levels";
 import { PLAIN, quoteName } from "./names";
 import { queriesFamily } from "./select";
+import { sessionFamily } from "./session";
 import { tablesFamily } from "./tables";
 
 export interface MysqlPrintOptions {
@@ -173,7 +174,10 @@ const buildPrinter = (modes: readonly MysqlMode[]): MysqlPrinter => {
       case "userVar":
         return /^[A-Za-z0-9_$.]+$/.test(e.name) ? `@${e.name}` : `@${quoteName(e.name)}`;
       case "sysVar": {
-        const name = /^[A-Za-z0-9_$.]+$/.test(e.name) ? e.name : quoteName(e.name);
+        // Scopeless, a name that is or starts with a scope word would read back scoped or not at all
+        // (`` @@`global.x` ``, `` @@`global` ``).
+        const scoped = e.scope === undefined && /^(global|session|local)(\.|$)/i.test(e.name);
+        const name = /^[A-Za-z0-9_$.]+$/.test(e.name) && !scoped ? e.name : quoteName(e.name);
         return `@@${e.scope !== undefined ? `${e.scope}.` : ""}${name}`;
       }
       case "assign":
@@ -444,13 +448,21 @@ const buildPrinter = (modes: readonly MysqlMode[]): MysqlPrinter => {
     alias: (a) => queries.alias(a),
     clause: (keyword, body) => queries.clause(keyword, body),
   });
-  const families = [tables.family, queries.family, dml.family] as const;
+  const session = sessionFamily({
+    expr: print,
+    str,
+    name: quoteName,
+    charset: (name) => charsetName(name, str),
+    limitValue: (e) => queries.limitValue(e),
+  });
+  const families = [tables.family, queries.family, dml.family, session.family] as const;
   const noSharedKinds: Shared<typeof families> extends never ? true : false = true;
   void noSharedKinds;
   const printStatement = definePrinter<Stmt>()("kind", {
     ...handlersOf(tables.family),
     ...handlersOf(queries.family),
     ...handlersOf(dml.family),
+    ...handlersOf(session.family),
   });
 
   return {

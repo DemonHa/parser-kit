@@ -119,8 +119,10 @@ export const REWRITES: readonly Rewrite[] = [
       const out = tokens.map((t, i) => {
         let k = i - 1;
         if (tokens[k] === "=") k--;
-        const after = (tokens[k] === "SET" && tokens[k - 1] === "CHARACTER") || tokens[k] === "COLLATE";
-        if (!after || !(t === "?" || t.startsWith("`") || /^\w+$/.test(t))) return t;
+        const after =
+          (tokens[k] === "SET" && tokens[k - 1] === "CHARACTER") || tokens[k] === "COLLATE" || tokens[k] === "NAMES";
+        // DEFAULT is no set's name (`SET NAMES DEFAULT`).
+        if (!after || t === "DEFAULT" || !(t === "?" || t.startsWith("`") || /^\w+$/.test(t))) return t;
         changed = true;
         return "<charset>";
       });
@@ -142,6 +144,17 @@ export const REWRITES: readonly Rewrite[] = [
       const out = tokens.filter((t, i) => !(t === "?" && (tokens[i - 1] === "?" || tokens[i - 1] === "...")));
       return out.length === tokens.length ? null : out;
     },
+  },
+  {
+    // The digest backticks a plain `@@` name itself (`@@sql_mode` is `` @@`sql_mode` ``) but prints a
+    // bare keyword-named one as the keyword (`@@timestamp` is `@@TIMESTAMP`), and the printer prints a
+    // plain name bare: a backticked `@@` name is its bare name, in upper case (one token: `tokenise`
+    // keeps `@@` on it).
+    name: "a backticked @@ name is the bare name",
+    apply: each((t) => {
+      const m = /^@@`((?:[^`]|``)*)`$/.exec(t);
+      return m === null ? null : [`@@${m[1]!.replace(/``/g, "`").toUpperCase()}`];
+    }),
   },
   {
     // The digest prints `@x`, `@'x'` and `@"x"` as `@?`, but keeps a backticked user variable as written.

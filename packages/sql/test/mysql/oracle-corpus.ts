@@ -14,6 +14,7 @@ import { lexFlags, modeKey, modesOfString } from "../../src/mysql/modes";
 import { DML_ROWS } from "./dml-rows";
 import { HAND_ROWS, keywordRows } from "./expression-rows";
 import { QUERY_ROWS } from "./query-rows";
+import { SESSION_ROWS, setVariableKeywordRows } from "./session-rows";
 import { columnKeywordRows, TABLE_ROWS } from "./table-rows";
 
 /**
@@ -569,7 +570,7 @@ const SQL_ROWS: SqlRow[] = [
     sql: "SELECT @@global.sql_mode, @@global.`sql_mode`",
     query: true,
     expect: "accepted",
-    lexer: tokens("ident SELECT", "sysvar global.sql_mode", "punc ,", "sysvar global.sql_mode"),
+    lexer: tokens("ident SELECT", "sysvar global.sql_mode", "punc ,", "sysvar global.", "qident sql_mode"),
     note: "variables: a scoped system variable, backticked or not",
   },
   {
@@ -599,4 +600,6 @@ export const ORACLE_ROWS: OracleRow[] = [
   ...columnKeywordRows(),
   ...QUERY_ROWS,
   ...DML_ROWS,
+  ...SESSION_ROWS,
+  ...setVariableKeywordRows(),
 ];

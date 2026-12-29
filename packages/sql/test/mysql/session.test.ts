@@ -1,0 +1,350 @@
+// The MySQL session statements (src/mysql/session.ts): trees, spans and
+// messages. Acceptance itself is held to the servers by the oracle corpus
+// (session-rows.ts); tests marked `// oracle: <note>` point at the corpus row
+// with that note.
+
+import { stripSpans } from "@parser-kit/core";
+import { describe, expect, it } from "vitest";
+import { createMysqlGrammar } from "../../src/mysql/grammar";
+
+const parse = (text: string, modes: string[] = []) => createMysqlGrammar(modes).statement.parse(text);
+const tree = (text: string, modes: string[] = []) => stripSpans(parse(text, modes));
+const fails = (text: string, message: RegExp | string, modes: string[] = []) =>
+  expect(() => parse(text, modes)).toThrow(message);
+
+const n = (raw: string) => ({ kind: "number", raw });
+const str = (value: string) => ({ kind: "string", value });
+const sys = (name: string[], more: object = {}) => ({ kind: "systemVariable", ...more, name });
+const assign = (target: unknown, value: unknown, more: object = {}) => ({
+  kind: "setVariable",
+  target,
+  ...more,
+  value,
+});
+
+describe("SET", () => {
+  it("reads user and system variables, scoped, at-signed and with :=", () => {
+    expect(tree("SET @a := 1, GLOBAL max_connections = 2, @@session.sql_mode = DEFAULT, sql_mode = ON")).toEqual({
+      kind: "set",
+      items: [
+        assign({ kind: "userVar", name: "a" }, n("1"), { assign: ":=" }),
+        assign(sys(["max_connections"], { scope: "global" }), n("2")),
+        assign(sys(["sql_mode"], { at: true, scope: "session" }), { kind: "default" }),
+        assign(sys(["sql_mode"]), { kind: "setWord", word: "on" }),
+      ],
+    });
+  });
+
+  it("reads NAMES and CHARACTER SET items, DEFAULT and COLLATE included", () => {
+    expect(tree("SET NAMES 'utf8mb4' COLLATE utf8mb4_bin, NAMES DEFAULT, CHAR SET latin1, CHARSET DEFAULT")).toEqual({
+      kind: "set",
+      items: [
+        { kind: "setNames", charset: "utf8mb4", collate: "utf8mb4_bin" },
+        { kind: "setNames" },
+        { kind: "setCharset", charset: "latin1" },
+        { kind: "setCharset" },
+      ],
+    });
+  });
+
+  it("reads a bare word value only where nothing continues it", () => {
+    const value = (text: string) => (tree(text) as { items: { value: unknown }[] }).items[0]!.value;
+    expect(value("SET sql_mode = BINARY")).toEqual({ kind: "setWord", word: "binary" });
+    expect(value("SET sql_mode = BINARY 'a'")).toMatchObject({ kind: "binaryCast" });
+    expect(value("SET sql_mode = ROW")).toEqual({ kind: "setWord", word: "row" });
+    expect(value("SET sql_mode = ROW(1, 2)")).toMatchObject({ kind: "row" });
+    expect(value("SET sql_mode = DEFAULT(a)")).toMatchObject({ kind: "valuesOf" });
+    // oracle: set: ON + 1 is no value
+    fails("SET sql_mode = ON + 1", /Expected the end of the statement but found "\+"/);
+    // oracle: set: a user variable can't be DEFAULT
+    fails("SET @a = DEFAULT", /Expected an expression/);
+  });
+
+  it("reads TRANSACTION as the statement unless = follows", () => {
+    expect(tree("SET GLOBAL TRANSACTION READ ONLY, ISOLATION LEVEL REPEATABLE READ")).toEqual({
+      kind: "setTransaction",
+      scope: "global",
+      characteristics: [
+        { kind: "access", mode: "read only" },
+        { kind: "isolation", level: "repeatable read" },
+      ],
+    });
+    // oracle: check: set: TRANSACTION as a variable (1193)
+    expect(tree("SET transaction = 1")).toEqual({ kind: "set", items: [assign(sys(["transaction"]), n("1"))] });
+    // oracle: set transaction: two access modes
+    fails("SET TRANSACTION READ ONLY, READ WRITE", /Expected ISOLATION LEVEL but found "read"/);
+    fails("SET TRANSACTION", /Expected ISOLATION LEVEL, READ ONLY or READ WRITE but found end of input/);
+    fails("SET @a = 1, TRANSACTION READ ONLY", /Expected "=" or ":=" but found "read"/);
+  });
+
+  it("tells CHARSET the variable from CHARSET the item, and refuses CHARACTER alone", () => {
+    // oracle: check: set: CHARSET as a variable (1193)
+    expect(tree("SET charset = 1")).toEqual({ kind: "set", items: [assign(sys(["charset"]), n("1"))] });
+    // oracle: set: CHARACTER is no variable
+    fails("SET character = 1", /Expected "=" or ":=" but found "character"|Expected a variable/);
+  });
+
+  it("refuses scope words, NAMES and a first PASSWORD as variable names", () => {
+    // oracle: set: GLOBAL alone
+    fails("SET global = 1", /Expected a variable but found "="/);
+    fails("SET names = 1", /Expected a variable but found "names"/);
+    fails("SET password = 1", /Expected a variable but found "password"/);
+    expect(tree("SET @a = 1, password = 2")).toMatchObject({ items: [{}, { target: sys(["password"]) }] });
+    expect(tree("SET `global` = 1")).toMatchObject({ items: [{ target: sys(["global"]) }] });
+  });
+
+  it("reads two-part names, refusing GLOBAL, SESSION and LOCAL first", () => {
+    // oracle: check: set: PERSIST_ONLY as a first part (1193)
+    expect(tree("SET persist_only.x = 1")).toMatchObject({ items: [{ target: sys(["persist_only", "x"]) }] });
+    // oracle: set: DEFAULT as a first part
+    expect(tree("SET GLOBAL DEFAULT.key_buffer_size = 1")).toMatchObject({
+      items: [{ target: sys(["DEFAULT", "key_buffer_size"], { scope: "global" }) }],
+    });
+    fails("SET global.x = 1", /Expected a variable/);
+    fails("SET `session`.x = 1", /Expected a variable/);
+    fails("SET a.b.c = 1", /Expected "=" or ":="/);
+    // oracle: set: @@ a scope word first of two after a scope
+    fails("SET @@global.local.x = 1", /Expected a variable name/);
+    expect(tree("SET @@persist.x = 1, @@`persist`.x = 2")).toMatchObject({
+      items: [{ target: sys(["x"], { at: true, scope: "persist" }) }, { target: sys(["persist", "x"], { at: true }) }],
+    });
+  });
+
+  it("spans each item", () => {
+    const set = parse("SET @a = 1, NAMES utf8mb4") as {
+      items: { span: { start: { col: number }; end: { col: number } } }[];
+    };
+    expect(set.items.map((item) => [item.span.start.col, item.span.end.col])).toEqual([
+      [4, 10],
+      [12, 25],
+    ]);
+  });
+});
+
+describe("USE, LOCK and UNLOCK", () => {
+  it("read USE's one name", () => {
+    expect(tree("USE `select`")).toEqual({ kind: "use", database: "select" });
+    fails("USE db.t", /Expected the end of the statement but found "\."/);
+  });
+
+  it("read LOCK's tables, aliases and lock types", () => {
+    expect(tree("LOCK TABLE t AS x READ LOCAL, db.u local LOW_PRIORITY WRITE, v WRITE")).toEqual({
+      kind: "lockTables",
+      keyword: "table",
+      tables: [
+        { name: ["t"], alias: { name: "x", as: true }, lock: "read local" },
+        { name: ["db", "u"], alias: { name: "local" }, lock: "low_priority write" },
+        { name: ["v"], lock: "write" },
+      ],
+    });
+    fails("LOCK TABLES t", /Expected READ or WRITE but found end of input/);
+    // oracle: lock: a function word before (
+    fails("LOCK TABLES count(a) READ", /Expected READ or WRITE but found "\("/);
+    expect(tree("LOCK INSTANCE FOR BACKUP")).toEqual({ kind: "lockInstance" });
+    expect(tree("UNLOCK INSTANCE")).toEqual({ kind: "unlock", what: "instance" });
+  });
+});
+
+describe("transactions", () => {
+  it("read START TRANSACTION's characteristics, one access mode at most", () => {
+    expect(tree("START TRANSACTION WITH CONSISTENT SNAPSHOT, READ WRITE, WITH CONSISTENT SNAPSHOT")).toEqual({
+      kind: "startTransaction",
+      characteristics: ["with consistent snapshot", "read write", "with consistent snapshot"],
+    });
+    // oracle: start: two access modes
+    fails("START TRANSACTION READ ONLY, READ WRITE", /Expected WITH CONSISTENT SNAPSHOT but found "read"/);
+  });
+
+  it("read COMMIT and ROLLBACK's chain and release options", () => {
+    expect(tree("COMMIT WORK AND NO CHAIN RELEASE")).toEqual({
+      kind: "commit",
+      work: true,
+      chain: false,
+      release: true,
+    });
+    expect(tree("ROLLBACK AND CHAIN NO RELEASE")).toEqual({ kind: "rollback", chain: true, release: false });
+    // oracle: commit: no AND CHAIN RELEASE
+    fails("COMMIT AND CHAIN RELEASE", /Expected the end of the statement but found "release"/);
+  });
+
+  it("read ROLLBACK TO, the SAVEPOINT keyword kept", () => {
+    expect(tree("ROLLBACK WORK TO SAVEPOINT savepoint")).toEqual({
+      kind: "rollbackTo",
+      work: true,
+      savepoint: true,
+      name: "savepoint",
+    });
+    expect(tree("ROLLBACK TO `savepoint`")).toEqual({ kind: "rollbackTo", name: "savepoint" });
+    // oracle: rollback: TO the keyword SAVEPOINT alone
+    fails("ROLLBACK TO savepoint", /Expected a savepoint name but found end of input/);
+  });
+
+  it("read XA statements and their ids", () => {
+    expect(tree("XA START X'41', b'1', 1.5 JOIN")).toEqual({
+      kind: "xa",
+      action: "start",
+      xid: {
+        gtrid: { kind: "hexString", value: "41", form: "x" },
+        bqual: { kind: "bitString", value: "1", form: "b" },
+        formatId: n("1.5"),
+      },
+      option: "join",
+    });
+    expect(tree("XA END 'x' SUSPEND FOR MIGRATE")).toMatchObject({ option: "suspend for migrate" });
+    expect(tree("XA RECOVER CONVERT XID")).toEqual({ kind: "xaRecover", convertXid: true });
+    // oracle: xa: a placeholder format id
+    fails("XA START 'x', 'b', ?", /Expected a format id but found "\?"/);
+  });
+});
+
+describe("PREPARE, EXECUTE and DEALLOCATE", () => {
+  it("read their names, texts and variables", () => {
+    expect(tree("PREPARE s FROM 'SELECT ?'")).toEqual({ kind: "prepare", name: "s", source: str("SELECT ?") });
+    expect(tree("PREPARE s FROM @v")).toEqual({ kind: "prepare", name: "s", source: { kind: "userVar", name: "v" } });
+    expect(tree("EXECUTE s USING @a, @`b`")).toEqual({
+      kind: "execute",
+      name: "s",
+      using: [
+        { kind: "userVar", name: "a" },
+        { kind: "userVar", name: "b" },
+      ],
+    });
+    expect(tree("DROP PREPARE s")).toEqual({ kind: "deallocatePrepare", keyword: "drop", name: "s" });
+    // oracle: execute: a function word before (
+    fails("EXECUTE count()", /Expected the end of the statement but found "\("/);
+    fails("DROP TABLE t", /Expected PREPARE but found "table"/);
+  });
+});
+
+describe("SHOW", () => {
+  it("reads its forms, filters and spellings", () => {
+    expect(tree("SHOW EXTENDED FULL TABLES IN db LIKE 'a%'")).toEqual({
+      kind: "show",
+      show: "tables",
+      extended: true,
+      full: true,
+      from: { keyword: "in", name: "db" },
+      filter: { kind: "like", pattern: "a%" },
+    });
+    expect(tree("SHOW KEYS IN db.t FROM x WHERE 1")).toEqual({
+      kind: "show",
+      show: "index",
+      keyword: "keys",
+      table: { keyword: "in", name: ["db", "t"] },
+      from: { keyword: "from", name: "x" },
+      where: n("1"),
+    });
+    expect(tree("SHOW GRANTS FOR 'u'@'%' USING r, CURRENT_USER()")).toEqual({
+      kind: "show",
+      show: "grants",
+      user: { kind: "user", name: "u", string: true, host: "%" },
+      using: [
+        { kind: "user", name: "r" },
+        { kind: "currentUser", parens: true },
+      ],
+    });
+    expect(tree("SHOW PROFILE BLOCK IO, CPU FOR QUERY 2 LIMIT 1")).toEqual({
+      kind: "show",
+      show: "profile",
+      types: ["block io", "cpu"],
+      forQuery: "2",
+      limit: { count: n("1") },
+    });
+  });
+
+  it("reads an empty host", () => {
+    // oracle: show create user: an empty host
+    expect(tree("SHOW CREATE USER u@")).toEqual({
+      kind: "show",
+      show: "createUser",
+      user: { kind: "user", name: "u", host: "" },
+    });
+  });
+
+  it("reads COUNT as MySQL's function token, so a space needs IGNORE_SPACE", () => {
+    expect(tree("SHOW COUNT( * ) ERRORS")).toEqual({ kind: "show", show: "count", what: "errors" });
+    // oracle: show count: a space before (
+    fails("SHOW COUNT (*) WARNINGS", /Expected something to show but found "count"/);
+    // oracle: show count: a space before ( under IGNORE_SPACE
+    expect(tree("SHOW COUNT (*) WARNINGS", ["IGNORE_SPACE"])).toEqual({
+      kind: "show",
+      show: "count",
+      what: "warnings",
+    });
+  });
+
+  it("takes a placeholder where LIMIT does", () => {
+    // oracle: check: show warnings: LIMIT two placeholders (1295)
+    expect(tree("SHOW WARNINGS LIMIT ?, ?")).toMatchObject({
+      limit: { offset: { kind: "param" }, count: { kind: "param" }, comma: true },
+    });
+  });
+});
+
+describe("DESCRIBE and EXPLAIN", () => {
+  it("read the table form, a column or a pattern", () => {
+    expect(tree("DESCRIBE db.t 'a%'")).toEqual({
+      kind: "describe",
+      keyword: "explain",
+      table: ["db", "t"],
+      column: { kind: "pattern", value: str("a%") },
+    });
+    expect(tree("DESC t `select`")).toEqual({
+      kind: "describe",
+      keyword: "desc",
+      table: ["t"],
+      column: { kind: "name", name: "select" },
+    });
+  });
+
+  it("read a table where no statement or option starts, DO and FORMAT included", () => {
+    // oracle: describe: a table named do
+    expect(tree("EXPLAIN do")).toEqual({ kind: "describe", keyword: "explain", table: ["do"] });
+    expect(tree("EXPLAIN format json")).toMatchObject({ table: ["format"], column: { kind: "name", name: "json" } });
+    // oracle: explain: no DO
+    fails("EXPLAIN DO 1", /Expected the end of the statement but found "1"/);
+    // oracle: explain: FORMAT without =
+    fails("EXPLAIN FORMAT JSON SELECT 1", /Expected the end of the statement but found "select"/);
+    // oracle: explain: no LOAD alone
+    fails("EXPLAIN load", /Expected a query, INSERT, REPLACE, UPDATE or DELETE but found "load"/);
+  });
+
+  it("read the statement form's options and statement", () => {
+    expect(tree("EXPLAIN ANALYZE FORMAT = 'tree' WITH c AS (SELECT 1) UPDATE t SET a = 1")).toMatchObject({
+      kind: "explain",
+      keyword: "explain",
+      analyze: true,
+      format: { value: "tree", string: true },
+      target: { kind: "update", with: {} },
+    });
+    // oracle: explain: INTO with FORMAT = JSON
+    expect(tree("EXPLAIN FORMAT = JSON INTO @x SELECT 1")).toMatchObject({
+      format: { value: "JSON" },
+      into: { kind: "userVar", name: "x" },
+      target: { kind: "query" },
+    });
+    expect(tree("DESC FOR DATABASE oracle SELECT 1")).toMatchObject({ keyword: "desc", schema: "oracle" });
+    expect(tree("EXPLAIN FOR CONNECTION 0x10")).toMatchObject({
+      target: { kind: "forConnection", id: { kind: "hexString", value: "10" } },
+    });
+    fails(
+      "EXPLAIN ANALYZE FORMAT = JSON INTO @x SELECT 1",
+      /Expected a query, INSERT, REPLACE, UPDATE or DELETE but found "into"/,
+    );
+  });
+});
+
+describe("depth", () => {
+  it("reads a 500-deep SET value and SHOW WHERE", () => {
+    const deep = `${"(".repeat(500)}1${")".repeat(500)}`;
+    expect(() => parse(`SET @a = ${deep}`)).not.toThrow();
+    expect(() => parse(`SHOW TABLES WHERE ${deep}`)).not.toThrow();
+  });
+
+  it("reads 10,000 SET items and 10,000 locked tables in loops", () => {
+    const items = Array.from({ length: 10_000 }, (_, i) => `@a${i} = ${i}`).join(", ");
+    expect((parse(`SET ${items}`) as { items: unknown[] }).items).toHaveLength(10_000);
+    const tables = Array.from({ length: 10_000 }, (_, i) => `t${i} READ`).join(", ");
+    expect((parse(`LOCK TABLES ${tables}`) as { tables: unknown[] }).tables).toHaveLength(10_000);
+  });
+});

@@ -10,8 +10,9 @@ name: SQL oracles
 #   differently, when a statement and its printed form digest differently (after
 #   the declared normalisation), when a table created from a statement and one
 #   from its printed form show differently (SHOW CREATE TABLE, which must also
-#   parse and re-create the same table), or when a query and its printed form
-#   return different rows.
+#   parse and re-create the same table), when a query and its printed form
+#   return different rows, or when a DML statement and its printed form leave
+#   different tables (each run in a transaction that is rolled back).
 # - sqlite: packages/sql/test/sqlite/oracle.test.ts against SQLite 3.55 (the
 #   official WASM build) and SQLite 3.39 (sql.js 1.8.0), both in-process: no
 #   Docker and no service (the engines are pinned in scripts/sqlite-oracle.json

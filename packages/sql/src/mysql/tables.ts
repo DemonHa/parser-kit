@@ -23,6 +23,7 @@ import type { Expr } from "./grammar";
 import type { MysqlTokenType } from "./lexer";
 import { rawName } from "./lexer";
 import { type Query, startsQuery } from "./select";
+import type { SessionStmt } from "./session";
 import {
   type Ctx,
   eatPunc,
@@ -54,7 +55,7 @@ const op = (tok: Tok | null, ...ops: string[]): boolean => isOp(tok, ...ops);
 
 // --- the AST ---
 
-export type Stmt = CreateTable | CreateTableLike | CreateIndex | Query | DmlStmt;
+export type Stmt = CreateTable | CreateTableLike | CreateIndex | Query | DmlStmt | SessionStmt;
 export type StmtKind = Stmt["kind"];
 
 /** `CREATE [TEMPORARY] TABLE [IF NOT EXISTS] name [(items)] [options] [partitioning]`. */

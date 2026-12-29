@@ -12,6 +12,7 @@ import { expression } from "./arbitraries";
 import { dml } from "./dml-arbitraries";
 import { MODE_SETS, type ModeSetName } from "./expression-corpus";
 import { query } from "./query-arbitraries";
+import { session } from "./session-arbitraries";
 import { createTable } from "./table-arbitraries";
 
 const OPTION_SETS = WIDTHS.map((width) => ({ width }));
@@ -63,6 +64,25 @@ describe("MySQL queries, generated", () => {
       () => {
         fc.assert(
           fc.property(query(), (text) => {
+            const failures = roundTrips(d, text, OPTION_SETS);
+            if (failures.length > 0) throw new Error(failures.join("\n"));
+          }),
+          run(100),
+        );
+      },
+      TIMEOUT,
+    );
+  }
+});
+
+describe("MySQL session statements, generated", () => {
+  for (const set of Object.keys(MODE_SETS) as ModeSetName[]) {
+    const d = mysqlStatements(MODE_SETS[set]);
+    it(
+      `R1: print back to the same tree, ${set}`,
+      () => {
+        fc.assert(
+          fc.property(session(), (text) => {
             const failures = roundTrips(d, text, OPTION_SETS);
             if (failures.length > 0) throw new Error(failures.join("\n"));
           }),

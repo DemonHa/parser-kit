@@ -320,6 +320,8 @@ export interface QueryRules {
   aliasHere: (ctx: Ctx) => boolean;
   /** One LIMIT value: a whole number under 2^64, `?` or a stored-program variable. */
   limitValue: (ctx: Ctx) => Expr;
+  /** A LIMIT clause's values, the cursor after LIMIT: `n`, `offset, n` or `n OFFSET offset`. */
+  readLimit: (ctx: Ctx) => Limit;
   /** FIELDS (`lines: false`) or LINES options, at least one. */
   exportOptions: (ctx: Ctx, lines: boolean) => ExportOption[];
   /** One string, hex or bit literal (MySQL's text_string). */
@@ -1307,6 +1309,7 @@ export const queryRules = (base: QueryBase): QueryRules => {
     readAlias,
     aliasHere,
     limitValue,
+    readLimit,
     exportOptions,
     exportValue: readExportValue,
     selectItems,

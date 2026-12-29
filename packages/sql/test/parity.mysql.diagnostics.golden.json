@@ -1388,5 +1388,876 @@
       }
     ],
     "ast": []
+  },
+  {
+    "source": "SET",
+    "errors": [
+      {
+        "message": "Expected a variable but found end of input (1:3)",
+        "end": {
+          "row": 1,
+          "col": 3
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SET @a = DEFAULT",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"default\" (1:9)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SET @a 1",
+    "errors": [
+      {
+        "message": "Expected \"=\" or \":=\" but found \"1\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 8
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SET GLOBAL @a = 1",
+    "errors": [
+      {
+        "message": "Expected a variable but found \"a\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SET global = 1",
+    "errors": [
+      {
+        "message": "Expected a variable but found \"=\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SET names = 1",
+    "errors": [
+      {
+        "message": "Expected a variable but found \"names\" (1:4)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SET character = 1",
+    "errors": [
+      {
+        "message": "Expected a variable but found \"character\" (1:4)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SET a.b.c = 1",
+    "errors": [
+      {
+        "message": "Expected \"=\" or \":=\" but found \".\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 8
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SET global.x = 1",
+    "errors": [
+      {
+        "message": "Expected a variable but found \"global\" (1:4)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SET @@global = 1",
+    "errors": [
+      {
+        "message": "Expected a variable name but found \"global\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SET @@x.y.z = 1",
+    "errors": [
+      {
+        "message": "Expected a variable name but found \"x.y.z\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SET sql_mode = ON + 1",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"+\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SET NAMES DEFAULT COLLATE x",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"collate\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SET CHARACTER SET utf8mb4 COLLATE x",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"collate\" (1:26)",
+        "end": {
+          "row": 1,
+          "col": 33
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SET TRANSACTION",
+    "errors": [
+      {
+        "message": "Expected ISOLATION LEVEL, READ ONLY or READ WRITE but found end of input (1:15)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SET TRANSACTION READ ONLY, READ WRITE",
+    "errors": [
+      {
+        "message": "Expected ISOLATION LEVEL but found \"read\" (1:27)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SET @a = 1, TRANSACTION READ ONLY",
+    "errors": [
+      {
+        "message": "Expected \"=\" or \":=\" but found \"read\" (1:24)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "USE db.t",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \".\" (1:6)",
+        "end": {
+          "row": 1,
+          "col": 7
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "USE 'db'",
+    "errors": [
+      {
+        "message": "Expected a database name but found \"db\" (1:4)",
+        "end": {
+          "row": 1,
+          "col": 8
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "LOCK TABLES t",
+    "errors": [
+      {
+        "message": "Expected READ or WRITE but found end of input (1:13)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "LOCK TABLES t READ WRITE",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"write\" (1:19)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "LOCK INSTANCE",
+    "errors": [
+      {
+        "message": "Expected FOR but found end of input (1:13)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "UNLOCK TABLES t",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"t\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "START TRANSACTION ISOLATION LEVEL SERIALIZABLE",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"isolation\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "START TRANSACTION READ ONLY, READ WRITE",
+    "errors": [
+      {
+        "message": "Expected WITH CONSISTENT SNAPSHOT but found \"read\" (1:29)",
+        "end": {
+          "row": 1,
+          "col": 33
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "BEGIN TRANSACTION",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"transaction\" (1:6)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "COMMIT AND CHAIN RELEASE",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"release\" (1:17)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ROLLBACK TO savepoint",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found end of input (1:21)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ROLLBACK TO SAVEPOINT s AND CHAIN",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"and\" (1:24)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "RELEASE s",
+    "errors": [
+      {
+        "message": "Expected SAVEPOINT but found \"s\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SAVEPOINT 's'",
+    "errors": [
+      {
+        "message": "Expected a savepoint name but found \"s\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "XA START x",
+    "errors": [
+      {
+        "message": "Expected a string but found \"x\" (1:9)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "XA START 'x', 'b', 0b1",
+    "errors": [
+      {
+        "message": "Expected a format id but found \"1\" (1:19)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "XA END 'x' JOIN",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"join\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "PREPARE s FROM @@v",
+    "errors": [
+      {
+        "message": "Expected a string or a user variable but found \"v\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "PREPARE s FROM 'a' 'b'",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"b\" (1:19)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "EXECUTE s USING 1",
+    "errors": [
+      {
+        "message": "Expected a user variable but found \"1\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "DEALLOCATE s",
+    "errors": [
+      {
+        "message": "Expected PREPARE but found \"s\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "DROP TABLE t",
+    "errors": [
+      {
+        "message": "Expected PREPARE but found \"table\" (1:5)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SHOW",
+    "errors": [
+      {
+        "message": "Expected something to show but found end of input (1:4)",
+        "end": {
+          "row": 1,
+          "col": 4
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SHOW FULL DATABASES",
+    "errors": [
+      {
+        "message": "Expected TABLES, COLUMNS, TRIGGERS or PROCESSLIST but found \"databases\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SHOW TABLES FROM db.x",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \".\" (1:19)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SHOW TABLES LIKE 'a' WHERE 1",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"where\" (1:21)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SHOW DATABASES LIKE CONCAT('a')",
+    "errors": [
+      {
+        "message": "Expected a string but found \"concat\" (1:20)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SHOW COLUMNS",
+    "errors": [
+      {
+        "message": "Expected FROM or IN but found end of input (1:12)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SHOW FULL INDEX FROM t",
+    "errors": [
+      {
+        "message": "Expected TABLES, COLUMNS, TRIGGERS or PROCESSLIST but found \"index\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SHOW INDEX FROM t LIKE 'a'",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"like\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SHOW CREATE INDEX i",
+    "errors": [
+      {
+        "message": "Expected TABLE, VIEW, DATABASE, PROCEDURE, FUNCTION, TRIGGER, EVENT or USER but found \"index\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SHOW CREATE USER u, v",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \",\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SHOW PERSIST VARIABLES",
+    "errors": [
+      {
+        "message": "Expected something to show but found \"persist\" (1:5)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SHOW COUNT (*) WARNINGS",
+    "errors": [
+      {
+        "message": "Expected something to show but found \"count\" (1:5)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SHOW COUNT(1) WARNINGS",
+    "errors": [
+      {
+        "message": "Expected \"*\" but found \"1\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SHOW ENGINE innodb",
+    "errors": [
+      {
+        "message": "Expected STATUS, MUTEX or LOGS but found end of input (1:18)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SHOW GRANTS USING r",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"using\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SHOW PROFILE BLOCK",
+    "errors": [
+      {
+        "message": "Expected a profile type but found \"block\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SHOW BINLOG EVENTS FOR CHANNEL 'c'",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"for\" (1:19)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SHOW PROCEDURE p",
+    "errors": [
+      {
+        "message": "Expected STATUS or CODE but found \"p\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "DESCRIBE t a.b",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \".\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "EXPLAIN",
+    "errors": [
+      {
+        "message": "Expected a table name but found end of input (1:7)",
+        "end": {
+          "row": 1,
+          "col": 7
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "EXPLAIN FORMAT JSON SELECT 1",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"select\" (1:20)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "EXPLAIN ANALYZE t",
+    "errors": [
+      {
+        "message": "Expected a query, INSERT, REPLACE, UPDATE or DELETE but found \"t\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "EXPLAIN load",
+    "errors": [
+      {
+        "message": "Expected a query, INSERT, REPLACE, UPDATE or DELETE but found \"load\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "EXPLAIN DO 1",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"1\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "EXPLAIN FOR CONNECTION 1.5",
+    "errors": [
+      {
+        "message": "Expected a connection id but found \"1.5\" (1:23)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "EXPLAIN ANALYZE FORMAT = JSON INTO @x SELECT 1",
+    "errors": [
+      {
+        "message": "Expected a query, INSERT, REPLACE, UPDATE or DELETE but found \"into\" (1:30)",
+        "end": {
+          "row": 1,
+          "col": 34
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "EXPLAIN FOR SCHEMA oracle FOR CONNECTION 1",
+    "errors": [
+      {
+        "message": "Expected a query, INSERT, REPLACE, UPDATE or DELETE but found \"for\" (1:26)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "EXPLAIN FORMAT = JSON INTO @@x SELECT 1",
+    "errors": [
+      {
+        "message": "Expected a user variable but found \"x\" (1:27)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": []
   }
 ]

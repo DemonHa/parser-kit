@@ -34,6 +34,33 @@ describe("the execution check's fixtures", () => {
     expect(of("SELECT b FROM u")).toBeNull();
   });
 
+  it("have no target for session statements, which the execution check doesn't run", () => {
+    for (const text of [
+      "SET @a = 1",
+      "SET TRANSACTION READ ONLY",
+      "USE oracle",
+      "LOCK TABLES t READ",
+      "LOCK INSTANCE FOR BACKUP",
+      "UNLOCK TABLES",
+      "START TRANSACTION",
+      "BEGIN",
+      "COMMIT",
+      "ROLLBACK TO s",
+      "SAVEPOINT s",
+      "RELEASE SAVEPOINT s",
+      "XA START 'x'",
+      "XA RECOVER",
+      "PREPARE s FROM 'SELECT 1'",
+      "EXECUTE s",
+      "DEALLOCATE PREPARE s",
+      "SHOW TABLES",
+      "DESCRIBE t",
+      "EXPLAIN SELECT 1",
+    ]) {
+      expect(of(text), text).toBeNull();
+    }
+  });
+
   it("have no target for DML, which the execution check doesn't run", () => {
     for (const text of [
       "INSERT INTO t VALUES (1)",
@@ -66,10 +93,17 @@ describe("the result check's choices", () => {
     expect(holdsPlaceholder("SELECT 'unterminated ?", "DEFAULT")).toBe(false);
   });
 
-  it("classes a PREPARE refusal, and refuses to class one that can't be prepared", () => {
-    expect(classOfRefusal(1064, "x")).toEqual({ status: "rejected" });
-    expect(classOfRefusal(1248, "x")).toEqual({ status: "invalid", errno: 1248 });
-    expect(() => classOfRefusal(1295, "x")).toThrow(/can't be prepared/);
+  it("classes a PREPARE refusal; 1295 (not preparable) only for a placeholder text", () => {
+    for (const placeholder of [false, true]) {
+      expect(classOfRefusal(1064, "x", placeholder)).toEqual({ status: "rejected" });
+      expect(classOfRefusal(1248, "x", placeholder)).toEqual({ status: "invalid", errno: 1248 });
+    }
+    // PREPARE parses before it refuses a statement it can't prepare (a syntax error or a parse-time
+    // check comes first), so for a text that holds a `?` (classed by PREPARE alone) 1295 means the
+    // grammar took it.
+    expect(classOfRefusal(1295, "x", true)).toEqual({ status: "invalid", errno: 1295 });
+    // After a digest refusal, PREPARE parsed what the digest's parse refused: no class can be read.
+    expect(() => classOfRefusal(1295, "x", false)).toThrow(/digest refused it but PREPARE parsed it/);
   });
 
   it("compares a window only where each row's value is fixed", () => {

@@ -18,7 +18,9 @@
 // 1064 or 1149 is a syntax error (`rejected`), any other errno a check MySQL
 // makes while building its tree (`invalid`, with that errno). The digest refuses
 // any `?`, so a text holding a placeholder goes to PREPARE alone, in the query
-// database (`oracle_query`, whose fixtures `t` and `u` it may name). The sentinel
+// database (`oracle_query`, whose fixtures `t` and `u` it may name); there 1295
+// (a statement PREPARE parsed but can't prepare, as SHOW WARNINGS) is a check
+// too, since PREPARE reports a syntax error first. The sentinel
 // rows prove the setup and the classifier.
 //
 // The same run checks the printer against the servers: expressions evaluate
@@ -60,6 +62,7 @@ import {
   unrunnable,
 } from "./oracle-fixtures";
 import { query } from "./query-arbitraries";
+import { session } from "./session-arbitraries";
 import { createTable } from "./table-arbitraries";
 
 const COULD_NOT_PARSE = 3677;
@@ -151,7 +154,7 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
             return { status: "accepted", prepared: true };
           } catch (error) {
             const errno = (error as { errno?: number }).errno ?? -1;
-            return { ...classOfRefusal(errno, `${JSON.stringify(sql)} under ${mode}`), prepared: true };
+            return { ...classOfRefusal(errno, `${JSON.stringify(sql)} under ${mode}`, true), prepared: true };
           } finally {
             await connection.query(`USE ${config.database}`);
           }
@@ -172,7 +175,7 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
           await connection.query("PREPARE oracle_statement FROM @oracle_text");
         } catch (error) {
           const errno = (error as { errno?: number }).errno ?? -1;
-          return classOfRefusal(errno, `${JSON.stringify(sql)} under ${mode}`);
+          return classOfRefusal(errno, `${JSON.stringify(sql)} under ${mode}`, false);
         }
         await connection.query("DEALLOCATE PREPARE oracle_statement");
         throw new Error(`${JSON.stringify(sql)} under ${mode}: the digest failed but PREPARE succeeded`);
@@ -367,6 +370,9 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
           }
           for (const text of fc.sample(dml(), { numRuns: GENERATED_DML, seed: SEED })) {
             await compare(`generated DML, ${set}`, text, mode);
+          }
+          for (const text of fc.sample(session(), { numRuns: GENERATED_SESSION, seed: SEED })) {
+            await compare(`generated session statement, ${set}`, text, mode);
           }
           for (const text of fc.sample(createTable({ highNot: modes.includes("HIGH_NOT_PRECEDENCE" as never) }), {
             numRuns: GENERATED_TABLES,
@@ -793,6 +799,8 @@ const LAX = new Set(
 const GENERATED_QUERIES = 100;
 /** Generated DML statements per mode set and server, for the digest and effect checks. */
 const GENERATED_DML = 100;
+/** Generated session statements per mode set and server, for the digest check. */
+const GENERATED_SESSION = 100;
 
 /** Generated expressions per mode set and server. */
 const GENERATED = 200;

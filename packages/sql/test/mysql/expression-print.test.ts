@@ -15,6 +15,7 @@ import { mysqlExpressions, mysqlStatements } from "../mysql-adapter";
 import { DML, MALFORMED_DML } from "./dml-corpus";
 import { EXPRESSIONS, MALFORMED, MODE_SETS, type ModeSetName, PRINTER_CASES } from "./expression-corpus";
 import { MALFORMED_QUERIES, QUERIES } from "./select-corpus";
+import { MALFORMED_SESSION, SESSION } from "./session-corpus";
 import { MALFORMED_STATEMENTS, STATEMENTS } from "./tables-corpus";
 
 /** Every expression variant; the type checker keeps the list complete. */
@@ -112,18 +113,26 @@ describe("the MySQL expression printer, default mode", () => {
     await expect(familyGolden(d, pinned)).toMatchFileSnapshot("../stringify.mysql.expr.golden.sql");
   });
 
-  // The expressions' entries, then the statements' (tables-corpus.ts): one test per golden file.
+  // The expressions' entries, then the statements' (tables, queries, DML, session): one test per golden file.
   it("pins every AST, spans included", async () => {
     const expressions = parityAst(d, EXPRESSIONS.default);
     const statements = parityAst(mysqlStatements([]), STATEMENTS.default);
     const queries = parityAst(mysqlStatements([]), QUERIES.default);
     const dml = parityAst(mysqlStatements([]), DML.default);
-    expect([...expressions.failures, ...statements.failures, ...queries.failures, ...dml.failures]).toEqual([]);
+    const session = parityAst(mysqlStatements([]), SESSION.default);
+    expect([
+      ...expressions.failures,
+      ...statements.failures,
+      ...queries.failures,
+      ...dml.failures,
+      ...session.failures,
+    ]).toEqual([]);
     const text = serialise([
       ...JSON.parse(expressions.text),
       ...JSON.parse(statements.text),
       ...JSON.parse(queries.text),
       ...JSON.parse(dml.text),
+      ...JSON.parse(session.text),
     ]);
     await expect(text).toMatchFileSnapshot("../parity.mysql.ast.golden.json");
   });
@@ -133,12 +142,20 @@ describe("the MySQL expression printer, default mode", () => {
     const statements = parityDiagnostics(mysqlStatements([]), MALFORMED_STATEMENTS);
     const queries = parityDiagnostics(mysqlStatements([]), MALFORMED_QUERIES);
     const dml = parityDiagnostics(mysqlStatements([]), MALFORMED_DML);
-    expect([...expressions.failures, ...statements.failures, ...queries.failures, ...dml.failures]).toEqual([]);
+    const session = parityDiagnostics(mysqlStatements([]), MALFORMED_SESSION);
+    expect([
+      ...expressions.failures,
+      ...statements.failures,
+      ...queries.failures,
+      ...dml.failures,
+      ...session.failures,
+    ]).toEqual([]);
     const text = serialise([
       ...JSON.parse(expressions.text),
       ...JSON.parse(statements.text),
       ...JSON.parse(queries.text),
       ...JSON.parse(dml.text),
+      ...JSON.parse(session.text),
     ]);
     await expect(text).toMatchFileSnapshot("../parity.mysql.diagnostics.golden.json");
   });
@@ -186,6 +203,24 @@ describe("the MySQL expression printer, default mode", () => {
     expect(printer.expr(parse("IF(1, 2, 3)"))).toBe("IF(1, 2, 3)");
     expect(printer.expr(parse("if(1, 2, 3)"))).toBe("if(1, 2, 3)");
     expect(stripSpans(parse("`IF`(1, 2, 3)"))).not.toEqual(stripSpans(parse("IF(1, 2, 3)")));
+  });
+
+  it("backticks a scopeless system variable whose name is or starts with a scope word", () => {
+    // `` @@`global.sql_mode` `` names the variable `global.sql_mode`: printed bare, it would read back
+    // as `sql_mode` in the GLOBAL scope.
+    const printer = createMysqlPrinter();
+    const parse = (text: string) => createMysqlGrammar().expression.parse(text);
+    for (const [source, printed] of [
+      ["@@`global.sql_mode`", "@@`global.sql_mode`"],
+      ["@@`session.x`", "@@`session.x`"],
+      ["@@`global`", "@@`global`"],
+      ["@@global.`sql_mode`", "@@global.sql_mode"],
+      ["@@persist.sql_mode", "@@persist.sql_mode"],
+      ["@@x.y", "@@x.y"],
+    ] as const) {
+      expect(printer.expr(parse(source)), source).toBe(printed);
+      expect(stripSpans(parse(printed)), printed).toEqual(stripSpans(parse(source)));
+    }
   });
 });
 

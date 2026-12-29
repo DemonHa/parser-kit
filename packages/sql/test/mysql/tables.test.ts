@@ -103,7 +103,7 @@ describe("statements", () => {
   });
 
   it("refuse other statements for now", () => {
-    fails("SHOW TABLES", /Expected a statement but found "show"/);
+    fails("FLUSH TABLES", /Expected a statement but found "flush"/);
     fails("CREATE VIEW v AS SELECT 1", /Expected TABLE or INDEX but found "view"/);
     expect(tree("SELECT 1")).toMatchObject({ kind: "query", body: { kind: "select" } });
     expect(tree("INSERT INTO t VALUES (1)")).toMatchObject({ kind: "insert", source: { kind: "insertValues" } });

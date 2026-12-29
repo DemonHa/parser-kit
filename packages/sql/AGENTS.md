@@ -41,15 +41,21 @@ internals and grammar-authoring gotchas.
   `test/shared-lexer.test.ts`, `test/shared-print.test.ts` and
   `test/shared-grammar.test.ts` pin their contracts.
 - `src/mysql/` — the MySQL dialect, unexported until it ships: the lexer, the
-  expression grammar and printer, queries, CREATE TABLE and CREATE INDEX, and
-  DML so far.
+  expression grammar and printer, queries, CREATE TABLE and CREATE INDEX, DML
+  and session statements so far.
   - `lexer.ts` reads MySQL 8.4 / 8.0 tokens for each pair of lexing flags
     (ANSI_QUOTES, NO_BACKSLASH_ESCAPES); versioned comments (`/*!NNNNN … */`)
     lex their content as SQL through a lexer mode. The parse stream folds
     unquoted names' ASCII letters so keywords match exactly, and
     `rawName(token)` gives a name back as written (MySQL table names can be
     case-sensitive). Adjacent strings stay separate tokens: the grammar joins
-    them, where MySQL does.
+    them, where MySQL does. A `@@` name backticked right after `@@` is a
+    `qsysvar` token (one name, never a scope: `` @@`global.x` `` names the
+    variable `global.x`), and a backticked part after a dot is a `qident` token
+    of its own (`` @@global.`x` `` is `sysvar global.` then `qident x`), so the
+    grammar sees where each part starts; `readSysVarParts` (`tokens.ts`) reads a
+    `@@` variable's scope and one or two parts for expressions (GLOBAL, SESSION
+    and LOCAL are scopes there) and SET (PERSIST and PERSIST_ONLY too).
   - `modes.ts` maps sql_mode names to the five that change parsing (ANSI_QUOTES,
     NO_BACKSLASH_ESCAPES, PIPES_AS_CONCAT, HIGH_NOT_PRECEDENCE, IGNORE_SPACE:
     without it, a space-sensitive builtin followed by a space before `(` is a
@@ -64,7 +70,7 @@ internals and grammar-authoring gotchas.
     `statements` (`;`-separated, recovering at each `;`) roots (`ast.ts`, the
     export list, comes with the exports), which dispatch on a statement's
     first word (a statement's WITH is read once, then UPDATE, DELETE or the
-    query takes it). `FUNCTION_SYMBOLS` lists the function words MySQL's lexer
+    query takes it; `STATEMENT_WORDS` lists the words). `FUNCTION_SYMBOLS` lists the function words MySQL's lexer
     reads as a function token, never a name, when `(` touches them (or follows
     whitespace alone under IGNORE_SPACE): `CALL count()` and `INSERT INTO
     now(a) …` are syntax errors, while a comment, a space (without
@@ -126,6 +132,28 @@ internals and grammar-authoring gotchas.
     BY and no row alias), `VALUES (…)` isn't; at DELETE's head LOW_PRIORITY,
     QUICK and IGNORE are always options (`DELETE quick.* FROM quick` is a
     syntax error); the query after INSERT takes no query-level INTO.
+  - `session.ts`: SET (user and system variables, NAMES, CHARACTER SET,
+    TRANSACTION), USE, LOCK and UNLOCK (TABLES and INSTANCE), transactions
+    (START TRANSACTION, BEGIN, COMMIT, ROLLBACK, SAVEPOINT, RELEASE SAVEPOINT,
+    XA), PREPARE, EXECUTE and DEALLOCATE, SHOW (every form both servers
+    take, 8.0's MASTER and SLAVE forms and 8.4's BINARY LOG STATUS by the union
+    rule), DESCRIBE and EXPLAIN (over queries, INSERT, REPLACE, UPDATE and
+    DELETE, WITH-led UPDATE and DELETE included), with their types, built by
+    `grammar.ts`. Spellings the digest keeps are kept as written (`:=`, the
+    scope words and `@@` forms, FROM or IN, INDEX, INDEXES or KEYS, SESSION or
+    LOCAL, STORAGE, DESC, the SAVEPOINT keyword, DROP or DEALLOCATE); what
+    MySQL's lexer reads as one token folds (DESCRIBE is EXPLAIN, SCHEMA is
+    DATABASE, SCHEMAS is DATABASES, FIELDS is COLUMNS, CHAR SET is CHARACTER
+    SET), and CHARSET folds to CHARACTER SET, as in M5's and M6a's statements.
+    SET's bare variable name follows the name rule less GLOBAL, LOCAL,
+    SESSION, PERSIST, PERSIST_ONLY and NAMES (and PASSWORD first, which leads
+    SET PASSWORD); GLOBAL, SESSION and LOCAL are never the first of two parts,
+    backticked or not. EXPLAIN reads a table (DESCRIBE's form) unless an option
+    or a reserved statement word follows it: `EXPLAIN do` and `EXPLAIN format`
+    name tables. SET PASSWORD, ROLE, DEFAULT ROLE and RESOURCE GROUP, and DROP
+    other than DROP PREPARE, wait for M7. A user (SHOW GRANTS FOR, SHOW CREATE
+    USER) is `CURRENT_USER [()]` or a name or string, `string` keeping which,
+    and its host the user-variable token that follows.
   - `print/`: `createMysqlPrinter(modes)` prints a mode-neutral tree for its own
     mode set: `expr`, `stmt` and `statements` (with `semicolons`). `levels.ts` is
     the layer ladder its parentheses (and the test generator) follow;
@@ -136,31 +164,39 @@ internals and grammar-authoring gotchas.
     operation's operand, an item ending in a string before a string alias
     written without AS); `dml.ts` the DML family, which prints the spellings
     the tree keeps and takes queries, references and items from the query
-    family; `names.ts` quotes names (always backticked, so a function word
+    family; `session.ts` the session family, which prints the spellings the
+    tree keeps, a `@@` variable's plain parts bare (a scope word first, with no
+    scope, backticked) and an EXPLAIN statement through the other families;
+    `names.ts` quotes names (always backticked, so a function word
     before `(` reads back as a name).
 
   `test/mysql/` holds its tests: `lexer.test.ts`, `lexer-cases.ts` and
   `lexer-reference.test.ts` (the lexer on the published core 0.3.1);
-  `expression.test.ts`, `tables.test.ts`, `select.test.ts` and `dml.test.ts`
-  (trees, spans, messages); `expression-print.test.ts`, `tables-print.test.ts`
-  (with `tables-corpus.ts`), `select-print.test.ts` (with `select-corpus.ts`),
-  `dml-print.test.ts` (with `dml-corpus.ts`), `property.test.ts` (with
-  `arbitraries.ts`, `table-arbitraries.ts`, `query-arbitraries.ts` and
-  `dml-arbitraries.ts`) and
+  `expression.test.ts`, `tables.test.ts`, `select.test.ts`, `dml.test.ts`
+  and `session.test.ts` (trees, spans, messages); `expression-print.test.ts`,
+  `tables-print.test.ts` (with `tables-corpus.ts`), `select-print.test.ts`
+  (with `select-corpus.ts`), `dml-print.test.ts` (with `dml-corpus.ts`),
+  `session-print.test.ts` (with `session-corpus.ts`), `property.test.ts` (with
+  `arbitraries.ts`, `table-arbitraries.ts`, `query-arbitraries.ts`,
+  `dml-arbitraries.ts` and `session-arbitraries.ts`) and
   `cross-mode.test.ts` (the round trips through `harness/`, with
   `../mysql-adapter.ts`, and printing for another mode); and the server oracle.
   `oracle-corpus.ts` lists whole statements read by hand (`sql` rows; those
   marked `query` are also held to the statement parser, under each of their
   modes), `expression-rows.ts` expressions (`expr` rows, sent as `SELECT 0,
   <expr> AS v`), and `table-rows.ts` CREATE TABLE and CREATE INDEX statements,
-  `query-rows.ts` queries and `dml-rows.ts` DML (`stmt` rows, sent as
-  written). `oracle.test.ts` asks MySQL 8.4 and 8.0 about
+  `query-rows.ts` queries, `dml-rows.ts` DML and `session-rows.ts` session
+  statements (`stmt` rows, sent as written; `setVariableKeywordRows` sends
+  every keyword as SET's variable name, `REAL_VARIABLE_KEYWORDS` naming the
+  ones that are real variables). `oracle.test.ts` asks MySQL 8.4 and 8.0 about
   each (`pnpm oracle:mysql`) and pins the answers in `acceptance.golden.json`
   and the servers' lists in `server-lists.golden.json`. A digest failure is
   classed through a server-side PREPARE: `rejected` (a syntax error, 1064 or
   1149) or `invalid` (a check MySQL makes while building its tree, with its
   errno); the digest refuses any `?`, so a text with a placeholder is classed
-  by PREPARE alone, in the query database. It also checks the printer against
+  by PREPARE alone, in the query database, where 1295 (a statement PREPARE
+  parsed but can't prepare, as SHOW WARNINGS) is `invalid` too: PREPARE
+  reports a syntax error first. After a digest refusal, 1295 throws. It also checks the printer against
   the servers: expressions evaluate alike; statements digest alike (after a
   declared normalisation of the spellings the printer folds:
   `digest-normalise.ts`, held to cases by `digest-normalise.test.ts` without a
