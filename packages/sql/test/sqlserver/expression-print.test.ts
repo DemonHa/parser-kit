@@ -208,6 +208,11 @@ describe("the SQL Server printer, default mode", () => {
     expect(print("TRIM(LEADING -1)")).toBe("TRIM([LEADING] - 1)");
     expect(print("TRIM([TRAILING] + 'x' FROM a)")).toBe("TRIM([TRAILING] + 'x' FROM a)");
     expect(print("TRIM(LEADING -1 FROM a)")).toBe("TRIM(LEADING -1 FROM a)");
+    // The bracketing belongs to that print alone: the same subtree prints bare elsewhere.
+    const trim = parse("TRIM(leading - 1)") as Extract<ReturnType<typeof parse>, { kind: "trim" }>;
+    expect(printer.expr(trim.from)).toBe("leading - 1");
+    expect(printer.expr(trim)).toBe("TRIM([leading] - 1)");
+    expect(printer.expr(trim.from)).toBe("leading - 1");
   });
 
   it('prints `"…"` aliases bracketed, so the text reads the same in both modes', () => {

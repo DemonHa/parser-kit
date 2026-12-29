@@ -320,6 +320,14 @@ describe("calls and special forms", () => {
     });
     // oracle: types: CONTENT needs a schema collection
     expect(() => scalar("CAST(1 AS xml(content))")).toThrow('Expected an xml schema collection name but found ")"');
+    // oracle: types: a bracketed xml takes a schema collection
+    expect(scalar("CAST(1 AS [xml](x))")).toMatchObject({ type: { name: ["xml"], xml: { schema: ["x"] } } });
+    // oracle: types: xml with a number is a length, not a schema collection
+    expect(scalar("CAST(1 AS xml(1))")).toMatchObject({ type: { name: ["xml"], args: ["1"] } });
+    // oracle: types: xml(max) is a length
+    expect(scalar("CAST(1 AS xml(max))")).toMatchObject({ type: { name: ["xml"], args: ["max"] } });
+    // oracle: types: a double-quoted char takes no MAX (ON)
+    expect(() => scalar('CAST(1 AS "char"(max))')).toThrow("CHAR takes no MAX length");
     // oracle: types: a bracketed char takes no MAX either
     expect(() => scalar("CAST(1 AS [char](max))")).toThrow("CHAR takes no MAX length");
     expect(scalar("CAST(1 AS [varchar](max))")).toMatchObject({ type: { name: ["varchar"], args: ["max"] } });
@@ -365,6 +373,10 @@ describe("calls and special forms", () => {
     expect(scalar("TRIM(BOTH ~1 FROM a)")).toMatchObject({ side: "both", chars: { op: "~" } });
     // oracle: TRIM: a side word then a value with no FROM is a column (2019)
     expect(scalar("TRIM(LEADING -1)")).toEqual({ kind: "trim", from: bin("-", name("LEADING"), n("1")) });
+    // A malformed side form reports where it breaks, not at the characters.
+    expect(() => scalar("TRIM(LEADING 'x' FROM)")).toThrow('Expected an expression but found ")" (1:21)');
+    expect(() => scalar("TRIM(LEADING 'x' FORM a)")).toThrow('Expected FROM but found "form" (1:17)');
+    expect(() => scalar("TRIM(LEADING 'x' FROM a")).toThrow('Expected ")" but found end of input (1:23)');
     // oracle: TRIM: FROM needs characters before it
     expect(() => scalar("TRIM(FROM 'a')")).toThrow('Expected an expression but found "from"');
   });

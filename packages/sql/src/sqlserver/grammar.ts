@@ -389,7 +389,10 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     };
     // A one-part name, bracketed or not: `[char](max)` is refused as `char(max)` is.
     const single = name.length === 1 ? name[0]!.toLowerCase() : undefined;
-    if (single === "xml" && isPunc(ctx.peek(), "(")) {
+    // `xml(schema)` takes a schema collection; `xml(1)` and `xml(max)` are lengths, as for any type.
+    const after = ctx.peekAhead(1);
+    const lengthNext = after?.type === "number" || (isWord(after, "max") && isPunc(ctx.peekAhead(2), ")"));
+    if (single === "xml" && isPunc(ctx.peek(), "(") && !lengthNext) {
       ctx.next();
       // CONTENT and DOCUMENT are keywords there: `xml(content)` is error 102.
       const form = isWord(ctx.peek(), "content", "document") ? ctx.next()!.value : undefined;
@@ -928,7 +931,10 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     // reading, `TRIM(LEADING -1 FROM x)` included); otherwise it is a column,
     // as 2019 reads `TRIM(BOTH FROM x)` and `TRIM(LEADING -1)`.
     if (isWord(ctx.peek(), "leading", "trailing", "both") && startsCharacters(ctx.peekAhead(1))) {
-      const sided = ctx.tryParse(trimSide);
+      // Only before a sign or `~` can the word still be a column (`TRIM(LEADING -1)`): there the
+      // side form is tried and the column is read if it fails. Elsewhere it is the side form, whose
+      // own error stands.
+      const sided = isOp(ctx.peekAhead(1), "-", "+", "~") ? ctx.tryParse(trimSide) : trimSide.parse(ctx);
       if (sided !== null) {
         const { span: _, ...node } = sided as Extract<Expr, { kind: "trim" }>;
         return { ...node, span: ctx.spanFrom(start) };

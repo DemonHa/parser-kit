@@ -289,8 +289,21 @@ const slice = (text: string, span: { start: { row: number; col: number }; end: {
   return text.slice(offset(span.start), offset(span.end));
 };
 
-/** A TRIM whose characters start with a bare column spelled as a side word, read as a column by 2019 alone. */
-const SIDE_WORD_COLUMN = /\bTRIM\((LEADING|TRAILING|BOTH)\b/i;
+/**
+ * Whether a tree holds a TRIM with no side whose argument starts with a bare
+ * column spelled as a side word: 2019 alone reads that as a column, and the
+ * printer brackets the name, which 2022 reads too.
+ */
+const sideWordColumn = (tree: unknown): boolean =>
+  nodesOf(tree).some((node) => {
+    const n = node as unknown as Expr;
+    if (n.kind !== "trim" || n.side !== undefined) return false;
+    let first: Expr = n.chars ?? n.from;
+    while (first.kind === "binary" || first.kind === "atTimeZone" || first.kind === "collate") {
+      first = first.kind === "binary" ? first.left : first.operand;
+    }
+    return first.kind === "name" && first.parts.length === 1 && /^(leading|trailing|both)$/i.test(first.parts[0]!);
+  });
 
 /** How many generated expressions and conditions each server evaluates per mode. */
 const GENERATED = 120;
@@ -493,30 +506,30 @@ describe.skipIf(!enabled)("the SQL Server oracle", () => {
       for (const mode of ["DEFAULT", "QUOTED_IDENTIFIER_OFF"] as const) {
         const grammar = createSqlserverGrammar(mode === "DEFAULT" ? [] : [mode]);
         const on = mode === "DEFAULT";
-        const pairs: [string, string][] = [
-          ...[...SCALARS, ...(on ? ON_ONLY.scalars : [])].map((text): [string, string] => [
-            wrap("expr", text),
-            wrap("expr", printer.expr(grammar.expression.parse(text))),
-          ]),
-          ...CONDITIONS.map((text): [string, string] => [
-            wrap("cond", text),
-            wrap("cond", printer.expr(grammar.condition.parse(text))),
-          ]),
-          ...[...STATEMENTS, ...(on ? ON_ONLY.statements : [])].map((text): [string, string] => [
-            text,
-            printer.statements(grammar.statements.parse(text)),
-          ]),
+        // [source, printed, whether the source is the 2019-only TRIM form the printer brackets]
+        const pairs: [string, string, boolean][] = [
+          ...[...SCALARS, ...(on ? ON_ONLY.scalars : [])].map((text): [string, string, boolean] => {
+            const tree = grammar.expression.parse(text);
+            return [wrap("expr", text), wrap("expr", printer.expr(tree)), sideWordColumn(tree)];
+          }),
+          ...CONDITIONS.map((text): [string, string, boolean] => {
+            const tree = grammar.condition.parse(text);
+            return [wrap("cond", text), wrap("cond", printer.expr(tree)), sideWordColumn(tree)];
+          }),
+          ...[...STATEMENTS, ...(on ? ON_ONLY.statements : [])].map((text): [string, string, boolean] => {
+            const tree = grammar.statements.parse(text);
+            return [text, printer.statements(tree), sideWordColumn(tree)];
+          }),
         ];
         for (const [i, session] of sessions.entries()) {
           expect(await session.batch(`SET QUOTED_IDENTIFIER ${on ? "ON" : "OFF"}`)).toEqual([]);
-          for (const [source, printed] of pairs) {
+          for (const [source, printed, sideWord] of pairs) {
             compared++;
             const before = statusOf(await session.batch(source));
             const after = statusOf(await session.batch(printed));
             // A 2019-only TRIM characters column spelled as a side word (`TRIM(BOTH FROM a)`) prints
             // bracketed, which 2022 reads too: that source alone may be refused where its print is not.
-            const improved =
-              before.status === "rejected" && after.status === "accepted" && SIDE_WORD_COLUMN.test(source);
+            const improved = before.status === "rejected" && after.status === "accepted" && sideWord;
             if (!improved && JSON.stringify(before) !== JSON.stringify(after)) {
               failures.push(
                 `${servers[i]!.env} ${mode}: ${source} → ${JSON.stringify(before)}; printed ${printed} → ${JSON.stringify(after)}`,

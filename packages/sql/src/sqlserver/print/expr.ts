@@ -58,7 +58,11 @@ export const dataType = (t: DataType): string => {
 
 // --- expressions ---
 
-/** One-part names to print bracketed whatever they spell: set where a bare one would read as a keyword. */
+/**
+ * One-part names to print bracketed whatever they spell, while a TRIM prints
+ * the argument they start (where a bare one would read as its side word);
+ * cleared as soon as that print returns, so a tree prints the same anywhere else.
+ */
 const BRACKETED = new WeakSet<Expr>();
 
 /** The name a node's text starts with, if it starts with a one-part name. */
@@ -220,16 +224,21 @@ export const print = (e: Expr): Doc => {
       // A column spelled LEADING, TRAILING or BOTH, first in TRIM's argument, would read as the side.
       const first = e.chars ?? e.from;
       const lead = leftmostName(first);
-      if (lead !== undefined && /^(leading|trailing|both)$/i.test(lead.parts[0]!)) BRACKETED.add(lead);
-      return [
-        "TRIM",
-        parens(
-          group([
-            e.side !== undefined ? `${kw(e.side)} ` : "",
-            e.chars !== undefined ? [print(e.chars), " FROM ", print(e.from)] : print(e.from),
-          ]),
-        ),
-      ];
+      const marked = lead !== undefined && /^(leading|trailing|both)$/i.test(lead.parts[0]!) && !BRACKETED.has(lead);
+      if (marked) BRACKETED.add(lead);
+      try {
+        return [
+          "TRIM",
+          parens(
+            group([
+              e.side !== undefined ? `${kw(e.side)} ` : "",
+              e.chars !== undefined ? [print(e.chars), " FROM ", print(e.from)] : print(e.from),
+            ]),
+          ),
+        ];
+      } finally {
+        if (marked) BRACKETED.delete(lead);
+      }
     }
     default: {
       const unknown: never = e;
