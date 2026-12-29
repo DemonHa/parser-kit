@@ -1348,30 +1348,30 @@ internals and grammar-authoring gotchas.
     commands, `!!`; probed with `-x -X`, which disables none of them). The
     splitter refuses both and ends the script there: sqlcmd does so at a
     near-miss GO line, but runs its own commands (`exit` ends the script,
-    `reset` drops the batch and goes on), which this package doesn't
-    support (sqlcmd extensions are out of v1). `ScriptStream` is the token stream every
-    statement root reads (`grammar.ts`'s `statement` and `statements` roots
-    as one batch, `script` batch by batch): each batch lexed alone with its
-    QUOTED_IDENTIFIER setting's tool lexer, positions shifted into the
-    script's coordinates (`LineTable`), then `parseTokens` (lexer.ts:
-    comments dropped and reported, names folded); end of input at each batch
-    end, so every scan and recovery stops there, until the script root moves
-    it on (`activeStream`, a slot `withScript` scopes to one parse), reading
-    the GO line (its `--` comment reported to `collectComments`). A SET that
-    turns QUOTED_IDENTIFIER (or ANSI_DEFAULTS, which sets it) ON or OFF calls
+    `reset` drops the batch and goes on), which this package doesn't support
+    (sqlcmd extensions are out of v1). `ScriptStream` is the token stream
+    every statement root reads (`grammar.ts`'s `statement` and `statements`
+    roots as one batch, `script` batch by batch): each batch lexed alone with
+    its QUOTED_IDENTIFIER setting's tool lexer, positions shifted into the
+    script's coordinates (`LineTable`), then `parseTokens` (lexer.ts: comments
+    dropped and reported, names folded); end of input at each batch end, so
+    every scan and recovery stops there, until the script root moves it on
+    (`activeStream`, a slot `withScript` scopes to one parse), reading the GO
+    line (its `--` comment reported to `collectComments`). A SET that turns
+    QUOTED_IDENTIFIER (or ANSI_DEFAULTS, which sets it) ON or OFF calls
     `switchQuotedIdentifier` with its last token, before anything peeks past
     it: the stream lexes the rest of the batch, and the later batches, with
     the other setting, whatever control flow surrounds the SET (inside a
-    module body the servers don't switch; T6b's bodies mustn't call it).
-    Text already read past the SET (only after an error in the batch: an
-    unclosed `(` makes a scan read on) can't be read again, so then the SET
-    is an error and the switch starts at the next batch. Each token's stream
-    and batch are in a WeakMap (`batchOf`), so nothing reaches a finished
-    parse's stream; select.ts's `afterMatch` resets its match table when the
-    batch changes. A batch is `{ kind: "batch", statements, go: { count?,
-    span } | null, span }`; text after the last GO line with no statement in
-    it is no batch. Never parse a QUOTED_IDENTIFIER SET inside `tryParse` or
-    after peeking past it: the switch can't be rolled back.
+    module body the servers don't switch; T6b's bodies mustn't call it). Text
+    already read past the SET (only after an error in the batch: an unclosed
+    `(` makes a scan read on) can't be read again, so then the SET is an error
+    and the switch starts at the next batch. Each token's stream and batch are
+    in a WeakMap (`batchOf`), so nothing reaches a finished parse's stream;
+    select.ts's `afterMatch` resets its match table when the batch changes. A
+    batch is `{ kind: "batch", statements, go: { count?, span } | null, span
+    }`; text after the last GO line with no statement in it is no batch. Never
+    parse a QUOTED_IDENTIFIER SET inside `tryParse` or after peeking past it:
+    the switch can't be rolled back.
   - `objects.ts`: DROP TABLE | VIEW | PROC[EDURE] | FUNCTION | TRIGGER [IF
     EXISTS] name, … (a trigger list ON DATABASE | ALL SERVER) and DROP INDEX
     [IF EXISTS] `ix ON table [WITH (…)]` / legacy `table.ix` (T6a; T8 adds the
@@ -1454,54 +1454,53 @@ internals and grammar-authoring gotchas.
   `select-rows.ts` and `query-tail-rows.ts` rows split as the tables corpus
   is: `SELECT_STATEMENTS`, `SELECT_ON_ONLY`); `query-arbitraries.ts`
   (generated queries and views for R1, and with `runnable`, queries over the
-  oracle's fixture); `cross-mode.test.ts` (a tree printed once reads the
-  same under both QUOTED_IDENTIFIER settings, scripts included);
-  `script.test.ts` (the splitter, script trees, spans and recovery, the
-  QUOTED_IDENTIFIER switch, the script printer), `objects.test.ts` and
-  `procedural.test.ts` (DROP, SET and USE trees and messages),
-  `objects-print.test.ts` and `procedural-print.test.ts` (P1–P4 and the family
-  goldens `../stringify.sqlserver.{objects,procedural}.golden.sql`) with
+  oracle's fixture); `cross-mode.test.ts` (a tree printed once reads the same
+  under both QUOTED_IDENTIFIER settings, scripts included); `script.test.ts`
+  (the splitter, script trees, spans and recovery, the QUOTED_IDENTIFIER
+  switch, the script printer), `objects.test.ts` and `procedural.test.ts`
+  (DROP, SET and USE trees and messages), `objects-print.test.ts` and
+  `procedural-print.test.ts` (P1–P4 and the family goldens
+  `../stringify.sqlserver.{objects,procedural}.golden.sql`) with
   `script-corpus.ts` (printer cases, script cases, malformed sources, and the
   accepted DROP / SET / USE rows split by setting), and `format.test.ts`
   (`format`'s guarantees through `harness/format.ts` over every corpus,
   commented, at three layouts; a source holding a bare `go`, `exit`, `quit`,
-  `reset` or `ed` stays out of the commented corpus, since a comment before
-  it would start its line). `property.test.ts` adds R3 for every arbitrary
-  and R1–R3 for generated scripts. `../sqlserver-adapter.ts` gives the
-  runners an expression, a condition, a statements and a scripts adapter per
-  mode (the scripts adapter's `parse` / `diagnose` are `parseScript` /
-  `diagnoseScript`; every adapter's `format` is print/format.ts's); the
-  coverage battery measures through the scripts adapter.
-  And the server oracle. `oracle-corpus.ts` lists the rows. `sql` rows are
-  whole batches the parser doesn't read yet (the sentinels and
-  `lexer-rows.ts`'s lexer rows; a row that waits for a later slice is noted
-  `pending <slice>`), each with what this package's reading of T-SQL says SQL
-  Server 2022 answers (`v2019` where 2019 differs; one status, or one per
-  mode), the error numbers where they tell readings apart, and the lexer's
-  reading under each mode the row runs in (`DEFAULT`, `QUOTED_IDENTIFIER_OFF`,
-  asked in the listed order). `expression-rows.ts` and `table-rows.ts` hold
-  parsed rows: `expr` (sent as `SELECT <expr> AS v`), `cond` (sent as `SELECT
-  CASE WHEN <cond> THEN 1 ELSE 0 END AS v`) and `stmt` (sent as written), with
-  `declare` for the variables PARSEONLY needs declared. Their `expect` is what
-  the parser does, held to the servers by the union rule
-  (`acceptance.test.ts`'s `unionProblems`): it parses when either server
-  accepted, refuses when both rejected, and otherwise (an `invalid` answer,
-  none accepted) parses unless `parserCheck` says it makes the check; `only`
-  names the one server whose grammar takes the text, `errors` / `errors2019`
-  pin the numbers of a server that didn't accept, and `strict` / `lax` are the
-  escapes, one per direction (`lax` never on `stmt` rows). A row with an
-  `invalid` answer names the check in its note (`check: …`, after an optional
-  `<area>: `). `oracle.test.ts` sends each to SQL Server 2022 and 2019 as one
-  batch under `SET PARSEONLY ON` (`pnpm oracle:sqlserver`; the client is
-  `tedious`, in `oracle-session.ts`, which fails a request that ends without a
-  server error) and pins every error number in `acceptance.golden.json`: no
-  error is `accepted`, a syntax error (102, 103, 105, 113, 156, 193, 1038)
-  `rejected`, any other `invalid`, which needs a `check:` note. It also probes
-  `keyword-candidates.ts` (Microsoft's reserved, ODBC and future keywords) as
-  `SELECT 1 AS <word>` and pins the refused words in
-  `server-lists.golden.json`. Both goldens are written by the oracle only.
-  `acceptance.test.ts` holds the rows to them without a server (a row with no
-  golden entry fails, naming `pnpm oracle:sqlserver`), and
+  `reset` or `ed` stays out of the commented corpus, since a comment before it
+  would start its line). `property.test.ts` adds R3 for every arbitrary and
+  R1–R3 for generated scripts. `../sqlserver-adapter.ts` gives the runners an
+  expression, a condition, a statements and a scripts adapter per mode (the
+  scripts adapter's `parse` / `diagnose` are `parseScript` / `diagnoseScript`;
+  every adapter's `format` is print/format.ts's); the coverage battery
+  measures through the scripts adapter. And the server oracle.
+  `oracle-corpus.ts` lists the rows. `sql` rows are whole batches the parser
+  doesn't read yet (the sentinels and `lexer-rows.ts`'s lexer rows; a row that
+  waits for a later slice is noted `pending <slice>`), each with what this
+  package's reading of T-SQL says SQL Server 2022 answers (`v2019` where 2019
+  differs; one status, or one per mode), the error numbers where they tell
+  readings apart, and the lexer's reading under each mode the row runs in
+  (`DEFAULT`, `QUOTED_IDENTIFIER_OFF`, asked in the listed order).
+  `expression-rows.ts` and `table-rows.ts` hold parsed rows: `expr` (sent as
+  `SELECT <expr> AS v`), `cond` (sent as `SELECT CASE WHEN <cond> THEN 1 ELSE
+  0 END AS v`) and `stmt` (sent as written), with `declare` for the variables
+  PARSEONLY needs declared. Their `expect` is what the parser does, held to
+  the servers by the union rule (`acceptance.test.ts`'s `unionProblems`): it
+  parses when either server accepted, refuses when both rejected, and
+  otherwise (an `invalid` answer, none accepted) parses unless `parserCheck`
+  says it makes the check; `only` names the one server whose grammar takes the
+  text, `errors` / `errors2019` pin the numbers of a server that didn't
+  accept, and `strict` / `lax` are the escapes, one per direction (`lax` never
+  on `stmt` rows). A row with an `invalid` answer names the check in its note
+  (`check: …`, after an optional `<area>: `). `oracle.test.ts` sends each to
+  SQL Server 2022 and 2019 as one batch under `SET PARSEONLY ON` (`pnpm
+  oracle:sqlserver`; the client is `tedious`, in `oracle-session.ts`, which
+  fails a request that ends without a server error) and pins every error
+  number in `acceptance.golden.json`: no error is `accepted`, a syntax error
+  (102, 103, 105, 113, 156, 193, 1038) `rejected`, any other `invalid`, which
+  needs a `check:` note. It also probes `keyword-candidates.ts` (Microsoft's
+  reserved, ODBC and future keywords) as `SELECT 1 AS <word>` and pins the
+  refused words in `server-lists.golden.json`. Both goldens are written by the
+  oracle only. `acceptance.test.ts` holds the rows to them without a server (a
+  row with no golden entry fails, naming `pnpm oracle:sqlserver`), and
   `oracle-runner.test.ts` holds `scripts/sqlserver-oracle.mjs`'s regenerate
   check and its licence gate (`SQLSERVER_ORACLE_ACCEPT_EULA=1`). The oracle's
   evaluation test checks the printer against the servers on two more sessions
@@ -1533,23 +1532,23 @@ internals and grammar-authoring gotchas.
   session: OFFSETS, FIPS_FLAGGER, PARSEONLY and its kin, sqlcmd's command
   lines); `// server-check` marks a form stated without a server answer.
   `script` rows (T6a, `script-rows.ts`) are whole scripts sent through each
-  image's own sqlcmd (`oracle-sqlcmd.ts`: `docker exec -i` into the
-  container named in `scripts/sqlserver-oracle.json`, or a sqlcmd 18 on this
-  machine named by `SQLSERVER_ORACLE_SQLCMD` for servers you started
-  yourself; `-C -I -x -X -e`, the script on stdin after `SET PARSEONLY ON` /
-  `GO`, the password through the environment), so sqlcmd splits them: the
-  runner finds this package's batches, in order, in sqlcmd's echo (each
-  batch's text, then a line break), reads each batch's `Msg` (or `HResult
-  0x…`) numbers, and the line sqlcmd refuses; a different split fails the
-  row. `batches` holds what the parser does with each batch sqlcmd sends (an
-  empty one isn't sent), held per batch by the union rule; `clientError` the
-  refused line. With neither the containers nor `SQLSERVER_ORACLE_SQLCMD`,
-  the record test fails rather than write a golden without the script
-  entries. A row may not change the session (`sessionChange`): no PARSEONLY,
-  NOEXEC, FMTONLY, SHOWPLAN_*, FIPS_FLAGGER or OFFSETS in any row,
-  QUOTED_IDENTIFIER and ANSI_DEFAULTS only in script rows, no USE of a
-  database but master, and in script rows no sqlcmd command line and no GO
-  count above 2 (sqlcmd sends a batch that many times). The catalog-snapshot test creates every table row the parser reads
+  image's own sqlcmd (`oracle-sqlcmd.ts`: `docker exec -i` into the container
+  named in `scripts/sqlserver-oracle.json`, or a sqlcmd 18 on this machine
+  named by `SQLSERVER_ORACLE_SQLCMD` for servers you started yourself; `-C -I
+  -x -X -e`, the script on stdin after `SET PARSEONLY ON` / `GO`, the password
+  through the environment), so sqlcmd splits them: the runner finds this
+  package's batches, in order, in sqlcmd's echo (each batch's text, then a
+  line break), reads each batch's `Msg` (or `HResult 0x…`) numbers, and the
+  line sqlcmd refuses; a different split fails the row. `batches` holds what
+  the parser does with each batch sqlcmd sends (an empty one isn't sent), held
+  per batch by the union rule; `clientError` the refused line. With neither
+  the containers nor `SQLSERVER_ORACLE_SQLCMD`, the record test fails rather
+  than write a golden without the script entries. A row may not change the
+  session (`sessionChange`): no PARSEONLY, NOEXEC, FMTONLY, SHOWPLAN_*,
+  FIPS_FLAGGER or OFFSETS in any row, QUOTED_IDENTIFIER and ANSI_DEFAULTS only
+  in script rows, no USE of a database but master, and in script rows no
+  sqlcmd command line and no GO count above 2 (sqlcmd sends a batch that many
+  times). The catalog-snapshot test creates every table row the parser reads
   and a server accepts (under each of its modes) from the row and from its
   printed form, after the row's `setup:` batches (`{db}` and `{path}`
   substituted; never sent under PARSEONLY, so not part of the golden's key:
