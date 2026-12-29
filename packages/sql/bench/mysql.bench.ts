@@ -3,6 +3,7 @@ import { Parser } from "node-sql-parser";
 import { bench, describe } from "vitest";
 import { mysql } from "../src/mysql/index";
 import type { Stmt } from "../src/mysql/parser";
+import { dumpStatements } from "../test/mysql/dump-statements";
 import { MYSQL_BATTERY } from "../test/mysql-coverage";
 
 // The MySQL dialect (`@parser-kit/sql/mysql`) against node-sql-parser in its
@@ -30,15 +31,9 @@ const AREAS = [...new Set(SHARED.map((row) => row.area))];
 
 // The dump's statements, cut from the file by our spans (a script's text, its
 // versioned comments included); only those node-sql-parser also parses.
-const dumpText = readFileSync(new URL("../test/mysql/dumps/tables-84.sql", import.meta.url), "utf8");
-const rows = dumpText.split("\n");
-const offset = (p: { row: number; col: number }) =>
-  rows.slice(0, p.row - 1).reduce((n, line) => n + line.length + 1, 0) + p.col - 1;
-const DUMP = mysql
-  .parseScript(dumpText)
-  .filter((item): item is Stmt => item.kind !== "clientCommand")
-  .map((stmt) => dumpText.slice(offset(stmt.span.start), offset(stmt.span.end)))
-  .filter(nodeParses);
+const DUMP = dumpStatements(readFileSync(new URL("../test/mysql/dumps/tables-84.sql", import.meta.url), "utf8")).filter(
+  nodeParses,
+);
 
 for (const area of AREAS) {
   const sqls = SHARED.filter((row) => row.area === area).map((row) => row.sql);

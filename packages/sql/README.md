@@ -393,7 +393,7 @@ The package lives at [`packages/sql`](https://github.com/DemonHa/parser-kit/tree
 | `src/shared/` | Dialect-neutral pieces the dialects build on: comment collection, grammar helpers, the printer's family registry and `NotPrintableError` |
 | `src/postgres/print/` | The printer, AST back to SQL, one module per statement family, and the formatter (`format.ts`). Public only through `postgres.stringify`, `postgres.stringifyScript` and `postgres.format` |
 | `test/postgres.test.ts` | Unit tests, one `describe` per feature |
-| `test/entry.test.ts` | Pins the three entries' exports and the `postgres` objects' shapes |
+| `test/entry.test.ts` | Pins the five entries' exports (the root, `/postgres`, `/postgres/parser`, `/mysql`, `/mysql/parser`) and the `postgres` and `mysql` objects' shapes |
 | `test/psql-split.ts` | A test helper that splits a dump file into statements the way psql does |
 | `test/corpus.ts` | The statements the benchmark measures and the parity golden pins |
 | `test/harness/` + `test/harness.test.ts` + `test/postgres-adapter.ts` | The test runners every dialect uses (round trips, `format`'s check, property runs, parity, coverage), each taking a dialect adapter and returning its result (failures, a golden's text, or a coverage report); PostgreSQL's adapter; and a test that breaks one behaviour per runner to prove it reports it |
@@ -820,21 +820,21 @@ The bulk `INSERT` is the closest workload. Nearly all of that input is literals 
 
 ### MySQL (`mysql.bench.ts`)
 
-`mysql.parse` against node-sql-parser 5.1.0 in MySQL mode, on the coverage battery's statements both accept (by area) and the statements of 8.4's mysqldump of the tables schema both accept; and `mysql.stringify` against `sqlify`, each printing its own parser's AST. One run, recorded on the machine below:
+`mysql.parse` against node-sql-parser 5.1.0 in MySQL mode, on the coverage battery's statements both accept (by area) and the statements of 8.4's mysqldump of the tables schema both accept; and `mysql.stringify` against `sqlify`, each printing its own parser's AST. Two runs on the machine below (the mysqldump group, one); the committed baseline is the second:
 
 | Group | @parser-kit/sql ops/s | node-sql-parser ops/s | Relative |
 |---|---:|---:|---|
-| queries | 867 | 305 | 2.8× faster |
-| dml | 1,203 | 441 | 2.7× faster |
-| tables and indexes | 747 | 347 | 2.2× faster |
-| session | 5,914 | 2,345 | 2.5× faster |
-| ddl | 888 | 561 | 1.6× faster |
-| accounts | 10,387 | 4,988 | 2.1× faster |
-| mysqldump statements | 1,333 | 636 | 2.1× faster |
-| stringify (compact) vs sqlify | 1,464 | 1,858 | 1.3× slower |
-| stringify (width 80) vs sqlify | 1,293 | 1,858 | 1.4× slower |
+| queries | 620–867 | 238–305 | 2.6–2.8× faster |
+| dml | 1,203–1,229 | 403–441 | 2.7–3.1× faster |
+| tables and indexes | 631–747 | 300–347 | 2.1–2.2× faster |
+| session | 4,645–5,914 | 1,905–2,345 | 2.4–2.5× faster |
+| ddl | 888–1,100 | 454–561 | 1.6–2.4× faster |
+| accounts | 5,923–10,387 | 3,249–4,988 | 1.8–2.1× faster |
+| mysqldump statements | 232 | 156 | 1.5× faster |
+| stringify (compact) vs sqlify | 1,201–1,464 | 1,091–1,858 | 1.3× slower to 1.1× faster |
+| stringify (width 80) vs sqlify | 810–1,293 | 1,091–1,858 | 1.4–1.5× slower |
 
-`sqlify` prints faster: it writes one line from its own AST, while `stringify` lays out a document for the width, and backticks and checks every name.
+Printing is about level with `sqlify`, which writes one line from its own AST, while `stringify` lays out a document for the width and backticks and checks every name.
 
 ### Methodology
 
@@ -856,7 +856,7 @@ pnpm bench:save                                                          # re-re
 pnpm bench:merge packages/sql/bench/mysql.bench.ts                       # re-record one file's entries only
 ```
 
-The committed `bench-baseline.json` covers every bench file: the per-construct corpus, the large files, the pagila dump, the workloads and printing (`stringify.bench.ts`), MySQL (`mysql.bench.ts`, merged in on its own with `pnpm bench:merge`, so the other files' numbers stayed as recorded), as well as the dbml benches and core's renderer. It is the second of the three runs behind the tables above, so `bench:compare` shows a delta for every group. Group names carry no counts or measured sizes, so a corpus change keeps their rows. Benchmarks don't run in CI.
+The committed `bench-baseline.json` covers every bench file: the per-construct corpus, the large files, the pagila dump, the workloads and printing (`stringify.bench.ts`), MySQL (`mysql.bench.ts`, merged in on its own with `pnpm bench:merge`, so the other files' numbers stayed as recorded), as well as the dbml benches and core's renderer. Its PostgreSQL, dbml and core entries are the second of the three runs behind the PostgreSQL tables above, and its MySQL entry is the one run behind the MySQL table, so `bench:compare` shows a delta for every group. Group names carry no counts or measured sizes, so a corpus change keeps their rows. Benchmarks don't run in CI.
 
 ## Using with AI coding agents
 

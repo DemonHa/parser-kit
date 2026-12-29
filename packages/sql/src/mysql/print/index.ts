@@ -506,6 +506,9 @@ const buildPrinter = (modes: readonly MysqlMode[]): MysqlPrinter => {
   const families = [tables.family, queries.family, dml.family, session.family, ddl.family, accounts.family] as const;
   const noSharedKinds: Shared<typeof families> extends never ? true : false = true;
   void noSharedKinds;
+  // `stringify` tells a statement from an expression by kind, so no kind may be both.
+  const disjointKinds: [Extract<Expr["kind"], Stmt["kind"]>] extends [never] ? true : false = true;
+  void disjointKinds;
   const handlers = {
     ...handlersOf(tables.family),
     ...handlersOf(queries.family),

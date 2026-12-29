@@ -37,7 +37,7 @@ describe("MysqlPrinter.stringify", () => {
     expect(printer.stringify(e)).toBe("`a` + 1 * 2");
   });
 
-  it("tells every statement kind of the corpora from an expression", () => {
+  it("prints a subquery expression as an expression and a query as a statement", () => {
     // A subquery expression holds a query, but is an expression itself.
     const e = grammar.expression.parse("(select 1)");
     expect(e.kind).toBe("subquery");
