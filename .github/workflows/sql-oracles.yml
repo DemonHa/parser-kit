@@ -63,8 +63,7 @@ on:
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
   push:
-    # TEMPORARY: ci/sql-oracles, for the PR's filter evidence; removed before the PR opens.
-    branches: ["main", "ci/sql-oracles"]
+    branches: ["main"]
     paths:
       - "packages/sql/**"
       - "packages/core/src/**"
