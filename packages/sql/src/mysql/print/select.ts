@@ -45,6 +45,8 @@ export interface QueryPrintBase {
   expr: (e: Expr) => Doc;
   /** A string literal for the target mode. */
   str: (value: string) => string;
+  /** Whether an expression's printed text ends in a quote: a string alias written after it would join it. */
+  endsInString: (e: Expr) => boolean;
   /** A name, backticked. */
   name: (name: string) => string;
   /** A character-set or collation name. */
@@ -257,7 +259,9 @@ export const queriesFamily = (base: QueryPrintBase) => {
   const item = (i: SelectItem): Doc => {
     if (i.alias === undefined) return expr(i.expr);
     const aliasName = i.alias.string ? str(i.alias.name) : name(i.alias.name);
-    return [expr(i.expr), i.alias.as ? " AS " : " ", aliasName];
+    // MySQL joins adjacent strings: `('x') 'y'` keeps its parentheses, or `'y'` would join `'x'`.
+    const joins = i.alias.string && !i.alias.as && base.endsInString(i.expr);
+    return [joins ? parens(expr(i.expr)) : expr(i.expr), i.alias.as ? " AS " : " ", aliasName];
   };
 
   /** A clause: its keyword, then its body indented when it breaks. */

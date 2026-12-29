@@ -58432,5 +58432,100 @@
         "status": "rejected"
       }
     }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT ('x') 'y'",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT (?) ?"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT (?) ?"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT (a LIKE 'x') 'y' FROM t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ( `a` LIKE ? ) ? FROM `t`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ( `a` LIKE ? ) ? FROM `t`"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT (N'x') 'y'",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT (?) ?"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT (?) ?"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT (a = 'x') 'y' FROM t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ( `a` = ? ) ? FROM `t`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ( `a` = ? ) ? FROM `t`"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT (a LIKE 'x' ESCAPE '!') 'y' FROM t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ( `a` LIKE ? ESCAPE ? ) ? FROM `t`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ( `a` LIKE ? ESCAPE ? ) ? FROM `t`"
+      }
+    }
   }
 ]

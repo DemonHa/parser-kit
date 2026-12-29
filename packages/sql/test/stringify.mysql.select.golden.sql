@@ -1705,6 +1705,21 @@ SELECT 1 FROM (SELECT 1 `a`) QUALIFY `a` + 1;
 -- SELECT 1 FROM (SELECT 1 a) qualify (b) IS NULL
 SELECT 1 FROM (SELECT 1 `a`) QUALIFY `b` IS NULL;
 
+-- SELECT ('x') 'y'
+SELECT ('x') 'y';
+
+-- SELECT (a LIKE 'x') 'y' FROM t
+SELECT (`a` LIKE 'x') 'y' FROM `t`;
+
+-- SELECT (N'x') 'y'
+SELECT (N'x') 'y';
+
+-- SELECT (a = 'x') 'y' FROM t
+SELECT (`a` = 'x') 'y' FROM `t`;
+
+-- SELECT (a LIKE 'x' ESCAPE '!') 'y' FROM t
+SELECT (`a` LIKE 'x' ESCAPE '!') 'y' FROM `t`;
+
 -- SELECT `users`.`id`, `users`.`email`, COUNT(`orders`.`id`) AS `order_count`, SUM(`orders`.`total`) AS `spent` FROM `users` LEFT JOIN `orders` ON `orders`.`user_id` = `users`.`id` AND `orders`.`status` <> 'cancelled' WHERE `users`.`created_at` >= '2024-01-01' GROUP BY `users`.`id`, `users`.`email` HAVING COUNT(`orders`.`id`) > 2 ORDER BY `spent` DESC LIMIT 20 OFFSET 40
 SELECT
   `users`.`id`,

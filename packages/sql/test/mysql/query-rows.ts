@@ -1074,4 +1074,11 @@ export const QUERY_ROWS: StmtRow[] = [
     "check: QUALIFY IS NULL after a derived table without an alias (1248)",
   ),
   no("SELECT 1 FROM t GROUP BY ROLLUP (b), c", "clauses: ROLLUP() then another item"),
+
+  // --- a string alias without AS after a string ---
+  ok("SELECT ('x') 'y'", "items: a string alias after a parenthesised string"),
+  ok("SELECT (a LIKE 'x') 'y' FROM t", "items: a string alias after a parenthesised LIKE"),
+  ok("SELECT (N'x') 'y'", "items: a string alias after a parenthesised national string"),
+  ok("SELECT (a = 'x') 'y' FROM t", "items: a string alias after a parenthesised comparison"),
+  ok("SELECT (a LIKE 'x' ESCAPE '!') 'y' FROM t", "items: a string alias after a parenthesised ESCAPE"),
 ];

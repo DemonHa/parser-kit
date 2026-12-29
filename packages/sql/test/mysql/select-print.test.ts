@@ -161,6 +161,18 @@ describe("the MySQL query printer, default mode", () => {
     );
   });
 
+  it("keeps a string alias without AS apart from an item that ends in a string", () => {
+    // MySQL joins adjacent strings, so `'x' 'y'` would be one item, 'xy'.
+    const print = (text: string) => createMysqlPrinter().stmt(createMysqlGrammar().statement.parse(text));
+    // oracle: items: a string alias after a parenthesised string
+    expect(print("SELECT ('x') 'y'")).toBe("SELECT ('x') 'y'");
+    // oracle: items: a string alias after a parenthesised LIKE
+    expect(print("SELECT (a LIKE 'x') 'y' FROM t")).toBe("SELECT (`a` LIKE 'x') 'y' FROM `t`");
+    expect(print("SELECT (- 'x') 'y'")).toBe("SELECT (-'x') 'y'");
+    expect(print("SELECT a 'y' FROM t")).toBe("SELECT `a` 'y' FROM `t`");
+    expect(print("SELECT 'x' AS 'y'")).toBe("SELECT 'x' AS 'y'");
+  });
+
   it("prints export options and JSON_TABLE's literals as written", () => {
     const print = (text: string) => createMysqlPrinter().stmt(createMysqlGrammar().statement.parse(text));
     expect(print("SELECT 1 INTO OUTFILE 'f' FIELDS TERMINATED BY 0x2c LINES TERMINATED BY x'0d0a'")).toBe(

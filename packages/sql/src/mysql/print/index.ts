@@ -423,6 +423,7 @@ const buildPrinter = (modes: readonly MysqlMode[]): MysqlPrinter => {
   const queries = queriesFamily({
     expr: print,
     str,
+    endsInString: (e) => layoutFor(undefined)(print(e)).endsWith("'"),
     name: quoteName,
     charset: (name) => charsetName(name, str),
     dataType: tables.dataType,
