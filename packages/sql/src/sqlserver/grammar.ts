@@ -268,8 +268,10 @@ export type SelectStmt = Select;
  * CREATE / ALTER VIEW (T5a, select.ts), DROP (T6, objects.ts), SET and USE
  * (T6, procedural.ts), (T6b) procedures, functions and triggers with
  * opaque bodies and ENABLE / DISABLE TRIGGER (modules.ts), and IF,
- * BEGIN…END, DECLARE, EXEC and PRINT (procedural.ts), and INSERT, UPDATE,
- * DELETE, MERGE and TRUNCATE TABLE (T7, dml.ts).
+ * BEGIN…END, DECLARE, EXEC and PRINT (procedural.ts), T8's schemas,
+ * types, sequences, synonyms, databases, users, roles, logins and GRANT /
+ * DENY / REVOKE (objects.ts), and INSERT, UPDATE, DELETE, MERGE and TRUNCATE
+ * TABLE (T7, dml.ts).
  */
 export type Stmt = Query | TableStmt | ViewStmt | ObjectStmt | ProceduralStmt | ModuleStmt | EnableTrigger | DmlStmt;
 
@@ -296,6 +298,9 @@ export const STATEMENT_START: ReadonlySet<string> = new Set([
   "exec",
   "execute",
   "print",
+  "grant",
+  "deny",
+  "revoke",
   "insert",
   "update",
   "delete",
@@ -1793,9 +1798,12 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
       isWord(ctx.peekAhead(2), "alter") &&
       isWord(ctx.peekAhead(3), "view"));
 
+  /** Whether CREATE SCHEMA starts at the cursor. */
+  const schemaAhead = (ctx: Ctx): boolean => isWord(ctx.peek(), "create") && isWord(ctx.peekAhead(1), "schema");
+
   // --- table statements (tables.ts) ---
 
-  const objects = objectRules();
+  const objects = objectRules({ dataType, view: (ctx) => queries.view(ctx) });
 
   const dml = dmlRules({
     expression,
@@ -1859,6 +1867,11 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     }
     if (isWord(tok, "select") || isPunc(tok, "(")) return queries.statementQuery(ctx);
     const module = moduleAhead(ctx);
+    if (nested && schemaAhead(ctx)) {
+      // 156 on the servers: CREATE SCHEMA is a batch's only statement, never inside IF or BEGIN…END.
+      const at = tok!.position;
+      return ctx.croak("CREATE SCHEMA can't stand inside IF or BEGIN…END", at.start, at.end);
+    }
     if (nested && (module !== undefined || viewAhead(ctx))) {
       // Its head words are read first, so recovery resumes after them, where the servers read on.
       const at = tok!.position;
@@ -1872,6 +1885,8 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     }
     if (module !== undefined) return modules.module(ctx);
     if (viewAhead(ctx)) return queries.view(ctx);
+    if (isWord(tok, "create", "alter") && objects.owns(ctx)) return objects.createOrAlter(ctx, tables);
+    if (isWord(tok, "grant", "deny", "revoke")) return objects.permission(ctx);
     if (isWord(tok, "create")) return tables.create(ctx);
     if (isWord(tok, "alter")) return tables.alter(ctx);
     if (isWord(tok, "drop")) return objects.drop(ctx, tables);
@@ -1976,6 +1991,8 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
       }
       // Error 111 on the servers (a check, made here): a view is first in its batch.
       if (viewAhead(ctx)) ctx.croak("CREATE VIEW and ALTER VIEW must be the first statement in their batch");
+      // Error 111 on the servers (a check, made here): CREATE SCHEMA is first in its batch.
+      if (schemaAhead(ctx)) ctx.croak("CREATE SCHEMA must be the first statement in its batch");
       // The same for a procedure, function or trigger; its body isn't read as statements.
       const module = moduleAhead(ctx);
       if (module !== undefined && !state.nested) {
@@ -1987,10 +2004,16 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     const value = statementAt(ctx, state.nested === true);
     state.count++;
     state.semicolon = false;
-    if (value.kind === "createView" || value.kind === "alterView") {
-      // 156 on the servers: nothing follows a view in its batch, not even after `;`.
+    if (value.kind === "createView" || value.kind === "alterView" || value.kind === "createSchema") {
+      // 156 on the servers: nothing follows a view or a schema in its batch, not even after `;`.
       while (eatPunc(ctx, ";")) state.semicolon = true;
-      if (!ctx.eof()) ctx.croak("CREATE VIEW and ALTER VIEW must be the only statement in their batch");
+      if (!ctx.eof()) {
+        ctx.croak(
+          value.kind === "createSchema"
+            ? "CREATE SCHEMA must be the only statement in its batch"
+            : "CREATE VIEW and ALTER VIEW must be the only statement in their batch",
+        );
+      }
       return value;
     }
     if (eatPunc(ctx, ";")) state.semicolon = true;

@@ -54,22 +54,24 @@ const crossFailures = (root: Root, sources: readonly string[], from: readonly st
 };
 
 describe("SQL Server printing, read under the other QUOTED_IDENTIFIER setting", () => {
+  // One test per corpus, so no single test runs long on a busy runner (vitest's 5 s default).
   for (const from of MODES) {
     const on = from.length === 0;
-    it(`reads every round-trip source of ${on ? "the default mode" : "QUOTED_IDENTIFIER OFF"} the same in both`, () => {
-      expect([
-        ...crossFailures("expression", [...SCALARS, ...(on ? ON_ONLY.scalars : [])], from),
-        ...crossFailures("condition", CONDITIONS, from),
-        ...crossFailures("statements", [...STATEMENTS, ...(on ? ON_ONLY.statements : [])], from),
-        ...crossFailures("statements", [...TABLE_STATEMENTS, ...(on ? TABLES_ON_ONLY : [])], from),
-        ...crossFailures("statements", [...SELECT_STATEMENTS, ...(on ? SELECT_ON_ONLY : [])], from),
-        ...crossFailures("statements", [...OBJECT_STATEMENTS, ...(on ? OBJECTS_ON_ONLY : [])], from),
-        ...crossFailures("statements", [...PROCEDURAL_STATEMENTS, ...(on ? PROCEDURAL_ON_ONLY : [])], from),
-        // Modules whose bodies hold no `"` (MODULE_ON_ONLY's do: a body means what its source's setting says).
-        ...crossFailures("statements", MODULE_STATEMENTS, from),
-        ...crossFailures("statements", [...DML_STATEMENTS, ...(on ? DML_ON_ONLY : [])], from),
-        ...crossFailures(
-          "script",
+    const corpora: [string, Root, () => readonly string[]][] = [
+      ["scalars", "expression", () => [...SCALARS, ...(on ? ON_ONLY.scalars : [])]],
+      ["conditions", "condition", () => CONDITIONS],
+      ["expression statements", "statements", () => [...STATEMENTS, ...(on ? ON_ONLY.statements : [])]],
+      ["table statements", "statements", () => [...TABLE_STATEMENTS, ...(on ? TABLES_ON_ONLY : [])]],
+      ["queries and views", "statements", () => [...SELECT_STATEMENTS, ...(on ? SELECT_ON_ONLY : [])]],
+      ["object statements", "statements", () => [...OBJECT_STATEMENTS, ...(on ? OBJECTS_ON_ONLY : [])]],
+      ["SET and USE", "statements", () => [...PROCEDURAL_STATEMENTS, ...(on ? PROCEDURAL_ON_ONLY : [])]],
+      // Modules whose bodies hold no `"` (MODULE_ON_ONLY's do: a body means what its source's setting says).
+      ["modules", "statements", () => MODULE_STATEMENTS],
+      ["DML", "statements", () => [...DML_STATEMENTS, ...(on ? DML_ON_ONLY : [])]],
+      [
+        "scripts",
+        "script",
+        () =>
           SCRIPT_CASES.filter((text) => {
             try {
               createSqlserverGrammar(from).script.parse(text);
@@ -78,10 +80,13 @@ describe("SQL Server printing, read under the other QUOTED_IDENTIFIER setting", 
               return false;
             }
           }),
-          from,
-        ),
-      ]).toEqual([]);
-    });
+      ],
+    ];
+    for (const [name, root, sources] of corpora) {
+      it(`reads every round-trip source of ${on ? "the default mode" : "QUOTED_IDENTIFIER OFF"} the same in both: ${name}`, () => {
+        expect(crossFailures(root, sources(), from)).toEqual([]);
+      });
+    }
   }
 
   it("reads generated trees the same in both", () => {

@@ -1,0 +1,248 @@
+// SQL Server permissions, as both servers read them in GRANT, DENY and REVOKE
+// (T8): each permission and the securable classes it takes, checked by the
+// servers while parsing (an unknown permission, or one its class doesn't take,
+// is 102). Swept on SQL Server 2022 and 2019 over every permission
+// sys.fn_builtin_permissions lists, against every class, with no ON and with
+// a bare ON name; the parser takes the union of the two servers (2022 adds
+// some). The generated rows in test/sqlserver/permission-rows.ts hold this
+// table to the servers' answers. Unexported until the dialect ships.
+//
+// - A bare `ON name` takes the OBJECT class's permissions.
+// - DATABASE SCOPED CREDENTIAL's and SERVER's classes take what they list;
+//   CREDENTIAL:: is no class the servers' grammar reads (102).
+// - `ALL [PRIVILEGES]` stands alone and takes every class.
+
+/** The securable classes `class::name` names, upper case, one word per space. */
+export const CLASSES: readonly string[] = [
+  "APPLICATION ROLE",
+  "ASSEMBLY",
+  "ASYMMETRIC KEY",
+  "AVAILABILITY GROUP",
+  "CERTIFICATE",
+  "CONTRACT",
+  "DATABASE",
+  "DATABASE SCOPED CREDENTIAL",
+  "ENDPOINT",
+  "EXTERNAL LANGUAGE",
+  "FULLTEXT CATALOG",
+  "FULLTEXT STOPLIST",
+  "LOGIN",
+  "MESSAGE TYPE",
+  "OBJECT",
+  "REMOTE SERVICE BINDING",
+  "ROLE",
+  "ROUTE",
+  "SCHEMA",
+  "SEARCH PROPERTY LIST",
+  "SERVER",
+  "SERVER ROLE",
+  "SERVICE",
+  "SYMMETRIC KEY",
+  "TYPE",
+  "USER",
+  "XML SCHEMA COLLECTION",
+];
+
+/**
+ * Each permission, then `:`, then `-` when it stands with no ON, then a letter
+ * per class it takes (CLASSES' index: a = 0 … z = 25, 0 = 26).
+ */
+const TABLE = `
+ADMINISTER BULK OPERATIONS:-u
+ADMINISTER DATABASE BULK OPERATIONS:-g
+ALTER ANY APPLICATION ROLE:-g
+ALTER ANY ASSEMBLY:-g
+ALTER ANY ASYMMETRIC KEY:-g
+ALTER ANY AVAILABILITY GROUP:-u
+ALTER ANY CERTIFICATE:-g
+ALTER ANY COLUMN ENCRYPTION KEY:-g
+ALTER ANY COLUMN MASTER KEY:-g
+ALTER ANY CONNECTION:-u
+ALTER ANY CONTRACT:-g
+ALTER ANY CREDENTIAL:-u
+ALTER ANY DATABASE AUDIT:-g
+ALTER ANY DATABASE DDL TRIGGER:-g
+ALTER ANY DATABASE EVENT NOTIFICATION:-g
+ALTER ANY DATABASE EVENT SESSION ADD EVENT:-g
+ALTER ANY DATABASE EVENT SESSION ADD TARGET:-g
+ALTER ANY DATABASE EVENT SESSION DISABLE:-g
+ALTER ANY DATABASE EVENT SESSION DROP EVENT:-g
+ALTER ANY DATABASE EVENT SESSION DROP TARGET:-g
+ALTER ANY DATABASE EVENT SESSION ENABLE:-g
+ALTER ANY DATABASE EVENT SESSION OPTION:-g
+ALTER ANY DATABASE EVENT SESSION:-g
+ALTER ANY DATABASE SCOPED CONFIGURATION:-g
+ALTER ANY DATABASE:-u
+ALTER ANY DATASPACE:-g
+ALTER ANY ENDPOINT:-u
+ALTER ANY EVENT NOTIFICATION:-u
+ALTER ANY EVENT SESSION ADD EVENT:-u
+ALTER ANY EVENT SESSION ADD TARGET:-u
+ALTER ANY EVENT SESSION DISABLE:-u
+ALTER ANY EVENT SESSION DROP EVENT:-u
+ALTER ANY EVENT SESSION DROP TARGET:-u
+ALTER ANY EVENT SESSION ENABLE:-u
+ALTER ANY EVENT SESSION OPTION:-u
+ALTER ANY EVENT SESSION:-u
+ALTER ANY EXTERNAL DATA SOURCE:-g
+ALTER ANY EXTERNAL FILE FORMAT:-g
+ALTER ANY EXTERNAL JOB:-g
+ALTER ANY EXTERNAL LANGUAGE:-g
+ALTER ANY EXTERNAL LIBRARY:-g
+ALTER ANY EXTERNAL STREAM:-g
+ALTER ANY FULLTEXT CATALOG:-g
+ALTER ANY LINKED SERVER:-u
+ALTER ANY LOGIN:-u
+ALTER ANY MASK:-g
+ALTER ANY MESSAGE TYPE:-g
+ALTER ANY REMOTE SERVICE BINDING:-g
+ALTER ANY ROLE:-g
+ALTER ANY ROUTE:-g
+ALTER ANY SCHEMA:-g
+ALTER ANY SECURITY POLICY:-g
+ALTER ANY SENSITIVITY CLASSIFICATION:-g
+ALTER ANY SERVER AUDIT:-u
+ALTER ANY SERVER ROLE:-u
+ALTER ANY SERVICE:-g
+ALTER ANY SYMMETRIC KEY:-g
+ALTER ANY USER:-g
+ALTER LEDGER CONFIGURATION:-g
+ALTER LEDGER:-g
+ALTER RESOURCES:-u
+ALTER SERVER STATE:-u
+ALTER SETTINGS:-u
+ALTER TRACE:-u
+ALTER:-abcdefghijklmnopqrstvwxz0
+AUTHENTICATE SERVER:-u
+AUTHENTICATE:-g
+BACKUP DATABASE:-g
+BACKUP LOG:-g
+CHECKPOINT:-g
+CONNECT ANY DATABASE:-u
+CONNECT REPLICATION:-g
+CONNECT SQL:-u
+CONNECT:-gi
+CONTROL SERVER:-u
+CONTROL:-abcdefghijklmnopqrstvwxyz0
+CREATE AGGREGATE:-g
+CREATE ANY DATABASE EVENT SESSION:-g
+CREATE ANY DATABASE:-u
+CREATE ANY EVENT SESSION:-u
+CREATE ASSEMBLY:-g
+CREATE ASYMMETRIC KEY:-g
+CREATE AVAILABILITY GROUP:-u
+CREATE CERTIFICATE:-g
+CREATE CONTRACT:-g
+CREATE DATABASE DDL EVENT NOTIFICATION:-g
+CREATE DATABASE:-g
+CREATE DDL EVENT NOTIFICATION:-u
+CREATE DEFAULT:-g
+CREATE ENDPOINT:-u
+CREATE EXTERNAL LANGUAGE:-g
+CREATE EXTERNAL LIBRARY:-g
+CREATE FULLTEXT CATALOG:-g
+CREATE FUNCTION:-g
+CREATE LOGIN:-u
+CREATE MESSAGE TYPE:-g
+CREATE PROCEDURE:-g
+CREATE QUEUE:-g
+CREATE REMOTE SERVICE BINDING:-g
+CREATE ROLE:-g
+CREATE ROUTE:-g
+CREATE RULE:-g
+CREATE SCHEMA:-g
+CREATE SEQUENCE:s
+CREATE SERVER ROLE:-u
+CREATE SERVICE:-g
+CREATE SYMMETRIC KEY:-g
+CREATE SYNONYM:-g
+CREATE TABLE:-g
+CREATE TRACE EVENT NOTIFICATION:-u
+CREATE TYPE:-g
+CREATE USER:-g
+CREATE VIEW:-g
+CREATE XML SCHEMA COLLECTION:-g
+DELETE:-gos
+DROP ANY DATABASE EVENT SESSION:-g
+DROP ANY EVENT SESSION:-u
+ENABLE LEDGER:-g
+EXECUTE ANY EXTERNAL ENDPOINT:-g
+EXECUTE ANY EXTERNAL SCRIPT:-g
+EXECUTE EXTERNAL SCRIPT:j
+EXECUTE:-gosy0
+EXTERNAL ACCESS ASSEMBLY:-u
+IMPERSONATE ANY LOGIN:-u
+IMPERSONATE:mz
+INSERT:-gos
+KILL DATABASE CONNECTION:-g
+RECEIVE:o
+REFERENCES:-bcefghjklnostxy0
+SELECT ALL USER SECURABLES:-gosu
+SELECT:-gos
+SEND:w
+SHOWPLAN:-g
+SHUTDOWN:-u
+SUBSCRIBE QUERY NOTIFICATIONS:-g
+TAKE OWNERSHIP:-bcdefghijklnopqrstvwxy0
+UNMASK:-gos
+UNSAFE ASSEMBLY:-u
+UPDATE:-gos
+VIEW ANY COLUMN ENCRYPTION KEY DEFINITION:-g
+VIEW ANY COLUMN MASTER KEY DEFINITION:-g
+VIEW ANY CRYPTOGRAPHICALLY SECURED DEFINITION:-u
+VIEW ANY DATABASE:-u
+VIEW ANY DEFINITION:-u
+VIEW ANY ERROR LOG:-u
+VIEW ANY PERFORMANCE DEFINITION:-u
+VIEW ANY SECURITY DEFINITION:-u
+VIEW ANY SENSITIVITY CLASSIFICATION:-g
+VIEW CHANGE TRACKING:os
+VIEW CRYPTOGRAPHICALLY SECURED DEFINITION:-g
+VIEW DATABASE PERFORMANCE STATE:-g
+VIEW DATABASE SECURITY AUDIT:-g
+VIEW DATABASE SECURITY STATE:-g
+VIEW DATABASE STATE:-g
+VIEW DEFINITION:-abcdefghijklmnopqrstvwxyz0
+VIEW LEDGER CONTENT:-g
+VIEW PERFORMANCE DEFINITION:-g
+VIEW SECURITY DEFINITION:-g
+VIEW SERVER PERFORMANCE STATE:-u
+VIEW SERVER SECURITY AUDIT:-u
+VIEW SERVER SECURITY STATE:-u
+VIEW SERVER STATE:-u
+`;
+
+const CODES = "abcdefghijklmnopqrstuvwxyz0";
+
+let decoded: Map<string, { noOn: boolean; classes: ReadonlySet<string> }> | undefined;
+const table = () => {
+  if (decoded === undefined) {
+    decoded = new Map();
+    for (const line of TABLE.trim().split("\n")) {
+      const [name, codes] = line.split(":") as [string, string];
+      decoded.set(name, {
+        noOn: codes.startsWith("-"),
+        classes: new Set([...codes.replace("-", "")].map((c) => CLASSES[CODES.indexOf(c)]!)),
+      });
+    }
+  }
+  return decoded;
+};
+
+/** Whether `name` (upper case, single spaces) is a permission the servers know, or ALL. */
+export const isPermission = (name: string): boolean => name === "ALL" || table().has(name);
+
+/**
+ * Whether the servers take `name` on `cls` (a class of CLASSES, `""` for a
+ * bare ON name, which is OBJECT's, or `null` for no ON).
+ */
+export const permissionTakes = (name: string, cls: string | null): boolean => {
+  if (name === "ALL") return true;
+  const entry = table().get(name);
+  if (entry === undefined) return false;
+  if (cls === null) return entry.noOn;
+  return entry.classes.has(cls === "" ? "OBJECT" : cls);
+};
+
+/** Every permission name, for the generated oracle rows. */
+export const permissionNames = (): string[] => [...table().keys()];

@@ -498,8 +498,16 @@ internals and grammar-authoring gotchas.
     `rawName(token)` gives them back, and `sourceBetween(first, last)` the
     source text between two of its tokens, comments and spacing included
     (SQLite quotes a STRICT column's declared type, and keeps virtual-table
-    arguments, as written) (`mapped`/`fold`/`rawName` copy MySQL's
-    while `src/shared/` is locked). `quoted.ts`'s reader isn't used: SQLite
+    arguments, as written). The parse streams read their text whole first
+    (so core's lexer keeps its `createInputStream` scan fast path) and hand
+    out tokens of their own (`ParseToken`) that carry this as fields: the raw
+    name, the quote, the token before (`previousToken`) and the text read
+    (`offsetOf`, `sourceBetween`, `scriptScanOf`). A parse token's side data
+    is never kept in module-level WeakMaps keyed by token: one entry per token
+    ever parsed made garbage collection most of `parse`'s cost (L10). Only a
+    quoted name's quote still goes through one (`tokenQuotes`, which the tool
+    lexers need too), and quoted names are rare. `mapped` caches one token: the
+    streams are read strictly in order. `quoted.ts`'s reader isn't used: SQLite
     stops at a NUL, and `[…]` has no doubling.
   - `grammar.ts`: `createSqliteGrammar()` (no modes; built once) gives the
     `expression` root (one expression, the whole input), the `expr` rule, and
@@ -1071,9 +1079,11 @@ internals and grammar-authoring gotchas.
   CREATE TABLE, ALTER TABLE and CREATE INDEX, and queries and views (SELECT
   with its clauses, set operations, WITH, subqueries, CREATE / ALTER VIEW;
   PIVOT / UNPIVOT, TABLESAMPLE, FOR SYSTEM_TIME, the row sources, `{oj}`, FOR
-  XML / JSON / BROWSE, OPTION and WITH XMLNAMESPACES), and scripts (T6a:
-  GO-separated batches, DROP, SET and USE, `format`) and DML (T7: INSERT,
-  UPDATE, DELETE, MERGE, OUTPUT, TRUNCATE TABLE) so far.
+  XML / JSON / BROWSE, OPTION and WITH XMLNAMESPACES), scripts (T6a:
+  GO-separated batches, DROP, SET and USE, `format`), the other DDL and
+  security (T8: schemas, types, sequences, synonyms, databases, users, roles,
+  logins and GRANT / DENY / REVOKE) and DML (T7: INSERT, UPDATE, DELETE,
+  MERGE, OUTPUT, TRUNCATE TABLE) so far.
   - `lexer.ts` reads SQL Server's tokens for each QUOTED_IDENTIFIER setting
     (ON: `"x"` is a name; OFF: a string), following what SQL Server 2019 and
     2022 answer (the oracle below, and the dialect plan's spike for what
@@ -1125,8 +1135,9 @@ internals and grammar-authoring gotchas.
     own) are called. The statements need no `;` between them: a statement
     ends where the next one's first word stands (`STATEMENT_START`: `SELECT`,
     `CREATE`, `ALTER`, `WITH`, `DROP`, `SET`, `USE`, `IF`, `BEGIN`,
-    `DECLARE`, `EXEC`, `EXECUTE`, `PRINT`, `INSERT`, `UPDATE`, `DELETE`,
-    `MERGE` and `TRUNCATE` so far, WITH only before a name;
+    `DECLARE`, `EXEC`, `EXECUTE`, `PRINT`, `GRANT`, `DENY`, `REVOKE`,
+    `INSERT`, `UPDATE`, `DELETE`, `MERGE` and `TRUNCATE` so far, WITH only
+    before a name;
     a slice that adds a statement adds its word, unless the word isn't
     reserved: ENABLE and DISABLE TRIGGER (T6b) start a statement only where
     one starts, as on the servers, since `SELECT 1 enable` keeps `enable` an
@@ -1141,8 +1152,9 @@ internals and grammar-authoring gotchas.
     own loop, since core's `repeat` would skip a sync point it stops on; the
     loop's end check sits inside its `try`, so a lexer error there is
     recorded too. The loop also makes two of the servers' checks:
-    a statement before WITH ends with `;` (319), and CREATE / ALTER VIEW is
-    first in its batch (111); nothing follows a view but `;` (156, grammar).
+    a statement before WITH ends with `;` (319), and CREATE / ALTER VIEW and
+    CREATE SCHEMA are first in their batch (111); nothing follows a view or a
+    schema but `;` (156, grammar).
     SELECT is T3a's node with T5a's clauses as optional fields, so a
     list-only SELECT's tree is unchanged; subqueries are select.ts's.
   - The rest of the expressions (T3b), each as both servers read it:
@@ -1457,8 +1469,7 @@ internals and grammar-authoring gotchas.
     the switch can't be rolled back.
   - `objects.ts`: DROP TABLE | VIEW | PROC[EDURE] | FUNCTION | TRIGGER [IF
     EXISTS] name, … (a trigger list ON DATABASE | ALL SERVER) and DROP INDEX
-    [IF EXISTS] `ix ON table [WITH (…)]` / legacy `table.ix` (T6a; T8 adds the
-    other kinds, which croak "DROP X is not supported yet" today). What both
+    [IF EXISTS] `ix ON table [WITH (…)]` / legacy `table.ix` (T6a). What both
     servers answered (`test/sqlserver/objects-rows.ts`): a table name has up
     to three parts (117) and a local temp name ≤ 116 characters (193); a
     module name two parts, or three with an empty first (`..p`; a database
@@ -1466,6 +1477,43 @@ internals and grammar-authoring gotchas.
     `t..ix`), has up to three parts (166) and takes no options (102); DROP
     INDEX's options are ALTER TABLE DROP's and `FILESTREAM_ON fg` (no `=`;
     `DROP_INDEX_OPTIONS` in tables.ts); IF EXISTS stands once, first.
+    T8 adds the other DDL and security, each as both servers answered (rows in
+    `objects-rows.ts`'s `T8_ROWS`): CREATE SCHEMA (a name, an owner or both,
+    then CREATE TABLE, CREATE [OR ALTER] VIEW, GRANT, DENY and REVOKE elements
+    to the end of the batch; first and alone in its batch, as a view is;
+    CREATE INDEX there is 1018, a check made here), ALTER SCHEMA … TRANSFER
+    [OBJECT | TYPE | XML SCHEMA COLLECTION ::] name (two parts, 117), and DROP
+    SCHEMA (one one-part name); CREATE TYPE … FROM type [NULL | NOT NULL] and
+    … AS TABLE (T6b's `tableTypeItems` with `createType`: as DECLARE's
+    `@t TABLE`, and also no ON on a key or an index and no ENCRYPTED, 156 /
+    102, while PERSISTED stands) with CREATE
+    TABLE's options; a type name has two parts (117); CREATE / ALTER SEQUENCE
+    with its options in any order, each once (11712, a check made here), its
+    numbers signed decimal literals (no float, money, binary, variable or
+    parentheses: 102), ALTER taking RESTART and no AS or START (11711, 11710)
+    and at least one option (11715); CREATE SYNONYM (a target of up to four
+    parts, 117); CREATE DATABASE name [COLLATE c]; CREATE / ALTER USER, ROLE
+    and LOGIN with each statement's own WITH options (each once; values as
+    the servers type them: a SID is binary, a login's language a name, a
+    user's a name, a number or NONE; a login's PASSWORD keeps HASHED,
+    MUST_CHANGE and UNLOCK as written, or OLD_PASSWORD after a string only, a
+    hash needs HASHED, and CREATE LOGIN begins WITH PASSWORD; ALTER USER's
+    PASSWORD is a string or a bare hash with an optional OLD_PASSWORD and no
+    flags, CREATE USER's a string alone; CREATE SCHEMA never stands inside IF
+    or BEGIN…END, 156); DROP of each kind (SCHEMA, TYPE, USER and ROLE one
+    name, SEQUENCE, SYNONYM and DATABASE a list, LOGIN one name and no IF
+    EXISTS); and GRANT / DENY / REVOKE: permissions are word runs held to
+    `permissions.ts`, the servers' parse-time table of each permission's
+    securable classes (an unknown permission, or one its class doesn't take,
+    is 102; swept over every permission and class), columns only on an object
+    with SELECT, UPDATE, REFERENCES or ALL (1020, a check made here), GRANT's
+    WITH GRANT OPTION, DENY's and REVOKE's CASCADE, REVOKE's GRANT OPTION FOR
+    and FROM or TO, and AS. SERVER ROLE, APPLICATION ROLE, CLR types, ALTER
+    DATABASE, CREATE DATABASE's other clauses and the DATABASE SCOPED
+    CREDENTIAL / AUDIT SPECIFICATION / ENCRYPTION KEY pairs croak "… not
+    supported yet"; `scoped`, `audit` and `encryption` alone are database
+    names. ALTER TYPE and ALTER SYNONYM, which don't exist, get tables.ts's
+    `Expected TABLE`.
   - `procedural.ts`: SET and USE (T6a; T9 adds the rest of the procedural
     statements). `SET name, … ON | OFF` takes any option name (an unknown one
     is the servers' 195), a bare word only (`[ANSI_NULLS]` is 102); the
@@ -1540,15 +1588,6 @@ internals and grammar-authoring gotchas.
     `fixtures.test.ts`, the oracle's fixture check and script rows) are the
     README's schema-import examples; modules and ENABLE / DISABLE TRIGGER are
     in the coverage battery.
-  - **Notes for T8:** it adds its statement words to
-    `STATEMENT_START` / `RECOVERY_START` (a non-reserved word as ENABLE is
-    instead, above); its CREATE TYPE … AS TABLE reuses `tableTypeItems`, and its catalog rows
-    may extend oracle.test.ts's `EMPTY_SCRATCH` (T6b drops database triggers,
-    modules and users first); T8 extends `objects.ts`,
-    `print/objects.ts`, `objects-rows.ts`, `objects.test.ts`,
-    `objects-print.test.ts` and `stringify.sqlserver.objects.golden.sql`
-    (`DROP_LATER` lists the kinds it takes over). A row that sets a parse-time
-    or session option is refused (`sessionChange` in oracle-corpus.ts).
   - **Notes for T9 and T10 (from T7):** INSERT's source reads procedural.ts's
     EXEC rule, so EXEC's T9 forms (`WITH RESULT SETS`, `AT`) reach it there
     too. A nested statement reader (IF,
@@ -1556,6 +1595,19 @@ internals and grammar-authoring gotchas.
     its printed `;` from print/dml.ts (a reader that adds its own prints
     `;;`, which reads back alike). FOR
     UPDATE in a cursor makes `update` a recovery stop inside DECLARE CURSOR.
+  - **Notes for T9 (after T8):** `EXECUTE AS` / `REVERT` are T9's; the
+    objects check's allowlist (`oracle-security.ts`'s `runnableProblems`)
+    refuses every statement kind it doesn't list (`RUNNABLE_KINDS`), so
+    EXECUTE AS, SETUSER and REVERT stay refused unless a slice adds them. A module's `WITH EXECUTE AS` names a
+    principal: if module rows ever run as the runner, hold that name to the
+    allowlist too. Never send a row through `sp_executesql` (tedious's
+    `execSql`): a SET there reverts when it returns, so PARSEONLY doesn't
+    hold and the row runs (T8 found this probing by hand); the sessions use
+    `execSqlBatch`, and `openAll()`'s canary proves PARSEONLY on each.
+  - **Notes for T10 (after T8):** the README's not-yet-supported list gains
+    SERVER ROLE, APPLICATION ROLE, CLR types, ALTER DATABASE, CREATE
+    DATABASE's file and option clauses, DATABASE SCOPED CREDENTIAL / AUDIT
+    SPECIFICATION / ENCRYPTION KEY and ALTER AUTHORIZATION.
   - `modes.ts` maps the mode list (`QUOTED_IDENTIFIER_OFF`, the one SET option
     that changes parsing) to the lexer flags; `tokens.ts` holds the currency
     symbols, operators and `$` words; `server-lists.ts` the reserved words
@@ -1595,7 +1647,8 @@ internals and grammar-authoring gotchas.
   under both QUOTED_IDENTIFIER settings, scripts included); `script.test.ts`
   (the splitter, script trees, spans and recovery, the QUOTED_IDENTIFIER
   switch, the script printer), `objects.test.ts` and `procedural.test.ts`
-  (DROP, SET and USE trees and messages), `objects-print.test.ts` and
+  (the object statements' — DROP and T8's — and SET and
+  USE trees and messages), `objects-print.test.ts` and
   `procedural-print.test.ts` (P1–P4 and the family goldens
   `../stringify.sqlserver.{objects,procedural}.golden.sql`) with
   `script-corpus.ts` (printer cases, script cases, malformed sources, and the
@@ -1657,7 +1710,9 @@ internals and grammar-authoring gotchas.
   refused words in `server-lists.golden.json`. Both goldens are written by the
   oracle only. `acceptance.test.ts` holds the rows to them without a server (a
   row with no golden entry fails, naming `pnpm oracle:sqlserver`), and
-  `oracle-runner.test.ts` holds `scripts/sqlserver-oracle.mjs`'s regenerate
+  `permission-rows.ts` generates T8's permission sweep (every permission
+  `permissions.ts` knows, with no ON, a bare ON name and each class; acceptance
+  only, in no printer corpus), and `oracle-runner.test.ts` holds `scripts/sqlserver-oracle.mjs`'s regenerate
   check and its licence gate (`SQLSERVER_ORACLE_ACCEPT_EULA=1`). The oracle's
   evaluation test checks the printer against the servers on two more sessions
   per server, with PARSEONLY off (one runs and describes, one is under SET
@@ -1714,8 +1769,8 @@ internals and grammar-authoring gotchas.
   (`catalog-snapshot.sql`: flat, tagged rows over the catalog views, ids and
   made-up names normalised, sorted). A row must run, or name why not in
   `snapshot:` (the servers' error number first, for the whole row or per
-  mode); then its printed form must fail alike. FILESTREAM is the only
-  parse-only clause (SQL Server on Linux has none); filegroups, partition
+  mode); then its printed form must fail alike. Of the table rows, FILESTREAM
+  is the only parse-only clause (SQL Server on Linux has none); filegroups, partition
   schemes, temporal and memory-optimized tables, MASKED, ENCRYPTED and
   DATA_COMPRESSION are all created. `#temp` tables are snapshotted in tempdb.
   The query check (T5a) seeds `parser_kit_query` on each server from
@@ -1777,6 +1832,64 @@ internals and grammar-authoring gotchas.
   (sorted). DML TOP, UPDATE … FROM and a MERGE UPDATE may pick different
   rows on two runs, so those compare errors, counts and plans only. The
   query check's floors apply.
+  Every session that sends rows under PARSEONLY first proves it holds
+  (`openAll()`'s canary: a CREATE ROLE under PARSEONLY must leave no role).
+  The sessions send whole batches (`execSqlBatch`); never send a row through
+  `sp_executesql` (tedious's `execSql`), where a SET reverts when it returns,
+  so a PARSEONLY row would run (found while probing T8 by hand).
+  T8's rows (`objects-rows.ts`'s `T8_ROWS`) add the objects check, the only
+  one that runs security statements, with a safety layer of its own
+  (`oracle-security.ts`, tested without a server in
+  `oracle-security.test.ts`):
+  - **Only on the oracle's own containers:** it runs when
+    `SQLSERVER_ORACLE_SECURITY=1`, which `scripts/sqlserver-oracle.mjs` sets
+    for the containers it started (`scripts/sqlserver-oracle-env.mjs`, also
+    written by `--start-only`); servers someone started themselves skip it
+    unless they set the flag, and under CI a missing flag fails the test.
+  - **A non-sysadmin runner:** the sa session creates a run-unique login
+    `parser_kit_t8_<hex>` with a generated password, grants it only CREATE ANY
+    DATABASE and ALTER ANY LOGIN, and makes it the owner of the scratch
+    database `parser_kit_objects`; the runner's server permissions are
+    asserted (`RUNNER_PERMISSIONS`, per server) before any row runs, and every
+    row, setup and printed form runs as the runner. The servers themselves
+    refuse it `sa`, the fixed server roles and server-scope grants.
+  - **An allowlist from the tree:** every T8 row, the permission sweep and
+    the object printer cases name no built-in (sa, dbo as a principal, guest,
+    public, sys, INFORMATION_SCHEMA, `##…##`, `NT AUTHORITY\…`, the fixed
+    server and database roles, the system databases), PARSEONLY-only rows
+    excepted for `public` as a grantee and `dbo` as an owner or a schema
+    securable; a row that runs names only the scratch principals (`t8_l1`–3,
+    `t8_u1`–3, `t8_r1`–3), schemas (`t8_s1`–3, or `dbo` as a qualifier or
+    default schema) and databases (`t8_d1`, `t8_d2`, the scratch database),
+    and no server-level permission or HASHED password; a login's name (its
+    own, a new one, FOR LOGIN, LOGIN =) is a scratch login, a database
+    principal's a scratch user or role; it is a kind the allowlist reads
+    (T8's, CREATE TABLE and views, of which only their own names are read, not
+    a view's query or a column's type; USE, SELECT and anything else is
+    refused); and its setup batches are parsed and held to the same rules,
+    nothing of a refused row running (`rowProblems`). A row the allowlist refuses carries
+    a `parseOnly` reason (Windows, certificate, key, credential and Entra
+    principals, HASHED passwords, contained users' passwords, OLD_PASSWORD,
+    server-level permissions, unusual names in principal positions).
+  - **Passwords and names:** committed rows hold only the placeholder `'pw'`
+    (or the dummy hash `0x0200`); `prepare` replaces each with the run's
+    generated password and gives `t8_l*` logins and `t8_d*` databases a run
+    suffix, token by token, before parsing, so the printed form holds the same;
+    failures report rows by note with the secrets masked back (`masked`).
+  - **What it compares:** for each row a server reads (accepted or `invalid`
+    under PARSEONLY: a GRANT naming a missing principal is 15151 there), the
+    scratch database is emptied (`EMPTY_OBJECTS`: schema-bound objects,
+    permissions granted by or to its principals, role memberships, schemas,
+    roles, users; then the run's logins and databases), the row's `setup:`
+    runs, then the row, then `objects-snapshot.sql` (schemas, views, types and
+    table types' columns, indexes and checks, sequences, synonyms, database
+    principals, role members, permissions, and the run's logins and
+    databases) with `catalog-snapshot.sql`'s table rows; the same for the
+    printed form, and the two must be equal, or fail alike when `snapshot:`
+    names the error. `fresh: "memory-optimized"` rows get a fresh database
+    with a memory-optimized filegroup. At least three rows of each statement
+    kind must run on each server. Leftovers of an aborted run are matched by
+    their exact generated shapes only, and the test asserts nothing is left.
 - `src/postgres/` — the PostgreSQL dialect: `lexer.ts` (tokens, folding,
   strings, psql script lexers), `grammar.ts` (AST types, reserved words, the
   Pratt table, one rule per statement, the two root grammars), `ast.ts` (the
