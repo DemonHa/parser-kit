@@ -1,0 +1,22 @@
+{
+  "numFailedTests": 1,
+  "testResults": [
+    {
+      "name": "packages/sql/test/sqlite/oracle.test.ts",
+      "status": "failed",
+      "message": "",
+      "assertionResults": [
+        {
+          "title": "records each engine's answer for every corpus row",
+          "status": "passed",
+          "failureMessages": []
+        },
+        {
+          "title": "defers every `invalid` SELECT to after the parse",
+          "status": "failed",
+          "failureMessages": ["AssertionError: expected [ '3.55 \"select 1\": no such table: x' ] to deeply equal []"]
+        }
+      ]
+    }
+  ]
+}

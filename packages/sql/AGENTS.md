@@ -182,7 +182,7 @@ internals and grammar-authoring gotchas.
     character starts (`spaceReader`); a hex number running into name
     characters (`0x1g`, `0x1_`) is one error on 3.55 but a number and an alias
     on 3.39, so the lexer takes 3.39's split (not before a `$`, which 3.39
-    reads as a parameter and refuses too) (rows for L2: `only: "3.39"`); NUL
+    reads as a parameter and refuses too) (those oracle rows are `only: "3.39"`); NUL
     is refused anywhere (the C API ends a statement there; a JS string has
     none). The parse stream folds unquoted names' ASCII letters;
     `rawName(token)` gives them back (`mapped`/`fold`/`rawName` copy MySQL's
@@ -198,19 +198,89 @@ internals and grammar-authoring gotchas.
     unlike MySQL); a `.` before a digit is a number's even after a name (`t.1`
     is `t` and `.1`). `tokens.ts` holds the token predicates and `nameText`;
     the parse-context helpers come with the grammar.
-  - `keywords.ts`: the 147 keywords, the 58 refused as a column name and the
-    seven `JOIN_KW` words, hand-checked on both engines until L2 generates
-    them (`engine-lists.golden.json`).
+  - `engine-lists.ts` is generated (`scripts/sqlite-keywords.mjs`) from the
+    oracle's `engine-lists.golden.json`: the 147 keywords
+    `sqlite3_keyword_name` lists on 3.55, and per recorded name position
+    (`column`: `create table z(<word> int)`; `alias`: `select 1 <word>`,
+    counted only when the result column is named by the word, since `select 1
+    isnull` prepares as a postfix operator) the keywords each engine refuses
+    there. `keywords.ts` derives the name rules from it: a word is refused
+    where either engine refuses it (`NOT_COLUMN_NAMES`, 58 on both;
+    `NOT_BARE_ALIASES`, 70: those, the `JOIN_KW` words, INDEXED and
+    LIKE/GLOB/REGEXP/MATCH, which after an expression are operators), so
+    printed SQL reads back on 3.39 too. `JOIN_KW` (seven words) is a grammar
+    class, written by hand. Later slices add positions (table alias, function
+    name, pragma, collation, …) to `POSITIONS` in `oracle.test.ts`; a position
+    not yet recorded quotes on the strictest recorded list.
 
   `test/sqlite/` holds its tests: `lexer.test.ts` (each case marked `//
   probed` was prepared on both engines), `lexer-cases.ts` (whole statements,
   each valid up to its bad token), `lexer-reference.test.ts` (the lexer on the
-  published core 0.3.1), `keywords.test.ts`, `tokens.test.ts`, and
-  `lexer-engine.test.ts`, which holds the lexer to SQLite 3.55
-  (`@sqlite.org/sqlite-wasm`, a devDependency loaded lazily) when
-  `SQLITE_ENGINE=1`: the engine refuses a case's token exactly when the lexer
-  does, with the same message and offset (UTF-8 bytes). It is temporary: L2's
-  oracle replaces it and deletes it.
+  published core 0.3.1), `keywords.test.ts`, `tokens.test.ts`, and the engine
+  oracle:
+  - **Engines.** SQLite 3.55.0 (`@sqlite.org/sqlite-wasm` 3.55.0-build1, DQS=0
+    compiled in, `ENABLE_UNKNOWN_SQL_FUNCTION`, which acts only under
+    `EXPLAIN`) and 3.39.3 (`sql.js` 1.8.0: DQS on, no FTS5, no error offset;
+    its `prepare` ignores the tail, so the oracle reads statements with
+    `iterateStatements`). Both are devDependencies, run in-process and pinned in
+    `scripts/sqlite-oracle.json`; the WASM build needs Node >= 22, so nothing in
+    the ordinary suite imports either (only `oracle.test.ts`'s suite, skipped
+    unless `SQLITE_ORACLE=1`, and the runner's engine-checking modes do).
+  - **`oracle.test.ts`** (`pnpm oracle:sqlite`; `--update` regenerates)
+    prepares every row of `oracle-corpus.ts` on both engines against
+    `fixtures/schema.sql` (`schema-floor.sql` for 3.39), statement by
+    statement, never stepping, and pins each engine's answer (class, message,
+    3.55's `sqlite3_error_offset` in UTF-8 bytes, which statement failed, how
+    many were read) in `acceptance.golden.json`, and the keyword probes in
+    `engine-lists.golden.json`. It also prepares each `invalid` SELECT as a
+    `CREATE TEMP VIEW` body, where neither engine resolves names, and fails if
+    the message still fires. `acceptance.test.ts` holds the rows, their notes
+    and the lexer to the goldens with no engine: the lexer fails exactly where
+    the engines' tokenizer does (message and offset) and reads all of what
+    either engine parses, with `only` naming the one engine that parsed.
+    `oracle-runner.test.ts` pins `scripts/sqlite-oracle.mjs`'s report checks
+    (the regenerate gate and the no-tests-ran guard), and
+    `oracle-classes.test.ts` the classifier's engine-free parts (statement
+    kinds, kind- and engine-keyed rules, whether an answer read the whole
+    text).
+  - **Classes** (`oracle-classes.ts`, from a census of every `sqlite3ErrorMsg`
+    reachable from `prepare` in the 3.55.0 source). Timing decides:
+    `rejected` (tokenizer or LALR driver); `check`, a shape rule raised before
+    the statement's last token (or at the end but still inside a view body),
+    which the parser mirrors by rejecting, its row noted `parse-check: <name>`
+    (named apart from MySQL's `check:`, which marks the opposite: a refusal
+    after the parse); `stopped`, a name check raised partway through (`table t
+    already exists`, `duplicate column name`), after which the engine read
+    nothing, so the answer constrains nothing (`stopped:` note, and a DDL row
+    may collide with a fixture name only then); `invalid`, raised by the final
+    action or later (resolution, codegen), so the parser accepts, including
+    end-of-statement shape rules (`PRIMARY KEY missing`, `missing datatype`,
+    `parameters are not allowed in views`, marked `shape` there: mirroring one
+    would be a deliberate strictness, for the slice that parses it to decide);
+    and `limit`, a size limit, runtime or fixed (`lax: limit` note: the parser
+    doesn't mirror it). A message can change class by statement kind (`no
+    such table` is `stopped` in CREATE TRIGGER, `invalid` elsewhere), by
+    engine (`all VALUES must have the same number of terms`: `check` on 3.55,
+    `invalid` on 3.39; ADD COLUMN's table lookups, `no such table` among
+    them, are `stopped` on 3.39, which runs them at ADD) or within one kind
+    (ADD COLUMN's table lookups on 3.55, and its column checks, `duplicate
+    column name` and `no such collation sequence`, on both, which run once the
+    column's definition is read: partway at a constraint, or by the final
+    action; `no such column` in
+    CREATE TABLE, `N columns assigned M values`, `ORDER BY may not be used
+    with non-aggregate f()`, `no such window`, `cannot override … of window`,
+    the variable-number message for `?0` against past `?32766`): the row then
+    resolves it (an `sql` row's `expect`/`v339`, a `lex` row's `classes`). A
+    message no rule covers fails the oracle. Fixture names (`t`, `u`, `ti`,
+    `v`, `log`, `tr`, `ft`, `aux`, `at`) are reserved.
+  - **Spike answers** (L2): both engines load under vitest on Node 22 and 24;
+    `EXPLAIN` output is stable across connections on each engine;
+    view and trigger bodies are not name-resolved on either; ALTER COLUMN
+    SET/DROP NOT NULL is refused on 3.50.4 and accepted from 3.52.0 (rows
+    `only: "3.55"`); 3.39 has no digit separators, no ORDER BY in a call and
+    none of the new ALTER forms, says `parser stack overflow` at about 94
+    nesting levels (3.55: `Recursion limit` at 2,500), and raises the trigger
+    qualified-name check and ADD COLUMN's table lookup earlier.
 - `src/sqlserver/` — the SQL Server dialect (2022, plus what 2019 accepts),
   unexported until it ships: only the lexer so far.
   - `lexer.ts` reads SQL Server's tokens for each QUOTED_IDENTIFIER setting

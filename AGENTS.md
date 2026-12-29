@@ -11,7 +11,7 @@ The guide for coding agents (Claude Code, Codex, Cursor, Copilot and others) wor
 | `packages/dbml` | `@parser-kit/dbml`, the published DBML parser and printer, held to `@dbml/core` by a differential test |
 | `examples/js-lite` | A JavaScript subset; not published; a genericity guard for core |
 | `scripts/verify-packages.sh` | Packs and checks every tarball (contents, manifests, ESM/CJS/TS imports, size budgets) |
-| `.github/workflows` | `ci.yml` (lint, types, tests on Node 18–24, the Package job), `mysql-oracle.yml` and `sqlserver-oracle.yml` (the advisory MySQL and SQL Server oracles) and `release.yml` |
+| `.github/workflows` | `ci.yml` (lint, types, tests on Node 18–24, the Package job), `mysql-oracle.yml`, `sqlite-oracle.yml` and `sqlserver-oracle.yml` (the advisory MySQL, SQLite and SQL Server oracles) and `release.yml` |
 | `.claude/` | Claude Code settings, the plan review hook, reviewer subagents and skills |
 | `plugins/parser-kit`, `.claude-plugin/` | The Claude Code plugin and marketplace: agent skills for people using the packages, tested by `test/skills/` |
 
@@ -30,6 +30,7 @@ pnpm build                        # packages/*/build
 bash scripts/verify-packages.sh   # after pnpm build: what a consumer would install
 pnpm bench:compare                # benchmarks against the committed baseline (not in CI)
 pnpm oracle:mysql                 # the MySQL server oracle; needs docker, or MYSQL_ORACLE_84 / MYSQL_ORACLE_80
+pnpm oracle:sqlite                # the SQLite engine oracle, in-process (Node >= 22); --update rewrites its goldens
 pnpm oracle:sqlserver             # the SQL Server oracle; needs docker and SQLSERVER_ORACLE_ACCEPT_EULA=1, or SQLSERVER_ORACLE_2022 / _2019
 ```
 
@@ -39,7 +40,9 @@ pnpm oracle:sqlserver             # the SQL Server oracle; needs docker and SQLS
 
 - **Tests live at the level the change lives** (lexer, combinator, pratt, rule, grammar), and a user-facing core feature is also exercised end to end in one of the grammars.
 - **Never regenerate a golden or snapshot to make a change pass.** The `parity.*.golden.json`, `print.golden.json` and `stringify.*.golden.sql` files pin observable output byte for byte. When output is meant to move, regenerate with `pnpm test -- -u` (the `--` matters: a bare `-u` is swallowed by pnpm, which exits 0 without running anything) and call the diff out in the PR.
-- **`packages/sql/test/mysql/acceptance.golden.json` and `server-lists.golden.json`** hold MySQL servers' answers, so they are regenerated only through `pnpm oracle:mysql` (or from the `mysql-oracle` workflow's artifact), never by `pnpm test -- -u`; after `server-lists.golden.json` moves, run `node scripts/mysql-keywords.mjs`. Likewise **`packages/sql/test/sqlserver/acceptance.golden.json` and `server-lists.golden.json`** hold SQL Server's answers: regenerated only through `pnpm oracle:sqlserver` (or from the `sqlserver-oracle` workflow's artifact), then `node scripts/sqlserver-keywords.mjs` if `server-lists.golden.json` moved.
+- **`packages/sql/test/mysql/acceptance.golden.json` and `server-lists.golden.json`** hold MySQL servers' answers, so they are regenerated only through `pnpm oracle:mysql` (or from the `mysql-oracle` workflow's artifact), never by `pnpm test -- -u`; after `server-lists.golden.json` moves, run `node scripts/mysql-keywords.mjs`.
+- **`packages/sql/test/sqlite/acceptance.golden.json` and `engine-lists.golden.json`** hold the SQLite engines' answers, so they are regenerated only through `pnpm oracle:sqlite --update` (or from the `sqlite-oracle` workflow's artifact), never by `pnpm test -- -u`; after `engine-lists.golden.json` moves, run `node scripts/sqlite-keywords.mjs`.
+- **`packages/sql/test/sqlserver/acceptance.golden.json` and `server-lists.golden.json`** hold SQL Server's answers, so they are regenerated only through `pnpm oracle:sqlserver` (or from the `sqlserver-oracle` workflow's artifact), then `node scripts/sqlserver-keywords.mjs` if `server-lists.golden.json` moved.
 - **Public API** is each package's `src/index.ts` (plus `packages/sql/src/postgres/index.ts`, `packages/dbml/src/resolve/index.ts`, `packages/dbml/src/print/index.ts` and core's `./print` entries). Changing it is a breaking change for npm consumers.
 - **Changesets.** Run `pnpm changeset` for every user-visible change to a published package; skip it for CI, tests, internal docs and agent tooling. The packages are pre-1.0: breaking changes and features are `minor`, fixes and docs `patch`.
 - **Size budgets** live in `scripts/verify-packages.sh`. Raising one is a decision to call out in the PR, with the before and after sizes.
@@ -90,7 +93,7 @@ How to run it (Claude Code: `/review-pr`, with the `code-reviewer` subagent):
 3. **Reviewers are scoped to the PR's purpose.** Out-of-scope findings go to a "Follow-ups" list in the PR body, not into the loop. Without these two rules the loops don't converge.
 4. Run the pre-push checks, push, open the PR against `main` (title in conventional-commit form; body: summary, approach, tests, follow-ups; no attribution).
 5. Wait for CI to go green and fix any failure. Then validate each review comment: fix it (with a failing-first test for code) or reply why not, and resolve the thread.
-   - **The advisory `mysql-oracle` and `sqlserver-oracle` workflows** (not required checks): investigate a red run like any failure. A real failure (a server answer that disagrees, a stale golden) is fixed in the PR. An infrastructure failure (an image pull, a server that won't start) gets one re-run; if it persists, name it in the PR body. It doesn't block the merge.
+   - **The advisory `mysql-oracle`, `sqlite-oracle` and `sqlserver-oracle` workflows** (not required checks): investigate a red run like any failure. A real failure (a server's or engine's answer that disagrees, a stale golden) is fixed in the PR. An infrastructure failure (MySQL and SQL Server: an image pull, a server that won't start; SQLite: an install or a WASM load failure) gets one re-run; if it persists, name it in the PR body. It doesn't block the merge.
 
 ## Agent skills
 
