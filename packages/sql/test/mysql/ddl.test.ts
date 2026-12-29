@@ -768,6 +768,10 @@ describe("CREATE TRIGGER", () => {
     expect(body("/*!50000 BEGIN */ SET @a = 1; END")).toBe("BEGIN SET @a = 1; END");
     // oracle: create trigger: a body that crosses a versioned comment's end
     expect(body("/*!50000 BEGIN SET @a = 1; */ END")).toBe("BEGIN SET @a = 1; END");
+    // oracle: create trigger: a nested marker inside a body's versioned comment
+    expect(body("/*!50000 SET @a = /*! 1 */")).toBe("SET @a = 1");
+    // oracle: create trigger: a nested versioned marker inside a body's versioned comment
+    expect(body("/*!50000 SET @a = /*!50000 1 */")).toBe("SET @a = 1");
     // oracle: create trigger: mysqldump's wrapped trigger
     expect(
       tree(

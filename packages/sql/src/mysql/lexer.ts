@@ -590,45 +590,54 @@ const asComment = (token: Token<MysqlTokenType>): Token<MysqlTokenType> =>
 // versioned comment's markers dropped where the run enters or leaves one.
 
 interface Recorded {
-  text: string;
-  /** Where each row starts in `text` (row 1 at 0). */
+  /** The characters read, `length` of them live: a rewind moves `length` back, copying nothing. */
+  chars: string[];
+  length: number;
+  /** Where each row starts (row 1 at 0), `rowCount` of them live. */
   rows: number[];
-  /** The versioned comment each token was read in, by its start position (none: outside any). */
-  wrappers: Map<string, number>;
+  rowCount: number;
+  /**
+   * The stretch of versioned comment each token was read in, by its start position (none: outside any):
+   * a new stretch starts at each `/*!` and each nested marker, so a gap that crosses a marker differs.
+   */
+  wrappers: Map<string, string>;
 }
 
 const tokenSources = new WeakMap<Token<MysqlTokenType>, Recorded>();
 const positionKey = (position: Position) => `${position.row}:${position.col}`;
 
-/** `input`, keeping every character read (a reload drops what came after its snapshot). */
+/**
+ * `input`, keeping every character read. A reload moves the live lengths back to its snapshot's, in
+ * constant time: the grammar rewinds often, and copying the source on each would make parsing quadratic.
+ */
 const recording = (input: InputStream, into: Recorded): InputStream => {
   let mark: [number, number] = [0, 1];
   return {
     ...input,
     next: () => {
       const ch = input.next();
-      into.text += ch;
-      if (ch === "\n") into.rows.push(into.text.length);
+      into.chars[into.length++] = ch;
+      if (ch === "\n") into.rows[into.rowCount++] = into.length;
       return ch;
     },
     snapshot: () => {
-      mark = [into.text.length, into.rows.length];
+      mark = [into.length, into.rowCount];
       input.snapshot();
     },
     reload: () => {
-      into.text = into.text.slice(0, mark[0]);
-      into.rows.length = mark[1];
+      [into.length, into.rowCount] = mark;
       input.reload();
     },
   };
 };
 
-/** Records, for each token, the versioned comment it is read in (a count of the `/*!` seen so far). */
+/** Records, for each token, the stretch of versioned comment it is read in (between two markers). */
 const markingWrappers = (tokens: TokenStream<MysqlTokenType>, into: Recorded): TokenStream<MysqlTokenType> => {
-  let opened = 0;
-  let current = 0;
+  let stretches = 0;
+  let current: string | null = null;
+  const isMarker = (type: MysqlTokenType) => type === "vopen" || type === "vnest" || type === "vclose";
   const mark = (token: Token<MysqlTokenType> | null) => {
-    if (token !== null && current !== 0 && token.type !== "vopen" && token.type !== "vclose") {
+    if (token !== null && current !== null && !isMarker(token.type)) {
       into.wrappers.set(positionKey(token.position.start), current);
     }
     return token;
@@ -638,8 +647,9 @@ const markingWrappers = (tokens: TokenStream<MysqlTokenType>, into: Recorded): T
     peek: () => mark(tokens.peek()),
     next: () => {
       const token = mark(tokens.next());
-      if (token?.type === "vopen") current = ++opened;
-      else if (token?.type === "vclose") current = 0;
+      // A nested `/*!` is a marker too: what follows it is another stretch.
+      if (token?.type === "vopen" || (token?.type === "vnest" && current !== null)) current = String(++stretches);
+      else if (token?.type === "vclose") current = null;
       return token;
     },
   };
@@ -648,20 +658,21 @@ const markingWrappers = (tokens: TokenStream<MysqlTokenType>, into: Recorded): T
 /**
  * The source text of a run of parse-stream tokens, first to last, as written: each token and the
  * gap after it (spacing and comments) as in the source, except a gap where the run enters or leaves
- * a versioned comment, which becomes one space (the comment's markers are trivia). Undefined for
+ * a versioned comment, or crosses a nested marker in one, which becomes one space (the comment's markers are trivia). Undefined for
  * tokens the parse stream didn't read.
  */
 export const sourceOfTokens = (tokens: readonly Token<MysqlTokenType>[]): string | undefined => {
   const source = tokens.length > 0 ? tokenSources.get(tokens[0]!) : undefined;
   if (source === undefined) return undefined;
   const at = ({ row, col }: { row: number; col: number }) => source.rows[row - 1]! + col;
-  const wrapper = (token: Token<MysqlTokenType>) => source.wrappers.get(positionKey(token.position.start)) ?? 0;
+  const slice = (from: number, to: number) => source.chars.slice(from, to).join("");
+  const wrapper = (token: Token<MysqlTokenType>) => source.wrappers.get(positionKey(token.position.start)) ?? null;
   let text = "";
   for (const [i, token] of tokens.entries()) {
-    text += source.text.slice(at(token.position.start), at(token.position.end));
+    text += slice(at(token.position.start), at(token.position.end));
     const next = tokens[i + 1];
     if (next === undefined) break;
-    text += wrapper(token) === wrapper(next) ? source.text.slice(at(token.position.end), at(next.position.start)) : " ";
+    text += wrapper(token) === wrapper(next) ? slice(at(token.position.end), at(next.position.start)) : " ";
   }
   return text;
 };
@@ -687,7 +698,7 @@ export const createMysqlLexer = (flags: MysqlLexFlags): MysqlLexers => {
       parseLexer: {
         labels: base.labels,
         tokenize: (input) => {
-          const source: Recorded = { text: "", rows: [0], wrappers: new Map() };
+          const source: Recorded = { chars: [], length: 0, rows: [0], rowCount: 1, wrappers: new Map() };
           const read = markingWrappers(tokenize(recording(input, source)), source);
           const folded = mapped(
             withoutComments(markingComments(mapped(read, (token) => asName(asComment(token))))),

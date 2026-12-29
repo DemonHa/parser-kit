@@ -225149,6 +225149,88 @@
     ]
   },
   {
+    "source": "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW /*!50000 SET @a = /*! 1 */",
+    "ast": [
+      {
+        "kind": "createTrigger",
+        "name": [
+          "g"
+        ],
+        "timing": "before",
+        "event": "insert",
+        "table": [
+          "t"
+        ],
+        "body": {
+          "kind": "rawBody",
+          "text": "SET @a = 1",
+          "modes": "",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 58
+            },
+            "end": {
+              "row": 1,
+              "col": 72
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 72
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW /*!50000 SET @a = /*!50000 1 */",
+    "ast": [
+      {
+        "kind": "createTrigger",
+        "name": [
+          "g"
+        ],
+        "timing": "before",
+        "event": "insert",
+        "table": [
+          "t"
+        ],
+        "body": {
+          "kind": "rawBody",
+          "text": "SET @a = 1",
+          "modes": "",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 58
+            },
+            "end": {
+              "row": 1,
+              "col": 77
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 77
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "CREATE DEFINER = 'app'@'%' TRIGGER IF NOT EXISTS shop.orders_before_insert BEFORE INSERT ON shop.orders FOR EACH ROW FOLLOWS orders_audit BEGIN\n  IF NEW.total < 0 THEN\n    SET NEW.total = 0;\n  END IF;\nEND",
     "ast": [
       {

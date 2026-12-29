@@ -1548,6 +1548,15 @@ export const TRIGGER_ROWS: StmtRow[] = [
     "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET @a = CASE WHEN 1 THEN 'a' COLLATE utf8mb4_bin END",
     "create trigger: END after 'a' COLLATE utf8mb4_bin",
   ),
+  // A nested marker inside a body's versioned comment is trivia, as the wrapper's own are.
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW /*!50000 SET @a = /*! 1 */",
+    "create trigger: a nested marker inside a body's versioned comment",
+  ),
+  ok(
+    "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW /*!50000 SET @a = /*!50000 1 */",
+    "create trigger: a nested versioned marker inside a body's versioned comment",
+  ),
 ];
 
 /** The positions `ddlKeywordRows` sends every keyword in, each with its note's name. */

@@ -2,7 +2,9 @@
 //
 // A printer prints for its own mode set (the target), from a mode-neutral
 // AST: the tree records meaning, not spelling, so one tree prints validly in
-// any mode. Concatenation prints `a || b` where the target reads `||` that
+// any mode. One node is the exception until M10: a trigger's body is text, which
+// records the mode set it was read under, and prints only for that one
+// (`NotPrintableError("rawBody")` for any other). Concatenation prints `a || b` where the target reads `||` that
 // way (PIPES_AS_CONCAT) and `CONCAT(a, b)` elsewhere; OR always prints `OR`;
 // strings are always `'…'`, with backslash escapes unless the target has
 // NO_BACKSLASH_ESCAPES; names are always backticked, while call names print

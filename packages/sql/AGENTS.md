@@ -270,8 +270,9 @@ internals and grammar-authoring gotchas.
     body as written, for its own mode set only; `accounts.ts` the accounts
     family (M7b), whose accounts and roles print through `printUser`;
     `names.ts` quotes names (always backticked, so a function word
-    before `(` reads back as a name), prints an account (`printUser`, for SHOW
-    and a view's DEFINER) and holds `atParts`, which prints a `@@`
+    before `(` reads back as a name), prints an account (`printUser`, for SHOW, a view's
+    and a trigger's DEFINER, and every account and role of the accounts family
+    and SET's account forms) and holds `atParts`, which prints a `@@`
     variable's parts for SET and expressions alike: a plain part bare, and a
     part holding a dot, an empty one or a scope word first with no scope
     backticked (SET passes its five scopes, an expression its three).

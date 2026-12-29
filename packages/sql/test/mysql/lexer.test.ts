@@ -6,6 +6,7 @@
 
 import { createInputStream, ParseError, type Token } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
+import { createMysqlGrammar } from "../../src/mysql/grammar";
 import { createMysqlLexer, type MysqlLexFlags, type MysqlTokenType, rawName } from "../../src/mysql/lexer";
 import { collectComments } from "../../src/shared/lexer/comments";
 
@@ -500,6 +501,17 @@ describe("operators and punctuation", () => {
 describe("lexing time", () => {
   // SECURITY.md: time superlinear in input length is a bug. A number's
   // look-ahead must stop at the number, not run on through `1+1+1…`.
+  it("keeps the parse stream linear in a long script, whose rewinds record no copy of the source", () => {
+    // The parse stream records the source it reads (a trigger body's text); a rewind must not copy it.
+    const script = Array.from(
+      { length: 4000 },
+      (_, i) => `SELECT a${i}, b, c + 1 FROM t WHERE x = ${i} AND y IN (1, 2, 3) ORDER BY a`,
+    ).join(";\n");
+    const started = performance.now();
+    expect(createMysqlGrammar().statements.parse(script)).toHaveLength(4000);
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+
   it("stays linear on long unspaced runs of numbers and operators", () => {
     for (const unit of ["1+", "1e+", "+.", "1.", "0x1+", "1e3a+"]) {
       const text = unit.repeat(40_000);

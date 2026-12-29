@@ -308713,6 +308713,44 @@
   },
   {
     "kind": "stmt",
+    "sql": "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW /*!50000 SET @a = /*! 1 */",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TRIGGER `g` BEFORE INSERT ON `t` FOR EACH ROW SET @? = ?"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TRIGGER `g` BEFORE INSERT ON `t` FOR EACH ROW SET @? = ?"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW /*!50000 SET @a = /*!50000 1 */",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TRIGGER `g` BEFORE INSERT ON `t` FOR EACH ROW SET @? = ?"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "CREATE TRIGGER `g` BEFORE INSERT ON `t` FOR EACH ROW SET @? = ?"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "CREATE USER u AND IDENTIFIED BY 'x'",
     "modes": [
       "DEFAULT"
