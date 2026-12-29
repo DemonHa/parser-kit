@@ -17,31 +17,92 @@
 // that fails, classed from its message by oracle-classes.ts. A message no rule
 // covers fails the run. A PRAGMA row gets a fresh connection (a flag pragma
 // acts while it is prepared); the others share one per engine.
+//
+// The same run holds the expression grammar and printer to the engines'
+// bytecode (`EXPLAIN`, every column but `addr`) and values (plan §3.3 checks
+// 1 and 2): the parser groups each text as SQLite does (the text against its
+// operands wrapped in parentheses by the parser's spans, over the operator-pair
+// matrix and every parsed `expr` row but the depth rows, where the engine can
+// explain it), the printed text compiles alike, and generated constant
+// expressions evaluate alike. These are the only steps that run statements.
 
 import { readFileSync } from "node:fs";
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import config from "../../../../scripts/sqlite-oracle.json";
+import { createSqliteGrammar, type Expr } from "../../src/sqlite/grammar";
+import { createSqlitePrinter } from "../../src/sqlite/print";
+import { expression } from "./arbitraries";
 import { classify, type EngineName, type Refusal, type Status, statementKind } from "./oracle-classes";
-import { type Answer, type GoldenEntry, kindOf, ORACLE_ROWS, type OracleRow, rowKey, textOf } from "./oracle-corpus";
+import {
+  type Answer,
+  type ExprRow,
+  type GoldenEntry,
+  kindOf,
+  ORACLE_ROWS,
+  type OracleRow,
+  rowKey,
+  textOf,
+} from "./oracle-corpus";
+import { precedenceMatrix, wrapBySpans } from "./precedence-matrix";
 
 /** The engine lists: every 3.55 keyword, and the ones each engine refuses in each recorded name position. */
 export interface EngineLists {
   keywords: string[];
   refused: Record<Position, Record<EngineName, string[]>>;
 }
-export type Position = "column" | "alias";
+export type Position =
+  | "column"
+  | "alias"
+  | "expr"
+  | "qualifier"
+  | "member"
+  | "function"
+  | "collation"
+  | "type"
+  | "intable";
+
+/** What a probe prepared to: its first result column's name (null when it failed), and the engine's message. */
+interface Probed {
+  name: string | undefined | null;
+  message: string | null;
+}
 
 /**
  * The probe for a keyword in each position, and whether the engine took the
- * word there. A bare alias counts only when the result column is named by it:
- * `select 1 isnull` prepares, but as a postfix operator, named `1 isnull`.
+ * word there, as a name in that position. A bare alias counts only when the
+ * result column is named by it: `select 1 isnull` prepares, but as a postfix
+ * operator, named `1 isnull`. The expression positions (L3) count a word when
+ * the engine looked it up as that kind of name: `select null from t` prepares,
+ * but as the NULL literal, while `select key from t` fails on `no such column:
+ * key`.
  */
 export const POSITIONS: Record<
   Position,
-  { probe: (word: string) => string; took: (columnName?: string, word?: string) => boolean }
+  { probe: (word: string) => string; took: (p: Probed, word: string) => boolean }
 > = {
-  column: { probe: (word) => `create table z(${word} int)`, took: () => true },
-  alias: { probe: (word) => `select 1 ${word}`, took: (name, word) => name === word },
+  column: { probe: (word) => `create table z(${word} int)`, took: (p) => p.name !== null },
+  alias: { probe: (word) => `select 1 ${word}`, took: (p, word) => p.name === word },
+  expr: { probe: (word) => `select ${word} from t`, took: (p, word) => p.message === `no such column: ${word}` },
+  qualifier: {
+    probe: (word) => `select ${word}.a from t`,
+    took: (p, word) => p.message === `no such column: ${word}.a`,
+  },
+  member: { probe: (word) => `select t.${word} from t`, took: (p, word) => p.message === `no such column: t.${word}` },
+  // Two arguments, so `not(1, 2)` and `distinct(1, 2)` read as row values (row value misused), not calls.
+  function: {
+    probe: (word) => `select ${word}(1, 2)`,
+    took: (p, word) =>
+      p.name !== null ||
+      p.message === `no such function: ${word}` ||
+      p.message === `wrong number of arguments to function ${word}()`,
+  },
+  collation: {
+    probe: (word) => `select 1 collate ${word}`,
+    took: (p, word) => p.name !== null || p.message === `no such collation sequence: ${word}`,
+  },
+  type: { probe: (word) => `select cast(1 as ${word})`, took: (p) => p.name !== null },
+  intable: { probe: (word) => `select 1 in ${word}`, took: (p, word) => p.message === `no such table: ${word}` },
 };
 
 const enabled = process.env.SQLITE_ORACLE === "1";
@@ -53,8 +114,12 @@ interface Engine {
   name: EngineName;
   /** Prepares `sql` statement by statement on `db`: the first failure, or how many statements were read. */
   ask(sql: string, fresh: boolean): Omit<Answer, "status"> & { message?: string };
-  /** Prepares one statement and gives its first result column's name; null when it fails. */
-  columnName(sql: string): string | undefined | null;
+  /** Prepares one statement and gives its first result column's name (null when it fails) and its error message. */
+  probe(sql: string): Probed;
+  /** `EXPLAIN sql` on the shared connection: every row but its `addr`, as JSON, or the error's message. */
+  explain(sql: string): { program: string } | { error: string };
+  /** Runs `sql` on the shared connection and gives its first row as JSON, or the error's message. */
+  evaluate(sql: string): string;
   close(): void;
 }
 
@@ -111,16 +176,19 @@ const openPrimary = async (): Promise<Engine & { keywords(): string[] }> => {
       if (fresh) db.close();
     }
   };
-  const columnName = (sql: string) => {
+  const probe = (sql: string): Probed => {
     const stack = wasm.pstack.pointer;
     try {
       const ppStmt = wasm.pstack.allocPtr() as number;
       const rc = capi.sqlite3_prepare_v3(shared.pointer!, sql, -1, 0, ppStmt, null);
       const stmt = wasm.peekPtr(ppStmt);
-      if (rc !== 0 || !stmt) return null;
+      if (rc !== 0 || !stmt) {
+        if (stmt) capi.sqlite3_finalize(stmt);
+        return { name: null, message: rc !== 0 ? capi.sqlite3_errmsg(shared.pointer!) : null };
+      }
       const name = capi.sqlite3_column_count(stmt) > 0 ? (capi.sqlite3_column_name(stmt, 0) ?? undefined) : undefined;
       capi.sqlite3_finalize(stmt);
-      return name;
+      return { name, message: null };
     } finally {
       wasm.pstack.restore(stack);
     }
@@ -143,7 +211,23 @@ const openPrimary = async (): Promise<Engine & { keywords(): string[] }> => {
   return {
     name: "3.55",
     ask,
-    columnName,
+    probe,
+    explain: (sql) => {
+      try {
+        const rows = shared.exec({ sql: `EXPLAIN ${sql}`, rowMode: "array", returnValue: "resultRows" }) as unknown[][];
+        return { program: JSON.stringify(rows.map((row) => row.slice(1))) };
+      } catch (error) {
+        return { error: (error as Error).message };
+      }
+    },
+    evaluate: (sql) => {
+      try {
+        const rows = shared.exec({ sql, rowMode: "array", returnValue: "resultRows" }) as unknown[][];
+        return JSON.stringify(rows[0], (_, value) => (typeof value === "bigint" ? `${value}n` : value));
+      } catch (error) {
+        return `error: ${(error as Error).message}`;
+      }
+    },
     keywords,
     close: () => {
       shared.close();
@@ -183,14 +267,29 @@ const openFloor = async (): Promise<Engine> => {
         if (fresh) db.close();
       }
     },
-    columnName: (sql) => {
+    probe: (sql) => {
       try {
         const statement = shared.prepare(sql);
         const name = statement.getColumnNames()[0];
         statement.free();
-        return name;
-      } catch {
-        return null;
+        return { name, message: null };
+      } catch (error) {
+        return { name: null, message: (error as Error).message };
+      }
+    },
+    explain: (sql) => {
+      try {
+        const rows = shared.exec(`EXPLAIN ${sql}`)[0]?.values ?? [];
+        return { program: JSON.stringify(rows.map((row) => row.slice(1))) };
+      } catch (error) {
+        return { error: (error as Error).message };
+      }
+    },
+    evaluate: (sql) => {
+      try {
+        return JSON.stringify(shared.exec(sql)[0]?.values[0]);
+      } catch (error) {
+        return `error: ${(error as Error).message}`;
       }
     },
     close: () => shared.close(),
@@ -266,8 +365,8 @@ describe.skipIf(!enabled)("the SQLite engine oracle", () => {
         refused[position] = { "3.55": [], "3.39": [] };
         for (const engine of [primary, floor] as Engine[]) {
           for (const word of keywords) {
-            const name = engine.columnName(probe(word.toLowerCase()));
-            if (name === null || !took(name, word.toLowerCase())) refused[position][engine.name].push(word);
+            const lower = word.toLowerCase();
+            if (!took(engine.probe(probe(lower)), lower)) refused[position][engine.name].push(word);
           }
         }
       }
@@ -316,6 +415,109 @@ describe.skipIf(!enabled)("the SQLite engine oracle", () => {
       }
       console.log(`[sqlite oracle] deferred ${tried} invalid SELECTs into a view (${skipped} skipped)`);
       expect(tried).toBeGreaterThan(0);
+      expect(failures).toEqual([]);
+    } finally {
+      primary.close();
+      floor.close();
+    }
+  });
+
+  // Checks 1 and 2 for expressions, by bytecode. A mismatch names the text,
+  // the engine and the form that compiled differently.
+  it("groups and prints every expression as the engines do", { timeout: 300_000 }, async () => {
+    const primary = await openPrimary();
+    const floor = await openFloor();
+    try {
+      const grammar = createSqliteGrammar().expression;
+      const printer = createSqlitePrinter();
+      const golden = new Map(
+        (JSON.parse(readFileSync(new URL("./acceptance.golden.json", import.meta.url), "utf8")) as GoldenEntry[]).map(
+          (entry) => [rowKey(entry.kind, entry.sql), entry],
+        ),
+      );
+      const failures: string[] = [];
+      const counts = { matrix: 0, rows: 0, skipped: 0, regexp: 0 };
+      const regexpPairs = new Set<string>();
+      const cut = (text: string) => (text.length > 200 ? `${text.slice(0, 200)}…` : text);
+      /** Compares `x` with its wrapped and printed forms on `engine`; false when the engine can't explain `x`. */
+      const check = (engine: Engine, x: string, tree: Expr): boolean => {
+        const select = (e: string) => `SELECT ${e}\nFROM t`;
+        const source = engine.explain(select(x));
+        if ("error" in source) return false;
+        const forms = {
+          grouping: wrapBySpans(x, tree, engine.name === "3.55"),
+          "printed, width 80": printer.expr(tree, { width: 80 }),
+          "printed, width 1": printer.expr(tree, { width: 1 }),
+        };
+        for (const [form, text] of Object.entries(forms)) {
+          const other = engine.explain(select(text));
+          if ("error" in other || other.program !== source.program) {
+            failures.push(`${engine.name}, ${form}: ${JSON.stringify(cut(x))} against ${JSON.stringify(cut(text))}`);
+          }
+        }
+        return true;
+      };
+      for (const { pair, text } of precedenceMatrix()) {
+        const tree = grammar.parse(text);
+        for (const engine of [primary, floor] as Engine[]) {
+          if (check(engine, text, tree)) counts.matrix++;
+          // 3.39 has no regexp(), so it can't explain REGEXP; 3.55 resolves it under EXPLAIN.
+          else if (engine.name === "3.39" && /REGEXP/.test(text)) {
+            counts.regexp++;
+            regexpPairs.add(pair);
+          } else failures.push(`${engine.name} can't explain the matrix text ${JSON.stringify(text)} (${pair})`);
+        }
+      }
+      // The depth rows are left out: wrapping each of hundreds of levels nests past 3.39's parser stack.
+      const rows = ORACLE_ROWS.filter(
+        (row): row is ExprRow => "expr" in row && row.expect === "accepted" && !/^(lax: limit; )?depth:/.test(row.note),
+      );
+      for (const row of rows) {
+        const tree = grammar.parse(row.expr);
+        const entry = golden.get(rowKey(kindOf(row), textOf(row)));
+        for (const engine of [primary, floor] as Engine[]) {
+          // A row the engine refused, or can't compile over `t` (no such column or function, misuse), is skipped and counted.
+          if (entry?.[engine.name].status === "accepted" && check(engine, row.expr, tree)) counts.rows++;
+          else counts.skipped++;
+        }
+      }
+      console.log(`[sqlite oracle] bytecode: ${JSON.stringify(counts)}`);
+      console.log(`[sqlite oracle] not explained on 3.39 (no regexp()): ${[...regexpPairs].join("; ")}`);
+      expect(failures).toEqual([]);
+      expect(counts.matrix).toBeGreaterThan(4000);
+      expect(counts.rows).toBeGreaterThan(300);
+    } finally {
+      primary.close();
+      floor.close();
+    }
+  });
+
+  // Check 2 (plan §3.3): generated constant expressions and their printed forms evaluate alike.
+  it("evaluates generated constants and their printed forms alike", { timeout: 300_000 }, async () => {
+    const primary = await openPrimary();
+    const floor = await openFloor();
+    try {
+      const grammar = createSqliteGrammar().expression;
+      const printer = createSqlitePrinter();
+      const texts = fc.sample(expression({ constants: true }), { numRuns: 3000, seed: 20261229 });
+      const failures: string[] = [];
+      const counts = { "3.55": 0, "3.39": 0, skipped: 0 };
+      for (const x of texts) {
+        const printed = printer.expr(grammar.parse(x), { width: 80 });
+        for (const engine of [primary, floor] as Engine[]) {
+          // 3.39 has no digit separators and no ORDER BY in a call: both forms would only fail alike.
+          if (engine.name === "3.39" && (/\d_\d/.test(x) || / ORDER BY /.test(x))) {
+            counts.skipped++;
+            continue;
+          }
+          const value = (e: string) => engine.evaluate(`SELECT quote(${e}), typeof(${e})`);
+          const before = value(x);
+          const after = value(printed);
+          if (before !== after) failures.push(`${engine.name}: ${x} = ${before}, printed ${printed} = ${after}`);
+          counts[engine.name]++;
+        }
+      }
+      console.log(`[sqlite oracle] evaluated: ${JSON.stringify(counts)}`);
       expect(failures).toEqual([]);
     } finally {
       primary.close();

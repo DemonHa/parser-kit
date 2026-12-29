@@ -1,0 +1,31 @@
+// R1 for SQLite expressions: generated text (arbitraries.ts) parses, prints
+// back to the same tree and prints the same again, at every width. Seeded and
+// capped as the PostgreSQL property tests are (harness/property.ts).
+
+import fc from "fast-check";
+import { describe, it } from "vitest";
+import { roundTrips, run, TIMEOUT } from "../harness/property";
+import { WIDTHS } from "../harness/round-trip";
+import { sqliteExpressions } from "../sqlite-adapter";
+import { expression } from "./arbitraries";
+
+const OPTION_SETS = WIDTHS.map((width) => ({ width }));
+
+describe("SQLite expressions, generated", () => {
+  const d = sqliteExpressions();
+  for (const constants of [false, true]) {
+    it(
+      `R1: print back to the same tree${constants ? " (the oracle's constants)" : ""}`,
+      () => {
+        fc.assert(
+          fc.property(expression({ constants }), (text) => {
+            const failures = roundTrips(d, text, OPTION_SETS);
+            if (failures.length > 0) throw new Error(failures.join("\n"));
+          }),
+          run(200),
+        );
+      },
+      TIMEOUT,
+    );
+  }
+});

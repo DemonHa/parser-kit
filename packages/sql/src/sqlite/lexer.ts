@@ -180,10 +180,19 @@ const stringReader = readers.custom<SqliteTokenType>("string", {
   read: (stream) => readQuoted(stream, "'"),
 });
 
+// Which quote each quoted name was written with, by its start in its input:
+// the token's value is unquoted, and the parse streams attach the quote to the
+// token (`quoteOf`).
+const quoteStarts = new WeakMap<InputStream, Map<string, NameQuote>>();
+const positionKey = (position: Position) => `${position.row}:${position.col}`;
+
 const quotedName = readers.custom<SqliteTokenType>("qident", {
   startsWith: '"`[',
   display: "a quoted name",
   read: (stream) => {
+    let starts = quoteStarts.get(stream);
+    if (starts === undefined) quoteStarts.set(stream, (starts = new Map()));
+    starts.set(positionKey(stream.position()), stream.peek() as NameQuote);
     if (stream.peek() !== "[") return readQuoted(stream, stream.peek());
     // `[…]` ends at the first `]`, with no escape.
     const start = stream.position();
@@ -451,6 +460,18 @@ const fold = (token: Token<SqliteTokenType>): Token<SqliteTokenType> => {
   return copy;
 };
 
+/** The quote a quoted name (`qident`) was written with. */
+export type NameQuote = '"' | "`" | "[";
+
+const tokenQuotes = new WeakMap<Token<SqliteTokenType>, NameQuote>();
+
+/**
+ * The quote a `qident` token was written with (`"x"`, `` `x` ``, `[x]`),
+ * from either lexer's stream; undefined for any other token. The quote
+ * matters to SQLite: an unknown `"x"` falls back to a string where DQS is on.
+ */
+export const quoteOf = (token: Token<SqliteTokenType>): NameQuote | undefined => tokenQuotes.get(token);
+
 export interface SqliteLexers {
   /** Every token, comments included, names as written: for tools. */
   lexer: Lexer<SqliteTokenType>;
@@ -485,7 +506,14 @@ let built: SqliteLexers | undefined;
 export const createSqliteLexer = (): SqliteLexers => {
   if (built === undefined) {
     const base = defineLexer<SqliteTokenType>(sqliteLexerDef());
-    const tokenize = (input: InputStream) => withoutSpace(base.tokenize(input));
+    const tokenize = (input: InputStream) =>
+      mapped(withoutSpace(base.tokenize(input)), (token) => {
+        if (token.type === "qident") {
+          const quote = quoteStarts.get(input)?.get(positionKey(token.position.start));
+          if (quote !== undefined) tokenQuotes.set(token, quote);
+        }
+        return token;
+      });
     built = {
       lexer: { labels: base.labels, tokenize },
       parseLexer: {
