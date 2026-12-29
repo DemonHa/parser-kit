@@ -193,6 +193,16 @@ describe("the SQLite query printer", () => {
       },
       "INNER OUTER",
     );
+    throws(
+      {
+        ...sel,
+        from: {
+          ...sel.from!,
+          items: [items[0]!, { ...items[1]!, join: { kind: "join", words: ["left", "constructor"] } }],
+        },
+      },
+      "an Object.prototype key as a join word",
+    );
     const spec = sel.windows![0]!.spec;
     const frame = (f: object) => ({
       ...sel,

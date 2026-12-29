@@ -236,6 +236,8 @@ const JOIN_WORDS: Record<JoinWord, number> = {
   inner: 16,
   cross: 16 | 32,
 };
+/** Whether a word is one of `sqlite3JoinType`'s seven (not an Object.prototype key). */
+export const isJoinWord = (word: string): word is JoinWord => Object.hasOwn(JOIN_WORDS, word);
 const LEFT = 2;
 const OUTER = 4;
 const RIGHT = 8;
@@ -246,9 +248,9 @@ const JOIN_KW = new Set(["cross", "full", "inner", "left", "natural", "outer", "
 export const joinTypeError = (words: readonly string[]): boolean => {
   let type = 0;
   for (const word of words) {
-    const code = JOIN_WORDS[word as JoinWord];
-    if (code === undefined) return true;
-    type |= code;
+    // An own key only: `constructor` and `__proto__` are words too, which SQLite refuses.
+    if (!isJoinWord(word)) return true;
+    type |= JOIN_WORDS[word];
   }
   return (type & (INNER | OUTER)) === (INNER | OUTER) || (type & (OUTER | LEFT | RIGHT)) === OUTER;
 };
@@ -379,7 +381,7 @@ export const buildQueries = (kit: QueryKit): Queries => {
         true,
       );
     }
-    return { kind: "join", words: text.filter((w): w is JoinWord => w in JOIN_WORDS) };
+    return { kind: "join", words: text.filter(isJoinWord) };
   };
 
   /** One FROM item's table reference, the cursor on it. */

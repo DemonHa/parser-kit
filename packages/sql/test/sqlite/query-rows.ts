@@ -214,6 +214,8 @@ const HAND_ROWS: StmtRow[] = [
   chk("join type", "select * from t inner left join u", "join: INNER LEFT"),
   chk("join type", "select * from t left foo join u on 1", "join: an unknown word"),
   chk("join type", 'select * from t left "outer" join u on 1', "join: a quoted word"),
+  chk("join type", "select * from t left constructor join u", "join: a word named like an Object.prototype key"),
+  chk("join type", "select * from t natural __proto__ join u", "join: __proto__ as a join word"),
   chk("join type", "select * from t left outer foo join u", "join: three words, the last unknown"),
   chk("join type", "select * from t outer join u x y", "join: the check fires before a later syntax error"),
   chk("join type", "select * from t outer join u on 1_", "join: the check fires before a later separator"),

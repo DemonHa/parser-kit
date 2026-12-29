@@ -153,7 +153,16 @@ describe("the SQLite query grammar", () => {
     });
 
     it("refuses join words as sqlite3JoinType does, once the token after JOIN is read", () => {
-      for (const words of [["outer"], ["inner", "outer"], ["left", "inner"], ["inner", "left"], ["left", "foo"]]) {
+      for (const words of [
+        ["outer"],
+        ["inner", "outer"],
+        ["left", "inner"],
+        ["inner", "left"],
+        ["left", "foo"],
+        // Words an object lookup would find on Object.prototype.
+        ["left", "constructor"],
+        ["natural", "__proto__"],
+      ]) {
         expect(joinTypeError(words), words.join(" ")).toBe(true);
       }
       for (const words of [
@@ -170,6 +179,8 @@ describe("the SQLite query grammar", () => {
         message: "unknown join type: left foo",
         at: "left foo join u on 1",
       });
+      // oracle: parse-check: join type; join: a word named like an Object.prototype key
+      expect(error("select * from t left constructor join u").message).toBe("unknown join type: left constructor");
       // oracle: parse-check: join type; join: a quoted word
       expect(error('select * from t left "outer" join u on 1').message).toBe('unknown join type: left "outer"');
       // oracle: parse-check: join type; join: the check fires before a later syntax error
