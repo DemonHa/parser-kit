@@ -46190,6 +46190,288 @@
     ]
   },
   {
+    "source": "CREATE TABLE t (a VARCHAR(3) CHARACTER SET `123`)",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "varchar",
+              "args": [
+                "3"
+              ],
+              "charset": "123",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 48
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 48
+              }
+            }
+          }
+        ],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 49
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a INT) ENGINE `123` CHARSET `0x41`",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "options": [
+          {
+            "name": "engine",
+            "value": {
+              "type": "name",
+              "text": "123"
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 23
+              },
+              "end": {
+                "row": 1,
+                "col": 35
+              }
+            }
+          },
+          {
+            "name": "charset",
+            "value": {
+              "type": "name",
+              "text": "0x41"
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 36
+              },
+              "end": {
+                "row": 1,
+                "col": 50
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 50
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a INT, b CHAR(3) AS (CAST(a AS CHAR CHARACTER SET `1e5`)))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          },
+          {
+            "kind": "column",
+            "name": "b",
+            "dataType": {
+              "kind": "dataType",
+              "name": "char",
+              "args": [
+                "3"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 25
+                },
+                "end": {
+                  "row": 1,
+                  "col": 32
+                }
+              }
+            },
+            "attributes": [],
+            "generated": {
+              "expr": {
+                "kind": "cast",
+                "expr": {
+                  "kind": "name",
+                  "parts": [
+                    "a"
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 42
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 43
+                    }
+                  }
+                },
+                "type": {
+                  "kind": "castType",
+                  "name": "char",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 47
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 71
+                    }
+                  },
+                  "charset": "1e5"
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 37
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 72
+                  }
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 23
+              },
+              "end": {
+                "row": 1,
+                "col": 73
+              }
+            }
+          }
+        ],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 74
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "CREATE TABLE t (a INT, b CHAR(3) AS (CAST(a AS CHAR CHARACTER SET `select`)))",
     "ast": [
       {

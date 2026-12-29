@@ -998,6 +998,15 @@ export const TABLE_ROWS: StmtRow[] = [
   no("CREATE TABLE t (a VARCHAR(3) COLLATE select)", "column attributes: no reserved word as a collation"),
   no("CREATE TABLE t (a VARCHAR(3) CHARACTER SET cube)", "string types: CUBE is no character set name"),
   check("CREATE TABLE t (a VARCHAR(3) CHARACTER SET `select`)", "an unknown character set, backticked"),
+  check("CREATE TABLE t (a VARCHAR(3) CHARACTER SET `123`)", "an unknown character set shaped like a number"),
+  check(
+    "CREATE TABLE t (a INT) ENGINE `123` CHARSET `0x41`",
+    "an unknown engine and character set shaped like numbers",
+  ),
+  check(
+    "CREATE TABLE t (a INT, b CHAR(3) AS (CAST(a AS CHAR CHARACTER SET `1e5`)))",
+    "an unknown character set shaped like a number, in CAST",
+  ),
   check(
     "CREATE TABLE t (a INT, b CHAR(3) AS (CAST(a AS CHAR CHARACTER SET `select`)))",
     "an unknown character set, backticked, in CAST",

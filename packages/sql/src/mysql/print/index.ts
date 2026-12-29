@@ -20,7 +20,7 @@ import { createMysqlLexer } from "../lexer";
 import { type MysqlMode, modeKey, parsingModes } from "../modes";
 import type { Stmt } from "../tables";
 import { BIT, binaryLevel, isLeadingInterval, LEVEL, levelOf, prefixOperandMin, SIMPLE, tailOf } from "./levels";
-import { tablesFamily } from "./tables";
+import { PLAIN, tablesFamily } from "./tables";
 
 export interface MysqlPrintOptions {
   /** The line width to fit; Infinity (the default) prints one line. */
@@ -64,9 +64,7 @@ export const quoteName = (name: string): string => `\`${name.replace(/`/g, "``")
 
 /** A charset or collation name: bare when plain and no reserved word (BINARY is one), else a string. */
 const charsetName = (name: string, str: (value: string) => string): string =>
-  /^[A-Za-z0-9_]+$/.test(name) && (!NEVER_NAMES.has(name.toUpperCase()) || name.toUpperCase() === "BINARY")
-    ? name
-    : str(name);
+  PLAIN.test(name) && (!NEVER_NAMES.has(name.toUpperCase()) || name.toUpperCase() === "BINARY") ? name : str(name);
 
 const ESCAPES: Readonly<Record<string, string>> = {
   "\\": "\\\\",

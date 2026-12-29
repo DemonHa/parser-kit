@@ -28998,6 +28998,63 @@
   },
   {
     "kind": "stmt",
+    "sql": "CREATE TABLE t (a VARCHAR(3) CHARACTER SET `123`)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1115
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1115
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT) ENGINE `123` CHARSET `0x41`",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1115
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1115
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT, b CHAR(3) AS (CAST(a AS CHAR CHARACTER SET `1e5`)))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1115
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1115
+      }
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "CREATE TABLE t (a INT, b CHAR(3) AS (CAST(a AS CHAR CHARACTER SET `select`)))",
     "modes": [
       "DEFAULT"

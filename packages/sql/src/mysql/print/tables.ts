@@ -52,7 +52,14 @@ export interface TablePrintBase {
 
 const kw = (word: string) => word.toUpperCase();
 /** A plain word (an engine, a character set) prints bare; anything else backticked or as a string. */
-const PLAIN = /^[A-Za-z0-9_]+$/;
+/**
+ * A word that can print bare: letters, digits and `_`, and not lexed as a number, or as one and a name
+ * (`123`, `1e5`, `1e5x`, `0x41`, `0b1`); a digit-led name such as `4M` or `1e` stays bare.
+ */
+export const PLAIN = {
+  test: (text: string): boolean =>
+    /^[A-Za-z0-9_]+$/.test(text) && !/^(\d+|\d+[eE]\d.*|0x[0-9a-fA-F]+|0b[01]+)$/.test(text),
+};
 
 export const tablesFamily = (base: TablePrintBase) => {
   const { expr, bitOperand, str, name } = base;
@@ -66,6 +73,8 @@ export const tablesFamily = (base: TablePrintBase) => {
   const word = (text: string) => (PLAIN.test(text) && !NEVER_NAMES.has(text.toUpperCase()) ? text : name(text));
   /** MySQL's IDENT_sys: bare when plain and a keyword in neither version, else backticked. */
   const identSys = (text: string) => (PLAIN.test(text) && !KEYWORDS_ANY.has(text.toUpperCase()) ? text : name(text));
+  /** A table option's character set or collation, kept a name: bare as `charset` prints it, else backticked. */
+  const charsetOption = (text: string) => (charset(text) === text ? text : name(text));
   /** A character set or collation name: bare when plain and no reserved word (BINARY is one), else a string. */
   const charset = (text: string) =>
     PLAIN.test(text) && (!NEVER_NAMES.has(text.toUpperCase()) || text.toUpperCase() === "BINARY") ? text : str(text);
@@ -282,9 +291,12 @@ export const tablesFamily = (base: TablePrintBase) => {
     const upper = WORD_VALUED.has(o.name);
     switch (o.name) {
       case "charset":
-        return ["DEFAULT CHARSET=", o.value.type === "name" ? charset(o.value.text) : optionValue(o.value, false)];
+        return [
+          "DEFAULT CHARSET=",
+          o.value.type === "name" ? charsetOption(o.value.text) : optionValue(o.value, false),
+        ];
       case "collate":
-        return ["COLLATE=", o.value.type === "name" ? charset(o.value.text) : optionValue(o.value, false)];
+        return ["COLLATE=", o.value.type === "name" ? charsetOption(o.value.text) : optionValue(o.value, false)];
       case "start transaction":
         return "START TRANSACTION";
       case "tablespace":
