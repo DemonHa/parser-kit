@@ -45,7 +45,7 @@ import { TEMP_NAME_LIMIT } from "./tables";
 
 type Ctx = ParseContext<SqlserverTokenType>;
 type Tok = Token<SqlserverTokenType>;
-type Pos = ReturnType<Ctx["position"]>;
+export type Pos = ReturnType<Ctx["position"]>;
 
 // --- the AST ---
 
@@ -572,15 +572,56 @@ export interface QueryDeps {
   scalar: (ctx: Ctx) => Expr;
 }
 
+/** A statement's WITH clause, read before the statement's own first word (T7: DML takes one too). */
+export interface PreWith {
+  namespaces?: XmlNamespace[];
+  ctes?: Cte[];
+  /** Where WITH stood: the statement's span starts there. */
+  start: Pos;
+}
+
 export interface QueryRules {
-  /** A statement's query (WITH, assignment and INTO allowed), the cursor on SELECT, WITH or `(`. */
-  statementQuery(ctx: Ctx): Query;
+  /**
+   * A statement's query (WITH, assignment and INTO allowed), the cursor on
+   * SELECT, WITH or `(`; or, with `pre`, on SELECT or `(` after a WITH the
+   * caller has read.
+   */
+  statementQuery(ctx: Ctx, pre?: PreWith): Query;
   /** A subquery's query (no WITH, assignment or INTO), the cursor on SELECT or `(`. */
   subquery(ctx: Ctx): Query;
   /** `( query )` after IN, EXISTS, ANY / SOME / ALL, the cursor on `(`. */
   parenSubquery(ctx: Ctx): Query;
   /** CREATE [OR ALTER] VIEW or ALTER VIEW, the cursor on CREATE or ALTER. */
   view(ctx: Ctx): ViewStmt;
+
+  // --- readers DML (dml.ts) reuses ---
+
+  /** `WITH [XMLNAMESPACES ( … ) [,]] [cte, …]`, the cursor on WITH. */
+  readWith(ctx: Ctx): { namespaces?: XmlNamespace[]; ctes?: Cte[] };
+  /**
+   * INSERT's source query, the cursor on SELECT or `(`: a statement's own query
+   * (ORDER BY / OFFSET at its end, FOR XML / JSON) with no WITH, no INTO and no
+   * OPTION, which is the INSERT's; an assignment is read, for the caller to refuse.
+   */
+  sourceQuery(ctx: Ctx): Query;
+  /** `TOP …`, the cursor on TOP. */
+  readTop(ctx: Ctx): Top;
+  /** A table's name of up to `max` parts (117 past it; a local temp name ≤ 116 characters, 193). */
+  objectName(ctx: Ctx, max: number, what: string): string[];
+  /** `WITH ( hint, … )`, the cursor on WITH. */
+  withHints(ctx: Ctx): TableHints;
+  /** `FROM source, …`, the cursor on FROM. */
+  readFrom(ctx: Ctx): TableRef[];
+  /** One source and the joins after it. */
+  joinChain(ctx: Ctx): TableRef;
+  /** OPENQUERY ( … ) or OPENROWSET ( … ) as a DML target, the cursor on its word: no alias, no columns, no BULK. */
+  rowsetTarget(ctx: Ctx): TableRef;
+  /** A function's arguments `( … )`, the cursor on `(`. */
+  functionArgs(ctx: Ctx): FunctionArg[];
+  /** Whether `OPTION (` starts at the cursor. */
+  optionAhead(ctx: Ctx): boolean;
+  /** `OPTION ( hint, … )`, the cursor on OPTION. */
+  readOption(ctx: Ctx): QueryHint[];
 }
 
 /** Row sources not read yet, each croaking where it stands (a later slice's). */
@@ -1051,14 +1092,15 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
     };
   };
 
-  const openquery = (ctx: Ctx, start: Pos): TableRef => {
+  /** OPENQUERY ( server, 'query' ); `target`: a DML target's, with no alias. */
+  const openquery = (ctx: Ctx, start: Pos, target = false): TableRef => {
     ctx.next();
     expectPunc(ctx, "(");
     const server = readName(ctx, "a linked server name");
     expectPunc(ctx, ",");
     const query = stringLiteral(ctx, "a query string");
     expectPunc(ctx, ")");
-    return { kind: "openquery", server, query, ...rowsetAlias(ctx), span: ctx.spanFrom(start) };
+    return { kind: "openquery", server, query, ...(target ? {} : rowsetAlias(ctx)), span: ctx.spanFrom(start) };
   };
 
   /** OPENROWSET(BULK …)'s `name = value` options: which take a whole number and which a string (CODEPAGE either). */
@@ -1116,11 +1158,13 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
     return { name };
   };
 
-  const openrowset = (ctx: Ctx, start: Pos): TableRef => {
+  /** OPENROWSET ( … ); `target`: a DML target's, with no alias, no column list and no BULK (156 on the servers). */
+  const openrowset = (ctx: Ctx, start: Pos, target = false): TableRef => {
     ctx.next();
     expectPunc(ctx, "(");
     let provider: ProviderRowset | undefined;
     let bulk: BulkRowset | undefined;
+    if (target && isWord(ctx.peek(), "bulk")) return ctx.croak("OPENROWSET(BULK …) can't be written to");
     if (eatWord(ctx, "bulk")) {
       // SQL Server 2022 takes the file in parentheses too (one file: a list is 102).
       const parenthesised = eatPunc(ctx, "(");
@@ -1148,7 +1192,7 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
       else provider.object = objectName(ctx, 3, "a query string or an object name");
       expectPunc(ctx, ")");
     }
-    const alias = tableAlias(ctx);
+    const alias = target ? undefined : tableAlias(ctx);
     const columns = alias !== undefined && isPunc(ctx.peek(), "(") ? nameList(ctx, "a column name") : undefined;
     return {
       kind: "openrowset",
@@ -1998,7 +2042,7 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
     body: Query,
     start: Pos,
     withClause: Cte[] | undefined,
-    option: boolean,
+    option: boolean | "leave",
     forOk: boolean,
     namespaces?: XmlNamespace[],
   ): Query => {
@@ -2039,6 +2083,8 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
         if (!forOk) ctx.croak("FOR XML, JSON and BROWSE stand only at the end of a statement's whole query");
         extra.forClause = readFor(ctx);
       } else if (optionAhead(ctx) && extra.option === undefined) {
+        // INSERT's query leaves OPTION to the INSERT (T7).
+        if (option === "leave") break;
         if (!option) ctx.croak("OPTION ( … ) stands only at the end of a statement's whole query");
         extra.option = readOption(ctx);
         if (extra.forClause === undefined && forAhead(ctx)) extra.optionFirst = true;
@@ -2090,11 +2136,19 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
    * whole query (not the inside of a parenthesised operand), where WITH TIES
    * is checked.
    */
-  function readQuery(ctx: Ctx, allow: Allow, allowWith: boolean, statement = false, whole = true): Query {
-    const start = ctx.position();
-    let withClause: Cte[] | undefined;
-    let namespaces: XmlNamespace[] | undefined;
-    if (isWord(ctx.peek(), "with")) {
+  function readQuery(
+    ctx: Ctx,
+    allow: Allow,
+    allowWith: boolean,
+    statement = false,
+    whole = true,
+    pre?: PreWith,
+    optionOk?: boolean | "leave",
+  ): Query {
+    const start = pre?.start ?? ctx.position();
+    let withClause: Cte[] | undefined = pre?.ctes;
+    let namespaces: XmlNamespace[] | undefined = pre?.namespaces;
+    if (pre === undefined && isWord(ctx.peek(), "with")) {
       if (!allowWith) return ctx.croak("WITH stands only at a statement's start (or a view's)");
       ({ namespaces, ctes: withClause } = readWith(ctx));
     }
@@ -2122,7 +2176,7 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
     }
     // FOR and OPTION stand on a statement's own whole query, never inside its parentheses (156).
     const own = statement && whole;
-    const query = tail(ctx, body, start, withClause, own, own || !statement, namespaces);
+    const query = tail(ctx, body, start, withClause, optionOk ?? own, own || !statement, namespaces);
     if (whole) checkTies(query);
     return query;
   }
@@ -2247,9 +2301,23 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
   };
 
   return {
-    statementQuery: (ctx) => readQuery(ctx, { assign: true, into: true }, true, true),
+    statementQuery: (ctx, pre) => readQuery(ctx, { assign: true, into: true }, true, true, true, pre),
     subquery,
     parenSubquery,
     view,
+    readWith,
+    sourceQuery: (ctx) => readQuery(ctx, { assign: true, into: false }, false, true, true, undefined, "leave"),
+    readTop,
+    objectName,
+    withHints,
+    readFrom,
+    joinChain,
+    rowsetTarget: (ctx) => {
+      const start = ctx.position();
+      return ctx.peek()!.value === "openquery" ? openquery(ctx, start, true) : openrowset(ctx, start, true);
+    },
+    functionArgs,
+    optionAhead,
+    readOption,
   };
 };

@@ -4723,6 +4723,332 @@
     "ast": []
   },
   {
+    "source": "INSERT",
+    "errors": [
+      {
+        "message": "Expected a table name but found end of input (1:6)",
+        "end": {
+          "row": 1,
+          "col": 6
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "INSERT TOP 1 t VALUES (1)",
+    "errors": [
+      {
+        "message": "Expected \"(\" (DML's TOP is parenthesised) but found \"1\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "INSERT t VALUES ()",
+    "errors": [
+      {
+        "message": "Expected an expression but found \")\" (1:17)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "INSERT t (SELECT 1)",
+    "errors": [
+      {
+        "message": "A parenthesised query follows a column list: INSERT t (columns) (SELECT …) (1:9)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      },
+      {
+        "message": "Expected \";\" or the next statement but found \")\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "INSERT t SELECT @v = 1",
+    "errors": [
+      {
+        "message": "An INSERT's query can't assign to variables (1:9)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "UPDATE t SET",
+    "errors": [
+      {
+        "message": "Expected a column or a variable but found end of input (1:12)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "UPDATE t SET a += DEFAULT",
+    "errors": [
+      {
+        "message": "DEFAULT follows `=` only, never a compound assignment (1:18)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "UPDATE STATISTICS t",
+    "errors": [
+      {
+        "message": "UPDATE STATISTICS is not supported yet (1:7)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "DELETE",
+    "errors": [
+      {
+        "message": "Expected a table name but found end of input (1:6)",
+        "end": {
+          "row": 1,
+          "col": 6
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "DELETE t OUTPUT *",
+    "errors": [
+      {
+        "message": "An OUTPUT item's star is qualified: inserted.*, deleted.* or a table's (1:16)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "MERGE t USING u ON 1 = 1 WHEN MATCHED THEN DELETE",
+    "errors": [
+      {
+        "message": "A MERGE statement ends with `;` (1:49)",
+        "end": {
+          "row": 1,
+          "col": 49
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "MERGE t USING u ON 1 = 1 WHEN NOT MATCHED THEN DELETE;",
+    "errors": [
+      {
+        "message": "WHEN NOT MATCHED takes INSERT, not DELETE (1:47)",
+        "end": {
+          "row": 1,
+          "col": 53
+        }
+      },
+      {
+        "message": "Expected a table name but found \";\" (1:53)",
+        "end": {
+          "row": 1,
+          "col": 54
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "MERGE t USING u ON 1 = 1 WHEN MATCHED THEN DELETE WHEN MATCHED THEN DELETE;",
+    "errors": [
+      {
+        "message": "WHEN MATCHED … THEN DELETE stands once (1:68)",
+        "end": {
+          "row": 1,
+          "col": 74
+        }
+      },
+      {
+        "message": "Expected a table name but found \";\" (1:74)",
+        "end": {
+          "row": 1,
+          "col": 75
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "MERGE t using USING u ON 1 = 1 WHEN MATCHED THEN DELETE;",
+    "errors": [
+      {
+        "message": "Inside MERGE, a bare `using` is the keyword: bracket a name so spelled ([using]) (1:14)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      },
+      {
+        "message": "Expected a table name but found \";\" (1:55)",
+        "end": {
+          "row": 1,
+          "col": 56
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "TRUNCATE t",
+    "errors": [
+      {
+        "message": "Expected TABLE but found \"t\" (1:9)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "INSERT t VALUES (1 UPDATE t SET a = 1",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"update\" (1:19)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "update",
+        "target": {
+          "kind": "table",
+          "name": [
+            "t"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 26
+            },
+            "end": {
+              "row": 1,
+              "col": 27
+            }
+          }
+        },
+        "set": [
+          {
+            "kind": "column",
+            "column": [
+              "a"
+            ],
+            "op": "=",
+            "value": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 36
+                },
+                "end": {
+                  "row": 1,
+                  "col": 37
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 32
+              },
+              "end": {
+                "row": 1,
+                "col": 37
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 19
+          },
+          "end": {
+            "row": 1,
+            "col": 37
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "MERGE t USING u ON 1 = WHEN MATCHED THEN UPDATE SET a = 1;",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"when\" (1:23)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      },
+      {
+        "message": "Expected a table name but found \"set\" (1:48)",
+        "end": {
+          "row": 1,
+          "col": 51
+        }
+      },
+      {
+        "message": "Expected a value but found \"=\" (1:54)",
+        "end": {
+          "row": 1,
+          "col": 55
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
     "source": "SELECT 1 CREATE PROC p AS SET QUOTED_IDENTIFIER OFF SELECT 1\nGO\nCREATE TABLE \"t\" (a int)",
     "errors": [
       {

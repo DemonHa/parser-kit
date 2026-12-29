@@ -50,6 +50,7 @@ import {
   type Span,
   type Token,
 } from "@parser-kit/core";
+import { type DmlStmt, dmlRules } from "./dml";
 import { createSqlserverLexer, rawName, type SqlserverTokenType } from "./lexer";
 import { lexFlags, modeKey, parsingModes, type SqlserverMode } from "./modes";
 import { drain, type EnableTrigger, type ModuleStmt, moduleAhead, moduleRules } from "./modules";
@@ -265,13 +266,14 @@ export type SelectStmt = Select;
  * A statement: a query (SELECT, a set operation or a parenthesised query, T3a
  * and T5a), CREATE TABLE, ALTER TABLE and CREATE INDEX (T4, tables.ts), and
  * CREATE / ALTER VIEW (T5a, select.ts), DROP (T6, objects.ts), SET and USE
- * (T6, procedural.ts), and (T6b) procedures, functions and triggers with
+ * (T6, procedural.ts), (T6b) procedures, functions and triggers with
  * opaque bodies and ENABLE / DISABLE TRIGGER (modules.ts), and IF,
- * BEGIN…END, DECLARE, EXEC and PRINT (procedural.ts), and T8's schemas,
+ * BEGIN…END, DECLARE, EXEC and PRINT (procedural.ts), T8's schemas,
  * types, sequences, synonyms, databases, users, roles, logins and GRANT /
- * DENY / REVOKE (objects.ts).
+ * DENY / REVOKE (objects.ts), and INSERT, UPDATE, DELETE, MERGE and TRUNCATE
+ * TABLE (T7, dml.ts).
  */
-export type Stmt = Query | TableStmt | ViewStmt | ObjectStmt | ProceduralStmt | ModuleStmt | EnableTrigger;
+export type Stmt = Query | TableStmt | ViewStmt | ObjectStmt | ProceduralStmt | ModuleStmt | EnableTrigger | DmlStmt;
 
 // --- word lists ---
 
@@ -299,6 +301,11 @@ export const STATEMENT_START: ReadonlySet<string> = new Set([
   "grant",
   "deny",
   "revoke",
+  "insert",
+  "update",
+  "delete",
+  "merge",
+  "truncate",
 ]);
 
 /**
@@ -1679,12 +1686,17 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     isWord(ctx.peekAhead(2), "as") &&
     isPunc(ctx.peekAhead(3), "(");
 
-  /** One select item; `assign` allows `@v = expr` (a statement's own SELECT only: 102 in a subquery). */
-  const selectItem = (ctx: Ctx, assign = true): SelectItem => {
+  /**
+   * One select item; `assign` allows `@v = expr` (a statement's own SELECT
+   * only: 102 in a subquery). `output`: an OUTPUT item (T7), which takes no
+   * assignment, no `alias = expr` and no bare `*` (102 on the servers).
+   */
+  const selectItem = (ctx: Ctx, assign = true, output = false): SelectItem => {
     const start = ctx.position();
     const tok = ctx.peek();
     // `@v = expr`, `@v += expr`, …
     if (tok?.type === "variable" && isOp(ctx.peekAhead(1), ...ASSIGN_OPS)) {
+      if (output) return ctx.croak("An OUTPUT item can't assign to variables");
       if (!assign) return ctx.croak("A subquery's SELECT can't assign to variables");
       ctx.next();
       const op = ctx.next()!.value as AssignOp;
@@ -1693,11 +1705,13 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     }
     // `*`
     if (isOp(tok, "*")) {
+      if (output) return ctx.croak("An OUTPUT item's star is qualified: inserted.*, deleted.* or a table's");
       ctx.next();
       return { kind: "star", qualifier: [], span: ctx.spanFrom(start) };
     }
     // `alias = expr`: a one-token alias, then `=`.
     if (
+      !output &&
       tok !== null &&
       (isAliasToken(tok) || tok.type === "string" || tok.type === "nstring") &&
       isOp(ctx.peekAhead(1), "=")
@@ -1791,6 +1805,15 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
 
   const objects = objectRules({ dataType, view: (ctx) => queries.view(ctx) });
 
+  const dml = dmlRules({
+    expression,
+    condition,
+    scalar: (ctx) => scalarOnly(scalar(ctx)),
+    outputItem: (ctx) => selectItem(ctx, false, true),
+    exec: (ctx) => procedural.exec(ctx),
+    queries,
+  });
+
   const tables = tableRules({
     // The scalar layers without `expression`'s trailing check: a DEFAULT stops before NOT NULL.
     scalar: (ctx) => scalarOnly(scalar(ctx)),
@@ -1831,7 +1854,18 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
    */
   const statementAt = (ctx: Ctx, nested: boolean): Stmt => {
     const tok = ctx.peek();
-    if (isWord(tok, "select", "with") || isPunc(tok, "(")) return queries.statementQuery(ctx);
+    if (isWord(tok, "with")) {
+      // A WITH before a query or a DML statement: read once, then handed to whichever follows.
+      const start = ctx.position();
+      const pre = { ...queries.readWith(ctx), start };
+      const next = ctx.peek();
+      if (isWord(next, "insert")) return dml.insert(ctx, pre);
+      if (isWord(next, "update")) return dml.update(ctx, pre);
+      if (isWord(next, "delete")) return dml.delete(ctx, pre);
+      if (isWord(next, "merge")) return dml.merge(ctx, pre);
+      return queries.statementQuery(ctx, pre);
+    }
+    if (isWord(tok, "select") || isPunc(tok, "(")) return queries.statementQuery(ctx);
     const module = moduleAhead(ctx);
     if (nested && schemaAhead(ctx)) {
       // 156 on the servers: CREATE SCHEMA is a batch's only statement, never inside IF or BEGIN…END.
@@ -1864,6 +1898,11 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     if (isWord(tok, "exec", "execute")) return procedural.exec(ctx);
     if (isWord(tok, "print")) return procedural.print(ctx);
     if (isWord(tok, "enable", "disable") && isWord(ctx.peekAhead(1), "trigger")) return modules.enableTrigger(ctx);
+    if (isWord(tok, "insert")) return dml.insert(ctx);
+    if (isWord(tok, "update")) return dml.update(ctx);
+    if (isWord(tok, "delete")) return dml.delete(ctx);
+    if (isWord(tok, "merge")) return dml.merge(ctx);
+    if (isWord(tok, "truncate")) return dml.truncate(ctx);
     return expected(ctx, "a statement");
   };
   const statementRule = makeRule<Stmt, SqlserverTokenType>({

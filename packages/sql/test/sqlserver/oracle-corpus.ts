@@ -14,6 +14,7 @@ import { createInputStream } from "@parser-kit/core";
 import { createSqlserverLexer, type SqlserverTokenType } from "../../src/sqlserver/lexer";
 import { lexFlags } from "../../src/sqlserver/modes";
 import { COMMAND_LINE } from "../../src/sqlserver/script";
+import { DML_ROWS } from "./dml-rows";
 import { EXPRESSION_ROWS } from "./expression-rows";
 import { LEXER_ROWS } from "./lexer-rows";
 import { MODULE_BODY_ROWS, MODULE_ROWS } from "./module-rows";
@@ -306,4 +307,5 @@ export const ORACLE_ROWS: OracleRow[] = [
   ...MODULE_ROWS,
   ...MODULE_BODY_ROWS,
   ...PROCEDURAL_ROWS,
+  ...DML_ROWS,
 ];

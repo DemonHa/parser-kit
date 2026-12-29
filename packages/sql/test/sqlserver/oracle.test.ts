@@ -53,6 +53,7 @@ import { stripSpans } from "@parser-kit/core";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import config from "../../../../scripts/sqlserver-oracle.json";
+import type { DmlStmt } from "../../src/sqlserver/dml";
 import { createSqlserverGrammar, type Expr, type Stmt, type Window } from "../../src/sqlserver/grammar";
 import type { EnableTrigger, ModuleStmt, TriggerTarget } from "../../src/sqlserver/modules";
 import { createSqlserverPrinter } from "../../src/sqlserver/print";
@@ -60,6 +61,9 @@ import { LineTable, splitter } from "../../src/sqlserver/script";
 import type { Query, Select, TableRef, ViewStmt } from "../../src/sqlserver/select";
 import type { ColumnAttribute, CreateIndex, InlineIndex, Option } from "../../src/sqlserver/tables";
 import { condition, expression } from "./arbitraries";
+import { dml as generatedDml } from "./dml-arbitraries";
+import { DML_ON_ONLY, DML_PRINTER_CASES, DML_STATEMENTS } from "./dml-corpus";
+import { DML_ROWS } from "./dml-rows";
 import { CONDITIONS, ON_ONLY, SCALARS, STATEMENTS } from "./expression-corpus";
 import { FIXTURES, outsideScratch } from "./fixture-corpus";
 import { CANDIDATES } from "./keyword-candidates";
@@ -701,6 +705,8 @@ describe.skipIf(!enabled)("the SQL Server oracle", () => {
             ...(on ? SELECT_ON_ONLY : []),
             ...OBJECT_STATEMENTS,
             ...(on ? OBJECTS_ON_ONLY : []),
+            ...DML_STATEMENTS,
+            ...(on ? DML_ON_ONLY : []),
             // A source that changed the session (SET OFFSETS, FIPS_FLAGGER, …) would change every pair after it.
             ...[
               ...PROCEDURAL_STATEMENTS,
@@ -1168,6 +1174,91 @@ describe.skipIf(!enabled)("the SQL Server oracle", () => {
     expect(ran).toBe(sources.length * 2);
     expect(failures).toEqual([]);
   });
+
+  it("runs each DML statement and its printed form alike over the seeded schema", { timeout: 600_000 }, async () => {
+    // Each in a transaction rolled back after it, beside its printed form: the same QueryHashes and
+    // statement types (SHOWPLAN_XML), errors, row count, OUTPUT rows and contents of t and u after it
+    // (and of a declared OUTPUT INTO table variable). Rows that may pick different rows on two runs
+    // (DML TOP, UPDATE … FROM, a MERGE UPDATE) compare their errors, counts and plans only.
+    const printer = createSqlserverPrinter();
+    const failures: string[] = [];
+    const counts: string[] = [];
+    const started = Date.now();
+    const names = ["v2022", "v2019"] as const;
+    await Promise.all(
+      urls.map(async (url, i) => {
+        const server = names[i]!;
+        const db = await seedQueryDatabase(url as string);
+        const runner = await open(db, { byName: false });
+        const planner = await open(db, { byName: false });
+        let mode: OracleMode | undefined;
+        const setMode = async (next: OracleMode) => {
+          if (mode === next) return;
+          const set = `SET QUOTED_IDENTIFIER ${next === "DEFAULT" ? "ON" : "OFF"}`;
+          expect(await runner.batch(set)).toEqual([]);
+          expect(await planner.batch("SET SHOWPLAN_XML OFF")).toEqual([]);
+          expect(await planner.batch(set)).toEqual([]);
+          expect(await planner.batch("SET SHOWPLAN_XML ON")).toEqual([]);
+          mode = next;
+        };
+        let eligible = 0;
+        let compared = 0;
+        let generated = 0;
+        // The row counts the statements gave: a check that read a count the statement didn't make would see one only.
+        const rowCounts = new Set<unknown>();
+        try {
+          const check = async (label: string, text: string, tree: DmlStmt, next: OracleMode, declare?: string) => {
+            await setMode(next);
+            const printed = printer.stmt(tree);
+            const before = await runDml(runner, planner, text, tree, declare);
+            const after = await runDml(runner, planner, printed, tree, declare);
+            if (before.errors.length === 0) rowCounts.add(before.count);
+            if (JSON.stringify(before) !== JSON.stringify(after)) {
+              failures.push(
+                `${server} ${label}: ${text}\n  → ${JSON.stringify(before)}\n  printed ${printed}\n  → ${JSON.stringify(after)}`,
+              );
+            }
+            return before.errors.length === 0;
+          };
+          for (const row of DML_ROWS) {
+            if (row.expect !== "accepted") continue;
+            for (const m of modesOf(row)) {
+              if (answerOf(row, server, m)?.status !== "accepted") continue;
+              const tree = createSqlserverGrammar(m === "DEFAULT" ? [] : [m]).statements.parse(row.stmt);
+              if (tree.length !== 1 || !isDml(tree[0]!) || !dmlRunnable(tree[0]!, row.declare)) continue;
+              if (server === "v2019" && only2022(tree)) continue;
+              eligible++;
+              if (await check(`row "${row.note}", ${m}`, row.stmt, tree[0]!, m, row.declare)) compared++;
+            }
+          }
+          for (const text of DML_PRINTER_CASES) {
+            const tree = createSqlserverGrammar().statements.parse(text);
+            if (tree.length !== 1 || !isDml(tree[0]!) || !dmlRunnable(tree[0]!)) continue;
+            await check("printer case", text, tree[0]!, "DEFAULT");
+          }
+          for (const m of ["DEFAULT", "QUOTED_IDENTIFIER_OFF"] as const) {
+            const grammar = createSqlserverGrammar(m === "DEFAULT" ? [] : [m]);
+            for (const text of fc.sample(generatedDml({ runnable: true }), { numRuns: GENERATED_DML, seed: SEED })) {
+              const tree = grammar.statements.parse(text)[0] as DmlStmt;
+              if (await check(`generated, ${m}`, text, tree, m)) generated++;
+            }
+          }
+        } finally {
+          runner.close();
+          planner.close();
+          await dropQueryDatabase(url as string);
+        }
+        counts.push(`${server}: ${compared} of ${eligible} eligible rows ran, ${generated} generated statements ran`);
+        // The query check's floors: a fixture drift that turns runs into binding errors fails here.
+        if (compared < eligible * 0.6) failures.push(`${server}: only ${compared} of ${eligible} eligible rows ran`);
+        if (generated < GENERATED_DML * 2 * 0.25)
+          failures.push(`${server}: only ${generated} generated statements ran`);
+        if (rowCounts.size < 3) failures.push(`${server}: the statements' row counts were all ${[...rowCounts]}`);
+      }),
+    );
+    console.log(`[oracle] DML: ${counts.join("; ")} in ${((Date.now() - started) / 1000).toFixed(1)} s`);
+    expect(failures).toEqual([]);
+  });
 });
 
 // --- the query and view checks ---
@@ -1210,6 +1301,171 @@ const dropQueryDatabase = async (url: string): Promise<void> => {
   } finally {
     master.close();
   }
+};
+
+// --- the DML check ---
+
+/** Generated DML statements per mode and server. */
+const GENERATED_DML = 60;
+
+const isDml = (stmt: Stmt): stmt is DmlStmt =>
+  stmt.kind === "insert" ||
+  stmt.kind === "update" ||
+  stmt.kind === "delete" ||
+  stmt.kind === "merge" ||
+  stmt.kind === "truncateTable";
+
+/** A one- or two-part (`dbo.`) name of one of `names`. */
+const named = (name: readonly string[], names: ReadonlySet<string>): boolean =>
+  (name.length === 1 || (name.length === 2 && name[0]!.toLowerCase() === "dbo")) &&
+  names.has(name.at(-1)!.toLowerCase());
+
+/** The table variables a row's `declare` declares, lower case. */
+const declaredTables = (declare: string | undefined): Set<string> =>
+  new Set([...(declare ?? "").matchAll(/(@\w+)\s+TABLE\b/gi)].map((m) => m[1]!.toLowerCase()));
+/** Every variable a row's `declare` declares, lower case. */
+const declaredVariables = (declare: string | undefined): Set<string> =>
+  new Set([...(declare ?? "").matchAll(/(@\w+)/g)].map((m) => m[1]!.toLowerCase()));
+
+/**
+ * Whether a DML statement runs over the fixture alike twice: it writes only
+ * `t` or `u` (bare or `dbo.`), a CTE or FROM alias over them, or a declared
+ * table variable, and reads only the fixture (`tt`, `vt` and `f` included),
+ * its CTEs, aliases and declared variables. Never run: OPENQUERY / OPENROWSET
+ * / function targets, CURRENT OF (no cursor), writes to `tt` (its periods
+ * take the clock), `vt` or `f`, and volatile calls.
+ */
+const dmlRunnable = (stmt: DmlStmt, declare?: string): boolean => {
+  const tables = declaredTables(declare);
+  const variables = declaredVariables(declare);
+  const nodes = nodesOf(stmt);
+  const ctes = new Set(((stmt as { with?: { name: string }[] }).with ?? []).map((c) => c.name.toLowerCase()));
+  for (const node of nodes) {
+    const w = (node as { with?: { name: string }[] }).with;
+    if (Array.isArray(w)) for (const c of w) ctes.add(c.name.toLowerCase());
+  }
+  const aliases = new Set(
+    nodes.flatMap((node) => {
+      const alias = (node as { alias?: unknown }).alias;
+      return typeof alias === "object" && alias !== null && "name" in alias
+        ? [String((alias as { name: string }).name).toLowerCase()]
+        : [];
+    }),
+  );
+  const WRITABLE = new Set(["t", "u"]);
+  // The target.
+  if (stmt.kind === "truncateTable") {
+    if (!named(stmt.name, WRITABLE)) return false;
+  } else {
+    const target = stmt.target;
+    if (target.kind === "variable") {
+      if (!tables.has(target.name.toLowerCase())) return false;
+    } else if (target.kind !== "table") return false;
+    else if (
+      !named(target.name, WRITABLE) &&
+      !(
+        target.name.length === 1 &&
+        (ctes.has(target.name[0]!.toLowerCase()) || aliases.has(target.name[0]!.toLowerCase()))
+      )
+    ) {
+      return false;
+    }
+    const into = stmt.output?.into;
+    if (into !== undefined) {
+      if (into.variable !== undefined ? !tables.has(into.variable.toLowerCase()) : !named(into.table!, WRITABLE)) {
+        return false;
+      }
+    }
+  }
+  if ((stmt.kind === "update" || stmt.kind === "delete") && stmt.where?.kind === "currentOf") return false;
+  const local = (name: readonly string[]) =>
+    name.length === 1 && (ctes.has(name[0]!.toLowerCase()) || aliases.has(name[0]!.toLowerCase()));
+  return nodes.every((node) => {
+    const n = node as unknown as { kind: string; name?: unknown; type?: string; forClause?: { mode?: string } };
+    switch (n.kind) {
+      case "table":
+        return named(n.name as string[], FIXTURE) || local(n.name as string[]);
+      case "function":
+        return named(n.name as string[], FIXTURE);
+      // A variable in an expression or as a target, and a SET item's (`@v = …`, `@v = column = …`).
+      case "variable":
+      case "variableColumn":
+        return variables.has(String(n.name ?? (node as unknown as { variable: string }).variable).toLowerCase());
+      // A procedure's rows aren't the fixture's.
+      case "exec":
+      case "execString":
+      case "openquery":
+      case "openrowset":
+      case "openxml":
+      case "fulltextTable":
+      case "fulltext":
+        return false;
+      case "call": {
+        const name = n.name as string[];
+        return !(name.length === 1 && VOLATILE.has(name[0]!.toLowerCase()));
+      }
+      case "niladic":
+      case "odbcCall":
+        return !VOLATILE.has((n.name as string).toLowerCase());
+      case "odbcLiteral":
+        return n.type !== "t";
+      case "select":
+        return n.forClause?.mode !== "browse";
+      default:
+        return !randomRows(node);
+    }
+  });
+};
+
+/** Whether a DML statement may pick different rows on two runs: DML TOP, UPDATE … FROM, a MERGE UPDATE. */
+const pickedRows = (stmt: DmlStmt): boolean =>
+  ("top" in stmt && stmt.top !== undefined) ||
+  (stmt.kind === "update" && stmt.from !== undefined) ||
+  (stmt.kind === "merge" && stmt.when.some((w) => w.action.type === "update"));
+
+const DML_MARK = "parser-kit-dml-mark";
+
+/**
+ * One DML statement's outcome on one server, in a transaction rolled back
+ * after it: its plan (QueryHashes and statement types), errors, row count,
+ * OUTPUT rows and the contents of t, u and any declared table variable.
+ */
+const runDml = async (runner: Session, planner: Session, text: string, tree: DmlStmt, declare?: string) => {
+  const head = declare !== undefined ? `DECLARE ${declare};\n` : "";
+  const plan = await planner.query(`${head}${text}`);
+  const showplan = plan.errors.length > 0 ? "" : plan.rows.map((row) => String(row[0] ?? "")).join("");
+  const hash = [...showplan.matchAll(/QueryHash="(0x[0-9A-F]+)"/g)].map((m) => m[1]).join(",");
+  const types = [...showplan.matchAll(/StatementType="([A-Z ]+)"/g)].map((m) => m[1]).join(",");
+  const variables = [...declaredTables(declare)];
+  const mark = (n: number) => `SELECT '${DML_MARK}', ${n};`;
+  // The first mark reads the statement's @@ROWCOUNT itself: any SELECT before it would reset it.
+  const tail = [
+    `SELECT '${DML_MARK}', @@ROWCOUNT;`,
+    `${mark(1)} SELECT a, b, c, s, d FROM dbo.t;`,
+    `${mark(2)} SELECT a, b, c, s, d FROM dbo.u;`,
+    ...variables.map((v, k) => `${mark(3 + k)} SELECT * FROM ${v};`),
+  ].join("\n");
+  expect(await runner.batch("BEGIN TRANSACTION")).toEqual([]);
+  const run = await runner.query(`${head}${text};\n${tail}`);
+  await runner.batch("IF @@TRANCOUNT > 0 ROLLBACK");
+  // Split the rows at the marks: the statement's own (OUTPUT) rows come first.
+  const sets: string[][] = [[]];
+  let count: unknown;
+  for (const row of run.rows) {
+    if (row[0] === DML_MARK) {
+      if (sets.length === 1) count = row[1];
+      sets.push([]);
+    } else sets.at(-1)!.push(JSON.stringify(row.map(cell)));
+  }
+  const [output = [], , ...tables] = sets;
+  const picked = pickedRows(tree);
+  return {
+    errors: run.errors,
+    count,
+    hash,
+    types,
+    ...(!picked && { output: output.sort(), tables: tables.map((t) => t.sort()) }),
+  };
 };
 
 const isQuery = (stmt: Stmt): stmt is Query =>

@@ -24,6 +24,7 @@ import {
   sqlserverStatements,
 } from "../sqlserver-adapter";
 import { condition, expression } from "./arbitraries";
+import { dml } from "./dml-arbitraries";
 import { moduleStatement, proceduralStatement } from "./module-arbitraries";
 import { query } from "./query-arbitraries";
 import { table } from "./table-arbitraries";
@@ -53,7 +54,7 @@ const script = (set: ModeSetName) => {
     proceduralStatement().map((p) => `${p};`),
   );
   const batch = fc.oneof(
-    commented(fc.oneof(table(), query(), moduleStatement())),
+    commented(fc.oneof(table(), query(), moduleStatement(), dml())),
     fc.array(commented(small), { minLength: 0, maxLength: 3 }).map((pieces) => pieces.join("\n")),
   );
   const go = fc.constantFrom("GO", "GO 2", "go -- end of batch");
@@ -73,6 +74,8 @@ for (const set of Object.keys(MODE_SETS) as ModeSetName[]) {
       ["runnable queries", sqlserverStatements(modes), query({ runnable: true })],
       ["modules", sqlserverStatements(modes), moduleStatement()],
       ["procedural statements", sqlserverStatements(modes), proceduralStatement()],
+      ["DML statements", sqlserverStatements(modes), dml()],
+      ["runnable DML statements", sqlserverStatements(modes), dml({ runnable: true })],
     ] as const) {
       it(
         `R3: ${what} keep their trees and comments through format, at every layout`,

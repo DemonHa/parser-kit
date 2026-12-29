@@ -2,10 +2,11 @@
 // is added here (T3: expressions, conditions and the list-only SELECT; T4:
 // CREATE TABLE, ALTER TABLE and CREATE INDEX; T5a: queries and views; T6: DROP,
 // SET and USE, and whole scripts through the scripts root; T6b: modules, IF,
-// BEGIN…END, DECLARE, EXEC, PRINT and ENABLE / DISABLE TRIGGER), so parity.test.ts stays one file
+// BEGIN…END, DECLARE, EXEC, PRINT and ENABLE / DISABLE TRIGGER; T7: DML), so parity.test.ts stays one file
 // a filtered `-u` can regenerate alone. The goldens run under the default mode,
 // so the tables corpus's QUOTED_IDENTIFIER ON sources join it too.
 
+import { DML_ON_ONLY, DML_STATEMENTS, MALFORMED_DML_STATEMENTS } from "./dml-corpus";
 import {
   CONDITIONS,
   MALFORMED_CONDITIONS,
@@ -43,6 +44,8 @@ export const PARITY = {
     ...PROCEDURAL_ON_ONLY,
     ...MODULE_STATEMENTS,
     ...MODULE_ON_ONLY,
+    ...DML_STATEMENTS,
+    ...DML_ON_ONLY,
   ],
   scripts: SCRIPT_CASES,
 } as const;
@@ -57,6 +60,7 @@ export const PARITY_MALFORMED = {
     ...MALFORMED_SELECT_STATEMENTS,
     ...MALFORMED_SCRIPT_STATEMENTS,
     ...MALFORMED_MODULES,
+    ...MALFORMED_DML_STATEMENTS,
   ],
   scripts: MALFORMED_SCRIPTS,
 } as const;

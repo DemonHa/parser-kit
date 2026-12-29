@@ -21,6 +21,11 @@ const SPECIAL_BARE = new Set(["next"]);
  * line break never leaves one bare at a line's start.
  */
 const SQLCMD_WORDS = new Set(["go", "exit", "quit", "reset", "ed"]);
+/**
+ * `using`: inside a MERGE it is a keyword wherever it stands bare (102 on the
+ * servers, T7), while elsewhere it is a name; bracketed wherever it stands.
+ */
+const MERGE_WORDS = new Set(["using"]);
 
 /**
  * A backslash before a line break in a decoded value would be read as a line
@@ -35,7 +40,10 @@ export const bracket = (name: string): string => `[${keepBackslashes(name.replac
 /** One name part: bare when it reads back as itself, else bracketed; an empty part prints as nothing. */
 export const namePart = (name: string): string => {
   if (name === "") return "";
-  if (REGULAR.test(name) && !RESERVED.has(name.toUpperCase()) && !SQLCMD_WORDS.has(name.toLowerCase())) return name;
+  const lower = name.toLowerCase();
+  if (REGULAR.test(name) && !RESERVED.has(name.toUpperCase()) && !SQLCMD_WORDS.has(lower) && !MERGE_WORDS.has(lower)) {
+    return name;
+  }
   return bracket(name);
 };
 

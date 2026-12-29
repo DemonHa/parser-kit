@@ -11,6 +11,7 @@ import { createSqlserverPrinter } from "../../src/sqlserver/print";
 import { run } from "../harness/property";
 import { WIDTHS } from "../harness/round-trip";
 import { condition, expression } from "./arbitraries";
+import { DML_ON_ONLY, DML_STATEMENTS } from "./dml-corpus";
 import { CONDITIONS, ON_ONLY, SCALARS, STATEMENTS } from "./expression-corpus";
 import { MODULE_STATEMENTS } from "./module-corpus";
 import {
@@ -66,6 +67,7 @@ describe("SQL Server printing, read under the other QUOTED_IDENTIFIER setting", 
       ["SET and USE", "statements", () => [...PROCEDURAL_STATEMENTS, ...(on ? PROCEDURAL_ON_ONLY : [])]],
       // Modules whose bodies hold no `"` (MODULE_ON_ONLY's do: a body means what its source's setting says).
       ["modules", "statements", () => MODULE_STATEMENTS],
+      ["DML", "statements", () => [...DML_STATEMENTS, ...(on ? DML_ON_ONLY : [])]],
       [
         "scripts",
         "script",

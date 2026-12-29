@@ -4,7 +4,9 @@
 // QUOTED_IDENTIFIER ON and OFF (names bracketed where they need quoting,
 // strings `'…'` or `N'…'`), so `withMode` will pair each grammar instance with
 // this one. `statements` ends every statement with `;` by default, which is
-// valid at every T-SQL statement end and never merges two statements.
+// valid at every T-SQL statement end and never merges two statements; a
+// MERGE's own doc ends in its `;` (its required terminator), so `stmt` prints
+// it too and `semicolons: "between"` never drops it.
 
 import type { Doc } from "@parser-kit/core/print";
 import { NotPrintableError } from "../../shared/print/errors";
@@ -12,6 +14,7 @@ import { layoutFor } from "../../shared/print/layout";
 import type { Expr, Stmt } from "../grammar";
 import type { ModuleStmt } from "../modules";
 import type { Batch } from "../script";
+import { printDmlStatement } from "./dml";
 import { print } from "./expr";
 import { bodyBreaksScript, printEnableTrigger, printModule } from "./modules";
 import { printObjectStatement } from "./objects";
@@ -26,7 +29,7 @@ export interface SqlserverPrintOptions {
   indent?: number | string;
   /**
    * Which statements `statements` ends with `;`: every one (`"always"`, the
-   * default) or all but the last (`"between"`).
+   * default) or all but the last (`"between"`). A MERGE always ends with one.
    */
   semicolons?: "always" | "between";
 }
@@ -34,7 +37,7 @@ export interface SqlserverPrintOptions {
 export interface SqlserverPrinter {
   /** An expression or a condition as SQL Server text. */
   expr(e: Expr, options?: SqlserverPrintOptions): string;
-  /** One statement, without its `;`. */
+  /** One statement, without its `;` (but a MERGE, which needs one: 10713 on the servers). */
   stmt(s: Stmt, options?: SqlserverPrintOptions): string;
   /** Statements, one per line, each ending as `semicolons` says. */
   statements(list: readonly Stmt[], options?: SqlserverPrintOptions): string;
@@ -100,6 +103,12 @@ const printStatement = (s: Stmt): Doc => {
       return printModule(s);
     case "enableTrigger":
       return printEnableTrigger(s);
+    case "insert":
+    case "update":
+    case "delete":
+    case "merge":
+    case "truncateTable":
+      return printDmlStatement(s);
     default:
       throw new NotPrintableError((s as { kind: string }).kind);
   }
@@ -122,6 +131,8 @@ const statements = (list: readonly Stmt[], options: SqlserverPrintOptions | unde
       if (list.length > 1) throw new NotPrintableError(`${s.kind} with other statements in its batch`);
       return layout(printStatement(s));
     }
+    // A MERGE's doc ends in its own `;` (10713 on the servers without one): never doubled, never dropped.
+    if (s.kind === "merge") return layout(printStatement(s));
     return layout(!between || i < list.length - 1 ? [printStatement(s), ";"] : printStatement(s));
   });
 };
