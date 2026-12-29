@@ -46060,6 +46060,546 @@
     ]
   },
   {
+    "source": "CREATE INDEX i ON t (a) ALGORITHM = `INPLACE` LOCK = `NONE`",
+    "ast": [
+      {
+        "kind": "createIndex",
+        "type": null,
+        "name": "i",
+        "table": [
+          "t"
+        ],
+        "parts": [
+          {
+            "column": "a",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 21
+              },
+              "end": {
+                "row": 1,
+                "col": 22
+              }
+            }
+          }
+        ],
+        "options": [],
+        "tail": [
+          {
+            "kind": "algorithm",
+            "value": "INPLACE",
+            "quoted": true,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 24
+              },
+              "end": {
+                "row": 1,
+                "col": 45
+              }
+            }
+          },
+          {
+            "kind": "lock",
+            "value": "NONE",
+            "quoted": true,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 46
+              },
+              "end": {
+                "row": 1,
+                "col": 59
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 59
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE INDEX i ON t (a) ALGORITHM=DEFAULT LOCK=DEFAULT",
+    "ast": [
+      {
+        "kind": "createIndex",
+        "type": null,
+        "name": "i",
+        "table": [
+          "t"
+        ],
+        "parts": [
+          {
+            "column": "a",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 21
+              },
+              "end": {
+                "row": 1,
+                "col": 22
+              }
+            }
+          }
+        ],
+        "options": [],
+        "tail": [
+          {
+            "kind": "algorithm",
+            "value": "default",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 24
+              },
+              "end": {
+                "row": 1,
+                "col": 41
+              }
+            }
+          },
+          {
+            "kind": "lock",
+            "value": "default",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 42
+              },
+              "end": {
+                "row": 1,
+                "col": 54
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 54
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE INDEX i ON t (a) ALGORITHM = `select`",
+    "ast": [
+      {
+        "kind": "createIndex",
+        "type": null,
+        "name": "i",
+        "table": [
+          "t"
+        ],
+        "parts": [
+          {
+            "column": "a",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 21
+              },
+              "end": {
+                "row": 1,
+                "col": 22
+              }
+            }
+          }
+        ],
+        "options": [],
+        "tail": [
+          {
+            "kind": "algorithm",
+            "value": "select",
+            "quoted": true,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 24
+              },
+              "end": {
+                "row": 1,
+                "col": 44
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 44
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a INT) AUTOEXTEND_SIZE=`4M`",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "options": [
+          {
+            "name": "autoextend_size",
+            "value": {
+              "type": "name",
+              "text": "4M"
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 23
+              },
+              "end": {
+                "row": 1,
+                "col": 43
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 43
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a INT) AUTOEXTEND_SIZE=abc",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "int",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "options": [
+          {
+            "name": "autoextend_size",
+            "value": {
+              "type": "name",
+              "text": "abc"
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 23
+              },
+              "end": {
+                "row": 1,
+                "col": 42
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 42
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a TEXT, FULLTEXT (a) WITH PARSER ngram)",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "text",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 22
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 22
+              }
+            }
+          },
+          {
+            "kind": "fulltext",
+            "parts": [
+              {
+                "column": "a",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 34
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 35
+                  }
+                }
+              }
+            ],
+            "options": [
+              {
+                "kind": "withParser",
+                "parser": "ngram",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 37
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 54
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 24
+              },
+              "end": {
+                "row": 1,
+                "col": 54
+              }
+            }
+          }
+        ],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 55
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a TEXT, FULLTEXT (a) WITH PARSER `comment`)",
+    "ast": [
+      {
+        "kind": "createTable",
+        "temporary": false,
+        "ifNotExists": false,
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "dataType": {
+              "kind": "dataType",
+              "name": "text",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 22
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 22
+              }
+            }
+          },
+          {
+            "kind": "fulltext",
+            "parts": [
+              {
+                "column": "a",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 34
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 35
+                  }
+                }
+              }
+            ],
+            "options": [
+              {
+                "kind": "withParser",
+                "parser": "comment",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 37
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 58
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 24
+              },
+              "end": {
+                "row": 1,
+                "col": 58
+              }
+            }
+          }
+        ],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 59
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "CREATE TABLE t (a INT) PARTITION BY HASH (a) PARTITIONS X'02'",
     "ast": [
       {

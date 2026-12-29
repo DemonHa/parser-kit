@@ -2,7 +2,7 @@
 // expressions, `tables.ts` for CREATE TABLE and CREATE INDEX).
 
 import { describeFound, type ParseContext, type Token } from "@parser-kit/core";
-import { INTRODUCER_CHARSETS, NEVER_NAMES } from "./keywords";
+import { INTRODUCER_CHARSETS, KEYWORDS_BOTH, NEVER_NAMES } from "./keywords";
 import { type MysqlTokenType, rawName } from "./lexer";
 
 export type Ctx = ParseContext<MysqlTokenType>;
@@ -46,6 +46,17 @@ export const nameText = (tok: Tok): string => (tok.type === "ident" ? rawName(to
 export const readName = (ctx: Ctx, what = "a name"): string => {
   const tok = ctx.peek();
   if (!isNameToken(tok)) return expected(ctx, what);
+  return nameText(ctx.next()!);
+};
+/** MySQL's IDENT_sys: a backticked name or a plain word that is no keyword (`ngram`, `4M`, not `comment`). */
+export const readIdentSys = (ctx: Ctx, what: string): string => {
+  const tok = ctx.peek();
+  if (
+    tok === null ||
+    !(tok.type === "qident" || (tok.type === "ident" && !KEYWORDS_BOTH.has(tok.value.toUpperCase())))
+  ) {
+    return expected(ctx, what);
+  }
   return nameText(ctx.next()!);
 };
 /** After a dot every word is a name, reserved or not (`t.select`). */

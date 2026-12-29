@@ -34,6 +34,7 @@ import {
   isWord,
   literalForm,
   readCharsetName,
+  readIdentSys,
   readName,
   readPartAfterDot,
   type Tok,
@@ -85,8 +86,11 @@ export interface CreateIndex {
   table: string[];
   parts: KeyPart[];
   options: IndexOption[];
-  /** ALGORITHM and LOCK, each at most once, in the order written. Values lower case. */
-  tail: ({ kind: "algorithm"; value: string; span: Span } | { kind: "lock"; value: string; span: Span })[];
+  /**
+   * ALGORITHM and LOCK, each at most once, in the order written: DEFAULT or a name (MySQL's ident). A
+   * plain word's value is lower case; `quoted` keeps a backticked one as written.
+   */
+  tail: { kind: "algorithm" | "lock"; value: string; quoted?: true; span: Span }[];
   span: Span;
 }
 
@@ -306,7 +310,10 @@ interface DefChecks {
   done: boolean;
 }
 
-/** The functions MySQL allows in partitioning (MySQL's manual, "Partitioning Limitations Relating to Functions"). */
+/**
+ * The functions MySQL allows in partitioning: the manual's list ("Partitioning Limitations Relating to
+ * Functions"), with CEIL, FROM_DAYS and PI, which both servers also take.
+ */
 const PARTITION_FUNCTIONS = new Set([
   "abs",
   "ceil",
@@ -322,9 +329,9 @@ const PARTITION_FUNCTIONS = new Set([
   "microsecond",
   "minute",
   "mod",
-  "pi",
   "month",
   "quarter",
+  "pi",
   "second",
   "time_to_sec",
   "to_days",
@@ -338,7 +345,7 @@ const PARTITION_FUNCTIONS = new Set([
 /**
  * Whether a partition value uses something MySQL doesn't allow in partitioning: a later check refuses
  * it (1564; 1054 or 1109 for a column), which stops the rest. Allowed: literals, unary `+` and `-`,
- * `+ - * DIV % MOD`, and the functions above.
+ * `+ - * DIV % MOD`, EXTRACT and the functions above.
  */
 const stopsChecks = (node: Expr): boolean => {
   switch (node.kind) {
@@ -1154,7 +1161,7 @@ export const tableRules = (base: TableBase): TableRules => {
       } else if (set === "fulltext" && word(tok, "with") && isWord(ctx.peekAhead(1), "parser")) {
         ctx.next();
         ctx.next();
-        done({ kind: "withParser", parser: readName(ctx, "a parser name") });
+        done({ kind: "withParser", parser: readIdentSys(ctx, "a parser name") });
       } else if (word(tok, "engine_attribute", "secondary_engine_attribute")) {
         ctx.next();
         eatEquals(ctx);
@@ -1369,11 +1376,7 @@ export const tableRules = (base: TableBase): TableRules => {
         if (value?.type === "number" || value?.type === "hexstring") {
           return done("autoextend_size", { type: "number", text: readOptionNumber(ctx, "real").text });
         }
-        if (value?.type === "ident") {
-          ctx.next();
-          return done("autoextend_size", { type: "name", text: rawName(value) });
-        }
-        return expected(ctx, "a size");
+        return done("autoextend_size", { type: "name", text: readIdentSys(ctx, "a size") });
       }
       case "data":
       case "index": {
@@ -1824,9 +1827,15 @@ export const tableRules = (base: TableBase): TableRules => {
       ctx.next();
       eatEquals(ctx);
       const value = ctx.peek();
-      if (value?.type !== "ident") return expected(ctx, tok!.value === "algorithm" ? "an algorithm" : "a lock type");
-      ctx.next();
-      node.tail.push({ kind: tok!.value as "algorithm" | "lock", value: value.value, span: ctx.spanFrom(at) });
+      const kind = tok!.value as "algorithm" | "lock";
+      if (eatWord(ctx, "default")) node.tail.push({ kind, value: "default", span: ctx.spanFrom(at) });
+      else if (value?.type === "qident") {
+        ctx.next();
+        node.tail.push({ kind, value: value.value, quoted: true, span: ctx.spanFrom(at) });
+      } else {
+        readName(ctx, kind === "algorithm" ? "an algorithm" : "a lock type");
+        node.tail.push({ kind, value: value!.value, span: ctx.spanFrom(at) });
+      }
     }
     return { ...node, span: ctx.spanFrom(start) };
   };

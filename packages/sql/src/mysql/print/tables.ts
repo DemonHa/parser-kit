@@ -12,7 +12,7 @@ import { parenList, parens } from "../../shared/print/docs";
 import { NotPrintableError } from "../../shared/print/errors";
 import { type DefineFamily, defineFamily as defineAnyFamily } from "../../shared/print/registry";
 import type { Expr } from "../grammar";
-import { NEVER_NAMES } from "../keywords";
+import { KEYWORDS_BOTH, NEVER_NAMES } from "../keywords";
 import type {
   ColumnAttribute,
   ColumnDef,
@@ -64,6 +64,8 @@ export const tablesFamily = (base: TablePrintBase) => {
   const qualified = (parts: readonly string[]) => parts.map(name).join(".");
   /** A word an option takes, bare when plain and no reserved word, else backticked. */
   const word = (text: string) => (PLAIN.test(text) && !NEVER_NAMES.has(text.toUpperCase()) ? text : name(text));
+  /** MySQL's IDENT_sys: bare when plain and no keyword, else backticked. */
+  const identSys = (text: string) => (PLAIN.test(text) && !KEYWORDS_BOTH.has(text.toUpperCase()) ? text : name(text));
   /** A character set or collation name: bare when plain, else a string. */
   const charset = (text: string) => (PLAIN.test(text) ? text : str(text));
 
@@ -288,6 +290,8 @@ export const tablesFamily = (base: TablePrintBase) => {
         return ["TABLESPACE ", optionValue(o.value, false)];
       case "storage":
         return ["STORAGE ", optionValue(o.value, true)];
+      case "autoextend_size":
+        return ["AUTOEXTEND_SIZE=", o.value.type === "name" ? identSys(o.value.text) : optionValue(o.value, false)];
       default:
         return [kw(o.name), "=", optionValue(o.value, upper)];
     }
@@ -378,7 +382,7 @@ export const tablesFamily = (base: TablePrintBase) => {
           ` ON ${qualified(s.table)} `,
           keyParts(s.parts),
           ...s.options.map((o) => [" ", indexOption(o)]),
-          ...s.tail.map((t) => ` ${kw(t.kind)}=${kw(t.value)}`),
+          ...s.tail.map((t) => ` ${kw(t.kind)}=${t.quoted ? name(t.value) : kw(t.value)}`),
         ]),
     },
     [],

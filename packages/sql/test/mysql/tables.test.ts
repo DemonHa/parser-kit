@@ -939,6 +939,26 @@ describe("partitioning, against MySQL's grammar in detail", () => {
   });
 });
 
+describe("IDENT_sys and ident values", () => {
+  it("reads ALGORITHM and LOCK as DEFAULT or a name, a size and WITH PARSER as no keyword", () => {
+    // oracle: create index: ALGORITHM and LOCK backticked
+    expect(tree("CREATE INDEX i ON t (a) ALGORITHM = `INPLACE` LOCK = `NONE`")).toMatchObject({
+      tail: [
+        { kind: "algorithm", value: "INPLACE", quoted: true },
+        { kind: "lock", value: "NONE", quoted: true },
+      ],
+    });
+    // oracle: create index: LOCK takes no reserved word
+    fails("CREATE INDEX i ON t (a) LOCK = select", /Expected a lock type/);
+    // oracle: options: AUTOEXTEND_SIZE backticked
+    expect(options("AUTOEXTEND_SIZE=`4M`")).toEqual([{ name: "autoextend_size", value: { type: "name", text: "4M" } }]);
+    // oracle: options: AUTOEXTEND_SIZE takes no keyword
+    fails("CREATE TABLE t (a INT) AUTOEXTEND_SIZE=comment", /Expected a size/);
+    // oracle: keys: WITH PARSER takes no keyword
+    fails("CREATE TABLE t (a TEXT, FULLTEXT (a) WITH PARSER comment)", /Expected a parser name/);
+  });
+});
+
 describe("CREATE INDEX", () => {
   it("reads the whole form", () => {
     // oracle: create index: UNIQUE with a tail
