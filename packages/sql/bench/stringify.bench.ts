@@ -14,7 +14,8 @@ const { stringify } = postgres;
 //
 // `sqlify` writes one line with every name quoted, so it is closest to
 // compact mode (`width: Infinity`, the default). Pretty mode (`width: 80`)
-// measures the layout's fits() scans on top of that.
+// prints a statement that fits on one line the same way, and measures the
+// layout's fits() scans on top of that for the others.
 
 const nodeParser = new Parser();
 const opt = { database: "PostgreSQL" };

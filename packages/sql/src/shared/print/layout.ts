@@ -2,13 +2,21 @@ import { type Doc, render } from "@parser-kit/core/print";
 import { flat } from "./flat";
 
 /**
- * Lays a doc out for a call's width and indent: one line through `flat` at
- * width Infinity (the default), else `render`.
+ * Lays a doc out for a call's width and indent: one line through `flat` when
+ * it fits the width (at width Infinity, the default, whenever `flat` can),
+ * else `render`, which gives the same text for a doc `flat` takes (see `flat`).
  */
 export const layoutFor = (
   options: { width?: number; indent?: number | string } | undefined,
 ): ((doc: Doc) => string) => {
   const width = options?.width ?? Number.POSITIVE_INFINITY;
   const indent = options?.indent ?? 2;
-  return (doc) => (width === Number.POSITIVE_INFINITY ? flat(doc) : null) ?? render(doc, { width, indent });
+  return (doc) => {
+    const one = flat(doc, width);
+    if (one === null) return render(doc, { width, indent });
+    // At a finite width every doc used to reach `render`, whose " ".repeat
+    // throws a RangeError for a negative or infinite indent; so does this.
+    if (width < Number.POSITIVE_INFINITY && typeof indent === "number") " ".repeat(indent);
+    return one;
+  };
 };
