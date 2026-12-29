@@ -137,9 +137,9 @@ internals and grammar-authoring gotchas.
     116 for a bare `#temp` name) and empty quoted names croak where they stand.
     The parse lexers fold bare names and `$` words' ASCII letters, and
     `rawName(token)` gives them back as written. The script lexers also read
-    `GO [count]` lines as `go` tokens: `GO` first on its line (so `comment` is
-    not trivia there: the `GO` reader checks that no comment ends on its row
-    before it) with only blanks and a `--` comment after it. sqlcmd's own
+    `GO [count]` lines as `go` tokens: `GO` first on its line (so no definition
+    treats `comment` as trivia: the `GO` reader checks that no token, comment
+    included, ends on its row before it) with only blanks and a `--` comment after it. sqlcmd's own
     rules (its client errors, and its non-nesting comment scan for `GO`) are
     the script splitter's, not the lexer's.
   - `modes.ts` maps the mode list (`QUOTED_IDENTIFIER_OFF`, the one SET option
