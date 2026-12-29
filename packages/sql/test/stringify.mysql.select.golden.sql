@@ -1642,6 +1642,42 @@ SELECT 1 FROM (`t`, { OJ `u` LEFT JOIN `t` AS `v` ON 1 });
 -- SELECT 1 FROM (JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$')) j, t)
 SELECT 1 FROM (JSON_TABLE('[]', '$' COLUMNS (`a` INT PATH '$')) `j`, `t`);
 
+-- SELECT NTH_VALUE(a, (1 + 1)) OVER () FROM t
+SELECT NTH_VALUE(`a`, (1 + 1)) OVER () FROM `t`;
+
+-- SELECT NTH_VALUE(a, -1) OVER () FROM t
+SELECT NTH_VALUE(`a`, -1) OVER () FROM `t`;
+
+-- SELECT NTH_VALUE(a, 1.5) OVER () FROM t
+SELECT NTH_VALUE(`a`, 1.5) OVER () FROM `t`;
+
+-- SELECT NTH_VALUE(a, ABS(1)) OVER () FROM t
+SELECT NTH_VALUE(`a`, ABS(1)) OVER () FROM `t`;
+
+-- SELECT NTH_VALUE(a, t.b) OVER () FROM t
+SELECT NTH_VALUE(`a`, `t`.`b`) OVER () FROM `t`;
+
+-- SELECT NTH_VALUE(a, 'x') OVER () FROM t
+SELECT NTH_VALUE(`a`, 'x') OVER () FROM `t`;
+
+-- SELECT NTH_VALUE(a, @x) OVER () FROM t
+SELECT NTH_VALUE(`a`, @x) OVER () FROM `t`;
+
+-- SELECT NTH_VALUE(a, (SELECT 1)) OVER () FROM t
+SELECT NTH_VALUE(`a`, (SELECT 1)) OVER () FROM `t`;
+
+-- SELECT a FROM t FOR UPDATE OF t.*
+SELECT `a` FROM `t` FOR UPDATE OF `t`.*;
+
+-- SELECT a FROM t FOR SHARE OF oracle.t.*
+SELECT `a` FROM `t` FOR SHARE OF `oracle`.`t`.*;
+
+-- SELECT 1 FROM t, u FOR UPDATE OF t.*, u
+SELECT 1 FROM `t`, `u` FOR UPDATE OF `t`.*, `u`;
+
+-- WITH c AS (SELECT 1) SELECT 1 FROM DUAL INTO @x
+WITH `c` AS (SELECT 1) SELECT 1 FROM DUAL INTO @x;
+
 -- SELECT `users`.`id`, `users`.`email`, COUNT(`orders`.`id`) AS `order_count`, SUM(`orders`.`total`) AS `spent` FROM `users` LEFT JOIN `orders` ON `orders`.`user_id` = `users`.`id` AND `orders`.`status` <> 'cancelled' WHERE `users`.`created_at` >= '2024-01-01' GROUP BY `users`.`id`, `users`.`email` HAVING COUNT(`orders`.`id`) > 2 ORDER BY `spent` DESC LIMIT 20 OFFSET 40
 SELECT
   `users`.`id`,

@@ -87655,9 +87655,11 @@
             "kind": "for",
             "mode": "update",
             "of": [
-              [
-                "t"
-              ]
+              {
+                "name": [
+                  "t"
+                ]
+              }
             ],
             "span": {
               "start": {
@@ -87776,12 +87778,16 @@
             "kind": "for",
             "mode": "update",
             "of": [
-              [
-                "t"
-              ],
-              [
-                "u"
-              ]
+              {
+                "name": [
+                  "t"
+                ]
+              },
+              {
+                "name": [
+                  "u"
+                ]
+              }
             ],
             "span": {
               "start": {
@@ -87882,10 +87888,12 @@
             "kind": "for",
             "mode": "update",
             "of": [
-              [
-                "oracle",
-                "t"
-              ]
+              {
+                "name": [
+                  "oracle",
+                  "t"
+                ]
+              }
             ],
             "span": {
               "start": {
@@ -87986,9 +87994,11 @@
             "kind": "for",
             "mode": "update",
             "of": [
-              [
-                "x"
-              ]
+              {
+                "name": [
+                  "x"
+                ]
+              }
             ],
             "span": {
               "start": {
@@ -88107,9 +88117,11 @@
             "kind": "for",
             "mode": "update",
             "of": [
-              [
-                "t"
-              ]
+              {
+                "name": [
+                  "t"
+                ]
+              }
             ],
             "span": {
               "start": {
@@ -88126,9 +88138,11 @@
             "kind": "for",
             "mode": "share",
             "of": [
-              [
-                "u"
-              ]
+              {
+                "name": [
+                  "u"
+                ]
+              }
             ],
             "span": {
               "start": {
@@ -109227,9 +109241,11 @@
             "kind": "for",
             "mode": "update",
             "of": [
-              [
-                "status"
-              ]
+              {
+                "name": [
+                  "status"
+                ]
+              }
             ],
             "span": {
               "start": {
@@ -109328,9 +109344,11 @@
             "kind": "for",
             "mode": "update",
             "of": [
-              [
-                "select"
-              ]
+              {
+                "name": [
+                  "select"
+                ]
+              }
             ],
             "span": {
               "start": {
@@ -122376,6 +122394,1664 @@
     ]
   },
   {
+    "source": "SELECT NTH_VALUE(a, (1 + 1)) OVER () FROM t",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "windowCall",
+                "name": "nth_value",
+                "args": [
+                  {
+                    "kind": "name",
+                    "parts": [
+                      "a"
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 17
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 18
+                      }
+                    }
+                  },
+                  {
+                    "kind": "binary",
+                    "op": "+",
+                    "left": {
+                      "kind": "number",
+                      "raw": "1",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 21
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 22
+                        }
+                      }
+                    },
+                    "right": {
+                      "kind": "number",
+                      "raw": "1",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 25
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 26
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 21
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 26
+                      }
+                    }
+                  }
+                ],
+                "over": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 34
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 36
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 36
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 36
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "table",
+              "name": [
+                "t"
+              ],
+              "hints": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 42
+                },
+                "end": {
+                  "row": 1,
+                  "col": 43
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 43
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 43
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT NTH_VALUE(a, -1) OVER () FROM t",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "windowCall",
+                "name": "nth_value",
+                "args": [
+                  {
+                    "kind": "name",
+                    "parts": [
+                      "a"
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 17
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 18
+                      }
+                    }
+                  },
+                  {
+                    "kind": "unary",
+                    "op": "-",
+                    "operand": {
+                      "kind": "number",
+                      "raw": "1",
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 21
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 22
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 20
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 22
+                      }
+                    }
+                  }
+                ],
+                "over": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 29
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 31
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 31
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 31
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "table",
+              "name": [
+                "t"
+              ],
+              "hints": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 37
+                },
+                "end": {
+                  "row": 1,
+                  "col": 38
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 38
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 38
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT NTH_VALUE(a, 1.5) OVER () FROM t",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "windowCall",
+                "name": "nth_value",
+                "args": [
+                  {
+                    "kind": "name",
+                    "parts": [
+                      "a"
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 17
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 18
+                      }
+                    }
+                  },
+                  {
+                    "kind": "number",
+                    "raw": "1.5",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 20
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 23
+                      }
+                    }
+                  }
+                ],
+                "over": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 30
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 32
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 32
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 32
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "table",
+              "name": [
+                "t"
+              ],
+              "hints": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 38
+                },
+                "end": {
+                  "row": 1,
+                  "col": 39
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 39
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 39
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT NTH_VALUE(a, ABS(1)) OVER () FROM t",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "windowCall",
+                "name": "nth_value",
+                "args": [
+                  {
+                    "kind": "name",
+                    "parts": [
+                      "a"
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 17
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 18
+                      }
+                    }
+                  },
+                  {
+                    "kind": "call",
+                    "name": [
+                      "ABS"
+                    ],
+                    "args": [
+                      {
+                        "kind": "number",
+                        "raw": "1",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 24
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 25
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 20
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 26
+                      }
+                    }
+                  }
+                ],
+                "over": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 33
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 35
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 35
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 35
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "table",
+              "name": [
+                "t"
+              ],
+              "hints": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 41
+                },
+                "end": {
+                  "row": 1,
+                  "col": 42
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 42
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 42
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT NTH_VALUE(a, t.b) OVER () FROM t",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "windowCall",
+                "name": "nth_value",
+                "args": [
+                  {
+                    "kind": "name",
+                    "parts": [
+                      "a"
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 17
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 18
+                      }
+                    }
+                  },
+                  {
+                    "kind": "name",
+                    "parts": [
+                      "t",
+                      "b"
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 20
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 23
+                      }
+                    }
+                  }
+                ],
+                "over": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 30
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 32
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 32
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 32
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "table",
+              "name": [
+                "t"
+              ],
+              "hints": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 38
+                },
+                "end": {
+                  "row": 1,
+                  "col": 39
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 39
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 39
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT NTH_VALUE(a, 'x') OVER () FROM t",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "windowCall",
+                "name": "nth_value",
+                "args": [
+                  {
+                    "kind": "name",
+                    "parts": [
+                      "a"
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 17
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 18
+                      }
+                    }
+                  },
+                  {
+                    "kind": "string",
+                    "value": "x",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 20
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 23
+                      }
+                    }
+                  }
+                ],
+                "over": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 30
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 32
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 32
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 32
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "table",
+              "name": [
+                "t"
+              ],
+              "hints": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 38
+                },
+                "end": {
+                  "row": 1,
+                  "col": 39
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 39
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 39
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT NTH_VALUE(a, @x) OVER () FROM t",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "windowCall",
+                "name": "nth_value",
+                "args": [
+                  {
+                    "kind": "name",
+                    "parts": [
+                      "a"
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 17
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 18
+                      }
+                    }
+                  },
+                  {
+                    "kind": "userVar",
+                    "name": "x",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 20
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 22
+                      }
+                    }
+                  }
+                ],
+                "over": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 29
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 31
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 31
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 31
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "table",
+              "name": [
+                "t"
+              ],
+              "hints": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 37
+                },
+                "end": {
+                  "row": 1,
+                  "col": 38
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 38
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 38
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT NTH_VALUE(a, (SELECT 1)) OVER () FROM t",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "windowCall",
+                "name": "nth_value",
+                "args": [
+                  {
+                    "kind": "name",
+                    "parts": [
+                      "a"
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 17
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 18
+                      }
+                    }
+                  },
+                  {
+                    "kind": "subquery",
+                    "query": {
+                      "kind": "query",
+                      "body": {
+                        "kind": "select",
+                        "options": [],
+                        "items": [
+                          {
+                            "expr": {
+                              "kind": "number",
+                              "raw": "1",
+                              "span": {
+                                "start": {
+                                  "row": 1,
+                                  "col": 28
+                                },
+                                "end": {
+                                  "row": 1,
+                                  "col": 29
+                                }
+                              }
+                            },
+                            "span": {
+                              "start": {
+                                "row": 1,
+                                "col": 28
+                              },
+                              "end": {
+                                "row": 1,
+                                "col": 29
+                              }
+                            }
+                          }
+                        ],
+                        "windows": [],
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 21
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 29
+                          }
+                        }
+                      },
+                      "locking": [],
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 21
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 29
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 20
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 30
+                      }
+                    }
+                  }
+                ],
+                "over": {
+                  "kind": "windowSpec",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 37
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 39
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 39
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 39
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "table",
+              "name": [
+                "t"
+              ],
+              "hints": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 45
+                },
+                "end": {
+                  "row": 1,
+                  "col": 46
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 46
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 46
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT a FROM t FOR UPDATE OF t.*",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "name",
+                "parts": [
+                  "a"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "table",
+              "name": [
+                "t"
+              ],
+              "hints": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 15
+            }
+          }
+        },
+        "locking": [
+          {
+            "kind": "for",
+            "mode": "update",
+            "of": [
+              {
+                "name": [
+                  "t"
+                ],
+                "wild": true
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 33
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 33
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT a FROM t FOR SHARE OF oracle.t.*",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "name",
+                "parts": [
+                  "a"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "table",
+              "name": [
+                "t"
+              ],
+              "hints": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 15
+            }
+          }
+        },
+        "locking": [
+          {
+            "kind": "for",
+            "mode": "share",
+            "of": [
+              {
+                "name": [
+                  "oracle",
+                  "t"
+                ],
+                "wild": true
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 39
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 39
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT 1 FROM t, u FOR UPDATE OF t.*, u",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "table",
+              "name": [
+                "t"
+              ],
+              "hints": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            },
+            {
+              "kind": "table",
+              "name": [
+                "u"
+              ],
+              "hints": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 17
+                },
+                "end": {
+                  "row": 1,
+                  "col": 18
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 18
+            }
+          }
+        },
+        "locking": [
+          {
+            "kind": "for",
+            "mode": "update",
+            "of": [
+              {
+                "name": [
+                  "t"
+                ],
+                "wild": true
+              },
+              {
+                "name": [
+                  "u"
+                ]
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 19
+              },
+              "end": {
+                "row": 1,
+                "col": 39
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 39
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "WITH c AS (SELECT 1) SELECT 1 FROM DUAL INTO @x",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 28
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 29
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 28
+                },
+                "end": {
+                  "row": 1,
+                  "col": 29
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "dual",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 35
+                },
+                "end": {
+                  "row": 1,
+                  "col": 39
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 21
+            },
+            "end": {
+              "row": 1,
+              "col": 39
+            }
+          }
+        },
+        "locking": [],
+        "with": {
+          "ctes": [
+            {
+              "name": "c",
+              "query": {
+                "kind": "query",
+                "body": {
+                  "kind": "select",
+                  "options": [],
+                  "items": [
+                    {
+                      "expr": {
+                        "kind": "number",
+                        "raw": "1",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 18
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 19
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 18
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 19
+                        }
+                      }
+                    }
+                  ],
+                  "windows": [],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 11
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 19
+                    }
+                  }
+                },
+                "locking": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 11
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 19
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 5
+                },
+                "end": {
+                  "row": 1,
+                  "col": 20
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 20
+            }
+          }
+        },
+        "into": {
+          "target": {
+            "kind": "vars",
+            "targets": [
+              {
+                "kind": "userVar",
+                "name": "x",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 45
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 47
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 40
+              },
+              "end": {
+                "row": 1,
+                "col": 47
+              }
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 47
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "SELECT `users`.`id`, `users`.`email`, COUNT(`orders`.`id`) AS `order_count`, SUM(`orders`.`total`) AS `spent` FROM `users` LEFT JOIN `orders` ON `orders`.`user_id` = `users`.`id` AND `orders`.`status` <> 'cancelled' WHERE `users`.`created_at` >= '2024-01-01' GROUP BY `users`.`id`, `users`.`email` HAVING COUNT(`orders`.`id`) > 2 ORDER BY `spent` DESC LIMIT 20 OFFSET 40",
     "ast": [
       {
@@ -125001,9 +126677,11 @@
             "kind": "for",
             "mode": "update",
             "of": [
-              [
-                "x"
-              ]
+              {
+                "name": [
+                  "x"
+                ]
+              }
             ],
             "wait": "skip locked",
             "span": {

@@ -76,7 +76,15 @@ export const queriesFamily = (base: QueryPrintBase) => {
     if (l.kind === "lockInShareMode") return "LOCK IN SHARE MODE";
     return [
       `FOR ${kw(l.mode)}`,
-      l.of === undefined ? "" : [" OF ", join(", ", l.of.map(qualified))],
+      l.of === undefined
+        ? ""
+        : [
+            " OF ",
+            join(
+              ", ",
+              l.of.map((t) => `${qualified(t.name)}${t.wild ? ".*" : ""}`),
+            ),
+          ],
       l.wait === undefined ? "" : ` ${kw(l.wait)}`,
     ];
   };

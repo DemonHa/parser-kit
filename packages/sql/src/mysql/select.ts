@@ -151,7 +151,13 @@ export interface Limit {
 
 export type Locking =
   | { kind: "lockInShareMode"; span: Span }
-  | { kind: "for"; mode: "update" | "share"; of?: string[][]; wait?: "nowait" | "skip locked"; span: Span };
+  | { kind: "for"; mode: "update" | "share"; of?: LockedTable[]; wait?: "nowait" | "skip locked"; span: Span };
+
+/** A table FOR UPDATE or FOR SHARE names after OF: `t`, `db.t`, with `.*` or without (table_ident_opt_wild). */
+export interface LockedTable {
+  name: string[];
+  wild?: true;
+}
 
 export type Into =
   | { kind: "vars"; targets: Expr[]; span: Span }
@@ -430,8 +436,20 @@ export const queryRules = (base: QueryBase): QueryRules => {
     const mode = eatWord(ctx, "update") ? "update" : eatWord(ctx, "share") ? "share" : expected(ctx, "UPDATE or SHARE");
     const node: Omit<Extract<Locking, { kind: "for" }>, "span"> = { kind: "for", mode };
     if (eatWord(ctx, "of")) {
-      const of = [readTableName(ctx)];
-      while (eatPunc(ctx, ",")) of.push(readTableName(ctx));
+      const lockedTable = (): LockedTable => {
+        const name = [readName(ctx, "a table name")];
+        while (eatPunc(ctx, ".")) {
+          if (isOp(ctx.peek(), "*")) {
+            ctx.next();
+            return { name, wild: true };
+          }
+          if (name.length === 2) return expected(ctx, "*");
+          name.push(readPartAfterDot(ctx));
+        }
+        return { name };
+      };
+      const of = [lockedTable()];
+      while (eatPunc(ctx, ",")) of.push(lockedTable());
       node.of = of;
     }
     if (eatWord(ctx, "nowait")) node.wait = "nowait";

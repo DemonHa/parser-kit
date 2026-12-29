@@ -389,8 +389,13 @@ const buildPrinter = (modes: readonly MysqlMode[]): MysqlPrinter => {
           kw(e.name),
           // A one-part name may be a count (`LAG(a, n)`): printed quoted, as an expression's name is.
           parenList(
-            e.args.map((arg) =>
-              arg.kind === "name" && arg.parts.length === 1 ? quoteName(arg.parts[0]!) : operand(arg, 0),
+            e.args.map((arg, i) =>
+              // NTH_VALUE's second argument is a simple expression: `(1 + 1)` keeps its parentheses.
+              e.name === "nth_value" && i === 1
+                ? operand(arg, SIMPLE)
+                : arg.kind === "name" && arg.parts.length === 1
+                  ? quoteName(arg.parts[0]!)
+                  : operand(arg, 0),
             ),
           ),
           e.from === undefined ? "" : ` FROM ${kw(e.from)}`,

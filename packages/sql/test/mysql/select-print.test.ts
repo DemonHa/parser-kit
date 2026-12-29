@@ -144,6 +144,16 @@ describe("the MySQL query printer, default mode", () => {
     );
   });
 
+  it("prints NTH_VALUE's simple expression and OF's .* so they read back", () => {
+    const print = (text: string) => createMysqlPrinter().stmt(createMysqlGrammar().statement.parse(text));
+    expect(print("SELECT NTH_VALUE(a, (1 + 1)) OVER () FROM t")).toBe(
+      "SELECT NTH_VALUE(`a`, (1 + 1)) OVER () FROM `t`",
+    );
+    expect(print("SELECT a FROM t FOR UPDATE OF t.*, oracle.u.*")).toBe(
+      "SELECT `a` FROM `t` FOR UPDATE OF `t`.*, `oracle`.`u`.*",
+    );
+  });
+
   it("prints export options and JSON_TABLE's literals as written", () => {
     const print = (text: string) => createMysqlPrinter().stmt(createMysqlGrammar().statement.parse(text));
     expect(print("SELECT 1 INTO OUTFILE 'f' FIELDS TERMINATED BY 0x2c LINES TERMINATED BY x'0d0a'")).toBe(

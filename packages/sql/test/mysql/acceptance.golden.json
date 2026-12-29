@@ -57967,5 +57967,284 @@
         "digest": "SELECT ? FROM ( JSON_TABLE ( ?, ... FIELDS ( `a` INTEGER PATH ? ) ) `j` , `t` )"
       }
     }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT NTH_VALUE(a, (1 + 1)) OVER () FROM t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT NTH_VALUE ( `a` , ( ? + ? ) ) OVER ( ) FROM `t`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT NTH_VALUE ( `a` , ( ? + ? ) ) OVER ( ) FROM `t`"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT NTH_VALUE(a, -1) OVER () FROM t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT NTH_VALUE ( `a` , ? ) OVER ( ) FROM `t`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT NTH_VALUE ( `a` , ? ) OVER ( ) FROM `t`"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT NTH_VALUE(a, 1.5) OVER () FROM t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT NTH_VALUE ( `a` , ? ) OVER ( ) FROM `t`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT NTH_VALUE ( `a` , ? ) OVER ( ) FROM `t`"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT NTH_VALUE(a, ABS(1)) OVER () FROM t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT NTH_VALUE ( `a` , `ABS` (?) ) OVER ( ) FROM `t`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT NTH_VALUE ( `a` , `ABS` (?) ) OVER ( ) FROM `t`"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT NTH_VALUE(a, t.b) OVER () FROM t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT NTH_VALUE ( `a` , `t` . `b` ) OVER ( ) FROM `t`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT NTH_VALUE ( `a` , `t` . `b` ) OVER ( ) FROM `t`"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT NTH_VALUE(a, 'x') OVER () FROM t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT NTH_VALUE ( `a` , ? ) OVER ( ) FROM `t`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT NTH_VALUE ( `a` , ? ) OVER ( ) FROM `t`"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT NTH_VALUE(a, @x) OVER () FROM t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT NTH_VALUE ( `a` , @? ) OVER ( ) FROM `t`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT NTH_VALUE ( `a` , @? ) OVER ( ) FROM `t`"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT NTH_VALUE(a, (SELECT 1)) OVER () FROM t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT NTH_VALUE ( `a` , ( SELECT ? ) ) OVER ( ) FROM `t`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT NTH_VALUE ( `a` , ( SELECT ? ) ) OVER ( ) FROM `t`"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT a FROM t FOR UPDATE OF t.*",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT `a` FROM `t` FOR UPDATE OF `t` . *"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT `a` FROM `t` FOR UPDATE OF `t` . *"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT a FROM t FOR SHARE OF oracle.t.*",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT `a` FROM `t` FOR SHARE OF `oracle` . `t` . *"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT `a` FROM `t` FOR SHARE OF `oracle` . `t` . *"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM t, u FOR UPDATE OF t.*, u",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM `t` , `u` FOR UPDATE OF `t` . * , `u`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? FROM `t` , `u` FOR UPDATE OF `t` . * , `u`"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT a FROM t FOR UPDATE OF *",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT a FROM t LOCK IN SHARE MODE OF t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "WITH c AS (SELECT 1) SELECT 1 FROM DUAL INTO @x",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "WITH `c` AS ( SELECT ? ) SELECT ? FROM DUAL INTO @?"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "WITH `c` AS ( SELECT ? ) SELECT ? FROM DUAL INTO @?"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "WITH c AS (SELECT 1) (SELECT 1 FROM DUAL INTO @x)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
   }
 ]

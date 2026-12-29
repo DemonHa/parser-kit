@@ -1014,4 +1014,21 @@ export const QUERY_ROWS: StmtRow[] = [
     "SELECT 1 FROM (JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$')) j, t)",
     "from: JSON_TABLE in a list in parentheses",
   ),
+
+  // --- NTH_VALUE's simple expression, OF with .*, INTO after WITH ---
+  ok("SELECT NTH_VALUE(a, (1 + 1)) OVER () FROM t", "winfn: NTH_VALUE a parenthesised sum"),
+  ok("SELECT NTH_VALUE(a, -1) OVER () FROM t", "winfn: NTH_VALUE a negative number"),
+  ok("SELECT NTH_VALUE(a, 1.5) OVER () FROM t", "winfn: NTH_VALUE a decimal"),
+  ok("SELECT NTH_VALUE(a, ABS(1)) OVER () FROM t", "winfn: NTH_VALUE a call"),
+  ok("SELECT NTH_VALUE(a, t.b) OVER () FROM t", "winfn: NTH_VALUE a qualified column"),
+  ok("SELECT NTH_VALUE(a, 'x') OVER () FROM t", "winfn: NTH_VALUE a string"),
+  ok("SELECT NTH_VALUE(a, @x) OVER () FROM t", "winfn: NTH_VALUE a user variable"),
+  ok("SELECT NTH_VALUE(a, (SELECT 1)) OVER () FROM t", "winfn: NTH_VALUE a subquery"),
+  ok("SELECT a FROM t FOR UPDATE OF t.*", "locking: OF a table with .*"),
+  ok("SELECT a FROM t FOR SHARE OF oracle.t.*", "locking: OF a qualified table with .*"),
+  ok("SELECT 1 FROM t, u FOR UPDATE OF t.*, u", "locking: OF a list with .*"),
+  no("SELECT a FROM t FOR UPDATE OF *", "locking: OF a bare star"),
+  no("SELECT a FROM t LOCK IN SHARE MODE OF t", "locking: LOCK IN SHARE MODE OF"),
+  ok("WITH c AS (SELECT 1) SELECT 1 FROM DUAL INTO @x", "into: at the end after WITH"),
+  no("WITH c AS (SELECT 1) (SELECT 1 FROM DUAL INTO @x)", "into: parenthesised after WITH"),
 ];

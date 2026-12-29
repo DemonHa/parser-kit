@@ -309,7 +309,7 @@ describe("nesting depth", () => {
   });
 });
 
-describe("derived column lists, export options and JSON_TABLE's literals", () => {
+describe("the forms review probed: FROM, INTO, JSON_TABLE, windows and locking", () => {
   it("reads a derived table's column list with or without an alias", () => {
     // oracle: check: a derived column list without an alias (1248)
     expect(tree("SELECT 1 FROM (SELECT 1) (a)").body.from[0]).toMatchObject({ kind: "derived", columns: ["a"] });
@@ -397,5 +397,37 @@ describe("derived column lists, export options and JSON_TABLE's literals", () =>
     expect(tree("SELECT 1 FROM t JOIN {OJ u LEFT JOIN t AS v ON 1} ON 1").body.from[0].right.kind).toBe("oj");
     // oracle: from: an OJ joined inside an OJ
     expect(tree("SELECT 1 FROM {OJ {OJ t} LEFT JOIN u ON 1}").body.from[0].ref.left.kind).toBe("oj");
+  });
+
+  it("reads NTH_VALUE's second argument as a simple expression", () => {
+    const arg = (text: string) => tree(`SELECT NTH_VALUE(a, ${text}) OVER () FROM t`).body.items[0].expr.args[1];
+    // oracle: winfn: NTH_VALUE a parenthesised sum
+    expect(arg("(1 + 1)")).toMatchObject({ kind: "binary", op: "+" });
+    // oracle: winfn: NTH_VALUE a negative number
+    expect(arg("-1")).toMatchObject({ kind: "unary", op: "-" });
+    // oracle: winfn: NTH_VALUE a call
+    expect(arg("ABS(1)")).toMatchObject({ kind: "call" });
+    // oracle: winfn: NTH_VALUE a qualified column
+    expect(arg("t.b")).toEqual(name("t", "b"));
+    // oracle: winfn: NTH_VALUE a subquery
+    expect(arg("(SELECT 1)")).toMatchObject({ kind: "subquery" });
+    // oracle: winfn: NTH_VALUE an expression
+    fails("SELECT NTH_VALUE(a, 1 + 1) OVER () FROM t", /Expected/);
+  });
+
+  it("reads FOR UPDATE OF tables with an optional .*", () => {
+    // oracle: locking: OF a table with .*
+    expect(tree("SELECT a FROM t FOR UPDATE OF t.*").locking[0].of).toEqual([{ name: ["t"], wild: true }]);
+    // oracle: locking: OF a list with .*
+    expect(tree("SELECT 1 FROM t, u FOR UPDATE OF t.*, u").locking[0].of).toEqual([
+      { name: ["t"], wild: true },
+      { name: ["u"] },
+    ]);
+    // oracle: locking: OF a qualified table with .*
+    expect(tree("SELECT a FROM t FOR SHARE OF oracle.t.*").locking[0].of).toEqual([
+      { name: ["oracle", "t"], wild: true },
+    ]);
+    // oracle: locking: OF a bare star
+    fails("SELECT a FROM t FOR UPDATE OF *", /Expected a table name/);
   });
 });

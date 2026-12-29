@@ -595,8 +595,9 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
   /**
    * A window function and its OVER, the cursor on its name: ROW_NUMBER, RANK, DENSE_RANK,
    * PERCENT_RANK and CUME_DIST take nothing; NTILE a count; LEAD and LAG an expression, an offset
-   * and a default; FIRST_VALUE and LAST_VALUE an expression; NTH_VALUE an expression and a count,
-   * then FROM FIRST|LAST. A count or offset is a whole number, `?` or a variable, not an expression.
+   * and a default; FIRST_VALUE and LAST_VALUE an expression; NTH_VALUE an expression and a simple
+   * expression (MySQL's simple_expr: `(1 + 1)`, `-1`, a call, but not `1 + 1`), then FROM FIRST|LAST.
+   * NTILE's count and LEAD and LAG's offset are a whole number, `?` or a variable, not an expression.
    */
   const windowCall = (ctx: Ctx): Expr => {
     const start = ctx.position();
@@ -622,7 +623,7 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
       case "nth_value":
         args.push(expr.parse(ctx));
         expectPunc(ctx, ",");
-        args.push(queries.stableInteger(ctx));
+        args.push(simpleExpr.parse(ctx));
         break;
     }
     expectPunc(ctx, ")");
