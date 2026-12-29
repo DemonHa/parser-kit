@@ -74,6 +74,8 @@ type Entry =
       after: number;
       /** `\g` / `\G`, when a `go` / `ego` ended it. */
       go?: string;
+      /** Where its query ends, when it ends at the end of input (a whole wrapper's `*\/` may come after it). */
+      limit?: number;
       delimiter: string;
     }
   | { kind: "command"; text: string; start: number; end: number };
@@ -176,7 +178,7 @@ export const formatScript = <O>(
       const last = own.at(-1) as (Entry & { kind: "statement" }) | undefined;
       const terminator = (piece as Segment).terminator;
       if (last !== undefined && typeof terminator === "object") last.after = terminator.end;
-      if (last !== undefined && terminator === "end") last.after = Math.max(last.after, piece.end);
+      if (last !== undefined && terminator === "end") last.limit = piece.end;
       if (last !== undefined && (terminator === "go" || terminator === "ego")) last.go = "pending";
       entries.push(...own);
     }
@@ -221,9 +223,10 @@ export const formatScript = <O>(
       whole.open.start >= before &&
       whole.open.end <= entry.start &&
       whole.close.start >= entry.end &&
-      whole.close.end <= entry.after
+      whole.close.end <= (entry.limit ?? entry.after)
     ) {
       used.add(whole.open).add(whole.close);
+      entry.after = Math.max(entry.after, whole.close.end);
       shape.set(entry, { from: whole.open.start, to: whole.close.end, wrapper: whole });
     } else if (touching.length > 0) {
       const markers = touching.flatMap((w) => [w.open, w.close, ...w.nested]);
@@ -243,8 +246,10 @@ export const formatScript = <O>(
         }
         coveredTo = to;
         for (const c of comments) if (c.start >= from && c.start < to) used.add(c);
-        // The blanked copy, so a command inside it (printed before it) isn't printed again.
-        shape.set(entry, { from, to, text: blanked.slice(from, to) });
+        // Without what the client cuts out (a command, printed before it; a CR before an LF), as it sends it.
+        let kept = "";
+        for (let i = from; i < to; i++) if (blanked[i] === text[i] || text[i] === "\n") kept += text[i];
+        shape.set(entry, { from, to, text: kept });
       }
     } else {
       shape.set(entry, { from: entry.start, to: entry.end });

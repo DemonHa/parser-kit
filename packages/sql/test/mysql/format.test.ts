@@ -183,7 +183,16 @@ describe("mysql format's versioned comments", () => {
   });
 
   it("prints a command inside a statement left as written once, before it", () => {
-    expect(format("DO /*!80023 1 \\p + */ 2;\n")).toBe("\\p\nDO /*!80023 1    + */ 2;\n");
+    expect(format("DO /*!80023 1 \\p + */ 2;\n")).toBe("\\p\nDO /*!80023 1  + */ 2;\n");
+    // The client drops a CR before the LF, and the command: so does the text left as written.
+    expect(format("CREATE TABLE t (a int /*!80023 INVISIBLE */,\r\n b int);\r\n")).toBe(
+      "CREATE TABLE t (a int /*!80023 INVISIBLE */,\n b int);\n",
+    );
+  });
+
+  it("trails a comment on the last statement's row, with or without a final line break", () => {
+    expect(format("SELECT 1 -- c\n")).toBe("SELECT 1; -- c\n");
+    expect(format("SELECT 1 /* c */\n")).toBe("SELECT 1; /* c */\n");
   });
 
   it("keeps a whole wrapper around a statement that ends at the end of input", () => {
