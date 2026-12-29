@@ -102,6 +102,12 @@ export interface ScriptScan {
   lines: CliLine[];
   /** The UTF-16 offset right after each `;` that ends a statement, as `sqlite3_complete` ends one, in order. */
   ends: number[];
+  /**
+   * Where the CLI runs what it has read: each line start (UTF-16 offset, and
+   * its row) after a line end where the CLI's buffer was complete. A statement
+   * the CLI reads across one never reaches SQLite whole.
+   */
+  breaks: { offset: number; row: number }[];
 }
 
 /**
@@ -114,6 +120,7 @@ export interface ScriptScan {
 const scan = (text: string, cli: boolean): ScriptScan & { complete: boolean } => {
   const lines: CliLine[] = [];
   const ends: number[] = [];
+  const breaks: { offset: number; row: number }[] = [];
   let state = State.Nothing;
   // Whether the CLI's buffer holds more than whitespace and comments.
   let dark = false;
@@ -127,6 +134,7 @@ const scan = (text: string, cli: boolean): ScriptScan & { complete: boolean } =>
       // A line start. The CLI empties its buffer at a line end where the
       // buffer is complete, or is only whitespace (\v counts there, as
       // isspace) and comments.
+      if (state === State.Start && i > 0) breaks.push({ offset: i, row });
       if (state === State.Start || !dark) {
         state = State.Nothing;
         dark = false;
@@ -175,7 +183,7 @@ const scan = (text: string, cli: boolean): ScriptScan & { complete: boolean } =>
           break;
         }
         const close = text.indexOf("*/", i + 2);
-        if (close < 0) return { lines, ends, complete: false };
+        if (close < 0) return { lines, ends, breaks, complete: false };
         row += newlines(text, i, close);
         i = close + 1;
         token = WS;
@@ -188,7 +196,7 @@ const scan = (text: string, cli: boolean): ScriptScan & { complete: boolean } =>
           break;
         }
         const lf = text.indexOf("\n", i + 2);
-        if (lf < 0) return { lines, ends, complete: false };
+        if (lf < 0) return { lines, ends, breaks, complete: false };
         i = lf - 1;
         token = WS;
         break;
@@ -199,7 +207,7 @@ const scan = (text: string, cli: boolean): ScriptScan & { complete: boolean } =>
       case 0x27: {
         // ' … '
         const close = text.indexOf(c === 0x5b ? "]" : text[i]!, i + 1);
-        if (close < 0) return { lines, ends, complete: false };
+        if (close < 0) return { lines, ends, breaks, complete: false };
         row += newlines(text, i, close);
         i = close;
         token = OTHER;
@@ -222,7 +230,7 @@ const scan = (text: string, cli: boolean): ScriptScan & { complete: boolean } =>
     if (token === SEMI && state === State.Start) ends.push(i + 1);
     i++;
   }
-  return { lines, ends, complete: state === State.Start };
+  return { lines, ends, breaks, complete: state === State.Start };
 };
 
 /** The \n characters in `text` from `from` to `to`. */
@@ -245,8 +253,8 @@ export const complete = (text: string): boolean => scan(text, false).complete;
  * where its statements end, by `sqlite3_complete`'s machine (see above).
  */
 export const scanScript = (text: string): ScriptScan => {
-  const { lines, ends } = scan(text, true);
-  return { lines, ends };
+  const { lines, ends, breaks } = scan(text, true);
+  return { lines, ends, breaks };
 };
 
 /** A CLI dot-command in a script, kept as written: SQLite never sees it. */

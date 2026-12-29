@@ -559,10 +559,12 @@ internals and grammar-authoring gotchas.
     trigger, the one after its END; never an end complete.c finds inside a
     parameter's TCL suffix, `$a(;)` and the `@`, `:` and `#` forms alike), or at a dot-command, dropping lexer errors met while
     skipping. That differs from the CLI, which skips the rest of the chunk it
-    read. A statement that runs over a `#` line the CLI drops is refused
-    (`a statement can't run over a sqlite3 CLI line`), since the CLI split the
-    text before that line: complete.c can miss a trigger whose head holds a
-    `\v` (`create \vtrigger …`), then a `#` line inside its body is the CLI's. `statement` and `statements` are unchanged (`statements`' `diagnose`
+    read. A statement the CLI splits is refused (`a statement can't run
+    over a sqlite3 CLI line`): the CLI runs what it has read at each line end
+    where its buffer is complete (`scanScript`'s `breaks`), so a statement with
+    a break inside never reaches SQLite whole. complete.c can miss a trigger
+    whose head holds a `\v` (`create \vtrigger …`) and end it at a `;` in its
+    body when the body goes on to the next line. `statement` and `statements` are unchanged (`statements`' `diagnose`
     still stops at the first error). sql.js 1.8.0 has no `sqlite3_complete`, so
     completeness is checked on 3.55 only.
   - **Quotes are kept** (the `Expr` names' `quotes`, a call's or collation's
