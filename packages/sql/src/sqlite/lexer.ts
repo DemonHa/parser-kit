@@ -1,4 +1,5 @@
 import {
+  createInputStream,
   defineLexer,
   type InputStream,
   type Lexer,
@@ -9,6 +10,7 @@ import {
   type TokenStream,
 } from "@parser-kit/core";
 import { withoutComments } from "../shared/lexer/comments";
+import { type ScriptScan, scanScript } from "./script";
 
 // The SQLite 3.55 lexer (3.39 accepted too). Unexported until the dialect
 // ships: the grammar (later slices) is its only user. It follows SQLite's own
@@ -39,6 +41,9 @@ export type SqliteTokenType =
   | "op"
   | "punc"
   | "comment"
+  // A sqlite3 CLI dot-command line (`.mode csv`), from the script lexers only;
+  // the value is the line from its `.`, without its line break.
+  | "dotcommand"
   // A whitespace run led by a vertical tab (see `spaceReader`). Never handed
   // out: both lexers drop it.
   | "space";
@@ -477,7 +482,54 @@ export interface SqliteLexers {
   lexer: Lexer<SqliteTokenType>;
   /** What the grammar reads: no comments (reported to `collectComments`), unquoted names folded. */
   parseLexer: Lexer<SqliteTokenType>;
+  /** `lexer` for a sqlite3 CLI script: each dot-command line one `dotcommand` token, each `#` line the CLI drops a `comment`. */
+  scriptLexer: Lexer<SqliteTokenType>;
+  /** `parseLexer` for a sqlite3 CLI script, with the same CLI lines (the `#` lines reported as comments). */
+  scriptParseLexer: Lexer<SqliteTokenType>;
 }
+
+// --- the CLI's lines ---
+// The script lexers read their whole input first and run `scanScript` over it
+// (script.ts), which finds the lines the sqlite3 CLI reads itself. Two readers,
+// tried before every other, take such a line whole at its column-0 `.` or `#`,
+// so no SQL rule runs inside it (`.print it's`). They look the row up in the
+// scan made for the stream they read, so core's rewinds (snapshot / reload)
+// can't confuse them; on any other stream they decline.
+
+/** Per stream a script lexer reads: each CLI line's row, with its kind and length. */
+const cliRows = new WeakMap<InputStream, Map<number, { kind: "dot" | "hash"; length: number }>>();
+
+const cliLineReader = (first: "." | "#") =>
+  readers.custom<SqliteTokenType>(first === "." ? "dotcommand" : "comment", {
+    startsWith: first,
+    display: first === "." ? "a dot-command" : "a comment",
+    read: (stream) => {
+      const { row, col } = stream.position();
+      const line = col === 0 ? cliRows.get(stream)?.get(row) : undefined;
+      if (line === undefined || line.kind !== (first === "." ? "dot" : "hash")) return null;
+      return consume(stream, line.length);
+    },
+  });
+
+const scriptLexerDef = (): LexerDef<SqliteTokenType> => {
+  const def = sqliteLexerDef();
+  return { ...def, readers: [cliLineReader("."), cliLineReader("#"), ...(def.readers ?? [])] };
+};
+
+/** The whole of `input`, read to its end. */
+const drain = (input: InputStream): string => {
+  let text = "";
+  while (!input.eof()) text += input.next();
+  return text;
+};
+
+/** `stream` with `scan`'s CLI lines registered for it, so the CLI-line readers take them. */
+const withCliLines = (stream: InputStream, scan: ScriptScan): InputStream => {
+  const rows = new Map<number, { kind: "dot" | "hash"; length: number }>();
+  for (const line of scan.lines) rows.set(line.row, { kind: line.kind, length: line.end - line.start });
+  cliRows.set(stream, rows);
+  return stream;
+};
 
 /** `tokens` without its `space` tokens. */
 const withoutSpace = (tokens: TokenStream<SqliteTokenType>): TokenStream<SqliteTokenType> => {
@@ -509,6 +561,8 @@ interface Recorded {
   text: string;
   /** Where each row starts in `text` (row 1 at 0). */
   rows: number[];
+  /** For a script, its whole text's scan (where statements end, by `sqlite3_complete`). */
+  scan?: ScriptScan;
 }
 
 const tokenSources = new WeakMap<Token<SqliteTokenType>, Recorded>();
@@ -548,6 +602,15 @@ export const sourceBetween = (first: Token<SqliteTokenType>, last: Token<SqliteT
   return source.text.slice(at(first.position.start), at(last.position.end));
 };
 
+/** The UTF-16 offset of `position` in the text the parse stream that read `token` reads; undefined for other tokens. */
+export const offsetOf = (token: Token<SqliteTokenType>, position: Position): number | undefined => {
+  const source = tokenSources.get(token);
+  return source === undefined ? undefined : source.rows[position.row - 1]! + position.col;
+};
+
+/** The scan of the script the script parse stream that read `token` reads; undefined for other tokens. */
+export const scriptScanOf = (token: Token<SqliteTokenType>): ScriptScan | undefined => tokenSources.get(token)?.scan;
+
 // --- the token before ---
 // SQLite's tokenizer decides OVER and FILTER by the token before them (`)`),
 // which the grammar can't peek back at. The parse stream records, for each
@@ -565,29 +628,51 @@ let built: SqliteLexers | undefined;
 /** The lexers, built on first use and kept. */
 export const createSqliteLexer = (): SqliteLexers => {
   if (built === undefined) {
-    const base = defineLexer<SqliteTokenType>(sqliteLexerDef());
-    const tokenize = (input: InputStream) =>
-      mapped(withoutSpace(base.tokenize(input)), (token) => {
-        if (token.type === "qident") {
-          const quote = quoteStarts.get(input)?.get(positionKey(token.position.start));
-          if (quote !== undefined) tokenQuotes.set(token, quote);
-        }
-        return token;
-      });
+    const lexers = (def: LexerDef<SqliteTokenType>) => {
+      const base = defineLexer<SqliteTokenType>(def);
+      const tokenize = (input: InputStream) =>
+        mapped(withoutSpace(base.tokenize(input)), (token) => {
+          if (token.type === "qident") {
+            const quote = quoteStarts.get(input)?.get(positionKey(token.position.start));
+            if (quote !== undefined) tokenQuotes.set(token, quote);
+          }
+          return token;
+        });
+      const parseTokenize = (input: InputStream, source: Recorded, wrap = (stream: InputStream) => stream) => {
+        let last: Token<SqliteTokenType> | null = null;
+        return mapped(withoutComments(tokenize(wrap(recording(input, source)))), (token) => {
+          const out = fold(token);
+          tokenSources.set(out, source);
+          previousTokens.set(out, last);
+          last = out;
+          return out;
+        });
+      };
+      return { labels: base.labels, tokenize, parseTokenize };
+    };
+    const plain = lexers(sqliteLexerDef());
+    const script = lexers(scriptLexerDef());
     built = {
-      lexer: { labels: base.labels, tokenize },
+      lexer: { labels: plain.labels, tokenize: plain.tokenize },
       parseLexer: {
-        labels: base.labels,
+        labels: plain.labels,
+        tokenize: (input) => plain.parseTokenize(input, { text: "", rows: [0] }),
+      },
+      scriptLexer: {
+        labels: script.labels,
         tokenize: (input) => {
-          const source: Recorded = { text: "", rows: [0] };
-          let last: Token<SqliteTokenType> | null = null;
-          return mapped(withoutComments(tokenize(recording(input, source))), (token) => {
-            const out = fold(token);
-            tokenSources.set(out, source);
-            previousTokens.set(out, last);
-            last = out;
-            return out;
-          });
+          const text = drain(input);
+          return script.tokenize(withCliLines(createInputStream(text), scanScript(text)));
+        },
+      },
+      scriptParseLexer: {
+        labels: script.labels,
+        tokenize: (input) => {
+          const text = drain(input);
+          const scan = scanScript(text);
+          return script.parseTokenize(createInputStream(text), { text: "", rows: [0], scan }, (stream) =>
+            withCliLines(stream, scan),
+          );
         },
       },
     };

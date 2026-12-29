@@ -6,12 +6,15 @@
 
 import fc from "fast-check";
 import { describe, it } from "vitest";
+import { scanScript } from "../../src/sqlite/script";
+import { problem } from "../harness/format";
 import { roundTrips, run, TIMEOUT } from "../harness/property";
 import { WIDTHS } from "../harness/round-trip";
-import { sqliteExpressions, sqliteStatements } from "../sqlite-adapter";
+import { sqliteExpressions, sqliteScripts, sqliteStatements } from "../sqlite-adapter";
 import { expression } from "./arbitraries";
 import { dmlStatement, triggerStatement } from "./dml-arbitraries";
 import { query } from "./query-arbitraries";
+import { script } from "./script-arbitraries";
 import { sessionStatement } from "./session-arbitraries";
 import { ddlStatement } from "./table-arbitraries";
 
@@ -128,4 +131,29 @@ describe("SQLite DML and triggers, generated", () => {
       TIMEOUT,
     );
   }
+});
+
+describe("SQLite scripts, generated", () => {
+  const d = sqliteScripts();
+  // Each case parses a script of up to four statements and formats it twice: capped at 50 runs, well under
+  // vitest's 5 s on CI's slowest runner (harness/property.ts's rule).
+  it(
+    "R1: reads every generated item, formats it idempotently keeping every comment, and ends each statement where SQLite does",
+    () => {
+      fc.assert(
+        fc.property(script(), ({ text, items, statements }) => {
+          const read = d.parseScript(text);
+          if (read.length !== items) throw new Error(`read ${read.length} items, generated ${items}: ${text}`);
+          const ends = scanScript(text).ends.length;
+          if (ends !== statements) throw new Error(`${ends} statement ends, generated ${statements}: ${text}`);
+          for (const options of [{}, { width: 1 }]) {
+            const found = problem(d, text, options);
+            if (found !== undefined) throw new Error(found);
+          }
+        }),
+        run(50),
+      );
+    },
+    TIMEOUT,
+  );
 });

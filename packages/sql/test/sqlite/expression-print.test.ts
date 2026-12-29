@@ -11,10 +11,11 @@ import { NOT_COLUMN_NAMES, PRINTER_QUOTES } from "../../src/sqlite/keywords";
 import { createSqlitePrinter } from "../../src/sqlite/print";
 import { parityAst, parityDiagnostics, serialise } from "../harness/parity";
 import { familyGolden, idempotent, parsesBack, printedCoverage, WIDTHS } from "../harness/round-trip";
-import { sqliteExpressions, sqliteStatements } from "../sqlite-adapter";
+import { sqliteExpressions, sqliteScripts, sqliteStatements } from "../sqlite-adapter";
 import { DML_STATEMENTS, MALFORMED_DML } from "./dml-corpus";
 import { EXPRESSIONS, MALFORMED, PRINTER_CASES } from "./expression-corpus";
 import { MALFORMED_QUERIES, QUERY_STATEMENTS } from "./query-corpus";
+import { MALFORMED_SCRIPTS, SCRIPTS } from "./script-corpus";
 import { MALFORMED_SESSION, STATEMENTS as SESSION_STATEMENTS } from "./session-corpus";
 import { MALFORMED_STATEMENTS, STATEMENTS } from "./tables-corpus";
 
@@ -95,19 +96,22 @@ describe("the SQLite expression printer", () => {
   });
 
   // The expressions' entries, then the DDL's (tables-corpus.ts), then the session statements' (session-corpus.ts),
-  // then the queries' (query-corpus.ts), then the DML and triggers' (dml-corpus.ts, L6): one test per golden file.
+  // then the queries' (query-corpus.ts), then the DML and triggers' (dml-corpus.ts, L6), then the scripts' (script-corpus.ts, L8): one test per golden
+  // file.
   it("pins every AST, spans included", async () => {
     const expressions = parityAst(d, EXPRESSIONS);
     const statements = parityAst(sqliteStatements(), STATEMENTS);
     const session = parityAst(sqliteStatements(), SESSION_STATEMENTS);
     const queries = parityAst(sqliteStatements(), QUERY_STATEMENTS);
     const dml = parityAst(sqliteStatements(), DML_STATEMENTS);
+    const scripts = parityAst(sqliteScripts(), SCRIPTS);
     expect([
       ...expressions.failures,
       ...statements.failures,
       ...session.failures,
       ...queries.failures,
       ...dml.failures,
+      ...scripts.failures,
     ]).toEqual([]);
     const text = serialise([
       ...JSON.parse(expressions.text),
@@ -115,6 +119,7 @@ describe("the SQLite expression printer", () => {
       ...JSON.parse(session.text),
       ...JSON.parse(queries.text),
       ...JSON.parse(dml.text),
+      ...JSON.parse(scripts.text),
     ]);
     await expect(text).toMatchFileSnapshot("../parity.sqlite.ast.golden.json");
   });
@@ -125,12 +130,14 @@ describe("the SQLite expression printer", () => {
     const session = parityDiagnostics(sqliteStatements(), MALFORMED_SESSION);
     const queries = parityDiagnostics(sqliteStatements(), MALFORMED_QUERIES);
     const dml = parityDiagnostics(sqliteStatements(), MALFORMED_DML);
+    const scripts = parityDiagnostics(sqliteScripts(), MALFORMED_SCRIPTS);
     expect([
       ...expressions.failures,
       ...statements.failures,
       ...session.failures,
       ...queries.failures,
       ...dml.failures,
+      ...scripts.failures,
     ]).toEqual([]);
     const text = serialise([
       ...JSON.parse(expressions.text),
@@ -138,6 +145,7 @@ describe("the SQLite expression printer", () => {
       ...JSON.parse(session.text),
       ...JSON.parse(queries.text),
       ...JSON.parse(dml.text),
+      ...JSON.parse(scripts.text),
     ]);
     await expect(text).toMatchFileSnapshot("../parity.sqlite.diagnostics.golden.json");
   });

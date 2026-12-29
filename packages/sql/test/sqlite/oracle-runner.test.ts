@@ -4,7 +4,9 @@
 // mismatch: an unlisted message or a deferral failure must never be "fixed" by
 // a regenerated golden), and --tests-ran fails a run where the oracle was
 // skipped. The script dispatches on argv and exits, so it is run; these two
-// modes load no engine, so they run on every Node version CI tests.
+// modes load no engine, so they run on every Node version CI tests. --dumps
+// checks its arguments before Node and the engines, so a bad one is refused on
+// every Node too (its writing needs the engine: the oracle covers that).
 
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -28,5 +30,13 @@ describe("the SQLite oracle workflow's report checks", () => {
     expect(run("--tests-ran", "report-import.json")).toBe(1);
     expect(run("--tests-ran", "report-snapshot.json")).toBe(0);
     expect(run("--tests-ran", "report-defer.json")).toBe(0);
+  });
+});
+
+describe("the SQLite oracle's --dumps mode", () => {
+  it("refuses an argument before checking Node or loading an engine", () => {
+    const result = spawnSync(process.execPath, [script, "--dumps", "extra"], { encoding: "utf8" });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("sqlite-oracle: --dumps takes no argument (got extra)");
   });
 });

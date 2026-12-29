@@ -307,7 +307,8 @@ internals and grammar-authoring gotchas.
   PLAN]), the queries (L5: SELECT, compounds, WITH, VALUES, FROM and
   joins, windows, subqueries, CREATE VIEW, DROP VIEW, CREATE TABLE … AS) and
   the DML and triggers (L6: INSERT / REPLACE with upserts and RETURNING,
-  UPDATE, DELETE, WITH before each, CREATE / DROP TRIGGER).
+  UPDATE, DELETE, WITH before each, CREATE / DROP TRIGGER) and the scripts
+  (L8: sqlite3 CLI scripts with dot-commands, `format`, the dump fixtures).
   - `lexer.ts` follows `tokenize.c`, checked against the engine: `"…"`,
     `` `…` `` and `[…]` names (`qident`; `[…]` ends at the first `]`),
     `'…'` strings with `''` only, `x'…'` blobs, numbers with `_` separators
@@ -521,6 +522,41 @@ internals and grammar-authoring gotchas.
     CONFLICT clause does not match`, `N values for M columns` (all after the
     table lookup: `invalid`), and the trigger header's name checks
     (`stopped`).
+  - `script.ts` (L8): sqlite3 CLI scripts. `complete(text)` is
+    `sqlite3_complete`: a port of 3.55's complete.c state machine (NOTHING,
+    START, NORMAL, EXPLAIN, CREATE, TRIGGER, SEMI, END), so a statement ends at
+    a `;` outside quotes and comments, or at `;` END `;` once CREATE [TEMP]
+    TRIGGER (after an optional EXPLAIN …) began it; a `--` comment with no line
+    break after it, or any quote or comment left open, is incomplete.
+    `scanScript(text)` runs it over a whole text with shell.c's
+    `process_input` line rules: a line whose first character (column 0) is
+    `.` while the CLI's buffer is empty is a dot-command, one starting with
+    `#` there is dropped, and the buffer empties at a line end where it is
+    complete, or only whitespace and comments. It returns those CLI lines and
+    the statement ends (the offset after each `;` that ends one). Probed on the
+    real 3.55 CLI (`sqlite-tools-linux-x64-3550000.zip`): `select 1\n.print x`
+    reads `.print x` as SQL (`near "."`), as does an indented `.print`; the
+    machine counts `\v` as "other" (`select 1; \v` then a `.print` line is SQL)
+    while the CLI's blank-line test counts it as whitespace (a line of only
+    `\v` leaves the buffer empty); the `go` and `/` terminator lines are not
+    compiled into the stock CLI (`SQLITE_SHELL_LEGACY_COMMAND_TERMINATOR`), so
+    they are SQL; 3.55's heredocs (`.read`, `.check`, `.import` with `<<MARK`)
+    are not read (a follow-up): a dot-command is one line. The script lexers
+    (`lexer.ts`'s `scriptLexer` and `scriptParseLexer`) read their whole input,
+    run `scanScript` once and hand each dot-command line out as one
+    `dotcommand` token and each `#` line as a `comment` (two readers before
+    every other, keyed by row at column 0, so core's rewinds can't confuse
+    them; no SQL rule runs inside the line). `grammar.ts`'s `script` root
+    reads statements and `DotCommand` items (`{ kind: "dotCommand", text, span
+    }`, the line from its `.`, without a `\r` before its `\n`); its diagnosis
+    reports one error per failed statement and resumes after the first `;`
+    token at or after the error that `scanScript` ends a statement at (for a
+    trigger, the one after its END; never an end complete.c finds inside a TCL
+    parameter's `$a(;)`), or at a dot-command, dropping lexer errors met while
+    skipping. That differs from the CLI, which skips the rest of the chunk it
+    read. `statement` and `statements` are unchanged (`statements`' `diagnose`
+    still stops at the first error). sql.js 1.8.0 has no `sqlite3_complete`, so
+    completeness is checked on 3.55 only.
   - **Quotes are kept** (the `Expr` names' `quotes`, a call's or collation's
     `quote`): with DQS on (the default build, and 3.39 here) an unknown
     `"x"` falls back to the string `'x'` while `x`, `[x]` and `` `x` `` are
@@ -567,7 +603,18 @@ internals and grammar-authoring gotchas.
     with OR, an upsert after DEFAULT VALUES or after one without a target,
     empty lists, a body step's own WITH, DEFAULT VALUES, RETURNING or INDEXED
     BY), what a mirrored check refuses, and an INSERT … SELECT whose FROM's
-    last item would take the upsert's ON.
+    last item would take the upsert's ON. `script` (L8) prints a script's
+    items one per line, every statement ended by `;` (a dot-command after an
+    unfinished statement would be SQL), a dot-command as its text (refused when
+    it wouldn't read back as that one line). `print/format.ts` is `format`:
+    PostgreSQL's comment placement (src/postgres/print/format.ts, its source)
+    less COPY and psql: a comment on a statement's last row trails it, any
+    other between items leads the next on its own line, one inside a
+    statement moves before it, except inside a virtual table's module
+    argument, which the tree keeps as written, so it stays there; `#` lines
+    stay at column 0; an unterminated block comment at the end leaves the
+    output without its final line break. One shared placement for PostgreSQL,
+    SQLite and MySQL is an S5 follow-up.
   - `tokens.ts` holds the token predicates, `nameText`, the parse-context
     helpers (copied from MySQL's while `src/shared/` is locked; a follow-up
     for S5), `isNameIn(token, position)`, and (L5) `nameAt(ctx, position)`,
@@ -651,9 +698,21 @@ internals and grammar-authoring gotchas.
   `dml-print.test.ts` (P1–P4 over `dml-corpus.ts`, DROP TRIGGER included,
   the family golden `test/stringify.sqlite.dml.golden.sql`, NotPrintable
   guards), `property.test.ts`'s DML and trigger R1 over `dml-arbitraries.ts`;
-  the coverage battery `test/sqlite-coverage.ts` (tables and indexes, virtual
-  tables, ALTER/DROP, queries, views, pragmas and session, DML, upserts,
-  triggers); and the engine oracle:
+  L8's `script.test.ts` (the machine, the CLI lines with each probed case
+  marked `// probed (3.55 CLI)`, the script lexers, the script root and its
+  recovery), `script-print.test.ts` (P1–P4 over `script-corpus.ts` and the
+  dumps, the family golden `test/stringify.sqlite.script.golden.sql`, the
+  dot-command guards), `format.test.ts` (the shared format invariants over
+  every corpus, with a comment before every token, at four layouts, and each
+  placement rule), `dump-corpus.test.ts` (the dump fixtures below),
+  `property.test.ts`'s script R1 over `script-arbitraries.ts`; the coverage
+  battery `test/sqlite-coverage.ts` (tables and indexes, virtual tables,
+  ALTER/DROP, queries, views, pragmas and session, DML, upserts, triggers,
+  dumps); the dump fixtures `test/sqlite/fixtures/dump/` (the real sqlite3
+  3.55 CLI's `.dump` of each source in `sources/`, made as that folder's
+  README says, never by `-u`; `pnpm oracle:sqlite --dumps` is the fallback
+  for a machine without the CLI and must write the same bytes; Chinook is MIT,
+  `LICENSE-chinook.md`); and the engine oracle:
   - **Engines.** SQLite 3.55.0 (`@sqlite.org/sqlite-wasm` 3.55.0-build1, DQS=0
     compiled in, `ENABLE_UNKNOWN_SQL_FUNCTION`, which acts only under
     `EXPLAIN`) and 3.39.3 (`sql.js` 1.8.0: DQS on, no FTS5, no error offset;
@@ -761,7 +820,21 @@ internals and grammar-authoring gotchas.
     (the regenerate gate and the no-tests-ran guard), and
     `oracle-classes.test.ts` the classifier's engine-free parts (statement
     kinds, kind- and engine-keyed rules, whether an answer read the whole
-    text).
+    text). **Scripts (L8):** `script` rows (`script-rows.ts`) and `dump` rows
+    (each fixture by file name) sit outside `ORACLE_ROWS`, with their entries
+    after every other in `acceptance.golden.json`: the oracle splits each text
+    with 3.55's own `sqlite3_complete` (from each statement's start, the first
+    `;` that completes it) and records each statement's UTF-8 range (first
+    token to the end of its `;`), for a script each statement's answers on
+    both engines and `sqlite3_complete` for every prefix ending at a `;`;
+    `acceptance.test.ts` holds `complete`, `scanScript` and the `script` root to
+    them, and `dump-corpus.test.ts` the dumps. The oracle also holds
+    `scripts/sqlite-dump.mjs` (shell.c's `.dump`, with no engine import) to
+    every committed dump byte for byte, runs each dump on a fresh database
+    (DEFENSIVE off) and checks it dumps to itself, and runs its formatted text
+    to compare the schema rows, the stored statements by tree and every
+    table's rows. `scripts/sqlite-oracle.json` pins `ENABLE_FTS5` and
+    `ENABLE_RTREE` for the dumps.
   - **Classes** (`oracle-classes.ts`, from a census of every `sqlite3ErrorMsg`
     reachable from `prepare` in the 3.55.0 source). Timing decides:
     `rejected` (tokenizer or LALR driver); `check`, a shape rule raised before
