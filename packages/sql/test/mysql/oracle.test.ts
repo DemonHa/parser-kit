@@ -27,6 +27,7 @@ import config from "../../../../scripts/mysql-oracle.json";
 import { createMysqlGrammar, type Expr } from "../../src/mysql/grammar";
 import { createMysqlLexer } from "../../src/mysql/lexer";
 import { createMysqlPrinter } from "../../src/mysql/print";
+import type { Query, QueryBody } from "../../src/mysql/select";
 import { SEED } from "../harness/property";
 import { expression } from "./arbitraries";
 import { FIRED, normaliseDigest, REWRITES } from "./digest-normalise";
@@ -44,6 +45,7 @@ import {
   sentText,
 } from "./oracle-corpus";
 import { fixturesOf } from "./oracle-fixtures";
+import { query } from "./query-arbitraries";
 import { createTable } from "./table-arbitraries";
 
 const COULD_NOT_PARSE = 3677;
@@ -355,6 +357,9 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
         for (const set of Object.keys(MODE_SETS) as ModeSetName[]) {
           const modes = MODE_SETS[set];
           const mode = modes.length === 0 ? "DEFAULT" : modes.join(",");
+          for (const text of fc.sample(query(), { numRuns: GENERATED_QUERIES, seed: SEED })) {
+            await compare(`generated query, ${set}`, text, mode);
+          }
           for (const text of fc.sample(createTable({ highNot: modes.includes("HIGH_NOT_PRECEDENCE" as never) }), {
             numRuns: GENERATED_TABLES,
             seed: SEED,
@@ -512,6 +517,114 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
       await Promise.all(connections.map((connection) => connection.end()));
     }
   });
+
+  // The result check: a query and its printed form return the same rows, in the query database's
+  // fixtures (`t`, `u`). It proves the printer keeps precedence, set-operation grouping and join nesting.
+  it("returns the same rows for each query and its printed form", { timeout: 600_000 }, async () => {
+    const { default: mysql } = await import("mysql2/promise");
+    const connections = await Promise.all(
+      urls.map((uri) => mysql.createConnection({ uri: uri as string, allowPublicKeyRetrieval: true })),
+    );
+    try {
+      const failures: string[] = [];
+      const skips = new Map<string, number>();
+      const skip = (reason: string) => skips.set(reason, (skips.get(reason) ?? 0) + 1);
+      let handCompared = 0;
+      let handEligible = 0;
+      for (const [i, connection] of connections.entries()) {
+        const version = i === 0 ? "8.4" : "8.0";
+        const query_ = (sql: string) => connection.query(sql);
+        await ensureQueryDatabase(query_);
+        await connection.query(`USE ${QUERY_DATABASE}`);
+        /** The rows a text returns under a mode, sorted unless `ordered`; or its errno. */
+        const run = async (sql: string, mode: string, locking: boolean): Promise<Outcome> => {
+          const named = mode === "DEFAULT" ? config.defaultMode : `${mode},ONLY_FULL_GROUP_BY`;
+          await connection.query("SET SESSION sql_mode = ?", [named]);
+          if (locking) await connection.query("BEGIN");
+          try {
+            const [rows, fields] = await connection.query({ sql, rowsAsArray: true });
+            const width = (fields as unknown[] | undefined)?.length ?? 0;
+            return { value: { width, rows: (rows as unknown[][]).map((row) => row.map(normalise)) } };
+          } catch (error) {
+            return { errno: (error as { errno?: number }).errno ?? -1 };
+          } finally {
+            if (locking) await connection.query("ROLLBACK");
+          }
+        };
+        /** Compares one query; whether its source ran (so it counts as compared). */
+        const compare = async (label: string, source: string, mode: string): Promise<boolean> => {
+          const modes = mode === "DEFAULT" ? [] : mode.split(",");
+          const stmt = createMysqlGrammar(modes).statement.parse(source);
+          if (stmt.kind !== "query") return false;
+          const reason = unrunnable(stmt);
+          if (reason !== null) {
+            skip(reason);
+            return false;
+          }
+          const printed = createMysqlPrinter(modes).stmt(stmt);
+          const locking = stmt.locking.length > 0;
+          const before = await run(source, mode, locking);
+          if (before.errno !== undefined) {
+            if (MISSING_FIXTURE.has(before.errno) && /\b(t|u)\b/.test(source) && !/\b(db|oracle|x)\./.test(source)) {
+              failures.push(`${version} ${label}: a fixture is missing (errno ${before.errno}): ${source}`);
+            } else skip(`the source errs (${before.errno})`);
+            return false;
+          }
+          const after = await run(printed, mode, locking);
+          if (after.errno !== undefined) {
+            failures.push(
+              `${version} ${label}: the printed form errs (${after.errno}) where the source ran:\n  ${source}\n  ${printed}`,
+            );
+            return true;
+          }
+          const ordered = orderFixed(stmt);
+          const shape = (o: Outcome) => {
+            const v = o.value as { width: number; rows: unknown[][] };
+            const rows = v.rows.map((row) => JSON.stringify(row));
+            return JSON.stringify({ width: v.width, rows: ordered ? rows : [...rows].sort() });
+          };
+          if (shape(before) !== shape(after)) {
+            failures.push(`${version} ${label}:\n  ${source}\n  ${printed}\n  ${shape(before)}\n  ${shape(after)}`);
+          }
+          return true;
+        };
+
+        for (const row of ORACLE_ROWS) {
+          if (!("stmt" in row) || row.note.startsWith("keyword (")) continue;
+          const mode = modesOf(row)[0]!;
+          const answer = answerOf(row, version, mode);
+          if (answer?.status !== "accepted" || answer.prepared) continue;
+          const stmt = createMysqlGrammar(mode === "DEFAULT" ? [] : mode.split(",")).statement.parse(row.stmt);
+          if (stmt.kind !== "query") continue;
+          if (unrunnable(stmt) === null) handEligible++;
+          const ran = await compare(`row "${row.note}"`, row.stmt, mode);
+          if (ran) handCompared++;
+          if (row.note.startsWith("sentinel:") && !ran)
+            failures.push(`${version} the result check's sentinel didn't run: ${row.stmt}`);
+        }
+        for (const set of Object.keys(MODE_SETS) as ModeSetName[]) {
+          const modes = MODE_SETS[set];
+          const mode = modes.length === 0 ? "DEFAULT" : modes.join(",");
+          const texts = fc.sample(query(), { numRuns: GENERATED_QUERIES, seed: SEED });
+          let ran = 0;
+          for (const text of texts) if (await compare(`generated query, ${set}`, text, mode)) ran++;
+          if (ran < texts.length * 0.9)
+            failures.push(`${version} generated, ${set}: only ${ran} of ${texts.length} queries ran`);
+        }
+        await connection.query(`DROP DATABASE ${QUERY_DATABASE}`);
+        await connection.query(`USE ${config.database}`);
+      }
+      if (handCompared < handEligible * 0.6) {
+        failures.push(`only ${handCompared} of ${handEligible} runnable hand query rows compared (both servers)`);
+      }
+      console.log(
+        `[oracle] compared the rows of ${handCompared} hand queries (of ${handEligible} runnable) and the generated ones; skipped: ${[...skips].map(([reason, count]) => `${reason} ×${count}`).join(", ") || "none"}`,
+      );
+      expect(failures).toEqual([]);
+    } finally {
+      await Promise.all(connections.map((connection) => connection.end()));
+    }
+  });
 });
 
 /** The scratch database the execution check creates and drops: never the database the oracle URL names. */
@@ -571,6 +684,73 @@ type Outcome = { value: unknown; errno?: undefined } | { errno: number; value?: 
 const LAX = new Set(
   ORACLE_ROWS.filter((row): row is ExprRow => "expr" in row && row.lax !== undefined).map((row) => row.expr),
 );
+
+/** Generated queries per mode set and server, for the digest and result checks. */
+const GENERATED_QUERIES = 100;
+
+/** Functions whose result depends on an order MySQL doesn't fix, or on chance or the session. */
+const ORDER_SENSITIVE = new Set(["group_concat", "json_arrayagg", "json_objectagg"]);
+
+/** Why the result check can't compare a query's rows, or null when it can. */
+const unrunnable = (q: Query): string | null => {
+  let reason: string | null = null;
+  const visit = (node: unknown): void => {
+    if (reason !== null || node === null || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item);
+      return;
+    }
+    const n = node as Record<string, unknown> & { kind?: string };
+    if (n.kind === "select" && (n.options as string[]).includes("sql_calc_found_rows")) reason = "SQL_CALC_FOUND_ROWS";
+    else if (n.kind === "select" && n.into !== undefined) reason = "INTO";
+    else if (n.kind === "table" && n.sample !== undefined) reason = "TABLESAMPLE";
+    else if (n.kind === "call" && VOLATILE.has(((n.name as string[])[0] ?? "").toLowerCase()))
+      reason = "a volatile call";
+    else if (n.kind === "niladic") reason = "a volatile call";
+    else if (n.kind === "param" || n.kind === "userVar" || n.kind === "sysVar") reason = "a variable or placeholder";
+    else if (n.kind === "aggregate" && ORDER_SENSITIVE.has(n.name as string)) reason = "an order-sensitive aggregate";
+    else if (n.kind === "windowCall" || (n.kind === "aggregate" && n.over !== undefined)) {
+      if (!overFixed((n.over as Record<string, unknown>) ?? {})) reason = "a window over an unfixed order";
+    }
+    for (const [key, value] of Object.entries(n)) if (key !== "span") visit(value);
+  };
+  if (q.into !== undefined) return "INTO";
+  visit(q);
+  if (reason !== null) return reason;
+  if (q.limit !== undefined && !orderFixed(q)) return "LIMIT without a fixed order";
+  return null;
+};
+
+/** Whether a window's order is fixed: no ORDER BY needed (an aggregate over the whole frame), or one over `a`. */
+const overFixed = (over: Record<string, unknown>): boolean => {
+  const order = over.orderBy as { expr: Expr }[] | undefined;
+  if (over.kind === "windowName") return true;
+  if (order === undefined) return over.frame === undefined;
+  return order.some(({ expr }) => expr.kind === "name" && expr.parts.at(-1) === "a");
+};
+
+/**
+ * Whether a query's rows come in a fixed order: its ORDER BY covers every output column by
+ * position (`ORDER BY 1, 2`), or it returns one column of a SELECT and orders by it.
+ */
+const orderFixed = (q: Query): boolean => {
+  if (q.orderBy === undefined) return false;
+  // The output's width is its leftmost operand's; a star's is unknown here.
+  const widthOf = (b: QueryBody): number =>
+    b.kind === "parenQuery"
+      ? widthOf(b.query.body)
+      : b.kind === "setOp"
+        ? widthOf(b.left)
+        : b.kind === "values"
+          ? b.rows[0]!.items.length
+          : b.kind === "select" && !b.items.some((item) => item.expr.kind === "star")
+            ? b.items.length
+            : 0;
+  const width = widthOf(q.body);
+  if (width === 0) return false;
+  const positions = new Set(q.orderBy.map(({ expr }) => (expr.kind === "number" ? Number(expr.raw) : 0)));
+  return Array.from({ length: width }, (_, i) => i + 1).every((p) => positions.has(p));
+};
 
 /** Generated expressions per mode set and server. */
 const GENERATED = 200;

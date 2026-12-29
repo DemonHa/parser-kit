@@ -112,6 +112,50 @@ describe("the MySQL oracle corpus", () => {
     }
   });
 
+  it("holds `sql` rows marked `query` to the statement parser, under each of their modes", () => {
+    const failures: string[] = [];
+    for (const row of sqlRows.filter((r) => r.query)) {
+      for (const mode of modesOf(row)) {
+        const took = [row.expect, row.v80?.expect ?? row.expect].some((s) => s === "accepted" || s === "invalid");
+        const want = took || row.lax !== undefined;
+        let parsed = true;
+        try {
+          createMysqlGrammar(mode === "DEFAULT" ? [] : mode.split(",")).statement.parse(row.sql);
+        } catch {
+          parsed = false;
+        }
+        if (parsed !== want) failures.push(`${label(row)} under ${mode}: ${parsed ? "parses" : "refused"}`);
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  it("marks every `sql` row that is a query, both ways", () => {
+    // Not queries though they parse or start like one: none today.
+    const exceptions: ReadonlySet<string> = new Set([]);
+    const startsQuery = (row: SqlRow): boolean => {
+      try {
+        const stream = createMysqlLexer(modeFlags(modesOf(row)[0]!)).parseLexer.tokenize(createInputStream(row.sql));
+        const first = stream.next();
+        return first !== null && (["select", "with", "table", "values"].includes(first.value) || first.value === "(");
+      } catch {
+        return /^\s*select\b/i.test(row.sql);
+      }
+    };
+    const parses = (row: SqlRow): boolean => {
+      try {
+        createMysqlGrammar(modesOf(row)[0] === "DEFAULT" ? [] : modesOf(row)[0]!.split(",")).statement.parse(row.sql);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    const unmarked = sqlRows.filter(
+      (row) => !row.query && !exceptions.has(row.note) && (startsQuery(row) || parses(row)),
+    );
+    expect(unmarked.map(label)).toEqual([]);
+  });
+
   it("matches the golden entry for entry", () => {
     const keys = new Set(ORACLE_ROWS.map(keyOf));
     for (const row of ORACLE_ROWS) entryOf(row);
