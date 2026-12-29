@@ -1,8 +1,10 @@
 // The SQL Server lexer (src/sqlserver/lexer.ts), one describe per reader. A
-// test marked `// T0b: <fact>` states what SQL Server 2019 and 2022 answered in
-// the dialect plan's server spike (the oracle slice swaps the marker for
-// `// oracle:` once its row exists). A case stated without a server answer is
-// marked `// server-check` until its oracle row is added.
+// test marked `// oracle: <note>` is confirmed by the SQL Server oracle's row
+// with that note (oracle-corpus.ts). `// T0b: <fact>` marks what SQL Server
+// 2019 and 2022 answered in the dialect plan's spike where no row can confirm
+// it yet: a string's value, which PARSEONLY can't show (T3's evaluation can),
+// and sqlcmd's GO rules, which the server never sees (T6's `script` rows).
+// `// server-check` marks a case still stated without a server answer.
 
 import { createInputStream, ParseError, type Token } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
@@ -63,17 +65,36 @@ describe("whitespace", () => {
     ]);
   });
 
-  it("doesn't include NUL, U+00A0 or U+3000", () => {
-    // server-check: other Unicode spaces and control characters
-    croaks("a\u0000b", "Unexpected character");
-    croaks("a\u00a0b", "Unexpected character");
-    croaks("a\u3000b", "Unexpected character");
+  it("is also every C0 control, U+0085 and the Unicode spaces, U+200B included", () => {
+    // oracle: whitespace: the C0 controls, U+0085 and the Unicode spaces are blanks
+    const blanks = [
+      ...Array.from({ length: 0x20 }, (_, i) => String.fromCharCode(i)),
+      "\u0085",
+      "\u00a0",
+      "\u1680",
+      ...Array.from({ length: 12 }, (_, i) => String.fromCharCode(0x2000 + i)),
+      "\u2028",
+      "\u2029",
+      "\u202f",
+      "\u205f",
+      "\u3000",
+    ];
+    for (const blank of blanks) expect(lex(`a${blank}b`), JSON.stringify(blank)).toEqual(["ident a", "ident b"]);
+  });
+
+  it("isn't DEL, the other C1 controls or a format character", () => {
+    // oracle: whitespace: U+007F, U+0080 and U+009F aren't blanks
+    croaks("1\u007fb", "Unexpected character");
+    croaks("1\u0080b", "Unexpected character");
+    croaks("1\u009fb", "Unexpected character");
+    // oracle: whitespace: U+FEFF isn't a blank
+    croaks("1\ufeffb", "Unexpected character");
   });
 });
 
 describe("names", () => {
   it("start with a letter, `_`, `#` or `@` and go on with letters, digits, `_`, `@`, `$` and `#`", () => {
-    // T0b: `a$b#c`, `éß` and `名前` are names
+    // oracle: names: letters, `_`, `@`, `#` and `$` in bare names
     expect(lex("a$b#c éß 名前 _x x1 a@b")).toEqual([
       "ident a$b#c",
       "ident éß",
@@ -82,19 +103,41 @@ describe("names", () => {
       "ident x1",
       "ident a@b",
     ]);
-    // Combining marks continue a name. // server-check
+    // Combining marks continue a name. // oracle: names: a combining mark continues a name
     expect(lex("e\u0301x")).toEqual(["ident e\u0301x"]);
   });
 
+  it("go on with format characters and connector punctuation, and start with a letter number", () => {
+    // oracle: names: format characters, connector punctuation and letter numbers in names
+    expect(lex("a\u200cb a\u200db a\u2060b a\u180eb a\ufeffb a\u203fb \u2160b \u02b0b a\u0903b \uff3fb")).toEqual([
+      "ident a\u200cb",
+      "ident a\u200db",
+      "ident a\u2060b",
+      "ident a\u180eb",
+      "ident a\ufeffb",
+      "ident a\u203fb",
+      "ident \u2160b",
+      "ident \u02b0b",
+      "ident a\u0903b",
+      "ident \uff3fb",
+    ]);
+    // oracle: names: connector punctuation other than `_` and U+FF3F doesn't start a name
+    croaks("\u203fb", "Unexpected character");
+    // oracle: names: a soft hyphen isn't a name character
+    croaks("a\u00adb", "Unexpected character");
+    // U+200B is a blank, not a format character in a name.
+    expect(lex("a\u200bb")).toEqual(["ident a", "ident b"]);
+  });
+
   it("read `#t` and `##t` as names, and `#` alone", () => {
-    // T0b: `#` alone is a valid name
+    // oracle: names: `#` alone is a temp table name
     expect(lex("#t ##g # #1")).toEqual(["ident #t", "ident ##g", "ident #", "ident #1"]);
   });
 
   it("read `@x` as a variable, `@` alone too, and `@@x` as a system function", () => {
-    // T0b: `@` alone is a variable
+    // oracle: names: `@` alone is a variable
     expect(lex("@a @ @@ROWCOUNT @a#b")).toEqual(["variable @a", "variable @", "sysvar @@ROWCOUNT", "variable @a#b"]);
-    // server-check: `@@` alone
+    // oracle: check: `@@` alone is an undeclared variable (error 137)
     expect(lex("@@")).toEqual(["sysvar @@"]);
   });
 
@@ -117,25 +160,33 @@ describe("names", () => {
   });
 
   it("don't take a currency symbol other than `$`", () => {
-    // server-check: `a£1` and `a¢`
+    // oracle: names: `£` after a name starts money
     expect(lex("a£1 a¢ a$")).toEqual(["ident a", "money £1", "ident a", "money ¢", "ident a$"]);
   });
 
   it("don't take a supplementary character", () => {
+    // oracle: names: a supplementary letter isn't a name character
     croaks("a😀b", "Unexpected character");
   });
 
-  it("croak past 128 characters (error 103), and past 116 for a #temp name (error 193)", () => {
-    // T0b: 129 characters gives error 103, bare or bracketed
+  it("croak past 128 characters (error 103), variables and `#` names included", () => {
+    // oracle: names: 129 characters is error 103
     expect(lex("a".repeat(128))).toEqual([`ident ${"a".repeat(128)}`]);
     croaks("a".repeat(129), "Identifier is too long");
-    // T0b: a #temp name is limited to 116 (error 193)
-    expect(lex(`#${"t".repeat(115)}`)).toHaveLength(1);
-    croaks(`#${"t".repeat(116)}`, "too long");
-    // server-check: `##temp` and a quoted `[#…]` keep the 128 limit
+    // oracle: names: a variable of 129 characters is error 103
+    expect(lex(`@${"a".repeat(127)}`)).toHaveLength(1);
+    croaks(`@${"a".repeat(128)}`, "Identifier is too long");
+    // oracle: names: a system function of 129 characters is error 103
+    croaks(`@@${"a".repeat(127)}`, "Identifier is too long");
+    // oracle: names: a ##temp name keeps the 128 limit
     expect(lex(`##${"t".repeat(126)}`)).toHaveLength(1);
-    expect(lex(`[#${"t".repeat(127)}]`)).toHaveLength(1);
-    croaks(`[#${"t".repeat(128)}]`, "Identifier is too long");
+    croaks(`##${"t".repeat(127)}`, "Identifier is too long");
+  });
+
+  it("leave the 116 limit of a #temp table's name to the grammar (error 193 is a table-name check)", () => {
+    // oracle: names: a #name of 117 characters is fine outside a table name
+    expect(lex(`#${"t".repeat(116)}`)).toHaveLength(1);
+    expect(lex(`[#${"t".repeat(116)}]`)).toHaveLength(1);
   });
 
   it("croak where the name stands, not at the end of input", () => {
@@ -163,10 +214,11 @@ describe("quoted names", () => {
   });
 
   it("croak when empty (error 1038)", () => {
-    // T0b: `[]` and `""` give error 1038
+    // oracle: quoted names: `[]` is error 1038
+    // oracle: quoted names: `""` is error 1038 under QUOTED_IDENTIFIER ON
     croaks("[]", "Empty quoted identifier");
     croaks('""', "Empty quoted identifier");
-    // server-check: `""` is an empty string under OFF
+    // oracle: quoted names: `""` is an empty string under QUOTED_IDENTIFIER OFF
     expect(lex('""', OFF)).toEqual(["string "]);
   });
 
@@ -188,11 +240,12 @@ describe("strings", () => {
 
   it("read `N'…'` with an uppercase N touching the quote", () => {
     expect(lex("N'a'")).toEqual(["nstring a"]);
-    // T0b: the prefix is case-sensitive and takes no space
+    // oracle: strings: a lowercase n isn't the N prefix
+    // oracle: strings: the N prefix takes no space
     expect(lex("n'a'")).toEqual(["ident n", "string a"]);
     expect(lex("N 'a'")).toEqual(["ident N", "string a"]);
     expect(lex("N'x'N Nx")).toEqual(["nstring x", "ident N", "ident Nx"]);
-    // server-check: no `N"…"` under OFF
+    // oracle: strings: no N"…" under QUOTED_IDENTIFIER OFF
     expect(lex('N"a"', OFF)).toEqual(["ident N", "string a"]);
   });
 
@@ -204,22 +257,28 @@ describe("strings", () => {
 
 describe("line continuations", () => {
   it("drop a backslash and LF or CRLF inside '…', N'…' and […]", () => {
-    // T0b: a line continuation is removed inside '…', N'…' and […]
+    // T0b: a line continuation is removed inside '…', N'…' and […] (the value, which PARSEONLY can't show)
     expect(lex("'ab\\\ncd' N'ab\\\r\ncd' [ab\\\ncd]")).toEqual(["string abcd", "nstring abcd", "qident abcd"]);
     // A backslash elsewhere stays, and so does one before another backslash.
     expect(lex("'a\\b' 'a\\\\\nb' 'a\\\rb'")).toEqual(["string a\\b", "string a\\b", "string a\\\rb"]);
   });
 
   it('drop them inside "…" too, in both modes', () => {
-    // server-check
+    // server-check: the value, which PARSEONLY can't show (T3's evaluation can)
     expect(lex('"ab\\\ncd"')).toEqual(["qident abcd"]);
     expect(lex('"ab\\\ncd"', OFF)).toEqual(["string abcd"]);
   });
 
-  it("check emptiness and length after dropping them", () => {
-    // server-check: a continuation that empties a name
-    croaks("[\\\n]", "Empty quoted identifier");
-    expect(lex(`[${"a".repeat(64)}\\\n${"a".repeat(64)}]`)).toHaveLength(1);
+  it("check emptiness and length before dropping them, with `]]` as one character", () => {
+    // oracle: line continuations: a name's emptiness is checked before they are removed
+    expect(lex("[\\\n]")).toEqual(["qident "]);
+    expect(lex('"\\\n"')).toEqual(["qident "]);
+    // oracle: line continuations: a name's length counts them
+    croaks(`[${"a".repeat(64)}\\\n${"a".repeat(64)}]`, "Identifier is too long");
+    expect(lex(`[${"a".repeat(126)}\\\n]`)).toEqual([`qident ${"a".repeat(126)}`]);
+    // oracle: quoted names: the length counts `]]` as one character
+    expect(lex(`[${"a".repeat(127)}]]]`)).toHaveLength(1);
+    croaks(`[${"a".repeat(128)}]]]`, "Identifier is too long");
   });
 
   it("keep the token's span over the source text", () => {
@@ -242,15 +301,17 @@ describe("numbers", () => {
   });
 
   it("read `1e` as a float with no exponent digits", () => {
-    // T0b: `1e` is float 1
+    // oracle: numbers: `1e` is a float
     expect(lex("1e")).toEqual(["number 1e"]);
-    // server-check: a sign with no digit after it, and a letter after the `e`
-    expect(lex("1e+")).toEqual(["number 1e", "op +"]);
+    // oracle: numbers: `1e+` and `1e-` are floats
+    expect(lex("1e+ 1E- 1e+x")).toEqual(["number 1e+", "number 1E-", "number 1e+", "ident x"]);
+    // oracle: numbers: a letter after `e` doesn't end the float early
     expect(lex("1else 1ex")).toEqual(["number 1e", "ident lse", "number 1e", "ident x"]);
   });
 
   it("end where the number does", () => {
-    // T0b: `1a` is 1 with the alias a; `1.2.3` is a syntax error (two numbers here)
+    // oracle: numbers: `1a` is 1 with the alias a
+    // oracle: numbers: `1.2.3` is a syntax error (two numbers here)
     expect(lex("1a 1.2.3 1e3x")).toEqual(["number 1", "ident a", "number 1.2", "number .3", "number 1e3", "ident x"]);
   });
 
@@ -261,21 +322,23 @@ describe("numbers", () => {
 
 describe("binary literals", () => {
   it("read `0x` and any hex digits, none included", () => {
-    // T0b: `0x` alone is an empty varbinary; an odd count is fine
+    // oracle: binary: `0x` alone and odd digit counts
     expect(lex("0x 0x1 0x1F 0xabc")).toEqual(["binary ", "binary 1", "binary 1F", "binary abc"]);
-    // server-check: an uppercase X
+    // oracle: binary: an uppercase X
     expect(lex("0X1F")).toEqual(["binary 1F"]);
   });
 
   it("end at the first non-hex character", () => {
-    // T0b: `0xZZ` is `0x` with the alias ZZ, `0x1g` is `0x1` with the alias g
+    // oracle: binary: `0xZZ` is `0x` with the alias ZZ
+    // oracle: binary: `0x1g` is `0x1` with the alias g
     expect(lex("0xZZ 0x1g 0x1N'a'")).toEqual(["binary ", "ident ZZ", "binary 1", "ident g", "binary 1", "nstring a"]);
   });
 });
 
 describe("money", () => {
-  it("reads a currency symbol, blanks, a sign and digits", () => {
-    // T0b: `$ 5` is 5; `$-5`, `$ -5` and `$+5` are signed
+  it("reads a currency symbol, spaces, a sign and digits", () => {
+    // oracle: money: a space between the symbol and the digits
+    // T0b: `$-5`, `$ -5` and `$+5` are signed (the value, which PARSEONLY can't show)
     expect(lex("$1.50 $ 5 $-5 $ -5 $+5 $.5 $5.")).toEqual([
       "money $1.50",
       "money $5",
@@ -285,26 +348,30 @@ describe("money", () => {
       "money $.5",
       "money $5.",
     ]);
-    // server-check: a tab after the symbol
-    expect(lex("$\t5")).toEqual(["money $5"]);
+    // oracle: money: only spaces between the symbol and the digits
+    expect(lex("$  5 $\t5 $\u00a05")).toEqual(["money $5", "money $", "number 5", "money $", "number 5"]);
   });
 
   it("reads a symbol alone as money 0", () => {
-    // T0b: `$` alone is money 0, not an error
+    // oracle: money: `$` alone is money 0
     expect(lex("$ £ $ x $-x")).toEqual(["money $", "money £", "money $", "ident x", "money $", "op -", "ident x"]);
   });
 
   it("doesn't read a line break or an exponent", () => {
-    // T0b: `$` then a line break then 5 is two tokens; `$1e3` is `$1` with the alias e3
+    // oracle: money: a line break ends it
+    // oracle: money: no exponent (`$1e3` is `$1` with the alias e3)
     expect(lex("$\n5 $1e3")).toEqual(["money $", "number 5", "money $1", "ident e3"]);
   });
 
   it("takes the 34 currency code points SQL Server accepts", () => {
-    // T0b: the accepted currency symbols
+    // oracle: money: the 34 currency symbols
     expect(CURRENCY_SYMBOLS.size).toBe(34);
     for (const symbol of CURRENCY_SYMBOLS) expect(lex(`${symbol}1`)).toEqual([`money ${symbol}1`]);
     expect(lex("¢2 ₱3")).toEqual(["money ¢2", "money ₱3"]);
-    // T0b: newer symbols are rejected
+    // oracle: money: U+20B9 isn't a currency symbol
+    // oracle: money: U+20BD isn't a currency symbol
+    // oracle: money: U+20BF isn't a currency symbol
+    // oracle: money: U+20B2 isn't a currency symbol
     croaks("₹1", "Unexpected character");
     croaks("₽1", "Unexpected character");
     croaks("₿1", "Unexpected character");
@@ -314,7 +381,10 @@ describe("money", () => {
 
 describe("$ words", () => {
   it("read `$` and a letter as a `$word`", () => {
-    // T0b: `$action`, `$IDENTITY`, `$ROWGUID` and `$PARTITION` lex; unknown `$foo` is error 126
+    // oracle: $ words: $IDENTITY and $ROWGUID
+    // oracle: $ words: $action
+    // oracle: $ words: $PARTITION
+    // oracle: check: an unknown $ word is error 126
     expect(lex("$action $IDENTITY $ROWGUID $PARTITION.pf(1) $foo $a$b $_x")).toEqual([
       "dollar $action",
       "dollar $IDENTITY",
@@ -341,12 +411,13 @@ describe("comments", () => {
   it("read `--` to the end of the line, without the line break", () => {
     expect(lex("a -- x\nb")).toEqual(["ident a", "comment  x", "ident b"]);
     expect(tokens("a -- x\r\nb").map(span)).toEqual(["1:0-1:1", "1:2-1:6", "2:0-2:1"]);
-    // server-check: a lone CR ends it
+    // oracle: comments: a lone CR ends a `--` comment
+    // oracle: comments: only LF and CR end a `--` comment
     expect(lex("a -- x\rb")).toEqual(["ident a", "comment  x", "ident b"]);
   });
 
   it("nest `/* … */`", () => {
-    // T0b: the server nests block comments
+    // oracle: comments: block comments nest
     expect(lex("a /* x /* y */ z */ b")).toEqual(["ident a", "comment  x /* y */ z ", "ident b"]);
     expect(lex("a/b")).toEqual(["ident a", "op /", "ident b"]);
   });
@@ -360,6 +431,7 @@ describe("comments", () => {
 
 describe("operators and punctuation", () => {
   it("read SQL Server's operators", () => {
+    // oracle: operators: `<<` and `>>`
     expect(lex("a!<b !> != <> <= >= << >> += -= *= /= %= &= ^= |= :: = < > + - * / % & | ^ ~").slice(1)).toEqual(
       [
         "!<",
@@ -397,7 +469,8 @@ describe("operators and punctuation", () => {
   });
 
   it("read `||` as two `|` and `geography::Point` with `::`", () => {
-    // T0b: `||` is rejected by the server (the grammar's to report)
+    // oracle: operators: no `||`
+    // The grammar reports it.
     expect(lex("a || b")).toEqual(["ident a", "op |", "op |", "ident b"]);
     expect(lex("geography::Point")).toEqual(["ident geography", "op ::", "ident Point"]);
   });
@@ -538,7 +611,7 @@ describe("modes", () => {
 
 describe("reserved words", () => {
   it("are the docs' 185 minus the six the servers take as names", () => {
-    // T0b: 179 words, identical on 2019 and 2022
+    // The probe's answer, identical on 2019 and 2022 (acceptance.test.ts holds the list to server-lists.golden.json).
     expect(RESERVED.size).toBe(179);
     for (const word of ["DISK", "DUMP", "LOAD", "PRECISION", "SECURITYAUDIT", "WITHIN"]) {
       expect(RESERVED.has(word)).toBe(false);

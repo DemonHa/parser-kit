@@ -14,9 +14,9 @@ import { readQuotedBody } from "../shared/lexer/quoted";
 import { CURRENCY_SYMBOLS, OPERATORS } from "./tokens";
 
 // The SQL Server 2022 / 2019 lexer. Unexported until the dialect ships: the
-// grammar (later slices) is its only user. It follows what the servers answered
-// in the dialect plan's spike where that differs from Microsoft's docs or from
-// ScriptDom: `[…]` names (and `"…"` under QUOTED_IDENTIFIER ON), `'…'` and
+// grammar (later slices) is its only user. It follows what the servers answer
+// (the SQL Server oracle, test/sqlserver/oracle-corpus.ts, and the dialect
+// plan's spike) where that differs from Microsoft's docs or from ScriptDom: `[…]` names (and `"…"` under QUOTED_IDENTIFIER ON), `'…'` and
 // `N'…'` strings with `''`, line continuations inside them, money literals
 // after any of 34 currency symbols, `0x…` binary literals, nested block
 // comments, `@` variables, `@@` system functions, `#temp` names and `$` words.
@@ -47,17 +47,27 @@ export interface SqlserverLexFlags {
 
 // --- character classes ---
 
-const WHITESPACE = /[ \t\n\r\f\v]/;
+// What SQL Server 2019 and 2022 take as a blank, per the oracle: every C0
+// control (NUL included), U+0085, and the Unicode spaces of its tables, which
+// still count U+200B (a format character in today's Unicode) and not U+180E.
+// U+007F and the other C1 controls are unexpected characters.
+// biome-ignore lint/suspicious/noControlCharactersInRegex: SQL Server takes every C0 control as a blank.
+const WHITESPACE = /[\u0000-\u0020\u0085\u00a0\u1680\u2000-\u200b\u2028\u2029\u202f\u205f\u3000]/;
 const isDigit = (char: string) => char >= "0" && char <= "9";
 const isHexDigit = (char: string) => /^[0-9a-fA-F]$/.test(char);
-// SQL Server's regular identifiers: a Unicode letter, `_`, `@` or `#` first,
-// then letters, combining marks, decimal digits, `_`, `@`, `$` and `#`. A JS
+// SQL Server's regular identifiers, per the oracle: a letter, a letter number,
+// `_` (or its fullwidth U+FF3F), `@` or `#` first; then those, combining
+// marks, decimal digits, connector punctuation, format characters (not the
+// soft hyphen, which its tables don't class as one, nor U+200B, a blank), and
+// `$`. The server's Unicode tables are older than JS's: a character added
+// since (U+0600, U+2064) is a name character here and an error there. A JS
 // string holds a supplementary character as a surrogate pair, which matches
-// neither class, so it is an unexpected character.
-const isLetter = (char: string) => /^[\p{L}_]$/u.test(char);
+// none of these, so it is an unexpected character, as on the server.
+const isLetter = (char: string) => /^[\p{L}\p{Nl}_\uff3f]$/u.test(char);
 const isNameStart = (char: string) => char === "@" || char === "#" || isLetter(char);
-const isNamePart = (char: string) => /^[\p{L}\p{M}\p{Nd}_@$#]$/u.test(char);
-const isBlank = (char: string) => char === " " || char === "\t";
+const isNamePart = (char: string) =>
+  char !== "\u00ad" && char !== "\u200b" && /^[\p{L}\p{Nl}\p{M}\p{Nd}\p{Pc}\p{Cf}\uff3f@$#]$/u.test(char);
+const isSpace = (char: string) => char === " ";
 
 const readWhile = (stream: InputStream, test: (char: string) => boolean): string => {
   let out = "";
@@ -82,18 +92,16 @@ const consume = (stream: InputStream, count: number): string => {
 
 // --- name checks ---
 
+// Every name, variables and `@@` functions included, is at most 128
+// characters (error 103). A local temp table's name (`#t`) is limited to 116
+// (error 193), but only where it names a table: `SELECT 1 AS #<117 characters>`
+// is fine, so that check is the grammar's.
 const MAX_NAME = 128;
-// A local temp table's name (`#t`, not `##t`) is shorter: SQL Server appends a
-// suffix to make it unique per session.
-const MAX_TEMP_NAME = 116;
 
 /** Croaks, over the token from `start`, when a name is longer than SQL Server allows. */
-const checkLength = (stream: InputStream, name: string, start: Position, bare: boolean) => {
+const checkLength = (stream: InputStream, name: string, start: Position) => {
   if (name.length > MAX_NAME) {
     stream.croak(`Identifier is too long (more than ${MAX_NAME} characters)`, start, stream.position());
-  }
-  if (bare && name.length > MAX_TEMP_NAME && name.startsWith("#") && !name.startsWith("##")) {
-    stream.croak(`Temporary table name is too long (more than ${MAX_TEMP_NAME} characters)`, start, stream.position());
   }
 };
 
@@ -165,7 +173,11 @@ const nationalString = readers.custom<SqlserverTokenType>("nstring", {
   },
 });
 
-/** `[…]` (closing `]`, `]]` for one) or `"…"`: not empty and at most 128 characters once decoded. */
+/**
+ * `[…]` (closing `]`, `]]` for one) or `"…"`: not empty and at most 128
+ * characters, both counted before line continuations are removed (the server
+ * takes `[\<LF>]` and refuses 64 + 64 characters around one), with `]]` as one.
+ */
 const quotedName = (open: string, close: string) =>
   readers.custom<SqlserverTokenType>("qident", {
     startsWith: open,
@@ -177,10 +189,9 @@ const quotedName = (open: string, close: string) =>
         { quote: close, doubling: true, unterminated: "Unterminated quoted identifier" },
         start,
       );
-      const name = decode(value);
-      if (name === "") stream.croak("Empty quoted identifier", start, stream.position());
-      checkLength(stream, name, start, false);
-      return name;
+      if (value === "") stream.croak("Empty quoted identifier", start, stream.position());
+      checkLength(stream, value, start);
+      return decode(value);
     },
   });
 
@@ -188,13 +199,12 @@ const quotedName = (open: string, close: string) =>
 
 const readDigits = (stream: InputStream) => readWhile(stream, isDigit);
 
-// After a mantissa: `e` or `E`, then a sign if a digit follows it, then digits,
-// which may be missing (`1e` is float 1). Always takes a bare `e`.
+// After a mantissa: `e` or `E`, then an optional sign, then digits; the sign
+// and digits may be missing (`1e` and `1e+` are float 1, as the server reads them).
 const readExponent = (stream: InputStream): string => {
-  const [e, sign, digit] = lookAhead(stream, () => true, 3);
+  const [e, sign] = lookAhead(stream, () => true, 2);
   if (e !== "e" && e !== "E") return "";
-  if ((sign === "+" || sign === "-") && isDigit(digit ?? "")) return consume(stream, 2) + readDigits(stream);
-  return stream.next() + readDigits(stream);
+  return consume(stream, sign === "+" || sign === "-" ? 2 : 1) + readDigits(stream);
 };
 
 // Integers, decimals (`5.`, `.5`), floats (`1e3`) and `0x…` binary literals,
@@ -218,8 +228,8 @@ const numberReader = readers.custom<SqlserverTokenType>("number", {
   },
 });
 
-// A currency symbol, then blanks (no line break), a sign and digits with an
-// optional fraction, no exponent; the blanks and sign only when digits follow.
+// A currency symbol, then spaces (U+0020 only: a tab ends it), a sign and digits with an
+// optional fraction, no exponent; the spaces and sign only when digits follow.
 // A symbol alone is money 0. The value drops the blanks: `$ -5` is `$-5`.
 // `$` directly followed by a letter or `_` is a `$word` instead.
 const moneyReader = readers.custom<SqlserverTokenType>("money", {
@@ -231,7 +241,7 @@ const moneyReader = readers.custom<SqlserverTokenType>("money", {
       return { value: symbol + readWhile(stream, isNamePart), type: "dollar" };
     }
     stream.snapshot();
-    readWhile(stream, isBlank);
+    readWhile(stream, isSpace);
     let sign = "";
     if (stream.peek() === "+" || stream.peek() === "-") sign = stream.next();
     const digits = readDigits(stream);
@@ -258,10 +268,11 @@ const nameReader = readers.custom<SqlserverTokenType>("ident", {
     const first = stream.peek();
     if (first === "@") {
       const value = stream.next() + readWhile(stream, isNamePart);
+      checkLength(stream, value, start);
       return { value, type: value.startsWith("@@") ? "sysvar" : "variable" };
     }
     const value = readWhile(stream, isNamePart);
-    checkLength(stream, value, start, true);
+    checkLength(stream, value, start);
     return value;
   },
 });

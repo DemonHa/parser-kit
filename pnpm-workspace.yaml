@@ -47,3 +47,7 @@ catalog:
   # it to a later release, rename the alias everywhere it is used (see
   # packages/core/AGENTS.md, "The lexer differentials").
   "@parser-kit/core-0.3.1": "npm:@parser-kit/core@0.3.1"
+
+  # SQL Server oracle client (packages/sql/test/sqlserver/oracle.test.ts): a devDependency,
+  # loaded only when the oracle runs. 19.x supports Node >= 18.17; 20.x needs Node >= 22.
+  tedious: "19.2.2"
