@@ -1,18 +1,18 @@
 import { Parser } from "node-sql-parser";
 import { describe, expect, it } from "vitest";
 import { type Bucket, measure as measureWith, report } from "./harness/coverage";
-import { sqlserverStatements } from "./sqlserver-adapter";
+import { sqlserverScripts } from "./sqlserver-adapter";
 import { SQLSERVER_BATTERY } from "./sqlserver-coverage";
 
 // Re-measures the SQL Server coverage battery in `sqlserver-coverage.ts` and
 // pins every row's bucket, as mysql-coverage.test.ts does for MySQL, through
-// the statements root until scripts (T6) bring `parseScript`. A row moving
+// `parseScript` (T6), so the `GO` rows read as scripts do. A row moving
 // from "node" or "neither" to a bucket this package is in is the point of a
 // grammar change; a row moving the other way is a regression. Run with
 // SQLSERVER_COVERAGE_REPORT=1 to print the per-area table.
 
 const nodeParser = new Parser();
-const d = sqlserverStatements([]);
+const d = sqlserverScripts([]);
 const measure = (sql: string): Bucket => measureWith(d, nodeParser, "TransactSQL", sql);
 
 describe("SQL Server coverage battery", () => {

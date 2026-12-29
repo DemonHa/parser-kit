@@ -71,11 +71,14 @@ import {
   type ServerStatus,
   type StmtRow,
   sentText,
+  sessionChange,
   wrap,
 } from "./oracle-corpus";
 import { open, type Session } from "./oracle-session";
+import { runScript, sqlcmdProblem } from "./oracle-sqlcmd";
 import { query as generatedQuery } from "./query-arbitraries";
 import { QUERY_TAIL_ROWS } from "./query-tail-rows";
+import { OBJECT_STATEMENTS, OBJECTS_ON_ONLY, PROCEDURAL_ON_ONLY, PROCEDURAL_STATEMENTS } from "./script-corpus";
 import { SELECT_ON_ONLY, SELECT_PRINTER_CASES, SELECT_STATEMENTS } from "./select-corpus";
 import { SELECT_ROWS } from "./select-rows";
 import { TABLE_ROWS } from "./table-rows";
@@ -84,13 +87,21 @@ import { TABLE_STATEMENTS, TABLES_ON_ONLY } from "./tables-corpus";
 /** One server's answer under one mode: `errors` (the batch's error numbers, in order) unless accepted. */
 export type Answer = { status: ServerStatus; errors?: number[] };
 
+/** One server's answer to a script row: each batch sqlcmd sent, and the line it refused. */
+export interface ScriptAnswer {
+  batches: Answer[];
+  clientError?: number;
+}
+
 export interface GoldenEntry {
   kind: RowKind;
-  /** The batch as sent. */
+  /** The batch as sent (a script row: the script). */
   sql: string;
   modes: OracleMode[];
+  /** Empty for a script row, whose answers are `scripts`. */
   v2022: Partial<Record<OracleMode, Answer>>;
   v2019: Partial<Record<OracleMode, Answer>>;
+  scripts?: { v2022: ScriptAnswer; v2019: ScriptAnswer };
 }
 
 /** One server's list: the candidate words it refuses as a bare name, sorted. */
@@ -418,15 +429,37 @@ describe.skipIf(!enabled)("the SQL Server oracle", () => {
       };
       const seen = new Set<string>();
       const golden: GoldenEntry[] = [];
+      const scriptServers = servers.map((server, i) => ({
+        container: server.container,
+        sqlcmd: server.sqlcmd,
+        url: urls[i] as string,
+      }));
+      // Script rows run through sqlcmd: without it, fail rather than write a golden that lacks them.
+      const problem = sqlcmdProblem(scriptServers);
+      if (problem !== undefined) throw new Error(problem);
       for (const row of ORACLE_ROWS) {
         const modes = modesOf(row);
         const sql = sentText(row);
         const key = rowKey(kindOf(row), sql, modes);
         if (seen.has(key)) throw new Error(`Two corpus rows share ${key}`);
         seen.add(key);
-        // A row that changed PARSEONLY or NOEXEC would change every row after it.
-        if (/\b(PARSEONLY|NOEXEC)\b/i.test(sql)) throw new Error(`A row may not set PARSEONLY or NOEXEC: ${sql}`);
+        // A row that changed PARSEONLY, the database or how later rows parse would change every row after it.
+        const change = sessionChange(row);
+        if (change !== undefined) throw new Error(`A row may not ${change}: ${sql}`);
         const entry: GoldenEntry = { kind: kindOf(row), sql, modes, v2022: {}, v2019: {} };
+        if ("script" in row) {
+          const [v2022, v2019] = scriptServers.map((server) => {
+            const raw = runScript(server, row.script);
+            return {
+              batches: raw.batches.map(statusOf),
+              ...(raw.clientError !== undefined && { clientError: raw.clientError }),
+            };
+          });
+          entry.scripts = { v2022: v2022!, v2019: v2019! };
+          golden.push(entry);
+          RECORDED.set(key, entry);
+          continue;
+        }
         // In the row's order on each connection: a DEFAULT answer after an OFF one proves the reset.
         for (const mode of modes) entry.v2022[mode] = await ask(sessions[0]!, sql, mode);
         for (const mode of modes) entry.v2019[mode] = await ask(sessions[1]!, sql, mode);
@@ -484,7 +517,7 @@ describe.skipIf(!enabled)("the SQL Server oracle", () => {
         const wrapCond = (text: string) => wrap("cond", text).slice("SELECT ".length, -" AS v".length);
 
         for (const row of ORACLE_ROWS) {
-          if ("sql" in row) continue;
+          if ("sql" in row || "script" in row) continue;
           for (const mode of modesOf(row)) {
             if (answerOf(row, server, mode)?.status !== "accepted") continue;
             const grammar = createSqlserverGrammar(mode === "DEFAULT" ? [] : [mode]);
@@ -628,6 +661,12 @@ describe.skipIf(!enabled)("the SQL Server oracle", () => {
             ...(on ? TABLES_ON_ONLY : []),
             ...SELECT_STATEMENTS,
             ...(on ? SELECT_ON_ONLY : []),
+            ...OBJECT_STATEMENTS,
+            ...(on ? OBJECTS_ON_ONLY : []),
+            // A source that changed the session (SET OFFSETS, FIPS_FLAGGER, …) would change every pair after it.
+            ...[...PROCEDURAL_STATEMENTS, ...(on ? PROCEDURAL_ON_ONLY : [])].filter(
+              (text) => sessionChange({ stmt: text, expect: "accepted", note: text }) === undefined,
+            ),
           ].map((text): Pair => {
             const tree = grammar.statements.parse(text);
             return [text, printer.statements(tree), tree, text];

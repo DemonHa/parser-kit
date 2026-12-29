@@ -438,7 +438,11 @@ internals and grammar-authoring gotchas.
   `dump-corpus.ts`, rewritten by `MYSQLDUMP_CORPUS_WRITE=1`) pins each dump
   query's outcome and holds the dumps to `parseScript`, `diagnoseScript`, the
   printer and `format`; `script.test.ts`, `script-print.test.ts` and
-  `format.test.ts` hold the rest.
+  `format.test.ts` hold the rest. `format`'s corpus suite is in
+  `format-corpus.ts`, run from one `format-corpus.<set>.test.ts` per mode set
+  (a single file ran past vitest's 60 s worker RPC limit; see
+  `CONTRIBUTING.md`), and a test in `format.test.ts` fails if a mode set has
+  no file.
 - `src/sqlite/` — the SQLite dialect, shipped (L9) as `@parser-kit/sql/sqlite`
   and `@parser-kit/sql/sqlite/parser`, built slice by slice from the signed-off "SQLite dialect plan", the maintainers'
   published page (https://claude.ai/artifact/GzCSTy3ZQA7gLYn7waPpZn, shared by
@@ -1067,7 +1071,8 @@ internals and grammar-authoring gotchas.
   CREATE TABLE, ALTER TABLE and CREATE INDEX, and queries and views (SELECT
   with its clauses, set operations, WITH, subqueries, CREATE / ALTER VIEW;
   PIVOT / UNPIVOT, TABLESAMPLE, FOR SYSTEM_TIME, the row sources, `{oj}`, FOR
-  XML / JSON / BROWSE, OPTION and WITH XMLNAMESPACES) so far.
+  XML / JSON / BROWSE, OPTION and WITH XMLNAMESPACES), and scripts (T6a:
+  GO-separated batches, DROP, SET and USE, `format`) so far.
   - `lexer.ts` reads SQL Server's tokens for each QUOTED_IDENTIFIER setting
     (ON: `"x"` is a name; OFF: a string), following what SQL Server 2019 and
     2022 answer (the oracle below, and the dialect plan's spike for what
@@ -1118,12 +1123,15 @@ internals and grammar-authoring gotchas.
     COALESCE, NULLIF, LEFT and RIGHT (and CAST and CONVERT, forms of their
     own) are called. The statements need no `;` between them: a statement
     ends where the next one's first word stands (`STATEMENT_START`: `SELECT`,
-    `CREATE`, `ALTER` and `WITH` so far, WITH only before a name; a slice that
-    adds a statement adds its word), or at a `(` (a parenthesised query), so
-    no alias may be such a word, and `diagnose` recovers at `;` and at those
-    words but WITH (`RECOVERY_START`: WITH stands inside statements all the
-    time), through the roots' own loop, since core's `repeat` would skip a
-    sync point it stops on. The loop also makes two of the servers' checks:
+    `CREATE`, `ALTER`, `WITH`, `DROP`, `SET` and `USE` so far, WITH only
+    before a name; a slice that adds a statement adds its word), or at a `(`
+    (a parenthesised query), so no alias may be such a word, and `diagnose`
+    recovers at `;` and at those words but WITH (`RECOVERY_START`: WITH stands
+    inside statements all the time; DROP and SET do too, in ALTER TABLE, so a
+    second error there is accepted, as at ALTER COLUMN), through the roots'
+    own loop, since core's `repeat` would skip a sync point it stops on; the
+    loop's end check sits inside its `try`, so a lexer error there is
+    recorded too. The loop also makes two of the servers' checks:
     a statement before WITH ends with `;` (319), and CREATE / ALTER VIEW is
     first in its batch (111); nothing follows a view but `;` (156, grammar).
     SELECT is T3a's node with T5a's clauses as optional fields, so a
@@ -1351,6 +1359,91 @@ internals and grammar-authoring gotchas.
     qualified join are `NotPrintableError`, since no spelling reads back), and
     imports `expr.ts`, which imports it back for the
     subquery kinds: each uses the other's exports only inside functions.
+  - `script.ts`: scripts (T6a). `splitter` is sqlcmd 18's GO scan, a cursor
+    that finds the next batch only when asked (so a batch's own errors come
+    before a refused line after it): line by line (LF; a lone CR ends no
+    line), tracking `'…'`, `"…"` (sqlcmd doesn't know the setting), `[…]`,
+    `--` and `/* … */` **without nesting**; a line of only `GO` (any case,
+    blanks or tabs around it), `GO n` (any digits; 0 included; past
+    `MAX_SAFE_INTEGER` refused here) or `GO -- c` ends a batch; `GO` followed
+    by a blank, `(`, `'`, `-`, `/` or the line's end and anything else (`GO
+    x`, `GO(2)`, `GO /* x */`, `GO ;`, `GO -1`, `GO 1 2`) is sqlcmd's client
+    error, and so is a line sqlcmd reads as its own command (`exit`, `quit`,
+    `reset`, `ed` alone or with arguments, `:setvar` and the other `:`
+    commands, `!!`; probed with `-x -X`, which disables none of them). The
+    splitter refuses both and ends the script there: sqlcmd does so at a
+    near-miss GO line, but runs its own commands (`exit` ends the script,
+    `reset` drops the batch and goes on), which this package doesn't support
+    (sqlcmd extensions are out of v1). `ScriptStream` is the token stream
+    every statement root reads (`grammar.ts`'s `statement` and `statements`
+    roots as one batch, `script` batch by batch): each batch lexed alone with
+    its QUOTED_IDENTIFIER setting's tool lexer, positions shifted into the
+    script's coordinates (`LineTable`), then `parseTokens` (lexer.ts: comments
+    dropped and reported, names folded); end of input at each batch end, so
+    every scan and recovery stops there, until the script root moves it on
+    (`activeStream`, a slot `withScript` scopes to one parse), reading the GO
+    line (its `--` comment reported to `collectComments`). A SET that turns
+    QUOTED_IDENTIFIER (or ANSI_DEFAULTS, which sets it) ON or OFF calls
+    `switchQuotedIdentifier` with its last token, before anything peeks past
+    it: the stream lexes the rest of the batch, and the later batches, with
+    the other setting, whatever control flow surrounds the SET (inside a
+    module body the servers don't switch; T6b's bodies mustn't call it). Text
+    already read past the SET (only after an error in the batch: an unclosed
+    `(` makes a scan read on) can't be read again, so then the SET is an error
+    and the switch starts at the next batch. Each token's stream and batch are
+    in a WeakMap (`batchOf`), so nothing reaches a finished parse's stream;
+    select.ts's `afterMatch` resets its match table when the batch changes. A
+    batch is `{ kind: "batch", statements, go: { count?, span } | null, span
+    }`; text after the last GO line with no statement in it is no batch. Never
+    parse a QUOTED_IDENTIFIER SET inside `tryParse` or after peeking past it:
+    the switch can't be rolled back.
+  - `objects.ts`: DROP TABLE | VIEW | PROC[EDURE] | FUNCTION | TRIGGER [IF
+    EXISTS] name, … (a trigger list ON DATABASE | ALL SERVER) and DROP INDEX
+    [IF EXISTS] `ix ON table [WITH (…)]` / legacy `table.ix` (T6a; T8 adds the
+    other kinds, which croak "DROP X is not supported yet" today). What both
+    servers answered (`test/sqlserver/objects-rows.ts`): a table name has up
+    to three parts (117) and a local temp name ≤ 116 characters (193); a
+    module name two parts, or three with an empty first (`..p`; a database
+    part is 166); the legacy index form names its table (159 for `ix` or
+    `t..ix`), has up to three parts (166) and takes no options (102); DROP
+    INDEX's options are ALTER TABLE DROP's and `FILESTREAM_ON fg` (no `=`;
+    `DROP_INDEX_OPTIONS` in tables.ts); IF EXISTS stands once, first.
+  - `procedural.ts`: SET and USE (T6a; T9 adds the rest of the procedural
+    statements). `SET name, … ON | OFF` takes any option name (an unknown one
+    is the servers' 195), a bare word only (`[ANSI_NULLS]` is 102); the
+    ON / OFF options (`ON_OFF_OPTIONS`) take nothing else (TRUE, `'ON'`, `[ON]`
+    are 102); `SET STATISTICS …` and `SET OFFSETS …` are lists of their own;
+    one option with a value takes a word, a name, a string, a number, money or
+    binary after an optional minus (never a plus, parentheses or `@@`), or a
+    variable; TEXTSIZE (a number; ON / OFF 156), ROWCOUNT (an unsigned number
+    or a variable), LOCK_TIMEOUT (a whole number up to an int, minus allowed),
+    QUERY_GOVERNOR_COST_LIMIT (a number, no float or variable) and
+    FIPS_FLAGGER (OFF or a plain `'ENTRY' | 'INTERMEDIATE' | 'FULL'`) take
+    less; IDENTITY_INSERT a table of up to four parts (117) and ON / OFF;
+    TRANSACTION | TRAN ISOLATION LEVEL its five levels. `SET @v = | += | … expr`
+    takes a scalar (no chained assignment, no DEFAULT, no condition); a
+    property, method or CURSOR value croaks "… not supported yet" (T9). USE
+    takes one name part, never a string or a variable. Rows:
+    `test/sqlserver/script-rows.ts`.
+  - **Notes for T6b** (procedure, function and trigger headers with opaque
+    bodies, IF / BEGIN…END / DECLARE / EXEC / PRINT, the module check, the
+    SSMS fixtures, schema import end to end): a body runs to its batch's end,
+    which the stream already gives as end of input; lex it with the batch's
+    setting and don't call `switchQuotedIdentifier` inside it (probed: a SET
+    QUOTED_IDENTIFIER in a CREATE PROCEDURE body switches nothing). IF's
+    statement reaches the switch through the SET rule unchanged (probed:
+    `IF 1=0 SET QUOTED_IDENTIFIER OFF` switches). Add 111 for PROCEDURE,
+    FUNCTION and TRIGGER beside the view's in `oneOrEmpty`, and replace
+    tables.ts's "CREATE / ALTER PROCEDURE | FUNCTION | TRIGGER … not supported
+    yet" croaks (where CREATE's and ALTER's kinds are dispatched). Script rows
+    take a `check:` per batch (`BatchExpect.check`); IF and BEGIN…END script
+    rows can move the `GO:` label row's `strict` once T9 reads labels.
+  - **Notes for T7 and T8:** each adds its statement words to
+    `STATEMENT_START` / `RECOVERY_START`; T8 extends `objects.ts`,
+    `print/objects.ts`, `objects-rows.ts`, `objects.test.ts`,
+    `objects-print.test.ts` and `stringify.sqlserver.objects.golden.sql`
+    (`DROP_LATER` lists the kinds it takes over). A row that sets a parse-time
+    or session option is refused (`sessionChange` in oracle-corpus.ts).
   - `modes.ts` maps the mode list (`QUOTED_IDENTIFIER_OFF`, the one SET option
     that changes parsing) to the lexer flags; `tokens.ts` holds the currency
     symbols, operators and `$` words; `server-lists.ts` the reserved words
@@ -1386,39 +1479,53 @@ internals and grammar-authoring gotchas.
   `select-rows.ts` and `query-tail-rows.ts` rows split as the tables corpus
   is: `SELECT_STATEMENTS`, `SELECT_ON_ONLY`); `query-arbitraries.ts`
   (generated queries and views for R1, and with `runnable`, queries over the
-  oracle's fixture); and `cross-mode.test.ts` (a tree printed once reads the
-  same under both QUOTED_IDENTIFIER settings). `../sqlserver-adapter.ts` gives
-  the runners an expression, a condition and a statements adapter per mode.
-  And the server oracle. `oracle-corpus.ts` lists the rows. `sql` rows are
-  whole batches the parser doesn't read yet (the sentinels and
-  `lexer-rows.ts`'s lexer rows; a row that waits for a later slice is noted
-  `pending <slice>`), each with what this package's reading of T-SQL says SQL
-  Server 2022 answers (`v2019` where 2019 differs; one status, or one per
-  mode), the error numbers where they tell readings apart, and the lexer's
-  reading under each mode the row runs in (`DEFAULT`, `QUOTED_IDENTIFIER_OFF`,
-  asked in the listed order). `expression-rows.ts` and `table-rows.ts` hold
-  parsed rows: `expr` (sent as `SELECT <expr> AS v`), `cond` (sent as `SELECT
-  CASE WHEN <cond> THEN 1 ELSE 0 END AS v`) and `stmt` (sent as written), with
-  `declare` for the variables PARSEONLY needs declared. Their `expect` is what
-  the parser does, held to the servers by the union rule
-  (`acceptance.test.ts`'s `unionProblems`): it parses when either server
-  accepted, refuses when both rejected, and otherwise (an `invalid` answer,
-  none accepted) parses unless `parserCheck` says it makes the check; `only`
-  names the one server whose grammar takes the text, `errors` / `errors2019`
-  pin the numbers of a server that didn't accept, and `strict` / `lax` are the
-  escapes, one per direction (`lax` never on `stmt` rows). A row with an
-  `invalid` answer names the check in its note (`check: …`, after an optional
-  `<area>: `). `oracle.test.ts` sends each to SQL Server 2022 and 2019 as one
-  batch under `SET PARSEONLY ON` (`pnpm oracle:sqlserver`; the client is
-  `tedious`, in `oracle-session.ts`, which fails a request that ends without a
-  server error) and pins every error number in `acceptance.golden.json`: no
-  error is `accepted`, a syntax error (102, 103, 105, 113, 156, 193, 1038)
-  `rejected`, any other `invalid`, which needs a `check:` note. It also probes
-  `keyword-candidates.ts` (Microsoft's reserved, ODBC and future keywords) as
-  `SELECT 1 AS <word>` and pins the refused words in
-  `server-lists.golden.json`. Both goldens are written by the oracle only.
-  `acceptance.test.ts` holds the rows to them without a server (a row with no
-  golden entry fails, naming `pnpm oracle:sqlserver`), and
+  oracle's fixture); `cross-mode.test.ts` (a tree printed once reads the same
+  under both QUOTED_IDENTIFIER settings, scripts included); `script.test.ts`
+  (the splitter, script trees, spans and recovery, the QUOTED_IDENTIFIER
+  switch, the script printer), `objects.test.ts` and `procedural.test.ts`
+  (DROP, SET and USE trees and messages), `objects-print.test.ts` and
+  `procedural-print.test.ts` (P1–P4 and the family goldens
+  `../stringify.sqlserver.{objects,procedural}.golden.sql`) with
+  `script-corpus.ts` (printer cases, script cases, malformed sources, and the
+  accepted DROP / SET / USE rows split by setting), and `format.test.ts`
+  (`format`'s guarantees through `harness/format.ts` over every corpus,
+  commented, at three layouts; a source holding a bare `go`, `exit`, `quit`,
+  `reset` or `ed` stays out of the commented corpus, since a comment before it
+  would start its line). `property.test.ts` adds R3 for every arbitrary and
+  R1–R3 for generated scripts. `../sqlserver-adapter.ts` gives the runners an
+  expression, a condition, a statements and a scripts adapter per mode (the
+  scripts adapter's `parse` / `diagnose` are `parseScript` / `diagnoseScript`;
+  every adapter's `format` is print/format.ts's); the coverage battery
+  measures through the scripts adapter. And the server oracle.
+  `oracle-corpus.ts` lists the rows. `sql` rows are whole batches the parser
+  doesn't read yet (the sentinels and `lexer-rows.ts`'s lexer rows; a row that
+  waits for a later slice is noted `pending <slice>`), each with what this
+  package's reading of T-SQL says SQL Server 2022 answers (`v2019` where 2019
+  differs; one status, or one per mode), the error numbers where they tell
+  readings apart, and the lexer's reading under each mode the row runs in
+  (`DEFAULT`, `QUOTED_IDENTIFIER_OFF`, asked in the listed order).
+  `expression-rows.ts` and `table-rows.ts` hold parsed rows: `expr` (sent as
+  `SELECT <expr> AS v`), `cond` (sent as `SELECT CASE WHEN <cond> THEN 1 ELSE
+  0 END AS v`) and `stmt` (sent as written), with `declare` for the variables
+  PARSEONLY needs declared. Their `expect` is what the parser does, held to
+  the servers by the union rule (`acceptance.test.ts`'s `unionProblems`): it
+  parses when either server accepted, refuses when both rejected, and
+  otherwise (an `invalid` answer, none accepted) parses unless `parserCheck`
+  says it makes the check; `only` names the one server whose grammar takes the
+  text, `errors` / `errors2019` pin the numbers of a server that didn't
+  accept, and `strict` / `lax` are the escapes, one per direction (`lax` never
+  on `stmt` rows). A row with an `invalid` answer names the check in its note
+  (`check: …`, after an optional `<area>: `). `oracle.test.ts` sends each to
+  SQL Server 2022 and 2019 as one batch under `SET PARSEONLY ON` (`pnpm
+  oracle:sqlserver`; the client is `tedious`, in `oracle-session.ts`, which
+  fails a request that ends without a server error) and pins every error
+  number in `acceptance.golden.json`: no error is `accepted`, a syntax error
+  (102, 103, 105, 113, 156, 193, 1038) `rejected`, any other `invalid`, which
+  needs a `check:` note. It also probes `keyword-candidates.ts` (Microsoft's
+  reserved, ODBC and future keywords) as `SELECT 1 AS <word>` and pins the
+  refused words in `server-lists.golden.json`. Both goldens are written by the
+  oracle only. `acceptance.test.ts` holds the rows to them without a server (a
+  row with no golden entry fails, naming `pnpm oracle:sqlserver`), and
   `oracle-runner.test.ts` holds `scripts/sqlserver-oracle.mjs`'s regenerate
   check and its licence gate (`SQLSERVER_ORACLE_ACCEPT_EULA=1`). The oracle's
   evaluation test checks the printer against the servers on two more sessions
@@ -1444,9 +1551,29 @@ internals and grammar-authoring gotchas.
   forms (`only2022`) of 2022, and 2019's readings of a bare TRIM side word as
   a column, a call or a static type (`only2019`) of 2019. A test marked `//
   oracle: <note>` is confirmed by the row with that note; `// T0b: <fact>`
-  marks what the plan's spike answered where no row can confirm it yet
-  (sqlcmd's GO rules); `// server-check` marks a form stated without a server
-  answer. The catalog-snapshot test creates every table row the parser reads
+  marks what the plan's spike answered where no row can confirm it yet (a
+  value PARSEONLY can't show); `// sweep: <fact>` what both servers answered
+  when probed by hand for a form no row may hold (one that changes the
+  session: OFFSETS, FIPS_FLAGGER, PARSEONLY and its kin, sqlcmd's command
+  lines); `// server-check` marks a form stated without a server answer.
+  `script` rows (T6a, `script-rows.ts`) are whole scripts sent through each
+  image's own sqlcmd (`oracle-sqlcmd.ts`: `docker exec -i` into the container
+  named in `scripts/sqlserver-oracle.json`, or a sqlcmd 18 on this machine
+  named by `SQLSERVER_ORACLE_SQLCMD` for servers you started yourself; `-C -I
+  -x -X -e`, the script on stdin after `SET PARSEONLY ON` / `GO`, the password
+  through the environment), so sqlcmd splits them: the runner finds this
+  package's batches, in order, in sqlcmd's echo (each batch's text, then a
+  line break), reads each batch's `Msg` (or `HResult 0x…`) numbers, and the
+  line sqlcmd refuses; a different split fails the row. `batches` holds what
+  the parser does with each batch sqlcmd sends (an empty one isn't sent), held
+  per batch by the union rule; `clientError` the refused line. With neither
+  the containers nor `SQLSERVER_ORACLE_SQLCMD`, the record test fails rather
+  than write a golden without the script entries. A row may not change the
+  session (`sessionChange`): no PARSEONLY, NOEXEC, FMTONLY, SHOWPLAN_*,
+  FIPS_FLAGGER or OFFSETS in any row, QUOTED_IDENTIFIER and ANSI_DEFAULTS only
+  in script rows, no USE of a database but master, and in script rows no
+  sqlcmd command line and no GO count above 2 (sqlcmd sends a batch that many
+  times). The catalog-snapshot test creates every table row the parser reads
   and a server accepts (under each of its modes) from the row and from its
   printed form, after the row's `setup:` batches (`{db}` and `{path}`
   substituted; never sent under PARSEONLY, so not part of the golden's key:

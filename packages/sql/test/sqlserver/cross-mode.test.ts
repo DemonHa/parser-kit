@@ -12,13 +12,20 @@ import { run } from "../harness/property";
 import { WIDTHS } from "../harness/round-trip";
 import { condition, expression } from "./arbitraries";
 import { CONDITIONS, ON_ONLY, SCALARS, STATEMENTS } from "./expression-corpus";
+import {
+  OBJECT_STATEMENTS,
+  OBJECTS_ON_ONLY,
+  PROCEDURAL_ON_ONLY,
+  PROCEDURAL_STATEMENTS,
+  SCRIPT_CASES,
+} from "./script-corpus";
 import { SELECT_ON_ONLY, SELECT_STATEMENTS } from "./select-corpus";
 import { table } from "./table-arbitraries";
 import { TABLE_STATEMENTS, TABLES_ON_ONLY } from "./tables-corpus";
 
 const MODES = [[], ["QUOTED_IDENTIFIER_OFF"]] as const;
 const printer = createSqlserverPrinter();
-type Root = "expression" | "condition" | "statements";
+type Root = "expression" | "condition" | "statements" | "script";
 
 /** Failures: a source read under `from`, printed, that another mode reads differently. */
 const crossFailures = (root: Root, sources: readonly string[], from: readonly string[]): string[] => {
@@ -27,7 +34,11 @@ const crossFailures = (root: Root, sources: readonly string[], from: readonly st
     const tree = createSqlserverGrammar(from)[root].parse(source);
     for (const width of WIDTHS) {
       const printed =
-        root === "statements" ? printer.statements(tree as never, { width }) : printer.expr(tree as never, { width });
+        root === "statements"
+          ? printer.statements(tree as never, { width })
+          : root === "script"
+            ? printer.script(tree as never, { width })
+            : printer.expr(tree as never, { width });
       for (const to of MODES) {
         try {
           expect(stripSpans(createSqlserverGrammar(to)[root].parse(printed))).toStrictEqual(stripSpans(tree));
@@ -50,6 +61,20 @@ describe("SQL Server printing, read under the other QUOTED_IDENTIFIER setting", 
         ...crossFailures("statements", [...STATEMENTS, ...(on ? ON_ONLY.statements : [])], from),
         ...crossFailures("statements", [...TABLE_STATEMENTS, ...(on ? TABLES_ON_ONLY : [])], from),
         ...crossFailures("statements", [...SELECT_STATEMENTS, ...(on ? SELECT_ON_ONLY : [])], from),
+        ...crossFailures("statements", [...OBJECT_STATEMENTS, ...(on ? OBJECTS_ON_ONLY : [])], from),
+        ...crossFailures("statements", [...PROCEDURAL_STATEMENTS, ...(on ? PROCEDURAL_ON_ONLY : [])], from),
+        ...crossFailures(
+          "script",
+          SCRIPT_CASES.filter((text) => {
+            try {
+              createSqlserverGrammar(from).script.parse(text);
+              return true;
+            } catch {
+              return false;
+            }
+          }),
+          from,
+        ),
       ]).toEqual([]);
     });
   }

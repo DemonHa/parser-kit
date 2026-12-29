@@ -7,9 +7,11 @@
 // reserved words moved.
 
 import { readdirSync, readFileSync } from "node:fs";
+import { ParseError } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
 import { render } from "../../../../scripts/sqlserver-keywords.mjs";
 import { createSqlserverGrammar } from "../../src/sqlserver/grammar";
+import { LineTable, splitter } from "../../src/sqlserver/script";
 import { RESERVED } from "../../src/sqlserver/server-lists";
 import { CANDIDATES } from "./keyword-candidates";
 import type { Answer, GoldenEntry, ServerLists } from "./oracle.test";
@@ -25,12 +27,42 @@ import {
   type OracleRow,
   parsedText,
   rowKey,
+  type ScriptRow,
   type SqlRow,
   sentText,
+  sessionChange,
 } from "./oracle-corpus";
 
-type ParsedRow = Exclude<OracleRow, SqlRow>;
+type ParsedRow = Exclude<OracleRow, SqlRow | ScriptRow>;
 const isSql = (row: OracleRow): row is SqlRow => "sql" in row;
+const isScript = (row: OracleRow): row is ScriptRow => "script" in row;
+
+/**
+ * What the parser does with each batch of a script that sqlcmd sends (not an
+ * empty one): rejected when `diagnoseScript` reports an error inside it; and
+ * the row of the line the splitter refuses, like sqlcmd.
+ */
+export const parserBatches = (script: string): { batches: ("accepted" | "rejected")[]; clientError?: number } => {
+  const lines = new LineTable(script);
+  const split = splitter(script, lines);
+  const slices: { start: number; end: number }[] = [];
+  let clientError: number | undefined;
+  for (;;) {
+    try {
+      const slice = split.next();
+      if (slice === null) break;
+      if (slice.end > slice.start) slices.push(slice);
+    } catch (error) {
+      if (!(error instanceof ParseError)) throw error;
+      clientError = error.start.row;
+      break;
+    }
+  }
+  const { errors } = createSqlserverGrammar().script.diagnose(script);
+  const at = errors.filter((e) => !/^sqlcmd /.test(e.msg)).map((e) => lines.offset(e.start));
+  const batches = slices.map((s) => (at.some((o) => o >= s.start && o <= s.end) ? "rejected" : "accepted"));
+  return { batches, ...(clientError !== undefined && { clientError }) };
+};
 /** A row's note names the check SQL Server makes: `check: …`, after an optional `<area>: ` or `sentinel: `. */
 const namesCheck = (row: OracleRow) => /^(?:[^:]+: )?check:/.test(noteBody(row));
 
@@ -106,8 +138,26 @@ const entryOf = (row: OracleRow): GoldenEntry => {
 const label = (row: OracleRow) => `${row.note} (${JSON.stringify(sentText(row))})`;
 
 describe("the SQL Server oracle corpus", () => {
+  it("has sentinels that prove the sqlcmd path", () => {
+    const sentinels = ORACLE_ROWS.filter((row) => row.note.startsWith("sentinel:") && isScript(row));
+    expect(sentinels.map((row) => row.note)).toEqual([
+      "sentinel: sqlcmd: two batches are found and accepted",
+      "sentinel: sqlcmd: a syntax error is rejected in its own batch",
+      "sentinel: sqlcmd: PARSEONLY is on (otherwise 208)",
+      "sentinel: sqlcmd: -I sets QUOTED_IDENTIFIER ON",
+    ]);
+    const answers = sentinels.map((row) => entryOf(row).scripts!);
+    for (const { v2022, v2019 } of answers) expect(v2019, "both servers").toEqual(v2022);
+    expect(answers.map(({ v2022 }) => v2022)).toEqual([
+      { batches: [{ status: "accepted" }, { status: "accepted" }] },
+      { batches: [{ status: "rejected", errors: [102] }, { status: "accepted" }] },
+      { batches: [{ status: "accepted" }] },
+      { batches: [{ status: "accepted" }] },
+    ]);
+  });
+
   it("has sentinels that prove the setup and the classifier", () => {
-    const sentinels = ORACLE_ROWS.filter((row) => row.note.startsWith("sentinel:"));
+    const sentinels = ORACLE_ROWS.filter((row) => row.note.startsWith("sentinel:") && !isScript(row));
     expect(sentinels.map((row) => row.note)).toEqual([
       "sentinel: a batch is accepted",
       "sentinel: a syntax error is rejected",
@@ -137,6 +187,10 @@ describe("the SQL Server oracle corpus", () => {
     const notes = ORACLE_ROWS.map((row) => row.note);
     expect(new Set(notes).size).toBe(notes.length);
     for (const row of ORACLE_ROWS) {
+      if (isScript(row)) {
+        expect(sessionChange(row), label(row)).toBeUndefined();
+        continue;
+      }
       const modes = modesOf(row);
       expect(new Set(modes).size, label(row)).toBe(modes.length);
       for (const mode of modes) {
@@ -150,8 +204,27 @@ describe("the SQL Server oracle corpus", () => {
         }
       }
       // A row that set PARSEONLY or NOEXEC would change how every later row is answered.
-      expect(/\b(PARSEONLY|NOEXEC)\b/i.test(sentText(row)), label(row)).toBe(false);
+      expect(sessionChange(row), label(row)).toBeUndefined();
     }
+  });
+
+  it("refuses rows that change the oracle session", () => {
+    const stmt = (text: string): OracleRow => ({ stmt: text, expect: "accepted", note: "x" });
+    const script = (text: string): OracleRow => ({ script: text, batches: [], note: "x" });
+    for (const word of ["PARSEONLY", "NOEXEC", "FMTONLY", "SHOWPLAN_XML", "FIPS_FLAGGER", "OFFSETS"]) {
+      expect(sessionChange(stmt(`SET ${word} ON`)), word).toBe(`set ${word}`);
+      expect(sessionChange(script(`SET ${word} ON`)), word).toBe(`set ${word}`);
+    }
+    for (const word of ["QUOTED_IDENTIFIER", "ANSI_DEFAULTS"]) {
+      expect(sessionChange(stmt(`SET ${word} OFF`)), word).toBe(`set ${word}`);
+      expect(sessionChange(script(`SET ${word} OFF`)), word).toBeUndefined();
+    }
+    expect(sessionChange(stmt("USE tempdb"))).toBe("use a database other than master");
+    expect(sessionChange(stmt("USE [master]"))).toBeUndefined();
+    expect(sessionChange(script("SELECT 1\nexit\n"))).toBe("hold a sqlcmd command line (exit)");
+    expect(sessionChange(script("SELECT 1\n:setvar x 1\n"))).toBe("hold a sqlcmd command line (:setvar x 1)");
+    expect(sessionChange(script("SELECT 1\nGO 3\n"))).toBe("send a batch more than twice (GO 3)");
+    expect(sessionChange(script("SELECT 1\nGO 2\n"))).toBeUndefined();
   });
 
   it("gives table rows setups that set no session state, and snapshot exemptions that name their reason", () => {
@@ -195,6 +268,29 @@ describe("the SQL Server oracle corpus", () => {
   it("agrees with both servers", () => {
     for (const row of ORACLE_ROWS) {
       const entry = entryOf(row);
+      if (isScript(row)) {
+        const answers = entry.scripts;
+        expect(answers, `no script answers: ${label(row)}`).toBeDefined();
+        for (const [server, answer] of [
+          ["2022", answers!.v2022],
+          ["2019", answers!.v2019],
+        ] as const) {
+          expect(answer.batches.length, `${server}, batches sent: ${label(row)}`).toBe(row.batches.length);
+          expect(answer.clientError, `${server}, refused line: ${label(row)}`).toBe(row.clientError);
+        }
+        for (const [i, batch] of row.batches.entries()) {
+          const asRow = {
+            ...batch,
+            stmt: "",
+            note: batch.check !== undefined ? `check: ${batch.check}` : row.note,
+          } as ParsedRow;
+          expect(
+            unionProblems(asRow, answers!.v2022.batches[i], answers!.v2019.batches[i]),
+            `batch ${i + 1}: ${label(row)}`,
+          ).toEqual([]);
+        }
+        continue;
+      }
       if (!isSql(row)) {
         for (const mode of modesOf(row)) {
           expect(unionProblems(row, entry.v2022[mode], entry.v2019[mode]), `${mode}: ${label(row)}`).toEqual([]);
@@ -255,6 +351,13 @@ describe("the SQL Server oracle corpus", () => {
   it("is read by the parser as each row says, under every mode it lists", () => {
     for (const row of ORACLE_ROWS) {
       if (isSql(row)) continue;
+      if (isScript(row)) {
+        expect(parserBatches(row.script), label(row)).toEqual({
+          batches: row.batches.map((b) => b.expect),
+          ...(row.clientError !== undefined && { clientError: row.clientError }),
+        });
+        continue;
+      }
       for (const mode of modesOf(row)) {
         expect(parserReads(row, mode), `${mode}: ${label(row)}`).toBe(row.expect === "accepted");
       }

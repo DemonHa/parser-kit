@@ -5,13 +5,14 @@
 
 import { describe, expect, it } from "vitest";
 import { parityAst, parityDiagnostics, serialise } from "../harness/parity";
-import { sqlserverConditions, sqlserverExpressions, sqlserverStatements } from "../sqlserver-adapter";
+import { sqlserverConditions, sqlserverExpressions, sqlserverScripts, sqlserverStatements } from "../sqlserver-adapter";
 import { PARITY, PARITY_MALFORMED } from "./parity-corpus";
 
 const ROOTS = {
   scalars: sqlserverExpressions(),
   conditions: sqlserverConditions(),
   statements: sqlserverStatements(),
+  scripts: sqlserverScripts(),
 } as const;
 const NAMES = Object.keys(ROOTS) as (keyof typeof ROOTS)[];
 

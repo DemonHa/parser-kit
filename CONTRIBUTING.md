@@ -42,7 +42,7 @@ pnpm build         # tsc → packages/{core,sql,dbml}/build/{esm,cjs}
 pnpm bench         # @parser-kit/sql vs node-sql-parser, @parser-kit/dbml vs @dbml/core
 pnpm oracle:mysql  # the MySQL server oracle; needs docker, or MYSQL_ORACLE_84 / MYSQL_ORACLE_80
 pnpm oracle:sqlite  # the SQLite engine oracle, in-process (Node >= 22); --update rewrites its goldens
-pnpm oracle:sqlserver  # the SQL Server oracle; needs docker and SQLSERVER_ORACLE_ACCEPT_EULA=1, or SQLSERVER_ORACLE_2022 / _2019
+pnpm oracle:sqlserver  # the SQL Server oracle; needs docker and SQLSERVER_ORACLE_ACCEPT_EULA=1, or SQLSERVER_ORACLE_2022 / _2019 with SQLSERVER_ORACLE_SQLCMD
 ```
 
 `pre-commit` runs `pnpm lint && pnpm test`, and `commit-msg` runs commitlint.
@@ -51,6 +51,8 @@ pnpm oracle:sqlserver  # the SQL Server oracle; needs docker and SQLSERVER_ORACL
 
 1. **Branch off `main`.**
 2. **Add tests at the level the change lives** — lexer, combinator, pratt, rule, or grammar. If it's user-facing, also exercise it end-to-end in one of the grammars (`packages/sql`, `packages/dbml` or `examples/js-lite`). They are the genericity guard: they're what catches a "generic" feature that quietly assumes DBML or SQL.
+
+   Keep each test file well under a minute. Vitest's worker reports to the main process over RPC with a 60 s timeout, and a long run of synchronous tests starves it: the run fails with `Timeout calling "onTaskUpdate"` though every test passed. `test/yield.ts` (vitest's `setupFiles`) yields to the event loop after each test so the replies get in; don't remove it. A file that grows past ~20 s on a local run is still worth splitting, as `packages/sql/test/mysql/format-corpus.*.test.ts` split MySQL's format corpus.
 3. **Never regenerate a golden or a snapshot to make a change pass.** A diff there means observable parse or error output moved, which is the thing under test. That goes double for the `packages/sql/test/parity.*.golden.json`, `packages/dbml/test/parity.*.golden.json` and `examples/js-lite/parity.*.golden.json` files: they pin every corpus AST (spans and all) and every `diagnose()` message byte-for-byte, so they're what proves a "behaviour-preserving" refactor actually preserved behaviour. When output *is* meant to move, regenerate with `pnpm test -- -u` — the `--` matters, since pnpm eats a bare `-u` and exits 0 without running vitest — and call the diff out in review.
 4. **Write a conventional commit.** `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `build:`, `chore:` — commitlint enforces it. Scope by area where it helps: `feat(lexer):`, `fix(pratt):`.
 5. **Add a changeset** for anything user-visible:
@@ -136,7 +138,7 @@ SQLSERVER_ORACLE_ACCEPT_EULA=1 pnpm oracle:sqlserver  # starts both pinned image
 node scripts/sqlserver-keywords.mjs                   # after server-lists.golden.json moves: regenerates src/sqlserver/server-lists.ts
 ```
 
-Without docker, start the servers yourself and set `SQLSERVER_ORACLE_2022` and `SQLSERVER_ORACLE_2019` to their URLs (`mssql://user:password@host:port`, percent-encoding the password); no licence opt-in is asked for then. The oracle first checks each against `scripts/sqlserver-oracle.json` (version, `@@LANGID` 0 for English messages, the database's default compatibility level), and connects with encryption on and the server's certificate trusted, as for a throwaway local server. Never point it at a server holding data you care about. The goldens are regenerated only this way: while those two variables are exported, `pnpm test -- -u` would rewrite them too, so unset them before regenerating other goldens. The `sqlserver` job of the `sql-oracles` workflow runs the oracle on PRs that touch SQL Server's files (or the shared code and the dependency files); it is advisory. When only a golden is stale it uploads the regenerated goldens as the `sqlserver-oracle-goldens` artifact; a failed setup check is never answered that way.
+Without docker, start the servers yourself and set `SQLSERVER_ORACLE_2022` and `SQLSERVER_ORACLE_2019` to their URLs (`mssql://user:password@host:port`, percent-encoding the password); no licence opt-in is asked for then. The script rows run through sqlcmd 18: with servers of your own, set `SQLSERVER_ORACLE_SQLCMD` to a sqlcmd on this machine (it connects with `-S host,port` from each URL, in `master`); with the runner's containers, it uses each image's own. The oracle first checks each against `scripts/sqlserver-oracle.json` (version, `@@LANGID` 0 for English messages, the database's default compatibility level), and connects with encryption on and the server's certificate trusted, as for a throwaway local server. Never point it at a server holding data you care about. The goldens are regenerated only this way: while those two variables are exported, `pnpm test -- -u` would rewrite them too, so unset them before regenerating other goldens. The `sqlserver` job of the `sql-oracles` workflow runs the oracle on PRs that touch SQL Server's files (or the shared code and the dependency files); it is advisory. When only a golden is stale it uploads the regenerated goldens as the `sqlserver-oracle-goldens` artifact; a failed setup check is never answered that way.
 
 ## Releases
 

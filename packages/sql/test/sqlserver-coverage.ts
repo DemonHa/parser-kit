@@ -2,12 +2,12 @@
 // and everyday scripts meet (SSMS's "Generate Scripts" output, ORM migrations,
 // hand-written DDL, queries, DML and procedural code), each recorded with which
 // of the two parsers accepts it. `sqlserver-coverage.test.ts` re-runs every
-// row through this package's SQL Server statements root and node-sql-parser's
+// row through this package's SQL Server `parseScript` and node-sql-parser's
 // TransactSQL mode, and fails when an outcome moves, as pg-coverage.ts does for
 // PostgreSQL. Areas mirror pg-coverage's nine. T4 created it with the table
 // statements it parses; rows the grammar doesn't read yet are in `node` or
 // `neither`, and each later slice moves its rows by making them parse (T6
-// switches the battery to `parseScript`, for the `GO` rows).
+// switched the battery to `parseScript`, for the `GO` rows).
 //
 // "Accepts" only means "parses without throwing".
 
@@ -97,8 +97,11 @@ export const SQLSERVER_BATTERY: BatteryRow[] = [
     ["migration", "both", "ALTER TABLE dbo.Users NOCHECK CONSTRAINT ALL"],
     ["migration", "sql-lite", "ALTER TABLE dbo.Users SET (LOCK_ESCALATION = AUTO)"],
     ["migration", "both", "ALTER TABLE dbo.Users DISABLE TRIGGER ALL"],
-    ["drop", "node", "DROP INDEX IX_Orders_CustomerID ON dbo.Orders"],
-    ["drop", "node", "DROP TABLE IF EXISTS dbo.Users"],
+    ["drop", "both", "DROP INDEX IX_Orders_CustomerID ON dbo.Orders"],
+    ["drop", "both", "DROP TABLE IF EXISTS dbo.Users"],
+    ["drop", "sql-lite", "DROP INDEX IF EXISTS [IX_Orders_CustomerID] ON [dbo].[Orders] WITH (ONLINE = OFF)"],
+    ["drop", "sql-lite", "DROP INDEX dbo.Orders.IX_Orders_CustomerID"],
+    ["ssms", "node", "IF OBJECT_ID('dbo.Users', 'U') IS NOT NULL DROP TABLE dbo.Users"],
   ]),
   ...section("queries", [
     ["hand", "both", "SELECT TOP (5) * FROM dbo.Orders"],
@@ -170,13 +173,33 @@ export const SQLSERVER_BATTERY: BatteryRow[] = [
   ...section("transactions and session", [
     ["hand", "node", "BEGIN TRANSACTION"],
     ["hand", "neither", "COMMIT"],
-    ["hand", "node", "SET NOCOUNT ON"],
-    ["hand", "node", "USE master"],
+    ["hand", "both", "SET NOCOUNT ON"],
+    ["hand", "both", "USE master"],
+    ["hand", "sql-lite", "SET NOCOUNT, XACT_ABORT ON"],
+    ["hand", "both", "SET TRANSACTION ISOLATION LEVEL READ COMMITTED"],
+    ["hand", "sql-lite", "SET IDENTITY_INSERT dbo.Users ON"],
+    ["hand", "both", "SET DATEFORMAT ymd"],
+    ["hand", "sql-lite", "SET @x = 1"],
+    ["hand", "sql-lite", "SET @x += 1"],
   ]),
   ...section("utility and maintenance", [
     ["hand", "node", "EXEC dbo.usp_DoThing @a = 1"],
     ["hand", "node", "DECLARE @x int = 1"],
     ["hand", "neither", "THROW 50000, 'boom', 1"],
+  ]),
+  ...section("scripts and batches", [
+    [
+      "ssms",
+      "both",
+      "USE [master]\nGO\nSET ANSI_NULLS ON\nGO\nSET QUOTED_IDENTIFIER ON\nGO\nCREATE TABLE [dbo].[Users]([Id] [int] IDENTITY(1,1) NOT NULL, [Name] [nvarchar](100) NULL, CONSTRAINT [PK_Users] PRIMARY KEY CLUSTERED ([Id] ASC)) ON [PRIMARY]\nGO\n",
+    ],
+    [
+      "ssms",
+      "sql-lite",
+      "DROP VIEW IF EXISTS [dbo].[vUsers]\nGO\nCREATE VIEW [dbo].[vUsers] AS SELECT [Id] FROM [dbo].[Users]\nGO\n",
+    ],
+    ["hand", "sql-lite", "SELECT 1\nGO 2\nSELECT 2"],
+    ["hand", "sql-lite", "DROP PROCEDURE IF EXISTS dbo.usp_DoThing\nGO"],
   ]),
   ...section("other schema objects", [
     ["hand", "both", "CREATE VIEW dbo.v AS SELECT 1 AS a"],
