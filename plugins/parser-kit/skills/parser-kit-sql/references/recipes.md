@@ -335,7 +335,7 @@ try {
 
 ## SQLite
 
-(unreleased) `@parser-kit/sql/sqlite`. Names keep their case and their quote style (`"x"`, `` `x` ``, `[x]`).
+(since 0.6.0) `@parser-kit/sql/sqlite`. Names keep their case and their quote style (`"x"`, `` `x` ``, `[x]`).
 
 ```ts
 import { ParseError } from "@parser-kit/core";

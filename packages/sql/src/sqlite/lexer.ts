@@ -426,26 +426,34 @@ export const sqliteLexerDef = (): LexerDef<SqliteTokenType> => ({
 });
 
 // --- the parse stream ---
-// `mapped`, `rawName` and `fold` follow src/mysql/lexer.ts's, copied while
-// src/shared/ is locked; moving them to src/shared/lexer/ is a follow-up.
+// The parse streams hand out tokens of their own (`ParseToken`), each carrying
+// what the grammar asks of it beyond its type and value: the name as written,
+// its quote, the token before it and the text it was read from. They are
+// fields, not entries in module-level WeakMaps: one entry per token ever
+// parsed made V8's garbage collector most of `parse`'s cost.
 
-/** `tokens` with each token replaced by `map(token)`, the same replacement on every peek. */
+/**
+ * `tokens` with each token replaced by `map(token)`, the same replacement on
+ * every peek. One slot is enough: these streams are read strictly in order
+ * (core's `tryParse` buffers in the parse context, never rewinding the
+ * stream), so a peeked token is the next one `next` returns.
+ */
 const mapped = (
   tokens: TokenStream<SqliteTokenType>,
   map: (token: Token<SqliteTokenType>) => Token<SqliteTokenType>,
 ) => {
-  const seen = new WeakMap<Token<SqliteTokenType>, Token<SqliteTokenType>>();
+  let lastIn: Token<SqliteTokenType> | null = null;
+  let lastOut: Token<SqliteTokenType> | null = null;
   const convert = (token: Token<SqliteTokenType> | null) => {
     if (token === null) return null;
-    let out = seen.get(token);
-    if (out === undefined) seen.set(token, (out = map(token)));
-    return out;
+    if (token !== lastIn) {
+      lastIn = token;
+      lastOut = map(token);
+    }
+    return lastOut;
   };
   return { ...tokens, next: () => convert(tokens.next()), peek: () => convert(tokens.peek()), eof: () => tokens.eof() };
 };
-
-// The raw text of every case-folded name token, keyed by the folded copy.
-const rawNames = new WeakMap<Token<SqliteTokenType>, string>();
 
 /**
  * The name a token spells, as written. The parse stream folds a name's ASCII
@@ -453,17 +461,22 @@ const rawNames = new WeakMap<Token<SqliteTokenType>, string>();
  * original back. SQLite compares names case-insensitively for ASCII only, and
  * the AST keeps them as written.
  */
-export const rawName = (token: Token<SqliteTokenType>): string => rawNames.get(token) ?? token.value;
+export const rawName = (token: Token<SqliteTokenType>): string => (token as ParseToken).raw ?? token.value;
+
+/** A parse stream's token. Internal: the grammar copies values and spans out of it, never the token. */
+interface ParseToken extends Token<SqliteTokenType> {
+  /** The name as written, when folding changed it. */
+  raw: string | undefined;
+  /** A quoted name's quote. */
+  quote: NameQuote | undefined;
+  /** The token the stream handed out before this one (null for the first). */
+  prev: Token<SqliteTokenType> | null;
+  /** The text the stream read. */
+  source: Recorded;
+}
 
 const ASCII_UPPER = /[A-Z]/g;
-const fold = (token: Token<SqliteTokenType>): Token<SqliteTokenType> => {
-  if (token.type !== "ident") return token;
-  const folded = token.value.replace(ASCII_UPPER, (letter) => letter.toLowerCase());
-  if (folded === token.value) return token;
-  const copy = { ...token, value: folded };
-  rawNames.set(copy, token.value);
-  return copy;
-};
+const lower = (letter: string) => letter.toLowerCase();
 
 /** The quote a quoted name (`qident`) was written with. */
 export type NameQuote = '"' | "`" | "[";
@@ -475,7 +488,8 @@ const tokenQuotes = new WeakMap<Token<SqliteTokenType>, NameQuote>();
  * from either lexer's stream; undefined for any other token. The quote
  * matters to SQLite: an unknown `"x"` falls back to a string where DQS is on.
  */
-export const quoteOf = (token: Token<SqliteTokenType>): NameQuote | undefined => tokenQuotes.get(token);
+export const quoteOf = (token: Token<SqliteTokenType>): NameQuote | undefined =>
+  (token as ParseToken).quote ?? tokenQuotes.get(token);
 
 export interface SqliteLexers {
   /** Every token, comments included, names as written: for tools. */
@@ -487,10 +501,10 @@ export interface SqliteLexers {
   /** `parseLexer` for a sqlite3 CLI script, with the same CLI lines (the `#` lines reported as comments). */
   scriptParseLexer: Lexer<SqliteTokenType>;
   /**
-   * `parseLexer` that reads its whole input first and records where
+   * `parseLexer` that also records where
    * `sqlite3_complete` ends each statement (`statementEnds`), so a diagnosis
    * can resume after a failed statement (`scriptScanOf`). Only `sqlite.diagnose`
-   * uses it; `parse` keeps `parseLexer`, which reads as it goes.
+   * uses it; `parse` keeps `parseLexer`, which skips the scan.
    */
   recoveringParseLexer: Lexer<SqliteTokenType>;
 }
@@ -579,39 +593,21 @@ const withoutSpace = (tokens: TokenStream<SqliteTokenType>): TokenStream<SqliteT
 // --- source text ---
 // SQLite quotes some source text verbatim in its messages (a STRICT column's
 // declared type, as written from its first token to its last). The parse
-// stream records the characters it reads, so the grammar can slice them.
+// stream reads its text whole first and keeps it, so the grammar can slice it.
 
 interface Recorded {
   text: string;
   /** Where each row starts in `text` (row 1 at 0). */
   rows: number[];
-  /** For a script or a recovering parse, its whole text's scan (where statements end, by `sqlite3_complete`). */
+  /** For a script or a recovering parse, the text's scan (where statements end, by `sqlite3_complete`). */
   scan?: ScriptScan;
 }
 
-const tokenSources = new WeakMap<Token<SqliteTokenType>, Recorded>();
-
-/** `input`, keeping every character read (a reload drops what came after its snapshot). */
-const recording = (input: InputStream, into: Recorded): InputStream => {
-  let mark: [number, number] = [0, 1];
-  return {
-    ...input,
-    next: () => {
-      const ch = input.next();
-      into.text += ch;
-      if (ch === "\n") into.rows.push(into.text.length);
-      return ch;
-    },
-    snapshot: () => {
-      mark = [into.text.length, into.rows.length];
-      input.snapshot();
-    },
-    reload: () => {
-      into.text = into.text.slice(0, mark[0]);
-      into.rows.length = mark[1];
-      input.reload();
-    },
-  };
+/** `text`'s record: the text and where each of its rows starts. */
+const recorded = (text: string, scan?: ScriptScan): Recorded => {
+  const rows = [0];
+  for (let at = text.indexOf("\n"); at >= 0; at = text.indexOf("\n", at + 1)) rows.push(at + 1);
+  return scan === undefined ? { text, rows } : { text, rows, scan };
 };
 
 /**
@@ -620,7 +616,7 @@ const recording = (input: InputStream, into: Recorded): InputStream => {
  * undefined for tokens it didn't read.
  */
 export const sourceBetween = (first: Token<SqliteTokenType>, last: Token<SqliteTokenType>): string | undefined => {
-  const source = tokenSources.get(first);
+  const source = (first as Partial<ParseToken>).source;
   if (source === undefined) return undefined;
   const at = ({ row, col }: { row: number; col: number }) => source.rows[row - 1]! + col;
   return source.text.slice(at(first.position.start), at(last.position.end));
@@ -628,12 +624,13 @@ export const sourceBetween = (first: Token<SqliteTokenType>, last: Token<SqliteT
 
 /** The UTF-16 offset of `position` in the text the parse stream that read `token` reads; undefined for other tokens. */
 export const offsetOf = (token: Token<SqliteTokenType>, position: Position): number | undefined => {
-  const source = tokenSources.get(token);
+  const source = (token as Partial<ParseToken>).source;
   return source === undefined ? undefined : source.rows[position.row - 1]! + position.col;
 };
 
 /** The scan of the text the script or recovering parse stream that read `token` reads; undefined for other tokens. */
-export const scriptScanOf = (token: Token<SqliteTokenType>): ScriptScan | undefined => tokenSources.get(token)?.scan;
+export const scriptScanOf = (token: Token<SqliteTokenType>): ScriptScan | undefined =>
+  (token as Partial<ParseToken>).source?.scan;
 
 // --- the token before ---
 // SQLite's tokenizer decides OVER and FILTER by the token before them (`)`),
@@ -641,11 +638,9 @@ export const scriptScanOf = (token: Token<SqliteTokenType>): ScriptScan | undefi
 // token it hands out, the one it handed out before it (comments are gone by
 // then, as they are to SQLite's `lastTokenParsed`).
 
-const previousTokens = new WeakMap<Token<SqliteTokenType>, Token<SqliteTokenType> | null>();
-
 /** The token the parse stream read just before `token` (null for the first), or undefined for one it didn't read. */
 export const previousToken = (token: Token<SqliteTokenType>): Token<SqliteTokenType> | null | undefined =>
-  previousTokens.get(token);
+  (token as Partial<ParseToken>).prev;
 
 let built: SqliteLexers | undefined;
 
@@ -662,12 +657,23 @@ export const createSqliteLexer = (): SqliteLexers => {
           }
           return token;
         });
-      const parseTokenize = (input: InputStream, source: Recorded, wrap = (stream: InputStream) => stream) => {
+      // The text is read whole first, so the stream core's lexer reads is
+      // createInputStream's own (its scan fast path stays on) and every token
+      // can point at the text it came from.
+      const parseTokenize = (text: string, scan?: ScriptScan, wrap = (stream: InputStream) => stream) => {
+        const source = recorded(text, scan);
         let last: Token<SqliteTokenType> | null = null;
-        return mapped(withoutComments(tokenize(wrap(recording(input, source)))), (token) => {
-          const out = fold(token);
-          tokenSources.set(out, source);
-          previousTokens.set(out, last);
+        return mapped(withoutComments(tokenize(wrap(createInputStream(text)))), (token) => {
+          const value = token.type === "ident" ? token.value.replace(ASCII_UPPER, lower) : token.value;
+          const out: ParseToken = {
+            type: token.type,
+            value,
+            position: token.position,
+            raw: value === token.value ? undefined : token.value,
+            quote: token.type === "qident" ? tokenQuotes.get(token) : undefined,
+            prev: last,
+            source,
+          };
           last = out;
           return out;
         });
@@ -680,7 +686,7 @@ export const createSqliteLexer = (): SqliteLexers => {
       lexer: { labels: plain.labels, tokenize: plain.tokenize },
       parseLexer: {
         labels: plain.labels,
-        tokenize: (input) => plain.parseTokenize(input, { text: "", rows: [0] }),
+        tokenize: (input) => plain.parseTokenize(drain(input)),
       },
       scriptLexer: {
         labels: script.labels,
@@ -693,7 +699,7 @@ export const createSqliteLexer = (): SqliteLexers => {
         labels: plain.labels,
         tokenize: (input) => {
           const text = drain(input);
-          return plain.parseTokenize(createInputStream(text), { text: "", rows: [0], scan: statementEnds(text) });
+          return plain.parseTokenize(text, statementEnds(text));
         },
       },
       scriptParseLexer: {
@@ -701,9 +707,7 @@ export const createSqliteLexer = (): SqliteLexers => {
         tokenize: (input) => {
           const text = drain(input);
           const scan = scanScript(text);
-          return script.parseTokenize(createInputStream(text), { text: "", rows: [0], scan }, (stream) =>
-            withCliLines(stream, scan),
-          );
+          return script.parseTokenize(text, scan, (stream) => withCliLines(stream, scan));
         },
       },
     };
