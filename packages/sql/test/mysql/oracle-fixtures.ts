@@ -81,6 +81,11 @@ export const namesOtherDatabase = (stmt: Stmt): string | null => {
       return;
     }
     const n = node as Record<string, unknown>;
+    // ALTER TABLE's ORDER BY names columns: only a three-part name (`db.t.a`) names a database.
+    if (n.kind === "orderBy" && Array.isArray(n.items)) {
+      for (const item of n.items as { name: string[] }[]) if (item.name.length === 3) qualifier(item.name);
+      return;
+    }
     for (const key of ["name", "table", "from", "to", "like"]) qualifier(n[key]);
     // DROP's lists, and a MERGE table's UNION option.
     for (const key of ["names", "tables"])

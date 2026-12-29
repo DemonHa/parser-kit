@@ -111,6 +111,11 @@ describe("the execution check's fixtures", () => {
     expect(namesOtherDatabase(createMysqlGrammar().statement.parse("ALTER TABLE select.t ADD b INT"))).toBeNull();
     // A column's table qualifier is no database.
     expect(namesOtherDatabase(createMysqlGrammar().statement.parse("CREATE VIEW v AS SELECT t.a FROM t"))).toBeNull();
+    // ALTER TABLE's ORDER BY names columns: `t.a` is a table's column, `oracle.t.a` a database's.
+    expect(namesOtherDatabase(createMysqlGrammar().statement.parse("ALTER TABLE t ORDER BY t.a"))).toBeNull();
+    expect(namesOtherDatabase(createMysqlGrammar().statement.parse("ALTER TABLE t ORDER BY oracle.t.a"))).toBe(
+      "oracle",
+    );
   });
 
   it("have no target for DDL that changes server state beyond the scratch database", () => {
