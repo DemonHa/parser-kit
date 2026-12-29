@@ -1,5 +1,5 @@
 // scripts/sqlserver-oracle.mjs without a server: its --snapshot-only-failure
-// check, which decides whether the sqlserver-oracle workflow regenerates and
+// check, which decides whether the sql-oracles workflow's sqlserver job regenerates and
 // uploads the goldens (only when every failure was a golden's snapshot
 // mismatch: a setup check that fails must never be "fixed" by a regenerated
 // golden), and its licence gate (no image starts unless
