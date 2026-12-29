@@ -1051,7 +1051,8 @@ internals and grammar-authoring gotchas.
   with its clauses, set operations, WITH, subqueries, CREATE / ALTER VIEW;
   PIVOT / UNPIVOT, TABLESAMPLE, FOR SYSTEM_TIME, the row sources, `{oj}`, FOR
   XML / JSON / BROWSE, OPTION and WITH XMLNAMESPACES), and scripts (T6a:
-  GO-separated batches, DROP, SET and USE, `format`) so far.
+  GO-separated batches, DROP, SET and USE, `format`) and DML (T7: INSERT,
+  UPDATE, DELETE, MERGE, OUTPUT, TRUNCATE TABLE) so far.
   - `lexer.ts` reads SQL Server's tokens for each QUOTED_IDENTIFIER setting
     (ON: `"x"` is a name; OFF: a string), following what SQL Server 2019 and
     2022 answer (the oracle below, and the dialect plan's spike for what
@@ -1102,12 +1103,16 @@ internals and grammar-authoring gotchas.
     COALESCE, NULLIF, LEFT and RIGHT (and CAST and CONVERT, forms of their
     own) are called. The statements need no `;` between them: a statement
     ends where the next one's first word stands (`STATEMENT_START`: `SELECT`,
-    `CREATE`, `ALTER`, `WITH`, `DROP`, `SET` and `USE` so far, WITH only
+    `CREATE`, `ALTER`, `WITH`, `DROP`, `SET`, `USE`, `INSERT`, `UPDATE`,
+    `DELETE`, `MERGE` and `TRUNCATE` so far, WITH only
     before a name; a slice that adds a statement adds its word), or at a `(`
     (a parenthesised query), so no alias may be such a word, and `diagnose`
     recovers at `;` and at those words but WITH (`RECOVERY_START`: WITH stands
     inside statements all the time; DROP and SET do too, in ALTER TABLE, so a
-    second error there is accepted, as at ALTER COLUMN), through the roots'
+    second error there is accepted, as at ALTER COLUMN; so do T7's words, in
+    `ON DELETE` / `ON UPDATE`, a MERGE's own `THEN UPDATE | DELETE | INSERT`,
+    `INNER MERGE JOIN` and `OPTION (MERGE JOIN | UNION)`, where a follow-on
+    error is accepted and pinned the same way), through the roots'
     own loop, since core's `repeat` would skip a sync point it stops on; the
     loop's end check sits inside its `try`, so a lexer error there is
     recorded too. The loop also makes two of the servers' checks:
@@ -1313,16 +1318,62 @@ internals and grammar-authoring gotchas.
     still croak "… not supported yet".
   - **For later slices (after T5b):** OPENDATASOURCE and CHANGETABLE still
     croak where a FROM item starts (`ROWSET_LATER`); a function named like
-    them is already bracketed by the printer (`ROWSET_WORDS`). T7's DML takes
+    them is already bracketed by the printer (`ROWSET_WORDS`). T7's DML took
     WITH XMLNAMESPACES before INSERT / UPDATE / DELETE / MERGE and OPTION
-    after them: `readWith` and `readOption` / `queryHint` in select.ts are the
-    readers to reuse. FOR UPDATE / FOR READ ONLY (1003 outside DECLARE CURSOR)
+    after them through `readWith` and `readOption`. FOR UPDATE / FOR READ ONLY (1003 outside DECLARE CURSOR)
     are T9's cursor clauses; today the statement ends before FOR.
+  - `dml.ts`: DML (T7), as `dmlRules(deps)` closing over one grammar instance
+    and reusing select.ts's readers (`QueryRules` exports them: `readWith`,
+    `sourceQuery`, `readTop`, `objectName`, `withHints`, `readFrom`,
+    `joinChain`, `rowsetTarget`, `functionArgs`, `readOption`). A WITH before
+    a statement is read once by the dispatch and handed to the DML rule or to
+    `statementQuery(ctx, pre)`. What both servers answered, each a row of
+    `test/sqlserver/dml-rows.ts`: DML's TOP is parenthesised (102) with no
+    WITH TIES (156); a target is a table of up to four parts (117; empty
+    parts, `#temp`) with `WITH (…)` hints only (no legacy hint, no alias), a
+    table variable, OPENQUERY, OPENROWSET's provider form (BULK is 156; no
+    alias), or a function called with constants only (literals, a
+    minus-signed number, a variable, DEFAULT; `+1`, `@@x`, a call or a name
+    are 102), and only a table takes hints (156 / 319 after the others); in
+    INSERT a parenthesis of bare names (of any number of parts) or nothing
+    after the target is the column list (`INSERT t (tablock)` fills a column
+    named tablock; `INSERT f(a)` is a column list), anything else a call, and
+    `OPENJSON(…)` there is a call, not the row source; INSERT's sources are
+    VALUES rows (expressions or DEFAULT alone; 1,001 rows is the servers'
+    10738), DEFAULT VALUES, or a query (ORDER BY / OFFSET at its end, FOR XML
+    left to the servers' 6819, no INTO, an assignment refused: 199; a
+    parenthesised query only after a column list: 156), then OPTION, which
+    is the INSERT's; INSERT … EXEC croaks "not supported yet" (T6b's EXEC);
+    UPDATE's SET items are `column op= expr` (any number of parts; DEFAULT
+    after `=` only: 10708), `@v op= expr`, `@v = column op= expr`,
+    `column.WRITE(…)` and a CLR mutator `column.Method(…)` on a one-part
+    column; UPDATE and DELETE read SET, OUTPUT, FROM (DELETE's second FROM),
+    WHERE or `WHERE CURRENT OF [GLOBAL] cursor | @c` (GLOBAL isn't reserved:
+    `CURRENT OF global` is a local cursor), then OPTION, in that order;
+    OUTPUT's items are a select list with no `alias = expr`, assignment or
+    bare `*`, then `INTO table | @t [(columns)]` (a `(` there is always its
+    column list) and one more OUTPUT without INTO; MERGE takes TOP, INTO, a
+    target (hints before its alias; an alias on any target kind), USING one
+    join chain, ON, WHEN clauses in any order (`WHEN MATCHED` UPDATE or
+    DELETE, `WHEN NOT MATCHED [BY TARGET]` INSERT `[(one-part columns)]
+    VALUES (row) | DEFAULT VALUES`, `WHEN NOT MATCHED BY SOURCE` UPDATE or
+    DELETE; a wrong action is 10710 / 10711, a repeated one 10714, a
+    multi-part insert column 10739: checks the parser makes), OUTPUT,
+    OPTION, and **its `;`, which the MERGE rule checks itself** (10713, at a
+    batch's end too), so every reader of a statement gets it. Inside a MERGE
+    a bare `using` is the keyword wherever it stands (a name, an alias, a
+    column part, a joined source: 102) except inside a parenthesised query;
+    the MERGE rule finds a second one by one scan ahead. TRUNCATE TABLE takes
+    a table of up to four parts and `WITH (PARTITIONS (n | n TO m, …))`.
+    `UPDATE STATISTICS` and OPENDATASOURCE as a target croak "not supported
+    yet".
   - `print/`: `createSqlserverPrinter()`, one printer for every mode (`expr`,
     `stmt` and `statements`, which ends every statement with `;` unless
-    `semicolons: "between"`). It brackets a name part only where the bare
-    spelling would read otherwise (a reserved word, not a regular
-    identifier, `next`), never writes `"…"` (a string under QUOTED_IDENTIFIER
+    `semicolons: "between"`; a MERGE's doc ends in its own `;`, so `stmt`
+    prints it and `statements` neither doubles nor drops it). It brackets a
+    name part only where the bare spelling would read otherwise (a reserved
+    word, not a regular identifier, `next`, `using`, which is a keyword
+    inside a MERGE), never writes `"…"` (a string under QUOTED_IDENTIFIER
     OFF), prints an empty name part as nothing between dots, and writes a
     line continuation after a backslash that comes before a line break, so
     the value keeps both. `levels.ts` holds the ladder the printer
@@ -1417,12 +1468,18 @@ internals and grammar-authoring gotchas.
     yet" croaks (where CREATE's and ALTER's kinds are dispatched). Script rows
     take a `check:` per batch (`BatchExpect.check`); IF and BEGIN…END script
     rows can move the `GO:` label row's `strict` once T9 reads labels.
-  - **Notes for T7 and T8:** each adds its statement words to
-    `STATEMENT_START` / `RECOVERY_START`; T8 extends `objects.ts`,
+  - **Notes for T8:** it adds its statement words to
+    `STATEMENT_START` / `RECOVERY_START`, and extends `objects.ts`,
     `print/objects.ts`, `objects-rows.ts`, `objects.test.ts`,
     `objects-print.test.ts` and `stringify.sqlserver.objects.golden.sql`
     (`DROP_LATER` lists the kinds it takes over). A row that sets a parse-time
     or session option is refused (`sessionChange` in oracle-corpus.ts).
+  - **Notes for T9 and T10 (from T7):** INSERT … EXEC croaks in dml.ts's
+    INSERT source (483, OUTPUT with EXEC, is the servers' check to add then);
+    whoever lands EXEC wires it there. A nested statement reader (IF,
+    BEGIN…END, a module body) gets MERGE's `;` check from the MERGE rule and
+    its printed `;` from print/dml.ts, so it adds nothing for them. FOR
+    UPDATE in a cursor makes `update` a recovery stop inside DECLARE CURSOR.
   - `modes.ts` maps the mode list (`QUOTED_IDENTIFIER_OFF`, the one SET option
     that changes parsing) to the lexer flags; `tokens.ts` holds the currency
     symbols, operators and `$` words; `server-lists.ts` the reserved words
@@ -1471,7 +1528,12 @@ internals and grammar-authoring gotchas.
   commented, at three layouts; a source holding a bare `go`, `exit`, `quit`,
   `reset` or `ed` stays out of the commented corpus, since a comment before it
   would start its line). `property.test.ts` adds R3 for every arbitrary and
-  R1–R3 for generated scripts. `../sqlserver-adapter.ts` gives the runners an
+  R1–R3 for generated scripts. `dml.test.ts` (DML trees, spans, messages,
+  boundaries, recovery and long inputs) and `dml-print.test.ts` (P1–P4, the
+  family golden `../stringify.sqlserver.dml.golden.sql`, the spellings and
+  the trees no spelling reads back) with `dml-corpus.ts` and
+  `dml-arbitraries.ts` (generated DML for R1–R3, and runnable DML for the
+  oracle's DML check). `../sqlserver-adapter.ts` gives the runners an
   expression, a condition, a statements and a scripts adapter per mode (the
   scripts adapter's `parse` / `diagnose` are `parseScript` / `diagnoseScript`;
   every adapter's `format` is print/format.ts's); the coverage battery
@@ -1595,7 +1657,18 @@ internals and grammar-authoring gotchas.
   eligible rows, and a quarter of the generated queries, must run on each
   server. The view check creates each accepted view row and its printed form
   in turn in the same database and compares the view's columns, flags (CHECK
-  OPTION, VIEW_METADATA, SCHEMABINDING, ENCRYPTION) and rows.
+  OPTION, VIEW_METADATA, SCHEMABINDING, ENCRYPTION) and rows. The DML check
+  (T7) seeds its own copy of the fixture and runs each accepted DML row that
+  writes only `t`, `u`, a CTE or FROM alias over them or a declared table
+  variable, and reads only the fixture (no OPENQUERY / OPENROWSET / function
+  target, CURRENT OF, write to `tt` (its periods take the clock), `vt` or
+  `f`, or volatile call), the printer cases that do, and generated
+  statements, each beside its printed form in a transaction rolled back
+  after it: the same QueryHashes and statement types (SHOWPLAN_XML), errors,
+  row count, OUTPUT rows and contents of t, u and declared table variables
+  (sorted). DML TOP, UPDATE … FROM and a MERGE UPDATE may pick different
+  rows on two runs, so those compare errors, counts and plans only. The
+  query check's floors apply.
 - `src/postgres/` — the PostgreSQL dialect: `lexer.ts` (tokens, folding,
   strings, psql script lexers), `grammar.ts` (AST types, reserved words, the
   Pratt table, one rule per statement, the two root grammars), `ast.ts` (the
