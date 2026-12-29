@@ -133,13 +133,16 @@ internals and grammar-authoring gotchas.
     suffixes (`$a::b(c)`), `--` and non-nesting `/* */` comments (an
     unterminated one runs to the end; `/*` as the last two characters is `/`
     and `*`). It has no context. Every error is SQLite's
-    `unrecognized token: "<text>"`, spanning the text the engine quotes,
-    which is where `sqlite3_error_offset` points. Things the engine showed
+    `unrecognized token: "<text>"`, spanning the bad token, which starts
+    where `sqlite3_error_offset` points; the quoted text is the engine's (for
+    a bad digit separator, which SQLite reports from the grammar with offset
+    -1, its half-dequoted copy: `1_2_` is quoted `122_`). Things the engine showed
     that the plan's §2 didn't say: `#a` is a parameter (a lone `#` is the
     error); `\v` is whitespace only inside a run another whitespace
     character starts (`spaceReader`); a hex number running into name
     characters (`0x1g`, `0x1_`) is one error on 3.55 but a number and an
-    alias on 3.39, so the lexer takes 3.39's split (rows for L2:
+    alias on 3.39, so the lexer takes 3.39's split (not before a `$`, which
+    3.39 reads as a parameter and refuses too) (rows for L2:
     `only: "3.39"`); NUL is refused anywhere (the C API ends a statement
     there; a JS string has none). The parse stream folds unquoted names'
     ASCII letters; `rawName(token)` gives them back (`mapped`/`fold`/`rawName`
@@ -151,7 +154,7 @@ internals and grammar-authoring gotchas.
     `variable number must be between ?1 and ?32766`; a reserved word is
     refused after a dot too (`t.order` is a syntax error, unlike MySQL); a
     `.` before a digit is a number's even after a name (`t.1` is `t` and
-    `.1`). `tokens.ts` holds the token helpers the rule files will use.
+    `.1`). `tokens.ts` holds the token predicates and `nameText`; the parse-context helpers come with the grammar.
   - `keywords.ts`: the 147 keywords, the 58 refused as a column name and the
     seven `JOIN_KW` words, hand-checked on both engines until L2 generates
     them (`engine-lists.golden.json`).

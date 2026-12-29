@@ -20,7 +20,10 @@ import { withoutComments } from "../shared/lexer/comments";
 // on the tokens before it, as in SQLite.
 //
 // Every lexing error is SQLite's `unrecognized token: "<text>"`, spanning the
-// text the engine quotes, which is where `sqlite3_error_offset` points.
+// bad token, which starts where `sqlite3_error_offset` points. The quoted text
+// is the engine's: the token, except for a bad digit separator, which SQLite
+// reports from the grammar with no offset, quoting its half-dequoted copy
+// (`separatorError`).
 export type SqliteTokenType =
   // An unquoted name or keyword (the parse stream folds its ASCII letters).
   | "ident"
@@ -220,9 +223,25 @@ const blobReader = readers.custom<SqliteTokenType>("blob", {
 
 // --- numbers ---
 
-/** Whether every `_` in `digits` sits between two characters `isDigitOf` accepts (sqlite3DequoteNumber). */
-const separatorsValid = (text: string, isDigitOf: (char: string) => boolean): boolean =>
-  [...text].every((char, i) => char !== "_" || (isDigitOf(text[i - 1] ?? "") && isDigitOf(text[i + 1] ?? "")));
+/**
+ * What sqlite3DequoteNumber reports for `text` (a number token, `0x` included
+ * for hex), or null when every `_` sits between two digits of its kind. It
+ * drops each `_` in place, copying the characters after it down, and reports
+ * a bad one with the buffer as it stands then, half copied (`1_2_` is
+ * reported as `122_`); the last report wins.
+ */
+const separatorError = (text: string): string | null => {
+  const hex = /^0[xX]/.test(text);
+  const isDigitOf = hex ? isHexDigit : isDigit;
+  const buffer = [...text];
+  let out = 0;
+  let reported: string | null = null;
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] !== "_") buffer[out++] = text[i]!;
+    else if (!isDigitOf(text[i - 1] ?? "") || !isDigitOf(text[i + 1] ?? "")) reported = buffer.join("");
+  }
+  return reported;
+};
 
 const HEX = /^0[xX][0-9a-fA-F]+/;
 
@@ -239,13 +258,17 @@ const numberReader = readers.custom<SqliteTokenType>("number", {
     // Hex: 3.55 reads `0x`, hex digits and separators, then any name characters
     // into the same (then invalid) token. 3.39 reads `0x` and hex digits and
     // stops, so `0x1g` is a number and an alias there. Under the union rule
-    // (accept what either engine accepts), the 3.39 split is taken whenever
-    // 3.55's reading is an error.
+    // (accept what either engine accepts), the 3.39 split is taken when
+    // 3.55's reading is an error and 3.39 reads the rest as a name.
     const run = lookAhead(stream, isIdChar);
     const hex = HEX.exec(run);
     if (hex) {
-      const whole = /^0[xX][0-9a-fA-F_]+$/.test(run) && separatorsValid(run.slice(2), isHexDigit);
-      return consume(stream, whole ? run.length : hex[0].length);
+      if (/^0[xX][0-9a-fA-F_]+$/.test(run) && separatorError(run) === null) return consume(stream, run.length);
+      // 3.39's split, unless the rest starts with `$`: a parameter there, no
+      // alias, so 3.39 refuses too, and the error is 3.55's.
+      if (run[hex[0].length] !== "$") return consume(stream, hex[0].length);
+      consume(stream, run.length);
+      return unrecognized(stream, run, start);
     }
     const digits = () => readWhile(stream, (char) => isDigit(char) || char === "_");
     let text = digits();
@@ -255,7 +278,9 @@ const numberReader = readers.custom<SqliteTokenType>("number", {
       text += consume(stream, isDigit(sign ?? "") ? 1 : 2) + digits();
     }
     const tail = readWhile(stream, isIdChar);
-    if (tail !== "" || !separatorsValid(text, isDigit)) return unrecognized(stream, text + tail, start);
+    if (tail !== "") return unrecognized(stream, text + tail, start);
+    const separator = separatorError(text);
+    if (separator !== null) return unrecognized(stream, separator, start);
     return text;
   },
 });

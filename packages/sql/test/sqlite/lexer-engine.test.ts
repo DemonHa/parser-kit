@@ -21,7 +21,7 @@ import { LEXER_CASES } from "./lexer-cases";
 const enabled = process.env.SQLITE_ENGINE === "1";
 
 /** Cases 3.55 refuses and 3.39 reads as a hex number and an alias: the lexer takes 3.39's reading (the union rule). */
-const ONLY_339 = new Set(["select 0x1g", "select 0x1_", "select 0x1__2", "select 0x1_0g"]);
+const ONLY_339 = new Set(["select 0x1g", "select 0x1_", "select 0x1__2", "select 0x1_0g", "select 0x1g$"]);
 
 /** What the lexer says of `text`: nothing, or its error with the start as a UTF-8 byte offset. */
 const lexerVerdict = (text: string): { message: string; offset: number } | null => {

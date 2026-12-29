@@ -249,6 +249,22 @@ describe("numbers", () => {
     }
   });
 
+  it("quote a separator error as SQLite does: its half-dequoted copy, at the last bad `_`", () => {
+    // sqlite3DequoteNumber drops each `_` in place and reports a bad one with
+    // the buffer as it stands, the last report winning. probed (offset -1):
+    const cases: [string, string][] = [
+      ["1_2_", "122_"],
+      ["1_0__0", "100__0"],
+      ["1_2._5", "12.._5"],
+      ["1_2e5_", "12e55_"],
+      ["1_2_3_", "123_3_"],
+      ["1__2_", "12_2_"],
+    ];
+    for (const [text, quoted] of cases) {
+      expect(error(`select ${text}`), text).toEqual([`unrecognized token: "${quoted}"`, 7, 7 + text.length]);
+    }
+  });
+
   it("make a number followed by name characters one error token", () => {
     // probed: unrecognized token: "<the run>" at 7
     for (const text of ["1a", "1abc", "1.5abc", "1e5a", "1e", "1e_5", "0x", "0xg", "0X_1", "0x_1", "00x1", "1_x"]) {
@@ -283,6 +299,13 @@ describe("numbers", () => {
     expect(lex("0x1__2")).toEqual(["number 0x1", "ident __2"]);
     expect(lex("0x1_0g")).toEqual(["number 0x1", "ident _0g"]);
     expect(lex("0xAg_")).toEqual(["number 0xA", "ident g_"]);
+    // probed: `0x1g$` too (`g$` is a name on 3.39)
+    expect(lex("0x1g$")).toEqual(["number 0x1", "ident g$"]);
+    // Not when 3.39 refuses it too: there `$` starts a parameter, which is no
+    // alias. probed: 3.55 says unrecognized token: "0x1$" / "0x1$a" at 7.
+    expect(error("select 0x1$")).toEqual(bad("0x1$", 7));
+    expect(error("select 0x1$a")).toEqual(bad("0x1$a", 7));
+    expect(error("select 0x1$(")).toEqual(bad("0x1$", 7));
     // Both engines accept `0x1_0`, as 16 (3.55) and as `0x1 AS _0` (3.39): 3.55's reading wins.
     expect(lex("0x1_0")).toEqual(["number 0x1_0"]);
   });
