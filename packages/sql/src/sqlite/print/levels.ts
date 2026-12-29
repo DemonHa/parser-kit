@@ -9,7 +9,9 @@
 // child whose head is at least `min`. Each node also has a *tail*: the
 // lowest binding power an operator after the node would need to be read into
 // its last operand (Infinity when the node ends in a token of its own). A
-// left operand is wrapped when its tail would take its parent's operator.
+// left operand is wrapped when its tail would take its parent's operator, or
+// when its head is below its parent's (a safe choice: `(a ISNULL) * 2` would
+// read back without them, `c = (a ISNULL) + 1` would not).
 
 import { BINARY_BP, BP, type Expr } from "../grammar";
 

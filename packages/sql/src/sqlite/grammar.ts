@@ -250,7 +250,9 @@ const withPendingChecks = <T>(ctx: Ctx, parse: () => T): T => {
     if (!(caught instanceof ParseError)) throw caught;
     error = caught;
   }
-  const pending = (pendingChecks.get(ctx) ?? []).sort((a, b) => (before(a.follower, b.follower) ? -1 : 1));
+  const pending = (pendingChecks.get(ctx) ?? []).sort((a, b) =>
+    before(a.follower, b.follower) ? -1 : before(b.follower, a.follower) ? 1 : 0,
+  );
   pendingChecks.delete(ctx);
   const failedAt = error?.start;
   const first = failedAt === undefined ? pending[0] : pending.find((check) => before(check.follower, failedAt));

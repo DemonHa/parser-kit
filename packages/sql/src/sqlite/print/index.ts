@@ -2,9 +2,12 @@
 //
 // It prints a tree back in the spellings it was written with (operators, the
 // NULL-test forms, DISTINCT or ALL, ASC or DESC, number and parameter text,
-// each name's quote), keywords upper case, and parenthesises a child only
-// where the grammar would read the text otherwise (levels.ts). Statements
-// come with the statement slices (L4 on).
+// each name's quote), keywords upper case, and parenthesises a child by the
+// rules in levels.ts: where the grammar would read the text otherwise, and a
+// left operand whose head is below its parent's even where it would read back
+// (`(a ISNULL) * 2`), since the printer decides without knowing where the
+// node sits and `c = (a ISNULL) + 1` needs it. Statements come with the
+// statement slices (L4 on).
 
 import { type Doc, group, indent, join, line } from "@parser-kit/core/print";
 import { commaList, firstChar, parenList, parens } from "../../shared/print/docs";

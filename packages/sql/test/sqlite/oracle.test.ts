@@ -23,7 +23,8 @@
 // 1 and 2): the parser groups each text as SQLite does (the text against its
 // operands wrapped in parentheses by the parser's spans, over the operator-pair
 // matrix and every parsed `expr` row), the printed text compiles alike, and
-// generated constant expressions evaluate alike. Only these steps statements.
+// generated constant expressions evaluate alike. These are the only steps that run
+// statements.
 
 import { readFileSync } from "node:fs";
 import fc from "fast-check";

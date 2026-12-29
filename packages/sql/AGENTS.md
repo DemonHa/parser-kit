@@ -229,7 +229,8 @@ internals and grammar-authoring gotchas.
     holds each node's head (its top operator's binding power) and tail (how
     far its last operand reaches) and the open-LIKE rule (an ESCAPE after an
     unwrapped LIKE at a pattern's end would attach to it); a child is wrapped
-    only where the grammar would read the text otherwise. Infix chains print
+    where the grammar would read the text otherwise, and a left operand whose
+    head is below its parent's always (`(a ISNULL) * 2`). Infix chains print
     down their left spine in a loop. `names.ts` quotes by position.
   - `tokens.ts` holds the token predicates, `nameText`, the parse-context
     helpers (copied from MySQL's while `src/shared/` is locked; a follow-up
@@ -296,9 +297,9 @@ internals and grammar-authoring gotchas.
     agreement) and every parsed `expr` row compiles as its text with every
     operand wrapped in parentheses by the parser's spans, and as its printed
     form; and generated constants (`arbitraries.ts`) evaluate as their
-    printed form. These are the only steps that run statements. It also prepares each `invalid` SELECT as a
-    `CREATE TEMP VIEW` body, where neither engine resolves names, and fails if
-    the message still fires. `acceptance.test.ts` holds the rows, their notes
+    printed form. These are the only steps that run statements. It also
+    prepares each `invalid` SELECT as a `CREATE TEMP VIEW` body, where
+    neither engine resolves names, and fails if the message still fires. `acceptance.test.ts` holds the rows, their notes
     and the lexer to the goldens with no engine: the lexer fails exactly where
     the engines' tokenizer does (message and offset) and reads all of what
     either engine parses, with `only` naming the one engine that parsed.
