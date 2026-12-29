@@ -1751,7 +1751,6 @@ internals and grammar-authoring gotchas.
   scratch database on a fresh session, and compares the catalogs (T4's table
   snapshot and the module snapshot); `EMPTY_SCRATCH` drops database triggers,
   modules and users first.
-  OPTION, VIEW_METADATA, SCHEMABINDING, ENCRYPTION) and rows.
   Every session that sends rows under PARSEONLY first proves it holds
   (`openAll()`'s canary: a CREATE ROLE under PARSEONLY must leave no role).
   The sessions send whole batches (`execSqlBatch`); never send a row through
