@@ -438,7 +438,11 @@ internals and grammar-authoring gotchas.
   `dump-corpus.ts`, rewritten by `MYSQLDUMP_CORPUS_WRITE=1`) pins each dump
   query's outcome and holds the dumps to `parseScript`, `diagnoseScript`, the
   printer and `format`; `script.test.ts`, `script-print.test.ts` and
-  `format.test.ts` hold the rest.
+  `format.test.ts` hold the rest. `format`'s corpus suite is in
+  `format-corpus.ts`, run from one `format-corpus.<set>.test.ts` per mode set
+  (a single file ran past vitest's 60 s worker RPC limit; see
+  `CONTRIBUTING.md`), and a test in `format.test.ts` fails if a mode set has
+  no file.
 - `src/sqlite/` — the SQLite dialect, unexported until it ships, built slice
   by slice from the signed-off "SQLite dialect plan", the maintainers'
   published page (https://claude.ai/artifact/GzCSTy3ZQA7gLYn7waPpZn, shared by
