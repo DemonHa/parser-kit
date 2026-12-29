@@ -5,8 +5,8 @@
 //
 // Spellings are printed as the tree keeps them, so a statement and its printed
 // form digest alike. Names are always backticked, except a `@@` system
-// variable's plain parts (bare, as M3 prints them) and a character set (bare
-// when plain). A SET value prints at the expression grammar's top level: `SET
+// variable's plain parts (bare, as M3 prints them), a character set and an
+// EXPLAIN format name (bare when plain and no reserved word). A SET value prints at the expression grammar's top level: `SET
 // @a = b = c` is `@a = (b = c)` and prints back as written.
 
 import { type Doc, group, indent, join, line } from "@parser-kit/core/print";

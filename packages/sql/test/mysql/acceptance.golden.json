@@ -3440,6 +3440,63 @@
   },
   {
     "kind": "expr",
+    "sql": "SELECT 0, @@session.`global.x` AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1193
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1193
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0, @@global.`local.x` AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1193
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1193
+      }
+    }
+  },
+  {
+    "kind": "expr",
+    "sql": "SELECT 0, @@global.`global` AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1193
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1193
+      }
+    }
+  },
+  {
+    "kind": "expr",
     "sql": "SELECT 0, @@global.\"sql_mode\" AS v",
     "modes": [
       "ANSI_QUOTES"

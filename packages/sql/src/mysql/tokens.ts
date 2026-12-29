@@ -1,6 +1,7 @@
 // Token helpers shared by the MySQL grammar's rule files (`grammar.ts` for
 // expressions, `select.ts` for queries, `tables.ts` for CREATE TABLE and
-// CREATE INDEX).
+// CREATE INDEX, `dml.ts` for DML, `session.ts` for session statements), and
+// the `@@` system-variable reader expressions and SET share.
 
 import { describeFound, type ParseContext, type Token } from "@parser-kit/core";
 import { INTRODUCER_CHARSETS, KEYWORDS_BOTH, NEVER_NAMES } from "./keywords";

@@ -5542,6 +5542,66 @@
     ]
   },
   {
+    "source": "@@session.`global.x`",
+    "ast": [
+      {
+        "kind": "sysVar",
+        "scope": "session",
+        "name": "global.x",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 20
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "@@global.`local.x`",
+    "ast": [
+      {
+        "kind": "sysVar",
+        "scope": "global",
+        "name": "local.x",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 18
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "@@global.`global`",
+    "ast": [
+      {
+        "kind": "sysVar",
+        "scope": "global",
+        "name": "global",
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 17
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "t.c -> '$.a'",
     "ast": [
       {

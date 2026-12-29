@@ -174,9 +174,11 @@ const buildPrinter = (modes: readonly MysqlMode[]): MysqlPrinter => {
       case "userVar":
         return /^[A-Za-z0-9_$.]+$/.test(e.name) ? `@${e.name}` : `@${quoteName(e.name)}`;
       case "sysVar": {
-        // Scopeless, a name that is or starts with a scope word would read back scoped or not at all
-        // (`` @@`global.x` ``, `` @@`global` ``).
-        const scoped = e.scope === undefined && /^(global|session|local)(\.|$)/i.test(e.name);
+        // A name that starts with a scope word and a dot would read back with another scope or not at
+        // all (`` @@`global.x` ``, `` @@session.`global.x` ``), and so would a scopeless scope word
+        // alone (`` @@`global` ``); after a scope the word alone reads back (`@@global.global`).
+        const first = /^(global|session|local)(\.|$)/i.exec(e.name);
+        const scoped = first !== null && (e.scope === undefined || first[2] === ".");
         const name = /^[A-Za-z0-9_$.]+$/.test(e.name) && !scoped ? e.name : quoteName(e.name);
         return `@@${e.scope !== undefined ? `${e.scope}.` : ""}${name}`;
       }

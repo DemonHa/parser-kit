@@ -205,7 +205,7 @@ describe("the MySQL expression printer, default mode", () => {
     expect(stripSpans(parse("`IF`(1, 2, 3)"))).not.toEqual(stripSpans(parse("IF(1, 2, 3)")));
   });
 
-  it("backticks a scopeless system variable whose name is or starts with a scope word", () => {
+  it("backticks a system variable whose name would read back with another scope", () => {
     // `` @@`global.sql_mode` `` names the variable `global.sql_mode`: printed bare, it would read back
     // as `sql_mode` in the GLOBAL scope.
     const printer = createMysqlPrinter();
@@ -214,6 +214,11 @@ describe("the MySQL expression printer, default mode", () => {
       ["@@`global.sql_mode`", "@@`global.sql_mode`"],
       ["@@`session.x`", "@@`session.x`"],
       ["@@`global`", "@@`global`"],
+      // Scoped too: a part holding a dot after a scope word is one part (`global.x` in SESSION).
+      // oracle: check: unknown variable (1193): variables: a scoped part holding a scope word and a dot
+      ["@@session.`global.x`", "@@session.`global.x`"],
+      ["@@global.`local.x`", "@@global.`local.x`"],
+      ["@@global.`global`", "@@global.global"],
       ["@@global.`sql_mode`", "@@global.sql_mode"],
       ["@@persist.sql_mode", "@@persist.sql_mode"],
       ["@@x.y", "@@x.y"],
