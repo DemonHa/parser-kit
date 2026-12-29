@@ -58,8 +58,11 @@ export interface Into {
 /** One GROUP BY item. */
 export type GroupItem =
   | { kind: "expr"; expr: Expr }
-  /** `(a, b)` or `()`: an element of GROUPING SETS, ROLLUP or CUBE, or `()` alone. */
-  | { kind: "list"; exprs: Expr[] }
+  /**
+   * `(a, b)` or `()`: an element of GROUPING SETS (whose lists also hold
+   * ROLLUP and CUBE), ROLLUP or CUBE, or `()` alone.
+   */
+  | { kind: "list"; items: GroupItem[] }
   | { kind: "rollup" | "cube"; items: GroupItem[] }
   | { kind: "groupingSets"; items: GroupItem[] };
 
@@ -853,36 +856,67 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
 
   // --- GROUP BY ---
 
-  /** A `( … )` element of GROUPING SETS, ROLLUP or CUBE: a list (`()` where `empty`), or an expression in parentheses. */
-  const groupElement = (ctx: Ctx, empty: boolean, rollup: boolean): GroupItem => {
-    if (isPunc(ctx.peek(), "(")) {
-      if (isPunc(ctx.peekAhead(1), ")")) {
-        if (!empty) return expected(ctx, "an expression");
-        ctx.next();
-        ctx.next();
-        return { kind: "list", exprs: [] };
-      }
-      const after = afterMatch(ctx, 0);
-      if (isPunc(after, ",") || isPunc(after, ")")) {
-        ctx.next();
-        const exprs = [expression(ctx)];
-        while (eatPunc(ctx, ",")) exprs.push(expression(ctx));
-        expectPunc(ctx, ")");
-        return exprs.length === 1 ? { kind: "expr", expr: exprs[0]! } : { kind: "list", exprs };
+  /** A GROUP BY expression: ROLLUP and CUBE are items there, never calls inside one (102 on the servers). */
+  const groupExpression = (ctx: Ctx): Expr => {
+    const e = expression(ctx);
+    const stack: unknown[] = [e];
+    for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
+      if (Array.isArray(node)) stack.push(...node);
+      else if (node !== null && typeof node === "object") {
+        const call = node as { kind?: unknown; name?: unknown; span?: Span };
+        if (call.kind === "call" && Array.isArray(call.name)) {
+          const last = String(call.name.at(-1)).toLowerCase();
+          if (last === "rollup" || last === "cube") refuse("ROLLUP and CUBE stand only as GROUP BY items", call.span!);
+        }
+        for (const value of Object.values(node)) if (typeof value === "object") stack.push(value);
       }
     }
-    if (!rollup && isWord(ctx.peek(), "rollup", "cube") && isPunc(ctx.peekAhead(1), "(")) return rollupItem(ctx);
-    return { kind: "expr", expr: expression(ctx) };
+    return e;
   };
 
-  /** `ROLLUP ( … )` or `CUBE ( … )`, the cursor on the word. */
+  /** Whether `ROLLUP (` or `CUBE (` starts at the cursor. */
+  const rollupAhead = (ctx: Ctx): boolean => isWord(ctx.peek(), "rollup", "cube") && isPunc(ctx.peekAhead(1), "(");
+
+  /**
+   * A `( … )` list at the cursor, if one stands there (what follows its `)` is a
+   * `,` or the enclosing `)`): the items `item` reads, or the one item alone.
+   * Otherwise null, nothing read (an expression that starts with `(`).
+   */
+  const groupList = (ctx: Ctx, item: (ctx: Ctx) => GroupItem): GroupItem | null => {
+    if (!isPunc(ctx.peek(), "(")) return null;
+    const after = afterMatch(ctx, 0);
+    if (!isPunc(after, ",") && !isPunc(after, ")")) return null;
+    ctx.next();
+    const items = [item(ctx)];
+    while (eatPunc(ctx, ",")) items.push(item(ctx));
+    expectPunc(ctx, ")");
+    return items.length === 1 ? items[0]! : { kind: "list", items };
+  };
+
+  const exprItem = (ctx: Ctx): GroupItem => ({ kind: "expr", expr: groupExpression(ctx) });
+
+  /** `ROLLUP ( … )` or `CUBE ( … )`, the cursor on the word: expressions and `(lists)` of them. */
   const rollupItem = (ctx: Ctx): GroupItem => {
     const kind = ctx.next()!.value as "rollup" | "cube";
     expectPunc(ctx, "(");
-    const items = [groupElement(ctx, false, true)];
-    while (eatPunc(ctx, ",")) items.push(groupElement(ctx, false, true));
+    const element = (c: Ctx): GroupItem => groupList(c, exprItem) ?? exprItem(c);
+    const items = [element(ctx)];
+    while (eatPunc(ctx, ",")) items.push(element(ctx));
     expectPunc(ctx, ")");
     return { kind, items };
+  };
+
+  /** An item of a GROUPING SETS list: an expression, ROLLUP or CUBE. */
+  const setListItem = (ctx: Ctx): GroupItem => (rollupAhead(ctx) ? rollupItem(ctx) : exprItem(ctx));
+
+  /** An element of GROUPING SETS: `()`, a `(list)` of expressions, ROLLUP and CUBE, or one of those alone. */
+  const setElement = (ctx: Ctx): GroupItem => {
+    if (isPunc(ctx.peek(), "(") && isPunc(ctx.peekAhead(1), ")")) {
+      ctx.next();
+      ctx.next();
+      return { kind: "list", items: [] };
+    }
+    return groupList(ctx, setListItem) ?? setListItem(ctx);
   };
 
   /** One top-level GROUP BY item. */
@@ -892,8 +926,8 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
       ctx.next();
       ctx.next();
       expectPunc(ctx, "(");
-      const items = [groupElement(ctx, true, false)];
-      while (eatPunc(ctx, ",")) items.push(groupElement(ctx, true, false));
+      const items = [setElement(ctx)];
+      while (eatPunc(ctx, ",")) items.push(setElement(ctx));
       expectPunc(ctx, ")");
       return { kind: "groupingSets", items };
     }
@@ -908,9 +942,9 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
     if (isPunc(tok, "(") && isPunc(ctx.peekAhead(1), ")")) {
       ctx.next();
       ctx.next();
-      return { kind: "list", exprs: [] };
+      return { kind: "list", items: [] };
     }
-    return { kind: "expr", expr: expression(ctx) };
+    return exprItem(ctx);
   };
 
   const readGroupBy = (ctx: Ctx): GroupBy => {
@@ -1130,6 +1164,15 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
     }
     const first = operand(ctx, allow);
     const body = setChain(ctx, first, allow);
+    if (statement) {
+      // 156 on the servers: a statement's own parenthesised query holds no ORDER BY, at any depth
+      // (a view's, a derived table's or a subquery's may).
+      for (let node: Query = body; node.kind === "parenQuery"; node = node.query) {
+        if (node.query.orderBy !== undefined || node.query.offset !== undefined) {
+          refuse("A statement's parenthesised query takes no ORDER BY inside", body.span);
+        }
+      }
+    }
     if (!statement && body.kind === "parenQuery" && isWord(ctx.peek(), "order", "offset")) {
       // 156 on the servers: only a statement's own parenthesised query takes ORDER BY after it.
       ctx.croak("ORDER BY follows a parenthesised query only in a statement's own query");

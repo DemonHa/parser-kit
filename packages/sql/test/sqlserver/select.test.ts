@@ -67,18 +67,55 @@ describe("SELECT", () => {
             {
               kind: "groupingSets",
               items: [
-                { kind: "list", exprs: [name("a"), name("b")] },
-                { kind: "list", exprs: [] },
+                {
+                  kind: "list",
+                  items: [
+                    { kind: "expr", expr: name("a") },
+                    { kind: "expr", expr: name("b") },
+                  ],
+                },
+                { kind: "list", items: [] },
                 { kind: "expr", expr: name("a") },
                 { kind: "rollup", items: [{ kind: "expr" }, { kind: "list" }] },
               ],
             },
             { kind: "cube", items: [{ kind: "expr" }] },
-            { kind: "list", exprs: [] },
+            { kind: "list", items: [] },
           ],
         },
       },
     );
+    // oracle: group: CUBE inside a set's list
+    expect(one("SELECT a FROM t GROUP BY GROUPING SETS ((a, CUBE(b)))")).toMatchObject({
+      groupBy: {
+        items: [
+          {
+            kind: "groupingSets",
+            items: [{ kind: "list", items: [{ kind: "expr" }, { kind: "cube", items: [{ kind: "expr" }] }] }],
+          },
+        ],
+      },
+    });
+    // oracle: group: ROLLUP alone in a set's list
+    expect(one("SELECT a FROM t GROUP BY GROUPING SETS ((ROLLUP(a)))")).toMatchObject({
+      groupBy: { items: [{ kind: "groupingSets", items: [{ kind: "rollup" }] }] },
+    });
+    for (const text of [
+      // oracle: group: ROLLUP doesn't nest
+      "SELECT a FROM t GROUP BY ROLLUP(ROLLUP(a))",
+      // oracle: group: CUBE doesn't nest
+      "SELECT a FROM t GROUP BY CUBE(a, CUBE(b))",
+      // oracle: group: ROLLUP isn't parenthesised
+      "SELECT a FROM t GROUP BY (ROLLUP(a))",
+      // oracle: group: ROLLUP isn't an operand
+      "SELECT a FROM t GROUP BY a + ROLLUP(b)",
+      // oracle: group: ROLLUP isn't an operand in a set
+      "SELECT a FROM t GROUP BY GROUPING SETS (a + ROLLUP(b))",
+    ]) {
+      expect(() => parse(text), text).toThrow("ROLLUP and CUBE stand only as GROUP BY items");
+    }
+    // oracle: group: no list inside a set's list
+    expect(() => parse("SELECT a FROM t GROUP BY GROUPING SETS ((a, (b, c)))")).toThrow();
     // oracle: group: a list stands only inside a set
     expect(message("SELECT a FROM t GROUP BY (a, b)")).toMatch(/^Expected "\)" but found ","/);
     // oracle: group: ROLLUP needs parentheses
@@ -306,6 +343,33 @@ describe("set operations and WITH", () => {
     expect(message("((SELECT TOP 1 a FROM t)) ORDER BY a OFFSET 0 ROWS")).toBe(
       "A query with OFFSET takes no TOP (1:0)",
     );
+  });
+
+  it("refuse ORDER BY inside a statement's own parentheses, and only there", () => {
+    for (const text of [
+      // oracle: set: no ORDER BY in a parenthesised statement query
+      "(SELECT TOP 1 a FROM t ORDER BY a)",
+      // oracle: set: no ORDER BY in a doubly parenthesised statement query
+      "((SELECT TOP 1 a FROM t ORDER BY a))",
+      // oracle: set: no OFFSET in a parenthesised statement query
+      "(SELECT a FROM t ORDER BY a OFFSET 0 ROWS)",
+      // oracle: set: ORDER BY inside and after a statement's parentheses
+      "(SELECT a FROM t ORDER BY a) ORDER BY a",
+      // oracle: with: no ORDER BY inside a parenthesised body
+      "WITH c AS (SELECT 1 a) (SELECT TOP 1 a FROM c ORDER BY a)",
+    ]) {
+      expect(() => parse(text), text).toThrow("A statement's parenthesised query takes no ORDER BY inside");
+    }
+    for (const text of [
+      // oracle: view: ORDER BY inside a parenthesised body
+      "CREATE VIEW v AS (SELECT TOP 1 a FROM t ORDER BY a)",
+      // oracle: derived: ORDER BY inside doubled parentheses
+      "SELECT * FROM ((SELECT TOP 1 a FROM t ORDER BY a)) x",
+      // oracle: subquery: ORDER BY inside doubled parentheses
+      "SELECT ((SELECT TOP 1 a FROM t ORDER BY a))",
+    ]) {
+      expect(parse(text), text).toHaveLength(1);
+    }
   });
 
   it("hold WITH TIES to the ORDER BY of the query it ends", () => {

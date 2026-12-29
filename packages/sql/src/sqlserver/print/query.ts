@@ -176,7 +176,7 @@ const groupItem = (g: GroupItem): Doc => {
     case "expr":
       return print(g.expr);
     case "list":
-      return g.exprs.length === 0 ? "()" : parenList(g.exprs.map(print));
+      return g.items.length === 0 ? "()" : parenList(g.items.map(groupItem));
     case "rollup":
     case "cube":
       return [kw(g.kind), parenList(g.items.map(groupItem))];
