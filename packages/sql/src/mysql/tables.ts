@@ -306,16 +306,60 @@ interface DefChecks {
   done: boolean;
 }
 
+/** The functions MySQL allows in partitioning (MySQL's manual, "Partitioning Limitations Relating to Functions"). */
+const PARTITION_FUNCTIONS = new Set([
+  "abs",
+  "ceil",
+  "ceiling",
+  "datediff",
+  "day",
+  "dayofmonth",
+  "dayofweek",
+  "dayofyear",
+  "floor",
+  "hour",
+  "microsecond",
+  "minute",
+  "mod",
+  "month",
+  "quarter",
+  "second",
+  "time_to_sec",
+  "to_days",
+  "to_seconds",
+  "unix_timestamp",
+  "weekday",
+  "year",
+  "yearweek",
+]);
+
 /**
- * Whether a partition value holds what a later check refuses, stopping the rest: a row (`(1, 2)`,
- * `ROW(1, 2)`) or a `?` (1564), or a column (1054, 1109).
+ * Whether a partition value uses something MySQL doesn't allow in partitioning: a later check refuses
+ * it (1564; 1054 or 1109 for a column), which stops the rest. Allowed: literals, unary `+` and `-`,
+ * `+ - * DIV % MOD`, and the functions above.
  */
-const stopsChecks = (node: unknown): boolean => {
-  if (Array.isArray(node)) return node.some(stopsChecks);
-  if (typeof node !== "object" || node === null || !("kind" in node)) return false;
-  const kind = (node as Expr).kind;
-  if (kind === "row" || kind === "param" || kind === "name") return true;
-  return Object.entries(node).some(([key, value]) => key !== "span" && stopsChecks(value));
+const stopsChecks = (node: Expr): boolean => {
+  switch (node.kind) {
+    case "number":
+    case "string":
+    case "hexString":
+    case "bitString":
+    case "null":
+    case "temporal":
+      return false;
+    case "unary":
+      return !(node.op === "-" || node.op === "+") || stopsChecks(node.operand);
+    case "binary":
+      return !["+", "-", "*", "div", "%", "mod"].includes(node.op) || stopsChecks(node.left) || stopsChecks(node.right);
+    case "call":
+      return (
+        node.name.length > 1 || !PARTITION_FUNCTIONS.has(node.name[0]!.toLowerCase()) || node.args.some(stopsChecks)
+      );
+    case "extract":
+      return stopsChecks(node.from);
+    default:
+      return true;
+  }
 };
 
 /** A count as MySQL keeps it: in 32 bits, so 4294967297 is 1 and 4294967296 is 0 (no check). */

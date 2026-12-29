@@ -967,6 +967,30 @@ export const TABLE_ROWS: StmtRow[] = [
     "CREATE TABLE t (a INT) PARTITION BY RANGE (a) (PARTITION p0 VALUES LESS THAN (a + RAND()))",
     "partitions: RAND() beside a column",
   ),
+  check(
+    "CREATE TABLE t (a INT) PARTITION BY RANGE (a) PARTITIONS 2 (PARTITION p0 VALUES LESS THAN (1 / 2))",
+    "a / in a partition value before a PARTITIONS mismatch",
+  ),
+  check(
+    "CREATE TABLE t (a INT) PARTITION BY LIST (a) (PARTITION p0 VALUES IN (CONCAT('1')), PARTITION p1)",
+    "CONCAT() in a partition value before a partition without VALUES",
+  ),
+  check(
+    "CREATE TABLE t (a INT) PARTITION BY RANGE (a) (PARTITION p0 VALUES LESS THAN (TRUE), PARTITION p1 VALUES LESS THAN (RAND()))",
+    "TRUE as a partition value before RAND()",
+  ),
+  no(
+    "CREATE TABLE t (a INT) PARTITION BY RANGE (a) (PARTITION p0 VALUES LESS THAN (TO_DAYS('2020-01-01') + 5 DIV 2 - 1 % 2), PARTITION p1)",
+    "partitions: allowed operators and functions don't stop the checks",
+  ),
+  no(
+    "CREATE TABLE t (a INT) PARTITION BY RANGE (a) (PARTITION p0 VALUES LESS THAN (-ABS(1) * CEILING(1.5) + EXTRACT(YEAR FROM '2020-01-01') MOD 2), PARTITION p1)",
+    "partitions: more allowed functions",
+  ),
+  no(
+    "CREATE TABLE t (a INT) PARTITION BY RANGE (a) (PARTITION p0 VALUES LESS THAN (X'01' + b'1' + _utf8mb4'1' + DATE '2020-01-01'), PARTITION p1)",
+    "partitions: literals don't stop the checks",
+  ),
   no(
     "CREATE TABLE t (a INT, b INT) PARTITION BY RANGE COLUMNS (a, b) (PARTITION p0 VALUES LESS THAN (RAND(), (1,2)))",
     "partitions: RAND() before a row value",

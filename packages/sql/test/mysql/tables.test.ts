@@ -880,6 +880,16 @@ describe("partitioning, against MySQL's grammar in detail", () => {
     expect(
       partition("PARTITION BY RANGE (a) (PARTITION p0 VALUES LESS THAN (a), PARTITION p1 VALUES LESS THAN (RAND()))"),
     ).toMatchObject({ by: "range" });
+    // A value outside MySQL's partitioning allowlist stops the checks; one inside it doesn't.
+    // oracle: check: CONCAT() in a partition value before a partition without VALUES
+    expect(partition("PARTITION BY LIST (a) (PARTITION p0 VALUES IN (CONCAT('1')), PARTITION p1)")).toMatchObject({
+      by: "list",
+    });
+    // oracle: partitions: allowed operators and functions don't stop the checks
+    fails(
+      "CREATE TABLE t (a INT) PARTITION BY RANGE (a) (PARTITION p0 VALUES LESS THAN (TO_DAYS('2020-01-01') + 5 DIV 2 - 1 % 2), PARTITION p1)",
+      /RANGE partitions need VALUES LESS THAN/,
+    );
     // oracle: check: PARTITIONS 0 before RAND() in the expression
     expect(partition("PARTITION BY HASH (RAND()) PARTITIONS 0")).toMatchObject({ partitions: "0" });
     // oracle: partitions: the expression is checked before the definitions
