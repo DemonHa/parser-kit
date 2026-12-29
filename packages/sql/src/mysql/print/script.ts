@@ -15,7 +15,11 @@ import type { ClientCommand, ScriptItem } from "../script";
 import { CLIENT_COMMANDS, firstArg, type Segment, splitScript } from "../split";
 import type { Stmt } from "../tables";
 
-/** Prints one command: DELIMITER by name, the rest by their letter (the named form needs an empty buffer). */
+/**
+ * Prints one command: by its letter, which the client reads anywhere (the named form needs an empty buffer),
+ * but DELIMITER, a command with no letter, and one whose letter reads back as another (`\q` is `exit`, so
+ * `quit` prints by name), which print by name.
+ */
 export const printCommand = (item: ClientCommand): string => {
   if (item.command === "delimiter") return `DELIMITER ${item.args}`;
   const letter = CLIENT_COMMANDS.find((c) => c.name === item.command)?.letter ?? "";

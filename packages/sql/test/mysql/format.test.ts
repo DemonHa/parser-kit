@@ -182,6 +182,14 @@ describe("mysql format's versioned comments", () => {
     expect(format(out)).toBe(out);
   });
 
+  it("prints a command inside a statement left as written once, before it", () => {
+    expect(format("DO /*!80023 1 \\p + */ 2;\n")).toBe("\\p\nDO /*!80023 1    + */ 2;\n");
+  });
+
+  it("keeps a whole wrapper around a statement that ends at the end of input", () => {
+    expect(format("/*!40101 SET @a=1 */")).toBe("/*!40101 SET @a = 1 */;\n");
+  });
+
   it("keeps an empty wrapper as a comment", () => {
     expect(format("/*!40000 */;\nDO 1;\n")).toBe("/*!40000 */\nDO 1;\n");
   });

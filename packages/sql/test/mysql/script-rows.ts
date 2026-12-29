@@ -156,6 +156,7 @@ export const SCRIPT_ROWS: ScriptRow[] = [
   },
   { script: "quit\nDO 1;\n", note: "script: quit stops the client" },
   { script: "DO 1;\n\\q\nDO 2;\n", note: "script: \\q stops the client" },
+  { script: "DO 1\n\\q\nDO 2;\n", note: "script: \\q sends the buffer before it stops the client" },
   // --- lines and the end of input ---
   { script: "DO 1;\r\nDO 2;\r\n", note: "script: a CR before the LF is dropped" },
   { script: "DO 1\rDO 2;\n", note: "script: a bare CR stays in the line" },

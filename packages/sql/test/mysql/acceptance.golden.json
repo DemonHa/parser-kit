@@ -430786,6 +430786,57 @@
   },
   {
     "kind": "script",
+    "sql": "DO 1\n\\q\nDO 2;\n",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "split": [
+          "DO 1"
+        ],
+        "clientErrors": [],
+        "segments": [
+          [
+            {
+              "status": "accepted",
+              "digest": "DO ?"
+            }
+          ],
+          [
+            {
+              "status": "accepted",
+              "digest": "DO ?"
+            }
+          ]
+        ]
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "split": [
+          "DO 1"
+        ],
+        "clientErrors": [],
+        "segments": [
+          [
+            {
+              "status": "accepted",
+              "digest": "DO ?"
+            }
+          ],
+          [
+            {
+              "status": "accepted",
+              "digest": "DO ?"
+            }
+          ]
+        ]
+      }
+    }
+  },
+  {
+    "kind": "script",
     "sql": "DO 1;\r\nDO 2;\r\n",
     "modes": [
       "DEFAULT"

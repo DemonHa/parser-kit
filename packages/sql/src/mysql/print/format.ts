@@ -93,7 +93,7 @@ export const formatScript = <O>(
   options?: O,
 ): string => {
   const { result: items, comments: spans } = collectComments(() => createMysqlScript(modes).parseScript(text));
-  const { pieces } = splitScript(text, noBackslashEscapes);
+  const { pieces, blanked } = splitScript(text, noBackslashEscapes);
   const starts = [0];
   for (let i = text.indexOf("\n"); i >= 0; i = text.indexOf("\n", i + 1)) starts.push(i + 1);
   const offset = (p: { row: number; col: number }) => starts[p.row - 1]! + p.col;
@@ -176,6 +176,7 @@ export const formatScript = <O>(
       const last = own.at(-1) as (Entry & { kind: "statement" }) | undefined;
       const terminator = (piece as Segment).terminator;
       if (last !== undefined && typeof terminator === "object") last.after = terminator.end;
+      if (last !== undefined && terminator === "end") last.after = Math.max(last.after, piece.end);
       if (last !== undefined && (terminator === "go" || terminator === "ego")) last.go = "pending";
       entries.push(...own);
     }
@@ -242,7 +243,8 @@ export const formatScript = <O>(
         }
         coveredTo = to;
         for (const c of comments) if (c.start >= from && c.start < to) used.add(c);
-        shape.set(entry, { from, to, text: text.slice(from, to) });
+        // The blanked copy, so a command inside it (printed before it) isn't printed again.
+        shape.set(entry, { from, to, text: blanked.slice(from, to) });
       }
     } else {
       shape.set(entry, { from: entry.start, to: entry.end });

@@ -318,7 +318,8 @@ internals and grammar-authoring gotchas.
     `script.ts` is `stringifyScript` (each statement ended by the current
     delimiter, or `\g` / `\G` for a following `go` / `ego`; a statement the
     delimiter would split is wrapped in `DELIMITER ;;` lines; commands print by
-    letter, DELIMITER by name). `format.ts` is `format`, a MySQL copy of
+    letter but DELIMITER, `quit` (its `\q` reads back as `exit`) and the two
+    with no letter, which print by name). `format.ts` is `format`, a MySQL copy of
     PostgreSQL's comment placement: a whole-statement versioned wrapper is
     kept, partial ones are dropped when every version is a 5-digit one at most
     80000 (or none), and otherwise the statement (or a trigger with a marker

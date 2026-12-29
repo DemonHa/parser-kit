@@ -111,6 +111,8 @@ describe("the mysql client's splitting rules", () => {
     expect(sent("DO 1\ngo\n;\n")).toEqual(["DO 1\ngo"]);
     // oracle: script: quit stops the client
     expect(kinds(script.parseScript("quit\nDO 1;\n"))).toEqual(["quit", "do"]);
+    // oracle: script: \q sends the buffer before it stops the client
+    expect(kinds(script.parseScript("DO 1\n\\q\nDO 2;\n"))).toEqual(["do", "exit", "do"]);
   });
 
   it("reads lines as the client does: CRLF, a byte order mark, a final statement without a delimiter", () => {

@@ -383,6 +383,8 @@ export const splitScript = (source: string, noBackslashEscapes = false, delimite
           offsets = [];
           command(def, "", start, end);
         } else {
+          // `quit` and `exit` stop the client, which then sends what its buffer holds, as at the end of input.
+          if (def.name === "quit" || def.name === "exit") send("end");
           command(def, def.params ? args : "", start, end);
         }
         i = end - 1;
