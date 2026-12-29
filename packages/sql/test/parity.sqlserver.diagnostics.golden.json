@@ -3572,7 +3572,7 @@
     "source": "SELECT (SELECT a FROM t FOR XML RAW) x OPTION (RECOMPILE) FOR JSON PATH OPTION (RECOMPILE)",
     "errors": [
       {
-        "message": "Expected \";\" or the next statement but found \"option\" (1:72)",
+        "message": "OPTION ( … ) stands once (1:72)",
         "end": {
           "row": 1,
           "col": 78

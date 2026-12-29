@@ -106383,6 +106383,258 @@
     ]
   },
   {
+    "source": "SELECT * FROM [openjson] (nolock)",
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "star",
+            "qualifier": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "from": [
+          {
+            "kind": "table",
+            "name": [
+              "openjson"
+            ],
+            "hints": {
+              "hints": [
+                {
+                  "name": "nolock"
+                }
+              ],
+              "legacy": true,
+              "beforeAlias": true
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 33
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 33
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT * FROM [openjson] (nolock) x",
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "star",
+            "qualifier": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "from": [
+          {
+            "kind": "table",
+            "name": [
+              "openjson"
+            ],
+            "alias": {
+              "name": "x"
+            },
+            "hints": {
+              "hints": [
+                {
+                  "name": "nolock"
+                }
+              ],
+              "legacy": true,
+              "beforeAlias": true
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 35
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 35
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT * FROM dbo.[openjson] (nolock)",
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "star",
+            "qualifier": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "from": [
+          {
+            "kind": "table",
+            "name": [
+              "dbo",
+              "openjson"
+            ],
+            "hints": {
+              "hints": [
+                {
+                  "name": "nolock"
+                }
+              ],
+              "legacy": true,
+              "beforeAlias": true
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 37
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 37
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT * FROM openjson (nolock)",
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "star",
+            "qualifier": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "from": [
+          {
+            "kind": "openjson",
+            "json": {
+              "kind": "name",
+              "parts": [
+                "nolock"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 24
+                },
+                "end": {
+                  "row": 1,
+                  "col": 30
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 31
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 31
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "SELECT * FROM x openjson",
     "ast": [
       {

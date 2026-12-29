@@ -694,6 +694,10 @@ describe("TABLESAMPLE and FOR SYSTEM_TIME", () => {
 
 describe("row sources", () => {
   it("read OPENJSON, OPENXML, OPENQUERY and OPENROWSET", () => {
+    // oracle: openjson: a bracketed table name and a legacy hint
+    expect(fromOf("SELECT * FROM [openjson] (nolock)")).toMatchObject({ kind: "table", name: ["openjson"] });
+    // oracle: openjson: bare before a parenthesis is the row source
+    expect(fromOf("SELECT * FROM openjson (nolock)")).toMatchObject({ kind: "openjson", json: name("nolock") });
     // oracle: openjson: a schema
     expect(
       fromOf(
@@ -933,8 +937,14 @@ describe("FOR, OPTION and XMLNAMESPACES", () => {
       "XMLSCHEMA stands once (and XMLDATA or XMLSCHEMA, not both) (1:38)",
     );
     // oracle: option: twice
-    expect(message("SELECT a FROM t OPTION (MAXDOP 1) OPTION (RECOMPILE)")).toBe(
-      'Expected ";" or the next statement but found "option" (1:34)',
+    expect(message("SELECT a FROM t OPTION (MAXDOP 1) OPTION (RECOMPILE)")).toBe("OPTION ( … ) stands once (1:34)");
+    // oracle: for: twice
+    expect(message("SELECT a FROM t FOR XML RAW, TYPE FOR JSON PATH")).toBe(
+      "FOR XML, JSON or BROWSE stands once (1:34)",
+    );
+    // A subquery's FOR is its SELECT's, and stands once there too (156 on both servers).
+    expect(message("SELECT * FROM (SELECT a FROM t FOR XML RAW FOR JSON PATH) x")).toBe(
+      "FOR XML, JSON or BROWSE stands once (1:43)",
     );
   });
 

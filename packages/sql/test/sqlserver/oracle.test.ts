@@ -1010,7 +1010,7 @@ const runQuery = async (
   const hash = [...showplan.matchAll(/QueryHash="(0x[0-9A-F]+)"/g)].map((m) => m[1]).join(",");
   if (into !== undefined) {
     expect(await runner.batch("BEGIN TRANSACTION")).toEqual([]);
-    const run = await runner.query(`${head}${text};\nSELECT @@ROWCOUNT`);
+    const run = await runner.query(`${head}${text};\nSELECT @@ROWCOUNT${tailText}`);
     const columns = await runner.query(
       "SELECT c.name, TYPE_NAME(c.user_type_id), c.max_length, c.precision, c.scale, c.is_nullable " +
         `FROM ${into.temp ? "tempdb." : ""}sys.columns c WHERE c.object_id = OBJECT_ID(${quoted(into.name)}) ORDER BY c.column_id`,

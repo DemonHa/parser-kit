@@ -277,6 +277,10 @@ describe("the SQL Server query printer, default mode", () => {
   it("brackets a function named like a row source, and a CTE named xmlnamespaces", () => {
     // oracle: openjson: bracketed is a function call
     expect(print("SELECT * FROM [OPENJSON](N'[1]')")).toBe("SELECT * FROM [OPENJSON](N'[1]');");
+    // oracle: openjson: a bracketed table name and a legacy hint
+    expect(print("SELECT * FROM [openjson] (nolock) x")).toBe("SELECT * FROM [openjson] (NOLOCK) x;");
+    // oracle: openjson: a qualified bracketed table name and a legacy hint
+    expect(print("SELECT * FROM dbo.[openjson] (nolock)")).toBe("SELECT * FROM dbo.[openjson] (NOLOCK);");
     // oracle: openjson: qualified and bracketed is a function call
     expect(print("SELECT * FROM dbo.[OPENJSON](N'[1]')")).toBe("SELECT * FROM dbo.[OPENJSON](N'[1]');");
     // oracle: xmlnamespaces: a bracketed CTE, bare use

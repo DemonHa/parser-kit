@@ -2017,6 +2017,9 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
       ctx.croak("OFFSET needs ORDER BY before it");
     }
     for (;;) {
+      // 156 on the servers: a second FOR or OPTION (in a subquery too, after the operand's own FOR).
+      if (forAhead(ctx) && extra.forClause !== undefined) ctx.croak("FOR XML, JSON or BROWSE stands once");
+      if (optionAhead(ctx) && extra.option !== undefined) ctx.croak("OPTION ( … ) stands once");
       if (forAhead(ctx) && extra.forClause === undefined) {
         // 156 on the servers: inside a statement's own parentheses.
         if (!forOk) ctx.croak("FOR XML, JSON and BROWSE stand only at the end of a statement's whole query");

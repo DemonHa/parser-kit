@@ -202,7 +202,8 @@ export const tableRef = (t: TableRef): Doc => {
         throw new NotPrintableError("a legacy table hint with FOR SYSTEM_TIME or TABLESAMPLE");
       }
       return [
-        dotted(t.name),
+        // A legacy hint right after a table named like a row source: bare, `openjson (NOLOCK)` reads as OPENJSON.
+        h?.legacy && h.beforeAlias ? functionName(t.name) : dotted(t.name),
         t.systemTime !== undefined ? systemTimeDoc(t.systemTime) : "",
         h?.legacy && h.beforeAlias ? ` ${legacy}` : "",
         alias(t.alias),
