@@ -35,12 +35,15 @@
 // are the only steps that run statements.
 
 import { readFileSync } from "node:fs";
+import { stripSpans } from "@parser-kit/core";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { dump } from "../../../../scripts/sqlite-dump.mjs";
 import config from "../../../../scripts/sqlite-oracle.json";
 import { type CreateTrigger, isDmlStmt } from "../../src/sqlite/dml";
 import { createSqliteGrammar, type Expr, type Statement } from "../../src/sqlite/grammar";
 import { createSqlitePrinter } from "../../src/sqlite/print";
+import { format } from "../../src/sqlite/print/format";
 import type { Query } from "../../src/sqlite/select";
 import { isSessionStmt } from "../../src/sqlite/session";
 import { expression } from "./arbitraries";
@@ -49,12 +52,17 @@ import { DML_ROWS, effectUnrunnable } from "./dml-rows";
 import { classify, type EngineName, parsed, type Refusal, type Status, statementKind } from "./oracle-classes";
 import {
   type Answer,
+  dumpText,
   type ExprRow,
   type GoldenEntry,
   kindOf,
   ORACLE_ROWS,
   type OracleRow,
   rowKey,
+  SPLIT_ROWS,
+  type SplitEntry,
+  type SplitStatement,
+  splitKey,
   textOf,
 } from "./oracle-corpus";
 import { precedenceMatrix, wrapBySpans } from "./precedence-matrix";
@@ -180,7 +188,9 @@ interface Scratch {
   close(): void;
 }
 
-const openPrimary = async (): Promise<Engine & { keywords(): string[] }> => {
+const openPrimary = async (): Promise<
+  Engine & { keywords(): string[]; complete(sql: string): boolean; tail(sql: string): number | undefined }
+> => {
   const { default: init } = await import("@sqlite.org/sqlite-wasm");
   const sqlite3 = await init();
   // The oo1 API warns on every failed step; the oracle's expected run-time errors (checks 2 and 3) are its own.
@@ -307,6 +317,23 @@ const openPrimary = async (): Promise<Engine & { keywords(): string[] }> => {
       }
     },
     keywords,
+    complete: (sql) => capi.sqlite3_complete(sql) === 1,
+    // Where `sqlite3_prepare_v3` stops reading `sql` (its tail, UTF-8 bytes), when it prepares the first statement.
+    tail: (sql) => {
+      const stack = wasm.pstack.pointer;
+      const [text] = wasm.allocCString(sql, true) as [number, number];
+      try {
+        const ppStmt = wasm.pstack.allocPtr() as number;
+        const pzTail = wasm.pstack.allocPtr() as number;
+        const rc = capi.sqlite3_prepare_v3(shared.pointer!, text, -1, 0, ppStmt, pzTail);
+        const stmt = wasm.peekPtr(ppStmt);
+        if (stmt) capi.sqlite3_finalize(stmt);
+        return rc === 0 ? (wasm.peekPtr(pzTail) as number) - text : undefined;
+      } finally {
+        wasm.dealloc(text);
+        wasm.pstack.restore(stack);
+      }
+    },
     scratch: () => {
       const db = open();
       return {
@@ -414,6 +441,79 @@ const openFloor = async (): Promise<Engine> => {
   };
 };
 
+// --- scripts: SQLite's own split ---
+
+/** tokenize.c's whitespace and comments, from `at`: where the next token starts. A \v counts only inside a run another whitespace character began. */
+const skipBlank = (text: string, from: number): number => {
+  let at = from;
+  for (;;) {
+    if (/[ \t\n\f\r]/.test(text[at] ?? "") || (text[at] === "\v" && at > from && /[ \t\n\f\r\v]/.test(text[at - 1]!)))
+      at++;
+    else if (text.startsWith("--", at)) {
+      const lf = text.indexOf("\n", at);
+      at = lf < 0 ? text.length : lf + 1;
+    } else if (text.startsWith("/*", at)) {
+      const close = text.indexOf("*/", at + 2);
+      at = close < 0 ? text.length : close + 2;
+    } else return at;
+  }
+};
+
+/**
+ * `text`'s statements as SQLite itself splits them, with no code of this
+ * package's. From each statement's start (past whitespace and comments),
+ * `sqlite3_prepare_v3`'s tail ends it where 3.55 prepares it; where it refuses
+ * the statement, the first `;` where 3.55's `sqlite3_complete` calls the text
+ * complete ends it, as the CLI cuts its input before preparing. With neither,
+ * the rest is the last statement (`rest`). Empty statements (`;`) are left out.
+ * UTF-16 ranges, the start at the first token, the end after the `;`.
+ */
+const engineSplit = (
+  text: string,
+  engine: { complete(sql: string): boolean; tail(sql: string): number | undefined },
+): { range: [number, number]; rest?: true }[] => {
+  const out: { range: [number, number]; rest?: true }[] = [];
+  let start = skipBlank(text, 0);
+  while (start < text.length) {
+    const rest = text.slice(start);
+    const tail = engine.tail(rest);
+    let end = tail === undefined ? -1 : start + Buffer.from(rest).subarray(0, tail).toString().length;
+    if (end <= start) {
+      end = -1;
+      for (let k = text.indexOf(";", start); k >= 0; k = text.indexOf(";", k + 1)) {
+        if (engine.complete(text.slice(start, k + 1))) {
+          end = k + 1;
+          break;
+        }
+      }
+    }
+    if (end < 0) {
+      out.push({ range: [start, text.length], rest: true });
+      break;
+    }
+    // prepare's tail stops after the statement's `;` or, for the last one, at the end of the text.
+    const statement = text.slice(start, end);
+    if (/[^\s;]/.test(statement.replace(/--[^\n]*(\n|$)|\/\*[\s\S]*?(\*\/|$)/g, ""))) {
+      // prepare skips empty statements before one: the statement starts at its first token.
+      let first = start;
+      while (text[first] === ";") first = skipBlank(text, first + 1);
+      const trimmed = statement.endsWith(";") ? end : start + statement.trimEnd().length;
+      out.push(
+        statement.endsWith(";") || tail !== undefined
+          ? { range: [first, trimmed] }
+          : { range: [first, trimmed], rest: true },
+      );
+    }
+    start = skipBlank(text, end);
+  }
+  return out;
+};
+
+const byteRange = (text: string, [from, to]: [number, number]): [number, number] => [
+  bytes(text.slice(0, from)),
+  bytes(text.slice(0, to)),
+];
+
 /** The class a row's answer resolves to, or why it can't be classed. */
 const resolve = (
   row: OracleRow,
@@ -474,6 +574,67 @@ describe.skipIf(!enabled)("the SQLite engine oracle", () => {
       }
       console.log(`[sqlite oracle] ${ORACLE_ROWS.length} rows: ${JSON.stringify(counts)}`);
 
+      // The `script` and `dump` rows (L8), after every other entry.
+      const splits: SplitEntry[] = [];
+      const splitCounts: Record<string, number> = {};
+      for (const row of SPLIT_ROWS) {
+        const key = splitKey(row);
+        if (seen.has(key)) problems.push(`Two corpus rows share ${key}`);
+        seen.add(key);
+        if ("dump" in row) {
+          const text = dumpText(row.dump);
+          const split = engineSplit(text, primary).map(({ range, rest }) => ({
+            range: byteRange(text, range),
+            ...(rest && { rest }),
+          }));
+          splits.push({ kind: "dump", sql: row.dump, split });
+          continue;
+        }
+        const text = row.script;
+        const split: SplitStatement[] = [];
+        for (const { range, rest } of engineSplit(text, primary)) {
+          const statement = text.slice(...range);
+          const one: SplitStatement = { range: byteRange(text, range), ...(rest && { rest }) };
+          for (const engine of [primary, floor] as Engine[]) {
+            const { offset, ...answer } = engine.ask(statement, statementKind(statement) === "pragma");
+            let status: Status = "accepted";
+            if (answer.message !== undefined) {
+              const found = classify(engine.name, statementKind(statement), answer.message);
+              if (found === undefined || found.classes.length !== 1) {
+                problems.push(
+                  `${engine.name}: ${JSON.stringify(answer.message)} has ${found === undefined ? "no rule" : "several classes"} in a script row: ${JSON.stringify(row.note)}`,
+                );
+                continue;
+              }
+              status = found.classes[0]!;
+            }
+            if (status === "stopped" || status === "limit") {
+              problems.push(
+                `${engine.name}: a script row gets ${status}, which the parser doesn't mirror: ${row.note}`,
+              );
+            }
+            one[engine.name] = {
+              status,
+              ...(answer.message !== undefined && { message: answer.message }),
+              ...(engine.name === "3.55" && answer.message !== undefined && { offset }),
+              ...(answer.at !== undefined && { at: answer.at }),
+              statements: answer.statements,
+            };
+            splitCounts[`${engine.name} ${status}`] = (splitCounts[`${engine.name} ${status}`] ?? 0) + 1;
+          }
+          split.push(one);
+        }
+        const complete: boolean[] = [];
+        for (let k = text.indexOf(";"); k >= 0; k = text.indexOf(";", k + 1)) {
+          complete.push(primary.complete(text.slice(0, k + 1)));
+        }
+        complete.push(primary.complete(text));
+        splits.push({ kind: "script", sql: text, split, complete });
+      }
+      console.log(
+        `[sqlite oracle] ${SPLIT_ROWS.length} script and dump rows: ${JSON.stringify(splitCounts)} (script statements)`,
+      );
+
       const keywords = primary.keywords();
       const refused = {} as EngineLists["refused"];
       for (const [position, { probe, took }] of Object.entries(POSITIONS) as [
@@ -491,7 +652,9 @@ describe.skipIf(!enabled)("the SQLite engine oracle", () => {
       const lists: EngineLists = { keywords, refused };
 
       expect(problems).toEqual([]);
-      await expect(`${JSON.stringify(golden, null, 2)}\n`).toMatchFileSnapshot("./acceptance.golden.json");
+      await expect(`${JSON.stringify([...golden, ...splits], null, 2)}\n`).toMatchFileSnapshot(
+        "./acceptance.golden.json",
+      );
       await expect(`${JSON.stringify(lists, null, 2)}\n`).toMatchFileSnapshot("./engine-lists.golden.json");
     } finally {
       primary.close();
@@ -1471,3 +1634,108 @@ const describeSchema = (db: Scratch, ctas: ReadonlyMap<string, Query>): { text: 
   }
   return { text: lines.join("\n"), problems };
 };
+
+// --- the dump fixtures (L8) ---
+// fixtures/dump/ holds the real sqlite3 3.55 CLI's `.dump` of each source in
+// fixtures/dump/sources/ (its README says how they were made). These hold
+// scripts/sqlite-dump.mjs to the CLI, and the dumps and their `format`ted text
+// to the engine. 3.39 is left out: sql.js has no FTS5 and 3.39 no `unistr`.
+
+/** The 3.55 engine for the dumps: fresh, empty databases with DEFENSIVE off, so a dump's `writable_schema` insert runs. */
+const openDumpEngine = async () => {
+  const { default: init } = await import("@sqlite.org/sqlite-wasm");
+  const sqlite3 = await init();
+  sqlite3.config.warn = () => {};
+  const { capi } = sqlite3;
+  for (const option of config.engines["3.55"].compileOptions) {
+    expect(capi.sqlite3_compileoption_used(option), `3.55: compile option ${option}`).toBe(1);
+  }
+  return {
+    /** A fresh empty database that has run `sql`. */
+    run: (sql: string) => {
+      const db = new sqlite3.oo1.DB(":memory:");
+      capi.sqlite3_db_config(db.pointer!, capi.SQLITE_DBCONFIG_DEFENSIVE, 0, 0);
+      db.exec(sql);
+      const rows = (query: string) =>
+        db.exec({ sql: query, rowMode: "array", returnValue: "resultRows" }) as unknown[][];
+      return {
+        rows,
+        dump: () =>
+          dump({ rows, isKeyword: (name) => capi.sqlite3_keyword_check(name, Buffer.byteLength(name)) !== 0 }),
+        close: () => db.close(),
+      };
+    },
+  };
+};
+
+const SOURCES = SPLIT_ROWS.flatMap((row) => ("dump" in row ? [row.dump] : []));
+const source = (file: string) => readFileSync(new URL(`./fixtures/dump/sources/${file}`, import.meta.url), "utf8");
+
+describe.skipIf(!enabled)("the SQLite dump fixtures against the engine", () => {
+  it("are what sqlite-dump.mjs writes from each source, byte for byte: the CLI's dumps", {
+    timeout: 60_000,
+  }, async () => {
+    const engine = await openDumpEngine();
+    expect(SOURCES.length).toBeGreaterThanOrEqual(4);
+    for (const file of SOURCES) {
+      const db = engine.run(source(file));
+      try {
+        expect(db.dump(), file).toBe(dumpText(file));
+      } finally {
+        db.close();
+      }
+    }
+  });
+
+  it("each dump, run on a fresh database, dumps to itself", { timeout: 60_000 }, async () => {
+    const engine = await openDumpEngine();
+    for (const file of SOURCES) {
+      const db = engine.run(dumpText(file));
+      try {
+        expect(db.dump(), file).toBe(dumpText(file));
+      } finally {
+        db.close();
+      }
+    }
+  });
+
+  // SQLite stores each CREATE as written and a dump prints it, so the formatted text's own dump differs in
+  // those lines: what formatting may not change is compared instead.
+  it("each dump's formatted text builds the same schema and rows", { timeout: 60_000 }, async () => {
+    const engine = await openDumpEngine();
+    const grammar = createSqliteGrammar();
+    const tree = (sql: unknown) => (sql === null ? null : stripSpans(grammar.statement.parse(String(sql))));
+    for (const file of SOURCES) {
+      for (const options of [{}, { width: 1 }]) {
+        const raw = engine.run(dumpText(file));
+        const formatted = engine.run(format(dumpText(file), options));
+        try {
+          const schema = (db: typeof raw) =>
+            db.rows("SELECT type, name, tbl_name, sql FROM sqlite_schema ORDER BY rowid");
+          const [before, after] = [schema(raw), schema(formatted)];
+          const label = `${file} ${JSON.stringify(options)}`;
+          expect(
+            after.map((r) => r.slice(0, 3)),
+            label,
+          ).toEqual(before.map((r) => r.slice(0, 3)));
+          expect(
+            after.map((r) => tree(r[3])),
+            label,
+          ).toEqual(before.map((r) => tree(r[3])));
+          for (const [type, name, , sql] of before) {
+            // A virtual table a dump inserts into sqlite_schema can't be read before the schema reloads; its
+            // shadow tables, which hold its data, are compared instead.
+            if (type !== "table" || String(sql).startsWith("CREATE VIRTUAL TABLE")) continue;
+            const select = `SELECT * FROM "${String(name).replaceAll('"', '""')}"`;
+            expect(JSON.stringify(formatted.rows(select)), `${label} ${String(name)}`).toBe(
+              JSON.stringify(raw.rows(select)),
+            );
+          }
+        } finally {
+          raw.close();
+          formatted.close();
+        }
+      }
+    }
+  });
+});

@@ -22,16 +22,28 @@
 //   session statements; query-rows.ts, L5's queries, views and CREATE TABLE …
 //   AS; dml-rows.ts, L6's DML and triggers), sent as written, with what the parser does, by the same rule.
 //
+// Two more kinds (L8), outside ORACLE_ROWS, whose entries go after every
+// other in the golden:
+// - `script`: several statements (script-rows.ts), split by 3.55 itself
+//   (`sqlite3_prepare_v3`'s tail, or where it refuses a statement, the first
+//   `;` `sqlite3_complete` completes it at) and prepared statement by
+//   statement on both engines, with `sqlite3_complete` for every prefix that
+//   ends at a `;`;
+// - `dump`: a dump fixture (fixtures/dump/), by file name: its statements as
+//   the same split finds them, ranges only (oracle.test.ts runs the dumps
+//   themselves).
+//
 // Notes are unique. A row whose answer is a `check` has a note starting
 // `parse-check: <the check's name>`, a `stopped` one `stopped: `, a `limit`
 // one `lax: limit`.
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { DML_ROWS } from "./dml-rows";
 import { EXPRESSION_ROWS, type ExprRow } from "./expression-rows";
 import { LEXER_CASES } from "./lexer-cases";
 import type { EngineName, Refusal, Status } from "./oracle-classes";
 import { QUERY_ROWS } from "./query-rows";
+import { SCRIPT_ROWS, type ScriptRow } from "./script-rows";
 import { SESSION_ROWS } from "./session-rows";
 import { type StmtRow, TABLE_ROWS } from "./table-rows";
 
@@ -56,6 +68,8 @@ export interface LexRow {
 export type { ExprRow, StmtRow };
 export type OracleRow = SqlRow | LexRow | ExprRow | StmtRow;
 export type RowKind = "sql" | "lex" | "expr" | "stmt";
+/** Every kind a golden entry may have. */
+export type EntryKind = RowKind | "script" | "dump";
 
 /** The statement an `expr` row is sent as: the `AS` ends the expression, the newline any line comment before it. */
 export const exprStatement = (expr: string): string => `SELECT ${expr}\nAS v`;
@@ -66,7 +80,7 @@ export const kindOf = (row: OracleRow): RowKind =>
   "sql" in row ? "sql" : "lex" in row ? "lex" : "stmt" in row ? "stmt" : "expr";
 export const textOf = (row: OracleRow): string =>
   "sql" in row ? row.sql : "lex" in row ? row.lex : "stmt" in row ? row.stmt : exprStatement(row.expr);
-export const rowKey = (kind: RowKind, text: string): string => JSON.stringify([kind, text]);
+export const rowKey = (kind: EntryKind, text: string): string => JSON.stringify([kind, text]);
 
 /** One engine's answer to a row. */
 export interface Answer {
@@ -87,6 +101,51 @@ export interface GoldenEntry {
   "3.55": Answer;
   "3.39": Answer;
 }
+
+/** One statement of a `script` or `dump` entry: its UTF-8 byte range (first token to the end of its `;`, or of its last text), and for a script each engine's answer to it alone. */
+export interface SplitStatement {
+  range: [number, number];
+  /** The incomplete rest of the text: no `;` ended it, and the engine didn't prepare it. */
+  rest?: true;
+  "3.55"?: Answer;
+  "3.39"?: Answer;
+}
+
+/** A `script` or `dump` entry (L8), after every `GoldenEntry` in the golden. */
+export interface SplitEntry {
+  kind: "script" | "dump";
+  /** A script's text, or a dump fixture's file name. */
+  sql: string;
+  split: SplitStatement[];
+  /** A script's `sqlite3_complete` answers (3.55): one per `;` in the text, for the prefix that ends at it, then the whole text's. */
+  complete?: boolean[];
+}
+
+export type { ScriptRow };
+
+/** A dump fixture, by its file name in fixtures/dump/. */
+export interface DumpRow {
+  dump: string;
+  note: string;
+}
+
+const DUMPS_DIR = new URL("./fixtures/dump/", import.meta.url);
+
+/** The dump fixtures, each a row. */
+export const DUMP_ROWS: readonly DumpRow[] = readdirSync(DUMPS_DIR)
+  .filter((file) => file.endsWith(".sql"))
+  .sort()
+  .map((dump) => ({ dump, note: `dump: ${dump}` }));
+
+/** A dump fixture's text. */
+export const dumpText = (file: string): string => readFileSync(new URL(file, DUMPS_DIR), "utf8");
+
+/** The `script` and `dump` rows, in the golden's order after the others. */
+export const SPLIT_ROWS: readonly (ScriptRow | DumpRow)[] = [...SCRIPT_ROWS, ...DUMP_ROWS];
+
+/** A split row's key in the golden. */
+export const splitKey = (row: ScriptRow | DumpRow): string =>
+  "script" in row ? rowKey("script", row.script) : rowKey("dump", row.dump);
 
 export const REGENERATE = "regenerate the goldens with `pnpm oracle:sqlite --update`";
 

@@ -16495,5 +16495,769 @@
       }
     ],
     "ast": null
+  },
+  {
+    "source": "select 1 from; select 2;",
+    "errors": [
+      {
+        "message": "Expected a table name but found \";\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "2",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 22
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 23
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 22
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 23
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 15
+              },
+              "end": {
+                "row": 1,
+                "col": 23
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 15
+            },
+            "end": {
+              "row": 1,
+              "col": 23
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 15
+          },
+          "end": {
+            "row": 1,
+            "col": 23
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "select 1;\nselect ^;\nselect 2;",
+    "errors": [
+      {
+        "message": "unrecognized token: \"^\" (2:7)",
+        "end": {
+          "row": 2,
+          "col": 8
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 8
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 8
+          }
+        }
+      },
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "2",
+                  "span": {
+                    "start": {
+                      "row": 3,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 3,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 3,
+                "col": 0
+              },
+              "end": {
+                "row": 3,
+                "col": 8
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 3,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 8
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 3,
+            "col": 0
+          },
+          "end": {
+            "row": 3,
+            "col": 8
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "create trigger tr after insert on t begin select 1 from; select 9; end; select 2;",
+    "errors": [
+      {
+        "message": "Expected a table name but found \";\" (1:55)",
+        "end": {
+          "row": 1,
+          "col": 56
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "2",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 79
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 80
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 79
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 80
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 72
+              },
+              "end": {
+                "row": 1,
+                "col": 80
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 72
+            },
+            "end": {
+              "row": 1,
+              "col": 80
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 72
+          },
+          "end": {
+            "row": 1,
+            "col": 80
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "create temp temp trigger x; select 1; end; select 2;",
+    "errors": [
+      {
+        "message": "Expected TABLE, VIEW or TRIGGER but found \"temp\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "2",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 50
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 51
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 50
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 51
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 43
+              },
+              "end": {
+                "row": 1,
+                "col": 51
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 43
+            },
+            "end": {
+              "row": 1,
+              "col": 51
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 43
+          },
+          "end": {
+            "row": 1,
+            "col": 51
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "select , ?0x; select 2;",
+    "errors": [
+      {
+        "message": "Expected an expression but found \",\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 8
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "2",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 21
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 22
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 21
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 22
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 22
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 14
+            },
+            "end": {
+              "row": 1,
+              "col": 22
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 14
+          },
+          "end": {
+            "row": 1,
+            "col": 22
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "select (;\n.print x\nselect 2;",
+    "errors": [
+      {
+        "message": "Expected an expression but found \";\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "dotCommand",
+        "text": ".print x",
+        "span": {
+          "start": {
+            "row": 2,
+            "col": 0
+          },
+          "end": {
+            "row": 2,
+            "col": 8
+          }
+        }
+      },
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "2",
+                  "span": {
+                    "start": {
+                      "row": 3,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 3,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 3,
+                "col": 0
+              },
+              "end": {
+                "row": 3,
+                "col": 8
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 3,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 8
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 3,
+            "col": 0
+          },
+          "end": {
+            "row": 3,
+            "col": 8
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "select from $a(;) x; select 2;",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"from\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "2",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 28
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 29
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 28
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 29
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 21
+              },
+              "end": {
+                "row": 1,
+                "col": 29
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 21
+            },
+            "end": {
+              "row": 1,
+              "col": 29
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 21
+          },
+          "end": {
+            "row": 1,
+            "col": 29
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "select 1\n.print x\nselect 2;",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \".\" (2:0)",
+        "end": {
+          "row": 2,
+          "col": 1
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "select 1; select 2 from",
+    "errors": [
+      {
+        "message": "Expected a table name but found end of input (1:23)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "select",
+        "query": {
+          "kind": "query",
+          "body": {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 8
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 0
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 8
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 8
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "^",
+    "errors": [
+      {
+        "message": "unrecognized token: \"^\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 1
+        }
+      }
+    ],
+    "ast": []
   }
 ]
