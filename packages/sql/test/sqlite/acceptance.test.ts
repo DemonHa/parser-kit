@@ -20,6 +20,7 @@ import {
   NOTE_PREFIX,
   parsed,
   type Refusal,
+  readAll,
   type Status,
   statementKind,
 } from "./oracle-classes";
@@ -114,17 +115,6 @@ const lexerVerdict = (text: string): { message: string; offset: number } | null 
     const index = lines.slice(0, start.row - 1).reduce((sum, line) => sum + line.length + 1, 0) + start.col;
     return { message: msg, offset: Buffer.byteLength(text.slice(0, index)) };
   }
-};
-
-/** Whether an engine read a row's whole text: every statement, the failing one (if any) `invalid` and last. */
-const readAll = (sql: string, answer: Answer): boolean => {
-  if (answer.status === "accepted") return true;
-  if (answer.status !== "invalid") return false;
-  const rest = Buffer.from(sql)
-    .subarray(answer.at ?? 0)
-    .toString();
-  // The failing statement is the last when nothing but a `;`, blanks and comments follows its first `;`.
-  return !/;[\s;]*(?:(?:--[^\n]*\n?|\/\*[\s\S]*?\*\/)[\s;]*)*\S/.test(rest.replace(/'[^']*'/g, "''"));
 };
 
 describe("the SQLite oracle corpus", () => {

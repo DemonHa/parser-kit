@@ -10,10 +10,11 @@
 //       Checks Node and the engines, then runs the oracle test with
 //       SQLITE_ORACLE=1: it fails when an answer differs from the goldens.
 //   node scripts/sqlite-oracle.mjs --update
-//       The same, then rewrites acceptance.golden.json and
-//       engine-lists.golden.json from the engines' answers (vitest -u, filtered
-//       to the recording test, as CI's regenerate step is). Run
-//       scripts/sqlite-keywords.mjs after engine-lists.golden.json moves.
+//       Rewrites acceptance.golden.json and engine-lists.golden.json from the
+//       engines' answers (vitest -u, filtered to the recording test, as CI's
+//       regenerate step is), then runs the whole oracle test against them, so
+//       the deferral check sees new rows too. Run scripts/sqlite-keywords.mjs
+//       after engine-lists.golden.json moves.
 //   node scripts/sqlite-oracle.mjs --start-only
 //       Checks Node and the engines, then appends SQLITE_ORACLE=1 to the file
 //       $GITHUB_ENV names (or prints it). For CI: nothing needs starting.
@@ -125,7 +126,8 @@ if (mode === "--snapshot-only-failure") {
   else process.stdout.write("SQLITE_ORACLE=1\n");
 } else if (mode === undefined || mode === "--update") {
   await checkEngines();
-  process.exit(runOracle(mode === "--update"));
+  const status = mode === "--update" ? runOracle(true) || runOracle(false) : runOracle(false);
+  process.exit(status);
 } else {
   console.error(`Unknown option ${mode}`);
   process.exit(2);

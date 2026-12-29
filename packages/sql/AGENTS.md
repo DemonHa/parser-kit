@@ -204,7 +204,10 @@ internals and grammar-authoring gotchas.
     the engines' tokenizer does (message and offset) and reads all of what
     either engine parses, with `only` naming the one engine that parsed.
     `oracle-runner.test.ts` pins `scripts/sqlite-oracle.mjs`'s report checks
-    (the regenerate gate and the no-tests-ran guard).
+    (the regenerate gate and the no-tests-ran guard), and
+    `oracle-classes.test.ts` the classifier's engine-free parts (statement
+    kinds, kind- and engine-keyed rules, whether an answer read the whole
+    text).
   - **Classes** (`oracle-classes.ts`, from a census of every `sqlite3ErrorMsg`
     reachable from `prepare` in the 3.55.0 source). Timing decides:
     `rejected` (tokenizer or LALR driver); `check`, a shape rule raised before
@@ -221,10 +224,13 @@ internals and grammar-authoring gotchas.
     would be a deliberate strictness, for the slice that parses it to decide);
     and `limit`, a size limit, runtime or fixed (`lax: limit` note: the parser
     doesn't mirror it). A message can change class by statement kind (`no
-    such table` is `stopped` in CREATE TRIGGER and ADD COLUMN, `invalid`
-    elsewhere), by engine (`all VALUES must have the same number of terms`:
-    `check` on 3.55, `invalid` on 3.39) or within one kind (`no such column`
-    in CREATE TABLE, `N columns assigned M values`, `ORDER BY may not be used
+    such table` is `stopped` in CREATE TRIGGER, `invalid` elsewhere), by
+    engine (`all VALUES must have the same number of terms`: `check` on 3.55,
+    `invalid` on 3.39; ADD COLUMN's lookups, `no such table` among them, are
+    `stopped` on 3.39, which runs them at ADD) or within one kind (ADD
+    COLUMN's lookups on 3.55, which runs them once the column's type is read:
+    partway at a constraint, or by the final action; `no such column` in
+    CREATE TABLE, `N columns assigned M values`, `ORDER BY may not be used
     with non-aggregate f()`, `no such window`, `cannot override … of window`,
     the variable-number message for `?0` against past `?32766`): the row then
     resolves it (an `sql` row's `expect`/`v339`, a `lex` row's `classes`). A

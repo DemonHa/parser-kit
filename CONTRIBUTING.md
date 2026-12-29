@@ -107,7 +107,7 @@ The SQLite dialect is checked against SQLite itself: 3.55 (`@sqlite.org/sqlite-w
 
 ```sh
 pnpm oracle:sqlite                # checks the engines, runs the oracle against the goldens
-pnpm oracle:sqlite --update       # the same, rewriting the goldens from the engines' answers
+pnpm oracle:sqlite --update       # rewrites the goldens from the engines' answers, then runs the whole oracle against them
 node scripts/sqlite-keywords.mjs  # after engine-lists.golden.json moves: regenerates src/sqlite/engine-lists.ts
 ```
 

@@ -124,6 +124,21 @@ export const RULES: readonly Rule[] = [
   // attach.c via sqlite3FixSrcList: the ON table (mid) or the body (FinishTrigger, end).
   { pattern: /^trigger .+ cannot reference objects in database /, classes: ["stopped", "invalid"] },
 
+  // alter.c sqlite3AlterBeginAddColumn and build.c sqlite3AddColumn/AddCollateType: ADD COLUMN's lookups run
+  // once the column's name and type are read, so on 3.55 at its first constraint token (partway) or by
+  // the final action when nothing follows (after the parse). 3.39 runs the table lookup at ADD.
+  ...[
+    /^no such table: /,
+    /^virtual tables may not be altered$/,
+    /^Cannot add a column to a view$/,
+    /^table .+ may not be altered$/,
+    /^duplicate column name: /,
+    /^no such collation sequence: /,
+  ].flatMap((pattern): Rule[] => [
+    { pattern, classes: ["stopped", "invalid"], kinds: ["alter_add_column"], engines: ["3.55"] },
+    { pattern, classes: ["stopped"], kinds: ["alter_add_column"], engines: ["3.39"] },
+  ]),
+
   // --- by engine: 3.55 raises it mid-statement (insert.c sqlite3MultiValues), 3.39 at resolution.
   { ...C("values terms", /^all VALUES must have the same number of terms$/), engines: ["3.55"] },
   { ...I(/^all VALUES must have the same number of terms$/), engines: ["3.39"] },
@@ -167,18 +182,15 @@ export const RULES: readonly Rule[] = [
   S(/^unknown database /, [...TABLE_LIKE, "create_trigger"]),
   S(/^temporary table name must be unqualified$/, ["create_table"]),
   S(/^object name reserved for internal use: /, [...TABLE_LIKE, "create_trigger"]),
-  S(/^duplicate column name: /, ["create_table", "alter_add_column"]),
+  S(/^duplicate column name: /, ["create_table"]),
   S(/^table ".+" has more than one primary key$/, ["create_table"]),
   S(/^AUTOINCREMENT is only allowed on an INTEGER PRIMARY KEY$/, ["create_table"]),
   S(/^generated columns cannot be part of the PRIMARY KEY$/, ["create_table"]),
   S(/^expressions prohibited in PRIMARY KEY and UNIQUE constraints$/, ["create_table"]),
   S(/^conflicting ON CONFLICT clauses specified$/, ["create_table"]),
   S(/^unknown column ".+" in foreign key definition$/, ["create_table"]),
-  S(/^no such collation sequence: /, ["create_table", "alter_add_column"]),
-  S(/^no such table: /, ["create_trigger", "alter_add_column"]),
-  S(/^virtual tables may not be altered$/, ["alter_add_column"]),
-  S(/^Cannot add a column to a view$/, ["alter_add_column"]),
-  S(/^table .+ may not be altered$/, ["alter_add_column"]),
+  S(/^no such collation sequence: /, ["create_table"]),
+  S(/^no such table: /, ["create_trigger"]),
   S(/^trigger .+ already exists$/, ["create_trigger"]),
   S(/^cannot create triggers on (virtual|shadow) tables$/, ["create_trigger"]),
   S(/^cannot create trigger on system table$/, ["create_trigger"]),
@@ -317,6 +329,29 @@ export const classify = (
       r.pattern.test(message),
   );
   return rule && { classes: rule.classes, ...(rule.check !== undefined && { check: rule.check }) };
+};
+
+/**
+ * Whether an engine read a row's whole text: every statement accepted, or the
+ * failing one `invalid` and last (an `invalid` statement before others means
+ * the engine never read the rest). `at` is the failing statement's byte offset.
+ */
+export const readAll = (
+  sql: string,
+  answer: { status: Status; at?: number; message?: string; statements?: number },
+): boolean => {
+  if (answer.status === "accepted") return true;
+  if (answer.status !== "invalid") return false;
+  const rest = Buffer.from(sql)
+    .subarray(answer.at ?? 0)
+    .toString();
+  // Last when nothing but `;`, blanks and comments follows its first `;` (strings blanked first).
+  const after = rest
+    .replace(/'[^']*'/g, "''")
+    .split(";")
+    .slice(1)
+    .join(";");
+  return /^[\s;]*$/.test(after.replace(/--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/g, " "));
 };
 
 /** The note prefix a row needs for each class it may get. */

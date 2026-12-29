@@ -1,0 +1,101 @@
+// Pins the SQLite oracle classifier's engine-free parts (oracle-classes.ts):
+// the statement kind the rules are keyed on, the rules whose class depends on
+// the engine or the row, and whether an answer means the engine read the
+// whole text.
+
+import { describe, expect, it } from "vitest";
+import { classify, readAll, type StatementKind, statementKind } from "./oracle-classes";
+
+describe("statementKind", () => {
+  it("reads the kind the rules are keyed on", () => {
+    const cases: [string, StatementKind][] = [
+      ["select 1", "select"],
+      ["values (1)", "select"],
+      ["with c as (select 1) select * from c", "select"],
+      ["with c(x) as (select 1), d as (values (2)) insert into t select * from c", "insert"],
+      ["with c as (select 1) update t set a = 1", "update"],
+      ["with c as (select 1) delete from t", "delete"],
+      ["replace into t values (1)", "insert"],
+      ["explain select 1", "select"],
+      ["explain query plan update t set a = 1", "update"],
+      ["  /* c */ ; -- x\n  pragma foreign_keys = off", "pragma"],
+      ["create table z(a)", "create_table"],
+      ["create temp table z(a)", "create_table"],
+      ["create temporary view w as select 1", "create_view"],
+      ["create unique index i on t(a)", "create_index"],
+      ["create temp trigger r after insert on t begin select 1; end", "create_trigger"],
+      ["create virtual table f using fts5(x)", "create_vtab"],
+      ["alter table t add x", "alter_add_column"],
+      ["alter table t add column x int", "alter_add_column"],
+      ["alter table main.t add column x", "alter_add_column"],
+      ["alter table t add check (a > 0)", "alter"],
+      ["alter table s.t add constraint c check (a > 0)", "alter"],
+      ["alter table t rename to z", "alter"],
+      ["drop table t", "drop"],
+      ["begin", "other"],
+      ["select 1 @", "select"],
+    ];
+    for (const [sql, kind] of cases) expect(statementKind(sql), sql).toBe(kind);
+  });
+});
+
+describe("classify", () => {
+  it("keys a message on the statement kind", () => {
+    expect(classify("3.55", "create_trigger", "no such table: main.x")?.classes).toEqual(["stopped"]);
+    expect(classify("3.55", "select", "no such table: x")?.classes).toEqual(["invalid"]);
+    expect(classify("3.55", "create_table", "table t already exists")?.classes).toEqual(["stopped"]);
+    expect(classify("3.55", "create_view", "table t already exists")?.classes).toEqual(["invalid"]);
+  });
+
+  it("keys a message on the engine", () => {
+    expect(classify("3.55", "select", "all VALUES must have the same number of terms")).toEqual({
+      classes: ["check"],
+      check: "values terms",
+    });
+    expect(classify("3.39", "select", "all VALUES must have the same number of terms")?.classes).toEqual(["invalid"]);
+  });
+
+  // ADD COLUMN's table and column checks run once the column's name and type
+  // are read: on 3.55 at its first constraint token (partway) or by the final
+  // action when nothing follows (after the parse); 3.39 runs the table lookup
+  // at ADD.
+  it("leaves ADD COLUMN's lookups to the row on 3.55, and stops on 3.39", () => {
+    for (const message of [
+      "no such table: x",
+      "virtual tables may not be altered",
+      "Cannot add a column to a view",
+      "table sqlite_master may not be altered",
+      "duplicate column name: a",
+      "no such collation sequence: x",
+    ]) {
+      expect(classify("3.55", "alter_add_column", message)?.classes, message).toEqual(["stopped", "invalid"]);
+      expect(classify("3.39", "alter_add_column", message)?.classes, message).toEqual(["stopped"]);
+    }
+  });
+
+  it("knows no class for a message no rule covers", () => {
+    expect(classify("3.55", "select", "something new")).toBeUndefined();
+  });
+});
+
+describe("readAll", () => {
+  it("is true when every statement was read: all accepted, or the failing one invalid and last", () => {
+    const invalid = { status: "invalid" as const, message: "no such table: x", statements: 0 };
+    expect(readAll("select 1; select 2", { status: "accepted", statements: 2 })).toBe(true);
+    expect(readAll("select * from x", invalid)).toBe(true);
+    expect(readAll("select * from x;", invalid)).toBe(true);
+    expect(readAll("select * from x; ; -- c\n /* d */ ;", invalid)).toBe(true);
+    expect(readAll("select * from x where a = ';'", invalid)).toBe(true);
+    expect(readAll("select * from x where a = ';x'; ", invalid)).toBe(true);
+    // A statement after the failing one was never read.
+    expect(readAll("select * from x; select 2", invalid)).toBe(false);
+    expect(readAll("select * from x; -- c\n select 2", invalid)).toBe(false);
+    // The failing statement is the second (`at` is its byte offset), and nothing follows it.
+    expect(readAll("select 1; select * from x", { ...invalid, at: 9, statements: 1 })).toBe(true);
+    expect(readAll("select 1; select * from x; select 3", { ...invalid, at: 9, statements: 1 })).toBe(false);
+    // A refusal never read the whole text.
+    expect(readAll("selec 1", { status: "rejected", message: 'near "selec": syntax error', statements: 0 })).toBe(
+      false,
+    );
+  });
+});
