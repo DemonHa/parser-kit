@@ -421,19 +421,23 @@ const ACTIONS: readonly [string[], ReferenceAction["action"]][] = [
 
 /**
  * The index and key options the servers know, with the values their grammar
- * takes for each (another value is 102 or 156). An unknown name takes ON, OFF
- * or a number, and the servers check the name (155). FILLFACTOR and MAXDOP
- * take a minus sign (129, 304: checks); the others refuse one (102).
+ * takes for each (another word is 102 or 156). Most ON / OFF options also take
+ * a number, which the servers refuse with a check (153); IGNORE_DUP_KEY,
+ * RESUMABLE and ONLINE don't (102). An unknown name takes ON, OFF or a
+ * number, and the servers check the name (155). FILLFACTOR and MAXDOP take a
+ * minus sign (129, 304: checks); MAX_DURATION, COMPRESSION_DELAY and
+ * BUCKET_COUNT refuse one (102).
  */
-const INDEX_ON_OFF: OptionSpec = { words: ON_OFF };
+const INDEX_ON_OFF: OptionSpec = { words: ON_OFF, number: true };
+const INDEX_ON_OFF_ONLY: OptionSpec = { words: ON_OFF };
 const INDEX_OPTIONS: Readonly<Record<string, OptionSpec>> = {
   pad_index: INDEX_ON_OFF,
   sort_in_tempdb: INDEX_ON_OFF,
-  ignore_dup_key: INDEX_ON_OFF,
+  ignore_dup_key: INDEX_ON_OFF_ONLY,
   statistics_norecompute: INDEX_ON_OFF,
   statistics_incremental: INDEX_ON_OFF,
   drop_existing: INDEX_ON_OFF,
-  resumable: INDEX_ON_OFF,
+  resumable: INDEX_ON_OFF_ONLY,
   allow_row_locks: INDEX_ON_OFF,
   allow_page_locks: INDEX_ON_OFF,
   optimize_for_sequential_key: INDEX_ON_OFF,
@@ -743,12 +747,12 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
     return value;
   };
 
-  /** An unknown index option's value: ON, OFF or an unsigned number (with MINUTES); the servers check the name (155). */
+  /** An unknown index option's value: ON, OFF or a number (with MINUTES); the servers check the name (155). */
   const unknownIndexValue = (ctx: Ctx): OptionValue => {
     const tok = ctx.peek();
     if (isWord(tok, "on", "off")) return { word: rawName(ctx.next()!) };
-    if (tok?.type !== "number") return expected(ctx, "ON, OFF or a number");
-    const number = plainNumber(ctx, "a number", { minus: false });
+    if (tok?.type !== "number" && !isOp(tok, "-")) return expected(ctx, "ON, OFF or a number");
+    const number = plainNumber(ctx, "a number");
     if (isWord(ctx.peek(), "minutes", "minute")) return { number, unit: rawName(ctx.next()!) };
     return { number };
   };

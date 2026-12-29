@@ -45874,6 +45874,232 @@
     ]
   },
   {
+    "source": "CREATE INDEX i ON t (a) WITH (PAD_INDEX = 1)",
+    "ast": [
+      {
+        "kind": "createIndex",
+        "name": "i",
+        "table": [
+          "t"
+        ],
+        "columns": [
+          {
+            "name": "a"
+          }
+        ],
+        "options": [
+          {
+            "kind": "option",
+            "name": "PAD_INDEX",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 30
+              },
+              "end": {
+                "row": 1,
+                "col": 43
+              }
+            },
+            "value": {
+              "number": "1"
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 44
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE INDEX i ON t (a) WITH (SORT_IN_TEMPDB = -1)",
+    "ast": [
+      {
+        "kind": "createIndex",
+        "name": "i",
+        "table": [
+          "t"
+        ],
+        "columns": [
+          {
+            "name": "a"
+          }
+        ],
+        "options": [
+          {
+            "kind": "option",
+            "name": "SORT_IN_TEMPDB",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 30
+              },
+              "end": {
+                "row": 1,
+                "col": 49
+              }
+            },
+            "value": {
+              "number": "-1"
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 50
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a int PRIMARY KEY WITH (ALLOW_PAGE_LOCKS = 0))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "type": {
+              "kind": "dataType",
+              "name": [
+                "int"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [
+              {
+                "kind": "primaryKey",
+                "options": [
+                  {
+                    "kind": "option",
+                    "name": "ALLOW_PAGE_LOCKS",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 40
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 60
+                      }
+                    },
+                    "value": {
+                      "number": "0"
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 22
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 61
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 61
+              }
+            }
+          }
+        ],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 62
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE INDEX i ON t (a) WITH (FOO = -1)",
+    "ast": [
+      {
+        "kind": "createIndex",
+        "name": "i",
+        "table": [
+          "t"
+        ],
+        "columns": [
+          {
+            "name": "a"
+          }
+        ],
+        "options": [
+          {
+            "kind": "option",
+            "name": "FOO",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 30
+              },
+              "end": {
+                "row": 1,
+                "col": 38
+              }
+            },
+            "value": {
+              "number": "-1"
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 39
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "CREATE INDEX ix ON t (a)",
     "ast": [
       {

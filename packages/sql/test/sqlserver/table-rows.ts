@@ -1209,6 +1209,24 @@ export const TABLE_ROWS: (StmtRow | SqlRow)[] = [
     },
   ),
 
+  // --- review round 8: numbers for ON/OFF index options ---
+  check("CREATE INDEX i ON t (a) WITH (PAD_INDEX = 1)", "options: PAD_INDEX = 1 (153)", { errors: [153] }),
+  check("CREATE INDEX i ON t (a) WITH (SORT_IN_TEMPDB = -1)", "options: SORT_IN_TEMPDB = -1 (153)", { errors: [153] }),
+  check(
+    "CREATE TABLE t (a int PRIMARY KEY WITH (ALLOW_PAGE_LOCKS = 0))",
+    "options: a key's ALLOW_PAGE_LOCKS = 0 (153)",
+    {
+      errors: [153],
+    },
+  ),
+  no("CREATE INDEX i ON t (a) WITH (IGNORE_DUP_KEY = 1)", "options: IGNORE_DUP_KEY takes ON or OFF only", {
+    errors: [102],
+  }),
+  no("CREATE INDEX i ON t (a) WITH (ONLINE = 1)", "options: ONLINE takes ON or OFF only", { errors: [102] }),
+  check("CREATE INDEX i ON t (a) WITH (FOO = -1)", "options: an unknown index option with a signed number (155)", {
+    errors: [155, 153],
+  }),
+
   // --- CREATE INDEX ---
   ok("CREATE INDEX ix ON t (a)", "create index: a plain index", { setup: T }),
   ok(

@@ -504,6 +504,12 @@ describe("index option values, and names with an empty leading part", () => {
     expect(message("CREATE INDEX i ON t (a) WITH (FILLFACTOR = ON)")).toMatch(/Expected/);
     // oracle: options: an unknown index option with a word
     expect(message("CREATE INDEX i ON t (a) WITH (FOO = BAR)")).toMatch(/Expected ON, OFF or a number/);
+    // oracle: check: options: PAD_INDEX = 1 (153)
+    expect(one("CREATE INDEX i ON t (a) WITH (PAD_INDEX = 1)").options).toMatchObject([{ value: { number: "1" } }]);
+    // oracle: options: IGNORE_DUP_KEY takes ON or OFF only
+    expect(message("CREATE INDEX i ON t (a) WITH (IGNORE_DUP_KEY = 1)")).toMatch(/Expected ON, OFF/);
+    // oracle: check: options: an unknown index option with a signed number (155)
+    expect(one("CREATE INDEX i ON t (a) WITH (FOO = -1)").options).toMatchObject([{ value: { number: "-1" } }]);
     // oracle: check: options: an unknown index option with ON (155)
     expect(one("CREATE INDEX i ON t (a) WITH (FOO = ON)").options).toMatchObject([
       { name: "FOO", value: { word: "ON" } },
