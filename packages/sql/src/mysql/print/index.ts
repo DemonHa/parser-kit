@@ -40,7 +40,7 @@ export interface MysqlPrintOptions {
   /** Spaces per indent level, or the indent string. Default 2. */
   indent?: number | string;
   /**
-   * Which statements `statements` ends with `;`: every one (`"always"`, the
+   * Which statements `stringify` (and the printer's `statements`) ends with `;`: every one (`"always"`, the
    * default), all but the last (`"between"`), or none (`"never"`).
    */
   semicolons?: "always" | "between" | "never";

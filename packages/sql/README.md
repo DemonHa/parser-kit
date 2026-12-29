@@ -49,7 +49,7 @@ const ast = postgres.parse("SELECT id, count(DISTINCT tag) FROM posts WHERE crea
 // → Stmt[]: one node per statement, statements and expressions carrying a { start, end } span
 ```
 
-The root is a list of statements. `;` separates them, and the last one may leave it out. Empty statements (`;;`, a leading `;`, input that is only comments) produce no node, and `SELECT 1 SELECT 2` is still an error. Unquoted identifiers fold ASCII letters to lower case, as PostgreSQL does, and quoted ones keep their case. Keywords PostgreSQL treats as unreserved (`type`, `role`, `comment`, `data`, `rows`, …) stay usable as names. Comments (`--` and nested `/* */`) are allowed anywhere whitespace is, and they are not kept in the AST. The node types (`Stmt`, `Query`, `Expr`, `ScriptItem`, …) are exported unqualified from `@parser-kit/sql/postgres`, and from the root as the `Postgres` namespace (`Postgres.Stmt`), since every dialect will have its own `Stmt`. `PostgresDialect`, `PostgresParser` (the [parse-only](#bundles-that-only-parse) object's type), `PostgresTokenType` (the token type), `Diagnosis` and `NotPrintableError` come from both; the printer's option and input types from the subpath only. The methods don't use `this`, so `const { parse, stringify } = postgres` and `sources.map(postgres.parse)` work.
+The root is a list of statements. `;` separates them, and the last one may leave it out. Empty statements (`;;`, a leading `;`, input that is only comments) produce no node, and `SELECT 1 SELECT 2` is still an error. Unquoted identifiers fold ASCII letters to lower case, as PostgreSQL does, and quoted ones keep their case. Keywords PostgreSQL treats as unreserved (`type`, `role`, `comment`, `data`, `rows`, …) stay usable as names. Comments (`--` and nested `/* */`) are allowed anywhere whitespace is, and they are not kept in the AST. The node types (`Stmt`, `Query`, `Expr`, `ScriptItem`, …) are exported unqualified from `@parser-kit/sql/postgres`, and from the root as the `Postgres` namespace (`Postgres.Stmt`); the root carries PostgreSQL alone, and other dialects' types are on their own subpaths. `PostgresDialect`, `PostgresParser` (the [parse-only](#bundles-that-only-parse) object's type), `PostgresTokenType` (the token type), `Diagnosis` and `NotPrintableError` come from both; the printer's option and input types from the subpath only. The methods don't use `this`, so `const { parse, stringify } = postgres` and `sources.map(postgres.parse)` work.
 
 `parse` throws a `ParseError` (exported by `@parser-kit/core`) at the first problem:
 
@@ -763,13 +763,13 @@ Breaks since the first npm release are listed first, under the version that make
 
 ## MySQL coverage
 
-### What's supported
+### MySQL: what's supported
 
 MySQL 8.4, and what 8.0 accepts, in every sql_mode that changes parsing: queries (WITH, set operations, window functions, JSON_TABLE, LATERAL, locking, INTO, index hints, partitions), INSERT / REPLACE (VALUES, SET, a query, ON DUPLICATE KEY UPDATE, the row alias), UPDATE and DELETE (multi-table too), LOAD DATA / XML, CALL, DO; CREATE TABLE (every column attribute, generated columns, keys with prefix lengths, foreign keys, CHECK, table options, partitioning, LIKE, AS query) and CREATE INDEX; ALTER TABLE in full, DROP, TRUNCATE, RENAME; databases, views, triggers (their bodies kept as written); users, roles, GRANT and REVOKE; and the session statements (SET in all its forms, USE, LOCK / UNLOCK, transactions, XA, PREPARE / EXECUTE, SHOW, EXPLAIN / DESCRIBE).
 
 It is held to the servers themselves: every statement in its corpus (about 23,000 rows, keyword sweeps included) is sent to MySQL 8.4 and 8.0 (`pnpm oracle:mysql`), and the parser accepts a text exactly when either server's grammar does. The printer is held to them too: printed expressions evaluate alike, printed statements digest alike, and printed DDL, queries and DML create, return and change the same things.
 
-### Compared with node-sql-parser
+### MySQL compared with node-sql-parser
 
 `test/mysql-coverage.ts` is a battery of 195 statements in the forms schema import meets: ORM queries and migrations, mysqldump output, reporting and hand-written SQL. @parser-kit/sql accepts all 195; node-sql-parser 5.1.0 in its MySQL mode accepts 124. Every statement node-sql-parser accepts, @parser-kit/sql accepts too. "Accepts" only means "parses without throwing".
 
@@ -777,7 +777,7 @@ It is held to the servers themselves: every statement in its corpus (about 23,00
 
 `test/mysql/dumps/` holds dumps of three scripted schemas (tables, triggers, routines and events), each made by MySQL 8.4's and 8.0's own mysqldump with `--routines --triggers --events`. Every statement but the stored procedures, functions and events (see below) parses, prints and parses back to the same tree; the dumps without routines or events parse whole through `parseScript` and keep their text through `format`.
 
-### Not yet supported
+### MySQL: not yet supported
 
 - **Stored programs:** CREATE PROCEDURE, CREATE FUNCTION (a stored function), CREATE EVENT and compound statements. A trigger's `BEGIN … END` body is read, but kept as written (`{ kind: "rawBody", text }`), not as a tree. A dump made with `--routines` or `--events` that holds any of these throws in `parseScript` and `format`; `diagnoseScript` reports each one and reads the rest of the dump.
 - **Long-tail DDL:** CREATE / ALTER TABLESPACE, LOGFILE GROUP, SERVER, ALTER INSTANCE, CREATE / ALTER RESOURCE GROUP and CREATE SPATIAL REFERENCE SYSTEM (their DROP forms parse).
@@ -832,7 +832,7 @@ The bulk `INSERT` is the closest workload. Nearly all of that input is literals 
 | accounts | 5,923–10,387 | 3,249–4,988 | 1.8–2.1× faster |
 | mysqldump statements | 232 | 156 | 1.5× faster |
 | stringify (compact) vs sqlify | 1,201–1,464 | 1,091–1,858 | 1.3× slower to 1.1× faster |
-| stringify (width 80) vs sqlify | 810–1,293 | 1,091–1,858 | 1.4–1.5× slower |
+| stringify (width 80) vs sqlify | 810–1,293 | 1,091–1,858 | 1.3–1.4× slower |
 
 Printing is about level with `sqlify`, which writes one line from its own AST, while `stringify` lays out a document for the width and backticks and checks every name.
 
