@@ -72,13 +72,14 @@ verify packages/core parser-kit-core "" build/esm/print/index.js build/cjs/print
 verify packages/sql parser-kit-sql "" build/esm/postgres/index.js build/cjs/postgres/index.js \
   build/esm/postgres/index.d.ts build/cjs/postgres/index.d.ts build/esm/postgres/parser.js \
   build/cjs/postgres/parser.js build/esm/postgres/parser.d.ts build/cjs/postgres/parser.d.ts
-# Each dialect below is built but not shipped until it is complete: `files` in
-# packages/sql/package.json leaves out src/<dialect> and build/*/<dialect>.
-# Checked here, right after the sql tarball is listed (each `verify` call
-# rewrites the list). A dialect's ship PR removes it from this list.
-for dialect in mysql sqlite; do
-  if grep -E "^package/(src|build/[^/]+)/$dialect/" "$WORK/entries.txt"; then
-    echo "::error::packages/sql: the unshipped $dialect dialect leaked into the tarball"
+# Each dialect is built but not shipped until it is complete: `files` in
+# packages/sql/package.json leaves out src/<dialect> and build/*/<dialect>, one
+# pair of lines per dialect. Checked here for every unshipped dialect, right
+# after the sql tarball is listed (each `verify` call rewrites the list). A ship
+# PR removes its dialect from this list.
+for d in mysql sqlite sqlserver; do
+  if grep -E "^package/(src|build/[^/]+)/$d/" "$WORK/entries.txt"; then
+    echo "::error::packages/sql: the unshipped $d dialect leaked into the tarball"
     exit 1
   fi
 done

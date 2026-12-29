@@ -21,9 +21,12 @@ internals and grammar-authoring gotchas.
   exported from here; `NotPrintableError` is defined here but public only
   through each dialect's `index.ts`. `lexer/comments.ts` sets parse-lexer
   comments aside and collects their spans for `format` (one sink for every
-  dialect: a collection is synchronous and nests); `lexer/quoted.ts` reads a
-  quoted body (doubled quotes, an optional continuation, croaking on a missing
-  close). `print/flat.ts` is the one-line layout fast path, `print/docs.ts` the
+  dialect: a collection is synchronous and nests) and holds `skipBlockComment`,
+  the nested `/* … */` body skipper PostgreSQL's lexer uses (each dialect
+  keeps its own comment reader around it, with its token type and unterminated
+  message, because a shared reader or a module of its own grew PostgreSQL's
+  parse-only entry); `lexer/quoted.ts` reads a quoted body (doubled quotes, an
+  optional continuation, croaking on a missing close). `print/flat.ts` is the one-line layout fast path, `print/docs.ts` the
   doc helpers (`commaList`, `parens`, `parenList`, `clause`, `words`,
   `firstText`, `lastText`, `firstChar`, `mayOpenWithParen`),
   `print/errors.ts` `NotPrintableError`, `print/registry.ts` the statement
@@ -174,6 +177,37 @@ internals and grammar-authoring gotchas.
   `SQLITE_ENGINE=1`: the engine refuses a case's token exactly when the lexer
   does, with the same message and offset (UTF-8 bytes). It is temporary: L2's
   oracle replaces it and deletes it.
+- `src/sqlserver/` — the SQL Server dialect (2022, plus what 2019 accepts),
+  unexported until it ships: only the lexer so far.
+  - `lexer.ts` reads SQL Server's tokens for each QUOTED_IDENTIFIER setting
+    (ON: `"x"` is a name; OFF: a string), following what SQL Server 2019 and
+    2022 answered in the dialect plan's spike where that differs from the docs
+    or ScriptDom: `[…]` names, `'…'` and `N'…'` (an uppercase `N` touching the
+    quote), line continuations (backslash and a line break) removed inside
+    quoted forms, money after any of 34 currency symbols (`$` alone is money
+    0), `0x…` binary (`0x` alone included), nested block comments (the shared
+    `skipBlockComment` in a reader of its own), `@` variables, `@@` system
+    functions, `#temp` names and `$` words (`$action`). Overlong names (128;
+    116 for a bare `#temp` name) and empty quoted names croak where they stand.
+    The parse lexers fold bare names and `$` words' ASCII letters, and
+    `rawName(token)` gives them back as written. The script lexers also read
+    `GO [count]` lines as `go` tokens: `GO` first on its line (so no definition
+    treats `comment` as trivia: the `GO` reader checks that no token, comment
+    included, ends on its row before it) with only blanks and a `--` comment after it. sqlcmd's own
+    rules (its client errors, and its non-nesting comment scan for `GO`) are
+    the script splitter's, not the lexer's.
+  - `modes.ts` maps the mode list (`QUOTED_IDENTIFIER_OFF`, the one SET option
+    that changes parsing) to the lexer flags; `tokens.ts` holds the currency
+    symbols, operators and `$` words; `server-lists.ts` the 179 reserved
+    words, written by hand from the docs' list minus the six both servers take
+    as names, until the oracle generates it.
+
+  `test/sqlserver/` holds its tests: `lexer.test.ts`, `lexer-cases.ts` and
+  `lexer-reference.test.ts` (the lexer on the published core 0.3.1, for each
+  setting, with and without `GO` lines). A test marked `// T0b: <fact>` states
+  what the servers answered in the plan's spike, until the oracle's row
+  replaces it with `// oracle:`; `// server-check` marks a form stated without
+  a server answer.
 - `src/postgres/` — the PostgreSQL dialect: `lexer.ts` (tokens, folding,
   strings, psql script lexers), `grammar.ts` (AST types, reserved words, the
   Pratt table, one rule per statement, the two root grammars), `ast.ts` (the
@@ -259,10 +293,10 @@ internals and grammar-authoring gotchas.
 
 Only `build/`, `src/` and the changelog are published (`files` in `package.json`), plus the files npm always adds; CI's Package
 job (`../../scripts/verify-packages.sh`) fails if tests, benches, goldens or
-fixtures reach the tarball. Each unshipped
-dialect's `src/<dialect>` and `build/*/<dialect>` (MySQL's and SQLite's so
-far) are left out of `files` until that dialect ships, and the same job fails
-if any of them reaches the tarball (the dialect list in `verify-packages.sh`).
+fixtures reach the tarball. Each unshipped dialect's `src/<dialect>` and
+`build/*/<dialect>` (MySQL's, SQLite's and SQL Server's so far) are left out
+of `files` until that dialect ships, and the same job fails if any of them
+reaches the tarball (one list of unshipped dialects there).
 
 ## Rules
 
@@ -274,8 +308,8 @@ if any of them reaches the tarball (the dialect list in `verify-packages.sh`).
   the root grammars) stays internal: export it from the dialect's `index.ts`
   only on purpose. A new dialect gets its own directory, a subpath in
   `package.json` `exports` and `typesVersions`, and a check in
-  `scripts/verify-packages.sh`. MySQL's directory exists before its subpath,
-  which is added when the dialect ships.
+  `scripts/verify-packages.sh`. MySQL's and SQL Server's directories exist
+  before their subpaths, which are added when each dialect ships.
 - **New AST fields are optional and left out when absent**, so trees for input
   that doesn't use the construct stay byte-identical (see the README's AST
   conventions).
