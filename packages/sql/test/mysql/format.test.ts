@@ -132,7 +132,7 @@ describe("mysql format's placement", () => {
     );
   });
 
-  it("drops the text \\c clears, and the rest of a DELIMITER line", () => {
+  it("drops the text \\c clears, and keeps the rest of a DELIMITER line", () => {
     expect(format("SELEC 1\\c\nDO 2;\nDELIMITER // -- after\nDO 3//\n")).toBe(
       "\\c\nDO 2;\nDELIMITER // -- after\nDO 3//\n",
     );
@@ -173,6 +173,13 @@ describe("mysql format's versioned comments", () => {
     const text =
       "DELIMITER ;;\nCREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW /*!50000 BEGIN */ /* kept */ SET @a = 1; END;;\nDELIMITER ;\n";
     expect(format(text)).toBe(text);
+  });
+
+  it("leaves statements as written once when one wrapper above 8.0.0 covers several", () => {
+    const text = "DELIMITER //\n/*!80016 DO 1; DO 2 */ //\nDELIMITER ;\n";
+    const out = format(text);
+    expect(out).toBe(text);
+    expect(format(out)).toBe(out);
   });
 
   it("keeps an empty wrapper as a comment", () => {

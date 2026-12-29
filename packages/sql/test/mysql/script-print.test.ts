@@ -76,6 +76,12 @@ describe("mysql stringifyScript", () => {
     );
   });
 
+  it("prints quit and exit, which share \\q, by name", () => {
+    const { stringifyScript } = createMysqlPrinter();
+    const items = createMysqlScript().parseScript("quit\nexit\nDO 1;\n");
+    expect(strip(createMysqlScript().parseScript(stringifyScript(items)))).toEqual(strip(items));
+  });
+
   it("prints a statement the client would run as its own command as it is", () => {
     // `parse` reads `USE db` as a statement; the client runs it as its `use` command, whatever the delimiter.
     const { stringifyScript } = createMysqlPrinter();

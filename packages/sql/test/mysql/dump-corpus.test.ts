@@ -70,6 +70,17 @@ describe("mysqldump corpus", () => {
     expect(Object.keys(MYSQLDUMP_EXPECTATIONS).sort()).toEqual([...DUMP_FILES].sort());
   });
 
+  it("has 8.4 and 8.0 dumps that differ only in the header's two version lines", () => {
+    for (const schema of new Set(DUMP_FILES.map((file) => file.replace(/-8[04]\.sql$/, "")))) {
+      const [v84, v80] = ["84", "80"].map((v) =>
+        measured.find((m) => m.file === `${schema}-${v}.sql`)!.text.split("\n"),
+      );
+      expect(v84!.length, schema).toBe(v80!.length);
+      const differing = v84!.flatMap((line, i) => (line === v80![i] ? [] : [i + 1]));
+      expect(differing, schema).toEqual([1, 5]);
+    }
+  });
+
   for (const { file, text, rows } of measured) {
     describe(file, () => {
       const expected = MYSQLDUMP_EXPECTATIONS[file] ?? [];

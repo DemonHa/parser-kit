@@ -67,8 +67,10 @@ internals and grammar-authoring gotchas.
     they parse it, so `sourceOfTokens` gives a run of tokens back as written
     (spacing and comments kept; a gap that crosses a versioned comment's
     marker, entering or leaving one or a nested `/*!`, becomes one space:
-    `crossesMarker`), which a trigger's body keeps. Nothing is recorded per
-    token and the input stream isn't wrapped, so parsing costs what it did.
+    `crossesMarker`), which a trigger's body keeps (in a script, the script's
+    text). Nothing is recorded per token and the input stream isn't wrapped;
+    the token stream is wrapped only while a script segment is parsed (the
+    position shift, `script.ts`), so `parse` costs what it did.
   - `modes.ts` maps sql_mode names to the five that change parsing (ANSI_QUOTES,
     NO_BACKSLASH_ESCAPES, PIPES_AS_CONCAT, HIGH_NOT_PRECEDENCE, IGNORE_SPACE:
     without it, a space-sensitive builtin followed by a space before `(` is a

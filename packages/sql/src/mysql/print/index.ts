@@ -129,7 +129,6 @@ const bareCallName = (name: string): boolean => {
 };
 
 const buildPrinter = (modes: readonly MysqlMode[]): MysqlPrinter => {
-  const noBackslashEscapes = modes.includes("NO_BACKSLASH_ESCAPES");
   const pipes = modes.includes("PIPES_AS_CONCAT");
   const highNot = modes.includes("HIGH_NOT_PRECEDENCE");
   const noBackslash = modes.includes("NO_BACKSLASH_ESCAPES");
@@ -511,8 +510,8 @@ const buildPrinter = (modes: readonly MysqlMode[]): MysqlPrinter => {
   return {
     expr: (e, options) => layoutFor(options)(print(e)),
     stmt,
-    stringifyScript: scriptPrinter(stmt, noBackslashEscapes),
-    format: (text, options) => formatScript(modes, stmt, noBackslashEscapes, text, options),
+    stringifyScript: scriptPrinter(stmt, noBackslash),
+    format: (text, options) => formatScript(modes, stmt, noBackslash, text, options),
     statements: (list, options) => {
       const layout = layoutFor(options);
       const semicolons = options?.semicolons ?? "always";

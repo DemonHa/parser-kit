@@ -33,8 +33,9 @@
 //
 // Comments are copied verbatim (each line break in a block comment written as
 // an LF, a line comment without a trailing CR). One blank line is kept where
-// the source had at least one between two units. Text a `\c` drops, and the
-// rest of a DELIMITER line after its argument, are no comments: they go.
+// the source had at least one between two units. Text a `\c` drops is no
+// comment: it goes. The rest of a DELIMITER line after its argument is the
+// command's text (`args`), and is kept with it.
 
 import { collectComments } from "../../shared/lexer/comments";
 import { createMysqlScript, type ScriptItem } from "../script";
@@ -183,8 +184,15 @@ export const formatScript = <O>(
   // What each statement prints: plain, inside its whole wrapper, or as written; and the comments it uses up.
   const used = new Set<Comment>();
   const shape = new Map<Entry, { from: number; to: number; text?: string; wrapper?: Wrapper }>();
+  // Statements a statement left as written takes in (one wrapper over several): they print within it.
+  const absorbed = new Set<Entry>();
+  let coveredTo = -1;
   entries.forEach((entry, i) => {
     if (entry.kind !== "statement") return;
+    if (entry.start < coveredTo) {
+      absorbed.add(entry);
+      return;
+    }
     const touching = wrappers.filter((w) => w.open.start < entry.end && w.close.end > entry.start);
     // A trigger's body prints as written, comments included; its text joins a gap that crosses a marker
     // into one space, so a body with a marker inside it leaves its statement as written.
@@ -223,7 +231,16 @@ export const formatScript = <O>(
         shape.set(entry, { from: entry.start, to: entry.end });
       } else {
         const from = Math.min(entry.start, ...touching.map((w) => w.open.start));
-        const to = Math.max(entry.end, ...touching.map((w) => w.close.end));
+        let to = Math.max(entry.end, ...touching.map((w) => w.close.end));
+        // The range may cover later statements of the query: it takes them in, and ends as the last does.
+        for (const later of entries.slice(i + 1)) {
+          if (later.kind !== "statement" || later.start >= to) break;
+          const theirs = wrappers.filter((w) => w.open.start < later.end && w.close.end > later.start);
+          to = Math.max(to, later.end, ...theirs.map((w) => w.close.end));
+          entry.after = later.after;
+          entry.go = later.go;
+        }
+        coveredTo = to;
         for (const c of comments) if (c.start >= from && c.start < to) used.add(c);
         shape.set(entry, { from, to, text: text.slice(from, to) });
       }
@@ -262,6 +279,7 @@ export const formatScript = <O>(
     }
   };
   for (const entry of entries) {
+    if (absorbed.has(entry)) continue;
     if (entry.kind === "command") {
       between(entry.start);
       units.push({ text: entry.text, row: rowOf(entry.start), endRow: rowOf(entry.end) });

@@ -19,7 +19,9 @@ import type { Stmt } from "../tables";
 export const printCommand = (item: ClientCommand): string => {
   if (item.command === "delimiter") return `DELIMITER ${item.args}`;
   const letter = CLIENT_COMMANDS.find((c) => c.name === item.command)?.letter ?? "";
-  const head = letter === "" ? item.command : `\\${letter}`;
+  // The letter reads back as the first command that has it (`\q` is `exit`, never `quit`).
+  const byLetter = CLIENT_COMMANDS.find((c) => c.letter === letter);
+  const head = letter === "" || byLetter?.name !== item.command ? item.command : `\\${letter}`;
   return item.args === "" ? head : `${head} ${item.args}`;
 };
 
@@ -42,11 +44,13 @@ const wholeUnder = (text: string, delimiter: string, noBackslashEscapes: boolean
 };
 
 /**
- * A printed statement as script lines, ended by `delimiter`; wrapped in `DELIMITER` lines when the client
- * wouldn't send it whole under `delimiter` (the text and its delimiter are the last line but one, then).
+ * A printed statement as script lines, ended by `delimiter` (after a space where the two would run together,
+ * as `*\/` and `//` do); wrapped in `DELIMITER` lines when the client wouldn't send it whole under
+ * `delimiter` either way (the text and its delimiter are the last line but one, then).
  */
 export const endStatement = (text: string, delimiter: string, noBackslashEscapes: boolean): string[] => {
   if (wholeUnder(text, delimiter, noBackslashEscapes)) return [`${text}${delimiter}`];
+  if (wholeUnder(`${text} `, delimiter, noBackslashEscapes)) return [`${text} ${delimiter}`];
   const other = [";;", "//", "$$"].find((d) => wholeUnder(text, d, noBackslashEscapes));
   return other === undefined
     ? [`${text}${delimiter}`]
