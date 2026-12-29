@@ -376,8 +376,9 @@ internals and grammar-authoring gotchas.
     gives the token before; `tokens.ts`'s `windowKeyword` decides, `nameLike`
     is what `getToken` counts as a name (the `window` position's complement),
     and every reader that takes a bare word as a name, in `grammar.ts`,
-    `tables.ts` and `select.ts`, calls `nameAt` (a test holds the files to it:
-    no `isNameIn(` there). **Checks mirrored**, each overriding, with SQLite's
+    `tables.ts`, `select.ts` and `session.ts`, calls `nameAt` (a test holds the
+    files to it: no `isNameIn(` there; `savepoint window x as` fails at
+    `window` as SQLite does). **Checks mirrored**, each overriding, with SQLite's
     timing: the compound clause order (`parserDoubleLinkSelect`, once the whole
     query is reduced, naming the last offender and the operator after it,
     ORDER BY over LIMIT), an unknown join type (`sqlite3JoinType`, once the
