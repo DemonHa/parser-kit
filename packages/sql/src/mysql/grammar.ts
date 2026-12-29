@@ -32,6 +32,7 @@ import {
   repeat,
   type Span,
 } from "@parser-kit/core";
+import { dmlRules } from "./dml";
 import { createMysqlLexer, followsComment, type MysqlTokenType, rawName } from "./lexer";
 import { lexFlags, type MysqlMode, modeKey, parsingModes } from "./modes";
 import { continuesQuery, type Over, type Query, type QueryRules, queryRules, startsQuery } from "./select";
@@ -417,6 +418,32 @@ export const SPACE_SENSITIVE: ReadonlySet<string> = new Set([
   "var_samp",
   "variance",
 ]);
+
+/**
+ * The space-sensitive builtins MySQL's lexer reads as a function token, never a name, when `(`
+ * touches them (or follows whitespace alone under IGNORE_SPACE): `CALL count()` and `INSERT INTO
+ * now(a) …` are syntax errors. Probed for every SPACE_SENSITIVE word on both servers: the rest
+ * (ADDDATE, SUBDATE, SESSION_USER, SYSTEM_USER, ST_COLLECT) are names there too.
+ */
+export const FUNCTION_SYMBOLS: ReadonlySet<string> = new Set(
+  [...SPACE_SENSITIVE].filter((w) => !["adddate", "subdate", "session_user", "system_user", "st_collect"].includes(w)),
+);
+
+/** The words a statement starts with (or `(`, a parenthesised query). */
+const STATEMENT_WORDS = [
+  "select",
+  "with",
+  "table",
+  "values",
+  "create",
+  "insert",
+  "replace",
+  "update",
+  "delete",
+  "load",
+  "do",
+  "call",
+];
 
 /** Words the expression grammar dispatches on before `(` to a node other than a plain call. */
 export const CALL_FORMS: ReadonlySet<string> = new Set([
@@ -1709,20 +1736,56 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
     spacedCall,
     highNot,
     query: queries.query,
-    rootQuery: queries.rootQuery,
+  });
+  const dml = dmlRules({
+    readExpr: climb,
+    literal,
+    queries,
+    functionSymbol: (name, next) =>
+      FUNCTION_SYMBOLS.has(name.value) && name.type === "ident" && isPunc(next, "(") && !spacedCall(name, next),
+  });
+  const rootQuery = queries.rootQuery;
+
+  // One statement, dispatched on its first word.
+  const oneStatement = makeRule<Stmt, MysqlTokenType>({
+    parse: (ctx) => {
+      const start = ctx.position();
+      const tok = ctx.peek();
+      if (isWord(tok, "with")) {
+        const withClause = queries.readWith(ctx);
+        const next = ctx.peek();
+        if (isWord(next, "update", "delete")) return dml.afterWith(ctx, start, withClause);
+        if (!isWord(next, "select") && !startsQuery(next, ctx.peekAhead(1)) && !isPunc(next, "(")) {
+          return expected(ctx, "a query (SELECT, TABLE, VALUES or a parenthesised query), UPDATE or DELETE");
+        }
+        return queries.rootQueryAfterWith(ctx, start, withClause);
+      }
+      if (startsQuery(tok, ctx.peekAhead(1)) || isPunc(tok, "(")) return rootQuery(ctx);
+      if (isWord(tok, "create")) {
+        ctx.next();
+        return tables.create(ctx, start);
+      }
+      if (dml.starts(ctx)) return dml.statement(ctx);
+      return expected(ctx, "a statement");
+    },
+    first: () => [
+      ...STATEMENT_WORDS.map((value) => ({ type: "ident" as const, value })),
+      { type: "punc" as const, value: "(" },
+    ],
+    expected: () => "a statement",
   });
 
   const statement = defineGrammar<MysqlTokenType, Rule<Stmt, MysqlTokenType>>({
     lexer: lexers.parseLexer,
     root: makeRule<Stmt, MysqlTokenType>({
       parse: (ctx) => {
-        const value = tables.statement.parse(ctx);
+        const value = oneStatement.parse(ctx);
         eatPunc(ctx, ";");
         if (!ctx.eof()) return expected(ctx, "the end of the statement");
         return value;
       },
-      first: () => tables.statement.first(),
-      expected: (labels) => tables.statement.expected(labels),
+      first: () => oneStatement.first(),
+      expected: (labels) => oneStatement.expected(labels),
     }),
     errorReporting: { propagateLexerErrors: true },
     strictDelimited: true,
@@ -1734,11 +1797,11 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
   const oneOrEmpty = custom<Stmt | null, MysqlTokenType>(
     (ctx) => {
       if (eatPunc(ctx, ";")) return null;
-      const value = tables.statement.parse(ctx);
+      const value = oneStatement.parse(ctx);
       if (!ctx.eof()) expectPunc(ctx, ";");
       return value;
     },
-    { expected: "a statement", first: [...tables.statement.first(), { type: "punc", value: ";" }] },
+    { expected: "a statement", first: [...oneStatement.first(), { type: "punc", value: ";" }] },
   );
   const list = repeat(oneOrEmpty);
   const statements = defineGrammar<MysqlTokenType, Rule<Stmt[], MysqlTokenType>>({

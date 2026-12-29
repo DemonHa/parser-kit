@@ -286,13 +286,13 @@
     "ast": null
   },
   {
-    "source": "INSERT INTO t VALUES (1)",
+    "source": "INSERT INTO t VALUES (1) AS n ()",
     "errors": [
       {
-        "message": "Expected a statement but found \"insert\" (1:0)",
+        "message": "Expected a column name but found \")\" (1:31)",
         "end": {
           "row": 1,
-          "col": 6
+          "col": 32
         }
       }
     ],
@@ -951,7 +951,7 @@
     "source": "VALUES (1)",
     "errors": [
       {
-        "message": "Expected a statement (a query, CREATE TABLE or CREATE INDEX) but found \"values\" (1:0)",
+        "message": "Expected a statement but found \"values\" (1:0)",
         "end": {
           "row": 1,
           "col": 6
@@ -968,6 +968,422 @@
         "end": {
           "row": 1,
           "col": 14
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "INSERT IGNORE LOW_PRIORITY INTO t VALUES (1)",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"low_priority\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "INSERT INTO t AS x VALUES (1)",
+    "errors": [
+      {
+        "message": "Expected VALUES, SET or a query but found \"as\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "INSERT INTO t (a) SET a = 1",
+    "errors": [
+      {
+        "message": "Expected VALUES or a query but found \"set\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "INSERT INTO t",
+    "errors": [
+      {
+        "message": "Expected VALUES, SET or a query but found end of input (1:13)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "INSERT INTO t VALUES (1) n",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"n\" (1:25)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "INSERT INTO t VALUES ROW(1) AS n ON DUPLICATE KEY UPDATE a = 1",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"as\" (1:28)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "INSERT INTO t SELECT 1 FROM DUAL INTO @x",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"into\" (1:33)",
+        "end": {
+          "row": 1,
+          "col": 37
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "INSERT INTO t VALUES (1) ON DUPLICATE KEY UPDATE (a) = 1",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"(\" (1:49)",
+        "end": {
+          "row": 1,
+          "col": 50
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "INSERT INTO count(a) VALUES (1)",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"count\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "INSERT INTO t VALUES (1) AS max(x)",
+    "errors": [
+      {
+        "message": "Expected a row alias but found \"max\" (1:28)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "INSERT INTO t SELECT * FROM t JOIN u ON DUPLICATE KEY UPDATE b = 1",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"key\" (1:50)",
+        "end": {
+          "row": 1,
+          "col": 53
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "REPLACE INTO t VALUES (1) ON DUPLICATE KEY UPDATE a = 1",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"on\" (1:26)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "UPDATE t SET (a, b) = (1, 2)",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"(\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "UPDATE t SET a = 1 LIMIT 1, 2",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \",\" (1:26)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "UPDATE DUAL SET a = 1",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"dual\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "UPDATE t SET a = 1 FROM u",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"from\" (1:19)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "DELETE FROM t PARTITION (p) AS x",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"as\" (1:28)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "DELETE FROM t USE INDEX (i)",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"use\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "DELETE t FROM t ORDER BY a",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"order\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "DELETE t AS x FROM t",
+    "errors": [
+      {
+        "message": "Expected FROM but found \"as\" (1:9)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "DELETE quick.* FROM quick",
+    "errors": [
+      {
+        "message": "Expected a table name but found \".\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "DELETE a.b.c FROM t",
+    "errors": [
+      {
+        "message": "Expected \"*\" but found \"c\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "LOAD DATA LOCAL FROM S3 'f' INTO TABLE t",
+    "errors": [
+      {
+        "message": "Expected INFILE but found \"from\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "LOAD DATA INFILE 'f' INTO t",
+    "errors": [
+      {
+        "message": "Expected TABLE but found \"t\" (1:26)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "LOAD DATA INFILE 'f' INTO TABLE t LINES TERMINATED BY '\\n' FIELDS TERMINATED BY ','",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"fields\" (1:59)",
+        "end": {
+          "row": 1,
+          "col": 65
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "LOAD DATA INFILE 'f' INTO TABLE t IGNORE ? LINES",
+    "errors": [
+      {
+        "message": "Expected a line count but found \"?\" (1:41)",
+        "end": {
+          "row": 1,
+          "col": 42
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "LOAD DATA INFILE 'f' INTO TABLE t ALGORITHM = INPLACE",
+    "errors": [
+      {
+        "message": "Expected BULK but found \"inplace\" (1:46)",
+        "end": {
+          "row": 1,
+          "col": 53
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "DO",
+    "errors": [
+      {
+        "message": "Expected an expression but found end of input (1:2)",
+        "end": {
+          "row": 1,
+          "col": 2
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "DO 1 FROM DUAL",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"from\" (1:5)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CALL now()",
+    "errors": [
+      {
+        "message": "Expected a procedure name but found \"now\" (1:5)",
+        "end": {
+          "row": 1,
+          "col": 8
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CALL p.q.r()",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \".\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "WITH c AS (SELECT 1) INSERT INTO t SELECT 1",
+    "errors": [
+      {
+        "message": "Expected a query (SELECT, TABLE, VALUES or a parenthesised query), UPDATE or DELETE but found \"insert\" (1:21)",
+        "end": {
+          "row": 1,
+          "col": 27
         }
       }
     ],

@@ -19,6 +19,7 @@ import { INTRODUCER_CHARSETS, NEVER_NAMES } from "../keywords";
 import { createMysqlLexer } from "../lexer";
 import { type MysqlMode, modeKey, parsingModes } from "../modes";
 import type { Stmt } from "../tables";
+import { dmlFamily } from "./dml";
 import { BIT, binaryLevel, isLeadingInterval, LEVEL, levelOf, prefixOperandMin, SIMPLE, tailOf } from "./levels";
 import { PLAIN, quoteName } from "./names";
 import { queriesFamily } from "./select";
@@ -428,10 +429,29 @@ const buildPrinter = (modes: readonly MysqlMode[]): MysqlPrinter => {
     charset: (name) => charsetName(name, str),
     dataType: tables.dataType,
   });
-  const families = [tables.family, queries.family] as const;
+  const dml = dmlFamily({
+    expr: print,
+    str,
+    name: quoteName,
+    charset: (name) => charsetName(name, str),
+    query: (q) => queries.query(q),
+    tableRef: (r) => queries.tableRef(r),
+    item: (i) => queries.item(i),
+    withClause: (w) => queries.withClause(w),
+    orderItems: (items) => queries.orderItems(items),
+    limitValue: (e) => queries.limitValue(e),
+    exportOption: (o) => queries.exportOption(o),
+    alias: (a) => queries.alias(a),
+    clause: (keyword, body) => queries.clause(keyword, body),
+  });
+  const families = [tables.family, queries.family, dml.family] as const;
   const noSharedKinds: Shared<typeof families> extends never ? true : false = true;
   void noSharedKinds;
-  const printStatement = definePrinter<Stmt>()("kind", { ...handlersOf(tables.family), ...handlersOf(queries.family) });
+  const printStatement = definePrinter<Stmt>()("kind", {
+    ...handlersOf(tables.family),
+    ...handlersOf(queries.family),
+    ...handlersOf(dml.family),
+  });
 
   return {
     expr: (e, options) => layoutFor(options)(print(e)),
