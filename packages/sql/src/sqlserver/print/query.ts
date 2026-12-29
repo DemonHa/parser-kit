@@ -1,6 +1,7 @@
-// SQL Server queries and views as text (T5a): SELECT and its clauses, set
-// operations, parenthesised queries, WITH, ORDER BY / OFFSET / FETCH, FROM
-// items and joins, the select items, and CREATE / ALTER VIEW. Keywords upper
+// SQL Server queries and views as text (T5a, T5b): SELECT and its clauses,
+// set operations, parenthesised queries, WITH (XMLNAMESPACES too), ORDER BY /
+// OFFSET / FETCH, FOR and OPTION, FROM items and joins (PIVOT, the row
+// sources, `{oj}`), the select items, and CREATE / ALTER VIEW. Keywords upper
 // case, names bracketed only where they need it, spellings kept as the tree
 // keeps them (INNER, OUTER, AS, ROW / ROWS, FIRST / NEXT, hint forms), so a
 // printed query hashes like its source. Each clause goes on a line of its own
@@ -14,19 +15,27 @@ import { clause, commaList, parenList, parens } from "../../shared/print/docs";
 import { NotPrintableError } from "../../shared/print/errors";
 import type { SelectItem } from "../grammar";
 import {
+  type BulkOption,
   type Cte,
+  type ForClause,
   type FunctionArg,
   type GroupItem,
   type IndexRef,
   type Query,
+  type QueryHint,
+  ROWSET_WORDS,
+  type RowsetColumn,
   type Select,
+  type SystemTime,
   TABLE_HINTS,
   type TableHint,
   type TableRef,
+  type TableSample,
   type Top,
   type ViewStmt,
+  type XmlNamespace,
 } from "../select";
-import { bracket, dotted, namePart, orderItems, print, str, windowSpec } from "./expr";
+import { bracket, dataType, dotted, namePart, orderItems, print, str, windowSpec } from "./expr";
 
 const kw = (word: string) => word.toUpperCase();
 const names = (list: readonly string[]): string => `(${list.map(namePart).join(", ")})`;
@@ -113,18 +122,92 @@ const JOIN_WORDS = {
  * on their right is parenthesised; a qualified join's right side reads back as
  * written, its own ON first.
  */
-const rightSide = (t: TableRef, single: boolean): Doc =>
-  single && (t.kind === "join" || t.kind === "apply") ? parens(group(tableRef(t))) : tableRef(t);
+const rightSide = (t: TableRef, single: boolean): Doc => {
+  if (single && (t.kind === "pivot" || t.kind === "unpivot")) {
+    // `t CROSS APPLY u PIVOT (…) p` pivots the whole chain, and `(u PIVOT (…) p)` is 102: no spelling reads back.
+    throw new NotPrintableError(`a ${t.kind} as a CROSS JOIN's or APPLY's right side`);
+  }
+  return single && (t.kind === "join" || t.kind === "apply") ? parens(group(tableRef(t))) : tableRef(t);
+};
+
+const systemTimeDoc = (s: SystemTime): Doc => {
+  switch (s.form) {
+    case "all":
+      return " FOR SYSTEM_TIME ALL";
+    case "asOf":
+      return [" FOR SYSTEM_TIME AS OF ", print(s.at)];
+    case "fromTo":
+      return [" FOR SYSTEM_TIME FROM ", print(s.from), " TO ", print(s.to)];
+    case "between":
+      return [" FOR SYSTEM_TIME BETWEEN ", print(s.from), " AND ", print(s.to)];
+    case "containedIn":
+      return [" FOR SYSTEM_TIME CONTAINED IN (", print(s.from), ", ", print(s.to), ")"];
+    default:
+      throw new NotPrintableError(`FOR SYSTEM_TIME ${(s as { form: string }).form}`);
+  }
+};
+
+const sampleDoc = (s: TableSample): Doc => [
+  " TABLESAMPLE ",
+  s.system ? "SYSTEM " : "",
+  "(",
+  print(s.size),
+  s.unit !== undefined ? ` ${kw(s.unit)}` : "",
+  ")",
+  s.repeatable !== undefined ? [" REPEATABLE (", print(s.repeatable), ")"] : "",
+];
+
+const rowsetColumn = (c: RowsetColumn): Doc => [
+  namePart(c.name),
+  " ",
+  dataType(c.type),
+  c.collate !== undefined ? ` COLLATE ${namePart(c.collate)}` : "",
+  c.path !== undefined ? [" ", print(c.path)] : "",
+  c.asJson ? " AS JSON" : "",
+];
+
+const schemaDoc = (columns: readonly RowsetColumn[] | undefined): Doc =>
+  columns === undefined ? "" : [" WITH ", parenList(columns.map(rowsetColumn))];
+
+const bulkOption = (o: BulkOption): Doc => {
+  if (o.order !== undefined) {
+    const columns = o.order.columns.map(
+      (c) => `${namePart(c.name)}${c.direction !== undefined ? ` ${kw(c.direction)}` : ""}`,
+    );
+    return `ORDER (${columns.join(", ")})${o.order.unique ? " UNIQUE" : ""}`;
+  }
+  return o.value !== undefined ? [kw(o.name), " = ", print(o.value)] : kw(o.name);
+};
+
+/**
+ * A table-valued function's name. One whose last part is spelled like a row
+ * source is bracketed there: bare, `OPENJSON(…)` reads as the source and
+ * `dbo.OPENJSON(…)` is 102 on the servers.
+ */
+const functionName = (name: readonly string[]): string => {
+  const last = name.at(-1)!;
+  if (!ROWSET_WORDS.has(last.toLowerCase())) return dotted(name);
+  return [...name.slice(0, -1).map(namePart), bracket(last)].join(".");
+};
+
+/** A rowset function's head and arguments: `NAME(args)`. */
+const call = (name: string, args: Doc[]): Doc => [name, parenList(args)];
 
 export const tableRef = (t: TableRef): Doc => {
   switch (t.kind) {
     case "table": {
       const h = t.hints;
       const legacy = h?.legacy ? `(${hintDoc(h.hints[0]!)})` : "";
+      if (h?.legacy && (t.systemTime !== undefined || t.sample !== undefined)) {
+        throw new NotPrintableError("a legacy table hint with FOR SYSTEM_TIME or TABLESAMPLE");
+      }
       return [
-        dotted(t.name),
+        // A legacy hint right after a table named like a row source: bare, `openjson (NOLOCK)` reads as OPENJSON.
+        h?.legacy && h.beforeAlias ? functionName(t.name) : dotted(t.name),
+        t.systemTime !== undefined ? systemTimeDoc(t.systemTime) : "",
         h?.legacy && h.beforeAlias ? ` ${legacy}` : "",
         alias(t.alias),
+        t.sample !== undefined ? sampleDoc(t.sample) : "",
         h === undefined || h.beforeAlias ? "" : h.legacy ? ` ${legacy}` : ` WITH (${hintList(h.hints)})`,
       ];
     }
@@ -140,7 +223,7 @@ export const tableRef = (t: TableRef): Doc => {
       ];
     case "function":
       return [
-        dotted(t.name),
+        functionName(t.name),
         parenList(t.args.map((a) => functionArg(a, t.args.length))),
         alias(t.alias),
         columnsDoc(t.columns),
@@ -162,7 +245,86 @@ export const tableRef = (t: TableRef): Doc => {
     case "apply":
       return [tableRef(t.left), line, group([`${kw(t.type)} APPLY`, indent([line, rightSide(t.right, true)])])];
     case "parenJoin":
+      if (t.join.kind === "pivot" || t.join.kind === "unpivot") {
+        // `(t PIVOT (…) p)` is 102: parentheses hold a join.
+        throw new NotPrintableError(`a ${t.join.kind} alone in parentheses`);
+      }
       return parens(group(tableRef(t.join)));
+    case "pivot":
+      return [
+        tableRef(t.source),
+        line,
+        group([
+          "PIVOT ",
+          parens([
+            dotted(t.aggregate),
+            `(${t.args.map(dotted).join(", ")})`,
+            " FOR ",
+            dotted(t.column),
+            ` IN (${t.values.map(dotted).join(", ")})`,
+          ]),
+          alias(t.alias),
+        ]),
+      ];
+    case "unpivot":
+      return [
+        tableRef(t.source),
+        line,
+        group([
+          "UNPIVOT ",
+          parens([dotted(t.value), " FOR ", dotted(t.column), ` IN (${t.columns.map(dotted).join(", ")})`]),
+          alias(t.alias),
+        ]),
+      ];
+    case "openjson":
+      return [
+        call("OPENJSON", t.path !== undefined ? [print(t.json), print(t.path)] : [print(t.json)]),
+        schemaDoc(t.schema),
+        alias(t.alias),
+      ];
+    case "openxml":
+      return [
+        call("OPENXML", [print(t.doc), print(t.pattern), ...(t.flags !== undefined ? [print(t.flags)] : [])]),
+        schemaDoc(t.schema),
+        t.table !== undefined ? ` WITH ${dotted(t.table)}` : "",
+        alias(t.alias),
+      ];
+    case "openquery":
+      return [call("OPENQUERY", [namePart(t.server), print(t.query)]), alias(t.alias)];
+    case "openrowset": {
+      let args: Doc[];
+      if (t.bulk !== undefined) {
+        const file = print(t.bulk.file);
+        args = [["BULK ", t.bulk.parenthesised ? ["(", file, ")"] : file], ...t.bulk.options.map(bulkOption)];
+      } else if (t.provider !== undefined) {
+        const p = t.provider;
+        const source =
+          p.user !== undefined && p.password !== undefined
+            ? [print(p.dataSource), "; ", print(p.user), "; ", print(p.password)]
+            : print(p.dataSource);
+        args = [print(p.provider), source, p.query !== undefined ? print(p.query) : dotted(p.object ?? [])];
+      } else throw new NotPrintableError("an OPENROWSET with neither BULK nor a provider");
+      return [call("OPENROWSET", args), schemaDoc(t.bulk?.schema), alias(t.alias), columnsDoc(t.columns)];
+    }
+    case "fulltextTable": {
+      const c = t.columns;
+      let columns: Doc;
+      // `star` read as a property (`in` alone isn't a read the printer coverage sees).
+      if ("star" in c && c.star) columns = "*";
+      else if ("property" in c) columns = ["PROPERTY(", namePart(c.property.column), ", ", print(c.property.name), ")"];
+      else if ("names" in c) columns = c.parenthesised || c.names.length !== 1 ? names(c.names) : namePart(c.names[0]!);
+      else throw new NotPrintableError("full-text columns");
+      const args: Doc[] = [dotted(t.table), columns, print(t.search)];
+      if (t.language !== undefined) args.push(["LANGUAGE ", print(t.language)]);
+      if (t.top !== undefined) args.push(print(t.top));
+      return [call(kw(t.fn), args), alias(t.alias)];
+    }
+    case "odbcJoin":
+      if (t.join.kind !== "join" || t.join.type === "cross" || t.join.on === undefined) {
+        // `{oj t}`, a CROSS JOIN, an APPLY, a PIVOT or a parenthesised join outermost: 102.
+        throw new NotPrintableError(`{oj …} around a ${t.join.kind === "join" ? "CROSS JOIN" : t.join.kind}`);
+      }
+      return ["{oj ", group(tableRef(t.join)), "}"];
     default:
       throw new NotPrintableError((t as { kind: string }).kind);
   }
@@ -196,7 +358,88 @@ const topDoc = (t: Top): Doc => [
   t.withTies ? " WITH TIES" : "",
 ];
 
-const cte = (c: Cte): Doc => [namePart(c.name), columnsDoc(c.columns), " AS ", parens(query(c.query))];
+/** A CTE: a bare `xmlnamespaces` there reads as the clause (156 / 102 on the servers), so it is bracketed. */
+const cte = (c: Cte): Doc => [
+  c.name.toLowerCase() === "xmlnamespaces" ? bracket(c.name) : namePart(c.name),
+  columnsDoc(c.columns),
+  " AS ",
+  parens(query(c.query)),
+];
+
+const namespace = (n: XmlNamespace): Doc =>
+  n.prefix === undefined ? ["DEFAULT ", print(n.uri)] : [print(n.uri), " AS ", namePart(n.prefix)];
+
+const forDoc = (f: ForClause): Doc => {
+  switch (f.mode) {
+    case "browse":
+      return "FOR BROWSE";
+    case "xml": {
+      const directives = f.directives.map((d): Doc => {
+        switch (d.directive) {
+          case "binaryBase64":
+            return "BINARY BASE64";
+          case "root":
+            return d.name !== undefined ? ["ROOT(", print(d.name), ")"] : "ROOT";
+          case "xmlschema":
+            return d.uri !== undefined ? ["XMLSCHEMA(", print(d.uri), ")"] : "XMLSCHEMA";
+          case "elements":
+            return d.option !== undefined ? `ELEMENTS ${kw(d.option)}` : "ELEMENTS";
+          default:
+            return kw(d.directive);
+        }
+      });
+      return [
+        "FOR XML ",
+        kw(f.xml),
+        f.tag !== undefined ? ["(", print(f.tag), ")"] : "",
+        ...directives.map((d) => [", ", d]),
+      ];
+    }
+    case "json": {
+      const directives = f.directives.map((d): Doc => {
+        switch (d.directive) {
+          case "root":
+            return d.name !== undefined ? ["ROOT(", print(d.name), ")"] : "ROOT";
+          case "includeNullValues":
+            return "INCLUDE_NULL_VALUES";
+          default:
+            return "WITHOUT_ARRAY_WRAPPER";
+        }
+      });
+      return ["FOR JSON ", kw(f.json), ...directives.map((d) => [", ", d])];
+    }
+    default:
+      throw new NotPrintableError(`FOR ${(f as { mode: string }).mode}`);
+  }
+};
+
+const queryHint = (h: QueryHint): Doc => {
+  switch (h.hint) {
+    case "optimize for":
+      return [
+        "OPTIMIZE FOR ",
+        parenList(
+          (h.variables ?? []).map(
+            (v): Doc => (v.value === undefined ? `${v.name} UNKNOWN` : [v.name, " = ", print(v.value)]),
+          ),
+        ),
+      ];
+    case "use hint":
+      return ["USE HINT ", parenList((h.names ?? []).map(print))];
+    case "use plan":
+      return ["USE PLAN ", print(h.value!)];
+    case "table hint":
+      return ["TABLE HINT (", dotted(h.object ?? []), ...(h.hints ?? []).map((t) => `, ${hintDoc(t)}`), ")"];
+    case "max_grant_percent":
+    case "min_grant_percent":
+    case "label":
+      return [kw(h.hint), " = ", print(h.value!)];
+    default:
+      return h.value !== undefined ? [kw(h.hint), " ", print(h.value)] : kw(h.hint);
+  }
+};
+
+const optionDoc = (hints: readonly QueryHint[]): Doc => ["OPTION ", parenList(hints.map(queryHint))];
 
 const selectDoc = (s: Select): Doc[] => {
   const head: Doc[] = ["SELECT"];
@@ -255,13 +498,19 @@ const bodyDoc = (q: Query): Doc[] => {
 /** A whole query: its WITH, its body, then ORDER BY, OFFSET and FETCH. */
 export const query = (q: Query): Doc => {
   const parts: Doc[] = [];
-  if (q.with !== undefined) parts.push(clause("WITH", commaList(q.with.map(cte))));
+  const withItems: Doc[] = [];
+  if (q.xmlNamespaces !== undefined) withItems.push(["XMLNAMESPACES ", parenList(q.xmlNamespaces.map(namespace))]);
+  if (q.with !== undefined) withItems.push(...q.with.map(cte));
+  if (withItems.length > 0) parts.push(clause("WITH", commaList(withItems)));
   parts.push(...bodyDoc(q));
   if (q.orderBy !== undefined) parts.push(clause("ORDER BY", orderItems(q.orderBy)));
   if (q.offset !== undefined) parts.push(["OFFSET ", print(q.offset.count), " ", kw(q.offset.rows)]);
   if (q.fetch !== undefined) {
     parts.push(["FETCH ", kw(q.fetch.first), " ", print(q.fetch.count), " ", kw(q.fetch.rows), " ONLY"]);
   }
+  if (q.option !== undefined && q.optionFirst) parts.push(optionDoc(q.option));
+  if (q.forClause !== undefined) parts.push(forDoc(q.forClause));
+  if (q.option !== undefined && !q.optionFirst) parts.push(optionDoc(q.option));
   return group(join(line, parts));
 };
 

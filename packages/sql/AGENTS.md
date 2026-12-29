@@ -963,8 +963,9 @@ internals and grammar-authoring gotchas.
 - `src/sqlserver/` — the SQL Server dialect (2022, plus what 2019 accepts),
   unexported until it ships: the lexer, the expression grammar and printer,
   CREATE TABLE, ALTER TABLE and CREATE INDEX, and queries and views (SELECT
-  with its clauses, set operations, WITH, subqueries, CREATE / ALTER VIEW)
-  so far.
+  with its clauses, set operations, WITH, subqueries, CREATE / ALTER VIEW;
+  PIVOT / UNPIVOT, TABLESAMPLE, FOR SYSTEM_TIME, the row sources, `{oj}`, FOR
+  XML / JSON / BROWSE, OPTION and WITH XMLNAMESPACES) so far.
   - `lexer.ts` reads SQL Server's tokens for each QUOTED_IDENTIFIER setting
     (ON: `"x"` is a name; OFF: a string), following what SQL Server 2019 and
     2022 answer (the oracle below, and the dialect plan's spike for what
@@ -1105,8 +1106,8 @@ internals and grammar-authoring gotchas.
     `FILLFACTOR = n` and five bare names, any other being 153) and folds
     into the list. The parser makes some of
     the servers' checks (`parserCheck` rows: 117, 142, 152, 173, 193, 319,
-    4145, and a few more; select.ts adds 111, 141, 153, 166, 194, 195, 321,
-    324, 1018, 1062, 4103, 4122 and 10741), and leaves the rest to them as
+    4145, and a few more; select.ts adds 111, 141, 153, 166, 194, 195, 320, 321,
+    324, 480, 1003, 1018, 1062, 4103, 4122 and 10741), and leaves the rest to them as
     `invalid`.
     Graph tables, FileTables, XML / spatial / full-text indexes, SWITCH,
     REBUILD and ALTER INDEX croak "… not supported yet"; DROP TABLE and
@@ -1172,26 +1173,62 @@ internals and grammar-authoring gotchas.
     TIES is held to the ORDER BY of the whole query it ends, through its
     parentheses; `IN ((SELECT …))` is a subquery (the servers give no 512 for
     a multi-row one), `IN ((SELECT 1), 2)` a list. Index ids and names stay
-    apart in hints (`INDEX(1)` against `INDEX([1])`). The forms T5b adds croak
-    "… not supported yet" where they start (below).
-  - **Notes for T5b** (the rest of the dialect plan's §2.3, a fresh session
-    after T5a): PIVOT / UNPIVOT, TABLESAMPLE and FOR SYSTEM_TIME croak after
-    a FROM item (`joinChain`), OPENJSON / OPENROWSET / OPENQUERY /
-    OPENDATASOURCE / OPENXML / CONTAINSTABLE / FREETEXTTABLE / CHANGETABLE
-    and `{oj …}` where a FROM item starts (`factor`, `ROWSET_LATER`), FOR
-    XML / JSON / BROWSE and OPTION ( … ) at a query's tail (`tail`), and WITH
-    XMLNAMESPACES in `readWith`. Each becomes a `TableRef` kind or a field on
-    the outermost query node (as WITH and ORDER BY are), printed in
-    `print/query.ts` and pinned in `stringify.sqlserver.query.golden.sql`
-    (`select-print.test.ts`'s KINDS list grows with it). The planning probes
-    found all of them accepted by both servers (`PIVOT (SUM(a) FOR b IN
-    ([1], [2])) p`, `TABLESAMPLE SYSTEM (10 ROWS) REPEATABLE (1)`, `FOR
-    SYSTEM_TIME AS OF '…'` and `ALL x`, `{oj a LEFT OUTER JOIN b ON 1=1}`,
-    `CONTAINSTABLE(t, *, 'x') k`, `OPENQUERY(srv, 'SELECT 1')`). Their rows
-    can run in the query check only where the fixture supports them (a
-    temporal table and full-text index would need fixture setup); the rest
-    stay PARSEONLY's. A view takes no OPTION (156), so OPTION in a view body
-    stays refused.
+    apart in hints (`INDEX(1)` against `INDEX([1])`).
+    T5b's forms, each a row of `test/sqlserver/query-tail-rows.ts`: PIVOT and
+    UNPIVOT follow any source and wrap everything to their left in the join
+    chain (a join's right side before its ON, or the chain so far: `t CROSS
+    APPLY u PIVOT (…) p` pivots the APPLY), read by joinChain's loop; PIVOT's
+    aggregate is a name of one to three parts (a quoted one-part name isn't a
+    call: 102), its arguments one or more column names (no expression, `*`,
+    DISTINCT, ALL or OVER), its column a name, its IN list names (`[1]`, `x.y`,
+    `"x"` under ON), and both need an alias with no column list; UNPIVOT's
+    names may be qualified. Parentheses in FROM end in a join, so `(t PIVOT (…)
+    p)` is 102 while `({oj …})` parses. FOR SYSTEM_TIME (AS OF, FROM … TO,
+    BETWEEN … AND, CONTAINED IN, ALL) stands only on a table, right after its
+    name; its points are literals, NULL, ODBC literals or variables (no sign,
+    call, column, parenthesis or operator). TABLESAMPLE [SYSTEM] (n [PERCENT |
+    ROWS]) [REPEATABLE (n)] stands only on a table, after its alias and before
+    WITH hints (a legacy hint after it, or after FOR SYSTEM_TIME, is refused:
+    480 / 102). The row sources are bare words before `(` (`[OPENJSON](…)` is a
+    function call, `dbo.OPENJSON(…)` 102): OPENJSON (any scalar, an optional
+    path, `WITH (name type [COLLATE c] ['path'] [AS JSON], …)`), OPENXML (a
+    variable, a string or variable pattern, flags a whole number or variable,
+    `WITH (columns)` or `WITH table`), OPENQUERY (a one-part server, a string),
+    OPENROWSET (the provider form with `'source'; 'user'; 'password'`, a query
+    string or an object; or `BULK 'file', options`, the options' values typed
+    by name and an unknown bare word left to the servers' 155, plus 2022's
+    `WITH (schema)` after it, columns taking a path or an ordinal),
+    CONTAINSTABLE and FREETEXTTABLE (a table of up to four parts; `*`, a bare
+    column, `(columns)` or PROPERTY; a string or variable search; `LANGUAGE`
+    before a whole-number top). None takes a column list but OPENROWSET, nor
+    hints (a WITH after one reads as the next statement: 319). `{oj join}`
+    holds a join chain whose outermost node is a qualified join with ON.
+    FOR XML (RAW / PATH with an optional tag, AUTO, EXPLICIT; then TYPE, ROOT,
+    ELEMENTS [XSINIL | ABSENT], BINARY BASE64 and XMLDATA or XMLSCHEMA, each
+    once, any order), FOR JSON (AUTO, PATH; ROOT, INCLUDE_NULL_VALUES,
+    WITHOUT_ARRAY_WRAPPER) and FOR BROWSE come after ORDER BY / OFFSET / FETCH,
+    with OPTION before or after them (`optionFirst` keeps the order). In a
+    statement's own query FOR and OPTION end the whole query only, never inside
+    its parentheses (156); elsewhere OPTION never stands (156), and a FOR
+    belongs to the bare SELECT it follows, as an operand's ORDER BY does (on a
+    set operand the servers answer 1086, a check they make, except on
+    INTERSECT's left). OPTION's hints are a fixed list (two-word phrases,
+    whole-number hints, `MAX_GRANT_PERCENT = n`, OPTIMIZE FOR with literal
+    values, USE HINT, USE PLAN, TABLE HINT, LABEL); PARAMETERIZATION and the
+    EXTERNALPUSHDOWN hints are 102 on both servers. WITH XMLNAMESPACES (`'uri'
+    AS prefix`, `DEFAULT 'uri'`) comes first in a statement's or view's WITH,
+    before any CTE; a bare `xmlnamespaces` there is always the clause, and as a
+    CTE name it must be quoted (156 / 102), which the printer does. The clause
+    objects are told apart by `form`, `mode`, `directive` or `hint`, never
+    `kind`, which the tests read as a node's. OPENDATASOURCE and CHANGETABLE
+    still croak "… not supported yet".
+  - **For later slices (after T5b):** OPENDATASOURCE and CHANGETABLE still
+    croak where a FROM item starts (`ROWSET_LATER`); a function named like
+    them is already bracketed by the printer (`ROWSET_WORDS`). T7's DML takes
+    WITH XMLNAMESPACES before INSERT / UPDATE / DELETE / MERGE and OPTION
+    after them: `readWith` and `readOption` / `queryHint` in select.ts are the
+    readers to reuse. FOR UPDATE / FOR READ ONLY (1003 outside DECLARE CURSOR)
+    are T9's cursor clauses; today the statement ends before FOR.
   - `print/`: `createSqlserverPrinter()`, one printer for every mode (`expr`,
     `stmt` and `statements`, which ends every statement with `;` unless
     `semicolons: "between"`). It brackets a name part only where the bare
@@ -1206,7 +1243,11 @@ internals and grammar-authoring gotchas.
     queries and views (spellings as the tree keeps them, so a printed query
     hashes like its source; a set operand parenthesised by precedence on
     either side; a table-valued function's lone argument spelled like a
-    hint bracketed), and imports `expr.ts`, which imports it back for the
+    hint bracketed; a function named like a row source bracketed, and a CTE
+    named `xmlnamespaces`; a PIVOT as a CROSS JOIN's or APPLY's right side, or
+    as a parenthesised join's content, and an `{oj}` around anything but a
+    qualified join are `NotPrintableError`, since no spelling reads back), and
+    imports `expr.ts`, which imports it back for the
     subquery kinds: each uses the other's exports only inside functions.
   - `modes.ts` maps the mode list (`QUOTED_IDENTIFIER_OFF`, the one SET option
     that changes parsing) to the lexer flags; `tokens.ts` holds the currency
@@ -1218,124 +1259,135 @@ internals and grammar-authoring gotchas.
   `test/sqlserver/` holds its tests: `lexer.test.ts`, `lexer-cases.ts` and
   `lexer-reference.test.ts` (the lexer on the published core 0.3.1, for each
   setting, with and without `GO` lines); `expression.test.ts` (trees, spans,
-  messages, the roots and recovery); `expression-print.test.ts` (P1, P2 and
-  P4 through `harness/`, each corpus list through its root, and P3, the
-  family golden `../stringify.sqlserver.expr.golden.sql`, which pins at
-  least one case per kind) with `expression-corpus.ts`; `parity.test.ts`
-  with `parity-corpus.ts`, an aggregator later slices add their corpora to
+  messages, the roots and recovery); `expression-print.test.ts` (P1, P2 and P4
+  through `harness/`, each corpus list through its root, and P3, the family
+  golden `../stringify.sqlserver.expr.golden.sql`, which pins at least one
+  case per kind) with `expression-corpus.ts`; `parity.test.ts` with
+  `parity-corpus.ts`, an aggregator later slices add their corpora to
   (`../parity.sqlserver.{ast,diagnostics}.golden.json`; regenerate with that
   file alone); `property.test.ts` (R1, with `arbitraries.ts`, and
   `table-arbitraries.ts` for the table statements: R3 waits for `format` in
   T6); `tables.test.ts` (the table statements' trees, spans, messages and
   recovery, and that each expression in them is the tree T3a's own rules
   give); `tables-print.test.ts` (P1–P4 and the family golden
-  `../stringify.sqlserver.tables.golden.sql`, which pins every node kind)
-  with `tables-corpus.ts` (its printer cases, the accepted table rows, and
+  `../stringify.sqlserver.tables.golden.sql`, which pins every node kind) with
+  `tables-corpus.ts` (its printer cases, the accepted table rows, and
   `TABLES_ON_ONLY`, read under QUOTED_IDENTIFIER ON alone; a row read only
   under OFF stays out of every corpus); `../sqlserver-coverage.ts` and its
   test (the coverage battery against node-sql-parser's TransactSQL mode,
-  through the statements root until T6); `select.test.ts` (the queries'
-  and views' trees, messages, boundary rules, recovery, nesting depth and
-  the match table's linear time); `select-print.test.ts` (P1–P4 and the
-  family golden `../stringify.sqlserver.query.golden.sql`, which pins every
-  query, FROM, GROUP BY, view and subquery kind) with `select-corpus.ts`
-  (printer cases, malformed sources, and the accepted `select-rows.ts` rows
-  split as the tables corpus is: `SELECT_STATEMENTS`, `SELECT_ON_ONLY`);
-  `query-arbitraries.ts` (generated queries and views for R1, and with
-  `runnable`, queries over the oracle's fixture); and
-  `cross-mode.test.ts` (a tree printed once reads the same under both
-  QUOTED_IDENTIFIER settings). `../sqlserver-adapter.ts` gives the runners
-  an expression, a condition and a statements adapter per mode. And the
-  server oracle.
-  `oracle-corpus.ts` lists the rows. `sql` rows are whole batches the parser
-  doesn't read yet (the sentinels and `lexer-rows.ts`'s lexer rows; a row
-  that waits for a later slice is noted `pending <slice>`), each
-  with what this package's reading of T-SQL says SQL Server 2022 answers
-  (`v2019` where 2019 differs; one status, or one per mode), the error
-  numbers where they tell readings apart, and the lexer's reading under each
-  mode the row runs in (`DEFAULT`, `QUOTED_IDENTIFIER_OFF`, asked in the
-  listed order). `expression-rows.ts` and `table-rows.ts` hold parsed rows: `expr` (sent as
-  `SELECT <expr> AS v`), `cond` (sent as `SELECT CASE WHEN <cond> THEN 1 ELSE
-  0 END AS v`) and `stmt` (sent as written), with `declare` for the
-  variables PARSEONLY needs declared. Their `expect` is what the parser does,
-  held to the servers by the union rule (`acceptance.test.ts`'s
-  `unionProblems`): it parses when either server accepted, refuses when both
-  rejected, and otherwise (an `invalid` answer, none accepted) parses unless
-  `parserCheck` says it makes the check; `only` names the one server whose
-  grammar takes the text, `errors` / `errors2019` pin the numbers of a
-  server that didn't accept, and `strict` / `lax` are the escapes, one per
-  direction (`lax` never on `stmt` rows). A row with an `invalid` answer
-  names the check in its note (`check: …`, after an optional `<area>: `).
-  `oracle.test.ts` sends each to SQL Server 2022 and 2019 as one batch under
-  `SET PARSEONLY ON` (`pnpm oracle:sqlserver`; the client is `tedious`, in
-  `oracle-session.ts`, which fails a request that ends without a server error) and
-  pins every error number in `acceptance.golden.json`: no error is
-  `accepted`, a syntax error (102, 103, 105, 113, 156, 193, 1038)
+  through the statements root until T6); `select.test.ts` (the queries' and
+  views' trees, messages, boundary rules, recovery, nesting depth and the
+  match table's linear time, T5b's forms included); `select-print.test.ts`
+  (P1–P4 and the family golden `../stringify.sqlserver.query.golden.sql`,
+  which pins every query, FROM, GROUP BY, view and subquery kind) with
+  `select-corpus.ts` (printer cases, malformed sources, and the accepted
+  `select-rows.ts` and `query-tail-rows.ts` rows split as the tables corpus
+  is: `SELECT_STATEMENTS`, `SELECT_ON_ONLY`); `query-arbitraries.ts`
+  (generated queries and views for R1, and with `runnable`, queries over the
+  oracle's fixture); and `cross-mode.test.ts` (a tree printed once reads the
+  same under both QUOTED_IDENTIFIER settings). `../sqlserver-adapter.ts` gives
+  the runners an expression, a condition and a statements adapter per mode.
+  And the server oracle. `oracle-corpus.ts` lists the rows. `sql` rows are
+  whole batches the parser doesn't read yet (the sentinels and
+  `lexer-rows.ts`'s lexer rows; a row that waits for a later slice is noted
+  `pending <slice>`), each with what this package's reading of T-SQL says SQL
+  Server 2022 answers (`v2019` where 2019 differs; one status, or one per
+  mode), the error numbers where they tell readings apart, and the lexer's
+  reading under each mode the row runs in (`DEFAULT`, `QUOTED_IDENTIFIER_OFF`,
+  asked in the listed order). `expression-rows.ts` and `table-rows.ts` hold
+  parsed rows: `expr` (sent as `SELECT <expr> AS v`), `cond` (sent as `SELECT
+  CASE WHEN <cond> THEN 1 ELSE 0 END AS v`) and `stmt` (sent as written), with
+  `declare` for the variables PARSEONLY needs declared. Their `expect` is what
+  the parser does, held to the servers by the union rule
+  (`acceptance.test.ts`'s `unionProblems`): it parses when either server
+  accepted, refuses when both rejected, and otherwise (an `invalid` answer,
+  none accepted) parses unless `parserCheck` says it makes the check; `only`
+  names the one server whose grammar takes the text, `errors` / `errors2019`
+  pin the numbers of a server that didn't accept, and `strict` / `lax` are the
+  escapes, one per direction (`lax` never on `stmt` rows). A row with an
+  `invalid` answer names the check in its note (`check: …`, after an optional
+  `<area>: `). `oracle.test.ts` sends each to SQL Server 2022 and 2019 as one
+  batch under `SET PARSEONLY ON` (`pnpm oracle:sqlserver`; the client is
+  `tedious`, in `oracle-session.ts`, which fails a request that ends without a
+  server error) and pins every error number in `acceptance.golden.json`: no
+  error is `accepted`, a syntax error (102, 103, 105, 113, 156, 193, 1038)
   `rejected`, any other `invalid`, which needs a `check:` note. It also probes
   `keyword-candidates.ts` (Microsoft's reserved, ODBC and future keywords) as
   `SELECT 1 AS <word>` and pins the refused words in
   `server-lists.golden.json`. Both goldens are written by the oracle only.
-  `acceptance.test.ts` holds the rows to them without a server (a row with
-  no golden entry fails, naming `pnpm oracle:sqlserver`), and
+  `acceptance.test.ts` holds the rows to them without a server (a row with no
+  golden entry fails, naming `pnpm oracle:sqlserver`), and
   `oracle-runner.test.ts` holds `scripts/sqlserver-oracle.mjs`'s regenerate
-  check and its licence gate (`SQLSERVER_ORACLE_ACCEPT_EULA=1`). The
-  oracle's evaluation test checks the printer against the servers on two
-  more sessions per server, with PARSEONLY off (one runs and describes, one
-  is under SET SHOWPLAN_XML ON): every accepted `expr` and `cond` row, and
-  every accepted `stmt` row that is a list-only SELECT (no clause past its
-  items, no assignment; every other query is the query check's),
-  that binds only `a`, `b`, `c`, `s`, `d` (a derived table binds them) and
-  calls nothing volatile (ODBC's NOW, CURDATE, CURTIME and CURRENT_* calls and `{t …}`
-  included; full-text predicates, a subquery's tables other than its own
-  derived tables, and named windows, which only a query's WINDOW clause
-  binds, aren't evaluated), the
-  round-trip sources and generated expressions
-  give the same value as their printed form (serialised on the server with
-  FOR JSON, which keeps decimals, offsets and binary exactly; the client
-  would not), the same type (`sys.dm_exec_describe_first_result_set`) and the
-  same QueryHash, under each mode; a `stmt` row compares its columns' names
-  and each column's value. A row's `value` (or `{ error }`) and `columns` pin
-  the source's own answer on both servers: those rows are the precedence
-  probe, and settle the values PARSEONLY can't show (line continuations,
-  signed money, `0x` padding). Forms only 2022 reads are evaluated on 2022
-  alone. Every round-trip source and its printed form also get the same
-  PARSEONLY answer. A source is asked, and evaluated, only of the servers
-  that read it as its tree does: 2022-only forms (`only2022`) of 2022, and
-  2019's readings of a bare TRIM side word as a column, a call or a static
-  type (`only2019`) of 2019. A test marked `// oracle: <note>`
-  is confirmed by the row with that note; `// T0b: <fact>` marks what the plan's spike answered where no row
-  can confirm it yet (sqlcmd's GO rules); `// server-check` marks a form
-  stated without a server answer. The catalog-snapshot test creates every
-  table row the parser reads and a server accepts (under each of its modes)
-  from the row and from its printed form, after the row's `setup:` batches
-  (`{db}` and `{path}` substituted; never sent under PARSEONLY, so not part
-  of the golden's key: each statement text appears once per mode list), in
-  a scratch database `parser_kit_snapshot` that is emptied between runs (a
-  fresh one for rows that add a filegroup or a ledger table), and compares
-  the catalog (`catalog-snapshot.sql`: flat, tagged rows over the catalog
-  views, ids and made-up names normalised, sorted). A row must run, or name
-  why not in `snapshot:` (the servers' error number first, for the whole
-  row or per mode); then its printed form must fail alike. FILESTREAM is the
-  only parse-only clause (SQL Server on Linux has none); filegroups,
-  partition schemes, temporal and memory-optimized tables, MASKED,
-  ENCRYPTED and DATA_COMPRESSION are all created. `#temp` tables are
-  snapshotted in tempdb. The query check (T5a) seeds `parser_kit_query` on
-  each server from `fixtures/oracle-schema.sql` (tables `t` and `u`, view
-  `vt`, function `f`) and runs every accepted query row that names only the
-  fixture (and its CTEs), declares nothing and assigns nothing, the query
-  printer cases that do, and generated queries, each beside its printed
-  form: the same QueryHashes (SHOWPLAN_XML: structure), result shape
+  check and its licence gate (`SQLSERVER_ORACLE_ACCEPT_EULA=1`). The oracle's
+  evaluation test checks the printer against the servers on two more sessions
+  per server, with PARSEONLY off (one runs and describes, one is under SET
+  SHOWPLAN_XML ON): every accepted `expr` and `cond` row, and every accepted
+  `stmt` row that is a list-only SELECT (no clause past its items, no
+  assignment; every other query is the query check's), that binds only `a`,
+  `b`, `c`, `s`, `d` (a derived table binds them) and calls nothing volatile
+  (ODBC's NOW, CURDATE, CURTIME and CURRENT_* calls and `{t …}` included;
+  full-text predicates, a subquery's tables other than its own derived tables,
+  and named windows, which only a query's WINDOW clause binds, aren't
+  evaluated), the round-trip sources and generated expressions give the same
+  value as their printed form (serialised on the server with FOR JSON, which
+  keeps decimals, offsets and binary exactly; the client would not), the same
+  type (`sys.dm_exec_describe_first_result_set`) and the same QueryHash, under
+  each mode; a `stmt` row compares its columns' names and each column's value.
+  A row's `value` (or `{ error }`) and `columns` pin the source's own answer
+  on both servers: those rows are the precedence probe, and settle the values
+  PARSEONLY can't show (line continuations, signed money, `0x` padding). Forms
+  only 2022 reads are evaluated on 2022 alone. Every round-trip source and its
+  printed form also get the same PARSEONLY answer. A source is asked, and
+  evaluated, only of the servers that read it as its tree does: 2022-only
+  forms (`only2022`) of 2022, and 2019's readings of a bare TRIM side word as
+  a column, a call or a static type (`only2019`) of 2019. A test marked `//
+  oracle: <note>` is confirmed by the row with that note; `// T0b: <fact>`
+  marks what the plan's spike answered where no row can confirm it yet
+  (sqlcmd's GO rules); `// server-check` marks a form stated without a server
+  answer. The catalog-snapshot test creates every table row the parser reads
+  and a server accepts (under each of its modes) from the row and from its
+  printed form, after the row's `setup:` batches (`{db}` and `{path}`
+  substituted; never sent under PARSEONLY, so not part of the golden's key:
+  each statement text appears once per mode list), in a scratch database
+  `parser_kit_snapshot` that is emptied between runs (a fresh one for rows
+  that add a filegroup or a ledger table), and compares the catalog
+  (`catalog-snapshot.sql`: flat, tagged rows over the catalog views, ids and
+  made-up names normalised, sorted). A row must run, or name why not in
+  `snapshot:` (the servers' error number first, for the whole row or per
+  mode); then its printed form must fail alike. FILESTREAM is the only
+  parse-only clause (SQL Server on Linux has none); filegroups, partition
+  schemes, temporal and memory-optimized tables, MASKED, ENCRYPTED and
+  DATA_COMPRESSION are all created. `#temp` tables are snapshotted in tempdb.
+  The query check (T5a) seeds `parser_kit_query` on each server from
+  `fixtures/oracle-schema.sql` (tables `t` and `u`, view `vt`, function `f`,
+  and the system-versioned `tt` with its history `tt_history`, filled with
+  fixed periods before versioning is turned on, so each FOR SYSTEM_TIME form
+  returns its own rows) and runs every accepted query row that names only the
+  fixture (and its CTEs), declares nothing but OPENXML's handle `@d` and
+  assigns nothing, the query printer cases that do, and generated queries
+  (T5b's deterministic forms included: PIVOT / UNPIVOT, `{oj}`, OPENJSON over
+  literals, ordered FOR XML / JSON, OPTION), each beside its printed form: the
+  same QueryHashes (SHOWPLAN_XML: structure), result shape
   (describe_first_result_set: names and types) and rows (as tedious returns
   them, in order under a top-level ORDER BY, sorted otherwise: literals and
   TOP / OFFSET counts, which the hash ignores; long decimals and
-  sub-millisecond times stay the evaluation check's, which serialises on
-  the server); a query with INTO runs in a rolled-back transaction and
-  compares the row count and the new table's columns; a text that fails
-  must fail alike. At least 60% of the eligible rows, and a quarter of the
-  generated queries, must run on each server. The view check creates each
-  accepted view row and its printed form in turn in the same database and
-  compares the view's columns, flags (CHECK OPTION, VIEW_METADATA,
-  SCHEMABINDING, ENCRYPTION) and rows.
+  sub-millisecond times stay the evaluation check's, which serialises on the
+  server); a query with INTO runs in a rolled-back transaction and compares
+  the row count and the new table's columns; a text that fails must fail
+  alike. A TABLESAMPLE without REPEATABLE samples at random, so its rows
+  aren't compared (`randomRows`, the view check too); FOR XML's XMLDATA and
+  XMLSCHEMA name their inline schema by a per-session counter, which the
+  comparison normalises. OPENXML rows over the handle `@d` run after a
+  preamble that fills it (`sp_xml_preparedocument` over a fixed document,
+  freed after the row). Parse-only, never run (`runnable`): OPENQUERY and
+  OPENROWSET (a linked server, a provider or files), CONTAINSTABLE and
+  FREETEXTTABLE (full-text isn't installed in either image:
+  `FULLTEXTSERVICEPROPERTY('IsFullTextInstalled')` is 0), and FOR BROWSE
+  (tedious never finishes reading browse-mode metadata). At least 60% of the
+  eligible rows, and a quarter of the generated queries, must run on each
+  server. The view check creates each accepted view row and its printed form
+  in turn in the same database and compares the view's columns, flags (CHECK
+  OPTION, VIEW_METADATA, SCHEMABINDING, ENCRYPTION) and rows.
 - `src/postgres/` — the PostgreSQL dialect: `lexer.ts` (tokens, folding,
   strings, psql script lexers), `grammar.ts` (AST types, reserved words, the
   Pratt table, one rule per statement, the two root grammars), `ast.ts` (the

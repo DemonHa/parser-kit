@@ -1,4 +1,4 @@
-// SQL Server queries and views (T5a): trees, spans and messages for each form
+// SQL Server queries and views (T5a, and T5b's FROM forms and query tails): trees, spans and messages for each form
 // and refusal, the statement boundary rules (WITH's `;`, a view alone in its
 // batch, `(` starting a statement), recovery, nesting depth and the
 // parenthesis match table's linear time. Oracle rows (select-rows.ts) pin
@@ -551,16 +551,441 @@ describe("views", () => {
   });
 });
 
-describe("the forms T5b adds", () => {
-  it("croak where they start", () => {
-    expect(message("SELECT * FROM t PIVOT (SUM(a) FOR b IN ([1])) p")).toBe("PIVOT is not supported yet (1:16)");
-    expect(message("SELECT * FROM t TABLESAMPLE (10 PERCENT)")).toBe("TABLESAMPLE is not supported yet (1:16)");
-    expect(message("SELECT * FROM t FOR SYSTEM_TIME ALL")).toBe("FOR SYSTEM_TIME is not supported yet (1:16)");
-    expect(message("SELECT * FROM OPENJSON(N'[]')")).toBe("OPENJSON is not supported yet (1:14)");
-    expect(message("SELECT * FROM {oj t LEFT OUTER JOIN u ON 1 = 1}")).toBe("{oj …} is not supported yet (1:14)");
-    expect(message("SELECT a FROM t FOR XML PATH")).toBe("FOR XML is not supported yet (1:16)");
-    expect(message("SELECT a FROM t OPTION (MAXDOP 1)")).toBe("OPTION ( … ) is not supported yet (1:16)");
-    expect(message("WITH XMLNAMESPACES ('x' AS y) SELECT 1")).toBe("WITH XMLNAMESPACES is not supported yet (1:5)");
+const str = (value: string, national?: true) => ({ kind: "string", value, ...(national && { national }) });
+const table = (...parts: string[]) => ({ kind: "table", name: parts });
+const fromOf = (text: string) => (one(text) as { from: unknown[] }).from[0];
+
+describe("PIVOT and UNPIVOT", () => {
+  it("wrap the source to their left", () => {
+    // oracle: pivot: a table
+    expect(fromOf("SELECT * FROM t PIVOT (SUM(a) FOR b IN ([1], [2])) p")).toEqual({
+      kind: "pivot",
+      source: table("t"),
+      aggregate: ["SUM"],
+      args: [["a"]],
+      column: ["b"],
+      values: [["1"], ["2"]],
+      alias: { name: "p" },
+    });
+    // oracle: pivot: after a join's ON
+    expect(fromOf("SELECT * FROM t JOIN u ON t.a = u.a PIVOT (SUM(c) FOR s IN ([a])) p")).toMatchObject({
+      kind: "pivot",
+      source: { kind: "join", left: table("t"), right: table("u") },
+    });
+    // oracle: pivot: a join's right side, before ON
+    expect(fromOf("SELECT * FROM t JOIN u PIVOT (SUM(a) FOR b IN ([1])) p ON 1 = 1")).toMatchObject({
+      kind: "join",
+      right: { kind: "pivot", source: table("u") },
+    });
+    // oracle: pivot: after an APPLY
+    expect(fromOf("SELECT * FROM t CROSS APPLY f(1) PIVOT (SUM(c) FOR s IN ([a])) p")).toMatchObject({
+      kind: "pivot",
+      source: { kind: "apply" },
+    });
+    // oracle: unpivot: a pivot
+    expect(fromOf("SELECT * FROM t PIVOT (SUM(a) FOR b IN ([1], [2])) AS p UNPIVOT (v FOR n IN ([1], [2])) q")).toEqual(
+      {
+        kind: "unpivot",
+        source: {
+          kind: "pivot",
+          source: table("t"),
+          aggregate: ["SUM"],
+          args: [["a"]],
+          column: ["b"],
+          values: [["1"], ["2"]],
+          alias: { name: "p", as: true },
+        },
+        value: ["v"],
+        column: ["n"],
+        columns: [["1"], ["2"]],
+        alias: { name: "q" },
+      },
+    );
+    // oracle: pivot: two column arguments
+    expect(fromOf("SELECT * FROM x PIVOT (SUM(a, b) FOR c IN ([1])) p")).toMatchObject({ args: [["a"], ["b"]] });
+  });
+
+  it("refuse what the servers refuse", () => {
+    // oracle: pivot: needs an alias
+    expect(message("SELECT * FROM t PIVOT (SUM(a) FOR b IN ([1], [2]))")).toBe(
+      "Expected an alias for the PIVOT but found end of input (1:50)",
+    );
+    // oracle: pivot: an expression argument
+    expect(message("SELECT * FROM t PIVOT (SUM(a + 1) FOR b IN ([1])) p")).toBe('Expected ")" but found "+" (1:29)');
+    // oracle: pivot: a string value
+    expect(message("SELECT * FROM t PIVOT (SUM(a) FOR b IN ('x')) p")).toBe(
+      'Expected a column name but found "x" (1:40)',
+    );
+    // oracle: pivot: alone in parentheses
+    expect(message("SELECT * FROM (t PIVOT (SUM(a) FOR b IN ([1])) p)")).toBe(
+      "Parentheses in FROM hold a join or a query (1:15)",
+    );
+    // oracle: unpivot: no aggregate
+    expect(message("SELECT * FROM t UNPIVOT (SUM(v) FOR n IN (a)) q")).toBe('Expected FOR but found "(" (1:28)');
+  });
+});
+
+describe("TABLESAMPLE and FOR SYSTEM_TIME", () => {
+  it("stand on a table in the servers' order", () => {
+    // oracle: tablesample: alias, sample, hints
+    expect(fromOf("SELECT * FROM t x TABLESAMPLE (10) WITH (NOLOCK)")).toEqual({
+      kind: "table",
+      name: ["t"],
+      alias: { name: "x" },
+      sample: { size: num("10") },
+      hints: { hints: [{ name: "nolock" }] },
+    });
+    // oracle: tablesample: SYSTEM and ROWS
+    expect(fromOf("SELECT * FROM t TABLESAMPLE SYSTEM (10 ROWS)")).toMatchObject({
+      sample: { system: true, size: num("10"), unit: "rows" },
+    });
+    // oracle: tablesample: REPEATABLE
+    expect(fromOf("SELECT * FROM t TABLESAMPLE (100 PERCENT) REPEATABLE (1)")).toMatchObject({
+      sample: { size: num("100"), unit: "percent", repeatable: num("1") },
+    });
+    // oracle: system_time: an alias after it
+    expect(fromOf("SELECT a, b FROM tt FOR SYSTEM_TIME AS OF '2020-06-01' x")).toEqual({
+      kind: "table",
+      name: ["tt"],
+      systemTime: { form: "asOf", at: str("2020-06-01") },
+      alias: { name: "x" },
+    });
+    // oracle: system_time: CONTAINED IN
+    expect(fromOf("SELECT a, b FROM tt FOR SYSTEM_TIME CONTAINED IN ('2019-01-01', '2021-01-01')")).toMatchObject({
+      systemTime: { form: "containedIn", from: str("2019-01-01"), to: str("2021-01-01") },
+    });
+    // oracle: system_time: variables
+    expect(fromOf("SELECT * FROM x FOR SYSTEM_TIME BETWEEN @a AND @b")).toMatchObject({
+      systemTime: { form: "between", from: { kind: "variable" }, to: { kind: "variable" } },
+    });
+    // oracle: system_time: alias and TABLESAMPLE
+    expect(fromOf("SELECT * FROM x FOR SYSTEM_TIME ALL y TABLESAMPLE (10)")).toMatchObject({
+      systemTime: { form: "all" },
+      alias: { name: "y" },
+      sample: { size: num("10") },
+    });
+  });
+
+  it("refuse other orders and other sources", () => {
+    // oracle: tablesample: after hints
+    expect(message("SELECT * FROM t WITH (NOLOCK) TABLESAMPLE (10)")).toBe(
+      "TABLESAMPLE stands only on a table, after its alias and before its hints (1:30)",
+    );
+    // oracle: tablesample: a derived table
+    expect(message("SELECT * FROM (SELECT 1 a) d TABLESAMPLE (10)")).toBe(
+      "TABLESAMPLE stands only on a table, after its alias and before its hints (1:29)",
+    );
+    // oracle: check: tablesample: a legacy hint after it (480)
+    expect(message("SELECT * FROM t TABLESAMPLE (10) (NOLOCK)")).toBe(
+      "A table hint here needs WITH ( … ) (no legacy hint after FOR SYSTEM_TIME or TABLESAMPLE) (1:33)",
+    );
+    // oracle: system_time: after an alias
+    expect(message("SELECT * FROM tt x FOR SYSTEM_TIME AS OF '2020-06-01'")).toBe(
+      "FOR SYSTEM_TIME stands only on a table, right after its name (1:19)",
+    );
+    // oracle: system_time: a call
+    expect(message("SELECT * FROM x FOR SYSTEM_TIME AS OF GETDATE()")).toBe("Expected a literal or a variable (1:38)");
+    // oracle: system_time: a legacy hint after it
+    expect(message("SELECT * FROM x FOR SYSTEM_TIME ALL (NOLOCK)")).toBe(
+      "A table hint here needs WITH ( … ) (no legacy hint after FOR SYSTEM_TIME or TABLESAMPLE) (1:36)",
+    );
+  });
+});
+
+describe("row sources", () => {
+  it("read OPENJSON, OPENXML, OPENQUERY and OPENROWSET", () => {
+    // oracle: openjson: a bracketed table name and a legacy hint
+    expect(fromOf("SELECT * FROM [openjson] (nolock)")).toMatchObject({ kind: "table", name: ["openjson"] });
+    // oracle: openjson: bare before a parenthesis is the row source
+    expect(fromOf("SELECT * FROM openjson (nolock)")).toMatchObject({ kind: "openjson", json: name("nolock") });
+    // oracle: openjson: a schema
+    expect(
+      fromOf(
+        `SELECT * FROM OPENJSON(N'[{"a": 1, "b": {"c": 2}}]') WITH (a int '$.a', b nvarchar(max) '$.b' AS JSON, c int) j`,
+      ),
+    ).toMatchObject({
+      kind: "openjson",
+      json: { kind: "string", national: true },
+      schema: [
+        { name: "a", type: { name: ["int"] }, path: str("$.a") },
+        { name: "b", type: { name: ["nvarchar"], args: ["max"] }, path: str("$.b"), asJson: true },
+        { name: "c", type: { name: ["int"] } },
+      ],
+      alias: { name: "j" },
+    });
+    // oracle: openjson: bracketed is a function call
+    expect(fromOf("SELECT * FROM [OPENJSON](N'[1]')")).toMatchObject({ kind: "function", name: ["OPENJSON"] });
+    // oracle: openxml: a table schema and an alias
+    expect(fromOf("SELECT * FROM OPENXML(@d, '/a', 2) WITH y AS x")).toEqual({
+      kind: "openxml",
+      doc: { kind: "variable", name: "@d" },
+      pattern: str("/a"),
+      flags: num("2"),
+      table: ["y"],
+      alias: { name: "x", as: true },
+    });
+    // oracle: openquery: an alias
+    expect(fromOf("SELECT * FROM OPENQUERY(srv, 'SELECT 1') q")).toEqual({
+      kind: "openquery",
+      server: "srv",
+      query: str("SELECT 1"),
+      alias: { name: "q" },
+    });
+    // oracle: openrowset: user and password
+    expect(fromOf("SELECT * FROM OPENROWSET('SQLNCLI', 'x'; 'u'; 'p', 'SELECT 1') r")).toEqual({
+      kind: "openrowset",
+      provider: {
+        provider: str("SQLNCLI"),
+        dataSource: str("x"),
+        user: str("u"),
+        password: str("p"),
+        query: str("SELECT 1"),
+      },
+      alias: { name: "r" },
+    });
+    // oracle: openrowset: ORDER
+    expect(
+      fromOf("SELECT * FROM OPENROWSET(BULK 'a', FORMATFILE = 'f', ROWS_PER_BATCH = 1, ORDER (a ASC) UNIQUE) r"),
+    ).toMatchObject({
+      bulk: {
+        file: str("a"),
+        options: [
+          { name: "formatfile", value: str("f") },
+          { name: "rows_per_batch", value: num("1") },
+          { name: "order", order: { columns: [{ name: "a", direction: "asc" }], unique: true } },
+        ],
+      },
+    });
+    // oracle: openrowset: BULK and a column list
+    expect(fromOf("SELECT * FROM OPENROWSET(BULK 'c:\\a.txt', SINGLE_NCLOB) r (x)")).toMatchObject({
+      bulk: { options: [{ name: "single_nclob" }] },
+      columns: ["x"],
+    });
+  });
+
+  it("read CONTAINSTABLE and FREETEXTTABLE", () => {
+    // oracle: containstable: LANGUAGE and top
+    expect(fromOf("SELECT * FROM CONTAINSTABLE(dbo.t, a, N'x', LANGUAGE 1033, 10) k")).toEqual({
+      kind: "fulltextTable",
+      fn: "containstable",
+      table: ["dbo", "t"],
+      columns: { names: ["a"] },
+      search: str("x", true),
+      language: num("1033"),
+      top: num("10"),
+      alias: { name: "k" },
+    });
+    // oracle: containstable: star
+    expect(fromOf("SELECT * FROM CONTAINSTABLE(t, *, 'x') k")).toMatchObject({ columns: { star: true } });
+    // oracle: freetexttable: PROPERTY
+    expect(fromOf("SELECT * FROM FREETEXTTABLE(t, PROPERTY(a, 'Title'), 'x') k")).toMatchObject({
+      fn: "freetexttable",
+      columns: { property: { column: "a", name: str("Title") } },
+    });
+    // oracle: containstable: a column list
+    expect(fromOf("SELECT * FROM CONTAINSTABLE(t, (a, b), 'x') k")).toMatchObject({
+      columns: { names: ["a", "b"], parenthesised: true },
+    });
+  });
+
+  it("refuse what the servers refuse", () => {
+    // oracle: openquery: a variable query
+    expect(message("SELECT * FROM OPENQUERY(srv, @q)")).toBe("Expected a query string (1:29)");
+    // oracle: openxml: an expression handle
+    expect(message("SELECT * FROM OPENXML(@d + 1, '/a')")).toBe("Expected a variable (the document handle) (1:22)");
+    // oracle: openrowset: an unknown option
+    expect(message("SELECT * FROM OPENROWSET(BULK 'a', FORMATFILE = 'f', FOO = 1) r")).toBe(
+      "FOO isn't a BULK option (1:53)",
+    );
+    // oracle: openrowset: a string FIRSTROW
+    expect(message("SELECT * FROM OPENROWSET(BULK 'a', FORMATFILE = 'f', FIRSTROW = '1') r")).toBe(
+      "Expected a whole number (1:64)",
+    );
+    // oracle: containstable: LANGUAGE after top
+    expect(message("SELECT * FROM CONTAINSTABLE(t, a, 'x', 10, LANGUAGE 1033) k")).toBe(
+      'Expected ")" but found "," (1:41)',
+    );
+    // oracle: openjson: a column list
+    expect(message("SELECT * FROM OPENJSON(N'[1]') x (a)")).toBe('Expected SELECT or `(` but found "a" (1:34)');
+  });
+
+  it("keep OPENDATASOURCE and CHANGETABLE croaking", () => {
+    expect(message("SELECT * FROM OPENDATASOURCE('SQLNCLI', 'x').db.dbo.t")).toBe(
+      "OPENDATASOURCE is not supported yet (1:14)",
+    );
+    expect(message("SELECT * FROM CHANGETABLE(CHANGES t, 0) c")).toBe("CHANGETABLE is not supported yet (1:14)");
+  });
+});
+
+describe("{oj …}", () => {
+  it("holds a qualified join", () => {
+    // oracle: oj: LEFT OUTER JOIN
+    expect(fromOf("SELECT * FROM {oj t LEFT OUTER JOIN u ON t.a = u.a}")).toMatchObject({
+      kind: "odbcJoin",
+      join: { kind: "join", type: "left", outer: true, left: table("t"), right: table("u") },
+    });
+    // oracle: oj: alone in parentheses
+    expect(fromOf("SELECT * FROM ({oj t LEFT JOIN u ON t.a = u.a})")).toMatchObject({
+      kind: "parenJoin",
+      join: { kind: "odbcJoin" },
+    });
+    // oracle: oj: a parenthesised join first
+    expect(fromOf("SELECT * FROM {oj (t JOIN u ON t.a = u.a) LEFT JOIN vt ON vt.a = t.a}")).toMatchObject({
+      join: { left: { kind: "parenJoin" } },
+    });
+  });
+
+  it("refuses anything else outermost", () => {
+    // oracle: oj: a table
+    expect(message("SELECT * FROM {oj t}")).toBe(
+      "{oj …} holds a join with ON (INNER, LEFT, RIGHT or FULL) outermost (1:18)",
+    );
+    // oracle: oj: CROSS JOIN
+    expect(message("SELECT * FROM {oj t CROSS JOIN u}")).toBe(
+      "{oj …} holds a join with ON (INNER, LEFT, RIGHT or FULL) outermost (1:18)",
+    );
+    // oracle: oj: an alias
+    expect(message("SELECT * FROM {oj t LEFT JOIN u ON 1 = 1} x")).toBe(
+      'Expected ";" or the next statement but found "x" (1:42)',
+    );
+    // oracle: oj: bracketed
+    expect(message("SELECT * FROM {[oj] t LEFT JOIN u ON 1 = 1}")).toBe('Expected OJ but found "oj" (1:15)');
+  });
+});
+
+describe("FOR, OPTION and XMLNAMESPACES", () => {
+  it("read FOR XML, JSON and BROWSE on the query they end", () => {
+    // oracle: for xml: directives
+    expect(one("SELECT a FROM t FOR XML RAW ('r'), ROOT('x'), ELEMENTS XSINIL, TYPE, BINARY BASE64")).toMatchObject({
+      forClause: {
+        mode: "xml",
+        xml: "raw",
+        tag: str("r"),
+        directives: [
+          { directive: "root", name: str("x") },
+          { directive: "elements", option: "xsinil" },
+          { directive: "type" },
+          { directive: "binaryBase64" },
+        ],
+      },
+    });
+    // oracle: for json: two directives
+    expect(one("SELECT a FROM t FOR JSON PATH, INCLUDE_NULL_VALUES, ROOT('r')")).toMatchObject({
+      forClause: {
+        mode: "json",
+        json: "path",
+        directives: [{ directive: "includeNullValues" }, { directive: "root", name: str("r") }],
+      },
+    });
+    // oracle: for: a set operation
+    expect(one("SELECT a FROM t UNION SELECT a FROM u FOR XML RAW")).toMatchObject({
+      kind: "setOperation",
+      forClause: { mode: "xml" },
+    });
+    // oracle: check: for: a subquery's last operand (1086)
+    const sub = one("SELECT (SELECT a FROM t UNION SELECT 1 FOR XML PATH('')) x") as {
+      items: { expr: { query: { right: unknown; forClause?: unknown } } }[];
+    };
+    expect(sub.items[0]!.expr.query.forClause).toBeUndefined();
+    expect(sub.items[0]!.expr.query.right).toMatchObject({ kind: "select", forClause: { mode: "xml" } });
+    // oracle: for browse: a table with a key
+    expect(one("SELECT a FROM tt FOR BROWSE")).toMatchObject({ forClause: { mode: "browse" } });
+  });
+
+  it("read OPTION's hints, before or after FOR", () => {
+    // oracle: option: OPTIMIZE FOR two
+    expect(one("SELECT a FROM t WHERE a = @p OPTION (OPTIMIZE FOR (@p = 1, @q UNKNOWN))")).toMatchObject({
+      option: [{ hint: "optimize for", variables: [{ name: "@p", value: num("1") }, { name: "@q" }] }],
+    });
+    // oracle: option: TABLE HINT, two hints
+    expect(one("SELECT a FROM t OPTION (TABLE HINT (t, INDEX (0), FORCESEEK))")).toMatchObject({
+      option: [
+        { hint: "table hint", object: ["t"], hints: [{ name: "index", index: [{ id: "0" }] }, { name: "forceseek" }] },
+      ],
+    });
+    // oracle: option: before FOR XML
+    expect(one("SELECT a FROM t OPTION (RECOMPILE) FOR XML RAW, TYPE")).toMatchObject({
+      option: [{ hint: "recompile" }],
+      optionFirst: true,
+      forClause: { mode: "xml" },
+    });
+    // oracle: option: after FOR XML
+    expect(one("SELECT a FROM t FOR XML RAW OPTION (RECOMPILE)")).not.toHaveProperty("optionFirst");
+    // oracle: option: MIN_GRANT_PERCENT, a decimal
+    expect(one("SELECT a FROM t OPTION (MIN_GRANT_PERCENT = 1.5)")).toMatchObject({
+      option: [{ hint: "min_grant_percent", value: num("1.5") }],
+    });
+  });
+
+  it("keep OPTION and FOR where the servers do", () => {
+    // oracle: option: in a subquery
+    expect(message("SELECT (SELECT a FROM t OPTION (RECOMPILE)) x")).toBe(
+      "OPTION ( … ) stands only at the end of a statement's whole query (1:24)",
+    );
+    // oracle: option: inside a statement's parentheses
+    expect(message("(SELECT a FROM t OPTION (RECOMPILE))")).toBe(
+      "OPTION ( … ) stands only at the end of a statement's whole query (1:17)",
+    );
+    // oracle: for: inside a statement's parentheses
+    expect(message("((SELECT a FROM t FOR XML RAW))")).toBe(
+      "FOR XML, JSON and BROWSE stand only at the end of a statement's whole query (1:18)",
+    );
+    // oracle: for: after a subquery's parenthesised body
+    expect(message("SELECT ((SELECT a FROM t) FOR XML PATH('')) x")).toBe('Expected ")" but found "for" (1:26)');
+    // oracle: for: after a CTE's parenthesised body
+    expect(message("WITH c AS ((SELECT 1 a) FOR XML PATH) SELECT * FROM c")).toBe(
+      "FOR XML, JSON and BROWSE follow a parenthesised query only in a statement's own query (1:24)",
+    );
+    // oracle: for: after a view's parenthesised last operand
+    expect(message("CREATE VIEW v AS SELECT 1 a UNION (SELECT 2) FOR XML PATH")).toBe(
+      "FOR XML, JSON and BROWSE follow a parenthesised query only in a statement's own query (1:45)",
+    );
+    // oracle: check: for: a view's last operand (1086)
+    expect(one("CREATE VIEW v AS SELECT a FROM t UNION SELECT a FROM u FOR XML RAW")).toMatchObject({
+      query: { kind: "setOperation", right: { kind: "select", forClause: { mode: "xml" } } },
+    });
+    // oracle: openjson: qualified, before a legacy hint
+    expect(message("SELECT * FROM dbo.openjson (NOLOCK)")).toBe("OPENJSON takes no qualifier (1:18)");
+    // oracle: for xml: XMLDATA and XMLSCHEMA
+    expect(message("SELECT a FROM t FOR XML RAW, XMLDATA, XMLSCHEMA")).toBe(
+      "XMLSCHEMA stands once (and XMLDATA or XMLSCHEMA, not both) (1:38)",
+    );
+    // oracle: option: twice
+    expect(message("SELECT a FROM t OPTION (MAXDOP 1) OPTION (RECOMPILE)")).toBe("OPTION ( … ) stands once (1:34)");
+    // oracle: for: twice
+    expect(message("SELECT a FROM t FOR XML RAW, TYPE FOR JSON PATH")).toBe(
+      "FOR XML, JSON or BROWSE stands once (1:34)",
+    );
+    // A subquery's FOR is its SELECT's, and stands once there too (156 on both servers).
+    expect(message("SELECT * FROM (SELECT a FROM t FOR XML RAW FOR JSON PATH) x")).toBe(
+      "FOR XML, JSON or BROWSE stands once (1:43)",
+    );
+  });
+
+  it("read WITH XMLNAMESPACES before the CTEs", () => {
+    // oracle: xmlnamespaces: and a CTE
+    expect(one("WITH XMLNAMESPACES ('urn:a' AS a), c AS (SELECT 1 x) SELECT * FROM c")).toMatchObject({
+      xmlNamespaces: [{ uri: str("urn:a"), prefix: "a" }],
+      with: [{ name: "c" }],
+    });
+    // oracle: xmlnamespaces: DEFAULT
+    expect(one("WITH XMLNAMESPACES (DEFAULT 'urn:a') SELECT 1 x FOR XML RAW")).toMatchObject({
+      xmlNamespaces: [{ uri: str("urn:a") }],
+    });
+    // oracle: xmlnamespaces: a bare CTE name
+    expect(message("WITH XMLNAMESPACES AS (SELECT 1 x) SELECT * FROM XMLNAMESPACES")).toBe(
+      'Expected "(" but found "as" (1:19)',
+    );
+    // oracle: xmlnamespaces: a later bare CTE
+    expect(message("WITH c AS (SELECT 1 a), xmlnamespaces AS (SELECT 1 a) SELECT a FROM xmlnamespaces")).toBe(
+      "A CTE named xmlnamespaces needs brackets: [xmlnamespaces] (1:24)",
+    );
+    // oracle: xmlnamespaces: a bracketed CTE
+    expect(one("WITH [xmlnamespaces] (a) AS (SELECT 1 a) SELECT * FROM [xmlnamespaces]")).toMatchObject({
+      with: [{ name: "xmlnamespaces", columns: ["a"] }],
+    });
+    // oracle: check: xmlnamespaces: needs a semicolon before it (319)
+    expect(() => parse("SELECT 1 WITH XMLNAMESPACES ('urn:a' AS a) SELECT 1")).toThrow();
   });
 });
 
@@ -574,10 +999,17 @@ describe("depth and time", () => {
     expect(parse(chain)).toHaveLength(1);
     const joins = `SELECT * FROM t${" JOIN t ON 1 = 1".repeat(10_000)}`;
     expect(parse(joins)).toHaveLength(1);
+    // A PIVOT chain is read by joinChain's loop; nested {oj} recurse as parentheses do.
+    const pivots = `SELECT * FROM t${" PIVOT (SUM(a) FOR b IN ([1])) p".repeat(10_000)}`;
+    const start = performance.now();
+    expect(parse(pivots)).toHaveLength(1);
+    expect(performance.now() - start).toBeLessThan(2000);
+    const oj = `SELECT * FROM ${"{oj t LEFT JOIN ".repeat(500)}u ON 1 = 1${"} ON 1 = 1".repeat(499)}}`;
+    expect(parse(oj)).toHaveLength(1);
   });
 
   it("decides unclosed `((` runs in linear time", () => {
-    for (const head of ["SELECT * FROM ", "SELECT ", "SELECT 1 WHERE 1 IN "]) {
+    for (const head of ["SELECT * FROM ", "SELECT ", "SELECT 1 WHERE 1 IN ", "SELECT * FROM {oj "]) {
       const text = `${head}${"(".repeat(50_000)}SELECT`;
       const start = performance.now();
       expect(() => parse(text)).toThrow();

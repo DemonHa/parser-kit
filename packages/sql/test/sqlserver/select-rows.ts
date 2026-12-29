@@ -2,10 +2,11 @@
 // written (plus `expr` and `cond` rows for the subquery forms), whose `expect`
 // is what the parser does, held to SQL Server 2022 and 2019 by the union rule
 // (acceptance.test.ts). A row with an `invalid` answer names the check in its
-// note (`check: …`). Rows that name only the oracle's fixture (`t`, `u`, the
-// view `vt` and the function `f`, test/sqlserver/fixtures/oracle-schema.sql,
-// with columns a, b, c, s, d) are also run by the query check, from the row
-// and from its printed form; view rows by the view check.
+// note (`check: …`). Rows that name only the oracle's fixture (`t` and `u`
+// with columns a, b, c, s, d, the view `vt`, the function `f`, and T5b's
+// temporal `tt` and `tt_history`, test/sqlserver/fixtures/oracle-schema.sql)
+// are also run by the query check, from the row and from its printed form;
+// view rows by the view check.
 //
 // Each statement text appears once per mode list.
 

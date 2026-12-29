@@ -1735,6 +1735,9 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     orderBy,
     windowSpec: (ctx) => windowBody(ctx, false, ctx.position(), true),
     selectItem,
+    dataType,
+    // As tables.ts: a scalar that stops before AND (FOR SYSTEM_TIME BETWEEN … AND …).
+    scalar: (ctx) => scalarOnly(scalar(ctx)),
   });
 
   /** Whether CREATE [OR ALTER] VIEW or ALTER VIEW starts at the cursor. */

@@ -1,12 +1,13 @@
-// SQL Server's queries (T5a): SELECT with its clauses (TOP, INTO, FROM and
-// joins, WHERE, GROUP BY, HAVING, WINDOW), set operations, WITH, the
-// query-level ORDER BY / OFFSET / FETCH, subqueries, and CREATE / ALTER VIEW,
-// as SQL Server 2022 and 2019 parse them. Unexported until the dialect ships.
+// SQL Server's queries (T5a, T5b): SELECT with its clauses (TOP, INTO, FROM
+// and joins, WHERE, GROUP BY, HAVING, WINDOW), set operations, WITH, the
+// query-level ORDER BY / OFFSET / FETCH, FOR and OPTION, subqueries, and
+// CREATE / ALTER VIEW, as SQL Server 2022 and 2019 parse them. Unexported
+// until the dialect ships.
 //
 // `queryRules` closes over one grammar instance's expression layers
 // (grammar.ts passes them). What the servers answered is in
-// test/sqlserver/select-rows.ts, and packages/sql/AGENTS.md sums it up. In
-// short:
+// test/sqlserver/select-rows.ts and query-tail-rows.ts, and
+// packages/sql/AGENTS.md sums it up. In short:
 // - A query is its body node (a SELECT, a set operation or a parenthesised
 //   query) with the whole-query clauses (WITH, ORDER BY, OFFSET, FETCH) on the
 //   outermost one, so `SELECT 1` keeps T3a's tree.
@@ -23,13 +24,20 @@
 // - Spellings are kept as written (INNER, OUTER, AS, ROW / ROWS, FIRST / NEXT,
 //   `INDEX = ix` or `INDEX (ix)`, legacy hints), so a query and its printed
 //   form hash alike and the tree round-trips.
-// - The forms T5b adds croak "… not supported yet" where they start: PIVOT,
-//   UNPIVOT, TABLESAMPLE, FOR SYSTEM_TIME, the OPEN* and full-text row
-//   sources, CHANGETABLE, `{oj}`, FOR XML / JSON / BROWSE, OPTION and WITH
-//   XMLNAMESPACES.
+// - T5b's forms: PIVOT and UNPIVOT wrap the source to their left (in
+//   joinChain's loop, so long chains don't recurse); FOR SYSTEM_TIME and
+//   TABLESAMPLE stand on a table, in the servers' order (tableTail); OPENJSON,
+//   OPENXML, OPENQUERY, OPENROWSET, CONTAINSTABLE and FREETEXTTABLE are row
+//   sources when bare and before `(` (`[OPENJSON](…)` is a function call);
+//   `{oj …}` holds a qualified join; FOR XML / JSON / BROWSE and OPTION end a
+//   query (`tail`), OPTION and a statement's FOR on its whole query only, a
+//   subquery's FOR on the bare SELECT it follows (as its ORDER BY); WITH
+//   XMLNAMESPACES comes first in a WITH. Their clause objects are told apart
+//   by `form`, `mode`, `directive` or `hint`, never `kind`, which names nodes.
+// - Still croaking "… not supported yet": OPENDATASOURCE and CHANGETABLE.
 
 import { describeFound, type ParseContext, ParseError, type Span, type Token } from "@parser-kit/core";
-import type { Comparison, Expr, OrderItem, SelectItem, Window } from "./grammar";
+import type { Comparison, DataType, Expr, OrderItem, SelectItem, Window } from "./grammar";
 import { rawName, type SqlserverTokenType } from "./lexer";
 import { RESERVED } from "./server-lists";
 import { TEMP_NAME_LIMIT } from "./tables";
@@ -101,12 +109,70 @@ export interface Cte {
   span: Span;
 }
 
+/** One namespace of `WITH XMLNAMESPACES ( … )`: `'uri' AS prefix`, or `DEFAULT 'uri'` (no prefix). */
+export interface XmlNamespace {
+  /** A string literal. */
+  uri: Expr;
+  /** Absent for DEFAULT. */
+  prefix?: string;
+}
+
+/** A FOR XML directive, each at most once. */
+export type XmlDirective =
+  | { directive: "type" | "binaryBase64" | "xmldata" }
+  | { directive: "root"; name?: Expr }
+  | { directive: "elements"; option?: "xsinil" | "absent" }
+  | { directive: "xmlschema"; uri?: Expr };
+
+/** A FOR JSON directive, each at most once. */
+export type JsonDirective =
+  | { directive: "includeNullValues" | "withoutArrayWrapper" }
+  | { directive: "root"; name?: Expr };
+
+/** `FOR XML …`, `FOR JSON …` or `FOR BROWSE`, discriminated by `mode` (never `kind`: it isn't an expression). */
+export type ForClause =
+  | { mode: "xml"; xml: "raw" | "auto" | "explicit" | "path"; tag?: Expr; directives: XmlDirective[] }
+  | { mode: "json"; json: "auto" | "path"; directives: JsonDirective[] }
+  | { mode: "browse" };
+
+/** A variable of OPTIMIZE FOR: `@v = literal`, or `@v UNKNOWN` (`value` absent). */
+export interface OptimizeVariable {
+  name: string;
+  value?: Expr;
+}
+
+/**
+ * One query hint of OPTION ( … ), by its words in lower case, single-spaced
+ * (`recompile`, `hash group`, `maxdop`, `optimize for`, `use hint`, `table
+ * hint`). The fields hold its arguments: `value` a number (`MAXDOP 1`, `FAST
+ * n`), a number or string after `=` (`MAX_GRANT_PERCENT = 10`, `LABEL = 'x'`)
+ * or USE PLAN's string; `variables` OPTIMIZE FOR's list (always present on
+ * `optimize for`; OPTIMIZE FOR UNKNOWN is its own hint, `optimize for unknown`,
+ * with no fields); `names` USE HINT's strings; `object` and `hints` TABLE HINT's.
+ */
+export interface QueryHint {
+  hint: string;
+  value?: Expr;
+  variables?: OptimizeVariable[];
+  names?: Expr[];
+  object?: string[];
+  hints?: TableHint[];
+}
+
 /** The clauses that belong to a whole query, on its outermost body node. */
 export interface QueryTail {
+  /** `WITH XMLNAMESPACES ( … )`, before the CTEs. */
+  xmlNamespaces?: XmlNamespace[];
   with?: Cte[];
   orderBy?: OrderItem[];
   offset?: Offset;
   fetch?: Fetch;
+  /** FOR XML / JSON / BROWSE. */
+  forClause?: ForClause;
+  /** OPTION ( hint, … ): a statement's own whole query only. */
+  option?: QueryHint[];
+  /** OPTION was written before FOR (both orders parse). */
+  optionFirst?: true;
 }
 
 /** A query specification: T3a's list-only SELECT, with every other clause optional. */
@@ -178,8 +244,80 @@ export interface TableHints {
 /** An argument of a table-valued function: an expression, or DEFAULT. */
 export type FunctionArg = Expr | { kind: "default"; span: Span };
 
+/**
+ * `FOR SYSTEM_TIME …` on a table, right after its name, discriminated by
+ * `form` (never `kind`: BETWEEN and ALL name other nodes). Each point is a
+ * literal, an ODBC literal or a variable.
+ */
+export type SystemTime =
+  | { form: "asOf"; at: Expr }
+  | { form: "fromTo" | "between" | "containedIn"; from: Expr; to: Expr }
+  | { form: "all" };
+
+/** `TABLESAMPLE [SYSTEM] ( size [PERCENT | ROWS] ) [REPEATABLE ( seed )]`, after a table's alias. */
+export interface TableSample {
+  system?: true;
+  size: Expr;
+  unit?: "percent" | "rows";
+  repeatable?: Expr;
+}
+
+/** A column of OPENJSON's, OPENXML's or OPENROWSET's `WITH ( … )` schema. */
+export interface RowsetColumn {
+  name: string;
+  type: DataType;
+  collate?: string;
+  /** The path (a string), or for OPENROWSET a column ordinal (a number). */
+  path?: Expr;
+  /** OPENJSON's `AS JSON`. */
+  asJson?: true;
+}
+
+/** An option of `OPENROWSET(BULK …)`: a bare word (`SINGLE_BLOB`), `name = value`, or `ORDER ( … ) [UNIQUE]`. */
+export interface BulkOption {
+  /** Lower case. */
+  name: string;
+  value?: Expr;
+  order?: { columns: { name: string; direction?: "asc" | "desc" }[]; unique?: true };
+}
+
+/** OPENROWSET's provider form: `('provider', 'datasource'; 'user'; 'password', query | object)`. */
+export interface ProviderRowset {
+  provider: Expr;
+  dataSource: Expr;
+  /** Present together, for the `;`-separated form. */
+  user?: Expr;
+  password?: Expr;
+  /** The query string, or an object name (`object`). */
+  query?: Expr;
+  object?: string[];
+}
+
+/** `OPENROWSET(BULK 'file', options)`, and SQL Server 2022's `WITH ( schema )` after it. */
+export interface BulkRowset {
+  file: Expr;
+  /** `BULK ('file')`, which SQL Server 2022 takes. */
+  parenthesised?: true;
+  options: BulkOption[];
+  schema?: RowsetColumn[];
+}
+
+/** CONTAINSTABLE's and FREETEXTTABLE's columns: `*`, one bare column, `( columns )`, or `PROPERTY ( column, 'name' )`. */
+export type FulltextTableColumns =
+  | { star: true }
+  | { names: string[]; parenthesised?: true }
+  | { property: { column: string; name: Expr } };
+
 export type TableRef =
-  | { kind: "table"; name: string[]; alias?: Alias; hints?: TableHints; span: Span }
+  | {
+      kind: "table";
+      name: string[];
+      systemTime?: SystemTime;
+      alias?: Alias;
+      sample?: TableSample;
+      hints?: TableHints;
+      span: Span;
+    }
   | { kind: "variable"; name: string; alias?: Alias; span: Span }
   | { kind: "derived"; query: Query; alias: Alias; columns?: string[]; span: Span }
   | { kind: "values"; rows: Expr[][]; alias: Alias; columns?: string[]; span: Span }
@@ -198,7 +336,67 @@ export type TableRef =
       span: Span;
     }
   | { kind: "apply"; type: "cross" | "outer"; left: TableRef; right: TableRef; span: Span }
-  | { kind: "parenJoin"; join: TableRef; span: Span };
+  | { kind: "parenJoin"; join: TableRef; span: Span }
+  /** `source PIVOT ( aggregate ( columns ) FOR column IN ( values ) ) alias`. */
+  | {
+      kind: "pivot";
+      source: TableRef;
+      /** One to three parts. */
+      aggregate: string[];
+      /** Column names, each of one or more parts. */
+      args: string[][];
+      column: string[];
+      /** Column names, each of one or more parts (`[1]`, `t.x`). */
+      values: string[][];
+      alias: Alias;
+      span: Span;
+    }
+  /** `source UNPIVOT ( value FOR column IN ( columns ) ) alias`, each name of one or more parts. */
+  | {
+      kind: "unpivot";
+      source: TableRef;
+      value: string[];
+      column: string[];
+      columns: string[][];
+      alias: Alias;
+      span: Span;
+    }
+  | { kind: "openjson"; json: Expr; path?: Expr; schema?: RowsetColumn[]; alias?: Alias; span: Span }
+  | {
+      kind: "openxml";
+      /** A variable. */
+      doc: Expr;
+      pattern: Expr;
+      flags?: Expr;
+      /** `WITH ( columns )`. */
+      schema?: RowsetColumn[];
+      /** `WITH table`. */
+      table?: string[];
+      alias?: Alias;
+      span: Span;
+    }
+  | { kind: "openquery"; server: string; query: Expr; alias?: Alias; span: Span }
+  | {
+      kind: "openrowset";
+      provider?: ProviderRowset;
+      bulk?: BulkRowset;
+      alias?: Alias;
+      columns?: string[];
+      span: Span;
+    }
+  | {
+      kind: "fulltextTable";
+      fn: "containstable" | "freetexttable";
+      table: string[];
+      columns: FulltextTableColumns;
+      search: Expr;
+      language?: Expr;
+      top?: Expr;
+      alias?: Alias;
+      span: Span;
+    }
+  /** `{oj join}`: an ODBC outer join escape around a qualified join. */
+  | { kind: "odbcJoin"; join: TableRef; span: Span };
 
 /** CREATE [OR ALTER] VIEW and ALTER VIEW. */
 export interface ViewStmt {
@@ -362,6 +560,10 @@ export interface QueryDeps {
   windowSpec: (ctx: Ctx) => Window;
   /** One select item; `assign` allows `@v = expr`. */
   selectItem: (ctx: Ctx, assign: boolean) => SelectItem;
+  /** A data type (OPENJSON's, OPENXML's and OPENROWSET's schemas). */
+  dataType: (ctx: Ctx) => DataType;
+  /** A scalar that stops before a following AND or comparison, as a DEFAULT does (no trailing check). */
+  scalar: (ctx: Ctx) => Expr;
 }
 
 export interface QueryRules {
@@ -375,21 +577,21 @@ export interface QueryRules {
   view(ctx: Ctx): ViewStmt;
 }
 
-/** The words that start a T5b form in FROM, each croaking where it stands. */
-const FROM_LATER: Readonly<Record<string, string>> = {
-  pivot: "PIVOT",
-  unpivot: "UNPIVOT",
-  tablesample: "TABLESAMPLE",
-};
-const ROWSET_LATER: ReadonlySet<string> = new Set([
+/** Row sources not read yet, each croaking where it stands (a later slice's). */
+const ROWSET_LATER: ReadonlySet<string> = new Set(["opendatasource", "changetable"]);
+
+/**
+ * The words that start a row source when bare and before `(`, lower case: a
+ * table-valued function so named is written bracketed (`[OPENJSON](…)`).
+ */
+export const ROWSET_WORDS: ReadonlySet<string> = new Set([
+  ...ROWSET_LATER,
   "openjson",
-  "openrowset",
-  "openquery",
-  "opendatasource",
   "openxml",
+  "openquery",
+  "openrowset",
   "containstable",
   "freetexttable",
-  "changetable",
 ]);
 
 /** The table hints the servers know, lower case: a word in `t (word)` is a legacy hint only if it is one of these. */
@@ -623,14 +825,25 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
     return { hints: [{ name: tok.value }], legacy: true };
   };
 
-  /** A table's alias and hints after its name: `[legacy] [alias] [WITH (…) | legacy]`. */
+  /**
+   * A table's clauses after its name, in the servers' order: `[FOR SYSTEM_TIME …]
+   * [legacy] [alias] [TABLESAMPLE …] [WITH (…) | legacy]`. After FOR SYSTEM_TIME
+   * no legacy hint stands (102), and after TABLESAMPLE only WITH (…) (a legacy
+   * hint there is a function call, 480 on the servers).
+   */
   const tableTail = (ctx: Ctx, name: string[], start: Pos): TableRef => {
+    const systemTime = systemTimeAhead(ctx) ? readSystemTime(ctx) : undefined;
     let hints: TableHints | undefined;
-    if (legacyHintAhead(ctx)) hints = { ...legacyHint(ctx), beforeAlias: true };
+    if (systemTime === undefined && legacyHintAhead(ctx)) hints = { ...legacyHint(ctx), beforeAlias: true };
     const alias = tableAlias(ctx);
+    const sample = hints === undefined && isWord(ctx.peek(), "tablesample") ? readSample(ctx) : undefined;
     if (hints === undefined) {
       if (isWord(ctx.peek(), "with") && isPunc(ctx.peekAhead(1), "(")) hints = withHints(ctx);
-      else if (alias !== undefined && isPunc(ctx.peek(), "(")) {
+      else if ((systemTime !== undefined || sample !== undefined) && isPunc(ctx.peek(), "(")) {
+        if (legacyHintAhead(ctx) || isWord(ctx.peekAhead(1), "index")) {
+          ctx.croak("A table hint here needs WITH ( … ) (no legacy hint after FOR SYSTEM_TIME or TABLESAMPLE)");
+        }
+      } else if (alias !== undefined && isPunc(ctx.peek(), "(")) {
         const word = ctx.peekAhead(1);
         if (word?.type === "ident" && !TABLE_HINTS.has(word.value) && !HINTS_WITH_ARGS.has(word.value)) {
           // Error 321 on the servers (a check, made here): after an alias, `(word)` can only be a hint.
@@ -642,10 +855,440 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
     return {
       kind: "table",
       name,
+      ...(systemTime !== undefined && { systemTime }),
       ...(alias !== undefined && { alias }),
+      ...(sample !== undefined && { sample }),
       ...(hints !== undefined && { hints }),
       span: ctx.spanFrom(start),
     };
+  };
+
+  // --- FOR SYSTEM_TIME, TABLESAMPLE ---
+
+  /** An expression of the kinds `ok` admits (literals, variables), refused where it stands otherwise. */
+  const literal = (ctx: Ctx, ok: (e: Expr) => boolean, what: string): Expr => {
+    // 102 on the servers: a literal slot takes no parentheses (the scalar reader would drop them).
+    if (isPunc(ctx.peek(), "(")) return expected(ctx, what);
+    const e = deps.scalar(ctx);
+    if (!ok(e)) refuse(`Expected ${what}`, e.span);
+    return e;
+  };
+  const isString = (e: Expr): boolean => e.kind === "string";
+  const isVariable = (e: Expr): boolean => e.kind === "variable";
+  const isWhole = (e: Expr): boolean => e.kind === "number" && /^\d+$/.test(e.raw);
+  const stringLiteral = (ctx: Ctx, what = "a string"): Expr => literal(ctx, isString, what);
+
+  const systemTimeAhead = (ctx: Ctx): boolean => isWord(ctx.peek(), "for") && isWord(ctx.peekAhead(1), "system_time");
+
+  /** A point in time: a literal, an ODBC literal or a variable (no sign, call, column or operator: 102). */
+  const POINT_KINDS: ReadonlySet<string> = new Set([
+    "string",
+    "number",
+    "money",
+    "hex",
+    "null",
+    "variable",
+    "odbcLiteral",
+  ]);
+  const point = (ctx: Ctx): Expr => literal(ctx, (e) => POINT_KINDS.has(e.kind), "a literal or a variable");
+
+  const readSystemTime = (ctx: Ctx): SystemTime => {
+    ctx.next();
+    ctx.next();
+    const tok = ctx.peek();
+    if (isWord(tok, "all")) {
+      ctx.next();
+      return { form: "all" };
+    }
+    if (isWord(tok, "as")) {
+      ctx.next();
+      expectWord(ctx, "of");
+      return { form: "asOf", at: point(ctx) };
+    }
+    if (isWord(tok, "from")) {
+      ctx.next();
+      const from = point(ctx);
+      expectWord(ctx, "to");
+      return { form: "fromTo", from, to: point(ctx) };
+    }
+    if (isWord(tok, "between")) {
+      ctx.next();
+      const from = point(ctx);
+      expectWord(ctx, "and");
+      return { form: "between", from, to: point(ctx) };
+    }
+    if (isWord(tok, "contained")) {
+      ctx.next();
+      expectWord(ctx, "in");
+      expectPunc(ctx, "(");
+      const from = point(ctx);
+      expectPunc(ctx, ",");
+      const to = point(ctx);
+      expectPunc(ctx, ")");
+      return { form: "containedIn", from, to };
+    }
+    return expected(ctx, "AS OF, FROM, BETWEEN, CONTAINED IN or ALL");
+  };
+
+  const readSample = (ctx: Ctx): TableSample => {
+    ctx.next();
+    const system = eatWord(ctx, "system");
+    expectPunc(ctx, "(");
+    const size = expression(ctx);
+    const unit = isWord(ctx.peek(), "percent", "rows") ? (ctx.next()!.value as "percent" | "rows") : undefined;
+    expectPunc(ctx, ")");
+    let repeatable: Expr | undefined;
+    if (eatWord(ctx, "repeatable")) {
+      expectPunc(ctx, "(");
+      repeatable = expression(ctx);
+      expectPunc(ctx, ")");
+    }
+    return {
+      ...(system && { system: true as const }),
+      size,
+      ...(unit !== undefined && { unit }),
+      ...(repeatable !== undefined && { repeatable }),
+    };
+  };
+
+  // --- row sources: OPENJSON, OPENXML, OPENQUERY, OPENROWSET, CONTAINSTABLE, FREETEXTTABLE ---
+
+  /** A name of one or more parts, with no empty part (a column in PIVOT and UNPIVOT). */
+  const multiName = (ctx: Ctx, what: string): string[] => {
+    const parts = [readName(ctx, what)];
+    while (eatPunc(ctx, ".")) parts.push(readName(ctx, what));
+    return parts;
+  };
+
+  /** A row source's optional alias: `[AS] name`, never a column list (102). */
+  const rowsetAlias = (ctx: Ctx): { alias?: Alias } => {
+    const alias = tableAlias(ctx);
+    return alias === undefined ? {} : { alias };
+  };
+
+  /**
+   * A schema column: `name type [COLLATE c] [path]`, the path a string (or, for
+   * OPENROWSET, a column ordinal), `AS JSON` after it where `asJson` allows.
+   */
+  const schemaColumn = (ctx: Ctx, asJson: boolean, ordinal: boolean): RowsetColumn => {
+    const name = readName(ctx, "a column name");
+    const type = deps.dataType(ctx);
+    const column: RowsetColumn = { name, type };
+    if (eatWord(ctx, "collate")) column.collate = readName(ctx, "a collation name");
+    const tok = ctx.peek();
+    if (tok?.type === "string" || tok?.type === "nstring") column.path = stringLiteral(ctx);
+    else if (ordinal && tok?.type === "number") column.path = literal(ctx, isWhole, "a column ordinal");
+    if (asJson && isWord(ctx.peek(), "as")) {
+      ctx.next();
+      expectWord(ctx, "json");
+      column.asJson = true;
+    }
+    return column;
+  };
+
+  /** `WITH ( column, … )`, the cursor on WITH. */
+  const schema = (ctx: Ctx, asJson: boolean, ordinal = false): RowsetColumn[] => {
+    ctx.next();
+    expectPunc(ctx, "(");
+    const columns = [schemaColumn(ctx, asJson, ordinal)];
+    while (eatPunc(ctx, ",")) columns.push(schemaColumn(ctx, asJson, ordinal));
+    expectPunc(ctx, ")");
+    return columns;
+  };
+
+  const openjson = (ctx: Ctx, start: Pos): TableRef => {
+    ctx.next();
+    expectPunc(ctx, "(");
+    if (isWord(ctx.peek(), "default")) expected(ctx, "an expression");
+    const json = expression(ctx);
+    const path = eatPunc(ctx, ",") ? expression(ctx) : undefined;
+    expectPunc(ctx, ")");
+    const columns = isWord(ctx.peek(), "with") && isPunc(ctx.peekAhead(1), "(") ? schema(ctx, true) : undefined;
+    return {
+      kind: "openjson",
+      json,
+      ...(path !== undefined && { path }),
+      ...(columns !== undefined && { schema: columns }),
+      ...rowsetAlias(ctx),
+      span: ctx.spanFrom(start),
+    };
+  };
+
+  const openxml = (ctx: Ctx, start: Pos): TableRef => {
+    ctx.next();
+    expectPunc(ctx, "(");
+    const doc = literal(ctx, isVariable, "a variable (the document handle)");
+    expectPunc(ctx, ",");
+    const pattern = literal(ctx, (e) => isString(e) || isVariable(e), "a string or a variable");
+    const flags = eatPunc(ctx, ",")
+      ? literal(ctx, (e) => isWhole(e) || isVariable(e), "a whole number or a variable")
+      : undefined;
+    expectPunc(ctx, ")");
+    let columns: RowsetColumn[] | undefined;
+    let table: string[] | undefined;
+    if (isWord(ctx.peek(), "with")) {
+      if (isPunc(ctx.peekAhead(1), "(")) columns = schema(ctx, false);
+      else {
+        ctx.next();
+        table = objectName(ctx, 3, "a table name");
+      }
+    }
+    return {
+      kind: "openxml",
+      doc,
+      pattern,
+      ...(flags !== undefined && { flags }),
+      ...(columns !== undefined && { schema: columns }),
+      ...(table !== undefined && { table }),
+      ...rowsetAlias(ctx),
+      span: ctx.spanFrom(start),
+    };
+  };
+
+  const openquery = (ctx: Ctx, start: Pos): TableRef => {
+    ctx.next();
+    expectPunc(ctx, "(");
+    const server = readName(ctx, "a linked server name");
+    expectPunc(ctx, ",");
+    const query = stringLiteral(ctx, "a query string");
+    expectPunc(ctx, ")");
+    return { kind: "openquery", server, query, ...rowsetAlias(ctx), span: ctx.spanFrom(start) };
+  };
+
+  /** OPENROWSET(BULK …)'s `name = value` options: which take a whole number and which a string (CODEPAGE either). */
+  const BULK_NUMBERS: ReadonlySet<string> = new Set(["firstrow", "lastrow", "maxerrors", "rows_per_batch", "codepage"]);
+  const BULK_STRINGS: ReadonlySet<string> = new Set([
+    "formatfile",
+    "formatfile_data_source",
+    "errorfile",
+    "errorfile_data_source",
+    "data_source",
+    "codepage",
+    "format",
+    "fieldquote",
+    "fieldterminator",
+    "rowterminator",
+    // SQL Server 2022.
+    "datafiletype",
+    "delimiter",
+  ]);
+
+  const bulkOption = (ctx: Ctx): BulkOption => {
+    const tok = ctx.peek();
+    if (tok?.type !== "ident") return expected(ctx, "a BULK option");
+    const name = tok.value;
+    if (name === "order" && isPunc(ctx.peekAhead(1), "(")) {
+      ctx.next();
+      ctx.next();
+      const columns: { name: string; direction?: "asc" | "desc" }[] = [];
+      do {
+        const column = readName(ctx, "a column name");
+        const direction = isWord(ctx.peek(), "asc", "desc") ? (ctx.next()!.value as "asc" | "desc") : undefined;
+        columns.push({ name: column, ...(direction !== undefined && { direction }) });
+      } while (eatPunc(ctx, ","));
+      expectPunc(ctx, ")");
+      const unique = eatWord(ctx, "unique");
+      return { name, order: { columns, ...(unique && { unique: true as const }) } };
+    }
+    if (isOp(ctx.peekAhead(1), "=")) {
+      const numbers = BULK_NUMBERS.has(name);
+      const strings = BULK_STRINGS.has(name);
+      // 102 on the servers: an unknown name, or a value of the wrong kind.
+      if (!numbers && !strings) return ctx.croak(`${rawName(tok)} isn't a BULK option`);
+      ctx.next();
+      ctx.next();
+      const value = literal(
+        ctx,
+        (e) => (numbers && isWhole(e)) || (strings && isString(e)),
+        numbers && strings ? "a whole number or a string" : numbers ? "a whole number" : "a string",
+      );
+      return { name, value };
+    }
+    // A bare word (SINGLE_BLOB, …); the servers check the name (155), but a reserved word is 156.
+    if (isReserved(tok)) return expected(ctx, "a BULK option");
+    ctx.next();
+    return { name };
+  };
+
+  const openrowset = (ctx: Ctx, start: Pos): TableRef => {
+    ctx.next();
+    expectPunc(ctx, "(");
+    let provider: ProviderRowset | undefined;
+    let bulk: BulkRowset | undefined;
+    if (eatWord(ctx, "bulk")) {
+      // SQL Server 2022 takes the file in parentheses too (one file: a list is 102).
+      const parenthesised = eatPunc(ctx, "(");
+      const file = stringLiteral(ctx, "a file name");
+      if (parenthesised) expectPunc(ctx, ")");
+      const options: BulkOption[] = [];
+      while (eatPunc(ctx, ",")) options.push(bulkOption(ctx));
+      expectPunc(ctx, ")");
+      bulk = { file, ...(parenthesised && { parenthesised: true as const }), options };
+      // SQL Server 2022: a schema for FORMAT = 'CSV' / 'PARQUET'.
+      if (isWord(ctx.peek(), "with") && isPunc(ctx.peekAhead(1), "(")) bulk.schema = schema(ctx, false, true);
+    } else {
+      const providerName = stringLiteral(ctx, "a provider name");
+      expectPunc(ctx, ",");
+      const dataSource = stringLiteral(ctx, "a data source");
+      provider = { provider: providerName, dataSource };
+      if (eatPunc(ctx, ";")) {
+        provider.user = stringLiteral(ctx, "a user name");
+        expectPunc(ctx, ";");
+        provider.password = stringLiteral(ctx, "a password");
+      }
+      expectPunc(ctx, ",");
+      const tok = ctx.peek();
+      if (tok?.type === "string" || tok?.type === "nstring") provider.query = stringLiteral(ctx);
+      else provider.object = objectName(ctx, 3, "a query string or an object name");
+      expectPunc(ctx, ")");
+    }
+    const alias = tableAlias(ctx);
+    const columns = alias !== undefined && isPunc(ctx.peek(), "(") ? nameList(ctx, "a column name") : undefined;
+    return {
+      kind: "openrowset",
+      ...(provider !== undefined && { provider }),
+      ...(bulk !== undefined && { bulk }),
+      ...(alias !== undefined && { alias }),
+      ...(columns !== undefined && { columns }),
+      span: ctx.spanFrom(start),
+    };
+  };
+
+  const fulltextTable = (ctx: Ctx, start: Pos): TableRef => {
+    const fn = ctx.next()!.value as "containstable" | "freetexttable";
+    expectPunc(ctx, "(");
+    if (ctx.peek()?.type === "variable") expected(ctx, "a table name");
+    const table = objectName(ctx, 4, "a table name");
+    expectPunc(ctx, ",");
+    let columns: FulltextTableColumns;
+    if (isOp(ctx.peek(), "*")) {
+      ctx.next();
+      columns = { star: true };
+    } else if (isPunc(ctx.peek(), "(")) {
+      columns = { names: nameList(ctx, "a column name"), parenthesised: true };
+    } else if (isWord(ctx.peek(), "property") && isPunc(ctx.peekAhead(1), "(")) {
+      ctx.next();
+      ctx.next();
+      const column = readName(ctx, "a column name");
+      expectPunc(ctx, ",");
+      const name = stringLiteral(ctx, "a property name");
+      expectPunc(ctx, ")");
+      columns = { property: { column, name } };
+    } else columns = { names: [readName(ctx, "a column name")] };
+    expectPunc(ctx, ",");
+    const search = literal(ctx, (e) => isString(e) || isVariable(e), "a string or a variable");
+    let language: Expr | undefined;
+    let top: Expr | undefined;
+    if (eatPunc(ctx, ",")) {
+      if (eatWord(ctx, "language")) {
+        language = literal(
+          ctx,
+          (e) => isWhole(e) || isString(e) || e.kind === "hex" || isVariable(e),
+          "a number, a string, a binary or a variable",
+        );
+        if (eatPunc(ctx, ",")) top = literal(ctx, (e) => isWhole(e) || isVariable(e), "a whole number or a variable");
+      } else top = literal(ctx, (e) => isWhole(e) || isVariable(e), "a whole number, a variable or LANGUAGE");
+    }
+    expectPunc(ctx, ")");
+    return {
+      kind: "fulltextTable",
+      fn,
+      table,
+      columns,
+      search,
+      ...(language !== undefined && { language }),
+      ...(top !== undefined && { top }),
+      ...rowsetAlias(ctx),
+      span: ctx.spanFrom(start),
+    };
+  };
+
+  /** The row-source words, read only bare and before `(` (`[OPENJSON](…)` is a function call). */
+  const ROWSETS: Readonly<Record<string, (ctx: Ctx, start: Pos) => TableRef>> = {
+    openjson,
+    openxml,
+    openquery,
+    openrowset,
+    containstable: fulltextTable,
+    freetexttable: fulltextTable,
+  };
+
+  /** The bare row-source word ending a qualified name before `(` at the cursor (`dbo.OPENJSON(`), or null. */
+  const qualifiedRowset = (ctx: Ctx): Tok | null => {
+    let last: Tok | null = null;
+    let dots = 0;
+    let i = 0;
+    for (let tok = ctx.peekAhead(0); ; tok = ctx.peekAhead(++i)) {
+      if (isPunc(tok, ".")) dots++;
+      else if (isNameToken(tok) && (last === null || isPunc(ctx.peekAhead(i - 1), "."))) last = tok;
+      else break;
+    }
+    const tok = last;
+    return dots > 0 && tok?.type === "ident" && ROWSET_WORDS.has(tok.value) && isPunc(ctx.peekAhead(i), "(")
+      ? tok
+      : null;
+  };
+
+  /** `{oj join}`, the cursor on `{`: a join chain whose outermost node is a qualified join. */
+  const odbcJoin = (ctx: Ctx, start: Pos): TableRef => {
+    ctx.next();
+    if (!isWord(ctx.peek(), "oj")) return expected(ctx, "OJ");
+    ctx.next();
+    const join = joinChain(ctx);
+    if (join.kind !== "join" || join.type === "cross") {
+      // 102 on the servers: `{oj t}`, `{oj t CROSS JOIN u}`, an APPLY, a PIVOT or a parenthesised join last.
+      return refuse("{oj …} holds a join with ON (INNER, LEFT, RIGHT or FULL) outermost", join.span);
+    }
+    expectPunc(ctx, "}");
+    return { kind: "odbcJoin", join, span: ctx.spanFrom(start) };
+  };
+
+  // --- PIVOT, UNPIVOT ---
+
+  /** `PIVOT ( … ) alias` or `UNPIVOT ( … ) alias` after `source`, the cursor on the word. */
+  const pivot = (ctx: Ctx, source: TableRef): TableRef => {
+    const word = ctx.next()!.value;
+    expectPunc(ctx, "(");
+    let body: Omit<Extract<TableRef, { kind: "pivot" }>, "kind" | "source" | "alias" | "span"> | undefined;
+    let unbody: Omit<Extract<TableRef, { kind: "unpivot" }>, "kind" | "source" | "alias" | "span"> | undefined;
+    if (word === "pivot") {
+      // The aggregate's arguments are column names only (102 / 156 for anything else).
+      if (ctx.peek()?.type === "qident" && !isPunc(ctx.peekAhead(1), ".")) {
+        // 102 on the servers, as in an expression: a quoted one-part name is never a call.
+        return expected(ctx, "an aggregate (a quoted one-part name isn't a call)");
+      }
+      const aggregate = objectName(ctx, 3, "an aggregate name");
+      if (aggregate.includes("")) ctx.croak("A called name has no empty parts");
+      expectPunc(ctx, "(");
+      const args = [multiName(ctx, "a column name")];
+      while (eatPunc(ctx, ",")) args.push(multiName(ctx, "a column name"));
+      expectPunc(ctx, ")");
+      expectWord(ctx, "for");
+      const column = multiName(ctx, "a column name");
+      expectWord(ctx, "in");
+      expectPunc(ctx, "(");
+      const values = [multiName(ctx, "a column name")];
+      while (eatPunc(ctx, ",")) values.push(multiName(ctx, "a column name"));
+      expectPunc(ctx, ")");
+      body = { aggregate, args, column, values };
+    } else {
+      const value = multiName(ctx, "a column name");
+      expectWord(ctx, "for");
+      const column = multiName(ctx, "a column name");
+      expectWord(ctx, "in");
+      expectPunc(ctx, "(");
+      const columns = [multiName(ctx, "a column name")];
+      while (eatPunc(ctx, ",")) columns.push(multiName(ctx, "a column name"));
+      expectPunc(ctx, ")");
+      unbody = { value, column, columns };
+    }
+    expectPunc(ctx, ")");
+    const alias = tableAlias(ctx);
+    if (alias === undefined) return expected(ctx, `an alias for the ${word.toUpperCase()}`);
+    const span = ctx.spanFrom(source.span.start);
+    return body !== undefined
+      ? { kind: "pivot", source, ...body, alias, span }
+      : { kind: "unpivot", source, ...unbody!, alias, span };
   };
 
   /** A function's arguments: expressions or DEFAULT, the cursor on `(`. */
@@ -683,14 +1326,25 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
     const tok = ctx.peek();
     if (tok === null) return expected(ctx, "a table");
     if (isPunc(tok, "(")) return parenFactor(ctx, start);
-    if (isPunc(tok, "{")) return ctx.croak("{oj …} is not supported yet");
+    if (isPunc(tok, "{")) return odbcJoin(ctx, start);
     if (tok.type === "variable") {
       ctx.next();
       const alias = tableAlias(ctx);
       return { kind: "variable", name: tok.value, ...(alias !== undefined && { alias }), span: ctx.spanFrom(start) };
     }
-    if (tok.type === "ident" && ROWSET_LATER.has(tok.value) && isPunc(ctx.peekAhead(1), "(")) {
-      return ctx.croak(`${tok.value.toUpperCase()} is not supported yet`);
+    if (tok.type === "ident" && isPunc(ctx.peekAhead(1), "(")) {
+      if (ROWSET_LATER.has(tok.value)) return ctx.croak(`${tok.value.toUpperCase()} is not supported yet`);
+      const rowset = Object.hasOwn(ROWSETS, tok.value) ? ROWSETS[tok.value] : undefined;
+      if (rowset !== undefined) return rowset(ctx, start);
+    }
+    const qualified = qualifiedRowset(ctx);
+    if (qualified !== null) {
+      // 102 on the servers: `dbo.OPENJSON(…)` (a function so named is quoted: `dbo.[OPENJSON](…)`).
+      ctx.croak(
+        `${qualified.value.toUpperCase()} takes no qualifier`,
+        qualified.position.start,
+        qualified.position.end,
+      );
     }
     const name = objectName(ctx, 4, "a table name");
     if (isPunc(ctx.peek(), "(") && !legacyHintAhead(ctx)) {
@@ -741,8 +1395,9 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
     }
     ctx.next();
     const join = joinChain(ctx);
-    if (join.kind !== "join" && join.kind !== "apply" && join.kind !== "parenJoin") {
-      // `(t)` and `((t))` are 102 on the servers: parentheses hold a join (`((t JOIN u ON …))` too).
+    if (join.kind !== "join" && join.kind !== "apply" && join.kind !== "parenJoin" && join.kind !== "odbcJoin") {
+      // `(t)`, `((t))` and `(t PIVOT (…) p)` are 102 on the servers: parentheses hold a join
+      // (`((t JOIN u ON …))` and `({oj …})` too) or a query.
       return refuse("Parentheses in FROM hold a join or a query", join.span);
     }
     expectPunc(ctx, ")");
@@ -806,11 +1461,18 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
     const pending: { left: TableRef; head: Head }[] = [];
     let current = factor(ctx);
     for (;;) {
-      if (isWord(ctx.peek(), "pivot", "unpivot", "tablesample")) {
-        return ctx.croak(`${FROM_LATER[ctx.peek()!.value]} is not supported yet`);
+      // PIVOT and UNPIVOT wrap the source to their left: a join's right side before its ON, or the chain so far.
+      if (isWord(ctx.peek(), "pivot", "unpivot") && isPunc(ctx.peekAhead(1), "(")) {
+        current = pivot(ctx, current);
+        continue;
       }
-      if (isWord(ctx.peek(), "for") && isWord(ctx.peekAhead(1), "system_time")) {
-        return ctx.croak("FOR SYSTEM_TIME is not supported yet");
+      if (isWord(ctx.peek(), "tablesample")) {
+        // 156 on the servers: on a derived table, a function, a row source, after hints or a PIVOT.
+        return ctx.croak("TABLESAMPLE stands only on a table, after its alias and before its hints");
+      }
+      if (systemTimeAhead(ctx)) {
+        // 102 on the servers: after an alias, on a variable, a derived table or a function.
+        return ctx.croak("FOR SYSTEM_TIME stands only on a table, right after its name");
       }
       const head = joinHead(ctx);
       if (head !== null) {
@@ -1080,9 +1742,11 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
    */
   const operandIn = (ctx: Ctx, chain: Chain): Query => {
     const q = operand(ctx, chain.allow, chain.statement);
-    if (chain.statement || q.kind !== "select" || !isWord(ctx.peek(), "order")) return q;
+    if (chain.statement || q.kind !== "select" || !(isWord(ctx.peek(), "order") || forAhead(ctx))) return q;
     assignOrder(ctx, q);
-    return tail(ctx, q, q.span.start, undefined);
+    // A FOR XML / JSON / BROWSE after a bare operand is that operand's, as its ORDER BY is (1086 on the servers
+    // in a set operation, a check they make); OPTION never stands here.
+    return tail(ctx, q, q.span.start, undefined, false, true);
   };
 
   const combine = (ctx: Ctx, chain: Chain, op: SetOperation["op"], left: Query, right: () => Query): Query => {
@@ -1125,9 +1789,215 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
     return left;
   };
 
-  /** ORDER BY, OFFSET and FETCH after a query's body. */
-  const tail = (ctx: Ctx, body: Query, start: Pos, withClause: Cte[] | undefined): Query => {
+  /** Whether FOR XML, FOR JSON or FOR BROWSE starts at the cursor. */
+  const forAhead = (ctx: Ctx): boolean =>
+    isWord(ctx.peek(), "for") && isWord(ctx.peekAhead(1), "xml", "json", "browse");
+
+  /** `FOR XML …`, `FOR JSON …` or `FOR BROWSE`, the cursor on FOR. */
+  const readFor = (ctx: Ctx): ForClause => {
+    ctx.next();
+    const word = ctx.next()!.value;
+    if (word === "browse") return { mode: "browse" };
+    const seen = new Set<string>();
+    const once = (directive: string, at: Tok): void => {
+      // 102 on the servers: a directive twice, or XMLDATA with XMLSCHEMA.
+      const key = directive === "xmlschema" ? "xmldata" : directive;
+      if (seen.has(key))
+        refuse(`${rawName(at).toUpperCase()} stands once (and XMLDATA or XMLSCHEMA, not both)`, at.position);
+      seen.add(key);
+    };
+    const optionalName = (): Expr | undefined => {
+      if (!eatPunc(ctx, "(")) return undefined;
+      const name = stringLiteral(ctx);
+      expectPunc(ctx, ")");
+      return name;
+    };
+    if (word === "xml") {
+      if (!isWord(ctx.peek(), "raw", "auto", "explicit", "path")) return expected(ctx, "RAW, AUTO, EXPLICIT or PATH");
+      const xml = ctx.next()!.value as "raw" | "auto" | "explicit" | "path";
+      // A tag on AUTO or EXPLICIT is 6859, a check the servers make.
+      const tag = optionalName();
+      const directives: XmlDirective[] = [];
+      while (eatPunc(ctx, ",")) {
+        const tok = ctx.peek();
+        if (isWord(tok, "type", "xmldata")) {
+          once(tok!.value, tok!);
+          directives.push({ directive: ctx.next()!.value as "type" | "xmldata" });
+        } else if (isWord(tok, "binary")) {
+          once("binary", tok!);
+          ctx.next();
+          expectWord(ctx, "base64");
+          directives.push({ directive: "binaryBase64" });
+        } else if (isWord(tok, "root", "xmlschema")) {
+          once(tok!.value, tok!);
+          const directive = ctx.next()!.value as "root" | "xmlschema";
+          const name = optionalName();
+          if (directive === "root") directives.push({ directive, ...(name !== undefined && { name }) });
+          else directives.push({ directive, ...(name !== undefined && { uri: name }) });
+        } else if (isWord(tok, "elements")) {
+          once("elements", tok!);
+          ctx.next();
+          const option = isWord(ctx.peek(), "xsinil", "absent")
+            ? (ctx.next()!.value as "xsinil" | "absent")
+            : undefined;
+          directives.push({ directive: "elements", ...(option !== undefined && { option }) });
+        } else return expected(ctx, "TYPE, ROOT, ELEMENTS, BINARY BASE64, XMLDATA or XMLSCHEMA");
+      }
+      return { mode: "xml", xml, ...(tag !== undefined && { tag }), directives };
+    }
+    if (!isWord(ctx.peek(), "auto", "path")) return expected(ctx, "AUTO or PATH");
+    const json = ctx.next()!.value as "auto" | "path";
+    const directives: JsonDirective[] = [];
+    while (eatPunc(ctx, ",")) {
+      const tok = ctx.peek();
+      if (isWord(tok, "root")) {
+        once("root", tok!);
+        ctx.next();
+        const name = optionalName();
+        directives.push({ directive: "root", ...(name !== undefined && { name }) });
+      } else if (isWord(tok, "include_null_values", "without_array_wrapper")) {
+        once(tok!.value, tok!);
+        ctx.next();
+        directives.push({
+          directive: tok!.value === "include_null_values" ? "includeNullValues" : "withoutArrayWrapper",
+        });
+      } else return expected(ctx, "ROOT, INCLUDE_NULL_VALUES or WITHOUT_ARRAY_WRAPPER");
+    }
+    return { mode: "json", json, directives };
+  };
+
+  /** The query hints of one or two fixed words. */
+  const HINT_PHRASES: readonly string[][] = [
+    ["hash", "group"],
+    ["order", "group"],
+    ["concat", "union"],
+    ["hash", "union"],
+    ["merge", "union"],
+    ["loop", "join"],
+    ["merge", "join"],
+    ["hash", "join"],
+    ["expand", "views"],
+    ["force", "order"],
+    ["force", "scaleoutexecution"],
+    ["disable", "scaleoutexecution"],
+    ["keep", "plan"],
+    ["keepfixed", "plan"],
+    ["robust", "plan"],
+    ["recompile"],
+    ["ignore_nonclustered_columnstore_index"],
+    ["no_performance_spool"],
+  ];
+  /** Hints followed by a whole number. */
+  const HINT_NUMBERS: ReadonlySet<string> = new Set(["fast", "maxdop", "maxrecursion", "querytraceon"]);
+
+  /** An OPTIMIZE FOR value: a literal, a signed number or NULL (a variable is 320, an expression 102). */
+  const optimizeValue = (ctx: Ctx): Expr => {
+    // 102 on the servers: `-(1)` (the scalar reader would drop the parentheses) and a plus sign.
+    if (isOp(ctx.peek(), "-") && isPunc(ctx.peekAhead(1), "(")) return expected(ctx, "a literal");
+    return literal(
+      ctx,
+      (e) =>
+        (POINT_KINDS.has(e.kind) && e.kind !== "variable") ||
+        (e.kind === "unary" && e.op === "-" && (e.operand.kind === "number" || e.operand.kind === "money")),
+      "a literal",
+    );
+  };
+
+  const queryHint = (ctx: Ctx): QueryHint => {
+    const tok = ctx.peek();
+    for (const phrase of HINT_PHRASES) {
+      if (phrase.every((word, i) => isWord(ctx.peekAhead(i), word))) {
+        for (const _ of phrase) ctx.next();
+        return { hint: phrase.join(" ") };
+      }
+    }
+    if (tok?.type === "ident" && HINT_NUMBERS.has(tok.value)) {
+      ctx.next();
+      return { hint: tok.value, value: literal(ctx, isWhole, "a whole number") };
+    }
+    if (isWord(tok, "max_grant_percent", "min_grant_percent", "label")) {
+      ctx.next();
+      if (!eatOp(ctx, "=")) expected(ctx, '"="');
+      const value =
+        tok!.value === "label"
+          ? stringLiteral(ctx)
+          : literal(ctx, (e) => e.kind === "number" && /^[\d.]+$/.test(e.raw), "a number");
+      return { hint: tok!.value, value };
+    }
+    if (isWord(tok, "optimize") && isWord(ctx.peekAhead(1), "for")) {
+      ctx.next();
+      ctx.next();
+      if (eatWord(ctx, "unknown")) return { hint: "optimize for unknown" };
+      expectPunc(ctx, "(");
+      const variables: OptimizeVariable[] = [];
+      do {
+        const v = ctx.peek();
+        if (v?.type !== "variable") return expected(ctx, "a variable");
+        ctx.next();
+        if (eatWord(ctx, "unknown")) variables.push({ name: v.value });
+        else {
+          if (!eatOp(ctx, "=")) expected(ctx, '"=" or UNKNOWN');
+          variables.push({ name: v.value, value: optimizeValue(ctx) });
+        }
+      } while (eatPunc(ctx, ","));
+      expectPunc(ctx, ")");
+      return { hint: "optimize for", variables };
+    }
+    if (isWord(tok, "use") && isWord(ctx.peekAhead(1), "hint")) {
+      ctx.next();
+      ctx.next();
+      expectPunc(ctx, "(");
+      const names = [stringLiteral(ctx, "a hint name")];
+      while (eatPunc(ctx, ",")) names.push(stringLiteral(ctx, "a hint name"));
+      expectPunc(ctx, ")");
+      return { hint: "use hint", names };
+    }
+    if (isWord(tok, "use") && isWord(ctx.peekAhead(1), "plan")) {
+      ctx.next();
+      ctx.next();
+      return { hint: "use plan", value: stringLiteral(ctx, "a plan") };
+    }
+    if (isWord(tok, "table") && isWord(ctx.peekAhead(1), "hint")) {
+      ctx.next();
+      ctx.next();
+      expectPunc(ctx, "(");
+      const object = objectName(ctx, 4, "a table name or alias");
+      const hints: TableHint[] = [];
+      while (eatPunc(ctx, ",")) hints.push(hint(ctx));
+      expectPunc(ctx, ")");
+      return { hint: "table hint", object, hints };
+    }
+    return expected(ctx, "a query hint");
+  };
+
+  /** `OPTION ( hint, … )`, the cursor on OPTION. */
+  const readOption = (ctx: Ctx): QueryHint[] => {
+    ctx.next();
+    expectPunc(ctx, "(");
+    const hints = [queryHint(ctx)];
+    while (eatPunc(ctx, ",")) hints.push(queryHint(ctx));
+    expectPunc(ctx, ")");
+    return hints;
+  };
+
+  const optionAhead = (ctx: Ctx): boolean => isWord(ctx.peek(), "option") && isPunc(ctx.peekAhead(1), "(");
+
+  /**
+   * ORDER BY, OFFSET and FETCH after a query's body, then FOR and OPTION in
+   * either order (`option`: OPTION may stand, on a statement's own whole query
+   * only; 156 elsewhere).
+   */
+  const tail = (
+    ctx: Ctx,
+    body: Query,
+    start: Pos,
+    withClause: Cte[] | undefined,
+    option: boolean,
+    forOk: boolean,
+    namespaces?: XmlNamespace[],
+  ): Query => {
     const extra: QueryTail = {};
+    if (namespaces !== undefined) extra.xmlNamespaces = namespaces;
     if (withClause !== undefined) extra.with = withClause;
     if (isWord(ctx.peek(), "order") && isWord(ctx.peekAhead(1), "by")) {
       extra.orderBy = deps.orderBy(ctx);
@@ -1154,10 +2024,20 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
       // 102 on the servers: OFFSET needs ORDER BY.
       ctx.croak("OFFSET needs ORDER BY before it");
     }
-    if (isWord(ctx.peek(), "for") && isWord(ctx.peekAhead(1), "xml", "json", "browse")) {
-      ctx.croak(`FOR ${ctx.peekAhead(1)!.value.toUpperCase()} is not supported yet`);
+    for (;;) {
+      // 156 on the servers: a second FOR or OPTION (in a subquery too, after the operand's own FOR).
+      if (forAhead(ctx) && extra.forClause !== undefined) ctx.croak("FOR XML, JSON or BROWSE stands once");
+      if (optionAhead(ctx) && extra.option !== undefined) ctx.croak("OPTION ( … ) stands once");
+      if (forAhead(ctx) && extra.forClause === undefined) {
+        // 156 on the servers: inside a statement's own parentheses.
+        if (!forOk) ctx.croak("FOR XML, JSON and BROWSE stand only at the end of a statement's whole query");
+        extra.forClause = readFor(ctx);
+      } else if (optionAhead(ctx) && extra.option === undefined) {
+        if (!option) ctx.croak("OPTION ( … ) stands only at the end of a statement's whole query");
+        extra.option = readOption(ctx);
+        if (extra.forClause === undefined && forAhead(ctx)) extra.optionFirst = true;
+      } else break;
     }
-    if (isWord(ctx.peek(), "option") && isPunc(ctx.peekAhead(1), "(")) ctx.croak("OPTION ( … ) is not supported yet");
     if (Object.keys(extra).length === 0) return body;
     if (extra.offset !== undefined) {
       const top = topOf(body);
@@ -1207,9 +2087,10 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
   function readQuery(ctx: Ctx, allow: Allow, allowWith: boolean, statement = false, whole = true): Query {
     const start = ctx.position();
     let withClause: Cte[] | undefined;
+    let namespaces: XmlNamespace[] | undefined;
     if (isWord(ctx.peek(), "with")) {
       if (!allowWith) return ctx.croak("WITH stands only at a statement's start (or a view's)");
-      withClause = readWith(ctx);
+      ({ namespaces, ctes: withClause } = readWith(ctx));
     }
     const chain: Chain = { allow, statement };
     const first = operandIn(ctx, chain);
@@ -1224,24 +2105,49 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
         }
       }
     }
-    if (!statement && isWord(ctx.peek(), "order", "offset")) {
+    if (!statement && (isWord(ctx.peek(), "order", "offset") || forAhead(ctx))) {
       // 156 on the servers: outside a statement's own query every bare operand has taken its own ORDER BY
-      // (operandIn), so one still here follows a parenthesised body or last operand, which takes none.
-      ctx.croak("ORDER BY follows a parenthesised query only in a statement's own query");
+      // and FOR (operandIn), so one still here follows a parenthesised body or last operand, which takes none.
+      ctx.croak(
+        forAhead(ctx)
+          ? "FOR XML, JSON and BROWSE follow a parenthesised query only in a statement's own query"
+          : "ORDER BY follows a parenthesised query only in a statement's own query",
+      );
     }
-    const query = tail(ctx, body, start, withClause);
+    // FOR and OPTION stand on a statement's own whole query, never inside its parentheses (156).
+    const own = statement && whole;
+    const query = tail(ctx, body, start, withClause, own, own || !statement, namespaces);
     if (whole) checkTies(query);
     return query;
   }
 
-  const readWith = (ctx: Ctx): Cte[] => {
+  /** `WITH [XMLNAMESPACES ( … ) [,]] [cte, …]`, the cursor on WITH. */
+  const readWith = (ctx: Ctx): { namespaces?: XmlNamespace[]; ctes?: Cte[] } => {
     ctx.next();
-    if (isWord(ctx.peek(), "xmlnamespaces") && isPunc(ctx.peekAhead(1), "(")) {
-      return ctx.croak("WITH XMLNAMESPACES is not supported yet");
+    let namespaces: XmlNamespace[] | undefined;
+    if (isWord(ctx.peek(), "xmlnamespaces")) {
+      // A bare `xmlnamespaces` here is always the clause (`WITH xmlnamespaces AS (…)` is 156 on the servers).
+      ctx.next();
+      expectPunc(ctx, "(");
+      namespaces = [];
+      do {
+        if (eatWord(ctx, "default")) namespaces.push({ uri: stringLiteral(ctx, "a namespace URI") });
+        else {
+          const uri = stringLiteral(ctx, "a namespace URI");
+          expectWord(ctx, "as");
+          namespaces.push({ uri, prefix: readName(ctx, "a namespace prefix") });
+        }
+      } while (eatPunc(ctx, ","));
+      expectPunc(ctx, ")");
+      if (!eatPunc(ctx, ",")) return { namespaces };
     }
     const ctes: Cte[] = [];
     do {
       const at = ctx.position();
+      if (isWord(ctx.peek(), "xmlnamespaces")) {
+        // 102 on the servers: a bare `xmlnamespaces` names no CTE (`[xmlnamespaces]` does).
+        ctx.croak("A CTE named xmlnamespaces needs brackets: [xmlnamespaces]");
+      }
       const name = readName(ctx, "a CTE name");
       const columns = isPunc(ctx.peek(), "(") ? nameList(ctx, "a column name") : undefined;
       expectWord(ctx, "as");
@@ -1251,7 +2157,7 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
       expectPunc(ctx, ")");
       ctes.push({ name, ...(columns !== undefined && { columns }), query, span: ctx.spanFrom(at) });
     } while (eatPunc(ctx, ","));
-    return ctes;
+    return { ...(namespaces !== undefined && { namespaces }), ctes };
   };
 
   /** A subquery's query, the cursor on SELECT or `(`. */

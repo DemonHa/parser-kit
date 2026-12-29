@@ -27,3 +27,31 @@ GO
 CREATE VIEW vt AS SELECT a, b FROM dbo.t
 GO
 CREATE FUNCTION f (@n int) RETURNS TABLE AS RETURN (SELECT a, b, c, s, d FROM dbo.t WHERE a >= @n)
+GO
+-- T5b: a system-versioned temporal table for FOR SYSTEM_TIME (FOR BROWSE rows
+-- name it too, but never run: tedious never finishes reading browse-mode
+-- metadata). Its periods are fixed,
+-- not the clock's: both tables are filled while plain, then versioning is
+-- turned on over them, so each FOR SYSTEM_TIME form returns its own rows.
+CREATE TABLE tt_history (a int NOT NULL, b int, s varchar(10), vf datetime2 NOT NULL, vt_ datetime2 NOT NULL)
+GO
+INSERT INTO tt_history VALUES
+  (1, 10, 'old', '2019-01-01', '2020-01-01'),
+  (1, 11, 'older', '2020-01-01', '2021-01-01'),
+  (2, 20, 'gone', '2019-06-01', '2020-06-01')
+GO
+CREATE TABLE tt (
+  a int NOT NULL PRIMARY KEY,
+  b int,
+  s varchar(10),
+  vf datetime2 NOT NULL,
+  vt_ datetime2 NOT NULL
+)
+GO
+INSERT INTO tt VALUES
+  (1, 12, 'now', '2021-01-01', '9999-12-31 23:59:59.9999999'),
+  (3, 30, 'new', '2021-06-01', '9999-12-31 23:59:59.9999999')
+GO
+ALTER TABLE tt ADD PERIOD FOR SYSTEM_TIME (vf, vt_)
+GO
+ALTER TABLE tt SET (SYSTEM_VERSIONING = ON (HISTORY_TABLE = dbo.tt_history))
