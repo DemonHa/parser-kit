@@ -192,6 +192,12 @@ describe("the SQLite DDL grammar", () => {
       expect(error("create table z(b, a as (1) foo)").message).toBe('error in generated column "a"');
       // oracle: parse-check: generated column; generated: after a DEFAULT
       expect(error("create table z(b, a default 1 as (1))").message).toBe('error in generated column "a"');
+      // oracle: parse-check: generated column; generated: twice
+      expect(error("create table z(b, a as (1) as (2))").message).toBe('error in generated column "a"');
+      // oracle: parse-check: generated column; generated: twice in ADD COLUMN
+      expect(error("alter table t add d as (1) as (2)").message).toBe('error in generated column "d"');
+      // oracle: generated: a JOIN_KW word is no storage word
+      expect(error("create table z(a as (1) left, b)").message).toMatch(/^Expected /);
       // oracle: parse-check: generated default; generated: then a DEFAULT
       expect(error("create table z(b, a as (1) default 1)").message).toBe("cannot use DEFAULT on a generated column");
     });
@@ -240,6 +246,17 @@ describe("the SQLite DDL grammar", () => {
       expect(error("create table z(a x generated always) strict").message).toBe('unknown datatype for z.a: "x"');
       expect(dequote('[a"b]')).toBe('a"b');
       expect(dequote("x'y'")).toBe("x'y'");
+    });
+
+    it("passes a STRICT type that either engine's GENERATED ALWAYS trim passes", () => {
+      // oracle: parse-check: strict datatype; shape: STRICT, 3.39 trims ALWAYS as text
+      expect(() => parse("create table z(a integer      always) strict")).not.toThrow();
+      // oracle: parse-check: strict datatype; shape: STRICT, 3.39 trims GENERATED as text
+      expect(() => parse("create table z(a intgenerated always) strict")).not.toThrow();
+      // oracle: parse-check: strict datatype; shape: STRICT, neither engine passes it
+      expect(error("create table z(a foo always always) strict").message).toBe(
+        'unknown datatype for z.a: "foo always always"',
+      );
     });
 
     it("leaves ADD COLUMN's key rule behind the column's own checks", () => {

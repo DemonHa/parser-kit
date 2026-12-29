@@ -29,6 +29,8 @@ export interface StmtRow {
   offset?: string;
   /** The class of an ambiguous message, per engine. */
   classes?: Partial<Record<EngineName, Refusal>>;
+  /** Why the printed form isn't held to the source (round trips and check 3 leave the row out). */
+  unprinted?: string;
   note: string;
 }
 
@@ -56,6 +58,7 @@ const stp = (expect: StmtRow["expect"], stmt: string, note: string, more: Partia
 });
 const ONLY_355 = { only: "3.55" as const };
 const ONLY_339 = { only: "3.39" as const };
+const SPACING = "3.39 passes the type by its spacing and length, which printing changes";
 
 const HAND_ROWS: StmtRow[] = [
   // --- CREATE TABLE ---
@@ -196,6 +199,15 @@ const HAND_ROWS: StmtRow[] = [
   chk("generated default", "create table z(b, a as (1) default 1)", "generated: then a DEFAULT"),
   chk("generated default", "create table z(b, a as (1) stored default 1)", "generated: STORED then a DEFAULT"),
   ok("create table z(b, a generated as (1))", "generated: GENERATED without ALWAYS is a type word"),
+  chk("generated column", "create table z(b, a as (1) as (2))", "generated: twice"),
+  chk(
+    "generated column",
+    "create table z(b, a as (1) stored generated always as (2))",
+    "generated: twice, the second ALWAYS",
+  ),
+  chk("generated column", "alter table t add d as (1) as (2)", "generated: twice in ADD COLUMN"),
+  no("create table z(a as (1) left, b)", "generated: a JOIN_KW word is no storage word"),
+  no("create table z(a as (1) indexed, b)", "generated: INDEXED is no storage word"),
   no("create table z(b, a as 1)", "generated: no parentheses"),
   stp(
     "rejected",
@@ -327,6 +339,20 @@ const HAND_ROWS: StmtRow[] = [
   ok('create table z(a "int", b \'text\', c [real], d `integer`, e "BLOB", f Any) strict', "shape: STRICT, quoted"),
   ok("create table z(a int generated always, b int generated always as (1)) strict", "shape: STRICT, trimmed"),
   ok("create table z(a int /* c */) strict", "shape: STRICT, a comment after the type"),
+  // 3.39 trims a trailing `always`, then `generated`, as text (3.55 trims the two tokens): what it passes parses.
+  // Its trim reads the type's spacing and length, which printing changes, so the printed form isn't held.
+  ok(
+    "create table z(a integer      always) strict",
+    "parse-check: strict datatype; shape: STRICT, 3.39 trims ALWAYS as text",
+    { ...ONLY_339, unprinted: SPACING },
+  ),
+  ok(
+    "create table z(a intgenerated always) strict",
+    "parse-check: strict datatype; shape: STRICT, 3.39 trims GENERATED as text",
+    { ...ONLY_339, unprinted: SPACING },
+  ),
+  ok("create table z(a int generated always as (1), b int) strict", "shape: STRICT, trimmed by both before AS"),
+  chk("strict datatype", "create table z(a foo always always) strict", "shape: STRICT, neither engine passes it"),
   no("create table z(a) strict x", "shape: a syntax error wins over STRICT"),
   chk("generated only", "create table z(a as (1))", "shape: only generated columns"),
   chk("generated only", "create table z(a as (1), b as (2) stored)", "shape: two generated columns"),

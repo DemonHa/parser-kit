@@ -401,7 +401,10 @@ internals and grammar-authoring gotchas.
     table and index statement must parse. A run-time error (an unknown module,
     a STORED column added) must be the same for both forms. Conflict clauses,
     constraint names and deferrability no pragma shows are held by P2. These
-    are the only steps that run statements. A `stmt` row's `expect` follows
+    are the only steps that run statements. A row with `unprinted` (why) is
+    left out of the round trips and check 3: two STRICT types only 3.39
+    passes, by its text trim of a trailing `always` / `generated`, which reads
+    the spacing printing changes. A `stmt` row's `expect` follows
     the union rule over the engines that didn't stop (`stopped`), and
     `acceptance.test.ts` holds the parser's error to 3.55's message and
     offset. It also

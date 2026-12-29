@@ -46,7 +46,10 @@ export const PRINTER_CASES: readonly string[] = [
   'create table z(abort, key, "order", [left] int)',
 ];
 
-const ROW_STATEMENTS = TABLE_ROWS.filter((row) => row.expect === "accepted").map((row) => row.stmt);
+// A row whose printed form isn't held (its `unprinted` says why) is left out.
+const ROW_STATEMENTS = TABLE_ROWS.filter((row) => row.expect === "accepted" && row.unprinted === undefined).map(
+  (row) => row.stmt,
+);
 
 /** Every statement source the printer is held to. */
 export const STATEMENTS: readonly string[] = [...new Set([...ROW_STATEMENTS, ...PRINTER_CASES])];

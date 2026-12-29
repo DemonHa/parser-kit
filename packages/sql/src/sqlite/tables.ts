@@ -287,7 +287,23 @@ interface DeclaredType {
   tokens: Tok[];
   /** Whether a trailing GENERATED ALWAYS was already taken off (before AS): SQLite trims once. */
   trimmed?: true;
+  /** The text before that, which 3.39's trim reads. */
+  full?: string;
 }
+
+/** Whether SQLite takes a declared type as one of STRICT's six (`sqlite3AddColumn`). */
+const standard = (text: string): boolean => text.length >= 3 && STD_TYPES.has(dequoteToken(text).toUpperCase());
+
+/** SQLite's whitespace (`sqlite3Isspace`). */
+const TRAILING_SPACE = /[ \t\n\f\r\v]+$/;
+
+/** 3.39's trim: a trailing `always`, then a trailing `generated`, taken off as text, not as tokens. */
+const trim339 = (text: string): string => {
+  if (text.length < 16 || !/always$/i.test(text)) return text;
+  let out = text.slice(0, -6).replace(TRAILING_SPACE, "");
+  if (out.length >= 9 && /generated$/i.test(out)) out = out.slice(0, -9).replace(TRAILING_SPACE, "");
+  return out;
+};
 
 /** The STRICT rule for one column (`sqlite3AddColumn` and `sqlite3EndTable`): its message, or null when it passes. */
 export const strictTypeError = (table: string, column: string, type: DeclaredType): string | null => {
@@ -307,16 +323,16 @@ export const strictTypeError = (table: string, column: string, type: DeclaredTyp
   ) {
     text = n > 2 ? (sourceBetween(type.tokens[0]!, type.tokens[n - 3]!) ?? "") : "";
   }
+  if (standard(text)) return null;
+  // The union rule: a type 3.39's own trim passes parses too (3.55's message when neither does).
+  if (standard(trim339(type.full ?? type.text))) return null;
   if (text.length === 0) return `missing datatype for ${table}.${column}`;
-  if (text.length >= 3 && STD_TYPES.has(dequoteToken(text).toUpperCase())) return null;
   return `unknown datatype for ${table}.${column}: "${dequote(text)}"`;
 };
 
 // --- the rules ---
 
 export interface Statements {
-  /** Whether the token at the cursor starts a statement this file reads. */
-  starts(ctx: Ctx): boolean;
   statement(ctx: Ctx): Stmt;
 }
 
@@ -572,7 +588,7 @@ export const buildStatements = (kit: ExprKit): Statements => {
         always = true;
         const tokens = declared.tokens.slice(0, n - 2);
         const text = tokens.length > 0 ? (sourceBetween(tokens[0]!, tokens[tokens.length - 1]!) ?? "") : "";
-        declared = { text, tokens, trimmed: true };
+        declared = { text, tokens, trimmed: true, full: declared.text };
         if (tokens.length === 0) type = undefined;
         else {
           const quotes = type.quotes?.slice(0, n - 2);
@@ -696,7 +712,11 @@ export const buildStatements = (kit: ExprKit): Statements => {
           let storage: "stored" | "virtual" | undefined;
           let bad = false;
           const word = ctx.peek();
-          if (word !== null && (word.type === "qident" || (word.type === "ident" && isNameIn(word, "column")))) {
+          // `ID` is a name but not INDEXED or a JOIN_KW word: the `default` position less INDEXED.
+          if (
+            word !== null &&
+            (word.type === "qident" || (word.type === "ident" && isNameIn(word, "default") && word.value !== "indexed"))
+          ) {
             ctx.next();
             if (word.type === "ident" && (word.value === "stored" || word.value === "virtual")) {
               storage = word.value;
@@ -709,7 +729,8 @@ export const buildStatements = (kit: ExprKit): Statements => {
             ...(storage !== undefined && { storage }),
             span: spanFrom(at, ctx),
           };
-          if (bad || hasDefault) pend(ctx, `error in generated column "${column}"`, c.span);
+          // sqlite3AddGenerated refuses a bad storage word, a column with a DEFAULT, and a second clause.
+          if (bad || hasDefault || generated) pend(ctx, `error in generated column "${column}"`, c.span);
           generated = true;
           break;
         }
@@ -1069,7 +1090,6 @@ export const buildStatements = (kit: ExprKit): Statements => {
   };
 
   return {
-    starts: (ctx) => isWord(ctx.peek(), "create", "alter", "drop"),
     statement: (ctx) => {
       const tok = ctx.peek();
       if (isWord(tok, "create")) return create(ctx);

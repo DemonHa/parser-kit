@@ -152,6 +152,8 @@ interface Scratch {
 const openPrimary = async (): Promise<Engine & { keywords(): string[] }> => {
   const { default: init } = await import("@sqlite.org/sqlite-wasm");
   const sqlite3 = await init();
+  // The oo1 API warns on every failed step; the oracle's expected run-time errors (checks 2 and 3) are its own.
+  sqlite3.config.warn = () => {};
   const { capi, wasm } = sqlite3;
   const spec = config.engines["3.55"];
   expect(capi.sqlite3_libversion(), "3.55: sqlite3_libversion").toBe(spec.version);
@@ -596,9 +598,14 @@ describe.skipIf(!enabled)("the SQLite engine oracle", () => {
         ),
       );
       const failures: string[] = [];
-      const counts = { schema: 0, error: 0, notAccepted: 0 };
+      const counts = { schema: 0, error: 0, notAccepted: 0, unprinted: 0 };
+      const errors = new Map<string, number>();
       for (const row of ORACLE_ROWS) {
         if (!("stmt" in row) || row.expect !== "accepted") continue;
+        if (row.unprinted !== undefined) {
+          counts.unprinted++;
+          continue;
+        }
         const tree = statements.parse(row.stmt);
         const entry = golden.get(rowKey("stmt", row.stmt))!;
         for (const engine of [primary, floor] as Engine[]) {
@@ -636,14 +643,18 @@ describe.skipIf(!enabled)("the SQLite engine oracle", () => {
             }
             for (const problem of expected?.problems ?? [])
               failures.push(`${engine.name} ${JSON.stringify(row.stmt)}: ${problem}`);
-            if (byError) counts.error++;
-            else counts.schema++;
+            if (byError) {
+              counts.error++;
+              const reason = `${engine.name}: ${sourceError ?? "the printed form failed"}`;
+              errors.set(reason, (errors.get(reason) ?? 0) + 1);
+            } else counts.schema++;
           } finally {
             source.close();
           }
         }
       }
       console.log(`[sqlite oracle] schemas: ${JSON.stringify(counts)}`);
+      console.log(`[sqlite oracle] compared by their run-time error: ${JSON.stringify(Object.fromEntries(errors))}`);
       expect(failures).toEqual([]);
       expect(counts.schema).toBeGreaterThan(200);
     } finally {

@@ -1911,6 +1911,71 @@
     "ast": null
   },
   {
+    "source": "create table z(b, a as (1) as (2))",
+    "errors": [
+      {
+        "message": "error in generated column \"a\" (1:27)",
+        "end": {
+          "row": 1,
+          "col": 33
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(b, a as (1) stored generated always as (2))",
+    "errors": [
+      {
+        "message": "error in generated column \"a\" (1:34)",
+        "end": {
+          "row": 1,
+          "col": 57
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "alter table t add d as (1) as (2)",
+    "errors": [
+      {
+        "message": "error in generated column \"d\" (1:27)",
+        "end": {
+          "row": 1,
+          "col": 33
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a as (1) left, b)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"left\" (1:24)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a as (1) indexed, b)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"indexed\" (1:24)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
     "source": "create table z(b, a as 1)",
     "errors": [
       {
@@ -2776,6 +2841,19 @@
         "end": {
           "row": 1,
           "col": 31
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create table z(a foo always always) strict",
+    "errors": [
+      {
+        "message": "unknown datatype for z.a: \"foo always always\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 42
         }
       }
     ],

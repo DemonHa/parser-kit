@@ -9615,6 +9615,81 @@
   },
   {
     "kind": "stmt",
+    "sql": "create table z(b, a as (1) as (2))",
+    "3.55": {
+      "status": "check",
+      "message": "error in generated column \"a\"",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "check",
+      "message": "error in generated column \"a\"",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create table z(b, a as (1) stored generated always as (2))",
+    "3.55": {
+      "status": "check",
+      "message": "error in generated column \"a\"",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "check",
+      "message": "error in generated column \"a\"",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "alter table t add d as (1) as (2)",
+    "3.55": {
+      "status": "check",
+      "message": "error in generated column \"d\"",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "check",
+      "message": "error in generated column \"d\"",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create table z(a as (1) left, b)",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"left\": syntax error",
+      "offset": 24,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"left\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create table z(a as (1) indexed, b)",
+    "3.55": {
+      "status": "rejected",
+      "message": "near \"indexed\": syntax error",
+      "offset": 24,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "rejected",
+      "message": "near \"indexed\": syntax error",
+      "statements": 0
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "create table z(b, a as 1)",
     "3.55": {
       "status": "rejected",
@@ -11012,6 +11087,61 @@
     "3.39": {
       "status": "accepted",
       "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create table z(a integer      always) strict",
+    "3.55": {
+      "status": "check",
+      "message": "unknown datatype for z.a: \"integer      always\"",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create table z(a intgenerated always) strict",
+    "3.55": {
+      "status": "check",
+      "message": "unknown datatype for z.a: \"intgenerated always\"",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create table z(a int generated always as (1), b int) strict",
+    "3.55": {
+      "status": "accepted",
+      "statements": 1
+    },
+    "3.39": {
+      "status": "accepted",
+      "statements": 1
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "create table z(a foo always always) strict",
+    "3.55": {
+      "status": "check",
+      "message": "unknown datatype for z.a: \"foo always always\"",
+      "offset": -1,
+      "statements": 0
+    },
+    "3.39": {
+      "status": "check",
+      "message": "unknown datatype for z.a: \"foo always\"",
+      "statements": 0
     }
   },
   {

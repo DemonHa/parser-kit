@@ -26157,6 +26157,128 @@
     ]
   },
   {
+    "source": "create table z(a int generated always as (1), b int) strict",
+    "ast": [
+      {
+        "kind": "createTable",
+        "name": {
+          "parts": [
+            "z"
+          ]
+        },
+        "columns": [
+          {
+            "name": {
+              "name": "a"
+            },
+            "type": {
+              "kind": "typeName",
+              "words": [
+                "int"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 17
+                },
+                "end": {
+                  "row": 1,
+                  "col": 20
+                }
+              }
+            },
+            "constraints": [
+              {
+                "kind": "generated",
+                "always": true,
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 42
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 43
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 38
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 44
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 15
+              },
+              "end": {
+                "row": 1,
+                "col": 44
+              }
+            }
+          },
+          {
+            "name": {
+              "name": "b"
+            },
+            "type": {
+              "kind": "typeName",
+              "words": [
+                "int"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 48
+                },
+                "end": {
+                  "row": 1,
+                  "col": 51
+                }
+              }
+            },
+            "constraints": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 46
+              },
+              "end": {
+                "row": 1,
+                "col": 51
+              }
+            }
+          }
+        ],
+        "constraints": [],
+        "options": [
+          "strict"
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 59
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "create index z on t(a)",
     "ast": [
       {
