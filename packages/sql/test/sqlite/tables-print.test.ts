@@ -6,6 +6,7 @@
 // schemas (check 3, oracle.test.ts).
 
 import { describe, expect, it } from "vitest";
+import { NotPrintableError } from "../../src/shared/print/errors";
 import { createSqliteGrammar } from "../../src/sqlite/grammar";
 import { createSqlitePrinter } from "../../src/sqlite/print";
 import type { AlterAction, ColumnConstraint, Stmt, StmtKind, TableConstraint } from "../../src/sqlite/tables";
@@ -149,6 +150,18 @@ describe("the SQLite DDL printer", () => {
       columns: [{ ...stmt.columns[0]!, constraints: [{ ...value.columns[0]!.constraints[0]!, parens: undefined }] }],
     } as Stmt;
     expect(print(built)).toBe("CREATE TABLE z (a DEFAULT (1 + 1))");
+  });
+
+  it("refuses to print a tree no text reads back as", () => {
+    const stmt = parse("create table z(a int, check (1)), strict") as Extract<Stmt, { kind: "createTable" }>;
+    expect(stmt.optionsComma).toBe(true);
+    const throws = (s: object, what: string) => expect(() => print(s as Stmt), what).toThrow(NotPrintableError);
+    throws({ ...stmt, columns: [] }, "a table with no columns");
+    throws(
+      { ...stmt, constraints: [{ ...stmt.constraints[0]!, noComma: true }] },
+      "a first constraint without a comma",
+    );
+    throws({ ...stmt, options: [] }, "a comma with no table option");
   });
 
   it("quotes a type's last word where a bare GENERATED ALWAYS would join the generated column", () => {

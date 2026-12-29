@@ -16,7 +16,8 @@
 //   a COLLATE, ASC or DESC in a column-name list (`syntax error after column
 //   name "a"`), NULLS in a PRIMARY KEY or UNIQUE list, a DEFAULT that isn't
 //   constant, a DEFAULT on a generated column, a generated column with a
-//   DEFAULT or a storage word other than STORED or VIRTUAL, a column FOREIGN
+//   DEFAULT, a storage word other than STORED or VIRTUAL or a second
+//   generated clause, a column FOREIGN
 //   KEY naming more than one column, a table FOREIGN KEY whose column counts
 //   differ, an unknown table option followed by a comma;
 // - at the end of the statement (`sqlite3EndTable`, `sqlite3CreateIndex`,

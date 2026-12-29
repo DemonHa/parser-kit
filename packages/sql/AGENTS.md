@@ -227,8 +227,8 @@ internals and grammar-authoring gotchas.
     the statement roots: `statement` (one statement, an optional `;`, the
     end) and `statements` (`;`-separated, empty ones skipped). Each statement
     is read inside its own pending checks, which are raised before the next
-    statement is read (SQLite prepares one at a time). One precedence-climbing loop over `BP`, the
-    binding powers of `parse.y`'s `%left`/`%right` table (OR, AND, NOT,
+    statement is read (SQLite prepares one at a time). One
+    precedence-climbing loop over `BP`, the binding powers of `parse.y`'s `%left`/`%right` table (OR, AND, NOT,
     equality incl. IS/LIKE/BETWEEN/IN/ISNULL, comparison, bit, additive,
     multiplicative, `||`/`->`, COLLATE, prefix `- + ~`), hand-written so
     nesting costs few frames (1,000 levels of `(`, `-`, NOT and calls, and
@@ -263,8 +263,8 @@ internals and grammar-authoring gotchas.
     NULL, ADD [CONSTRAINT nm] CHECK). Column constraints come in any order
     and repeat; `CONSTRAINT nm` is a constraint of its own; table constraints
     may go without commas (kept as `noComma`), and a comma may come before
-    the first table option (`(a), STRICT`, kept as `optionsComma`). A trailing bare GENERATED
-    ALWAYS of the type before AS is the generated column's (`always`), else
+    the first table option (`(a), STRICT`, kept as `optionsComma`). A
+    trailing bare GENERATED ALWAYS of the type before AS is the generated column's (`always`), else
     it stays a type word, as `sqlite3AddColumn` trims it. Module arguments
     are kept as written, split at top-level commas. CREATE TABLE … AS waits
     for L5.
@@ -272,9 +272,10 @@ internals and grammar-authoring gotchas.
     **Checks mirrored**, in SQLite's order and timing: as a constraint or list
     item is reduced (pending checks): COLLATE or a direction in a column-name
     list (`syntax error after column name "a"`), NULLS in a PRIMARY KEY or
-    UNIQUE list, a DEFAULT that isn't constant (`sqlite3ExprIsConstantOrFunction`:
-    no column, parameter or table, any function call; RAISE parses, 3.39 takes
-    it), DEFAULT and generated columns together, a bad storage word, a column
+    UNIQUE list, a DEFAULT that isn't constant
+    (`sqlite3ExprIsConstantOrFunction`: no column, parameter or table, any
+    function call; RAISE parses, 3.39 takes it), DEFAULT and generated columns together, a bad storage word, a
+    second generated clause on one column, a column
     REFERENCES of several columns, a FOREIGN KEY's column counts, an unknown
     table option before a comma. **L4 mirrors the end-of-statement shape
     rules** its statements raise, which L2 had left `invalid`: they depend on
