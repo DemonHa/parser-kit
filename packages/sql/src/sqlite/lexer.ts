@@ -501,7 +501,7 @@ export interface SqliteLexers {
   /** `parseLexer` for a sqlite3 CLI script, with the same CLI lines (the `#` lines reported as comments). */
   scriptParseLexer: Lexer<SqliteTokenType>;
   /**
-   * `parseLexer` that reads its whole input first and records where
+   * `parseLexer` that also records where
    * `sqlite3_complete` ends each statement (`statementEnds`), so a diagnosis
    * can resume after a failed statement (`scriptScanOf`). Only `sqlite.diagnose`
    * uses it; `parse` keeps `parseLexer`, which skips the scan.
