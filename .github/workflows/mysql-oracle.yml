@@ -7,7 +7,8 @@ name: MySQL oracle
 # differently, when a statement and its printed form digest differently (after
 # the declared normalisation), or when a table created from a statement and one
 # from its printed form show differently (SHOW CREATE TABLE, which must also
-# parse and re-create the same table). It is a separate workflow, not a ci.yml job, because a
+# parse and re-create the same table), or when a query and its printed form
+# return different rows. It is a separate workflow, not a ci.yml job, because a
 # paths filter applies to a whole workflow and ci.yml's required jobs run on
 # every PR. It is advisory, not a required
 # check: see AGENTS.md (PR review loop) for how a red run is handled.
