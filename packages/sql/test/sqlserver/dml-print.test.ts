@@ -5,6 +5,7 @@
 // spelling reads back (NotPrintableError) and the spellings the printer must
 // keep. The parity goldens are parity.test.ts's.
 
+import { stripSpans } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
 import { NotPrintableError } from "../../src/shared/print/errors";
 import type { DmlStmt } from "../../src/sqlserver/dml";
@@ -237,6 +238,20 @@ describe("the SQL Server DML printer's refusals", () => {
     refuses({ ...ins, source: { kind: "values", rows: [[]] } });
     const assigning = one<Stmt>("SELECT @v = 1") as never;
     refuses({ ...ins, source: { kind: "query", query: assigning } });
+  });
+
+  it("refuses INSERT … EXEC with OUTPUT (483) or OPTION (156)", () => {
+    const exec = one<Ins>("INSERT t EXEC p");
+    const out = one<Ins>("INSERT t OUTPUT inserted.a VALUES (1)");
+    refuses({ ...exec, output: out.output });
+    refuses({ ...exec, option: one<Ins>("INSERT t VALUES (1) OPTION (MAXDOP 1)").option });
+  });
+
+  it("prints a MERGE nested in IF and BEGIN…END with its `;`, which reads back", () => {
+    const nested = one("IF 1 = 1 MERGE t USING u ON 1 = 1 WHEN MATCHED THEN DELETE; ELSE DELETE t");
+    expect(printer.stmt(nested)).toBe("IF 1 = 1 MERGE t USING u ON 1 = 1 WHEN MATCHED THEN DELETE;; ELSE DELETE t");
+    expect(grammar.statements.parse(printer.stmt(nested))).toEqual(grammar.statements.parse(printer.stmt(nested)));
+    expect(stripSpans(grammar.statements.parse(printer.stmt(nested))[0])).toEqual(stripSpans(nested));
   });
 
   it("refuses GLOBAL before a cursor variable", () => {

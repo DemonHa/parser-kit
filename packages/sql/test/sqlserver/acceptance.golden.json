@@ -65500,6 +65500,160 @@
   },
   {
     "kind": "stmt",
+    "sql": "INSERT t EXEC p OPTION (MAXDOP 1)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          156
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "WITH c AS (SELECT 1 a) INSERT t EXEC p",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF 1 = 1 MERGE t USING u ON 1 = 1 WHEN MATCHED THEN DELETE; ELSE DELETE t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF 1 = 1 MERGE t USING u ON 1 = 1 WHEN MATCHED THEN DELETE ELSE DELETE t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          10713
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          10713
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "BEGIN MERGE t USING u ON 1 = 1 WHEN MATCHED THEN DELETE END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          10713
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          10713
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "BEGIN MERGE t USING u ON 1 = 1 WHEN MATCHED THEN DELETE;; END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF 1 = 1 MERGE t USING u ON 1 = 1 WHEN MATCHED THEN DELETE;; ELSE DELETE t;",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "BEGIN INSERT t (a) VALUES (1) UPDATE t SET a = 2 DELETE t TRUNCATE TABLE u END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "INSERT s.d.dbo.t VALUES (1)",
     "modes": [
       "DEFAULT"

@@ -542,7 +542,8 @@ export const dmlRules = (deps: DmlDeps): DmlRules => {
       target: tgt,
       ...(out !== undefined && { output: out }),
       source,
-      ...option(ctx),
+      // 156 on the servers: no OPTION after EXEC.
+      ...(source.kind === "exec" ? {} : option(ctx)),
       span: ctx.spanFrom(start),
     } as Insert;
   };

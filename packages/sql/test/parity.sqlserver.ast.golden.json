@@ -165695,6 +165695,380 @@
     ]
   },
   {
+    "source": "IF 1 = 1 MERGE t USING u ON 1 = 1 WHEN MATCHED THEN DELETE; ELSE DELETE t",
+    "ast": [
+      {
+        "kind": "if",
+        "condition": {
+          "kind": "binary",
+          "op": "=",
+          "left": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 3
+              },
+              "end": {
+                "row": 1,
+                "col": 4
+              }
+            }
+          },
+          "right": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 3
+            },
+            "end": {
+              "row": 1,
+              "col": 8
+            }
+          }
+        },
+        "then": {
+          "kind": "merge",
+          "target": {
+            "kind": "table",
+            "name": [
+              "t"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 15
+              },
+              "end": {
+                "row": 1,
+                "col": 16
+              }
+            }
+          },
+          "source": {
+            "kind": "table",
+            "name": [
+              "u"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 23
+              },
+              "end": {
+                "row": 1,
+                "col": 24
+              }
+            }
+          },
+          "on": {
+            "kind": "binary",
+            "op": "=",
+            "left": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 28
+                },
+                "end": {
+                  "row": 1,
+                  "col": 29
+                }
+              }
+            },
+            "right": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 32
+                },
+                "end": {
+                  "row": 1,
+                  "col": 33
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 28
+              },
+              "end": {
+                "row": 1,
+                "col": 33
+              }
+            }
+          },
+          "when": [
+            {
+              "match": "matched",
+              "action": {
+                "type": "delete"
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 34
+                },
+                "end": {
+                  "row": 1,
+                  "col": 58
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 9
+            },
+            "end": {
+              "row": 1,
+              "col": 58
+            }
+          }
+        },
+        "else": {
+          "kind": "delete",
+          "target": {
+            "kind": "table",
+            "name": [
+              "t"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 72
+              },
+              "end": {
+                "row": 1,
+                "col": 73
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 65
+            },
+            "end": {
+              "row": 1,
+              "col": 73
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 73
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "BEGIN INSERT t (a) VALUES (1) MERGE t USING u ON 1 = 1 WHEN MATCHED THEN DELETE; END",
+    "ast": [
+      {
+        "kind": "block",
+        "statements": [
+          {
+            "kind": "insert",
+            "columns": [
+              [
+                "a"
+              ]
+            ],
+            "target": {
+              "kind": "table",
+              "name": [
+                "t"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 13
+                },
+                "end": {
+                  "row": 1,
+                  "col": 14
+                }
+              }
+            },
+            "source": {
+              "kind": "values",
+              "rows": [
+                [
+                  {
+                    "kind": "number",
+                    "raw": "1",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 27
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 28
+                      }
+                    }
+                  }
+                ]
+              ]
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 29
+              }
+            }
+          },
+          {
+            "kind": "merge",
+            "target": {
+              "kind": "table",
+              "name": [
+                "t"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 36
+                },
+                "end": {
+                  "row": 1,
+                  "col": 37
+                }
+              }
+            },
+            "source": {
+              "kind": "table",
+              "name": [
+                "u"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 44
+                },
+                "end": {
+                  "row": 1,
+                  "col": 45
+                }
+              }
+            },
+            "on": {
+              "kind": "binary",
+              "op": "=",
+              "left": {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 49
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 50
+                  }
+                }
+              },
+              "right": {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 53
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 54
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 49
+                },
+                "end": {
+                  "row": 1,
+                  "col": 54
+                }
+              }
+            },
+            "when": [
+              {
+                "match": "matched",
+                "action": {
+                  "type": "delete"
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 55
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 79
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 30
+              },
+              "end": {
+                "row": 1,
+                "col": 79
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 84
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "WITH c AS (SELECT 1 a), d (x) AS (SELECT 2) INSERT INTO t SELECT a FROM c",
     "ast": [
       {
@@ -206549,6 +206923,620 @@
           "end": {
             "row": 1,
             "col": 29
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "WITH c AS (SELECT 1 a) INSERT t EXEC p",
+    "ast": [
+      {
+        "kind": "insert",
+        "with": [
+          {
+            "name": "c",
+            "query": {
+              "kind": "select",
+              "items": [
+                {
+                  "kind": "expr",
+                  "expr": {
+                    "kind": "number",
+                    "raw": "1",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 18
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 19
+                      }
+                    }
+                  },
+                  "alias": "a",
+                  "aliasForm": "bare",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 18
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 21
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 11
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 5
+              },
+              "end": {
+                "row": 1,
+                "col": 22
+              }
+            }
+          }
+        ],
+        "target": {
+          "kind": "table",
+          "name": [
+            "t"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 30
+            },
+            "end": {
+              "row": 1,
+              "col": 31
+            }
+          }
+        },
+        "source": {
+          "kind": "exec",
+          "exec": {
+            "kind": "exec",
+            "procedure": [
+              "p"
+            ],
+            "arguments": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 32
+              },
+              "end": {
+                "row": 1,
+                "col": 38
+              }
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 38
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "BEGIN MERGE t USING u ON 1 = 1 WHEN MATCHED THEN DELETE;; END",
+    "ast": [
+      {
+        "kind": "block",
+        "statements": [
+          {
+            "kind": "merge",
+            "target": {
+              "kind": "table",
+              "name": [
+                "t"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 12
+                },
+                "end": {
+                  "row": 1,
+                  "col": 13
+                }
+              }
+            },
+            "source": {
+              "kind": "table",
+              "name": [
+                "u"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 20
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "on": {
+              "kind": "binary",
+              "op": "=",
+              "left": {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 25
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 26
+                  }
+                }
+              },
+              "right": {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 29
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 30
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 25
+                },
+                "end": {
+                  "row": 1,
+                  "col": 30
+                }
+              }
+            },
+            "when": [
+              {
+                "match": "matched",
+                "action": {
+                  "type": "delete"
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 55
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 55
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 61
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "IF 1 = 1 MERGE t USING u ON 1 = 1 WHEN MATCHED THEN DELETE;; ELSE DELETE t;",
+    "ast": [
+      {
+        "kind": "if",
+        "condition": {
+          "kind": "binary",
+          "op": "=",
+          "left": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 3
+              },
+              "end": {
+                "row": 1,
+                "col": 4
+              }
+            }
+          },
+          "right": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 3
+            },
+            "end": {
+              "row": 1,
+              "col": 8
+            }
+          }
+        },
+        "then": {
+          "kind": "merge",
+          "target": {
+            "kind": "table",
+            "name": [
+              "t"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 15
+              },
+              "end": {
+                "row": 1,
+                "col": 16
+              }
+            }
+          },
+          "source": {
+            "kind": "table",
+            "name": [
+              "u"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 23
+              },
+              "end": {
+                "row": 1,
+                "col": 24
+              }
+            }
+          },
+          "on": {
+            "kind": "binary",
+            "op": "=",
+            "left": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 28
+                },
+                "end": {
+                  "row": 1,
+                  "col": 29
+                }
+              }
+            },
+            "right": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 32
+                },
+                "end": {
+                  "row": 1,
+                  "col": 33
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 28
+              },
+              "end": {
+                "row": 1,
+                "col": 33
+              }
+            }
+          },
+          "when": [
+            {
+              "match": "matched",
+              "action": {
+                "type": "delete"
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 34
+                },
+                "end": {
+                  "row": 1,
+                  "col": 58
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 9
+            },
+            "end": {
+              "row": 1,
+              "col": 58
+            }
+          }
+        },
+        "else": {
+          "kind": "delete",
+          "target": {
+            "kind": "table",
+            "name": [
+              "t"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 73
+              },
+              "end": {
+                "row": 1,
+                "col": 74
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 66
+            },
+            "end": {
+              "row": 1,
+              "col": 74
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 74
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "BEGIN INSERT t (a) VALUES (1) UPDATE t SET a = 2 DELETE t TRUNCATE TABLE u END",
+    "ast": [
+      {
+        "kind": "block",
+        "statements": [
+          {
+            "kind": "insert",
+            "columns": [
+              [
+                "a"
+              ]
+            ],
+            "target": {
+              "kind": "table",
+              "name": [
+                "t"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 13
+                },
+                "end": {
+                  "row": 1,
+                  "col": 14
+                }
+              }
+            },
+            "source": {
+              "kind": "values",
+              "rows": [
+                [
+                  {
+                    "kind": "number",
+                    "raw": "1",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 27
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 28
+                      }
+                    }
+                  }
+                ]
+              ]
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 29
+              }
+            }
+          },
+          {
+            "kind": "update",
+            "target": {
+              "kind": "table",
+              "name": [
+                "t"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 37
+                },
+                "end": {
+                  "row": 1,
+                  "col": 38
+                }
+              }
+            },
+            "set": [
+              {
+                "kind": "column",
+                "column": [
+                  "a"
+                ],
+                "op": "=",
+                "value": {
+                  "kind": "number",
+                  "raw": "2",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 47
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 48
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 43
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 48
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 30
+              },
+              "end": {
+                "row": 1,
+                "col": 48
+              }
+            }
+          },
+          {
+            "kind": "delete",
+            "target": {
+              "kind": "table",
+              "name": [
+                "t"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 56
+                },
+                "end": {
+                  "row": 1,
+                  "col": 57
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 49
+              },
+              "end": {
+                "row": 1,
+                "col": 57
+              }
+            }
+          },
+          {
+            "kind": "truncateTable",
+            "name": [
+              "u"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 58
+              },
+              "end": {
+                "row": 1,
+                "col": 74
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 78
           }
         }
       }

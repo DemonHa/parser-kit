@@ -277,6 +277,8 @@ const insert = (s: Insert): Doc => {
     case "exec":
       // Error 483 on the servers: OUTPUT never stands with EXEC.
       if (s.output !== undefined) throw new NotPrintableError("an INSERT … EXEC with OUTPUT");
+      // 156 on the servers: no OPTION after EXEC.
+      if (s.option !== undefined) throw new NotPrintableError("an INSERT … EXEC with OPTION");
       parts.push(printProceduralStatement(s.source.exec, () => ""));
       break;
     case "query": {

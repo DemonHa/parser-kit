@@ -104,6 +104,29 @@ export const DML_ROWS: readonly StmtRow[] = [
   }),
   ok("INSERT INTO t EXEC p SELECT 1", "insert: EXEC, then a statement"),
   refused("INSERT INTO t OUTPUT inserted.a EXEC p", "insert: no OUTPUT with EXEC (483)", [483]),
+  no("INSERT t EXEC p OPTION (MAXDOP 1)", "insert: no OPTION after EXEC", { errors: [156] }),
+  ok("WITH c AS (SELECT 1 a) INSERT t EXEC p", "insert: EXEC after a CTE"),
+  // --- DML inside IF and BEGIN…END (T6b's nested statements) ---
+  ok(
+    "IF 1 = 1 MERGE t USING u ON 1 = 1 WHEN MATCHED THEN DELETE; ELSE DELETE t",
+    "nested: MERGE in IF, its `;` before ELSE",
+  ),
+  refused(
+    "IF 1 = 1 MERGE t USING u ON 1 = 1 WHEN MATCHED THEN DELETE ELSE DELETE t",
+    "nested: MERGE in IF ends with `;` (10713)",
+    [10713],
+  ),
+  refused(
+    "BEGIN MERGE t USING u ON 1 = 1 WHEN MATCHED THEN DELETE END",
+    "nested: MERGE in BEGIN…END ends with `;` (10713)",
+    [10713],
+  ),
+  ok("BEGIN MERGE t USING u ON 1 = 1 WHEN MATCHED THEN DELETE;; END", "nested: `;;` after a MERGE in BEGIN…END"),
+  ok(
+    "IF 1 = 1 MERGE t USING u ON 1 = 1 WHEN MATCHED THEN DELETE;; ELSE DELETE t;",
+    "nested: `;;` after a MERGE before ELSE",
+  ),
+  ok("BEGIN INSERT t (a) VALUES (1) UPDATE t SET a = 2 DELETE t TRUNCATE TABLE u END", "nested: DML in BEGIN…END"),
   // --- INSERT: targets ---
   ok("INSERT s.d.dbo.t VALUES (1)", "insert: a four-part target"),
   refused("INSERT s.d.dbo.x.t VALUES (1)", "insert: a target has at most four parts (117)", [117]),

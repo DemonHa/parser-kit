@@ -141,6 +141,14 @@ describe("INSERT", () => {
     });
     // oracle: check: insert: no OUTPUT with EXEC (483)
     expect(errorOf("INSERT INTO t OUTPUT inserted.a EXEC p")).toBe("INSERT … EXEC takes no OUTPUT clause (1:32)");
+    // oracle: insert: no OPTION after EXEC
+    expect(errorOf("INSERT t EXEC p OPTION (MAXDOP 1)")).toBe(
+      'Expected ";" or the next statement but found "option" (1:16)',
+    );
+    // oracle: check: nested: MERGE in IF ends with `;` (10713)
+    expect(errorOf("IF 1 = 1 MERGE t USING u ON 1 = 1 WHEN MATCHED THEN DELETE ELSE DELETE t")).toBe(
+      "A MERGE statement ends with `;` (1:59)",
+    );
     // oracle: insert: OPENDATASOURCE, pending T11
     expect(errorOf("INSERT INTO OPENDATASOURCE('SQLNCLI', 'Data Source=x').db.dbo.t VALUES (1)")).toBe(
       "OPENDATASOURCE is not supported yet (1:12)",
