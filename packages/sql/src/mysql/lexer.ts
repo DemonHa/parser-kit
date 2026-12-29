@@ -1,5 +1,6 @@
 import {
   defineLexer,
+  type Grammar,
   type InputStream,
   type LexContext,
   type Lexer,
@@ -584,97 +585,88 @@ const asComment = (token: Token<MysqlTokenType>): Token<MysqlTokenType> =>
 
 // --- source text ---
 // A trigger's body is kept as written until M10 reads it (`body.ts`). The
-// parse stream records the characters it reads and, for each token, which
-// versioned comment it was read in (0 outside any), so the grammar can give a
-// run of tokens back as written: spacing and comments between them kept, and a
-// versioned comment's markers dropped where the run enters or leaves one.
+// grammar's entry points (`withSource`) keep the text they parse while they
+// parse it, so the grammar can give a run of tokens back as written: spacing
+// and comments between them kept, and a versioned comment's markers dropped
+// where the run crosses one. Nothing is recorded per token, and the input
+// stream is never wrapped, so the lexer keeps its speed (and core its fast path).
 
-interface Recorded {
-  /** The characters read, `length` of them live: a rewind moves `length` back, copying nothing. */
-  chars: string[];
-  length: number;
-  /** Where each row starts (row 1 at 0), `rowCount` of them live. */
-  rows: number[];
-  rowCount: number;
-  /**
-   * The stretch of versioned comment each token was read in, by its start position (none: outside any):
-   * a new stretch starts at each `/*!` and each nested marker, so a gap that crosses a marker differs.
-   */
-  wrappers: Map<string, string>;
-}
-
-const tokenSources = new WeakMap<Token<MysqlTokenType>, Recorded>();
-const positionKey = (position: Position) => `${position.row}:${position.col}`;
+/** The texts being parsed, innermost last: a parse is synchronous, and a nested one pushes its own. */
+const parsing: string[] = [];
 
 /**
- * `input`, keeping every character read. A reload moves the live lengths back to its snapshot's, in
- * constant time: the grammar rewinds often, and copying the source on each would make parsing quadratic.
+ * `grammar` with every entry point keeping the text it parses while it parses it, which `sourceOfTokens`
+ * slices. Every MySQL grammar the dialect exposes goes through it.
  */
-const recording = (input: InputStream, into: Recorded): InputStream => {
-  let mark: [number, number] = [0, 1];
+export const withSource = <Out>(grammar: Grammar<Out, MysqlTokenType>): Grammar<Out, MysqlTokenType> => {
+  const over =
+    <A extends unknown[], R>(run: (text: string, ...rest: A) => R) =>
+    (text: string, ...rest: A): R => {
+      parsing.push(text);
+      try {
+        return run(text, ...rest);
+      } finally {
+        parsing.pop();
+      }
+    };
   return {
-    ...input,
-    next: () => {
-      const ch = input.next();
-      into.chars[into.length++] = ch;
-      if (ch === "\n") into.rows[into.rowCount++] = into.length;
-      return ch;
-    },
-    snapshot: () => {
-      mark = [into.length, into.rowCount];
-      input.snapshot();
-    },
-    reload: () => {
-      [into.length, into.rowCount] = mark;
-      input.reload();
-    },
-  };
-};
-
-/** Records, for each token, the stretch of versioned comment it is read in (between two markers). */
-const markingWrappers = (tokens: TokenStream<MysqlTokenType>, into: Recorded): TokenStream<MysqlTokenType> => {
-  let stretches = 0;
-  let current: string | null = null;
-  const isMarker = (type: MysqlTokenType) => type === "vopen" || type === "vnest" || type === "vclose";
-  const mark = (token: Token<MysqlTokenType> | null) => {
-    if (token !== null && current !== null && !isMarker(token.type)) {
-      into.wrappers.set(positionKey(token.position.start), current);
-    }
-    return token;
-  };
-  return {
-    ...tokens,
-    peek: () => mark(tokens.peek()),
-    next: () => {
-      const token = mark(tokens.next());
-      // A nested `/*!` is a marker too: what follows it is another stretch.
-      if (token?.type === "vopen" || (token?.type === "vnest" && current !== null)) current = String(++stretches);
-      else if (token?.type === "vclose") current = null;
-      return token;
-    },
+    ...grammar,
+    parse: over((text) => grammar.parse(text)),
+    diagnose: over((text) => grammar.diagnose(text)),
+    parseValue: (rule, text) => over((t: string) => grammar.parseValue(rule, t))(text),
   };
 };
 
 /**
- * The source text of a run of parse-stream tokens, first to last, as written: each token and the
- * gap after it (spacing and comments) as in the source, except a gap where the run enters or leaves
- * a versioned comment, or crosses a nested marker in one, which becomes one space (the comment's markers are trivia). Undefined for
- * tokens the parse stream didn't read.
+ * Whether the trivia between two tokens holds a versioned comment's marker: an opening marker (with its
+ * version), a nested one, or the end of a versioned comment (a comment end that closes no plain comment).
+ * Between two tokens there is only whitespace, comments and markers, so a short scan tells them apart.
+ */
+export const crossesMarker = (gap: string): boolean => {
+  for (let i = 0; i < gap.length; ) {
+    if (gap.startsWith("/*!", i)) return true;
+    if (gap.startsWith("*/", i)) return true;
+    if (gap.startsWith("/*", i)) {
+      const end = gap.indexOf("*/", i + 2);
+      if (end < 0) return false;
+      i = end + 2;
+    } else if (gap[i] === "#" || gap.startsWith("--", i)) {
+      const end = gap.indexOf("\n", i);
+      if (end < 0) return false;
+      i = end + 1;
+    } else i++;
+  }
+  return false;
+};
+
+/** Where each row of the text being parsed starts, for the last text asked about. */
+let rowsOf: { text: string; rows: number[] } | undefined;
+
+/**
+ * The source text of a run of tokens of the parse under way, first to last, as written: each token and
+ * the gap after it (spacing and comments) as in the source, except a gap that crosses a versioned
+ * comment's marker (entering or leaving one, or a nested marker), which becomes one space (the markers
+ * are trivia). Undefined outside `withSource`'s entry points.
  */
 export const sourceOfTokens = (tokens: readonly Token<MysqlTokenType>[]): string | undefined => {
-  const source = tokens.length > 0 ? tokenSources.get(tokens[0]!) : undefined;
-  if (source === undefined) return undefined;
-  const at = ({ row, col }: { row: number; col: number }) => source.rows[row - 1]! + col;
-  const slice = (from: number, to: number) => source.chars.slice(from, to).join("");
-  const wrapper = (token: Token<MysqlTokenType>) => source.wrappers.get(positionKey(token.position.start)) ?? null;
-  let text = "";
+  const text = parsing.at(-1);
+  if (text === undefined || tokens.length === 0) return undefined;
+  if (rowsOf?.text !== text) {
+    const rows = [0];
+    for (let i = 0; i < text.length; i++) if (text[i] === "\n") rows.push(i + 1);
+    rowsOf = { text, rows };
+  }
+  const rows = rowsOf.rows;
+  const at = ({ row, col }: { row: number; col: number }) => rows[row - 1]! + col;
+  let out = "";
   for (const [i, token] of tokens.entries()) {
-    text += slice(at(token.position.start), at(token.position.end));
+    out += text.slice(at(token.position.start), at(token.position.end));
     const next = tokens[i + 1];
     if (next === undefined) break;
-    text += wrapper(token) === wrapper(next) ? slice(at(token.position.end), at(next.position.start)) : " ";
+    const gap = text.slice(at(token.position.end), at(next.position.start));
+    out += crossesMarker(gap) ? " " : gap;
   }
-  return text;
+  return out;
 };
 
 export interface MysqlLexers {
@@ -697,18 +689,8 @@ export const createMysqlLexer = (flags: MysqlLexFlags): MysqlLexers => {
       lexer: { labels: base.labels, tokenize: (input) => mapped(tokenize(input), asIdent) },
       parseLexer: {
         labels: base.labels,
-        tokenize: (input) => {
-          const source: Recorded = { chars: [], length: 0, rows: [0], rowCount: 1, wrappers: new Map() };
-          const read = markingWrappers(tokenize(recording(input, source)), source);
-          const folded = mapped(
-            withoutComments(markingComments(mapped(read, (token) => asName(asComment(token))))),
-            fold,
-          );
-          return mapped(folded, (token) => {
-            tokenSources.set(token, source);
-            return token;
-          });
-        },
+        tokenize: (input) =>
+          mapped(withoutComments(markingComments(mapped(tokenize(input), (token) => asName(asComment(token))))), fold),
       },
     };
     built.set(key, lexers);

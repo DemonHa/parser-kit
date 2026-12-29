@@ -7,7 +7,13 @@
 import { createInputStream, ParseError, type Token } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
 import { createMysqlGrammar } from "../../src/mysql/grammar";
-import { createMysqlLexer, type MysqlLexFlags, type MysqlTokenType, rawName } from "../../src/mysql/lexer";
+import {
+  createMysqlLexer,
+  crossesMarker,
+  type MysqlLexFlags,
+  type MysqlTokenType,
+  rawName,
+} from "../../src/mysql/lexer";
 import { collectComments } from "../../src/shared/lexer/comments";
 
 const DEFAULT: MysqlLexFlags = { ansiQuotes: false, noBackslashEscapes: false };
@@ -501,8 +507,19 @@ describe("operators and punctuation", () => {
 describe("lexing time", () => {
   // SECURITY.md: time superlinear in input length is a bug. A number's
   // look-ahead must stop at the number, not run on through `1+1+1…`.
-  it("keeps the parse stream linear in a long script, whose rewinds record no copy of the source", () => {
-    // The parse stream records the source it reads (a trigger body's text); a rewind must not copy it.
+  it("tells a gap holding a versioned comment's marker from plain trivia", () => {
+    expect(crossesMarker("  ")).toBe(false);
+    expect(crossesMarker(" /* a comment */ -- another\n # and one more\n")).toBe(false);
+    expect(crossesMarker(" /* a */ */ ")).toBe(true);
+    expect(crossesMarker(" /*!50000 ")).toBe(true);
+    expect(crossesMarker(" /*! ")).toBe(true);
+    expect(crossesMarker(" */ /*!50000 ")).toBe(true);
+    // A comment that mentions a marker is still a plain comment.
+    expect(crossesMarker(" -- not /*! here\n")).toBe(false);
+  });
+
+  it("keeps the parse stream linear in a long script", () => {
+    // A trigger body keeps its source text: keeping it must cost the parse nothing per character read.
     const script = Array.from(
       { length: 4000 },
       (_, i) => `SELECT a${i}, b, c + 1 FROM t WHERE x = ${i} AND y IN (1, 2, 3) ORDER BY a`,

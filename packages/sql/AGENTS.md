@@ -62,10 +62,12 @@ internals and grammar-authoring gotchas.
     (`select.t`; `select .t` and ``select.`t` `` keep the keyword): the lexer
     types it `dotname`, which the tool lexer hands on as `ident` and the parse
     stream as a `qident` as written (a character-set introducer stays one).
-    The parse stream records the source it reads and, for each token, the
-    versioned comment it was read in: `sourceOfTokens` gives a run of tokens
-    back as written (spacing and comments kept, a versioned comment's markers
-    dropped where the run enters or leaves one), which a trigger's body keeps.
+    The grammar's entry points (`withSource`) keep the text they parse while
+    they parse it, so `sourceOfTokens` gives a run of tokens back as written
+    (spacing and comments kept; a gap that crosses a versioned comment's
+    marker, entering or leaving one or a nested `/*!`, becomes one space:
+    `crossesMarker`), which a trigger's body keeps. Nothing is recorded per
+    token and the input stream isn't wrapped, so parsing costs what it did.
   - `modes.ts` maps sql_mode names to the five that change parsing (ANSI_QUOTES,
     NO_BACKSLASH_ESCAPES, PIPES_AS_CONCAT, HIGH_NOT_PRECEDENCE, IGNORE_SPACE:
     without it, a space-sensitive builtin followed by a space before `(` is a
