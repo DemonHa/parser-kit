@@ -374,7 +374,9 @@ export const callableName = (name: string): boolean =>
 /** A call's arity, by name: SQL_TSI_<unit> is MySQL's lexer alias of <unit>, and takes its arguments. */
 const arityOf = (name: string): readonly [number, number] | undefined => {
   const word = name.toLowerCase();
-  return CALL_ARITY[word.startsWith("sql_tsi_") ? word.slice("sql_tsi_".length) : word];
+  // Only the unit keywords alias: another name so spelled is a stored function (`sql_tsi_if(1)`).
+  const alias = word.startsWith("sql_tsi_") && CALLABLE_KEYWORDS.has(word);
+  return CALL_ARITY[alias ? word.slice("sql_tsi_".length) : word];
 };
 
 /**

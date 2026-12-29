@@ -176,8 +176,9 @@ const buildPrinter = (modes: readonly MysqlMode[]): MysqlPrinter => {
       case "userVar":
         return /^[A-Za-z0-9_$.]+$/.test(e.name) ? `@${e.name}` : `@${quoteName(e.name)}`;
       case "sysVar":
-        // Each part as SET prints it: a part holding a dot, an empty part or a scope word first
-        // with no scope is backticked (`` @@`global.x` ``, `` @@x.`y.z` ``, `` @@`global` ``).
+        // Each part as `atParts` prints it, against an expression's three scopes (GLOBAL, SESSION,
+        // LOCAL; SET passes its five): a part holding a dot, an empty part or one of those scope
+        // words first with no scope is backticked (`` @@`global.x` ``, `` @@x.`y.z` ``, `` @@`global` ``).
         return `@@${e.scope !== undefined ? `${e.scope}.` : ""}${atParts(e.name, e.scope === undefined, EXPRESSION_SCOPES)}`;
       case "assign":
         return group([

@@ -561,6 +561,9 @@ describe("keywords as call names", () => {
     expect(tree("SQL_TSI_DAY(1)")).toEqual({ kind: "call", name: ["SQL_TSI_DAY"], args: [n("1")] });
     // oracle: calls: SQL_TSI_DAY takes no second argument
     fails("SQL_TSI_DAY(1, 1)", /SQL_TSI_DAY/);
+    // Only the SQL_TSI_ unit keywords alias: another name so spelled is a stored function.
+    // oracle: calls: a stored function named like SQL_TSI_ and a keyword
+    expect(tree("sql_tsi_if(1)")).toEqual({ kind: "call", name: ["sql_tsi_if"], args: [n("1")] });
     // oracle: calls: SQL_TSI_WEEK takes WEEK's second argument
     expect(tree("SQL_TSI_WEEK(1, 1)")).toMatchObject({ kind: "call", args: [n("1"), n("1")] });
   });

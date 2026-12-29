@@ -6954,6 +6954,43 @@
     ]
   },
   {
+    "source": "sql_tsi_if(1)",
+    "ast": [
+      {
+        "kind": "call",
+        "name": [
+          "sql_tsi_if"
+        ],
+        "args": [
+          {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 12
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 13
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "WEIGHT_STRING('a', 1, 2, 0)",
     "ast": [
       {

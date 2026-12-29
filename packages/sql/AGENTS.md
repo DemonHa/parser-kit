@@ -87,7 +87,7 @@ internals and grammar-authoring gotchas.
     there through `functionTokenAt` / `nameBeforeParen` (`tokens.ts`) and
     `tableBeforeParen` (`select.ts`): CREATE TABLE's and CREATE INDEX's table,
     key and index names, REFERENCES, a key part before its length, CTE names,
-    derived tables' aliases, INSERT's table and row alias, CALL. A keyword in
+    derived tables' aliases, INSERT's and LOAD's table, the row alias, CALL. A keyword in
     both versions' lists is never MySQL's IDENT_sys, so one-part and unquoted
     it is a call only where MySQL has a form: `CALLABLE_KEYWORDS` (probed for
     every keyword), the reserved `RESERVED_CALLS` and the forms; `status(1)`
@@ -168,14 +168,14 @@ internals and grammar-authoring gotchas.
     SET's bare variable name follows the name rule less GLOBAL, LOCAL, SESSION,
     PERSIST, PERSIST_ONLY and NAMES (and PASSWORD first, which leads SET
     PASSWORD); GLOBAL, SESSION and LOCAL are never the first of two parts,
-    backticked or not; PERSIST and PERSIST_ONLY not as the keyword (`SET
-    persist .x`), though a backticked one or one touching its dot is a part
-    (`SET persist.x`). EXPLAIN reads a table (DESCRIBE's form) unless an
-    option or a reserved statement word follows it: `EXPLAIN do` and `EXPLAIN format`
-    name tables. SET PASSWORD, ROLE, DEFAULT ROLE and RESOURCE GROUP, and DROP
-    other than DROP PREPARE, wait for M7. A user (SHOW GRANTS FOR, SHOW CREATE
-    USER) is `CURRENT_USER [()]` or a name or string, `string` keeping which,
-    and its host the user-variable token that follows.
+    backticked or not; PERSIST and PERSIST_ONLY not as the keyword (`SET persist
+    .x`), though a backticked one or one touching its dot is a part (`SET
+    persist.x`). EXPLAIN reads a table (DESCRIBE's form) unless an option or a
+    reserved statement word follows it: `EXPLAIN do` and `EXPLAIN format` name
+    tables. SET PASSWORD, ROLE, DEFAULT ROLE and RESOURCE GROUP, and DROP other
+    than DROP PREPARE, wait for M7. A user (SHOW GRANTS FOR, SHOW CREATE USER)
+    is `CURRENT_USER [()]` or a name or string, `string` keeping which, and its
+    host the user-variable token that follows.
   - `print/`: `createMysqlPrinter(modes)` prints a mode-neutral tree for its own
     mode set: `expr`, `stmt` and `statements` (with `semicolons`). `levels.ts` is
     the layer ladder its parentheses (and the test generator) follow;

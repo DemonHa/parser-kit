@@ -219,6 +219,7 @@ export const HAND_ROWS: ExprRow[] = [
   ok("CHARACTER (65)", "calls: CHARACTER, a space and ( is CHAR's form"),
   no("SQL_TSI_DAY(1, 1)", "calls: SQL_TSI_DAY takes no second argument"),
   ok("SQL_TSI_WEEK(1, 1)", "calls: SQL_TSI_WEEK takes WEEK's second argument"),
+  ok("sql_tsi_if(1)", "calls: a stored function named like SQL_TSI_ and a keyword"),
   ok("WEIGHT_STRING('a', 1, 2, 0)", "calls: WEIGHT_STRING's four-argument form"),
   no("WEIGHT_STRING('a', 1)", "calls: WEIGHT_STRING takes no second argument alone"),
   no("WEIGHT_STRING('a', 1, 2)", "calls: WEIGHT_STRING takes three numbers or none"),

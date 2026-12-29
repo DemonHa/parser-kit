@@ -4131,6 +4131,25 @@
   },
   {
     "kind": "expr",
+    "sql": "SELECT 0, sql_tsi_if(1) AS v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? , `sql_tsi_if` (?) AS `v`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? , `sql_tsi_if` (?) AS `v`"
+      }
+    }
+  },
+  {
+    "kind": "expr",
     "sql": "SELECT 0, WEIGHT_STRING('a', 1, 2, 0) AS v",
     "modes": [
       "DEFAULT"
