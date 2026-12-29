@@ -1227,6 +1227,41 @@ export const TABLE_ROWS: (StmtRow | SqlRow)[] = [
     errors: [155, 153],
   }),
 
+  // --- review round 9: partition bounds, ONLINE = OFF (…) ---
+  ok(
+    "CREATE INDEX i ON t (a) WITH (DATA_COMPRESSION = PAGE ON PARTITIONS (1 + 1, '3'))",
+    "options: partition bounds as expressions",
+    {
+      setup: [...SCHEME, "CREATE TABLE t (a int) ON ps(a)"],
+    },
+  ),
+  ok(
+    "CREATE TABLE t (a int) ON ps(a) WITH (DATA_COMPRESSION = ROW ON PARTITIONS (CAST(2 AS int) TO 3))",
+    "options: a partition range from a CAST",
+    {
+      setup: SCHEME,
+    },
+  ),
+  check(
+    "CREATE INDEX i ON t (a) WITH (DATA_COMPRESSION = PAGE ON PARTITIONS (@x))",
+    "options: a variable as a partition bound (137)",
+    {
+      errors: [137],
+    },
+  ),
+  check(
+    "CREATE INDEX i ON t (a) WITH (ONLINE = OFF (WAIT_AT_LOW_PRIORITY (MAX_DURATION = 1, ABORT_AFTER_WAIT = NONE)))",
+    "options: WAIT_AT_LOW_PRIORITY after ONLINE = OFF (155)",
+    { errors: [155] },
+  ),
+  no(
+    "CREATE INDEX i ON t (a) WITH (ONLINE = OFF (MAXDOP = 1))",
+    "options: ONLINE = OFF nests only WAIT_AT_LOW_PRIORITY",
+    {
+      errors: [102],
+    },
+  ),
+
   // --- CREATE INDEX ---
   ok("CREATE INDEX ix ON t (a)", "create index: a plain index", { setup: T }),
   ok(

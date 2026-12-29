@@ -516,6 +516,21 @@ describe("index option values, and names with an empty leading part", () => {
     ]);
   });
 
+  it("reads partition bounds as expressions, and WAIT_AT_LOW_PRIORITY after ONLINE = OFF", () => {
+    // oracle: options: partition bounds as expressions
+    expect(
+      one("CREATE INDEX i ON t (a) WITH (DATA_COMPRESSION = PAGE ON PARTITIONS (1 + 1, '3'))").options,
+    ).toMatchObject([
+      { partitions: [{ from: { kind: "binary", op: "+" } }, { from: { kind: "string", value: "3" } }] },
+    ]);
+    // oracle: check: options: WAIT_AT_LOW_PRIORITY after ONLINE = OFF (155)
+    expect(
+      one(
+        "CREATE INDEX i ON t (a) WITH (ONLINE = OFF (WAIT_AT_LOW_PRIORITY (MAX_DURATION = 1, ABORT_AFTER_WAIT = NONE)))",
+      ).options,
+    ).toMatchObject([{ value: { word: "OFF" }, options: [{ name: "WAIT_AT_LOW_PRIORITY" }] }]);
+  });
+
   it("reads a history table or ledger view whose name starts with a dot", () => {
     // oracle: check: options: a history table with an empty leading part (13539)
     expect(one("CREATE TABLE t (a int) WITH (SYSTEM_VERSIONING = ON (HISTORY_TABLE = .h))").options).toMatchObject([
@@ -552,10 +567,16 @@ const expressionsIn = (value: unknown, out: { node: Expr; condition: boolean }[]
     if (node.kind === "default" || node.kind === "computedColumn")
       out.push({ node: node.expr as Expr, condition: false });
     if (node.kind === "check") out.push({ node: node.condition as Expr, condition: true });
+    if (node.kind === "option" && Array.isArray(node.partitions)) {
+      for (const r of node.partitions as { from: Expr; to?: Expr }[]) {
+        out.push({ node: r.from, condition: false });
+        if (r.to !== undefined) out.push({ node: r.to, condition: false });
+      }
+    }
     if ((node.kind === "index" || node.kind === "createIndex") && node.where !== undefined)
       out.push({ node: node.where as Expr, condition: true });
     for (const [key, v] of Object.entries(node))
-      if (key !== "expr" && key !== "condition" && key !== "where") expressionsIn(v, out);
+      if (key !== "expr" && key !== "condition" && key !== "where" && key !== "partitions") expressionsIn(v, out);
   }
   return out;
 };

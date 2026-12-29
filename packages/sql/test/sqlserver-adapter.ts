@@ -6,10 +6,10 @@ import { createSqlserverPrinter, type SqlserverPrintOptions } from "../src/sqlse
 import type { DialectUnderTest } from "./harness/dialect";
 
 // SQL Server as the runners in `harness/` see it, while it parses expressions,
-// a list-only SELECT, and CREATE TABLE, ALTER TABLE and CREATE INDEX: per mode list, an adapter that reads one scalar
-// expression, one that reads one search condition, and one that reads
-// statements. `parseScript` and `format` come with scripts (T6); no runner
-// these slices use calls them.
+// a list-only SELECT, and CREATE TABLE, ALTER TABLE and CREATE INDEX: per mode
+// list, an adapter that reads one scalar expression, one that reads one search
+// condition, and one that reads statements. `parseScript` and `format` come
+// with scripts (T6); no runner these slices use calls them.
 
 /** Token types whose span starts where the token does, so a comment may go right before one. */
 export const PLAIN: ReadonlySet<SqlserverTokenType> = new Set([

@@ -248,10 +248,10 @@ export type OptionValue =
   | { name: string[] }
   | { storage: Storage };
 
-/** `n` or `n TO m`. */
+/** `n` or `n TO m`: scalar expressions (`1 + 1`, `CAST(2 AS int)`), as the servers read them. */
 export interface PartitionRange {
-  from: string;
-  to?: string;
+  from: Expr;
+  to?: Expr;
 }
 
 export type AlterAction =
@@ -406,6 +406,8 @@ interface OptionSpec {
   name?: number;
   /** Read by the servers, refused here as not supported yet, naming it. */
   later?: string;
+  /** The nested list may follow OFF as well as ON. */
+  nestedAfterOff?: true;
   /** A nested list may follow the value. */
   nested?: string;
   /** `ON PARTITIONS (…)` may follow the value. */
@@ -441,7 +443,8 @@ const INDEX_OPTIONS: Readonly<Record<string, OptionSpec>> = {
   allow_row_locks: INDEX_ON_OFF,
   allow_page_locks: INDEX_ON_OFF,
   optimize_for_sequential_key: INDEX_ON_OFF,
-  online: { words: ON_OFF, nested: "online" },
+  // WAIT_AT_LOW_PRIORITY's list after ON, and after OFF too (a check there: 155).
+  online: { words: ON_OFF, nested: "online", nestedAfterOff: true },
   data_compression: { words: ["none", "row", "page", "columnstore", "columnstore_archive"], partitions: true },
   xml_compression: { words: ON_OFF, partitions: true },
   fillfactor: { number: true },
@@ -704,7 +707,8 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
   /** A nested list after ON (`SYSTEM_VERSIONING = OFF (…)` is 102), or after LEDGER_VIEW's name. */
   const nestedAfter = (ctx: Ctx, node: Option, spec: OptionSpec): void => {
     const v = node.value;
-    const on = v !== undefined && (("word" in v && v.word.toLowerCase() === "on") || "name" in v);
+    const word = v !== undefined && "word" in v ? v.word.toLowerCase() : undefined;
+    const on = word === "on" || (spec.nestedAfterOff && word === "off") || (v !== undefined && "name" in v);
     if (spec.nested !== undefined && on && isPunc(ctx.peek(), "("))
       node.options = optionList(ctx, NESTED_OPTIONS[spec.nested]);
   };
@@ -801,8 +805,8 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
     expectPunc(ctx, "(");
     const ranges: PartitionRange[] = [];
     do {
-      const from = signedNumber(ctx, "a partition number");
-      const to = eatWord(ctx, "to") ? signedNumber(ctx, "a partition number") : undefined;
+      const from = scalar(ctx);
+      const to = eatWord(ctx, "to") ? scalar(ctx) : undefined;
       ranges.push({ from, ...(to !== undefined && { to }) });
     } while (eatPunc(ctx, ","));
     expectPunc(ctx, ")");

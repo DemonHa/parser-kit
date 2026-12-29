@@ -23113,8 +23113,34 @@
             },
             "partitions": [
               {
-                "from": "1",
-                "to": "2"
+                "from": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 307
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 308
+                    }
+                  }
+                },
+                "to": {
+                  "kind": "number",
+                  "raw": "2",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 312
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 313
+                    }
+                  }
+                }
               }
             ]
           }
@@ -23231,11 +23257,50 @@
             },
             "partitions": [
               {
-                "from": "1"
+                "from": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 162
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 163
+                    }
+                  }
+                }
               },
               {
-                "from": "3",
-                "to": "5"
+                "from": {
+                  "kind": "number",
+                  "raw": "3",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 165
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 166
+                    }
+                  }
+                },
+                "to": {
+                  "kind": "number",
+                  "raw": "5",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 170
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 171
+                    }
+                  }
+                }
               }
             ]
           }
@@ -23684,7 +23749,20 @@
             },
             "partitions": [
               {
-                "from": "2"
+                "from": {
+                  "kind": "number",
+                  "raw": "2",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 160
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 161
+                    }
+                  }
+                }
               }
             ]
           }
@@ -24740,7 +24818,20 @@
                   },
                   "partitions": [
                     {
-                      "from": "1"
+                      "from": {
+                        "kind": "number",
+                        "raw": "1",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 163
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 164
+                          }
+                        }
+                      }
                     }
                   ]
                 }
@@ -39750,11 +39841,50 @@
             },
             "partitions": [
               {
-                "from": "1"
+                "from": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 100
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 101
+                    }
+                  }
+                }
               },
               {
-                "from": "2",
-                "to": "3"
+                "from": {
+                  "kind": "number",
+                  "raw": "2",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 103
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 104
+                    }
+                  }
+                },
+                "to": {
+                  "kind": "number",
+                  "raw": "3",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 108
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 109
+                    }
+                  }
+                }
               }
             ]
           }
@@ -40546,7 +40676,20 @@
             },
             "partitions": [
               {
-                "from": "1"
+                "from": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 68
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 69
+                    }
+                  }
+                }
               }
             ]
           }
@@ -46100,6 +46243,425 @@
     ]
   },
   {
+    "source": "CREATE INDEX i ON t (a) WITH (DATA_COMPRESSION = PAGE ON PARTITIONS (1 + 1, '3'))",
+    "ast": [
+      {
+        "kind": "createIndex",
+        "name": "i",
+        "table": [
+          "t"
+        ],
+        "columns": [
+          {
+            "name": "a"
+          }
+        ],
+        "options": [
+          {
+            "kind": "option",
+            "name": "DATA_COMPRESSION",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 30
+              },
+              "end": {
+                "row": 1,
+                "col": 80
+              }
+            },
+            "value": {
+              "word": "PAGE"
+            },
+            "partitions": [
+              {
+                "from": {
+                  "kind": "binary",
+                  "op": "+",
+                  "left": {
+                    "kind": "number",
+                    "raw": "1",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 69
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 70
+                      }
+                    }
+                  },
+                  "right": {
+                    "kind": "number",
+                    "raw": "1",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 73
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 74
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 69
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 74
+                    }
+                  }
+                }
+              },
+              {
+                "from": {
+                  "kind": "string",
+                  "value": "3",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 76
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 79
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 81
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a int) ON ps(a) WITH (DATA_COMPRESSION = ROW ON PARTITIONS (CAST(2 AS int) TO 3))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "type": {
+              "kind": "dataType",
+              "name": [
+                "int"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "on": {
+          "kind": "storage",
+          "name": "ps",
+          "column": "a",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 26
+            },
+            "end": {
+              "row": 1,
+              "col": 31
+            }
+          }
+        },
+        "options": [
+          {
+            "kind": "option",
+            "name": "DATA_COMPRESSION",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 38
+              },
+              "end": {
+                "row": 1,
+                "col": 96
+              }
+            },
+            "value": {
+              "word": "ROW"
+            },
+            "partitions": [
+              {
+                "from": {
+                  "kind": "cast",
+                  "expr": {
+                    "kind": "number",
+                    "raw": "2",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 81
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 82
+                      }
+                    }
+                  },
+                  "type": {
+                    "kind": "dataType",
+                    "name": [
+                      "int"
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 86
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 89
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 76
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 90
+                    }
+                  }
+                },
+                "to": {
+                  "kind": "number",
+                  "raw": "3",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 94
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 95
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 97
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE INDEX i ON t (a) WITH (DATA_COMPRESSION = PAGE ON PARTITIONS (@x))",
+    "ast": [
+      {
+        "kind": "createIndex",
+        "name": "i",
+        "table": [
+          "t"
+        ],
+        "columns": [
+          {
+            "name": "a"
+          }
+        ],
+        "options": [
+          {
+            "kind": "option",
+            "name": "DATA_COMPRESSION",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 30
+              },
+              "end": {
+                "row": 1,
+                "col": 72
+              }
+            },
+            "value": {
+              "word": "PAGE"
+            },
+            "partitions": [
+              {
+                "from": {
+                  "kind": "variable",
+                  "name": "@x",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 69
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 71
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 73
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE INDEX i ON t (a) WITH (ONLINE = OFF (WAIT_AT_LOW_PRIORITY (MAX_DURATION = 1, ABORT_AFTER_WAIT = NONE)))",
+    "ast": [
+      {
+        "kind": "createIndex",
+        "name": "i",
+        "table": [
+          "t"
+        ],
+        "columns": [
+          {
+            "name": "a"
+          }
+        ],
+        "options": [
+          {
+            "kind": "option",
+            "name": "ONLINE",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 30
+              },
+              "end": {
+                "row": 1,
+                "col": 109
+              }
+            },
+            "value": {
+              "word": "OFF"
+            },
+            "options": [
+              {
+                "kind": "option",
+                "name": "WAIT_AT_LOW_PRIORITY",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 44
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 108
+                  }
+                },
+                "options": [
+                  {
+                    "kind": "option",
+                    "name": "MAX_DURATION",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 66
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 82
+                      }
+                    },
+                    "value": {
+                      "number": "1"
+                    }
+                  },
+                  {
+                    "kind": "option",
+                    "name": "ABORT_AFTER_WAIT",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 84
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 107
+                      }
+                    },
+                    "value": {
+                      "word": "NONE"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 110
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "CREATE INDEX ix ON t (a)",
     "ast": [
       {
@@ -47462,7 +48024,20 @@
             },
             "partitions": [
               {
-                "from": "1"
+                "from": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 80
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 81
+                    }
+                  }
+                }
               }
             ]
           }

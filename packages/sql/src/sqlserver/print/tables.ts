@@ -62,7 +62,9 @@ const option = (o: Option): Doc => {
   if (o.value !== undefined) parts.push(` = ${optionValue(o.value)}`);
   if (o.options !== undefined) parts.push(" ", options(o.options));
   if (o.partitions !== undefined) {
-    const ranges = o.partitions.map((r) => (r.to !== undefined ? `${r.from} TO ${r.to}` : r.from));
+    const ranges = o.partitions.map(
+      (r): Doc => (r.to !== undefined ? [print(r.from), " TO ", print(r.to)] : print(r.from)),
+    );
     parts.push(" ON PARTITIONS ", parenList(ranges));
   }
   return parts;
