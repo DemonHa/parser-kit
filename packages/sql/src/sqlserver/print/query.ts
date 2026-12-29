@@ -74,7 +74,7 @@ export const selectItem = (item: SelectItem): Doc => {
 
 // --- FROM ---
 
-const alias = (a: { name: string; as?: true } | undefined): Doc =>
+export const alias = (a: { name: string; as?: true } | undefined): Doc =>
   a === undefined ? "" : [a.as ? " AS " : " ", namePart(a.name)];
 
 /** An index by id as its number; by name bracketed where a bare spelling would misread, a number-shaped one included. */
@@ -91,7 +91,7 @@ const hintDoc = (h: TableHint): string => {
   return name;
 };
 
-const hintList = (hints: readonly TableHint[]): string =>
+export const hintList = (hints: readonly TableHint[]): string =>
   hints.map((h, i) => (i === 0 ? "" : h.spaced ? " " : ", ") + hintDoc(h)).join("");
 
 const columnsDoc = (columns: readonly string[] | undefined): string =>
@@ -101,7 +101,7 @@ const columnsDoc = (columns: readonly string[] | undefined): string =>
  * A table-valued function's argument. A lone column spelled like a table hint
  * is bracketed: bare, `t(NOLOCK)` reads as the legacy hint.
  */
-const functionArg = (a: FunctionArg, count: number): Doc => {
+export const functionArg = (a: FunctionArg, count: number): Doc => {
   if (a.kind === "default") return "DEFAULT";
   if (count === 1 && a.kind === "name" && a.parts.length === 1 && TABLE_HINTS.has(a.parts[0]!.toLowerCase())) {
     return bracket(a.parts[0]!);
@@ -184,7 +184,7 @@ const bulkOption = (o: BulkOption): Doc => {
  * source is bracketed there: bare, `OPENJSON(…)` reads as the source and
  * `dbo.OPENJSON(…)` is 102 on the servers.
  */
-const functionName = (name: readonly string[]): string => {
+export const functionName = (name: readonly string[]): string => {
   const last = name.at(-1)!;
   if (!ROWSET_WORDS.has(last.toLowerCase())) return dotted(name);
   return [...name.slice(0, -1).map(namePart), bracket(last)].join(".");
@@ -350,7 +350,7 @@ const groupItem = (g: GroupItem): Doc => {
 
 // --- queries ---
 
-const topDoc = (t: Top): Doc => [
+export const topDoc = (t: Top): Doc => [
   "TOP ",
   // A subquery's own parentheses are TOP's: `TOP (SELECT 1)`.
   t.parenthesised && t.value.kind !== "subquery" ? parens(print(t.value)) : print(t.value),
@@ -359,14 +359,14 @@ const topDoc = (t: Top): Doc => [
 ];
 
 /** A CTE: a bare `xmlnamespaces` there reads as the clause (156 / 102 on the servers), so it is bracketed. */
-const cte = (c: Cte): Doc => [
+export const cte = (c: Cte): Doc => [
   c.name.toLowerCase() === "xmlnamespaces" ? bracket(c.name) : namePart(c.name),
   columnsDoc(c.columns),
   " AS ",
   parens(query(c.query)),
 ];
 
-const namespace = (n: XmlNamespace): Doc =>
+export const namespace = (n: XmlNamespace): Doc =>
   n.prefix === undefined ? ["DEFAULT ", print(n.uri)] : [print(n.uri), " AS ", namePart(n.prefix)];
 
 const forDoc = (f: ForClause): Doc => {
@@ -439,7 +439,7 @@ const queryHint = (h: QueryHint): Doc => {
   }
 };
 
-const optionDoc = (hints: readonly QueryHint[]): Doc => ["OPTION ", parenList(hints.map(queryHint))];
+export const optionDoc = (hints: readonly QueryHint[]): Doc => ["OPTION ", parenList(hints.map(queryHint))];
 
 const selectDoc = (s: Select): Doc[] => {
   const head: Doc[] = ["SELECT"];
