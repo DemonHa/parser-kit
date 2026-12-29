@@ -2,7 +2,7 @@
 // INDEX, CREATE VIRTUAL TABLE, ALTER TABLE, CREATE VIEW and DROP TABLE / INDEX
 // / VIEW (L5's views and CTAS read their query through select.ts), after
 // SQLite 3.55's `parse.y` (3.39 accepted too: what either engine accepts
-// parses). Unexported until the dialect ships; grammar.ts builds it with the
+// parses). grammar.ts builds it with the
 // expression rules it rests on.
 //
 // Every name is `parse.y`'s `nm` (a quoted name, a string, or a word the

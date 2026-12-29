@@ -1,9 +1,8 @@
 // The SQLite session and maintenance statements, after SQLite 3.55's `parse.y`
 // (3.39 alike): PRAGMA, BEGIN / COMMIT / END / ROLLBACK, SAVEPOINT, RELEASE,
 // ATTACH, DETACH, VACUUM, ANALYZE, REINDEX, and the EXPLAIN [QUERY PLAN]
-// prefix, which takes any statement the dispatch reads. Unexported until the
-// dialect ships; grammar.ts builds it with the expression rule and the
-// statement dispatch.
+// prefix, which takes any statement the dispatch reads. grammar.ts builds it
+// with the expression rule and the statement dispatch.
 //
 // Every name is `parse.y`'s `nm` (a quoted name, a string, or a word the
 // `column` list doesn't refuse), with two slots of their own (the oracle

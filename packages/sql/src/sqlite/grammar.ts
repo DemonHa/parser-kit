@@ -1,9 +1,10 @@
 // The SQLite 3.55 expression grammar (3.39 accepted too: what either engine
-// accepts parses), and the statement roots (`statement`, `statements`) over
-// the DDL rules of tables.ts, the query rules of select.ts (L5) and the session
-// statements of session.ts (L7), which raise each statement's pending checks
-// before the next statement is read.
-// Unexported until the dialect ships.
+// accepts parses), and the roots over the DDL rules of tables.ts, the query
+// rules of select.ts, the session statements of session.ts and the DML of
+// dml.ts: `statement`, `statements` (`sqlite.parse`), `statementsDiagnosis`
+// (`sqlite.diagnose`, recovering per statement) and `script`
+// (`sqlite.parseScript`), which raise each statement's pending checks before
+// the next statement is read. Public only through `@parser-kit/sql/sqlite`.
 //
 // SQLite's own grammar (`parse.y`, an LALR grammar) gives expressions a flat
 // precedence table (`%left`, `%right`), so this is one precedence-climbing

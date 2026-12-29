@@ -19,6 +19,25 @@ const nodeParser = new Parser();
 const opt = { database: "Sqlite" };
 
 const SHARED = SQLITE_BATTERY.filter((row) => row.expect === "both");
+
+// One-off coverage summary (printed at collection time): how many battery
+// statements each parser accepts, re-measured rather than read from the rows.
+{
+  const accepts = (parse: (sql: string) => unknown) =>
+    SQLITE_BATTERY.filter(({ sql }) => {
+      try {
+        parse(sql);
+        return true;
+      } catch {
+        return false;
+      }
+    }).length;
+  // eslint-disable-next-line no-console
+  console.log(
+    `\n[coverage] @parser-kit/sql (SQLite): ${accepts((sql) => sqlite.parse(sql))}/${SQLITE_BATTERY.length} battery statements | ` +
+      `node-sql-parser (Sqlite): ${accepts((sql) => nodeParser.astify(sql, opt))}/${SQLITE_BATTERY.length}\n`,
+  );
+}
 const AREAS = [...new Set(SHARED.map((row) => row.area))];
 
 for (const area of AREAS) {

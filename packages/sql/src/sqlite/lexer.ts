@@ -12,8 +12,8 @@ import {
 import { withoutComments } from "../shared/lexer/comments";
 import { type ScriptScan, scanScript, statementEnds } from "./script";
 
-// The SQLite 3.55 lexer (3.39 accepted too). Unexported until the dialect
-// ships: the grammar (later slices) is its only user. It follows SQLite's own
+// The SQLite 3.55 lexer (3.39 accepted too), public through `sqlite.lexer` and
+// `sqlite.scriptLexer`; the grammar reads its parse lexers. It follows SQLite's own
 // tokenizer (`tokenize.c`), checked against the engine: three quoted-name
 // styles, `'…'` strings with `''` only, `x'…'` blobs, numbers with `_` digit
 // separators, five parameter forms with TCL suffixes, `--` and non-nesting

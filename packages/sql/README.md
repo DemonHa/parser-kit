@@ -401,7 +401,7 @@ items.map((item) => (item.kind === "dotCommand" ? item.text : item.kind));
 
 ### Printing and formatting (SQLite)
 
-`sqlite.stringify` and `sqlite.stringifyScript` take `width` (default `Infinity`, one line per statement), `indent` and, for `stringify`, `semicolons`. Keywords print upper case, and the tree's spellings and quotes are kept (`LIMIT 5, 10`, `[a]`, `x'ab'`, `1_000`). `stringifyScript` ends every statement with `;` and prints each dot-command as written.
+`sqlite.stringify` and `sqlite.stringifyScript` take `width` (default `Infinity`, one line per statement), `indent` and, for `stringify`, `semicolons`. Keywords print upper case, blobs as `X'…'`, and the tree's spellings and quotes are kept (`LIMIT 5, 10`, `[a]`, `1_000`, `$a::b(c)`). `stringifyScript` ends every statement with `;` and prints each dot-command as written.
 
 ```ts
 sqlite.stringify(sqlite.parse("select [a], `b`, \"c\" from t where x=?1 limit 5, 10"));

@@ -1,5 +1,5 @@
 // The SQLite DDL printer: CREATE TABLE, CREATE INDEX, CREATE VIRTUAL TABLE,
-// ALTER TABLE and DROP TABLE / INDEX. Unexported until the dialect ships.
+// ALTER TABLE and DROP TABLE / INDEX.
 //
 // Keywords print upper case and spellings as written (TEMP or TEMPORARY, the
 // COLUMN keyword, ASC / DESC, a table constraint's missing comma); names keep

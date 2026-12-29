@@ -2,8 +2,8 @@
 // (tables, table-valued functions, subqueries, parenthesised joins, every
 // join kind), WHERE / GROUP BY / HAVING / WINDOW / ORDER BY / LIMIT, and the
 // window specifications calls use after OVER. After SQLite 3.55's `parse.y`
-// (3.39 accepted too: what either engine accepts parses). Unexported until the
-// dialect ships; grammar.ts builds it over the expression rules.
+// (3.39 accepted too: what either engine accepts parses). grammar.ts builds it
+// over the expression rules.
 //
 // SQLite's shapes, which the AST keeps:
 //

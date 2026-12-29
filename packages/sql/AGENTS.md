@@ -444,8 +444,8 @@ internals and grammar-authoring gotchas.
   published page (https://claude.ai/artifact/GzCSTy3ZQA7gLYn7waPpZn, shared by
   them; §5.1 has a card per PR). What a later slice needs from it is repeated
   here or in the code. SQLite 3.55 is the target, and what 3.39 accepts parses
-  too (the union rule: a form either engine accepts parses). So far: the
-  lexer, the engine oracle, the expression grammar and printer, the DDL
+  too (the union rule: a form either engine accepts parses). Built by slice:
+  the lexer, the engine oracle, the expression grammar and printer, the DDL
   (L4: CREATE TABLE, CREATE INDEX, CREATE VIRTUAL TABLE, ALTER TABLE, DROP
   TABLE / INDEX), the session statements (L7: PRAGMA, transactions and
   savepoints, ATTACH / DETACH, VACUUM, ANALYZE, REINDEX, EXPLAIN [QUERY
@@ -454,6 +454,22 @@ internals and grammar-authoring gotchas.
   the DML and triggers (L6: INSERT / REPLACE with upserts and RETURNING,
   UPDATE, DELETE, WITH before each, CREATE / DROP TRIGGER) and the scripts
   (L8: sqlite3 CLI scripts with dot-commands, `format`, the dump fixtures).
+  - The entries (L9): `ast.ts` lists the public AST types explicitly
+    (`entry.test.ts` holds each rule file's exported types to it, less a
+    named internal list per file). `Stmt` (grammar.ts) is every statement;
+    `TableStmt` (tables.ts), `DmlStmt` and `SessionStmt` are its parts by rule
+    file. `parser.ts` exports the parse-only `sqlite`, frozen, whose methods
+    call the memoised factories (`createSqliteGrammar`, `createSqliteLexer`)
+    on use and whose `lexer` / `scriptLexer` are frozen wrappers that build
+    the lexers on first use, so nothing is built at import
+    (`test/sqlite/lazy-entry.test.ts` checks it); `index.ts` spreads it into
+    the full object with `stringify` (`SqlitePrinter.stringify`, which tells
+    statements from expressions by `STATEMENT_KINDS`, kept exhaustive and
+    disjoint from the expression kinds by type checks), `stringifyScript` and
+    `format`, and exports the printer's option and input types under
+    `/postgres`'s names. `complete` (`script.ts`, `sqlite3_complete`) is a
+    public method of both objects; `diagnose` is the `statementsDiagnosis`
+    root (see `script.ts` below), `parse` the `statements` root.
   - `lexer.ts` follows `tokenize.c`, checked against the engine: `"…"`,
     `` `…` `` and `[…]` names (`qident`; `[…]` ends at the first `]`),
     `'…'` strings with `''` only, `x'…'` blobs, numbers with `_` separators

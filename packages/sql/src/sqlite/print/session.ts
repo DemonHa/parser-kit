@@ -1,6 +1,5 @@
 // The SQLite session and maintenance printer: PRAGMA, transactions and
 // savepoints, ATTACH, DETACH, VACUUM, ANALYZE, REINDEX and EXPLAIN.
-// Unexported until the dialect ships.
 //
 // Keywords print upper case and spellings as written (`=`, `==` or `(…)`, a
 // PRAGMA number's sign, COMMIT or END, TRANSACTION, SAVEPOINT, DATABASE, a
