@@ -412,6 +412,12 @@ describe("set operations and WITH", () => {
     };
     expect(last.from[0]!.query.orderBy).toBeUndefined();
     expect(last.from[0]!.query.right.orderBy).toBeDefined();
+    // oracle: set: no ORDER BY after a parenthesised last operand in a derived table
+    expect(message("SELECT * FROM (SELECT 1 a UNION (SELECT 2) ORDER BY a) x")).toBe(
+      "ORDER BY follows a parenthesised query only in a statement's own query (1:43)",
+    );
+    // oracle: set: ORDER BY after a parenthesised last operand in a statement
+    expect(one("SELECT 1 a UNION (SELECT 2) ORDER BY a OFFSET 0 ROWS")).toMatchObject({ orderBy: [{}], offset: {} });
     // oracle: set: the last operand's WITH TIES and ORDER BY in a scalar subquery
     expect(parse("SELECT (SELECT 1 UNION SELECT TOP 1 WITH TIES a FROM t ORDER BY a)")).toHaveLength(1);
     // oracle: set: an operand's ORDER BY in a view

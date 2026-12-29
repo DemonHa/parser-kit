@@ -1219,8 +1219,9 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
         }
       }
     }
-    if (!statement && body.kind === "parenQuery" && isWord(ctx.peek(), "order", "offset")) {
-      // 156 on the servers: only a statement's own parenthesised query takes ORDER BY after it.
+    if (!statement && isWord(ctx.peek(), "order", "offset")) {
+      // 156 on the servers: outside a statement's own query every bare operand has taken its own ORDER BY
+      // (operandIn), so one still here follows a parenthesised body or last operand, which takes none.
       ctx.croak("ORDER BY follows a parenthesised query only in a statement's own query");
     }
     const query = tail(ctx, body, start, withClause);

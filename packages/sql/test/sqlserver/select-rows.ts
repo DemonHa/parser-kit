@@ -549,6 +549,34 @@ const SET_OPERATIONS: StmtRow[] = [
     "SELECT * FROM (SELECT a FROM t UNION ALL SELECT b FROM u ORDER BY b OFFSET 1 ROWS) x",
     "set: the last operand's OFFSET is its own",
   ),
+  no(
+    "SELECT * FROM (SELECT 1 a UNION (SELECT 2) ORDER BY a) x",
+    "set: no ORDER BY after a parenthesised last operand in a derived table",
+  ),
+  no(
+    "SELECT (SELECT 1 a UNION (SELECT 2) ORDER BY a OFFSET 0 ROWS)",
+    "set: no ORDER BY after a parenthesised last operand in a scalar subquery",
+  ),
+  no(
+    "SELECT 1 WHERE EXISTS (SELECT 1 a UNION (SELECT 2) ORDER BY a OFFSET 0 ROWS)",
+    "set: no ORDER BY after a parenthesised last operand in EXISTS",
+  ),
+  no(
+    "WITH c AS (SELECT 1 a UNION (SELECT 2) ORDER BY a OFFSET 0 ROWS) SELECT * FROM c",
+    "set: no ORDER BY after a parenthesised last operand in a CTE",
+  ),
+  no(
+    "CREATE VIEW v AS SELECT 1 a UNION (SELECT 2) ORDER BY a OFFSET 0 ROWS",
+    "set: no ORDER BY after a parenthesised last operand in a view",
+  ),
+  ok(
+    "SELECT 1 a UNION (SELECT 2) ORDER BY a OFFSET 0 ROWS",
+    "set: ORDER BY after a parenthesised last operand in a statement",
+  ),
+  check(
+    "SELECT * FROM (SELECT 1 a UNION (SELECT 2) INTERSECT SELECT 3 ORDER BY a) x",
+    "set: a bare last operand's ORDER BY without TOP (1033)",
+  ),
   ok(
     "SELECT * FROM ((SELECT TOP 1 a FROM t ORDER BY a) UNION SELECT 1) x",
     "set: a parenthesised operand's ORDER BY in a derived table",
