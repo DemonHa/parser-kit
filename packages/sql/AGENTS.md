@@ -1345,8 +1345,11 @@ internals and grammar-authoring gotchas.
     x`, `GO(2)`, `GO /* x */`, `GO ;`, `GO -1`, `GO 1 2`) is sqlcmd's client
     error, and so is a line sqlcmd reads as its own command (`exit`, `quit`,
     `reset`, `ed` alone or with arguments, `:setvar` and the other `:`
-    commands, `!!`; probed with `-x -X`, which disables none of them): both
-    end the script, as in sqlcmd. `ScriptStream` is the token stream every
+    commands, `!!`; probed with `-x -X`, which disables none of them). The
+    splitter refuses both and ends the script there: sqlcmd does so at a
+    near-miss GO line, but runs its own commands (`exit` ends the script,
+    `reset` drops the batch and goes on), which this package doesn't
+    support (sqlcmd extensions are out of v1). `ScriptStream` is the token stream every
     statement root reads (`grammar.ts`'s `statement` and `statements` roots
     as one batch, `script` batch by batch): each batch lexed alone with its
     QUOTED_IDENTIFIER setting's tool lexer, positions shifted into the

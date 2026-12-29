@@ -11,8 +11,10 @@
 // one), and refuses what sqlcmd refuses: a near-miss GO line (`GO x`, `GO -1`,
 // `GO(2)`, `GO /* x */`, `GO ;`) and a line sqlcmd reads as one of its own
 // commands (`exit`, `quit`, `reset`, `ed`, `:setvar` and the rest, `!!`),
-// which this package doesn't support (sqlcmd stops a script at the first of
-// them, and so does the splitter).
+// which this package doesn't support. sqlcmd stops a script at a near-miss GO
+// line; at its own commands it does what each says (`exit` ends the script,
+// `reset` drops the batch and goes on). The splitter refuses both, and stops
+// there: a departure for the commands (sqlcmd extensions are out of v1).
 //
 // The stream lexes each batch on its own (an unclosed string or comment never
 // runs past its GO line) with the lexer of the batch's QUOTED_IDENTIFIER
