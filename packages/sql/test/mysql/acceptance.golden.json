@@ -56958,5 +56958,612 @@
         "status": "rejected"
       }
     }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM (SELECT 1) (a)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1248
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1248
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 FROM t, LATERAL (SELECT 1) (a)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1248
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1248
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 INTO OUTFILE 'f' FIELDS TERMINATED BY 0x2c",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? INTO OUTFILE ? FIELDS TERMINATED BY ?"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? INTO OUTFILE ? FIELDS TERMINATED BY ?"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 INTO OUTFILE 'f' LINES TERMINATED BY x'0d0a'",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? INTO OUTFILE ? LINES TERMINATED BY ?"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? INTO OUTFILE ? LINES TERMINATED BY ?"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 INTO OUTFILE 'f' FIELDS ENCLOSED BY b'100010'",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? INTO OUTFILE ? FIELDS ENCLOSED BY ?"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? INTO OUTFILE ? FIELDS ENCLOSED BY ?"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 INTO OUTFILE 'f' FIELDS ESCAPED BY 0b1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? INTO OUTFILE ? FIELDS ESCAPED BY ?"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? INTO OUTFILE ? FIELDS ESCAPED BY ?"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 INTO OUTFILE 'f' LINES STARTING BY X'41'",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? INTO OUTFILE ? LINES STARTING BY ?"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT ? INTO OUTFILE ? LINES STARTING BY ?"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 INTO OUTFILE 'f' FIELDS TERMINATED BY N','",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 INTO OUTFILE 'f' FIELDS TERMINATED BY _utf8mb4','",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 INTO OUTFILE 'f' FIELDS TERMINATED BY _binary 0x2c",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 INTO OUTFILE 'f' FIELDS TERMINATED BY 44",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT 1 INTO OUTFILE 'f' FIELDS TERMINATED BY ',' ';'",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT -1 ON EMPTY)) j",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1235
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1235
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT +1 ON EMPTY)) j",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1235
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1235
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT - 1.5 ON EMPTY)) j",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1235
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1235
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT TRUE ON EMPTY)) j",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1235
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1235
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT FALSE ON ERROR)) j",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1235
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1235
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT DATE '2020-01-01' ON EMPTY)) j",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1235
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1235
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT NULL ON EMPTY)) j",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT -'1' ON EMPTY)) j",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT {d '2020-01-01'} ON EMPTY)) j",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT N'1' ON EMPTY)) j",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT * FROM JSON_TABLE ( ?, ... FIELDS ( `a` INTEGER PATH ? DEFAULT ? ON EMPTY ) ) `j`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT * FROM JSON_TABLE ( ?, ... FIELDS ( `a` INTEGER PATH ? DEFAULT ? ON EMPTY ) ) `j`"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT _utf8mb4'1' ON EMPTY)) j",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT * FROM JSON_TABLE ( ?, ... FIELDS ( `a` INTEGER PATH ? DEFAULT (_charset) ? ON EMPTY ) ) `j`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT * FROM JSON_TABLE ( ?, ... FIELDS ( `a` INTEGER PATH ? DEFAULT (_charset) ? ON EMPTY ) ) `j`"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT 0x31 ON EMPTY)) j",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT * FROM JSON_TABLE ( ?, ... FIELDS ( `a` INTEGER PATH ? DEFAULT ? ON EMPTY ) ) `j`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT * FROM JSON_TABLE ( ?, ... FIELDS ( `a` INTEGER PATH ? DEFAULT ? ON EMPTY ) ) `j`"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT _binary 0x31 ON EMPTY)) j",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT * FROM JSON_TABLE ( ?, ... FIELDS ( `a` INTEGER PATH ? DEFAULT (_charset) ? ON EMPTY ) ) `j`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT * FROM JSON_TABLE ( ?, ... FIELDS ( `a` INTEGER PATH ? DEFAULT (_charset) ? ON EMPTY ) ) `j`"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT * FROM JSON_TABLE('[]', N'$' COLUMNS (a INT PATH '$')) j",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT * FROM JSON_TABLE ( ?, ... FIELDS ( `a` INTEGER PATH ? ) ) `j`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT * FROM JSON_TABLE ( ?, ... FIELDS ( `a` INTEGER PATH ? ) ) `j`"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT * FROM JSON_TABLE('[]', _utf8mb4'$' COLUMNS (a INT PATH '$')) j",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT * FROM JSON_TABLE ( ? , (_charset) ? FIELDS ( `a` INTEGER PATH ? ) ) `j`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT * FROM JSON_TABLE ( ? , (_charset) ? FIELDS ( `a` INTEGER PATH ? ) ) `j`"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH N'$')) j",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT * FROM JSON_TABLE ( ?, ... FIELDS ( `a` INTEGER PATH ? ) ) `j`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT * FROM JSON_TABLE ( ?, ... FIELDS ( `a` INTEGER PATH ? ) ) `j`"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH _utf8mb4'$')) j",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT * FROM JSON_TABLE ( ?, ... FIELDS ( `a` INTEGER PATH (_charset) ? ) ) `j`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT * FROM JSON_TABLE ( ?, ... FIELDS ( `a` INTEGER PATH (_charset) ? ) ) `j`"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (NESTED PATH N'$' COLUMNS (b INT PATH '$'))) j",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT * FROM JSON_TABLE ( ?, ... FIELDS ( NESTED PATH ? FIELDS ( `b` INTEGER PATH ? ) ) ) `j`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT * FROM JSON_TABLE ( ?, ... FIELDS ( NESTED PATH ? FIELDS ( `b` INTEGER PATH ? ) ) ) `j`"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT EXISTS PATH N'$')) j",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT * FROM JSON_TABLE ( ?, ... FIELDS ( `a` INTEGER EXISTS PATH ? ) ) `j`"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "accepted",
+        "digest": "SELECT * FROM JSON_TABLE ( ?, ... FIELDS ( `a` INTEGER EXISTS PATH ? ) ) `j`"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT * FROM JSON_TABLE('[]', 0x24 COLUMNS (a INT PATH '$')) j",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT * FROM JSON_TABLE('[]', _binary 0x24 COLUMNS (a INT PATH '$')) j",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
   }
 ]

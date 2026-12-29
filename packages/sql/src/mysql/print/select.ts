@@ -81,8 +81,10 @@ export const queriesFamily = (base: QueryPrintBase) => {
     ];
   };
 
-  const exportOption = (o: ExportOption): string =>
-    `${o.optionally ? "OPTIONALLY " : ""}${kw(o.kind)} BY ${str(o.value)}`;
+  const exportOption = (o: ExportOption): Doc => [
+    `${o.optionally ? "OPTIONALLY " : ""}${kw(o.kind)} BY `,
+    expr(o.value),
+  ];
 
   const into = (i: Into): Doc => {
     switch (i.kind) {
@@ -161,7 +163,7 @@ export const queriesFamily = (base: QueryPrintBase) => {
       case "ordinality":
         return `${name(c.name)} FOR ORDINALITY`;
       case "nested":
-        return [`NESTED PATH ${str(c.path)} COLUMNS `, parenList(c.columns.map(jsonColumn))];
+        return ["NESTED PATH ", expr(c.path), " COLUMNS ", parenList(c.columns.map(jsonColumn))];
       case "path":
         return [
           name(c.name),
@@ -169,10 +171,14 @@ export const queriesFamily = (base: QueryPrintBase) => {
           base.dataType(c.type),
           c.collate === undefined ? "" : ` COLLATE ${charset(c.collate)}`,
           c.exists ? " EXISTS" : "",
-          ` PATH ${str(c.path)}`,
+          " PATH ",
+          expr(c.path),
           ...c.on.map(
-            (o) =>
-              ` ${o.action === "default" ? `DEFAULT ${o.number ? o.value! : str(o.value!)}` : kw(o.action)} ON ${kw(o.when)}`,
+            (o): Doc => [
+              " ",
+              o.action === "default" ? ["DEFAULT ", expr(o.value!)] : kw(o.action),
+              ` ON ${kw(o.when)}`,
+            ],
           ),
         ];
     }
@@ -211,7 +217,9 @@ export const queriesFamily = (base: QueryPrintBase) => {
         return [
           "JSON_TABLE(",
           expr(r.doc),
-          `, ${str(r.path)} COLUMNS `,
+          ", ",
+          expr(r.path),
+          " COLUMNS ",
           parenList(r.columns.map(jsonColumn)),
           ")",
           alias(r.alias),

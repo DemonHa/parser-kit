@@ -85,8 +85,9 @@ internals and grammar-authoring gotchas.
     derived tables, LATERAL and JSON_TABLE; WINDOW and QUALIFY), with their
     types, built by `grammar.ts`; its expression rules take subqueries and
     window calls from here. Query spellings are kept as written (INNER and
-    CROSS, OUTER, AS, DISTINCT and DISTINCTROW, KEY and INDEX in hints, UNION
-    DISTINCT, LIMIT's comma), so the printer gives them back. A statement that
+    CROSS, OUTER, AS, KEY and INDEX in hints, UNION DISTINCT, LIMIT's comma),
+    so the printer gives them back; only DISTINCTROW (as DISTINCT) and SOME (as
+    ANY) fold, as the server's digest folds them. A statement that
     starts with a query word or `(` is a query; CREATE TABLE takes one after
     its definition (`… [IGNORE|REPLACE] [AS] query`). Its readers that nest
     (joins, set operations) loop rather than recurse, and a subquery calls

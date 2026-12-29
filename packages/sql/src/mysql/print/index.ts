@@ -387,7 +387,12 @@ const buildPrinter = (modes: readonly MysqlMode[]): MysqlPrinter => {
       case "windowCall":
         return [
           kw(e.name),
-          parenList(e.args.map((arg) => (arg.kind === "name" ? quoteName(arg.parts[0]!) : operand(arg, 0)))),
+          // A one-part name may be a count (`LAG(a, n)`): printed quoted, as an expression's name is.
+          parenList(
+            e.args.map((arg) =>
+              arg.kind === "name" && arg.parts.length === 1 ? quoteName(arg.parts[0]!) : operand(arg, 0),
+            ),
+          ),
           e.from === undefined ? "" : ` FROM ${kw(e.from)}`,
           e.nulls === undefined ? "" : ` ${kw(e.nulls)} NULLS`,
           " ",

@@ -907,4 +907,81 @@ export const QUERY_ROWS: StmtRow[] = [
   ok("SELECT 1 FROM { OJ (t) }", "from: OJ a parenthesised table"),
   no("SELECT 1 FROM (t) AS x", "from: an alias on a parenthesised table"),
   no("SELECT 1 FROM (t, u) x", "from: an alias on a parenthesised list"),
+
+  // --- derived column lists without an alias, export options and JSON_TABLE literals ---
+  ok("SELECT 1 FROM (SELECT 1) (a)", "check: a derived column list without an alias (1248)"),
+  ok("SELECT 1 FROM t, LATERAL (SELECT 1) (a)", "check: a LATERAL column list without an alias (1248)"),
+  ok("SELECT 1 INTO OUTFILE 'f' FIELDS TERMINATED BY 0x2c", "into: TERMINATED BY a hex number"),
+  ok("SELECT 1 INTO OUTFILE 'f' LINES TERMINATED BY x'0d0a'", "into: LINES TERMINATED BY a hex string"),
+  ok("SELECT 1 INTO OUTFILE 'f' FIELDS ENCLOSED BY b'100010'", "into: ENCLOSED BY a bit string"),
+  ok("SELECT 1 INTO OUTFILE 'f' FIELDS ESCAPED BY 0b1", "into: ESCAPED BY a bit number"),
+  ok("SELECT 1 INTO OUTFILE 'f' LINES STARTING BY X'41'", "into: STARTING BY a hex string"),
+  no("SELECT 1 INTO OUTFILE 'f' FIELDS TERMINATED BY N','", "into: TERMINATED BY a national string"),
+  no("SELECT 1 INTO OUTFILE 'f' FIELDS TERMINATED BY _utf8mb4','", "into: TERMINATED BY an introduced string"),
+  no("SELECT 1 INTO OUTFILE 'f' FIELDS TERMINATED BY _binary 0x2c", "into: TERMINATED BY an introduced hex number"),
+  no("SELECT 1 INTO OUTFILE 'f' FIELDS TERMINATED BY 44", "into: TERMINATED BY a number"),
+  no("SELECT 1 INTO OUTFILE 'f' FIELDS TERMINATED BY ',' ';'", "into: TERMINATED BY adjacent strings"),
+  ok(
+    "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT -1 ON EMPTY)) j",
+    "check: json_table DEFAULT a negative number (1235)",
+  ),
+  ok(
+    "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT +1 ON EMPTY)) j",
+    "check: json_table DEFAULT a signed number (1235)",
+  ),
+  ok(
+    "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT - 1.5 ON EMPTY)) j",
+    "check: json_table DEFAULT a spaced sign (1235)",
+  ),
+  ok(
+    "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT TRUE ON EMPTY)) j",
+    "check: json_table DEFAULT TRUE (1235)",
+  ),
+  ok(
+    "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT FALSE ON ERROR)) j",
+    "check: json_table DEFAULT FALSE ON ERROR (1235)",
+  ),
+  ok(
+    "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT DATE '2020-01-01' ON EMPTY)) j",
+    "check: json_table DEFAULT a date literal (1235)",
+  ),
+  no(
+    "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT NULL ON EMPTY)) j",
+    "json_table: DEFAULT NULL",
+  ),
+  no(
+    "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT -'1' ON EMPTY)) j",
+    "json_table: DEFAULT a signed string",
+  ),
+  no(
+    "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT {d '2020-01-01'} ON EMPTY)) j",
+    "json_table: DEFAULT an ODBC date",
+  ),
+  ok(
+    "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT N'1' ON EMPTY)) j",
+    "json_table: DEFAULT a national string",
+  ),
+  ok(
+    "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT _utf8mb4'1' ON EMPTY)) j",
+    "json_table: DEFAULT an introduced string",
+  ),
+  ok(
+    "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT 0x31 ON EMPTY)) j",
+    "json_table: DEFAULT a hex number",
+  ),
+  ok(
+    "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT _binary 0x31 ON EMPTY)) j",
+    "json_table: DEFAULT an introduced hex number",
+  ),
+  ok("SELECT * FROM JSON_TABLE('[]', N'$' COLUMNS (a INT PATH '$')) j", "json_table: a national path"),
+  ok("SELECT * FROM JSON_TABLE('[]', _utf8mb4'$' COLUMNS (a INT PATH '$')) j", "json_table: an introduced path"),
+  ok("SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH N'$')) j", "json_table: a national column path"),
+  ok("SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH _utf8mb4'$')) j", "json_table: an introduced column path"),
+  ok(
+    "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (NESTED PATH N'$' COLUMNS (b INT PATH '$'))) j",
+    "json_table: a national NESTED path",
+  ),
+  ok("SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT EXISTS PATH N'$')) j", "json_table: a national EXISTS path"),
+  no("SELECT * FROM JSON_TABLE('[]', 0x24 COLUMNS (a INT PATH '$')) j", "json_table: a hex path"),
+  no("SELECT * FROM JSON_TABLE('[]', _binary 0x24 COLUMNS (a INT PATH '$')) j", "json_table: an introduced hex path"),
 ];

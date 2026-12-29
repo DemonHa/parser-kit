@@ -16,8 +16,16 @@
 // digest failure comes back as errno 3677 with no detail, so the oracle then
 // PREPAREs the same text (through `SET @s = ?`, so it too arrives exactly):
 // 1064 or 1149 is a syntax error (`rejected`), any other errno a check MySQL
-// makes while building its tree (`invalid`, with that errno). The sentinel rows
-// prove the setup and the classifier.
+// makes while building its tree (`invalid`, with that errno). The digest refuses
+// any `?`, so a text holding a placeholder goes to PREPARE alone, in the query
+// database (`oracle_query`, whose fixtures `t` and `u` it may name). The sentinel
+// rows prove the setup and the classifier.
+//
+// The same run checks the printer against the servers: expressions evaluate
+// alike, statements digest alike, tables created from a statement and from its
+// printed form show alike (in `oracle_ddl`), and a query and its printed form
+// return the same rows over `t` and `u` (in `oracle_query`). The choices these
+// checks make without a server live in oracle-fixtures.ts.
 
 import { readFileSync } from "node:fs";
 import { createInputStream } from "@parser-kit/core";
@@ -27,7 +35,6 @@ import config from "../../../../scripts/mysql-oracle.json";
 import { createMysqlGrammar, type Expr } from "../../src/mysql/grammar";
 import { createMysqlLexer } from "../../src/mysql/lexer";
 import { createMysqlPrinter } from "../../src/mysql/print";
-import type { Query, QueryBody } from "../../src/mysql/select";
 import { SEED } from "../harness/property";
 import { expression } from "./arbitraries";
 import { FIRED, normaliseDigest, REWRITES } from "./digest-normalise";
@@ -44,15 +51,11 @@ import {
   type ServerStatus,
   sentText,
 } from "./oracle-corpus";
-import { fixturesOf } from "./oracle-fixtures";
+import { classOfRefusal, fixturesOf, orderFixed, unrunnable } from "./oracle-fixtures";
 import { query } from "./query-arbitraries";
 import { createTable } from "./table-arbitraries";
 
 const COULD_NOT_PARSE = 3677;
-/** A PREPARE error that means the grammar refused the text. */
-const SYNTAX_ERRORS = new Set([1064, 1149]);
-/** PREPARE's answer for a statement that can't be prepared: no class can be read from it. */
-const NOT_PREPARABLE = 1295;
 
 /**
  * One server's answer: `errno` is the check's, on `invalid` only; `digest` on `accepted` only.
@@ -141,8 +144,7 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
             return { status: "accepted", prepared: true };
           } catch (error) {
             const errno = (error as { errno?: number }).errno ?? -1;
-            if (SYNTAX_ERRORS.has(errno)) return { status: "rejected", prepared: true };
-            return { status: "invalid", errno, prepared: true };
+            return { ...classOfRefusal(errno, `${JSON.stringify(sql)} under ${mode}`), prepared: true };
           } finally {
             await connection.query(`USE ${config.database}`);
           }
@@ -163,11 +165,7 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
           await connection.query("PREPARE oracle_statement FROM @oracle_text");
         } catch (error) {
           const errno = (error as { errno?: number }).errno ?? -1;
-          if (SYNTAX_ERRORS.has(errno)) return { status: "rejected" };
-          if (errno === NOT_PREPARABLE) {
-            throw new Error(`${JSON.stringify(sql)} under ${mode}: can't be prepared, so its refusal can't be classed`);
-          }
-          return { status: "invalid", errno };
+          return classOfRefusal(errno, `${JSON.stringify(sql)} under ${mode}`);
         }
         await connection.query("DEALLOCATE PREPARE oracle_statement");
         throw new Error(`${JSON.stringify(sql)} under ${mode}: the digest failed but PREPARE succeeded`);
@@ -556,7 +554,7 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
           const modes = mode === "DEFAULT" ? [] : mode.split(",");
           const stmt = createMysqlGrammar(modes).statement.parse(source);
           if (stmt.kind !== "query") return false;
-          const reason = unrunnable(stmt);
+          const reason = unrunnable(stmt, VOLATILE);
           if (reason !== null) {
             skip(reason);
             return false;
@@ -596,7 +594,7 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
           if (answer?.status !== "accepted" || answer.prepared) continue;
           const stmt = createMysqlGrammar(mode === "DEFAULT" ? [] : mode.split(",")).statement.parse(row.stmt);
           if (stmt.kind !== "query") continue;
-          if (unrunnable(stmt) === null) handEligible++;
+          if (unrunnable(stmt, VOLATILE) === null) handEligible++;
           const ran = await compare(`row "${row.note}"`, row.stmt, mode);
           if (ran) handCompared++;
           if (row.note.startsWith("sentinel:") && !ran)
@@ -687,70 +685,6 @@ const LAX = new Set(
 
 /** Generated queries per mode set and server, for the digest and result checks. */
 const GENERATED_QUERIES = 100;
-
-/** Functions whose result depends on an order MySQL doesn't fix, or on chance or the session. */
-const ORDER_SENSITIVE = new Set(["group_concat", "json_arrayagg", "json_objectagg"]);
-
-/** Why the result check can't compare a query's rows, or null when it can. */
-const unrunnable = (q: Query): string | null => {
-  let reason: string | null = null;
-  const visit = (node: unknown): void => {
-    if (reason !== null || node === null || typeof node !== "object") return;
-    if (Array.isArray(node)) {
-      for (const item of node) visit(item);
-      return;
-    }
-    const n = node as Record<string, unknown> & { kind?: string };
-    if (n.kind === "select" && (n.options as string[]).includes("sql_calc_found_rows")) reason = "SQL_CALC_FOUND_ROWS";
-    else if (n.kind === "select" && n.into !== undefined) reason = "INTO";
-    else if (n.kind === "table" && n.sample !== undefined) reason = "TABLESAMPLE";
-    else if (n.kind === "call" && VOLATILE.has(((n.name as string[])[0] ?? "").toLowerCase()))
-      reason = "a volatile call";
-    else if (n.kind === "niladic") reason = "a volatile call";
-    else if (n.kind === "param" || n.kind === "userVar" || n.kind === "sysVar") reason = "a variable or placeholder";
-    else if (n.kind === "aggregate" && ORDER_SENSITIVE.has(n.name as string)) reason = "an order-sensitive aggregate";
-    else if (n.kind === "windowCall" || (n.kind === "aggregate" && n.over !== undefined)) {
-      if (!overFixed((n.over as Record<string, unknown>) ?? {})) reason = "a window over an unfixed order";
-    }
-    for (const [key, value] of Object.entries(n)) if (key !== "span") visit(value);
-  };
-  if (q.into !== undefined) return "INTO";
-  visit(q);
-  if (reason !== null) return reason;
-  if (q.limit !== undefined && !orderFixed(q)) return "LIMIT without a fixed order";
-  return null;
-};
-
-/** Whether a window's order is fixed: no ORDER BY needed (an aggregate over the whole frame), or one over `a`. */
-const overFixed = (over: Record<string, unknown>): boolean => {
-  const order = over.orderBy as { expr: Expr }[] | undefined;
-  if (over.kind === "windowName") return true;
-  if (order === undefined) return over.frame === undefined;
-  return order.some(({ expr }) => expr.kind === "name" && expr.parts.at(-1) === "a");
-};
-
-/**
- * Whether a query's rows come in a fixed order: its ORDER BY covers every output column by
- * position (`ORDER BY 1, 2`), or it returns one column of a SELECT and orders by it.
- */
-const orderFixed = (q: Query): boolean => {
-  if (q.orderBy === undefined) return false;
-  // The output's width is its leftmost operand's; a star's is unknown here.
-  const widthOf = (b: QueryBody): number =>
-    b.kind === "parenQuery"
-      ? widthOf(b.query.body)
-      : b.kind === "setOp"
-        ? widthOf(b.left)
-        : b.kind === "values"
-          ? b.rows[0]!.items.length
-          : b.kind === "select" && !b.items.some((item) => item.expr.kind === "star")
-            ? b.items.length
-            : 0;
-  const width = widthOf(q.body);
-  if (width === 0) return false;
-  const positions = new Set(q.orderBy.map(({ expr }) => (expr.kind === "number" ? Number(expr.raw) : 0)));
-  return Array.from({ length: width }, (_, i) => i + 1).every((p) => positions.has(p));
-};
 
 /** Generated expressions per mode set and server. */
 const GENERATED = 200;

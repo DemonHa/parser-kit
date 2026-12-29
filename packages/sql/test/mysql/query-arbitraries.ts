@@ -93,14 +93,10 @@ const setOperation = fc
   .tuple(
     plainSelect(1),
     pick("UNION", "UNION ALL", "UNION DISTINCT", "INTERSECT", "EXCEPT", "EXCEPT ALL"),
-    pick("SELECT a FROM u", "(SELECT a FROM u ORDER BY a LIMIT 2)", "TABLE u", "VALUES ROW(1), ROW(5)"),
+    pick("SELECT a FROM u", "(SELECT a FROM u ORDER BY a LIMIT 2)", "VALUES ROW(1), ROW(5)"),
     tail,
   )
-  .map(([left, op, right, rest]) => {
-    // Operands of one width: TABLE u has three columns, so it pairs with `SELECT *`.
-    const r = right === "TABLE u" ? "SELECT a FROM u" : right;
-    return `${left} ${op} ${r}${rest}`;
-  });
+  .map(([left, op, right, rest]) => `${left} ${op} ${right}${rest}`);
 
 /** A WITH query. */
 const withQuery = pick(
@@ -120,6 +116,9 @@ export const query = (): fc.Arbitrary<string> =>
     withQuery,
     pick(
       "TABLE t ORDER BY a LIMIT 2",
+      // TABLE has the fixtures' three columns, so it pairs with another TABLE or a star.
+      "TABLE t UNION TABLE u",
+      "SELECT * FROM t EXCEPT TABLE u",
       "VALUES ROW(1, 'x'), ROW(2, NULL) ORDER BY column_0",
       "(SELECT a FROM t ORDER BY a LIMIT 2) ORDER BY a DESC",
       "SELECT (SELECT MAX(a) FROM u WHERE u.b = t.b) AS m FROM t ORDER BY t.a",

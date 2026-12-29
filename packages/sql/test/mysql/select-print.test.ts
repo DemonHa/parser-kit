@@ -136,6 +136,24 @@ describe("the MySQL query printer, default mode", () => {
     );
   });
 
+  it("prints a window call's qualified argument whole", () => {
+    const print = (text: string) => createMysqlPrinter().stmt(createMysqlGrammar().statement.parse(text));
+    expect(print("SELECT LEAD(t.a, 1) OVER () FROM t")).toBe("SELECT LEAD(`t`.`a`, 1) OVER () FROM `t`");
+    expect(print("SELECT NTH_VALUE(db.t.a, 2) OVER () FROM db.t")).toBe(
+      "SELECT NTH_VALUE(`db`.`t`.`a`, 2) OVER () FROM `db`.`t`",
+    );
+  });
+
+  it("prints export options and JSON_TABLE's literals as written", () => {
+    const print = (text: string) => createMysqlPrinter().stmt(createMysqlGrammar().statement.parse(text));
+    expect(print("SELECT 1 INTO OUTFILE 'f' FIELDS TERMINATED BY 0x2c LINES TERMINATED BY x'0d0a'")).toBe(
+      "SELECT 1 INTO OUTFILE 'f' FIELDS TERMINATED BY 0x2c LINES TERMINATED BY X'0d0a'",
+    );
+    expect(
+      print("SELECT * FROM JSON_TABLE('[]', N'$' COLUMNS (a INT PATH _utf8mb4'$' DEFAULT -1 ON EMPTY)) AS j"),
+    ).toBe("SELECT * FROM JSON_TABLE('[]', N'$' COLUMNS (`a` INT PATH _utf8mb4'$' DEFAULT -1 ON EMPTY)) AS `j`");
+  });
+
   it("adds parentheses only where a built tree needs them", () => {
     const grammar = createMysqlGrammar();
     const printer = createMysqlPrinter();

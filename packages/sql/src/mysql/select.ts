@@ -8,9 +8,9 @@
 // clauses, ALL with DISTINCT) parses. Query spellings are kept as written
 // (INNER, CROSS, OUTER, AS, KEY in hints, UNION DISTINCT, LIMIT's comma form),
 // since the digest keeps them; only DISTINCTROW (as DISTINCT) and SOME (as
-// ANY) fold, as the digest folds them. Chains (set operations, joins with
-// their conditions, lists) are loops; parentheses, subqueries and the right
-// side of a conditionless join recurse.
+// ANY) fold, as the digest folds them. Chains (set operations, joins, lists)
+// are loops, joins waiting for their ON on an explicit stack; parentheses and
+// subqueries recurse.
 
 import { makeRule, type Rule, type Span } from "@parser-kit/core";
 import type { Expr } from "./grammar";
@@ -169,8 +169,12 @@ export type Into =
 export interface ExportOption {
   kind: "terminated" | "enclosed" | "escaped" | "starting";
   optionally?: true;
-  value: string;
+  /** One string, hex or bit literal token (no N, introducer or join). */
+  value: Extract<Expr, { kind: "string" | "hexString" | "bitString" }>;
 }
+
+/** A JSON_TABLE path: a string, plain, N'…' or introduced, adjacent ones joined. */
+export type JsonPath = Extract<Expr, { kind: "string" }>;
 
 export type TableRef =
   | {
@@ -184,7 +188,7 @@ export type TableRef =
       span: Span;
     }
   | { kind: "derived"; lateral?: true; query: Query; alias?: Alias; columns?: string[]; span: Span }
-  | { kind: "jsonTable"; doc: Expr; path: string; columns: JsonTableColumn[]; alias?: Alias; span: Span }
+  | { kind: "jsonTable"; doc: Expr; path: JsonPath; columns: JsonTableColumn[]; alias?: Alias; span: Span }
   | {
       kind: "join";
       type: "inner" | "left" | "right" | "straight";
@@ -219,11 +223,14 @@ export type JsonTableColumn =
       /** A COLLATE after the type. */
       collate?: string;
       exists?: true;
-      path: string;
-      /** ON EMPTY and ON ERROR, in source order. */
-      on: { when: "empty" | "error"; action: "null" | "error" | "default"; value?: string; number?: true }[];
+      path: JsonPath;
+      /**
+       * ON EMPTY and ON ERROR, in source order. A DEFAULT value is a literal other than NULL, or a
+       * sign before a number (a unary node); anything but a string is a check (1235), so it parses.
+       */
+      on: { when: "empty" | "error"; action: "null" | "error" | "default"; value?: Expr }[];
     }
-  | { kind: "nested"; path: string; columns: JsonTableColumn[]; pathWord?: true };
+  | { kind: "nested"; path: JsonPath; columns: JsonTableColumn[] };
 
 export interface NamedWindow {
   name: string;
@@ -266,6 +273,8 @@ export interface QueryBase {
   expressionAfterNext: (ctx: Ctx) => boolean;
   /** An interval unit at the cursor (DAY, HOUR_MINUTE, …). */
   intervalUnit: (ctx: Ctx) => string;
+  /** A literal at the cursor, as a column DEFAULT takes one, or null (nothing read). */
+  literal: (ctx: Ctx) => Expr | null;
 }
 
 export interface QueryRules {
@@ -434,6 +443,17 @@ export const queryRules = (base: QueryBase): QueryRules => {
     return { ...node, span: ctx.spanFrom(start) };
   };
 
+  /** MySQL's text_string: one string, hex or bit token. */
+  const readExportValue = (ctx: Ctx): ExportOption["value"] => {
+    const tok = ctx.peek();
+    if (tok === null || !["string", "hexstring", "bitstring"].includes(tok.type)) return expected(ctx, "a string");
+    if (tok.type === "string" && ctx.peekAhead(1)?.type === "string") {
+      ctx.next();
+      return expected(ctx, "a string");
+    }
+    return base.literal(ctx) as ExportOption["value"];
+  };
+
   const exportOptions = (ctx: Ctx, lines: boolean): ExportOption[] => {
     const options: ExportOption[] = [];
     for (;;) {
@@ -441,11 +461,11 @@ export const queryRules = (base: QueryBase): QueryRules => {
       if (word(tok, "terminated")) {
         ctx.next();
         expectWord(ctx, "by");
-        options.push({ kind: "terminated", value: readPlainString(ctx) });
+        options.push({ kind: "terminated", value: readExportValue(ctx) });
       } else if (lines && word(tok, "starting")) {
         ctx.next();
         expectWord(ctx, "by");
-        options.push({ kind: "starting", value: readPlainString(ctx) });
+        options.push({ kind: "starting", value: readExportValue(ctx) });
       } else if (!lines && word(tok, "optionally", "enclosed")) {
         const optionally = eatWord(ctx, "optionally");
         expectWord(ctx, "enclosed");
@@ -453,12 +473,12 @@ export const queryRules = (base: QueryBase): QueryRules => {
         options.push({
           kind: "enclosed",
           ...(optionally && { optionally: true as const }),
-          value: readPlainString(ctx),
+          value: readExportValue(ctx),
         });
       } else if (!lines && word(tok, "escaped")) {
         ctx.next();
         expectWord(ctx, "by");
-        options.push({ kind: "escaped", value: readPlainString(ctx) });
+        options.push({ kind: "escaped", value: readExportValue(ctx) });
       } else break;
     }
     if (options.length === 0)
@@ -627,7 +647,7 @@ export const queryRules = (base: QueryBase): QueryRules => {
     do {
       if (eatWord(ctx, "nested")) {
         expectWord(ctx, "path");
-        const path = readPlainString(ctx, "a path");
+        const path = readPath(ctx);
         columns.push({ kind: "nested", path, columns: readJsonColumns(ctx) });
         continue;
       }
@@ -641,18 +661,16 @@ export const queryRules = (base: QueryBase): QueryRules => {
       const collate = eatWord(ctx, "collate") ? readCharsetName(ctx) : undefined;
       const exists = eatWord(ctx, "exists");
       expectWord(ctx, "path");
-      const path = readJoinedString(ctx, "a path");
+      const path = readPath(ctx);
       const on: Extract<JsonTableColumn, { kind: "path" }>["on"] = [];
       for (;;) {
         const at = ctx.position();
         let action: "null" | "error" | "default";
-        let value: string | undefined;
-        let number = false;
+        let value: Expr | undefined;
         if (eatWord(ctx, "null")) action = "null";
         else if (eatWord(ctx, "error")) action = "error";
         else if (eatWord(ctx, "default")) {
           action = "default";
-          number = ctx.peek()?.type === "number";
           value = readDefaultValue(ctx);
         } else break;
         expectWord(ctx, "on");
@@ -663,7 +681,7 @@ export const queryRules = (base: QueryBase): QueryRules => {
             : expected(ctx, "EMPTY or ERROR");
         if (on.some((o) => o.when === when))
           return ctx.croak(`ON ${when.toUpperCase()} given twice`, at, ctx.position());
-        on.push({ when, action, ...(value !== undefined && { value }), ...(number && { number: true as const }) });
+        on.push({ when, action, ...(value !== undefined && { value }) });
       }
       columns.push({
         kind: "path",
@@ -678,17 +696,35 @@ export const queryRules = (base: QueryBase): QueryRules => {
     expectPunc(ctx, ")");
     return columns;
   };
-  /** A string, adjacent strings joined (JSON_TABLE's paths and DEFAULT values). */
-  const readJoinedString = (ctx: Ctx, what: string): string => {
-    let value = readPlainString(ctx, what);
-    while (ctx.peek()?.type === "string") value += ctx.next()!.value;
+  /** MySQL's text_literal: a string, plain, N'…' or introduced, adjacent ones joined. */
+  const readPath = (ctx: Ctx): JsonPath => {
+    const at = ctx.position();
+    const value = base.literal(ctx);
+    if (value === null) return expected(ctx, "a path");
+    if (value.kind !== "string")
+      return ctx.croak(
+        `Expected a path but found ${value.kind === "hexString" || value.kind === "bitString" ? "a hex or bit literal" : "another literal"}`,
+        at,
+        ctx.position(),
+      );
     return value;
   };
-  /** JSON_TABLE's DEFAULT value: a string (a number is a check, so it parses too, kept as its text). */
-  const readDefaultValue = (ctx: Ctx): string => {
+  /** MySQL's signed_literal (less NULL, which it refuses): a literal, or a sign before a number. */
+  const readDefaultValue = (ctx: Ctx): Expr => {
+    const start = ctx.position();
     const tok = ctx.peek();
-    if (tok?.type === "number") return ctx.next()!.value;
-    return readJoinedString(ctx, "a default value");
+    if (isOp(tok, "+", "-")) {
+      ctx.next();
+      const number = ctx.peek();
+      if (number?.type !== "number") return expected(ctx, "a number");
+      ctx.next();
+      const operand: Expr = { kind: "number", raw: number.value, span: number.position };
+      return { kind: "unary", op: tok!.value as "+" | "-", operand, span: ctx.spanFrom(start) };
+    }
+    if (word(tok, "null")) return expected(ctx, "a default value");
+    const value = base.literal(ctx);
+    if (value === null || (value.kind === "temporal" && value.odbc)) return expected(ctx, "a default value");
+    return value;
   };
 
   const readJsonTable = (ctx: Ctx): TableRef => {
@@ -697,7 +733,7 @@ export const queryRules = (base: QueryBase): QueryRules => {
     expectPunc(ctx, "(");
     const doc = expr.parse(ctx);
     expectPunc(ctx, ",");
-    const path = readJoinedString(ctx, "a path");
+    const path = readPath(ctx);
     const columns = readJsonColumns(ctx);
     expectPunc(ctx, ")");
     const alias = readAlias(ctx, false, aliasHere);
@@ -710,7 +746,8 @@ export const queryRules = (base: QueryBase): QueryRules => {
     const node: Omit<Extract<TableRef, { kind: "derived" }>, "span"> = { kind: "derived", query };
     if (lateral) node.lateral = true;
     if (alias) node.alias = alias;
-    if (alias && isPunc(ctx.peek(), "(")) node.columns = readNames(ctx);
+    // MySQL takes the column list without an alias too, then refuses it (1248), so it parses.
+    if (isPunc(ctx.peek(), "(")) node.columns = readNames(ctx);
     return { ...node, span: ctx.spanFrom(start) };
   };
 

@@ -61633,27 +61633,92 @@
               "options": [
                 {
                   "kind": "terminated",
-                  "value": ","
+                  "value": {
+                    "kind": "string",
+                    "value": ",",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 52
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 55
+                      }
+                    }
+                  }
                 },
                 {
                   "kind": "enclosed",
                   "optionally": true,
-                  "value": "\""
+                  "value": {
+                    "kind": "string",
+                    "value": "\"",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 79
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 82
+                      }
+                    }
+                  }
                 },
                 {
                   "kind": "escaped",
-                  "value": "\\"
+                  "value": {
+                    "kind": "string",
+                    "value": "\\",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 94
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 98
+                      }
+                    }
+                  }
                 }
               ]
             },
             "lines": [
               {
                 "kind": "starting",
-                "value": ">"
+                "value": {
+                  "kind": "string",
+                  "value": ">",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 117
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 120
+                    }
+                  }
+                }
               },
               {
                 "kind": "terminated",
-                "value": "\n"
+                "value": {
+                  "kind": "string",
+                  "value": "\n",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 135
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 139
+                    }
+                  }
+                }
               }
             ],
             "span": {
@@ -61758,7 +61823,20 @@
               "options": [
                 {
                   "kind": "terminated",
-                  "value": ","
+                  "value": {
+                    "kind": "string",
+                    "value": ",",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 53
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 56
+                      }
+                    }
+                  }
                 }
               ]
             },
@@ -61864,15 +61942,54 @@
               "options": [
                 {
                   "kind": "escaped",
-                  "value": "x"
+                  "value": {
+                    "kind": "string",
+                    "value": "x",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 49
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 52
+                      }
+                    }
+                  }
                 },
                 {
                   "kind": "enclosed",
-                  "value": "\""
+                  "value": {
+                    "kind": "string",
+                    "value": "\"",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 65
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 68
+                      }
+                    }
+                  }
                 },
                 {
                   "kind": "terminated",
-                  "value": ","
+                  "value": {
+                    "kind": "string",
+                    "value": ",",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 83
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 86
+                      }
+                    }
+                  }
                 }
               ]
             },
@@ -61976,11 +62093,37 @@
             "lines": [
               {
                 "kind": "terminated",
-                "value": "x"
+                "value": {
+                  "kind": "string",
+                  "value": "x",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 51
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 54
+                    }
+                  }
+                }
               },
               {
                 "kind": "starting",
-                "value": "y"
+                "value": {
+                  "kind": "string",
+                  "value": "y",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 67
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 70
+                    }
+                  }
+                }
               }
             ],
             "span": {
@@ -62085,11 +62228,37 @@
               "options": [
                 {
                   "kind": "terminated",
-                  "value": ","
+                  "value": {
+                    "kind": "string",
+                    "value": ",",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 52
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 55
+                      }
+                    }
+                  }
                 },
                 {
                   "kind": "terminated",
-                  "value": ";"
+                  "value": {
+                    "kind": "string",
+                    "value": ";",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 70
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 73
+                      }
+                    }
+                  }
                 }
               ]
             },
@@ -73432,7 +73601,20 @@
                   }
                 }
               },
-              "path": "$[*]",
+              "path": {
+                "kind": "string",
+                "value": "$[*]",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 40
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 46
+                  }
+                }
+              },
               "columns": [
                 {
                   "kind": "path",
@@ -73451,7 +73633,20 @@
                       }
                     }
                   },
-                  "path": "$.a",
+                  "path": {
+                    "kind": "string",
+                    "value": "$.a",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 67
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 72
+                      }
+                    }
+                  },
                   "on": []
                 }
               ],
@@ -73550,7 +73745,20 @@
                   }
                 }
               },
-              "path": "$",
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
               "columns": [
                 {
                   "kind": "path",
@@ -73569,7 +73777,20 @@
                       }
                     }
                   },
-                  "path": "$",
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 55
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 58
+                      }
+                    }
+                  },
                   "on": []
                 }
               ],
@@ -73664,7 +73885,20 @@
                   }
                 }
               },
-              "path": "$",
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
               "columns": [
                 {
                   "kind": "path",
@@ -73683,7 +73917,20 @@
                       }
                     }
                   },
-                  "path": "$",
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 55
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 58
+                      }
+                    }
+                  },
                   "on": []
                 }
               ],
@@ -73781,7 +74028,20 @@
                   }
                 }
               },
-              "path": "$",
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
               "columns": [
                 {
                   "kind": "ordinality",
@@ -73882,7 +74142,20 @@
                   }
                 }
               },
-              "path": "$",
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
               "columns": [
                 {
                   "kind": "path",
@@ -73902,7 +74175,20 @@
                     }
                   },
                   "exists": true,
-                  "path": "$.a",
+                  "path": {
+                    "kind": "string",
+                    "value": "$.a",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 62
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 67
+                      }
+                    }
+                  },
                   "on": []
                 }
               ],
@@ -74000,7 +74286,20 @@
                   }
                 }
               },
-              "path": "$",
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
               "columns": [
                 {
                   "kind": "path",
@@ -74019,12 +74318,38 @@
                       }
                     }
                   },
-                  "path": "$",
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 55
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 58
+                      }
+                    }
+                  },
                   "on": [
                     {
                       "when": "empty",
                       "action": "default",
-                      "value": "0"
+                      "value": {
+                        "kind": "string",
+                        "value": "0",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 67
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 70
+                          }
+                        }
+                      }
                     },
                     {
                       "when": "error",
@@ -74127,7 +74452,20 @@
                   }
                 }
               },
-              "path": "$",
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
               "columns": [
                 {
                   "kind": "path",
@@ -74146,7 +74484,20 @@
                       }
                     }
                   },
-                  "path": "$",
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 55
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 58
+                      }
+                    }
+                  },
                   "on": [
                     {
                       "when": "empty",
@@ -74249,7 +74600,20 @@
                   }
                 }
               },
-              "path": "$",
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
               "columns": [
                 {
                   "kind": "path",
@@ -74268,7 +74632,20 @@
                       }
                     }
                   },
-                  "path": "$",
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 55
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 58
+                      }
+                    }
+                  },
                   "on": [
                     {
                       "when": "error",
@@ -74375,7 +74752,20 @@
                   }
                 }
               },
-              "path": "$",
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
               "columns": [
                 {
                   "kind": "path",
@@ -74394,7 +74784,20 @@
                       }
                     }
                   },
-                  "path": "$",
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 55
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 58
+                      }
+                    }
+                  },
                   "on": [
                     {
                       "when": "empty",
@@ -74497,7 +74900,20 @@
                   }
                 }
               },
-              "path": "$",
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
               "columns": [
                 {
                   "kind": "path",
@@ -74516,13 +74932,38 @@
                       }
                     }
                   },
-                  "path": "$",
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 55
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 58
+                      }
+                    }
+                  },
                   "on": [
                     {
                       "when": "empty",
                       "action": "default",
-                      "value": "0",
-                      "number": true
+                      "value": {
+                        "kind": "number",
+                        "raw": "0",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 67
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 68
+                          }
+                        }
+                      }
                     }
                   ]
                 }
@@ -74621,11 +75062,37 @@
                   }
                 }
               },
-              "path": "$",
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
               "columns": [
                 {
                   "kind": "nested",
-                  "path": "$[*]",
+                  "path": {
+                    "kind": "string",
+                    "value": "$[*]",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 56
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 62
+                      }
+                    }
+                  },
                   "columns": [
                     {
                       "kind": "path",
@@ -74644,7 +75111,20 @@
                           }
                         }
                       },
-                      "path": "$",
+                      "path": {
+                        "kind": "string",
+                        "value": "$",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 83
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 86
+                          }
+                        }
+                      },
                       "on": []
                     }
                   ]
@@ -74744,7 +75224,20 @@
                   }
                 }
               },
-              "path": "$",
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
               "columns": [
                 {
                   "kind": "path",
@@ -74767,7 +75260,20 @@
                       }
                     }
                   },
-                  "path": "$",
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 85
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 88
+                      }
+                    }
+                  },
                   "on": []
                 }
               ],
@@ -74865,7 +75371,20 @@
                   }
                 }
               },
-              "path": "$",
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
               "columns": [
                 {
                   "kind": "path",
@@ -74888,7 +75407,20 @@
                     }
                   },
                   "collate": "utf8mb4_bin",
-                  "path": "$",
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 83
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 86
+                      }
+                    }
+                  },
                   "on": []
                 }
               ],
@@ -74986,7 +75518,20 @@
                   }
                 }
               },
-              "path": "$",
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
               "columns": [
                 {
                   "kind": "path",
@@ -75005,7 +75550,20 @@
                       }
                     }
                   },
-                  "path": "$",
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 56
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 59
+                      }
+                    }
+                  },
                   "on": []
                 }
               ],
@@ -75126,7 +75684,20 @@
                   }
                 }
               },
-              "path": "$",
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 35
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 38
+                  }
+                }
+              },
               "columns": [
                 {
                   "kind": "path",
@@ -75145,7 +75716,20 @@
                       }
                     }
                   },
-                  "path": "$",
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 59
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 62
+                      }
+                    }
+                  },
                   "on": []
                 }
               ],
@@ -75243,7 +75827,20 @@
                   }
                 }
               },
-              "path": "$",
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
               "columns": [
                 {
                   "kind": "path",
@@ -75262,7 +75859,20 @@
                       }
                     }
                   },
-                  "path": "$",
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 55
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 58
+                      }
+                    }
+                  },
                   "on": []
                 },
                 {
@@ -75282,7 +75892,20 @@
                       }
                     }
                   },
-                  "path": "$",
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 72
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 75
+                      }
+                    }
+                  },
                   "on": []
                 }
               ],
@@ -109065,7 +109688,20 @@
                   }
                 }
               },
-              "path": "$",
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
               "columns": [
                 {
                   "kind": "path",
@@ -109084,7 +109720,20 @@
                       }
                     }
                   },
-                  "path": "$",
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 60
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 63
+                      }
+                    }
+                  },
                   "on": []
                 }
               ],
@@ -109182,7 +109831,20 @@
                   }
                 }
               },
-              "path": "$",
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
               "columns": [
                 {
                   "kind": "path",
@@ -109201,7 +109863,20 @@
                       }
                     }
                   },
-                  "path": "$",
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 62
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 65
+                      }
+                    }
+                  },
                   "on": []
                 }
               ],
@@ -109299,7 +109974,20 @@
                   }
                 }
               },
-              "path": "$",
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
               "columns": [
                 {
                   "kind": "path",
@@ -109318,7 +110006,20 @@
                       }
                     }
                   },
-                  "path": "$",
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 55
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 58
+                      }
+                    }
+                  },
                   "on": []
                 }
               ],
@@ -109417,7 +110118,20 @@
                   }
                 }
               },
-              "path": "$",
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
               "columns": [
                 {
                   "kind": "path",
@@ -109436,7 +110150,20 @@
                       }
                     }
                   },
-                  "path": "$",
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 55
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 58
+                      }
+                    }
+                  },
                   "on": []
                 }
               ],
@@ -111448,7 +112175,20 @@
                   }
                 }
               },
-              "path": "$",
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
               "columns": [
                 {
                   "kind": "path",
@@ -111467,7 +112207,20 @@
                       }
                     }
                   },
-                  "path": "$",
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 55
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 58
+                      }
+                    }
+                  },
                   "on": [
                     {
                       "when": "empty",
@@ -111574,11 +112327,37 @@
                   }
                 }
               },
-              "path": "$",
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
               "columns": [
                 {
                   "kind": "nested",
-                  "path": "$",
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 56
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 59
+                      }
+                    }
+                  },
                   "columns": [
                     {
                       "kind": "ordinality",
@@ -111682,7 +112461,20 @@
                   }
                 }
               },
-              "path": "$",
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
               "columns": [
                 {
                   "kind": "path",
@@ -111704,7 +112496,20 @@
                       }
                     }
                   },
-                  "path": "$",
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 64
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 67
+                      }
+                    }
+                  },
                   "on": []
                 }
               ],
@@ -111802,7 +112607,20 @@
                   }
                 }
               },
-              "path": "$",
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
               "columns": [
                 {
                   "kind": "path",
@@ -111821,12 +112639,38 @@
                       }
                     }
                   },
-                  "path": "$",
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 55
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 58
+                      }
+                    }
+                  },
                   "on": [
                     {
                       "when": "empty",
                       "action": "default",
-                      "value": "12"
+                      "value": {
+                        "kind": "string",
+                        "value": "12",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 67
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 74
+                          }
+                        }
+                      }
                     }
                   ]
                 }
@@ -111925,7 +112769,20 @@
                   }
                 }
               },
-              "path": "$[*]",
+              "path": {
+                "kind": "string",
+                "value": "$[*]",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 40
+                  }
+                }
+              },
               "columns": [
                 {
                   "kind": "path",
@@ -111944,7 +112801,20 @@
                       }
                     }
                   },
-                  "path": "$",
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 61
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 64
+                      }
+                    }
+                  },
                   "on": []
                 }
               ],
@@ -112042,7 +112912,20 @@
                   }
                 }
               },
-              "path": "$",
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
               "columns": [
                 {
                   "kind": "path",
@@ -112062,7 +112945,20 @@
                     }
                   },
                   "exists": true,
-                  "path": "$",
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 62
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 65
+                      }
+                    }
+                  },
                   "on": [
                     {
                       "when": "empty",
@@ -112221,7 +113117,20 @@
                   }
                 }
               },
-              "path": "$",
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 40
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 43
+                  }
+                }
+              },
               "columns": [
                 {
                   "kind": "path",
@@ -112240,7 +113149,20 @@
                       }
                     }
                   },
-                  "path": "$",
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 64
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 67
+                      }
+                    }
+                  },
                   "on": []
                 }
               ],
@@ -112337,7 +113259,20 @@
                   }
                 }
               },
-              "path": "$",
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 28
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 31
+                  }
+                }
+              },
               "columns": [
                 {
                   "kind": "path",
@@ -112356,7 +113291,20 @@
                       }
                     }
                   },
-                  "path": "$",
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 52
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 55
+                      }
+                    }
+                  },
                   "on": []
                 }
               ],
@@ -112454,7 +113402,20 @@
                   }
                 }
               },
-              "path": "$",
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
               "columns": [
                 {
                   "kind": "path",
@@ -112473,7 +113434,20 @@
                       }
                     }
                   },
-                  "path": "$",
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 55
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 58
+                      }
+                    }
+                  },
                   "on": []
                 }
               ],
@@ -112571,7 +113545,20 @@
                   }
                 }
               },
-              "path": "$",
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
               "columns": [
                 {
                   "kind": "path",
@@ -112606,7 +113593,20 @@
                       }
                     }
                   },
-                  "path": "$",
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 61
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 64
+                      }
+                    }
+                  },
                   "on": []
                 }
               ],
@@ -115785,6 +116785,3339 @@
           "end": {
             "row": 1,
             "col": 24
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT 1 FROM (SELECT 1) (a)",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "derived",
+              "query": {
+                "kind": "query",
+                "body": {
+                  "kind": "select",
+                  "options": [],
+                  "items": [
+                    {
+                      "expr": {
+                        "kind": "number",
+                        "raw": "1",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 22
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 23
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 22
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 23
+                        }
+                      }
+                    }
+                  ],
+                  "windows": [],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 15
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 23
+                    }
+                  }
+                },
+                "locking": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 15
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 23
+                  }
+                }
+              },
+              "columns": [
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 28
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 28
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 28
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT 1 FROM t, LATERAL (SELECT 1) (a)",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "table",
+              "name": [
+                "t"
+              ],
+              "hints": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            },
+            {
+              "kind": "derived",
+              "query": {
+                "kind": "query",
+                "body": {
+                  "kind": "select",
+                  "options": [],
+                  "items": [
+                    {
+                      "expr": {
+                        "kind": "number",
+                        "raw": "1",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 33
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 34
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 1,
+                          "col": 33
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 34
+                        }
+                      }
+                    }
+                  ],
+                  "windows": [],
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 26
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 34
+                    }
+                  }
+                },
+                "locking": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 26
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
+              "lateral": true,
+              "columns": [
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 17
+                },
+                "end": {
+                  "row": 1,
+                  "col": 39
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 39
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 39
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT 1 INTO OUTFILE 'f' FIELDS TERMINATED BY 0x2c",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "into": {
+            "kind": "outfile",
+            "file": "f",
+            "fields": {
+              "keyword": "fields",
+              "options": [
+                {
+                  "kind": "terminated",
+                  "value": {
+                    "kind": "hexString",
+                    "value": "2c",
+                    "form": "0x",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 47
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 51
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 9
+              },
+              "end": {
+                "row": 1,
+                "col": 51
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 51
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 51
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT 1 INTO OUTFILE 'f' LINES TERMINATED BY x'0d0a'",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "into": {
+            "kind": "outfile",
+            "file": "f",
+            "lines": [
+              {
+                "kind": "terminated",
+                "value": {
+                  "kind": "hexString",
+                  "value": "0d0a",
+                  "form": "x",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 46
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 53
+                    }
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 9
+              },
+              "end": {
+                "row": 1,
+                "col": 53
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 53
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 53
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT 1 INTO OUTFILE 'f' FIELDS ENCLOSED BY b'100010'",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "into": {
+            "kind": "outfile",
+            "file": "f",
+            "fields": {
+              "keyword": "fields",
+              "options": [
+                {
+                  "kind": "enclosed",
+                  "value": {
+                    "kind": "bitString",
+                    "value": "100010",
+                    "form": "b",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 45
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 54
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 9
+              },
+              "end": {
+                "row": 1,
+                "col": 54
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 54
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 54
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT 1 INTO OUTFILE 'f' FIELDS ESCAPED BY 0b1",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "into": {
+            "kind": "outfile",
+            "file": "f",
+            "fields": {
+              "keyword": "fields",
+              "options": [
+                {
+                  "kind": "escaped",
+                  "value": {
+                    "kind": "bitString",
+                    "value": "1",
+                    "form": "0b",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 44
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 47
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 9
+              },
+              "end": {
+                "row": 1,
+                "col": 47
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 47
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 47
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT 1 INTO OUTFILE 'f' LINES STARTING BY X'41'",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "into": {
+            "kind": "outfile",
+            "file": "f",
+            "lines": [
+              {
+                "kind": "starting",
+                "value": {
+                  "kind": "hexString",
+                  "value": "41",
+                  "form": "x",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 44
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 49
+                    }
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 9
+              },
+              "end": {
+                "row": 1,
+                "col": 49
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 49
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 49
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT -1 ON EMPTY)) j",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "star",
+                "parts": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "jsonTable",
+              "doc": {
+                "kind": "string",
+                "value": "[]",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 25
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 29
+                  }
+                }
+              },
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
+              "columns": [
+                {
+                  "kind": "path",
+                  "name": "a",
+                  "type": {
+                    "kind": "dataType",
+                    "name": "int",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 46
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 49
+                      }
+                    }
+                  },
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 55
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 58
+                      }
+                    }
+                  },
+                  "on": [
+                    {
+                      "when": "empty",
+                      "action": "default",
+                      "value": {
+                        "kind": "unary",
+                        "op": "-",
+                        "operand": {
+                          "kind": "number",
+                          "raw": "1",
+                          "span": {
+                            "start": {
+                              "row": 1,
+                              "col": 68
+                            },
+                            "end": {
+                              "row": 1,
+                              "col": 69
+                            }
+                          }
+                        },
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 67
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 69
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ],
+              "alias": {
+                "name": "j"
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 82
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 82
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 82
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT +1 ON EMPTY)) j",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "star",
+                "parts": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "jsonTable",
+              "doc": {
+                "kind": "string",
+                "value": "[]",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 25
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 29
+                  }
+                }
+              },
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
+              "columns": [
+                {
+                  "kind": "path",
+                  "name": "a",
+                  "type": {
+                    "kind": "dataType",
+                    "name": "int",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 46
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 49
+                      }
+                    }
+                  },
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 55
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 58
+                      }
+                    }
+                  },
+                  "on": [
+                    {
+                      "when": "empty",
+                      "action": "default",
+                      "value": {
+                        "kind": "unary",
+                        "op": "+",
+                        "operand": {
+                          "kind": "number",
+                          "raw": "1",
+                          "span": {
+                            "start": {
+                              "row": 1,
+                              "col": 68
+                            },
+                            "end": {
+                              "row": 1,
+                              "col": 69
+                            }
+                          }
+                        },
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 67
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 69
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ],
+              "alias": {
+                "name": "j"
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 82
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 82
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 82
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT - 1.5 ON EMPTY)) j",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "star",
+                "parts": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "jsonTable",
+              "doc": {
+                "kind": "string",
+                "value": "[]",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 25
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 29
+                  }
+                }
+              },
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
+              "columns": [
+                {
+                  "kind": "path",
+                  "name": "a",
+                  "type": {
+                    "kind": "dataType",
+                    "name": "int",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 46
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 49
+                      }
+                    }
+                  },
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 55
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 58
+                      }
+                    }
+                  },
+                  "on": [
+                    {
+                      "when": "empty",
+                      "action": "default",
+                      "value": {
+                        "kind": "unary",
+                        "op": "-",
+                        "operand": {
+                          "kind": "number",
+                          "raw": "1.5",
+                          "span": {
+                            "start": {
+                              "row": 1,
+                              "col": 69
+                            },
+                            "end": {
+                              "row": 1,
+                              "col": 72
+                            }
+                          }
+                        },
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 67
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 72
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ],
+              "alias": {
+                "name": "j"
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 85
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 85
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 85
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT TRUE ON EMPTY)) j",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "star",
+                "parts": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "jsonTable",
+              "doc": {
+                "kind": "string",
+                "value": "[]",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 25
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 29
+                  }
+                }
+              },
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
+              "columns": [
+                {
+                  "kind": "path",
+                  "name": "a",
+                  "type": {
+                    "kind": "dataType",
+                    "name": "int",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 46
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 49
+                      }
+                    }
+                  },
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 55
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 58
+                      }
+                    }
+                  },
+                  "on": [
+                    {
+                      "when": "empty",
+                      "action": "default",
+                      "value": {
+                        "kind": "bool",
+                        "value": true,
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 67
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 71
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ],
+              "alias": {
+                "name": "j"
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 84
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 84
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 84
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT FALSE ON ERROR)) j",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "star",
+                "parts": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "jsonTable",
+              "doc": {
+                "kind": "string",
+                "value": "[]",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 25
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 29
+                  }
+                }
+              },
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
+              "columns": [
+                {
+                  "kind": "path",
+                  "name": "a",
+                  "type": {
+                    "kind": "dataType",
+                    "name": "int",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 46
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 49
+                      }
+                    }
+                  },
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 55
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 58
+                      }
+                    }
+                  },
+                  "on": [
+                    {
+                      "when": "error",
+                      "action": "default",
+                      "value": {
+                        "kind": "bool",
+                        "value": false,
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 67
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 72
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ],
+              "alias": {
+                "name": "j"
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 85
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 85
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 85
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT DATE '2020-01-01' ON EMPTY)) j",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "star",
+                "parts": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "jsonTable",
+              "doc": {
+                "kind": "string",
+                "value": "[]",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 25
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 29
+                  }
+                }
+              },
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
+              "columns": [
+                {
+                  "kind": "path",
+                  "name": "a",
+                  "type": {
+                    "kind": "dataType",
+                    "name": "int",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 46
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 49
+                      }
+                    }
+                  },
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 55
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 58
+                      }
+                    }
+                  },
+                  "on": [
+                    {
+                      "when": "empty",
+                      "action": "default",
+                      "value": {
+                        "kind": "temporal",
+                        "type": "date",
+                        "value": "2020-01-01",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 67
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 84
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ],
+              "alias": {
+                "name": "j"
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 97
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 97
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 97
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT N'1' ON EMPTY)) j",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "star",
+                "parts": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "jsonTable",
+              "doc": {
+                "kind": "string",
+                "value": "[]",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 25
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 29
+                  }
+                }
+              },
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
+              "columns": [
+                {
+                  "kind": "path",
+                  "name": "a",
+                  "type": {
+                    "kind": "dataType",
+                    "name": "int",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 46
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 49
+                      }
+                    }
+                  },
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 55
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 58
+                      }
+                    }
+                  },
+                  "on": [
+                    {
+                      "when": "empty",
+                      "action": "default",
+                      "value": {
+                        "kind": "string",
+                        "value": "1",
+                        "national": true,
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 67
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 71
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ],
+              "alias": {
+                "name": "j"
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 84
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 84
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 84
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT _utf8mb4'1' ON EMPTY)) j",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "star",
+                "parts": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "jsonTable",
+              "doc": {
+                "kind": "string",
+                "value": "[]",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 25
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 29
+                  }
+                }
+              },
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
+              "columns": [
+                {
+                  "kind": "path",
+                  "name": "a",
+                  "type": {
+                    "kind": "dataType",
+                    "name": "int",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 46
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 49
+                      }
+                    }
+                  },
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 55
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 58
+                      }
+                    }
+                  },
+                  "on": [
+                    {
+                      "when": "empty",
+                      "action": "default",
+                      "value": {
+                        "kind": "string",
+                        "value": "1",
+                        "charset": "utf8mb4",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 67
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 78
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ],
+              "alias": {
+                "name": "j"
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 91
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 91
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 91
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT 0x31 ON EMPTY)) j",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "star",
+                "parts": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "jsonTable",
+              "doc": {
+                "kind": "string",
+                "value": "[]",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 25
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 29
+                  }
+                }
+              },
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
+              "columns": [
+                {
+                  "kind": "path",
+                  "name": "a",
+                  "type": {
+                    "kind": "dataType",
+                    "name": "int",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 46
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 49
+                      }
+                    }
+                  },
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 55
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 58
+                      }
+                    }
+                  },
+                  "on": [
+                    {
+                      "when": "empty",
+                      "action": "default",
+                      "value": {
+                        "kind": "hexString",
+                        "value": "31",
+                        "form": "0x",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 67
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 71
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ],
+              "alias": {
+                "name": "j"
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 84
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 84
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 84
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT _binary 0x31 ON EMPTY)) j",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "star",
+                "parts": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "jsonTable",
+              "doc": {
+                "kind": "string",
+                "value": "[]",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 25
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 29
+                  }
+                }
+              },
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
+              "columns": [
+                {
+                  "kind": "path",
+                  "name": "a",
+                  "type": {
+                    "kind": "dataType",
+                    "name": "int",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 46
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 49
+                      }
+                    }
+                  },
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 55
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 58
+                      }
+                    }
+                  },
+                  "on": [
+                    {
+                      "when": "empty",
+                      "action": "default",
+                      "value": {
+                        "kind": "hexString",
+                        "value": "31",
+                        "form": "0x",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 67
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 79
+                          }
+                        },
+                        "charset": "binary"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "alias": {
+                "name": "j"
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 92
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 92
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 92
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT * FROM JSON_TABLE('[]', N'$' COLUMNS (a INT PATH '$')) j",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "star",
+                "parts": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "jsonTable",
+              "doc": {
+                "kind": "string",
+                "value": "[]",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 25
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 29
+                  }
+                }
+              },
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "national": true,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 35
+                  }
+                }
+              },
+              "columns": [
+                {
+                  "kind": "path",
+                  "name": "a",
+                  "type": {
+                    "kind": "dataType",
+                    "name": "int",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 47
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 50
+                      }
+                    }
+                  },
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 56
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 59
+                      }
+                    }
+                  },
+                  "on": []
+                }
+              ],
+              "alias": {
+                "name": "j"
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 63
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 63
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 63
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT * FROM JSON_TABLE('[]', _utf8mb4'$' COLUMNS (a INT PATH '$')) j",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "star",
+                "parts": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "jsonTable",
+              "doc": {
+                "kind": "string",
+                "value": "[]",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 25
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 29
+                  }
+                }
+              },
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "charset": "utf8mb4",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 42
+                  }
+                }
+              },
+              "columns": [
+                {
+                  "kind": "path",
+                  "name": "a",
+                  "type": {
+                    "kind": "dataType",
+                    "name": "int",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 54
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 57
+                      }
+                    }
+                  },
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 63
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 66
+                      }
+                    }
+                  },
+                  "on": []
+                }
+              ],
+              "alias": {
+                "name": "j"
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 70
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 70
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 70
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH N'$')) j",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "star",
+                "parts": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "jsonTable",
+              "doc": {
+                "kind": "string",
+                "value": "[]",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 25
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 29
+                  }
+                }
+              },
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
+              "columns": [
+                {
+                  "kind": "path",
+                  "name": "a",
+                  "type": {
+                    "kind": "dataType",
+                    "name": "int",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 46
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 49
+                      }
+                    }
+                  },
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "national": true,
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 55
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 59
+                      }
+                    }
+                  },
+                  "on": []
+                }
+              ],
+              "alias": {
+                "name": "j"
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 63
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 63
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 63
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH _utf8mb4'$')) j",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "star",
+                "parts": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "jsonTable",
+              "doc": {
+                "kind": "string",
+                "value": "[]",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 25
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 29
+                  }
+                }
+              },
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
+              "columns": [
+                {
+                  "kind": "path",
+                  "name": "a",
+                  "type": {
+                    "kind": "dataType",
+                    "name": "int",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 46
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 49
+                      }
+                    }
+                  },
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "charset": "utf8mb4",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 55
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 66
+                      }
+                    }
+                  },
+                  "on": []
+                }
+              ],
+              "alias": {
+                "name": "j"
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 70
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 70
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 70
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (NESTED PATH N'$' COLUMNS (b INT PATH '$'))) j",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "star",
+                "parts": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "jsonTable",
+              "doc": {
+                "kind": "string",
+                "value": "[]",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 25
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 29
+                  }
+                }
+              },
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
+              "columns": [
+                {
+                  "kind": "nested",
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "national": true,
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 56
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 60
+                      }
+                    }
+                  },
+                  "columns": [
+                    {
+                      "kind": "path",
+                      "name": "b",
+                      "type": {
+                        "kind": "dataType",
+                        "name": "int",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 72
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 75
+                          }
+                        }
+                      },
+                      "path": {
+                        "kind": "string",
+                        "value": "$",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 81
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 84
+                          }
+                        }
+                      },
+                      "on": []
+                    }
+                  ]
+                }
+              ],
+              "alias": {
+                "name": "j"
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 89
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 89
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 89
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT EXISTS PATH N'$')) j",
+    "ast": [
+      {
+        "kind": "query",
+        "body": {
+          "kind": "select",
+          "options": [],
+          "items": [
+            {
+              "expr": {
+                "kind": "star",
+                "parts": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 8
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            }
+          ],
+          "windows": [],
+          "from": [
+            {
+              "kind": "jsonTable",
+              "doc": {
+                "kind": "string",
+                "value": "[]",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 25
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 29
+                  }
+                }
+              },
+              "path": {
+                "kind": "string",
+                "value": "$",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              },
+              "columns": [
+                {
+                  "kind": "path",
+                  "name": "a",
+                  "type": {
+                    "kind": "dataType",
+                    "name": "int",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 46
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 49
+                      }
+                    }
+                  },
+                  "exists": true,
+                  "path": {
+                    "kind": "string",
+                    "value": "$",
+                    "national": true,
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 62
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 66
+                      }
+                    }
+                  },
+                  "on": []
+                }
+              ],
+              "alias": {
+                "name": "j"
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 70
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 70
+            }
+          }
+        },
+        "locking": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 70
           }
         }
       }
@@ -120436,27 +124769,92 @@
               "options": [
                 {
                   "kind": "terminated",
-                  "value": ","
+                  "value": {
+                    "kind": "string",
+                    "value": ",",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 90
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 93
+                      }
+                    }
+                  }
                 },
                 {
                   "kind": "enclosed",
                   "optionally": true,
-                  "value": "\""
+                  "value": {
+                    "kind": "string",
+                    "value": "\"",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 117
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 120
+                      }
+                    }
+                  }
                 },
                 {
                   "kind": "escaped",
-                  "value": "\\"
+                  "value": {
+                    "kind": "string",
+                    "value": "\\",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 132
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 136
+                      }
+                    }
+                  }
                 }
               ]
             },
             "lines": [
               {
                 "kind": "starting",
-                "value": ">"
+                "value": {
+                  "kind": "string",
+                  "value": ">",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 155
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 158
+                    }
+                  }
+                }
               },
               {
                 "kind": "terminated",
-                "value": "\n"
+                "value": {
+                  "kind": "string",
+                  "value": "\n",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 173
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 177
+                    }
+                  }
+                }
               }
             ],
             "span": {
@@ -120560,7 +124958,20 @@
                   }
                 }
               },
-              "path": "$[*]",
+              "path": {
+                "kind": "string",
+                "value": "$[*]",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 35
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 41
+                  }
+                }
+              },
               "columns": [
                 {
                   "kind": "ordinality",
@@ -120583,12 +124994,38 @@
                       }
                     }
                   },
-                  "path": "$.id",
+                  "path": {
+                    "kind": "string",
+                    "value": "$.id",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 81
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 87
+                      }
+                    }
+                  },
                   "on": [
                     {
                       "when": "empty",
                       "action": "default",
-                      "value": "0"
+                      "value": {
+                        "kind": "string",
+                        "value": "0",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 96
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 99
+                          }
+                        }
+                      }
                     },
                     {
                       "when": "error",
@@ -120617,7 +125054,20 @@
                     }
                   },
                   "collate": "utf8mb4_bin",
-                  "path": "$.name",
+                  "path": {
+                    "kind": "string",
+                    "value": "$.name",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 166
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 174
+                      }
+                    }
+                  },
                   "on": []
                 },
                 {
@@ -120638,12 +125088,38 @@
                     }
                   },
                   "exists": true,
-                  "path": "$.tags",
+                  "path": {
+                    "kind": "string",
+                    "value": "$.tags",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 201
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 209
+                      }
+                    }
+                  },
                   "on": []
                 },
                 {
                   "kind": "nested",
-                  "path": "$.tags[*]",
+                  "path": {
+                    "kind": "string",
+                    "value": "$.tags[*]",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 223
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 234
+                      }
+                    }
+                  },
                   "columns": [
                     {
                       "kind": "path",
@@ -120662,7 +125138,20 @@
                           }
                         }
                       },
-                      "path": "$",
+                      "path": {
+                        "kind": "string",
+                        "value": "$",
+                        "span": {
+                          "start": {
+                            "row": 1,
+                            "col": 258
+                          },
+                          "end": {
+                            "row": 1,
+                            "col": 261
+                          }
+                        }
+                      },
                       "on": []
                     }
                   ]

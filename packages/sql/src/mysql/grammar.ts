@@ -1666,8 +1666,12 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
     const value = atomRest(ctx);
     return LITERAL_KINDS.has(value.kind) && !(value.kind === "temporal" && value.odbc) ? value : null;
   };
-  // Whether a whole expression follows the next token: a probe that tryParse rolls back.
+  // Whether a whole expression follows the next token: a probe that tryParse rolls back. Its answer
+  // depends only on where it starts, so it is kept per token: a probe that holds a nested one (a
+  // subquery after `qualify`) then finds it decided when the real parse reaches it, instead of
+  // doubling the work at every level.
   let expressionAhead = false;
+  const probed = new WeakMap<object, boolean>();
   const expressionAfterNextProbe = makeRule<never, MysqlTokenType>({
     parse: (ctx) => {
       ctx.next();
@@ -1679,11 +1683,16 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
     expected: () => "an expression",
   });
   const expressionAfterNext = (ctx: Ctx): boolean => {
+    const tok = ctx.peek();
+    if (tok === null) return false;
+    const known = probed.get(tok);
+    if (known !== undefined) return known;
     expressionAhead = false;
     ctx.tryParse(expressionAfterNextProbe);
+    probed.set(tok, expressionAhead);
     return expressionAhead;
   };
-  queries = queryRules({ expr: exprRule, readExpr: climb, expressionAfterNext, intervalUnit });
+  queries = queryRules({ expr: exprRule, readExpr: climb, expressionAfterNext, intervalUnit, literal });
   const tables = tableRules({
     expr: exprRule,
     bitExpr: bitExprRule,

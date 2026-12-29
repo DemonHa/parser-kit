@@ -285,9 +285,18 @@ describe("nesting depth", () => {
     expect(parse(`${"(".repeat(depth)}SELECT 1${")".repeat(depth)}`).kind).toBe("query");
     expect(parse(`SELECT 1 FROM ${"(".repeat(depth)}t${")".repeat(depth)}`).kind).toBe("query");
     expect(parse(`SELECT 1 FROM ${"(SELECT 1 FROM ".repeat(depth)}t${") d".repeat(depth)}`).kind).toBe("query");
-    // Nested ONs recurse once per pending ON, as a parenthesis does.
+    // Nested ONs wait on readJoins' own stack of pending joins.
     const joins = Array.from({ length: depth }, (_, i) => ` JOIN u AS u${i}`).join("");
     expect(parse(`SELECT 1 FROM t${joins}${" ON 1".repeat(depth)}`).kind).toBe("query");
+  });
+
+  it("decides each qualify once, so nested ones parse in time", () => {
+    // Each level's alias decision probes the expression after `qualify`, which holds the next
+    // level: without the memo every level doubled the work (7 s at 20 levels).
+    const nested = (n: number) => `SELECT ${"(SELECT 1 qualify ".repeat(n)}1${")".repeat(n)}`;
+    const begin = performance.now();
+    expect(parse(nested(60)).kind).toBe("query");
+    expect(performance.now() - begin).toBeLessThan(2000);
   });
 
   it("reads 10,000-operand set operations and join chains in loops", () => {
@@ -297,5 +306,75 @@ describe("nesting depth", () => {
     expect(parse(`SELECT 1 FROM t${joins}`).kind).toBe("query");
     const bare = Array.from({ length: count }, (_, i) => ` JOIN u AS u${i}`).join("");
     expect(parse(`SELECT 1 FROM t${bare}`).kind).toBe("query");
+  });
+});
+
+describe("derived column lists, export options and JSON_TABLE's literals", () => {
+  it("reads a derived table's column list with or without an alias", () => {
+    // oracle: check: a derived column list without an alias (1248)
+    expect(tree("SELECT 1 FROM (SELECT 1) (a)").body.from[0]).toMatchObject({ kind: "derived", columns: ["a"] });
+    // oracle: check: a LATERAL column list without an alias (1248)
+    expect(tree("SELECT 1 FROM t, LATERAL (SELECT 1) (a)").body.from[1]).toMatchObject({
+      lateral: true,
+      columns: ["a"],
+    });
+  });
+
+  it("reads export options as strings, hex or bit literals", () => {
+    const into = (text: string) => tree(text).body.into;
+    // oracle: into: TERMINATED BY a hex number
+    expect(into("SELECT 1 INTO OUTFILE 'f' FIELDS TERMINATED BY 0x2c").fields.options).toEqual([
+      { kind: "terminated", value: { kind: "hexString", value: "2c", form: "0x" } },
+    ]);
+    // oracle: into: STARTING BY a hex string
+    expect(into("SELECT 1 INTO OUTFILE 'f' LINES STARTING BY X'41'").lines).toEqual([
+      { kind: "starting", value: { kind: "hexString", value: "41", form: "x" } },
+    ]);
+    // oracle: into: ENCLOSED BY a bit string
+    expect(into("SELECT 1 INTO OUTFILE 'f' FIELDS ENCLOSED BY b'100010'").fields.options[0].value).toMatchObject({
+      kind: "bitString",
+    });
+    // oracle: into: TERMINATED BY a national string
+    fails("SELECT 1 INTO OUTFILE 'f' FIELDS TERMINATED BY N','", /Expected a string/);
+    // oracle: into: TERMINATED BY a number
+    fails("SELECT 1 INTO OUTFILE 'f' FIELDS TERMINATED BY 44", /Expected a string/);
+    // oracle: into: TERMINATED BY adjacent strings
+    fails("SELECT 1 INTO OUTFILE 'f' FIELDS TERMINATED BY ',' ';'", /Expected a string/);
+  });
+
+  it("reads JSON_TABLE's DEFAULT as a signed literal, and its paths as text literals", () => {
+    const column = (text: string) => tree(text).body.from[0].columns[0];
+    // oracle: check: json_table DEFAULT a negative number (1235)
+    expect(column("SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT -1 ON EMPTY)) j").on).toEqual([
+      { when: "empty", action: "default", value: { kind: "unary", op: "-", operand: { kind: "number", raw: "1" } } },
+    ]);
+    // oracle: check: json_table DEFAULT TRUE (1235)
+    expect(
+      column("SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT TRUE ON EMPTY)) j").on[0].value,
+    ).toEqual({ kind: "bool", value: true });
+    // oracle: json_table: DEFAULT a national string
+    expect(
+      column("SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT N'1' ON EMPTY)) j").on[0].value,
+    ).toMatchObject({
+      kind: "string",
+      national: true,
+    });
+    // oracle: json_table: DEFAULT NULL
+    fails(
+      "SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH '$' DEFAULT NULL ON EMPTY)) j",
+      /Expected a default value/,
+    );
+    // oracle: json_table: a national path
+    expect(tree("SELECT * FROM JSON_TABLE('[]', N'$' COLUMNS (a INT PATH '$')) j").body.from[0].path).toMatchObject({
+      kind: "string",
+      national: true,
+    });
+    // oracle: json_table: an introduced column path
+    expect(column("SELECT * FROM JSON_TABLE('[]', '$' COLUMNS (a INT PATH _utf8mb4'$')) j").path).toMatchObject({
+      kind: "string",
+      charset: "utf8mb4",
+    });
+    // oracle: json_table: a hex path
+    fails("SELECT * FROM JSON_TABLE('[]', 0x24 COLUMNS (a INT PATH '$')) j", /Expected a path/);
   });
 });
